@@ -1,0 +1,17 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+src/BlueAdmin.Api/wwwroot/app/
+TestResults/
+*.log
+deploy/.env
+deploy/dev/*.pem
+deploy/dev/*.key
+*.key.pem
+.claude/settings.local.json

@@ -1,0 +1,53 @@
+# Đối chiếu với Microsoft 365 admin center
+
+Quy trình: đặc tả mục 3. Hành vi của M365 lấy từ **tài liệu chính thức** (chi tiết và URL: `docs/research/m365-admin-tai-lieu.md`,
+đọc 2026-12-06). Xem trên admin center thật: **chưa** — xem mục "Xem trên admin center thật" cuối tài liệu.
+
+Trạng thái: `Chưa làm` / `Đang làm` / `Xong` / `Khác có chủ ý` (lý do) / `Ngoài phạm vi` / `Chờ BlueID` (mã B) / `Chờ sản phẩm` (mã P).
+Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng).
+
+| Mã | Chức năng | Hành vi của M365 admin center | Nguồn | BlueAdmin | Khác biệt | Bằng chứng |
+|---|---|---|---|---|---|---|
+| A-001 | Bố cục, điều hướng, chế độ rút gọn/đầy đủ | xem research A-001 | research A-001 | Chưa làm | | |
+| A-002 | Trang chủ — thẻ | xem research A-002 | research A-002 | Chưa làm | | |
+| A-003 | Ô tìm kiếm quản trị | xem research A-003 | research A-003 | Chưa làm | | |
+| A-010 | Người dùng đang hoạt động | xem research A-010 | research A-010 | Chưa làm | | |
+| A-011 | Thêm người dùng (trình hướng dẫn) | xem research A-011 | research A-011 | Chưa làm | | |
+| A-012 | Thêm nhiều người bằng CSV | xem research A-012 | research A-012 | Chưa làm | | |
+| A-013 | Chi tiết một người | xem research A-013 | research A-013 | Chưa làm | | |
+| A-014 | Thẻ sản phẩm trong chi tiết người | (Exchange/OneDrive/Teams tab trong khung chi tiết) | research A-013 | Chưa làm | | |
+| A-015 | Người dùng đã xoá | xem research A-015 | research A-015 | Chưa làm | | |
+| A-016 | Khách | xem research A-016 | research A-016 | Chưa làm | | |
+| A-017 | Trình hướng dẫn nghỉ việc | xem research A-017 | research A-017 | Chưa làm | | |
+| A-020 | Nhóm | xem research A-020 | research A-020 | Chưa làm | | |
+| A-021 | Hộp thư dùng chung, phòng, thiết bị | xem research A-021 | research A-021 | Chưa làm | | |
+| A-030 | Vai trò quản trị | xem research A-030 | research A-030 | Chưa làm | | |
+| A-040 | Sản phẩm của bạn | xem research A-040 | research A-040 | Chưa làm | | |
+| A-041 | Giấy phép | xem research A-041 | research A-041 | Chưa làm | | |
+| A-042 | Yêu cầu mua thêm/gia hạn | xem research A-042 | research A-042 | Chưa làm | | |
+| A-050 | Tên miền | xem research A-050 | research A-050 | Chưa làm | | |
+| A-051 | Hướng dẫn cài đặt | xem research A-051 | research A-051 | Chưa làm | | |
+| A-060 | Cài đặt — Dịch vụ | xem research A-060 | research A-060 | Chưa làm | | |
+| A-061 | Cài đặt — Bảo mật và quyền riêng tư | xem research A-061 | research A-061 | Chưa làm | | |
+| A-062 | Cài đặt — Hồ sơ tổ chức | xem research A-062 | research A-062 | Chưa làm | | |
+| A-070 | Tình trạng dịch vụ | xem research A-070 | research A-070 | Chưa làm | | |
+| A-071 | Trung tâm thông báo | xem research A-071 | research A-071 | Chưa làm | | |
+| A-080 | Báo cáo sử dụng | xem research A-080 | research A-080 | Chưa làm | | |
+| A-081 | Tìm nhật ký kiểm toán gộp | xem research A-081 | research A-081 | Chưa làm | | |
+| A-090 | Hỗ trợ | xem research A-090 | research A-090 | Chưa làm | | |
+| A-095 | Trung tâm quản trị chuyên sâu | xem research A-095 | research A-095 | Chưa làm | | |
+| A-100 | Người điều hành — bàn hỗ trợ | (không có ở M365 cho khách; phía Microsoft) | — | Chưa làm | Khác có chủ ý: vùng của người điều hành nền tảng | |
+| A-101 | Người điều hành — soạn sự cố, bài thông báo | (phía Microsoft) | — | Chưa làm | Khác có chủ ý | |
+| A-102 | Người điều hành — tổng quan nền tảng | (phía Microsoft) | — | Chưa làm | Khác có chủ ý | |
+
+## Ngoài phạm vi (đặc tả mục 10)
+
+Intune/thiết bị, Windows Update, Copilot/AI, Viva, Microsoft Store, thanh toán trực tuyến và hoá đơn, GDAP/đối tác, PowerShell, ứng dụng
+di động quản trị — `Ngoài phạm vi`, không có mã A.
+
+## Xem trên admin center thật
+
+- 2026-12-06 (Phase 0): trình duyệt điều khiển được trên máy phát triển (Chrome qua DevTools) mở `https://admin.microsoft.com/` thì
+  bị chuyển tới trang đăng nhập `login.microsoftonline.com` — **không có phiên đã đăng nhập sẵn**. Không đăng nhập thay, không thao tác gì.
+  ⇒ Mọi dòng hiện **chỉ đối chiếu theo tài liệu**. Khi chủ sản phẩm cung cấp trình duyệt đã đăng nhập (chỉ xem) hoặc tenant thử nghiệm
+  riêng, bổ sung cột Khác biệt; ảnh chụp đưa vào kho phải cắt mọi tên, email, dữ liệu của công ty.
