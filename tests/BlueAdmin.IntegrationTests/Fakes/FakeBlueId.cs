@@ -48,6 +48,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Request B-05: emit bid_admin_roles in tokens?</summary>
     public bool EmitAdminRoles { get; set; } = true;
 
+    /// <summary>Age of <c>auth_time</c> in issued sign-ins, to test sensitive actions (tests set it, then reset to zero).</summary>
+    public TimeSpan AuthAge { get; set; } = TimeSpan.Zero;
+
     /// <summary>Product resources with their delegated admin scope (request B-04).</summary>
     public Dictionary<string, string> ProductResources { get; } = [];
 
@@ -125,7 +128,7 @@ public sealed class FakeBlueId : IAsyncDisposable
         var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         var sid = Guid.NewGuid().ToString("D");
         _codes[code] = new CodeGrant(user.Id, redirect, q["code_challenge"]!, resource, q["scope"].ToString(), q["nonce"], sid,
-            DateTimeOffset.UtcNow.ToUnixTimeSeconds(), DateTimeOffset.UtcNow.AddSeconds(60));
+            (DateTimeOffset.UtcNow - AuthAge).ToUnixTimeSeconds(), DateTimeOffset.UtcNow.AddSeconds(60));
         user.LastSignInAt = DateTimeOffset.UtcNow;
         return Results.Redirect(redirect + "?code=" + code + "&state=" + Uri.EscapeDataString(q["state"].ToString()) + "&iss=" + Uri.EscapeDataString(Issuer));
     }

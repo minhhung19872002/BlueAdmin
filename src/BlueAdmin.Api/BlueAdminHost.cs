@@ -65,6 +65,7 @@ public static class BlueAdminHost
         builder.Services.AddControllers().AddApplicationPart(typeof(BlueAdminHost).Assembly).AddJsonOptions(j =>
         {
             j.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            j.JsonSerializerOptions.Converters.Add(new BlueAdmin.Api.Http.UndefinedJsonElementAsNull());
             j.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
         });
         builder.Services.Configure<ForwardedHeadersOptions>(o =>

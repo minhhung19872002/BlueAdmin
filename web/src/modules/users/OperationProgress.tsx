@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useOperation, type OperationItem } from '../../api/users';
 
 /** Progress and per-item result of a background operation (bulk action, CSV import). */
-export function OperationProgress({ id, onClose }: { id: string; onClose: () => void }) {
+export function OperationProgress({ id, onClose, itemLabel }: { id: string; onClose: () => void; itemLabel?: (item: OperationItem) => string }) {
   const { t } = useTranslation();
   const op = useOperation(id);
   const o = op.data;
@@ -35,7 +35,7 @@ export function OperationProgress({ id, onClose }: { id: string; onClose: () => 
             pagination={{ pageSize: 10 }}
             dataSource={o.items}
             columns={[
-              { title: t('operation.item'), render: (_, r) => r.label ?? r.key },
+              { title: t('operation.item'), render: (_, r) => itemLabel?.(r) ?? r.label ?? r.key },
               {
                 title: t('operation.result'),
                 dataIndex: 'state',

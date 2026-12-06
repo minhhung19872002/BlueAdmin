@@ -146,3 +146,19 @@ body,
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   column-gap: 16px;
 }
+
+.ba-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--ba-border);
+}
+
+.ba-field-label {
+  font-weight: 600;
+}
+
+.ba-gap-inline {
+  margin-inline-start: 8px;
+}

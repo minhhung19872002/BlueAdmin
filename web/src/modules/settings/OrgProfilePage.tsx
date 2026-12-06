@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react';
+import { App, Button, Card, Descriptions, Input, Space, Spin, Switch, Table, Typography } from 'antd';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import { useOrgProfile, useSaveOrgPrefs, type Tile } from '../../api/products';
+import { SourceState } from '../../components/SourceState';
+import { GatedButton, errorText } from '../../components/Gated';
+import { ErrorView } from '../../components/Pages';
+
+/** Organization profile (spec 6.7): BlueID tenant data, custom launcher tiles and report privacy (BlueAdmin's own data). */
+export function OrgProfilePage() {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const profile = useOrgProfile();
+  const save = useSaveOrgPrefs();
+  const [tiles, setTiles] = useState<Tile[]>([]);
+  const d = profile.data;
+  useEffect(() => {
+    if (d) setTiles(d.tiles);
+  }, [d]);
+  if (profile.isPending) return <Spin />;
+  if (profile.isError) return <ErrorView error={profile.error} onRetry={() => void profile.refetch()} />;
+  const tenant = d!.tenant;
+
+  const submit = async (body: { tiles?: Tile[]; concealNames?: boolean }) => {
+    try {
+      await save.mutateAsync(body);
+      void message.success(t('common.saved'));
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+  const setTile = (i: number, patch: Partial<Tile>) => setTiles(tiles.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.settings.profile')}
+      </Typography.Title>
+      <Space direction="vertical" className="ba-full" size="large">
+        <Card title={t('settings.profile.organization')} extra={<GatedButton capability={d!.editTenant}>{t('settings.profile.edit')}</GatedButton>}>
+          {tenant.ok && tenant.value ? (
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label={t('settings.profile.name')}>{tenant.value.name}</Descriptions.Item>
+              <Descriptions.Item label={t('settings.profile.locale')}>{tenant.value.defaultLocale ?? ''}</Descriptions.Item>
+              <Descriptions.Item label={t('settings.profile.timeZone')}>{tenant.value.defaultTimeZone ?? ''}</Descriptions.Item>
+              <Descriptions.Item label={t('settings.profile.dataRegion')}>{tenant.value.dataRegion ?? ''}</Descriptions.Item>
+            </Descriptions>
+          ) : (
+            <SourceState result={tenant} systemName={t('systems.ID')} />
+          )}
+        </Card>
+        <Card title={t('settings.profile.branding')}>
+          <GatedButton capability={d!.branding}>{t('settings.profile.editBranding')}</GatedButton>
+        </Card>
+        <Card title={t('settings.profile.tiles')}>
+          <Typography.Paragraph type="secondary">{t('settings.profile.tilesHelp')}</Typography.Paragraph>
+          <Table<Tile & { index: number }>
+            rowKey="index"
+            size="small"
+            pagination={false}
+            dataSource={tiles.map((x, index) => ({ ...x, index }))}
+            columns={[
+              {
+                title: t('settings.profile.tileName'),
+                render: (_, r) => <Input aria-label={t('settings.profile.tileName')} disabled={!d!.canEdit} maxLength={64} value={r.name} onChange={(e) => setTile(r.index, { name: e.target.value })} />,
+              },
+              {
+                title: t('settings.profile.tileUrl'),
+                render: (_, r) => <Input aria-label={t('settings.profile.tileUrl')} disabled={!d!.canEdit} type="url" value={r.url} onChange={(e) => setTile(r.index, { url: e.target.value })} />,
+              },
+              {
+                title: '',
+                render: (_, r) =>
+                  d!.canEdit && (
+                    <Button aria-label={t('settings.profile.removeTile')} icon={<DeleteOutlined />} onClick={() => setTiles(tiles.filter((_x, j) => j !== r.index))} />
+                  ),
+              },
+            ]}
+          />
+          {d!.canEdit && (
+            <Space className="ba-gap">
+              <Button icon={<PlusOutlined />} disabled={tiles.length >= 24} onClick={() => setTiles([...tiles, { name: '', url: 'https://' }])}>
+                {t('settings.profile.addTile')}
+              </Button>
+              <Button type="primary" loading={save.isPending} onClick={() => void submit({ tiles })}>
+                {t('common.save')}
+              </Button>
+            </Space>
+          )}
+        </Card>
+        <Card title={t('settings.profile.reportPrivacy')}>
+          <Space>
+            <Switch
+              checked={d!.concealNames}
+              disabled={!d!.canEdit}
+              loading={save.isPending}
+              aria-label={t('settings.profile.concealNames')}
+              onChange={(v) => void submit({ concealNames: v })}
+            />
+            <Typography.Text>{t('settings.profile.concealNames')}</Typography.Text>
+          </Space>
+        </Card>
+      </Space>
+    </div>
+  );
+}

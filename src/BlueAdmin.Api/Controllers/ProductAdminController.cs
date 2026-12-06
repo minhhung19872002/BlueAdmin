@@ -1,0 +1,76 @@
+using System.Text.Json;
+using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Products;
+using BlueAdmin.Application.Features.Settings;
+using BlueAdmin.Application.Features.Users;
+using BlueAdmin.Application.Security;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BlueAdmin.Api.Controllers;
+
+public sealed record ValuesBody(Dictionary<string, JsonElement>? Values);
+
+/// <summary>Product cards in the user panel and the offboarding wizard (spec 6.2.4, 6.2.7). Products decide per field what the caller may edit.</summary>
+[ApiController]
+[Route("api/users/{id}")]
+public sealed class UserProductsController(ISender mediator) : ControllerBase
+{
+    [HttpGet("cards/{product}")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<ProductCardDto> Card(string id, string product, CancellationToken ct) => mediator.Send(new GetUserCard(id, product), ct);
+
+    /// <summary>UsersRead is the floor; the handler also requires UsersWrite or the product's admin role.</summary>
+    [HttpPatch("cards/{product}")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<JsonElement> PatchCard(string id, string product, [FromBody] ValuesBody body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
+        mediator.Send(new PatchUserCard(id, product, ifMatch, body.Values), ct);
+
+    [HttpGet("offboarding")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<OffboardingPlanDto> Plan(string id, CancellationToken ct) => mediator.Send(new GetOffboardingPlan(id), ct);
+
+    [HttpPost("offboarding/preview")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<IReadOnlyList<PreviewItem>> Preview(string id, [FromBody] OffboardingInput body, CancellationToken ct) => mediator.Send(new PreviewOffboarding(id, body), ct);
+
+    [HttpPost("offboarding")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> Run(string id, [FromBody] OffboardingInput body, CancellationToken ct)
+    {
+        OperationDto op = await mediator.Send(new RunOffboarding(id, body), ct);
+        return Accepted($"/api/operations/{op.Id}", op);
+    }
+}
+
+/// <summary>Settings: services, security and privacy, organization profile (spec 6.7).</summary>
+[ApiController]
+[Route("api/settings")]
+public sealed class SettingsController(ISender mediator) : ControllerBase
+{
+    [HttpGet("services")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<IReadOnlyList<ServiceEntry>> Services(CancellationToken ct) => mediator.Send(new ListServices(), ct);
+
+    [HttpGet("services/{product}")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<ProductSettingsDto> Get(string product, CancellationToken ct) => mediator.Send(new GetProductSettings(product), ct);
+
+    /// <summary>SettingsRead is the floor; the handler requires SettingsWrite, the product's admin role, or SecuritySettingsWrite for security-tagged fields.</summary>
+    [HttpPatch("services/{product}")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<JsonElement> Patch(string product, [FromBody] ValuesBody body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
+        mediator.Send(new PatchProductSettings(product, ifMatch, body.Values), ct);
+
+    [HttpGet("security")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<SecuritySettingsDto> Security(CancellationToken ct) => mediator.Send(new GetSecuritySettings(), ct);
+
+    [HttpGet("profile")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<OrgProfileDto> Profile(CancellationToken ct) => mediator.Send(new GetOrgProfile(), ct);
+
+    [HttpPut("profile/prefs")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<OrgProfileDto> UpdatePrefs([FromBody] UpdateOrgPrefs body, CancellationToken ct) => mediator.Send(body, ct);
+}

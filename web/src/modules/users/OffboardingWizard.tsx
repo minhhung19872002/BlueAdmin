@@ -1,0 +1,229 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, App, Button, Checkbox, Drawer, Modal, Space, Spin, Steps, Table, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
+import type { Me } from '../../api/me';
+import { useOffboardingPlan, useOffboardingPreview, useOffboardingRun, type OffboardingInput, type OffboardingStep, type PreviewItem } from '../../api/products';
+import { DescriptorForm, checkField, toWire } from '../../components/DescriptorForm';
+import { SourceState } from '../../components/SourceState';
+import { ErrorView } from '../../components/Pages';
+import { errorText } from '../../components/Gated';
+import { OperationProgress } from './OperationProgress';
+
+type Params = Record<string, Record<string, unknown>>;
+
+/** Offboarding wizard (spec 6.2.7): choose steps → preview (dry run) → run in background with a result per step. */
+export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const plan = useOffboardingPlan(userId);
+  const preview = useOffboardingPreview(userId);
+  const run = useOffboardingRun(userId);
+  const [step, setStep] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [params, setParams] = useState<Params>({});
+  const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
+  const [operationId, setOperationId] = useState<string | null>(null);
+  const d = plan.data;
+
+  const productSteps = useMemo(
+    () => (d?.products ?? []).flatMap((p) => (p.steps.value ?? []).map((s) => ({ product: p.product, name: p.name, step: s, key: `${p.product}:${s.id}` }))),
+    [d],
+  );
+
+  useEffect(() => {
+    if (!d) return;
+    const initial = new Set<string>();
+    d.directory.filter((x) => x.defaultSelected && x.capability.available).forEach((x) => initial.add(`ID:${x.id}`));
+    productSteps.filter((x) => x.step.defaultSelected).forEach((x) => initial.add(x.key));
+    setSelected(initial);
+    // Suggested values (e.g. the manager) come in each parameter's value (contract 6.1).
+    setParams(Object.fromEntries(productSteps.map((x) => [x.key, Object.fromEntries((x.step.parameters ?? []).map((f) => [f.key, f.value]))])));
+  }, [d, productSteps]);
+
+  const labelOf = (key: string): string => {
+    if (key.startsWith('ID:')) return t(`offboarding.directory.${key.slice(3)}`);
+    const ps = productSteps.find((x) => x.key === key);
+    return ps ? `${ps.name}: ${ps.step.title ?? ps.step.id}` : key;
+  };
+
+  const toggle = (key: string, on: boolean, s?: OffboardingStep, product?: string) => {
+    const next = new Set(selected);
+    if (on) {
+      next.add(key);
+      (s?.conflicts ?? []).forEach((c) => next.delete(`${product}:${c}`));
+      (s?.requires ?? []).forEach((r) => next.add(`${product}:${r}`));
+    } else {
+      next.delete(key);
+    }
+    setSelected(next);
+  };
+
+  const input = (): OffboardingInput => ({
+    directory: [...selected].filter((k) => k.startsWith('ID:')).map((k) => k.slice(3)),
+    products: (d?.products ?? [])
+      .map((p) => ({
+        product: p.product,
+        steps: productSteps.filter((x) => x.product === p.product && selected.has(x.key)).map((x) => ({ id: x.step.id, parameters: toWire(params[x.key] ?? {}) })),
+      }))
+      .filter((p) => p.steps.length > 0),
+  });
+
+  const paramErrors = productSteps
+    .filter((x) => selected.has(x.key))
+    .some((x) => (x.step.parameters ?? []).some((f) => checkField(f, params[x.key]?.[f.key]) !== null));
+
+  const doPreview = async () => {
+    try {
+      setPreviewItems(await preview.mutateAsync(input()));
+      setStep(1);
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  const doRun = () => {
+    const destructive = productSteps.filter((x) => selected.has(x.key) && x.step.destructive);
+    const go = async () => {
+      try {
+        const op = await run.mutateAsync(input());
+        setOperationId(op.id);
+        setStep(2);
+      } catch (e) {
+        void message.error(errorText(t, e));
+      }
+    };
+    if (destructive.length === 0) {
+      void go();
+      return;
+    }
+    // Destructive steps lose data for good: two confirmations (contract 6.1).
+    Modal.confirm({
+      title: t('offboarding.destructiveTitle'),
+      content: destructive.map((x) => labelOf(x.key)).join(', '),
+      okText: t('common.next'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: () =>
+        Modal.confirm({
+          title: t('offboarding.destructiveConfirm', { name: d?.displayName }),
+          okText: t('offboarding.run'),
+          okButtonProps: { danger: true },
+          cancelText: t('home.cancel'),
+          onOk: go,
+        }),
+    });
+  };
+
+  return (
+    <Drawer open width={760} onClose={onClose} title={t('offboarding.title', { name: d?.displayName ?? '' })} destroyOnClose>
+      {plan.isPending && <Spin />}
+      {plan.isError && <ErrorView error={plan.error} onRetry={() => void plan.refetch()} />}
+      {d && (
+        <Space direction="vertical" className="ba-full" size="large">
+          <Steps current={step} className="ba-steps" items={[{ title: t('offboarding.step.choose') }, { title: t('offboarding.step.preview') }, { title: t('offboarding.step.run') }]} />
+          {step === 0 && (
+            <>
+              <Typography.Title level={3} className="ba-h3">
+                {t('systems.ID')}
+              </Typography.Title>
+              {d.directory.map((x) => (
+                <div key={x.id} className="ba-vertical">
+                  <Checkbox checked={selected.has(`ID:${x.id}`)} disabled={!x.capability.available} onChange={(e) => toggle(`ID:${x.id}`, e.target.checked)}>
+                    {t(`offboarding.directory.${x.id}`)}
+                    {x.count !== null && ` (${x.count})`}
+                  </Checkbox>
+                  {!x.capability.available && x.capability.awaitingRequest && (
+                    <Typography.Text type="secondary">{t('state.AwaitingBlueId', { request: x.capability.awaitingRequest })}</Typography.Text>
+                  )}
+                </div>
+              ))}
+              {d.products.map((p) => (
+                <div key={p.product} className="ba-vertical">
+                  <Typography.Title level={3} className="ba-h3">
+                    {p.name}
+                  </Typography.Title>
+                  {!p.steps.ok && <SourceState result={p.steps} systemName={p.name} />}
+                  {(p.steps.value ?? []).map((s) => {
+                    const key = `${p.product}:${s.id}`;
+                    return (
+                      <div key={key} className="ba-vertical">
+                        <Checkbox checked={selected.has(key)} onChange={(e) => toggle(key, e.target.checked, s, p.product)}>
+                          {s.title ?? s.id} {s.destructive && <Tag color="error">{t('offboarding.destructive')}</Tag>}
+                        </Checkbox>
+                        {s.description && <Typography.Text type="secondary">{s.description}</Typography.Text>}
+                        {selected.has(key) && (s.parameters ?? []).length > 0 && (
+                          <DescriptorFormInline
+                            fields={s.parameters ?? []}
+                            values={params[key] ?? {}}
+                            me={me}
+                            onChange={(values) => setParams((all) => ({ ...all, [key]: values }))}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+              <Button type="primary" disabled={selected.size === 0 || paramErrors} loading={preview.isPending} onClick={() => void doPreview()}>
+                {t('offboarding.preview')}
+              </Button>
+            </>
+          )}
+          {step === 1 && (
+            <>
+              <Alert type="info" showIcon message={t('offboarding.previewHelp')} />
+              <Table<PreviewItem>
+                rowKey="key"
+                size="small"
+                pagination={false}
+                dataSource={previewItems}
+                columns={[
+                  { title: t('operation.item'), render: (_, r) => labelOf(r.key) },
+                  {
+                    title: t('operation.result'),
+                    dataIndex: 'status',
+                    render: (v: string) => <Tag color={v === 'WOULD_SUCCEED' ? 'success' : 'error'}>{t(`offboarding.status.${v}`, { defaultValue: v })}</Tag>,
+                  },
+                  {
+                    title: t('operation.reason'),
+                    render: (_, r) => (r.request ? t('state.AwaitingBlueId', { request: r.request }) : (r.message ?? (r.code ? t(`error.${r.code}`, { defaultValue: r.code }) : ''))),
+                  },
+                ]}
+              />
+              <Space>
+                <Button onClick={() => setStep(0)}>{t('common.back')}</Button>
+                <Button type="primary" danger loading={run.isPending} onClick={doRun}>
+                  {t('offboarding.run')}
+                </Button>
+              </Space>
+            </>
+          )}
+          {step === 2 && operationId && <OperationProgress id={operationId} onClose={onClose} itemLabel={(i) => labelOf(i.key)} />}
+        </Space>
+      )}
+    </Drawer>
+  );
+}
+
+/** Parameters of one step, edited in place (no own save button; sent with the run). */
+function DescriptorFormInline({
+  fields,
+  values,
+  me,
+  onChange,
+}: {
+  fields: NonNullable<OffboardingStep['parameters']>;
+  values: Record<string, unknown>;
+  me: Me;
+  onChange: (values: Record<string, unknown>) => void;
+}) {
+  return (
+    <DescriptorForm
+      doc={{ fields: fields.map((f) => ({ ...f, value: values[f.key] ?? f.value })) }}
+      canEdit
+      locale={me.locale}
+      timeZone={me.timeZone}
+      onDraft={(changes) => onChange({ ...values, ...changes })}
+    />
+  );
+}

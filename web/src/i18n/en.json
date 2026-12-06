@@ -126,7 +126,7 @@
     "forbidden": "You don't have permission for this.",
     "csrf_failed": "The page is out of date. Reload and try again.",
     "not_found": "Not found.",
-    "reauth_required": "Confirm it's you to continue.",
+    "reauth_required": "Sign in again to change this.",
     "validation_failed": "Check the highlighted field.",
     "etag_mismatch": "Someone else changed this. Reload to see the latest.",
     "generic": "Error code: {{code}}",
@@ -178,7 +178,24 @@
     "purchase_kind_invalid": "Unknown request.",
     "contact_name_invalid": "Enter a contact name.",
     "contact_email_invalid": "Enter a valid email.",
-    "domain_not_found": "The domain isn't in your organization."
+    "domain_not_found": "The domain isn't in your organization.",
+    "field_required": "This field is required.",
+    "field_invalid": "The value doesn't meet the field's rules.",
+    "field_unknown": "Unknown field.",
+    "field_read_only": "This field can't be changed.",
+    "product_not_found": "Unknown product.",
+    "cannot_offboard_self": "You can't offboard yourself.",
+    "step_unknown": "Unknown step.",
+    "no_steps": "Choose at least one step.",
+    "duplicate_product": "A product appears twice.",
+    "too_many_fields": "Too many fields at once.",
+    "too_many_tiles": "At most 24 tiles.",
+    "tile_name_invalid": "Enter a tile name (up to 64 characters).",
+    "url_must_be_https": "The address must start with https://.",
+    "step_failed": "The step failed.",
+    "step_result_missing": "The product didn't report this step.",
+    "operation_timeout": "The product didn't finish in time.",
+    "step_conflict": "Two chosen steps exclude each other."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -199,7 +216,12 @@
     "skipped": "Skipped",
     "none": "None",
     "typeToSearch": "Type at least 2 characters",
-    "noResults": "No results"
+    "noResults": "No results",
+    "save": "Save",
+    "yes": "Yes",
+    "no": "No",
+    "secondsUnit": "s",
+    "seconds": "{{count}} s"
   },
   "systems": {
     "ID": "BlueID",
@@ -344,8 +366,7 @@
       "groups": "Groups",
       "roles": "Admin roles",
       "directReports": "Direct reports",
-      "viaGroup": "From a group",
-      "productCardLater": "{{product}} settings for this user appear here."
+      "viaGroup": "From a group"
     },
     "deleted": {
       "help": "Deleted users can be restored for 30 days, then they are removed for good."
@@ -376,7 +397,8 @@
       "users.bulk.removeLicense": "Remove a license",
       "users.bulk.delete": "Delete users",
       "users.bulk.block": "Block sign-in",
-      "users.import": "Add multiple users"
+      "users.import": "Add multiple users",
+      "users.offboarding": "Offboard user"
     }
   },
   "groups": {
@@ -610,6 +632,66 @@
         "title": "Move existing email",
         "help": "Import mail with {{detail}}'s own tool."
       }
+    }
+  },
+  "fields": {
+    "sensitive": "Needs a fresh sign-in",
+    "openInProduct": "Open in the product"
+  },
+  "offboarding": {
+    "open": "Offboard user",
+    "title": "Offboard {{name}}",
+    "preview": "Preview",
+    "run": "Run",
+    "previewHelp": "Nothing has changed yet. Check what each step would do, then run.",
+    "destructive": "Deletes data",
+    "destructiveTitle": "These steps delete data for good",
+    "destructiveConfirm": "Delete the data of {{name}} now? This can't be undone.",
+    "step": {
+      "choose": "Choose steps",
+      "preview": "Preview",
+      "run": "Result"
+    },
+    "directory": {
+      "blockSignIn": "Block sign-in",
+      "revokeSessions": "Sign out of all sessions",
+      "removeGroups": "Remove from groups",
+      "removeLicenses": "Remove licenses"
+    },
+    "status": {
+      "WOULD_SUCCEED": "Will work",
+      "WOULD_FAIL": "Will fail",
+      "SUCCEEDED": "Done",
+      "FAILED": "Failed",
+      "SKIPPED": "Skipped",
+      "RUNNING": "Running"
+    }
+  },
+  "settings": {
+    "open": "Open settings",
+    "security": {
+      "passwordPolicy": "Password policy",
+      "defaultMfa": "Multifactor authentication by default",
+      "selfServiceReset": "Self-service password reset",
+      "tokenPolicy": "Session and token lifetime"
+    },
+    "profile": {
+      "organization": "Organization",
+      "edit": "Edit",
+      "name": "Name",
+      "locale": "Default language",
+      "timeZone": "Default time zone",
+      "dataRegion": "Data region",
+      "branding": "Branding (logo and colors)",
+      "editBranding": "Edit branding",
+      "tiles": "Custom app tiles",
+      "tilesHelp": "Tiles appear in the app launcher of everyone in the organization.",
+      "tileName": "Name",
+      "tileUrl": "Address (https)",
+      "addTile": "Add tile",
+      "removeTile": "Remove tile",
+      "reportPrivacy": "Report privacy",
+      "concealNames": "Show pseudonyms instead of names in usage reports"
     }
   }
 }

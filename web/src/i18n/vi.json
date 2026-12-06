@@ -126,7 +126,7 @@
     "forbidden": "Bạn không có quyền làm việc này.",
     "csrf_failed": "Trang đã cũ. Tải lại rồi thử lại.",
     "not_found": "Không tìm thấy.",
-    "reauth_required": "Xác nhận lại danh tính để tiếp tục.",
+    "reauth_required": "Đăng nhập lại để đổi mục này.",
     "validation_failed": "Kiểm tra lại trường được đánh dấu.",
     "etag_mismatch": "Người khác vừa thay đổi mục này. Tải lại để xem bản mới nhất.",
     "generic": "Mã lỗi: {{code}}",
@@ -178,7 +178,24 @@
     "purchase_kind_invalid": "Loại yêu cầu không hợp lệ.",
     "contact_name_invalid": "Nhập người liên hệ.",
     "contact_email_invalid": "Nhập thư hợp lệ.",
-    "domain_not_found": "Tên miền không thuộc tổ chức."
+    "domain_not_found": "Tên miền không thuộc tổ chức.",
+    "field_required": "Trường này bắt buộc.",
+    "field_invalid": "Giá trị không đúng quy định của trường.",
+    "field_unknown": "Trường không tồn tại.",
+    "field_read_only": "Trường này không sửa được.",
+    "product_not_found": "Sản phẩm không tồn tại.",
+    "cannot_offboard_self": "Bạn không thể tự cho mình nghỉ việc.",
+    "step_unknown": "Bước không tồn tại.",
+    "no_steps": "Chọn ít nhất một bước.",
+    "duplicate_product": "Một sản phẩm bị lặp.",
+    "too_many_fields": "Quá nhiều trường một lúc.",
+    "too_many_tiles": "Tối đa 24 ô.",
+    "tile_name_invalid": "Nhập tên ô (tối đa 64 ký tự).",
+    "url_must_be_https": "Địa chỉ phải bắt đầu bằng https://.",
+    "step_failed": "Bước bị lỗi.",
+    "step_result_missing": "Sản phẩm không báo kết quả bước này.",
+    "operation_timeout": "Sản phẩm không xong kịp.",
+    "step_conflict": "Hai bước đã chọn loại trừ nhau."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -199,7 +216,12 @@
     "skipped": "Bỏ qua",
     "none": "Không có",
     "typeToSearch": "Gõ ít nhất 2 ký tự",
-    "noResults": "Không có kết quả"
+    "noResults": "Không có kết quả",
+    "save": "Lưu",
+    "yes": "Có",
+    "no": "Không",
+    "secondsUnit": "giây",
+    "seconds": "{{count}} giây"
   },
   "systems": {
     "ID": "BlueID",
@@ -344,8 +366,7 @@
       "groups": "Nhóm",
       "roles": "Vai trò quản trị",
       "directReports": "Cấp dưới trực tiếp",
-      "viaGroup": "Từ nhóm",
-      "productCardLater": "Cài đặt {{product}} của người này hiện ở đây."
+      "viaGroup": "Từ nhóm"
     },
     "deleted": {
       "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn."
@@ -376,7 +397,8 @@
       "users.bulk.removeLicense": "Gỡ giấy phép",
       "users.bulk.delete": "Xoá người dùng",
       "users.bulk.block": "Chặn đăng nhập",
-      "users.import": "Thêm nhiều người dùng"
+      "users.import": "Thêm nhiều người dùng",
+      "users.offboarding": "Cho nghỉ việc"
     }
   },
   "groups": {
@@ -610,6 +632,66 @@
         "title": "Chuyển thư cũ sang",
         "help": "Nhập thư bằng công cụ của {{detail}}."
       }
+    }
+  },
+  "fields": {
+    "sensitive": "Cần đăng nhập lại",
+    "openInProduct": "Mở trong sản phẩm"
+  },
+  "offboarding": {
+    "open": "Cho nghỉ việc",
+    "title": "Cho {{name}} nghỉ việc",
+    "preview": "Xem trước",
+    "run": "Chạy",
+    "previewHelp": "Chưa có gì thay đổi. Xem từng bước sẽ làm gì rồi chạy.",
+    "destructive": "Xoá dữ liệu",
+    "destructiveTitle": "Các bước này xoá dữ liệu vĩnh viễn",
+    "destructiveConfirm": "Xoá dữ liệu của {{name}} ngay? Không hoàn tác được.",
+    "step": {
+      "choose": "Chọn bước",
+      "preview": "Xem trước",
+      "run": "Kết quả"
+    },
+    "directory": {
+      "blockSignIn": "Chặn đăng nhập",
+      "revokeSessions": "Đăng xuất mọi phiên",
+      "removeGroups": "Gỡ khỏi các nhóm",
+      "removeLicenses": "Gỡ giấy phép"
+    },
+    "status": {
+      "WOULD_SUCCEED": "Sẽ làm được",
+      "WOULD_FAIL": "Sẽ lỗi",
+      "SUCCEEDED": "Xong",
+      "FAILED": "Lỗi",
+      "SKIPPED": "Bỏ qua",
+      "RUNNING": "Đang chạy"
+    }
+  },
+  "settings": {
+    "open": "Mở cài đặt",
+    "security": {
+      "passwordPolicy": "Chính sách mật khẩu",
+      "defaultMfa": "Xác thực nhiều yếu tố mặc định",
+      "selfServiceReset": "Tự đặt lại mật khẩu",
+      "tokenPolicy": "Thời hạn phiên và thẻ"
+    },
+    "profile": {
+      "organization": "Tổ chức",
+      "edit": "Sửa",
+      "name": "Tên",
+      "locale": "Ngôn ngữ mặc định",
+      "timeZone": "Múi giờ mặc định",
+      "dataRegion": "Vùng dữ liệu",
+      "branding": "Thương hiệu (logo và màu)",
+      "editBranding": "Sửa thương hiệu",
+      "tiles": "Ô ứng dụng tuỳ chỉnh",
+      "tilesHelp": "Các ô hiện trong trình chuyển ứng dụng của mọi người trong tổ chức.",
+      "tileName": "Tên",
+      "tileUrl": "Địa chỉ (https)",
+      "addTile": "Thêm ô",
+      "removeTile": "Bỏ ô",
+      "reportPrivacy": "Quyền riêng tư của báo cáo",
+      "concealNames": "Hiện bí danh thay cho tên trong báo cáo sử dụng"
     }
   }
 }

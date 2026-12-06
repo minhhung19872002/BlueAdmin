@@ -24,6 +24,7 @@ public static class OperationKinds
     public const string Delete = "users.bulk.delete";
     public const string Block = "users.bulk.block";
     public const string Import = "users.import";
+    public const string Offboarding = "users.offboarding";
 }
 
 /// <summary>Shared start/finish of a background operation; items are saved as they finish so progress shows live.</summary>

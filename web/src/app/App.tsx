@@ -20,6 +20,9 @@ import { RolesPage } from '../modules/roles/RolesPage';
 import { BillingPage } from '../modules/billing/BillingPage';
 import { DomainsPage } from '../modules/setup/DomainsPage';
 import { SetupGuidePage } from '../modules/setup/SetupGuidePage';
+import { ServicesPage } from '../modules/settings/ServicesPage';
+import { SecurityPage } from '../modules/settings/SecurityPage';
+import { OrgProfilePage } from '../modules/settings/OrgProfilePage';
 import { UiPrefsContext } from './prefs';
 
 const queryClient = new QueryClient({
@@ -75,6 +78,15 @@ function SignedInApp() {
             <Route path="/setup" element={<SetupGuidePage />} />
             <Route path="/setup/domains" element={<DomainsPage />} />
             <Route path="/setup/domains/:domain" element={<DomainsPage />} />
+          </>
+        )}
+        {data.permissions.includes('SettingsRead') && (
+          <>
+            <Route path="/settings" element={<ServicesPage me={data} />} />
+            <Route path="/settings/services" element={<ServicesPage me={data} />} />
+            <Route path="/settings/services/:product" element={<ServicesPage me={data} />} />
+            <Route path="/settings/security" element={<SecurityPage me={data} />} />
+            <Route path="/settings/profile" element={<OrgProfilePage />} />
           </>
         )}
         <Route path="*" element={<NotFoundPage />} />

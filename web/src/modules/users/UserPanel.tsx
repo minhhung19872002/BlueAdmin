@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Alert, App, Button, Descriptions, Drawer, Form, Input, List, Modal, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { App, Button, Descriptions, Drawer, Form, Input, List, Modal, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
@@ -8,6 +8,8 @@ import { ErrorView } from '../../components/Pages';
 import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
+import { ProductCardTab } from './ProductCardTab';
+import { OffboardingWizard } from './OffboardingWizard';
 
 const profileFields = ['displayName', 'givenName', 'familyName', 'jobTitle', 'department', 'office', 'mobilePhone', 'businessPhone', 'employeeId', 'usageLocation'] as const;
 type ProfileField = (typeof profileFields)[number];
@@ -35,16 +37,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
               ...d.products.map((p) => ({
                 key: `product:${p.key}`,
                 label: p.name,
-                children: (
-                  <Space direction="vertical" className="ba-full">
-                    <Alert type="info" showIcon message={t('users.panel.productCardLater', { product: p.name })} />
-                    {p.adminCenterUrl && (
-                      <Button href={p.adminCenterUrl} target="_blank" rel="noreferrer">
-                        {t('state.openProductAdmin', { system: p.name })}
-                      </Button>
-                    )}
-                  </Space>
-                ),
+                children: <ProductCardTab me={me} userId={d.user.id} product={p.key} name={p.name} adminCenterUrl={p.adminCenterUrl} />,
               })),
               { key: 'signins', label: t('users.panel.signIns'), children: <SourceState result={d.signIns} systemName={t('systems.ID')} /> },
             ]}
@@ -64,6 +57,7 @@ function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onD
   const u = detail.user;
   const writable = can(me, 'UsersWrite');
   const self = u.id === me.sub;
+  const [offboarding, setOffboarding] = useState(false);
 
   useEffect(() => {
     form.setFieldsValue(Object.fromEntries(profileFields.map((f) => [f, (u[f] as string | null) ?? ''])) as Record<ProfileField, string>);
@@ -119,11 +113,17 @@ function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onD
             : action('unblock')}
           {action('revokeSessions')}
           {action('resetMfa')}
+          {u.accountType !== 'RESOURCE' && (
+            <Button disabled={self} onClick={() => setOffboarding(true)}>
+              {t('offboarding.open')}
+            </Button>
+          )}
           <Button danger disabled={self} onClick={confirmDelete}>
             {t('users.delete')}
           </Button>
         </Space>
       )}
+      {offboarding && <OffboardingWizard me={me} userId={u.id} onClose={() => setOffboarding(false)} />}
       <Form form={form} layout="vertical" disabled={!writable} onFinish={(v) => void save(v)}>
         <div className="ba-form-grid">
           {profileFields.map((f) => (

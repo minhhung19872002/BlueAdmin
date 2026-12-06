@@ -1,0 +1,206 @@
+using System.Net;
+using System.Text.Json;
+using BlueAdmin.IntegrationTests.Fakes;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueAdmin.IntegrationTests;
+
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase5ProductsTests(BlueAdminFixture fx)
+{
+    private static string Unique(string p) => p + Guid.NewGuid().ToString("N")[..8];
+
+    private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    [Fact]
+    public async Task Product_card_is_read_and_edited_with_etag_and_a_broken_product_only_loses_its_card()
+    {
+        var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("card") + "@acme.test", "Card User");
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var card = await b.GetJsonAsync<JsonElement>($"/api/users/{u.Id}/cards/MAIL");
+        card.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok", card.ToString());
+        card.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+        var doc = card.GetProperty("card").GetProperty("value");
+        var etag = doc.GetProperty("etag").GetString();
+        doc.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("key").GetString()).Should().Contain(["quotaGb", "forwardTo", "future"]);
+
+        var noEtag = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { quotaGb = 80 } });
+        noEtag.StatusCode.Should().Be((HttpStatusCode)428);
+
+        var ok = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { quotaGb = 80 } }, etag);
+        ok.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = await Json(ok);
+        updated.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "quotaGb").GetProperty("value").GetInt32().Should().Be(80);
+
+        var stale = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { quotaGb = 90 } }, etag);
+        stale.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        (await Json(stale)).GetProperty("code").GetString().Should().Be("etag_mismatch");
+
+        var readOnly = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { usedBytes = 1 } }, updated.GetProperty("etag").GetString());
+        readOnly.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(readOnly)).GetProperty("field").GetString().Should().Be("usedBytes");
+
+        fx.Chat.Mode = FakeProductMode.Broken;
+        fx.Drive.Mode = FakeProductMode.NotImplemented;
+        try
+        {
+            var chat = await b.GetJsonAsync<JsonElement>($"/api/users/{u.Id}/cards/CHAT");
+            chat.GetProperty("card").GetProperty("state").GetString().Should().Be("Unavailable");
+            var drive = await b.GetJsonAsync<JsonElement>($"/api/users/{u.Id}/cards/DRIVE");
+            drive.GetProperty("card").GetProperty("state").GetString().Should().Be("Unsupported");
+            drive.GetProperty("card").GetProperty("adminUrl").GetString().Should().EndWith("/admin");
+        }
+        finally
+        {
+            fx.Chat.Mode = FakeProductMode.Normal;
+            fx.Drive.Mode = FakeProductMode.Normal;
+        }
+
+        var audit = await b.GetJsonAsync<JsonElement>("/api/audit/actions?action=product.card.update");
+        audit.GetProperty("items").EnumerateArray().Should().Contain(a => a.GetProperty("target").GetString() == u.Id);
+    }
+
+    [Fact]
+    public async Task Sensitive_card_field_needs_a_recent_sign_in()
+    {
+        var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("hold") + "@acme.test", "Hold User");
+        fx.BlueId.AuthAge = TimeSpan.FromMinutes(30);
+        HttpResponseMessage r;
+        string? etag;
+        try
+        {
+            using var old = await fx.SignInAsync(fx.GlobalAdmin);
+            etag = (await old.GetJsonAsync<JsonElement>($"/api/users/{u.Id}/cards/MAIL")).GetProperty("card").GetProperty("value").GetProperty("etag").GetString();
+            r = await old.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { litigationHold = true } }, etag);
+            r.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await Json(r)).GetProperty("code").GetString().Should().Be("reauth_required");
+            (await old.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { quotaGb = 70 } }, etag)).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        finally
+        {
+            fx.BlueId.AuthAge = TimeSpan.Zero;
+        }
+        using var fresh = await fx.SignInAsync(fx.GlobalAdmin);
+        etag = (await fresh.GetJsonAsync<JsonElement>($"/api/users/{u.Id}/cards/MAIL")).GetProperty("card").GetProperty("value").GetProperty("etag").GetString();
+        (await fresh.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { litigationHold = true } }, etag)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Helpdesk_is_refused_by_the_product_and_cannot_edit_or_offboard()
+    {
+        var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("hd") + "@acme.test", "HD User");
+        using var b = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var card = await b.GetJsonAsync<JsonElement>($"/api/users/{u.Id}/cards/MAIL");
+        // The product decides who reads its card (contract 2.3): helpdesk is not a mail admin.
+        card.GetProperty("card").GetProperty("state").GetString().Should().Be("Forbidden");
+        card.GetProperty("canEdit").GetBoolean().Should().BeFalse();
+        (await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}/cards/MAIL", new { values = new { quotaGb = 60 } }, "\"x\"")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await b.GetAsync($"/api/users/{u.Id}/offboarding")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Offboarding_previews_then_runs_product_and_directory_steps_in_background()
+    {
+        var leaver = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("leaver") + "@acme.test", "Leaver");
+        leaver.Licenses.Add("mail.standard");
+        var g = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Team"));
+        g.Members.Add(("user", leaver.Id));
+        var manager = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("boss") + "@acme.test", "Boss");
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+
+        var plan = await b.GetJsonAsync<JsonElement>($"/api/users/{leaver.Id}/offboarding");
+        var dir = plan.GetProperty("directory").EnumerateArray().ToDictionary(d => d.GetProperty("id").GetString()!);
+        dir["removeGroups"].GetProperty("count").GetInt32().Should().Be(1);
+        dir["removeLicenses"].GetProperty("count").GetInt32().Should().Be(1);
+        dir["blockSignIn"].GetProperty("capability").GetProperty("awaitingRequest").GetString().Should().Be("B-02");
+        plan.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL")
+            .GetProperty("steps").GetProperty("value").EnumerateArray().Select(s => s.GetProperty("id").GetString()).Should().Equal("keepData", "wipeData");
+
+        var input = new
+        {
+            directory = new[] { "removeGroups", "removeLicenses", "blockSignIn" },
+            products = new object[]
+            {
+                new { product = "MAIL", steps = new[] { new { id = "keepData", parameters = new Dictionary<string, object> { ["grantTo"] = manager.Id } } } },
+                new { product = "CHAT", steps = new[] { new { id = "keepData", parameters = new Dictionary<string, object>() } } },
+            },
+        };
+        var preview = await Json(await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding/preview", input));
+        var pv = preview.EnumerateArray().ToDictionary(x => x.GetProperty("key").GetString()!, x => x.GetProperty("status").GetString());
+        pv["MAIL:keepData"].Should().Be("WOULD_SUCCEED");
+        pv["CHAT:keepData"].Should().Be("WOULD_FAIL");
+        pv["ID:blockSignIn"].Should().Be("WOULD_FAIL");
+        fx.Mail.ExecutedSteps.Should().NotContain(x => x.Sub == leaver.Id);
+        g.Members.Should().Contain(("user", leaver.Id));
+
+        var run = await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding", input);
+        run.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var opId = (await Json(run)).GetProperty("id").GetString();
+        JsonElement op = default;
+        for (var i = 0; i < 100; i++)
+        {
+            op = await b.GetJsonAsync<JsonElement>($"/api/operations/{opId}");
+            if (op.GetProperty("state").GetString() is not ("Queued" or "Running")) break;
+            await Task.Delay(100);
+        }
+        op.GetProperty("state").GetString().Should().Be("PartiallySucceeded");
+        var items = op.GetProperty("items").EnumerateArray().ToDictionary(x => x.GetProperty("key").GetString()!, x => x);
+        items["MAIL:keepData"].GetProperty("state").GetString().Should().Be("Succeeded");
+        items["CHAT:keepData"].GetProperty("state").GetString().Should().Be("Failed");
+        items["ID:removeGroups"].GetProperty("state").GetString().Should().Be("Succeeded");
+        items["ID:removeLicenses"].GetProperty("state").GetString().Should().Be("Succeeded");
+        items["ID:blockSignIn"].GetProperty("request").GetString().Should().Be("B-02");
+        fx.Mail.ExecutedSteps.Should().ContainSingle(x => x.Sub == leaver.Id && x.Step == "keepData");
+        g.Members.Should().NotContain(("user", leaver.Id));
+        leaver.Licenses.Should().BeEmpty();
+
+        var self = await b.SendAsync(HttpMethod.Post, $"/api/users/{fx.GlobalAdmin.Id}/offboarding/preview", input);
+        (await Json(self)).GetProperty("code").GetString().Should().Be("cannot_offboard_self");
+    }
+
+    [Fact]
+    public async Task Service_settings_are_drawn_by_descriptor_and_written_with_etag()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var services = await b.GetJsonAsync<JsonElement>("/api/settings/services");
+        services.EnumerateArray().Select(s => s.GetProperty("key").GetString()).Should().BeEquivalentTo(["MAIL", "CHAT", "DRIVE"]);
+        var drive = await b.GetJsonAsync<JsonElement>("/api/settings/services/DRIVE");
+        var etag = drive.GetProperty("settings").GetProperty("value").GetProperty("etag").GetString();
+        var r = await b.SendAsync(HttpMethod.Patch, "/api/settings/services/DRIVE", new { values = new { quotaGb = 100 } }, etag);
+        r.StatusCode.Should().Be(HttpStatusCode.OK);
+        fx.Drive.Settings["quotaGb"].GetInt32().Should().Be(100);
+        var bad = await b.SendAsync(HttpMethod.Patch, "/api/settings/services/DRIVE", new { values = new { quotaGb = 5000 } }, (await Json(r)).GetProperty("etag").GetString());
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.GetAsync("/api/settings/services/NOPE")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var security = await b.GetJsonAsync<JsonElement>("/api/settings/security");
+        security.GetProperty("tokenPolicy").GetProperty("request").GetString().Should().Be("B-02");
+        var mailSec = security.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL");
+        mailSec.GetProperty("settings").GetProperty("value").GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("key").GetString()).Should().Equal("externalSharing");
+    }
+
+    [Fact]
+    public async Task Org_profile_tiles_and_report_privacy_are_saved_and_audited()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var profile = await b.GetJsonAsync<JsonElement>("/api/settings/profile");
+        profile.GetProperty("tenant").GetProperty("value").GetProperty("name").GetString().Should().NotBeNullOrEmpty();
+        profile.GetProperty("editTenant").GetProperty("awaitingRequest").GetString().Should().Be("B-03");
+
+        var bad = await b.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { tiles = new[] { new { name = "Intranet", url = "http://intranet.acme.test" } } });
+        (await Json(bad)).GetProperty("code").GetString().Should().Be("url_must_be_https");
+
+        var ok = await b.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { tiles = new[] { new { name = "Intranet", url = "https://intranet.acme.test" } }, concealNames = false });
+        ok.StatusCode.Should().Be(HttpStatusCode.OK);
+        var saved = await Json(ok);
+        saved.GetProperty("tiles")[0].GetProperty("name").GetString().Should().Be("Intranet");
+        saved.GetProperty("concealNames").GetBoolean().Should().BeFalse();
+
+        var audit = await b.GetJsonAsync<JsonElement>("/api/audit/actions?action=org.tiles.update");
+        audit.GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.GetAsync("/api/settings/profile")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+}

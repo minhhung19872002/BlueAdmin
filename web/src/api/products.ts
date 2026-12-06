@@ -1,0 +1,138 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http } from './client';
+import type { Capability, Operation, Source } from './users';
+import type { DescriptorDoc, FieldDescriptor } from '../components/DescriptorForm';
+import { toWire } from '../components/DescriptorForm';
+
+export interface ProductCard {
+  product: string;
+  name: string;
+  adminCenterUrl: string | null;
+  card: Source<DescriptorDoc>;
+  canEdit: boolean;
+}
+
+export interface OffboardingStep {
+  id: string;
+  title?: string;
+  description?: string;
+  defaultSelected: boolean;
+  destructive: boolean;
+  requires?: string[] | null;
+  conflicts?: string[] | null;
+  parameters?: FieldDescriptor[] | null;
+}
+
+export interface OffboardingPlan {
+  userId: string;
+  displayName: string;
+  userPrincipalName: string;
+  managerId: string | null;
+  managerName: string | null;
+  directory: { id: string; defaultSelected: boolean; capability: Capability; count: number | null }[];
+  products: { product: string; name: string; adminCenterUrl: string | null; steps: Source<OffboardingStep[]> }[];
+}
+
+export interface OffboardingInput {
+  directory: string[];
+  products: { product: string; steps: { id: string; parameters: Record<string, unknown> }[] }[];
+}
+
+export interface PreviewItem {
+  key: string;
+  status: string;
+  code: string | null;
+  request: string | null;
+  message: string | null;
+}
+
+export interface ServiceEntry {
+  key: string;
+  name: string;
+  adminCenterUrl: string | null;
+  canEdit: boolean;
+}
+
+export interface ProductSettings {
+  product: string;
+  name: string;
+  adminCenterUrl: string | null;
+  settings: Source<DescriptorDoc>;
+  canEdit: boolean;
+}
+
+export interface SecuritySettings {
+  tokenPolicy: Source<unknown>;
+  passwordPolicy: Source<unknown>;
+  defaultMfa: Source<unknown>;
+  selfServiceReset: Source<unknown>;
+  products: ProductSettings[];
+  canEdit: boolean;
+}
+
+export interface Tile {
+  id?: string;
+  name: string;
+  url: string;
+  description?: string | null;
+  iconUrl?: string | null;
+}
+
+export interface OrgProfile {
+  tenant: Source<{ id: string; name: string; defaultLocale: string | null; defaultTimeZone: string | null; dataRegion: string | null; status: string | null }>;
+  editTenant: Capability;
+  branding: Capability;
+  tiles: Tile[];
+  concealNames: boolean;
+  canEdit: boolean;
+}
+
+const enc = encodeURIComponent;
+
+export const useUserCard = (userId: string, product: string) =>
+  useQuery({ queryKey: ['card', userId, product], queryFn: ({ signal }) => http.get<ProductCard>(`/api/users/${enc(userId)}/cards/${enc(product)}`, signal) });
+
+export function usePatchCard(userId: string, product: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { values: Record<string, unknown>; etag: string }) => http.patch<DescriptorDoc>(`/api/users/${enc(userId)}/cards/${enc(product)}`, { values: toWire(v.values) }, v.etag),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['card', userId, product] }),
+  });
+}
+
+export const useOffboardingPlan = (userId: string) =>
+  useQuery({ queryKey: ['offboarding', userId], queryFn: ({ signal }) => http.get<OffboardingPlan>(`/api/users/${enc(userId)}/offboarding`, signal) });
+
+export const useOffboardingPreview = (userId: string) =>
+  useMutation({ mutationFn: (input: OffboardingInput) => http.post<PreviewItem[]>(`/api/users/${enc(userId)}/offboarding/preview`, input) });
+
+export const useOffboardingRun = (userId: string) =>
+  useMutation({ mutationFn: (input: OffboardingInput) => http.post<Operation>(`/api/users/${enc(userId)}/offboarding`, input) });
+
+export const useServices = () => useQuery({ queryKey: ['services'], queryFn: ({ signal }) => http.get<ServiceEntry[]>('/api/settings/services', signal) });
+
+export const useProductSettings = (product: string) =>
+  useQuery({ queryKey: ['settings', product], queryFn: ({ signal }) => http.get<ProductSettings>(`/api/settings/services/${enc(product)}`, signal) });
+
+export function usePatchSettings(product: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { values: Record<string, unknown>; etag: string }) => http.patch<DescriptorDoc>(`/api/settings/services/${enc(product)}`, { values: toWire(v.values) }, v.etag),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['settings', product] });
+      void qc.invalidateQueries({ queryKey: ['security'] });
+    },
+  });
+}
+
+export const useSecuritySettings = () => useQuery({ queryKey: ['security'], queryFn: ({ signal }) => http.get<SecuritySettings>('/api/settings/security', signal) });
+
+export const useOrgProfile = () => useQuery({ queryKey: ['org-profile'], queryFn: ({ signal }) => http.get<OrgProfile>('/api/settings/profile', signal) });
+
+export function useSaveOrgPrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { tiles?: Tile[]; concealNames?: boolean }) => http.put<OrgProfile>('/api/settings/profile/prefs', body),
+    onSuccess: (data) => qc.setQueryData(['org-profile'], data),
+  });
+}

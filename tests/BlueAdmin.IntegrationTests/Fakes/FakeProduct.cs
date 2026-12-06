@@ -178,7 +178,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             foreach (var p in values.EnumerateObject())
             {
                 if (p.Name == "usedBytes") return Fail(400, "validation_failed", "usedBytes");
-                if (p.Name != "forwardTo" && p.Name != "quotaGb") return Fail(400, "validation_failed", p.Name);
+                if (p.Name != "forwardTo" && p.Name != "quotaGb" && p.Name != "litigationHold") return Fail(400, "validation_failed", p.Name);
             }
             var card = Cards.GetOrAdd(sub, _ => []);
             foreach (var p in values.EnumerateObject()) card[p.Name] = p.Value.Clone();
@@ -366,7 +366,8 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             {
                 new { key = "usedBytes", type = "bytes", labelKey = Key + ".card.used", label = L(ctx, "Used", "Đã dùng"), value = 1048576L, editable = false, group = "main" },
                 new { key = "quotaGb", type = "int", labelKey = Key + ".card.quota", label = L(ctx, "Quota (GB)", "Hạn mức (GB)"), value = card.TryGetValue("quotaGb", out var q) ? q : JsonSerializer.SerializeToElement(50), editable = true, group = "main", constraints = new { min = 1, max = 1024 } },
-                new { key = "forwardTo", type = "email", labelKey = Key + ".card.forward", label = L(ctx, "Forward to", "Chuyển tiếp tới"), value = card.TryGetValue("forwardTo", out var f) ? f : default, editable = true, group = "main" },
+                new { key = "forwardTo", type = "email", labelKey = Key + ".card.forward", label = L(ctx, "Forward to", "Chuyển tiếp tới"), value = card.TryGetValue("forwardTo", out var f) ? f : JsonSerializer.SerializeToElement<string?>(null), editable = true, group = "main" },
+                new { key = "litigationHold", type = "bool", labelKey = Key + ".card.hold", label = L(ctx, "Litigation hold", "Lưu giữ pháp lý"), value = card.TryGetValue("litigationHold", out var h) ? h : JsonSerializer.SerializeToElement(false), editable = true, group = "main", sensitive = true },
                 new { key = "future", type = "hologram", labelKey = Key + ".card.future", label = "Future type", value = "x", editable = true, group = "main" },
             },
             links = new[] { new { key = "user_settings", labelKey = Key + ".link.user", label = "Open", url = BaseUrl + "/admin/users/" + sub } },

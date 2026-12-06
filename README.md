@@ -22,6 +22,7 @@ thay mặt quản trị viên và dẫn sâu sang trang quản trị riêng củ
 | 2 — Người dùng: danh sách, thêm (trình hướng dẫn), CSV, chi tiết, hàng loạt chạy nền | Xong (phần cần `/admin/v1` chờ BlueID B-02/B-03/B-15) |
 | 3 — Nhóm, tài nguyên, vai trò | Xong (tạo/sửa nhóm chờ B-14, tài nguyên chờ B-02, gán vai trò chờ B-10) |
 | 4 — Sản phẩm/giấy phép, yêu cầu mua, tên miền + DNS gộp, hướng dẫn cài đặt | Xong (ghế chờ B-11, nhóm giấy phép B-12, thao tác tên miền B-03) |
+| 5 — Thẻ sản phẩm trong chi tiết người, trình nghỉ việc, cài đặt dịch vụ/bảo mật/hồ sơ tổ chức | Xong (chính sách BlueID chờ B-02/B-03) |
 
 ## Chạy ở máy dev
 
