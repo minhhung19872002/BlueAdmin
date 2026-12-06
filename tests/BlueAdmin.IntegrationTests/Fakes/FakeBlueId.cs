@@ -65,6 +65,9 @@ public sealed class FakeBlueId : IAsyncDisposable
 
     private int _unavailableDomainReads;
 
+    /// <summary>How long <c>GET /directory/v1/domains</c> takes, as a BlueID that has just started (first requests are slow).</summary>
+    public TimeSpan DomainReadDelay { get; set; }
+
     /// <summary>Answer the next <paramref name="count"/> <c>GET /directory/v1/domains</c> with 503, as a BlueID that is still starting up.</summary>
     public void FailNextDomainReads(int count) => Interlocked.Exchange(ref _unavailableDomainReads, count);
 

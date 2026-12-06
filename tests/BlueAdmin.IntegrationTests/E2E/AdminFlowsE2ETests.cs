@@ -88,6 +88,32 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Add_user_waits_for_slow_domains_before_Next_so_the_click_is_not_lost()
+    {
+        // Seen with BlueID dev just started: Next clicked before the domains came, validation failed on the empty domain,
+        // then the default domain was filled in and the error vanished — the wizard looked complete but stayed on step 1.
+        var admin = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "quick" + Guid.NewGuid().ToString("N")[..4] + "@acme.test", "Quick Admin", "GLOBAL_ADMIN");
+        // Slow from before sign-in, so no fast answer is cached for this admin by the time the wizard asks.
+        fx.BlueId.DomainReadDelay = TimeSpan.FromSeconds(2); // under the 3 s read timeout
+        try
+        {
+            var page = await fx.SignInAsync(admin);
+            await page.GotoAsync(fx.BaseUrl + "/users?add=1");
+            var wizard = page.GetByRole(AriaRole.Dialog);
+            var local = "quick" + Guid.NewGuid().ToString("N")[..6];
+            await wizard.GetByLabel("Display name").FillAsync("Quick " + local);
+            await wizard.GetByLabel("User name", new() { Exact = true }).FillAsync(local);
+            await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+            await wizard.GetByText(new Regex(@"\(mail\.standard\)")).WaitForAsync(new() { Timeout = 10_000 });
+            await page.Context.CloseAsync();
+        }
+        finally
+        {
+            fx.BlueId.DomainReadDelay = TimeSpan.Zero;
+        }
+    }
+
+    [Fact]
     public async Task Reset_password_block_and_add_domain_show_what_waits_for_BlueID()
     {
         var page = await fx.SignInAsync(fx.GlobalAdmin);

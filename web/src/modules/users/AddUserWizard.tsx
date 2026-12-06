@@ -82,7 +82,8 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
             }
           }}
           onFinish={(v) => {
-            setBasics(v);
+            // The default domain may not be in the form yet (it is filled after the domains arrive): use it directly.
+            setBasics({ ...v, domain: v.domain || defaultDomain! });
             setStep(1);
           }}
         >
@@ -104,8 +105,8 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
                 <Input aria-label={t('users.field.userName')} />
               </Form.Item>
               {/* A validator rather than required: antd would put aria-required on the Select wrapper, which has no role (WCAG 4.1.2). */}
-              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (v ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
-                <Select aria-label={t('users.field.domain')} className="ba-domain-select" options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))} />
+              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (v || defaultDomain ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
+                <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))} />
               </Form.Item>
             </Space.Compact>
           </Form.Item>
@@ -134,7 +135,8 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
           <Form.Item name="sendTo" label={t('users.wizard.sendTo')} rules={[{ type: 'email', message: t('error.validation_failed') }]}>
             <Input type="email" disabled={!!passwordAwaiting} />
           </Form.Item>
-          <Button type="primary" htmlType="submit">
+          {/* Wait for the domains: a click before they arrive fails on the empty domain, then filling the default hides that error. */}
+          <Button type="primary" htmlType="submit" loading={domains.isPending} disabled={domains.isPending}>
             {t('common.next')}
           </Button>
         </Form>

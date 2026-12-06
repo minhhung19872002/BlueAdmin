@@ -21,13 +21,15 @@ public sealed class BlueIdDevFactAttribute : FactAttribute
 /// Dev certificates come from Caddy's local CA, so this browser ignores certificate errors (dev only).
 /// </summary>
 [Trait("Category", "E2E-BlueID")]
-public sealed class RealBlueIdE2ETests : IAsyncLifetime
+public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper output) : IAsyncLifetime
 {
     private static string BaseUrl => Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")!.TrimEnd('/');
     private static string Password => Environment.GetEnvironmentVariable("BA_E2E_BLUEID_PASSWORD") ?? "Sample-User-Pass-2026";
 
     private IPlaywright? _playwright;
     private IBrowser? _browser;
+    private IPage? _lastPage;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _apiLog = new();
 
     public async Task InitializeAsync()
     {
@@ -54,6 +56,12 @@ public sealed class RealBlueIdE2ETests : IAsyncLifetime
             ReducedMotion = ReducedMotion.Reduce,
         });
         var page = await context.NewPageAsync();
+        _lastPage = page;
+        // Evidence for a failure: every BlueAdmin API answer that was not a success.
+        page.Response += (_, r) =>
+        {
+            if (r.Url.Contains("/api/", StringComparison.Ordinal) && r.Status >= 400) _apiLog.Enqueue($"{DateTimeOffset.UtcNow:HH:mm:ss} {r.Status} {r.Request.Method} {r.Url}");
+        };
         await page.GotoAsync(BaseUrl + "/");
         await page.WaitForURLAsync(u => u.Contains("/login", StringComparison.Ordinal), new() { Timeout = 30_000 });
         await page.Locator("#UserName").FillAsync(userName);
@@ -67,8 +75,31 @@ public sealed class RealBlueIdE2ETests : IAsyncLifetime
         return page;
     }
 
+    /// <summary>Runs a scenario; when it fails, keeps a screenshot, the dialog/page text and failed API calls under TestResults/e2e-blueid.</summary>
+    private async Task WithEvidenceAsync(string name, Func<Task> scenario)
+    {
+        try
+        {
+            await scenario();
+        }
+        catch (Exception) when (_lastPage is { IsClosed: false })
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, "TestResults", "e2e-blueid");
+            Directory.CreateDirectory(dir);
+            var stamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            await _lastPage.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{name}-{stamp}.png"), FullPage = true });
+            var text = await _lastPage.Locator("body").InnerTextAsync();
+            await File.WriteAllTextAsync(Path.Combine(dir, $"{name}-{stamp}.txt"),
+                _lastPage.Url + Environment.NewLine + text + Environment.NewLine + "--- failed API calls ---" + Environment.NewLine + string.Join(Environment.NewLine, _apiLog));
+            throw;
+        }
+    }
+
     [BlueIdDevFact]
-    public async Task Admins_sign_in_through_BlueID_in_their_language_on_desktop_and_phone()
+    public Task Admins_sign_in_through_BlueID_in_their_language_on_desktop_and_phone() =>
+        WithEvidenceAsync(nameof(Admins_sign_in_through_BlueID_in_their_language_on_desktop_and_phone), SignInScenarioAsync);
+
+    private async Task SignInScenarioAsync()
     {
         // docs/12 section 5: admin@acme.test is Vietnamese (Asia/Ho_Chi_Minh), admin@bluemail.test English (Europe/London).
         foreach (var (user, lang, greeting) in new[] { ("admin@acme.test", "vi", "Xin chào, "), ("admin@bluemail.test", "en", "Welcome, ") })
@@ -86,9 +117,33 @@ public sealed class RealBlueIdE2ETests : IAsyncLifetime
     }
 
     [BlueIdDevFact]
-    public async Task Adds_a_licensed_user_blocks_sign_in_offboards_and_shows_what_waits_for_BlueID()
+    public Task Adds_a_licensed_user_blocks_sign_in_offboards_and_shows_what_waits_for_BlueID() =>
+        WithEvidenceAsync(nameof(Adds_a_licensed_user_blocks_sign_in_offboards_and_shows_what_waits_for_BlueID), AddUserScenarioAsync);
+
+    /// <summary>
+    /// Deletes (through BlueAdmin's own API, so audited like any write) the people this test creates — display name
+    /// "E2E e2e.&lt;8 hex&gt;", user name "e2e.&lt;8 hex&gt;@" — that an earlier run left behind in BlueID dev when it failed half-way.
+    /// </summary>
+    private static async Task<int> DeleteLeftoversAsync(IPage page) => await page.EvaluateAsync<int>("""
+        async () => {
+          const list = await (await fetch('/api/users?search=' + encodeURIComponent('E2E e2e.') + '&top=100')).json();
+          const csrf = document.cookie.split('; ').find((c) => c.startsWith('__Host-ba-csrf='))?.split('=')[1] ?? '';
+          const ids = (list.users?.value ?? [])
+            .filter((u) => /^E2E e2e\.[0-9a-f]{8}$/.test(u.displayName) && /^e2e\.[0-9a-f]{8}@/.test(u.userPrincipalName))
+            .map((u) => u.id);
+          let deleted = 0;
+          for (const id of ids) {
+            const r = await fetch('/api/users/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'X-BA-CSRF': csrf } });
+            if (r.ok) deleted++;
+          }
+          return deleted;
+        }
+        """);
+
+    private async Task AddUserScenarioAsync()
     {
         var page = await SignInAsync("admin@bluemail.test");
+        output.WriteLine($"Deleted {await DeleteLeftoversAsync(page)} people left by earlier failed runs.");
         await page.GotoAsync(BaseUrl + "/users?add=1");
         var wizard = page.GetByRole(AriaRole.Dialog);
         var local = "e2e." + Guid.NewGuid().ToString("N")[..8];
