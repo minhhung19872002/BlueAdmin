@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { Alert, App, Button, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { can, type Me } from '../../api/me';
+import { useCapabilities, useDomains, useUsers, type UserRow } from '../../api/users';
+import { useCreateResource } from '../../api/groups';
+import { SourceState } from '../../components/SourceState';
+import { GatedButton, errorText } from '../../components/Gated';
+
+interface ResourceForm {
+  kind: string;
+  displayName: string;
+  userNameLocalPart: string;
+  domain: string;
+  capacity?: number;
+  location?: string;
+}
+
+/** Shared mailboxes, rooms and equipment — BlueID resource accounts (contract 8.6, spec 6.3). */
+export function ResourcesPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const navigate = useNavigate();
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const list = useUsers({ view: 'resources', search: '', orderBy: 'displayName', top: 50, cursor: cursors[cursors.length - 1] });
+  const caps = useCapabilities();
+  const domains = useDomains();
+  const create = useCreateResource();
+  const [open, setOpen] = useState(false);
+  const [form] = Form.useForm<ResourceForm>();
+  const verified = domains.data?.value ?? [];
+
+  const submit = async (v: ResourceForm) => {
+    try {
+      const created = await create.mutateAsync(v);
+      setOpen(false);
+      navigate(`/users/${created.id}`);
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.groups.resources')}
+      </Typography.Title>
+      <Typography.Paragraph>{t('resources.help')}</Typography.Paragraph>
+      {can(me, 'ResourcesWrite') && (
+        <Space className="ba-toolbar">
+          <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.resourceAccounts} onClick={() => setOpen(true)}>
+            {t('resources.add')}
+          </GatedButton>
+        </Space>
+      )}
+      {list.data && !list.data.users.ok && <SourceState result={list.data.users} systemName={t('systems.ID')} />}
+      <Table<UserRow>
+        rowKey="id"
+        loading={list.isFetching}
+        pagination={false}
+        dataSource={list.data?.users.value ?? []}
+        columns={[
+          {
+            title: t('users.col.displayName'),
+            dataIndex: 'displayName',
+            render: (v: string, r) => (
+              <Button type="link" className="ba-link-cell" onClick={() => navigate(`/users/${r.id}`)}>
+                {v}
+              </Button>
+            ),
+          },
+          { title: t('resources.address'), dataIndex: 'userPrincipalName' },
+          { title: t('resources.kind'), dataIndex: 'resourceKind', render: (v: string | null) => (v ? <Tag>{t(`resources.kinds.${v}`, { defaultValue: v })}</Tag> : '') },
+        ]}
+      />
+      <Space className="ba-pager">
+        <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
+          {t('common.previous')}
+        </Button>
+        <Button disabled={!list.data?.nextCursor} onClick={() => setCursors([...cursors, list.data!.nextCursor])}>
+          {t('common.next')}
+        </Button>
+      </Space>
+      <Drawer open={open} width={520} title={t('resources.add')} onClose={() => setOpen(false)} destroyOnClose>
+        <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: 'ROOM', domain: verified.find((d) => d.isDefault)?.name }} onFinish={(v) => void submit(v)}>
+          <Form.Item name="kind" label={t('resources.kind')}>
+            <Select options={['ROOM', 'EQUIPMENT', 'SHARED_MAILBOX'].map((k) => ({ value: k, label: t(`resources.kinds.${k}`) }))} />
+          </Form.Item>
+          <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input maxLength={256} />
+          </Form.Item>
+          <Form.Item label={t('resources.address')} required>
+            <Space.Compact block>
+              <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }]}>
+                <Input aria-label={t('resources.address')} />
+              </Form.Item>
+              <Form.Item name="domain" noStyle>
+                <Select aria-label={t('users.field.domain')} className="ba-domain-select" options={verified.map((d) => ({ value: d.name, label: `@${d.name}` }))} />
+              </Form.Item>
+            </Space.Compact>
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(a, b) => a.kind !== b.kind}>
+            {({ getFieldValue }) =>
+              getFieldValue('kind') === 'ROOM' && (
+                <Form.Item name="capacity" label={t('resources.capacity')}>
+                  <InputNumber min={1} max={100000} />
+                </Form.Item>
+              )
+            }
+          </Form.Item>
+          <Form.Item name="location" label={t('resources.location')}>
+            <Input maxLength={256} />
+          </Form.Item>
+          <Alert type="info" showIcon className="ba-gap" message={t('resources.permissionsHelp')} />
+          <Button type="primary" htmlType="submit" loading={create.isPending}>
+            {t('resources.add')}
+          </Button>
+        </Form>
+      </Drawer>
+    </div>
+  );
+}

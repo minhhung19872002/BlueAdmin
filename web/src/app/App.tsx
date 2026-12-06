@@ -14,6 +14,9 @@ import { ErrorView, NoAccessPage, NotFoundPage, SignedOutPage, SignInErrorPage }
 import { HomePage } from '../modules/home/HomePage';
 import { UsersPage } from '../modules/users/UsersPage';
 import { DeletedUsersPage } from '../modules/users/DeletedUsersPage';
+import { GroupsPage } from '../modules/groups/GroupsPage';
+import { ResourcesPage } from '../modules/groups/ResourcesPage';
+import { RolesPage } from '../modules/roles/RolesPage';
 import { UiPrefsContext } from './prefs';
 
 const queryClient = new QueryClient({
@@ -50,6 +53,14 @@ function SignedInApp() {
             <Route path="/users/:id" element={<UsersPage me={data} />} />
           </>
         )}
+        {data.permissions.includes('GroupsRead') && (
+          <>
+            <Route path="/groups" element={<GroupsPage />} />
+            <Route path="/groups/resources" element={<ResourcesPage me={data} />} />
+            <Route path="/groups/:id" element={<GroupsPage />} />
+          </>
+        )}
+        {data.permissions.includes('RolesRead') && <Route path="/roles" element={<RolesPage />} />}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>

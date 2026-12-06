@@ -19,9 +19,9 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 | A-015 | Người dùng đã xoá | xem research A-015 | research A-015 | Chờ BlueID (B-03) | Xoá mềm 30 ngày làm được (`DELETE /directory/v1/users/{id}`); danh sách/khôi phục/xoá vĩnh viễn chưa có trong hợp đồng | `Phase2UsersTests.Delete_is_soft_and_audited_and_self_delete_is_refused` |
 | A-016 | Khách | xem research A-016 | research A-016 | Đang làm | Danh sách khách qua `/directory/v1` (`accountType eq "GUEST"`), gỡ = xoá người dùng; mời `Chờ BlueID` (B-02: `/admin/v1/guests/invitations` chưa nhận Bearer) | `Phase2UsersTests.Views_…` |
 | A-017 | Trình hướng dẫn nghỉ việc | xem research A-017 | research A-017 | Chưa làm | | |
-| A-020 | Nhóm | xem research A-020 | research A-020 | Chưa làm | | |
-| A-021 | Hộp thư dùng chung, phòng, thiết bị | xem research A-021 | research A-021 | Chưa làm | | |
-| A-030 | Vai trò quản trị | xem research A-030 | research A-030 | Chưa làm | | |
+| A-020 | Nhóm | xem research A-020 | research A-020 | Đang làm | Phase 3: danh sách lọc theo loại tại BlueID (bảo mật, bảo mật có thư, phân phối, động), tìm, xem thành viên/chủ sở hữu, thêm/gỡ thành viên (nhóm động bị chặn); tạo/sửa/xoá/khôi phục nhóm và sửa chủ sở hữu `Chờ BlueID` (B-14) | `Phase3GroupsRolesTests.Groups_…`, `Members_…`, `Dynamic_…` |
+| A-021 | Hộp thư dùng chung, phòng, thiết bị | xem research A-021 | research A-021 | Đang làm | Danh sách tài khoản tài nguyên của BlueID (hợp đồng 8.6); tạo `Chờ BlueID` (B-02: `/admin/v1/resource-accounts`); quyền vào hộp thư theo thẻ BlueMail (Phase 5) | `Phase3GroupsRolesTests.Resource_creation_waits_for_BlueID_admin_api`, `Phase2UsersTests.Views_…` |
+| A-030 | Vai trò quản trị | xem research A-030 | research A-030 | Đang làm | Danh mục vai trò + quyền BlueAdmin của từng vai trò, vai trò của chính mình (claim B-05); ai đang giữ vai trò, gán/gỡ, phạm vi đơn vị tổ chức, vai trò sản phẩm khai, cảnh báo số quản trị viên toàn cục `Chờ BlueID` (B-10) | `Phase3GroupsRolesTests.Roles_page_…`, `SecurityTests` |
 | A-040 | Sản phẩm của bạn | xem research A-040 | research A-040 | Chưa làm | | |
 | A-041 | Giấy phép | xem research A-041 | research A-041 | Chưa làm | | |
 | A-042 | Yêu cầu mua thêm/gia hạn | xem research A-042 | research A-042 | Chưa làm | | |

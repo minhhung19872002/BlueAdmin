@@ -7,25 +7,25 @@ namespace BlueAdmin.IntegrationTests.Fakes;
 /// Test-only parser of the filter language of BlueID contract 8.2 (1.3): <c>attr op value</c>, <c>and</c>/<c>or</c>/<c>not</c>,
 /// parentheses, ops eq ne sw co gt ge lt le in, strings in double quotes, case-insensitive text comparison, <c>null</c> with eq/ne.
 /// </summary>
-internal sealed class FakeFilter
+internal sealed class FakeFilter<T>
 {
     private readonly List<string> _tokens;
     private int _pos;
-    private readonly Func<string, Func<FakeUser, string?>?> _attr;
+    private readonly Func<string, Func<T, string?>?> _attr;
 
-    private FakeFilter(List<string> tokens, Func<string, Func<FakeUser, string?>?> attr)
+    private FakeFilter(List<string> tokens, Func<string, Func<T, string?>?> attr)
     {
         _tokens = tokens;
         _attr = attr;
     }
 
     /// <summary>Null when the filter is invalid (400 filter_invalid).</summary>
-    public static Func<FakeUser, bool>? Parse(string? text, Func<string, Func<FakeUser, string?>?> attr)
+    public static Func<T, bool>? Parse(string? text, Func<string, Func<T, string?>?> attr)
     {
         if (string.IsNullOrWhiteSpace(text)) return _ => true;
         try
         {
-            var p = new FakeFilter(Tokenize(text), attr);
+            var p = new FakeFilter<T>(Tokenize(text), attr);
             var expr = p.Or();
             return p._pos == p._tokens.Count ? expr : null;
         }
@@ -70,7 +70,7 @@ internal sealed class FakeFilter
 
     private bool Is(string word) => string.Equals(Peek(), word, StringComparison.OrdinalIgnoreCase);
 
-    private Func<FakeUser, bool> Or()
+    private Func<T, bool> Or()
     {
         var left = And();
         while (Is("or"))
@@ -83,7 +83,7 @@ internal sealed class FakeFilter
         return left;
     }
 
-    private Func<FakeUser, bool> And()
+    private Func<T, bool> And()
     {
         var left = Unary();
         while (Is("and"))
@@ -96,7 +96,7 @@ internal sealed class FakeFilter
         return left;
     }
 
-    private Func<FakeUser, bool> Unary()
+    private Func<T, bool> Unary()
     {
         if (Is("not"))
         {
@@ -117,7 +117,7 @@ internal sealed class FakeFilter
     private static string? Literal(string token) =>
         token.StartsWith('"') ? token[1..] : token is "true" or "false" ? token : token == "null" ? null : decimal.TryParse(token, NumberStyles.Number, CultureInfo.InvariantCulture, out _) ? token : throw new FormatException("bad literal");
 
-    private Func<FakeUser, bool> Comparison()
+    private Func<T, bool> Comparison()
     {
         var get = _attr(Next()) ?? throw new FormatException("unknown attribute");
         var op = Next().ToLowerInvariant();

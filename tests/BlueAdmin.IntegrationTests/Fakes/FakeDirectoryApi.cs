@@ -59,7 +59,7 @@ internal static class FakeDirectoryApi
         dynamicRule = (string?)null, visibility = g.Visibility, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
     };
 
-    private static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter.Parse(filter, attr => attr switch
+    private static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter<FakeUser>.Parse(filter, attr => attr switch
     {
         "id" => u => u.Id,
         "userPrincipalName" => u => u.Upn,
@@ -249,7 +249,18 @@ internal static class FakeDirectoryApi
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
             var top = int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100;
-            var all = data.Groups.Values.Where(g => g.TenantId == c.Tid).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ToList();
+            var filter = FakeFilter<FakeGroup>.Parse(ctx.Request.Query["filter"], attr => attr switch
+            {
+                "id" => g => g.Id,
+                "displayName" => g => g.DisplayName,
+                "mail" => g => g.Mail,
+                "type" => g => g.Type,
+                "membership" => g => g.Membership,
+                "visibility" => g => g.Visibility,
+                _ => null,
+            });
+            if (filter is null) return Fail(400, "filter_invalid");
+            var all = data.Groups.Values.Where(g => g.TenantId == c.Tid).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
             var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
             return Ok(new { items = page.Select(GroupJson), nextCursor = next });
         });

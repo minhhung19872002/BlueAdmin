@@ -160,7 +160,20 @@
     "field_not_editable": "This field can't be changed here.",
     "manager_self": "A user can't be their own manager.",
     "no_changes": "Nothing changed.",
-    "rejected": "The service refused the change."
+    "rejected": "The service refused the change.",
+    "group_not_found": "The group no longer exists.",
+    "group_is_dynamic": "Members of a dynamic group follow its rule.",
+    "member_exists": "Already a member.",
+    "group_type_unknown": "Unknown group type.",
+    "member_type_invalid": "Unknown member type.",
+    "group_self_member": "A group can't contain itself.",
+    "capacity_invalid": "Capacity must be 1 to 100 000, rooms only.",
+    "resource_kind_invalid": "Unknown resource type.",
+    "manager_not_a_person": "A resource can't be a manager.",
+    "resource_account_no_sign_in": "Resource accounts never sign in.",
+    "search_too_long": "The search is too long.",
+    "order_by_invalid": "Unknown sort order.",
+    "view_unknown": "Unknown view."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -179,7 +192,9 @@
     "saved": "Saved",
     "done": "Done",
     "skipped": "Skipped",
-    "none": "None"
+    "none": "None",
+    "typeToSearch": "Type at least 2 characters",
+    "noResults": "No results"
   },
   "systems": {
     "ID": "BlueID",
@@ -357,6 +372,141 @@
       "users.bulk.delete": "Delete users",
       "users.bulk.block": "Block sign-in",
       "users.import": "Add multiple users"
+    }
+  },
+  "groups": {
+    "add": "Add a group",
+    "search": "Search groups",
+    "edit": "Edit group",
+    "delete": "Delete group",
+    "members": "Members",
+    "owners": "Owners",
+    "addMember": "Add member",
+    "removeMember": "Remove",
+    "removeMemberConfirm": "Remove {{name}} from the group?",
+    "noMembers": "No members",
+    "editOwners": "Edit owners",
+    "dynamicHelp": "Members of a dynamic group follow its rule; they can't be added or removed by hand.",
+    "type": {
+      "ALL": "All",
+      "SECURITY": "Security",
+      "MAIL_SECURITY": "Mail-enabled security",
+      "DISTRIBUTION": "Distribution list",
+      "DYNAMIC": "Dynamic"
+    },
+    "visibility": {
+      "PUBLIC": "Public",
+      "PRIVATE": "Private"
+    },
+    "memberType": {
+      "user": "User",
+      "group": "Group"
+    },
+    "col": {
+      "name": "Group name",
+      "mail": "Email",
+      "type": "Type",
+      "visibility": "Privacy"
+    }
+  },
+  "resources": {
+    "help": "Rooms, equipment and shared mailboxes are accounts that never sign in and use no license.",
+    "add": "Add a resource",
+    "address": "Email address",
+    "kind": "Type",
+    "kinds": {
+      "ROOM": "Room",
+      "EQUIPMENT": "Equipment",
+      "SHARED_MAILBOX": "Shared mailbox"
+    },
+    "capacity": "Capacity",
+    "location": "Location",
+    "permissionsHelp": "Who can open a shared mailbox or book a room is set on the BlueMail tab of the account."
+  },
+  "roles": {
+    "help": "Each role gives a set of admin permissions. BlueAdmin checks them on the server for every action.",
+    "mine": "Your roles",
+    "globalAdmins": "Global administrators",
+    "assign": "Assign a role",
+    "scope": "Limit to an organizational unit",
+    "privileged": "Privileged",
+    "col": {
+      "name": "Role",
+      "description": "Description",
+      "privileged": "Privileged",
+      "holders": "Assigned to"
+    },
+    "name": {
+      "GLOBAL_ADMIN": "Global administrator",
+      "GLOBAL_READER": "Global reader",
+      "USER_ADMIN": "User administrator",
+      "HELPDESK_ADMIN": "Helpdesk administrator",
+      "GROUPS_ADMIN": "Groups administrator",
+      "LICENSE_ADMIN": "License administrator",
+      "BILLING_ADMIN": "Billing administrator",
+      "DOMAIN_ADMIN": "Domain name administrator",
+      "PRIVILEGED_ROLE_ADMIN": "Privileged role administrator",
+      "SECURITY_ADMIN": "Security administrator",
+      "COMPLIANCE_ADMIN": "Compliance administrator",
+      "REPORTS_READER": "Reports reader",
+      "SERVICE_SUPPORT_ADMIN": "Service support administrator",
+      "MESSAGE_CENTER_READER": "Message center reader",
+      "MAIL_ADMIN": "BlueMail administrator",
+      "CHAT_ADMIN": "BlueChat administrator",
+      "DRIVE_ADMIN": "BlueDrive administrator",
+      "SITE_ADMIN": "BlueSite administrator"
+    },
+    "description": {
+      "GLOBAL_ADMIN": "Full access to every admin feature and every product admin center.",
+      "GLOBAL_READER": "Reads everything a global administrator sees, changes nothing.",
+      "USER_ADMIN": "Manages users and groups, licenses, and resets passwords of non-admins.",
+      "HELPDESK_ADMIN": "Resets passwords of non-admins, reads users and service health.",
+      "GROUPS_ADMIN": "Manages groups and their members.",
+      "LICENSE_ADMIN": "Assigns and removes licenses.",
+      "BILLING_ADMIN": "Manages products, purchase requests and commercial support.",
+      "DOMAIN_ADMIN": "Adds and verifies domains and their DNS records.",
+      "PRIVILEGED_ROLE_ADMIN": "Assigns admin roles, including global administrator.",
+      "SECURITY_ADMIN": "Manages security settings and reads the audit log.",
+      "COMPLIANCE_ADMIN": "Searches the audit log and reads compliance data.",
+      "REPORTS_READER": "Reads usage reports.",
+      "SERVICE_SUPPORT_ADMIN": "Opens support requests and reads service health and messages.",
+      "MESSAGE_CENTER_READER": "Reads message center posts.",
+      "MAIL_ADMIN": "Manages BlueMail settings, mailboxes and resources.",
+      "CHAT_ADMIN": "Manages BlueChat settings.",
+      "DRIVE_ADMIN": "Manages BlueDrive settings and storage.",
+      "SITE_ADMIN": "Manages BlueSite sites."
+    },
+    "permission": {
+      "UsersRead": "Read users",
+      "UsersWrite": "Manage users",
+      "PasswordReset": "Reset passwords",
+      "GuestsWrite": "Manage guests",
+      "GroupsRead": "Read groups",
+      "GroupsWrite": "Manage groups",
+      "ResourcesWrite": "Manage rooms and shared mailboxes",
+      "RolesRead": "Read roles",
+      "RolesWrite": "Assign roles",
+      "RolesWriteGlobal": "Assign global administrator",
+      "BillingRead": "Read billing",
+      "LicensesWrite": "Assign licenses",
+      "PurchaseRequest": "Request purchases",
+      "DomainsRead": "Read domains",
+      "DomainsWrite": "Manage domains",
+      "SettingsRead": "Read settings",
+      "SettingsWrite": "Change org settings",
+      "SecuritySettingsWrite": "Change security settings",
+      "OrgProfileWrite": "Change org profile",
+      "HealthRead": "Read service health",
+      "MessagesRead": "Read message center",
+      "ReportsRead": "Read reports",
+      "ReportsPrivacyWrite": "Change report privacy",
+      "AuditRead": "Search the audit log",
+      "SupportRead": "Read support requests",
+      "SupportWrite": "Open support requests",
+      "ProductMail": "BlueMail admin",
+      "ProductChat": "BlueChat admin",
+      "ProductDrive": "BlueDrive admin",
+      "ProductSite": "BlueSite admin"
     }
   }
 }

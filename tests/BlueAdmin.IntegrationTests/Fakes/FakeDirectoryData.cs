@@ -88,6 +88,13 @@ public sealed class FakeDirectoryData
         return u;
     }
 
+    public FakeGroup AddGroup(string tenantId, string name, string type = "SECURITY", string membership = "ASSIGNED")
+    {
+        var g = new FakeGroup { TenantId = tenantId, DisplayName = name, Type = type, Membership = membership, Mail = type == "SECURITY" ? null : name.ToLowerInvariant().Replace(' ', '-') + "@acme.test" };
+        Groups[g.Id] = g;
+        return g;
+    }
+
     public FakeUser ByUpn(string upn) => Users.Values.Single(u => string.Equals(u.Upn, upn, StringComparison.OrdinalIgnoreCase));
 
     public int SeatsUsed(string tenantId, string sku) =>

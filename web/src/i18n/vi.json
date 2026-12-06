@@ -160,7 +160,20 @@
     "field_not_editable": "Không sửa được trường này ở đây.",
     "manager_self": "Người dùng không thể là quản lý của chính mình.",
     "no_changes": "Không có thay đổi.",
-    "rejected": "Dịch vụ từ chối thay đổi."
+    "rejected": "Dịch vụ từ chối thay đổi.",
+    "group_not_found": "Nhóm không còn tồn tại.",
+    "group_is_dynamic": "Thành viên nhóm động theo luật của nhóm.",
+    "member_exists": "Đã là thành viên.",
+    "group_type_unknown": "Loại nhóm không hợp lệ.",
+    "member_type_invalid": "Loại thành viên không hợp lệ.",
+    "group_self_member": "Nhóm không thể chứa chính nó.",
+    "capacity_invalid": "Sức chứa từ 1 tới 100 000, chỉ cho phòng.",
+    "resource_kind_invalid": "Loại tài nguyên không hợp lệ.",
+    "manager_not_a_person": "Tài nguyên không làm quản lý được.",
+    "resource_account_no_sign_in": "Tài khoản tài nguyên không bao giờ đăng nhập.",
+    "search_too_long": "Từ khoá quá dài.",
+    "order_by_invalid": "Thứ tự sắp xếp không hợp lệ.",
+    "view_unknown": "Chế độ xem không hợp lệ."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -179,7 +192,9 @@
     "saved": "Đã lưu",
     "done": "Xong",
     "skipped": "Bỏ qua",
-    "none": "Không có"
+    "none": "Không có",
+    "typeToSearch": "Gõ ít nhất 2 ký tự",
+    "noResults": "Không có kết quả"
   },
   "systems": {
     "ID": "BlueID",
@@ -357,6 +372,141 @@
       "users.bulk.delete": "Xoá người dùng",
       "users.bulk.block": "Chặn đăng nhập",
       "users.import": "Thêm nhiều người dùng"
+    }
+  },
+  "groups": {
+    "add": "Thêm nhóm",
+    "search": "Tìm nhóm",
+    "edit": "Sửa nhóm",
+    "delete": "Xoá nhóm",
+    "members": "Thành viên",
+    "owners": "Chủ sở hữu",
+    "addMember": "Thêm thành viên",
+    "removeMember": "Gỡ",
+    "removeMemberConfirm": "Gỡ {{name}} khỏi nhóm?",
+    "noMembers": "Chưa có thành viên",
+    "editOwners": "Sửa chủ sở hữu",
+    "dynamicHelp": "Thành viên nhóm động theo luật của nhóm; không thêm/gỡ bằng tay được.",
+    "type": {
+      "ALL": "Tất cả",
+      "SECURITY": "Bảo mật",
+      "MAIL_SECURITY": "Bảo mật có thư",
+      "DISTRIBUTION": "Danh sách phân phối",
+      "DYNAMIC": "Động"
+    },
+    "visibility": {
+      "PUBLIC": "Công khai",
+      "PRIVATE": "Riêng tư"
+    },
+    "memberType": {
+      "user": "Người dùng",
+      "group": "Nhóm"
+    },
+    "col": {
+      "name": "Tên nhóm",
+      "mail": "Thư",
+      "type": "Loại",
+      "visibility": "Quyền riêng tư"
+    }
+  },
+  "resources": {
+    "help": "Phòng, thiết bị và hộp thư dùng chung là tài khoản không bao giờ đăng nhập và không dùng giấy phép.",
+    "add": "Thêm tài nguyên",
+    "address": "Địa chỉ thư",
+    "kind": "Loại",
+    "kinds": {
+      "ROOM": "Phòng",
+      "EQUIPMENT": "Thiết bị",
+      "SHARED_MAILBOX": "Hộp thư dùng chung"
+    },
+    "capacity": "Sức chứa",
+    "location": "Vị trí",
+    "permissionsHelp": "Ai được mở hộp thư dùng chung hay đặt phòng được cài ở thẻ BlueMail của tài khoản."
+  },
+  "roles": {
+    "help": "Mỗi vai trò cho một tập quyền quản trị. BlueAdmin kiểm các quyền này ở máy chủ cho mọi thao tác.",
+    "mine": "Vai trò của bạn",
+    "globalAdmins": "Quản trị viên toàn cục",
+    "assign": "Gán vai trò",
+    "scope": "Giới hạn theo đơn vị tổ chức",
+    "privileged": "Đặc quyền",
+    "col": {
+      "name": "Vai trò",
+      "description": "Mô tả",
+      "privileged": "Đặc quyền",
+      "holders": "Đang gán cho"
+    },
+    "name": {
+      "GLOBAL_ADMIN": "Quản trị viên toàn cục",
+      "GLOBAL_READER": "Người đọc toàn cục",
+      "USER_ADMIN": "Quản trị người dùng",
+      "HELPDESK_ADMIN": "Quản trị hỗ trợ",
+      "GROUPS_ADMIN": "Quản trị nhóm",
+      "LICENSE_ADMIN": "Quản trị giấy phép",
+      "BILLING_ADMIN": "Quản trị thanh toán",
+      "DOMAIN_ADMIN": "Quản trị tên miền",
+      "PRIVILEGED_ROLE_ADMIN": "Quản trị vai trò đặc quyền",
+      "SECURITY_ADMIN": "Quản trị bảo mật",
+      "COMPLIANCE_ADMIN": "Quản trị tuân thủ",
+      "REPORTS_READER": "Người đọc báo cáo",
+      "SERVICE_SUPPORT_ADMIN": "Quản trị hỗ trợ dịch vụ",
+      "MESSAGE_CENTER_READER": "Người đọc trung tâm tin nhắn",
+      "MAIL_ADMIN": "Quản trị BlueMail",
+      "CHAT_ADMIN": "Quản trị BlueChat",
+      "DRIVE_ADMIN": "Quản trị BlueDrive",
+      "SITE_ADMIN": "Quản trị BlueSite"
+    },
+    "description": {
+      "GLOBAL_ADMIN": "Toàn quyền mọi chức năng quản trị và trang quản trị của mọi sản phẩm.",
+      "GLOBAL_READER": "Xem mọi thứ quản trị viên toàn cục xem được, không sửa gì.",
+      "USER_ADMIN": "Quản lý người dùng và nhóm, giấy phép, đặt lại mật khẩu người không phải quản trị.",
+      "HELPDESK_ADMIN": "Đặt lại mật khẩu người không phải quản trị, xem người dùng và tình trạng dịch vụ.",
+      "GROUPS_ADMIN": "Quản lý nhóm và thành viên.",
+      "LICENSE_ADMIN": "Gán và gỡ giấy phép.",
+      "BILLING_ADMIN": "Quản lý sản phẩm, yêu cầu mua và hỗ trợ thương mại.",
+      "DOMAIN_ADMIN": "Thêm, xác minh tên miền và bản ghi DNS.",
+      "PRIVILEGED_ROLE_ADMIN": "Gán vai trò quản trị, kể cả quản trị viên toàn cục.",
+      "SECURITY_ADMIN": "Quản lý cài đặt bảo mật và xem nhật ký kiểm tra.",
+      "COMPLIANCE_ADMIN": "Tìm nhật ký kiểm tra và xem dữ liệu tuân thủ.",
+      "REPORTS_READER": "Xem báo cáo sử dụng.",
+      "SERVICE_SUPPORT_ADMIN": "Mở yêu cầu hỗ trợ, xem tình trạng dịch vụ và tin nhắn.",
+      "MESSAGE_CENTER_READER": "Xem bài ở trung tâm tin nhắn.",
+      "MAIL_ADMIN": "Quản lý cài đặt BlueMail, hộp thư và tài nguyên.",
+      "CHAT_ADMIN": "Quản lý cài đặt BlueChat.",
+      "DRIVE_ADMIN": "Quản lý cài đặt và dung lượng BlueDrive.",
+      "SITE_ADMIN": "Quản lý các site BlueSite."
+    },
+    "permission": {
+      "UsersRead": "Xem người dùng",
+      "UsersWrite": "Quản lý người dùng",
+      "PasswordReset": "Đặt lại mật khẩu",
+      "GuestsWrite": "Quản lý khách",
+      "GroupsRead": "Xem nhóm",
+      "GroupsWrite": "Quản lý nhóm",
+      "ResourcesWrite": "Quản lý phòng và hộp thư dùng chung",
+      "RolesRead": "Xem vai trò",
+      "RolesWrite": "Gán vai trò",
+      "RolesWriteGlobal": "Gán quản trị viên toàn cục",
+      "BillingRead": "Xem thanh toán",
+      "LicensesWrite": "Gán giấy phép",
+      "PurchaseRequest": "Yêu cầu mua",
+      "DomainsRead": "Xem tên miền",
+      "DomainsWrite": "Quản lý tên miền",
+      "SettingsRead": "Xem cài đặt",
+      "SettingsWrite": "Đổi cài đặt tổ chức",
+      "SecuritySettingsWrite": "Đổi cài đặt bảo mật",
+      "OrgProfileWrite": "Đổi hồ sơ tổ chức",
+      "HealthRead": "Xem tình trạng dịch vụ",
+      "MessagesRead": "Xem trung tâm tin nhắn",
+      "ReportsRead": "Xem báo cáo",
+      "ReportsPrivacyWrite": "Đổi quyền riêng tư báo cáo",
+      "AuditRead": "Tìm nhật ký kiểm tra",
+      "SupportRead": "Xem yêu cầu hỗ trợ",
+      "SupportWrite": "Mở yêu cầu hỗ trợ",
+      "ProductMail": "Quản trị BlueMail",
+      "ProductChat": "Quản trị BlueChat",
+      "ProductDrive": "Quản trị BlueDrive",
+      "ProductSite": "Quản trị BlueSite"
     }
   }
 }
