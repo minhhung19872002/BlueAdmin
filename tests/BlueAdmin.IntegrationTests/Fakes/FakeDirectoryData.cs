@@ -26,6 +26,14 @@ public sealed class FakeUser
     /// <summary>BlueID admin role codes (claim bid_admin_roles, request B-05).</summary>
     public List<string> AdminRoles { get; } = [];
 
+    /// <summary>Other addresses (POST /admin/v1/users/{id}/aliases).</summary>
+    public List<string> Aliases { get; } = [];
+
+    /// <summary>Times MFA was reset, and the last password set by an admin (fake BlueID /admin/v1).</summary>
+    public int MfaResets { get; set; }
+    public string? AdminSetPassword { get; set; }
+    public bool MustChangePassword { get; set; }
+
     /// <summary>App roles per product resource (claim roles of that resource).</summary>
     public Dictionary<string, List<string>> AppRoles { get; } = [];
 

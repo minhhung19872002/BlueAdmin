@@ -113,7 +113,7 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         var dir = plan.GetProperty("directory").EnumerateArray().ToDictionary(d => d.GetProperty("id").GetString()!);
         dir["removeGroups"].GetProperty("count").GetInt32().Should().Be(1);
         dir["removeLicenses"].GetProperty("count").GetInt32().Should().Be(1);
-        dir["blockSignIn"].GetProperty("capability").GetProperty("awaitingRequest").GetString().Should().Be("B-02");
+        dir["blockSignIn"].GetProperty("capability").GetProperty("available").GetBoolean().Should().BeTrue("POST /admin/v1/users/{id}/disable (contract 1.23)");
         plan.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL")
             .GetProperty("steps").GetProperty("value").EnumerateArray().Select(s => s.GetProperty("id").GetString()).Should().Equal("keepData", "wipeData");
 
@@ -130,7 +130,7 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         var pv = preview.EnumerateArray().ToDictionary(x => x.GetProperty("key").GetString()!, x => x.GetProperty("status").GetString());
         pv["MAIL:keepData"].Should().Be("WOULD_SUCCEED");
         pv["CHAT:keepData"].Should().Be("WOULD_FAIL");
-        pv["ID:blockSignIn"].Should().Be("WOULD_FAIL");
+        pv["ID:blockSignIn"].Should().Be("WOULD_SUCCEED");
         fx.Mail.ExecutedSteps.Should().NotContain(x => x.Sub == leaver.Id);
         g.Members.Should().Contain(("user", leaver.Id));
 
@@ -150,7 +150,8 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         items["CHAT:keepData"].GetProperty("state").GetString().Should().Be("Failed");
         items["ID:removeGroups"].GetProperty("state").GetString().Should().Be("Succeeded");
         items["ID:removeLicenses"].GetProperty("state").GetString().Should().Be("Succeeded");
-        items["ID:blockSignIn"].GetProperty("request").GetString().Should().Be("B-02");
+        items["ID:blockSignIn"].GetProperty("state").GetString().Should().Be("Succeeded");
+        leaver.AccountEnabled.Should().BeFalse();
         fx.Mail.ExecutedSteps.Should().ContainSingle(x => x.Sub == leaver.Id && x.Step == "keepData");
         g.Members.Should().NotContain(("user", leaver.Id));
         leaver.Licenses.Should().BeEmpty();
@@ -175,7 +176,8 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         (await b.GetAsync("/api/settings/services/NOPE")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         var security = await b.GetJsonAsync<JsonElement>("/api/settings/security");
-        security.GetProperty("tokenPolicy").GetProperty("request").GetString().Should().Be("B-02");
+        security.GetProperty("tokenPolicy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/tokens with admin.readwrite (contract 1.23)");
+        security.GetProperty("tokenPolicy").GetProperty("value").GetProperty("defaultAccessTokenMinutes").GetInt32().Should().Be(15);
         var mailSec = security.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL");
         mailSec.GetProperty("settings").GetProperty("value").GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("key").GetString()).Should().Equal("externalSharing");
     }
@@ -189,19 +191,39 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         {
             var drive = await b.GetJsonAsync<JsonElement>("/api/settings/services/DRIVE");
             drive.GetProperty("settings").GetProperty("state").GetString().Should().Be("AwaitingBlueId");
-            drive.GetProperty("settings").GetProperty("request").GetString().Should().Be("B-04");
+            drive.GetProperty("settings").GetProperty("request").GetString().Should().Be("B-18");
 
             // A write: before, this answered 401 "unauthenticated" and the browser went to sign-in, where the same refusal waited.
             var r = await b.SendAsync(HttpMethod.Patch, "/api/settings/services/DRIVE", new { values = new { quotaGb = 100 } }, "\"x\"");
             var body = await r.Content.ReadAsStringAsync();
             r.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized, body);
-            body.Should().Contain("B-04");
+            body.Should().Contain("B-18");
         }
         finally
         {
             fx.BlueId.ProductTokenRefusal = null;
         }
         (await b.GetAsync("/api/me")).StatusCode.Should().Be(HttpStatusCode.OK, "the admin's session is untouched");
+    }
+
+    [Fact]
+    public async Task A_product_token_for_another_audience_is_never_sent_to_the_product()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        fx.BlueId.ProductRefreshGivesDirectoryToken = true;
+        var refused = fx.Chat.RefusedTokens;
+        try
+        {
+            var chat = await b.GetJsonAsync<JsonElement>("/api/settings/services/CHAT");
+            chat.GetProperty("settings").GetProperty("state").GetString().Should().Be("AwaitingBlueId");
+            chat.GetProperty("settings").GetProperty("request").GetString().Should().Be("B-18");
+        }
+        finally
+        {
+            fx.BlueId.ProductRefreshGivesDirectoryToken = false;
+        }
+        fx.Chat.RefusedTokens.Should().Be(refused, "BlueAdmin did not hand the directory token to the product");
+        (await b.GetAsync("/api/users?top=1")).StatusCode.Should().Be(HttpStatusCode.OK, "the rotated refresh token was kept");
     }
 
     [Fact]

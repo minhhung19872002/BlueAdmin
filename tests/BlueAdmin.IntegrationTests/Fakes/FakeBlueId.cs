@@ -49,6 +49,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>OAuth error for a refresh asking for a product resource, as BlueID dev answers <c>blueadmin</c> today (seen on the wire: invalid_grant).</summary>
     public string? ProductTokenRefusal { get; set; }
 
+    /// <summary>Answer a product refresh with a token of the directory, as BlueID dev 1.23 does when the refresh has no scope (seen on the wire).</summary>
+    public bool ProductRefreshGivesDirectoryToken { get; set; }
+
     /// <summary>Request B-05: emit bid_admin_roles in tokens?</summary>
     public bool EmitAdminRoles { get; set; } = true;
 
@@ -167,6 +170,7 @@ public sealed class FakeBlueId : IAsyncDisposable
         app.MapPost("/connect/par", (Delegate)PushAsync);
         app.MapGet("/connect/logout", () => Results.Ok());
         FakeDirectoryApi.Map(app, this);
+        FakeAdminApi.Map(app, this);
     }
 
     private async Task<IResult> PushAsync(HttpContext ctx)
@@ -256,7 +260,12 @@ public sealed class FakeBlueId : IAsyncDisposable
                 _used.TryRemove(presented, out _);
                 return TokenError(refusal);
             }
-            if (resource != DirectoryResource)
+            if (resource != DirectoryResource && ProductRefreshGivesDirectoryToken)
+            {
+                resource = DirectoryResource;
+                scope = "directory.read directory.readwrite";
+            }
+            else if (resource != DirectoryResource)
             {
                 if (!ProductTokensAllowed || !ProductResources.TryGetValue(resource, out var productScope)) return TokenError("invalid_target");
                 if (!string.IsNullOrEmpty(scope) && scope.Split(' ').Any(s => s != productScope)) return TokenError("invalid_scope");
@@ -264,7 +273,7 @@ public sealed class FakeBlueId : IAsyncDisposable
             }
             else
             {
-                var allowed = new[] { "directory.read", "directory.readwrite" };
+                var allowed = new[] { "directory.read", "directory.readwrite", "admin.read", "admin.readwrite" };
                 if (!string.IsNullOrEmpty(scope) && scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(s => !allowed.Contains(s))) return TokenError("invalid_scope");
                 if (string.IsNullOrEmpty(scope)) scope = "directory.read directory.readwrite";
             }
@@ -325,10 +334,21 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Ends a BlueID session (refresh tokens of it stop working).</summary>
     public void RevokeSession(string sid) => _revokedSessions[sid] = true;
 
+    /// <summary>Ends every session of a person (POST /admin/v1/users/{id}/revoke-sessions); the number of sessions ended.</summary>
+    public int RevokeUserSessions(string userId)
+    {
+        var sids = _refresh.Values.Where(g => g.UserId == userId).Select(g => g.Sid).Distinct().ToList();
+        foreach (var sid in sids) RevokeSession(sid);
+        return sids.Count;
+    }
+
+    /// <summary>Token policy of each tenant (GET|PUT /admin/v1/policies/tokens).</summary>
+    public ConcurrentDictionary<string, (int? Access, int? Refresh)> TokenPolicies { get; } = new();
+
     public int RefreshTokenReuseCount => _used.Count;
 
     private static string ResourceScopes(string scope, string resource) =>
-        string.Join(' ', scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => s.StartsWith("directory.", StringComparison.Ordinal) || s.EndsWith(".admin", StringComparison.Ordinal)));
+        string.Join(' ', scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => s.StartsWith("directory.", StringComparison.Ordinal) || s.StartsWith("admin.", StringComparison.Ordinal) || s.EndsWith(".admin", StringComparison.Ordinal)));
 
     private async Task<bool> ValidAssertionAsync(string assertion, string type)
     {

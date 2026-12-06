@@ -19,8 +19,9 @@ public sealed class BlueIdSettings
     /// <summary>Delegated scopes asked at sign-in for <c>{issuer}/directory</c> (contract 3.3).</summary>
     public string DirectoryScopes { get; set; } = "directory.read directory.readwrite";
 
-    /// <summary>Delegated scope that opens /admin/v1 (request B-02). Empty until BlueID offers it.</summary>
-    public string? AdminScope { get; set; }
+    /// <summary>Delegated scope that opens /admin/v1 for the signed-in admin (BlueID contract 1.23, 3.5 and 8.7; request B-02).
+    /// <c>admin.read</c> limits BlueAdmin to reads; empty turns the BlueID admin API off.</summary>
+    public string? AdminScope { get; set; } = "admin.readwrite";
 
     /// <summary>Extra CA certificate (PEM) trusted for BlueID and products in dev (BlueID docs/12 section 3).</summary>
     public string? CaFile { get; set; }

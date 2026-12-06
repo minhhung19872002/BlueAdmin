@@ -71,12 +71,14 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
     }
 
     [Fact]
-    public async Task Resource_creation_waits_for_BlueID_admin_api()
+    public async Task Resource_accounts_are_created_through_BlueID_admin_api()
     {
         using var b = await fx.SignInAsync(fx.UserAdmin);
-        var r = await b.SendAsync(HttpMethod.Post, "/api/resources", new { kind = "ROOM", userNameLocalPart = Unique("room"), domain = "acme.test", displayName = "Room 5", capacity = 12 });
-        r.StatusCode.Should().Be(HttpStatusCode.NotImplemented);
-        (await Json(r)).GetProperty("field").GetString().Should().Be("B-02");
+        var local = Unique("room");
+        var r = await b.SendAsync(HttpMethod.Post, "/api/resources", new { kind = "ROOM", userNameLocalPart = local, domain = "acme.test", displayName = "Room 5", capacity = 12 });
+        r.StatusCode.Should().Be(HttpStatusCode.Created, await r.Content.ReadAsStringAsync());
+        fx.BlueId.Data.Users.Values.Should().ContainSingle(u => u.Upn == local + "@acme.test" && u.AccountType == "RESOURCE" && u.ResourceKind == "ROOM");
+        (await fx.AuditCountAsync("resource.create", local + "@acme.test")).Should().Be(1);
         var bad = await b.SendAsync(HttpMethod.Post, "/api/resources", new { kind = "ROOM", userNameLocalPart = "x", domain = "acme.test", displayName = "R", capacity = 0 });
         (await Json(bad)).GetProperty("code").GetString().Should().Be("capacity_invalid");
     }

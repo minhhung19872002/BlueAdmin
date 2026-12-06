@@ -13,13 +13,13 @@ internal static class FakeDirectoryApi
     private static readonly string[] LicenseRoles = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
     private static readonly string[] GroupRoles = ["GLOBAL_ADMIN", "USER_ADMIN", "GROUPS_ADMIN"];
 
-    private static IResult Ok(object data, string? etag = null, int status = 200, HttpContext? ctx = null)
+    internal static IResult Ok(object data, string? etag = null, int status = 200, HttpContext? ctx = null)
     {
         if (etag is not null && ctx is not null) ctx.Response.Headers.ETag = etag;
         return Results.Json(new { success = true, data, message = (string?)null, errors = Array.Empty<object>() }, statusCode: status);
     }
 
-    private static IResult Fail(int status, string code, string? field = null) =>
+    internal static IResult Fail(int status, string code, string? field = null) =>
         Results.Json(new { success = false, data = (object?)null, message = code, errors = new[] { new { code, field } } }, statusCode: status);
 
     private sealed record Caller(string Sub, string Tid, string[] Scopes, FakeUser User);
@@ -40,7 +40,7 @@ internal static class FakeDirectoryApi
 
     private static bool HasRole(Caller c, string[] roles) => c.User.AdminRoles.Any(roles.Contains);
 
-    private static object UserJson(FakeUser u) => new
+    internal static object UserJson(FakeUser u) => new
     {
         id = u.Id, tenantId = u.TenantId, userPrincipalName = u.Upn, displayName = u.DisplayName, givenName = u.GivenName, familyName = u.FamilyName,
         mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }, jobTitle = u.JobTitle, department = u.Department,

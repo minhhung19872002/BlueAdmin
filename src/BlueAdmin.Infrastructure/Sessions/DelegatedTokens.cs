@@ -5,6 +5,7 @@ using BlueAdmin.Infrastructure.Options;
 using BlueID.AspNetCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
@@ -101,16 +102,17 @@ public sealed class DelegatedTokens(
         if (!response.IsSuccessStatusCode)
         {
             var error = body.TryGetProperty("error", out var e) ? e.GetString() : null;
-            log.LogWarning("BlueID refused a token for {Resource}: {Error}", resource, error);
+            var description = body.TryGetProperty("error_description", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+            log.LogWarning("BlueID refused a token for {Resource} ({Scope}): {Error} {Description}", resource, scope, error, description);
             var directory = resource.EndsWith("/directory", StringComparison.Ordinal);
             return error switch
             {
                 // For BlueID's own resource the refresh token is dead (revoked, expired, reused): the admin must sign in again.
                 "invalid_grant" when directory => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
-                // For a product resource BlueID refuses this resource to blueadmin (BlueID dev answers so today; request B-04).
-                // Signing in again would meet the same refusal, so this never ends the session; a dead session shows on the
-                // next directory call, which does send the admin to sign in.
-                "invalid_grant" => new TokenOutcome(null, SourceState.AwaitingBlueId, "B-04"),
+                // For a product resource BlueID dev 1.23 answers "The specified 'scope' is invalid": the product's admin scope was not
+                // in the sign-in grant, and contract 3.2 forbids asking it there (request B-18). Signing in again would meet the same
+                // refusal, so this never ends the session; a dead session shows on the next directory call, which does sign out.
+                "invalid_grant" => new TokenOutcome(null, SourceState.AwaitingBlueId, "B-18"),
                 // BlueAdmin may not ask for this resource or scope yet (requests B-02, B-04).
                 "invalid_target" or "invalid_scope" or "unauthorized_client" => new TokenOutcome(null, SourceState.AwaitingBlueId, directory ? "B-02" : "B-04"),
                 _ => new TokenOutcome(null, SourceState.Unavailable, error ?? ((int)response.StatusCode).ToString()),
@@ -120,9 +122,30 @@ public sealed class DelegatedTokens(
         var access = body.GetProperty("access_token").GetString()!;
         var expiresIn = body.TryGetProperty("expires_in", out var exp) ? exp.GetInt32() : 300;
         if (body.TryGetProperty("refresh_token", out var rt) && rt.GetString() is { } newRefresh) session.RefreshToken = newRefresh;
+        if (!IsFor(access, resource))
+        {
+            // A token for another audience is never sent on: BlueID dev 1.23 answers a refresh for a product without a scope with a
+            // token of its own directory (seen on the wire), which would hand the admin's /admin/v1 rights to the product.
+            await sessions.SaveAsync(session, ct);
+            log.LogWarning("BlueID answered a token for {Resource} with another audience; it is not used", resource);
+            return new TokenOutcome(null, SourceState.AwaitingBlueId, "B-18");
+        }
         session.Tokens[key] = new CachedToken { AccessToken = access, ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn) };
         await sessions.SaveAsync(session, ct);
         return TokenOutcome.Ok(access);
+    }
+
+    /// <summary>Contract 3.2: one token has exactly one <c>aud</c>, the resource asked for.</summary>
+    private static bool IsFor(string accessToken, string resource)
+    {
+        try
+        {
+            return new JsonWebToken(accessToken).Audiences.Contains(resource, StringComparer.Ordinal);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static string? Fresh(AdminSession session, string key) =>

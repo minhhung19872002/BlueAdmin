@@ -1,0 +1,184 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using static BlueAdmin.IntegrationTests.Fakes.FakeDirectoryApi;
+
+namespace BlueAdmin.IntegrationTests.Fakes;
+
+/// <summary>
+/// Test-only /admin/v1 of the fake BlueID (contract 1.23 section 8.7, shapes from BlueID docs/openapi/admin-v1.json): a delegated token of
+/// the directory with admin.read / admin.readwrite, then the person's own admin roles; envelope of 8.1.
+/// </summary>
+internal static class FakeAdminApi
+{
+    private static readonly string[] UserWriters = ["GLOBAL_ADMIN", "USER_ADMIN"];
+    private static readonly string[] Helpdesk = ["GLOBAL_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
+    private static readonly string[] Security = ["GLOBAL_ADMIN", "SECURITY_ADMIN"];
+    private static readonly string[] Platform = ["PLATFORM_ADMIN"];
+
+    private sealed record Caller(FakeUser User, string Tid);
+
+    private static async Task<(Caller? Caller, IResult? Error)> AuthAsync(HttpContext ctx, FakeBlueId blueId, string[] roles)
+    {
+        var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, blueId.DirectoryResource);
+        if (jwt is null || (jwt.TryGetClaim("idtyp", out var t) && t.Value == "app")) return (null, Fail(401, "unauthorized"));
+        var scopes = jwt.GetClaim("scp").Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var read = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method);
+        if (!scopes.Contains("admin.readwrite") && !(read && scopes.Contains("admin.read"))) return (null, Fail(403, "insufficient_scope"));
+        if (!blueId.Data.Users.TryGetValue(jwt.Subject, out var user) || !user.AccountEnabled || user.DeletedAt is not null) return (null, Fail(401, "unauthorized"));
+        if (!user.AdminRoles.Any(roles.Contains)) return (null, Fail(403, "forbidden"));
+        return (new Caller(user, jwt.GetClaim("tid").Value), null);
+    }
+
+    private static FakeUser? Target(FakeBlueId blueId, Caller c, string id) =>
+        blueId.Data.Users.TryGetValue(id, out var u) && u.TenantId == c.Tid && u.DeletedAt is null ? u : null;
+
+    public static void Map(WebApplication app, FakeBlueId blueId)
+    {
+        var a = app.MapGroup("/admin/v1");
+
+        a.MapPost("/users/{id}/disable", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserWriters, u =>
+        {
+            u.AccountEnabled = false;
+            blueId.RevokeUserSessions(u.Id);
+            return new { };
+        }));
+        a.MapPost("/users/{id}/enable", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserWriters, u =>
+        {
+            u.AccountEnabled = true;
+            return new { };
+        }));
+        a.MapPost("/users/{id}/revoke-sessions", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, Helpdesk, u => blueId.RevokeUserSessions(u.Id)));
+        a.MapPost("/users/{id}/reset-mfa", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, Helpdesk, u =>
+        {
+            u.MfaResets++;
+            return new { };
+        }));
+        a.MapPost("/users/{id}/reset-password", async (HttpContext ctx, string id) =>
+        {
+            var body = await ReadAsync(ctx);
+            var password = body.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+            if (password is { Length: < 8 }) return Fail(400, "password_too_short", "password");
+            var mustChange = !body.TryGetProperty("mustChange", out var m) || m.ValueKind != JsonValueKind.False;
+            return await UserAction(ctx, blueId, id, Helpdesk, u =>
+            {
+                // 1.23: without a password BlueID makes one (at least 20 characters) and answers it once.
+                var set = password ?? Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));
+                u.AdminSetPassword = set;
+                u.MustChangePassword = mustChange;
+                blueId.RevokeUserSessions(u.Id);
+                return new { password = password is null ? set : null };
+            });
+        });
+        a.MapPost("/users/{id}/aliases", async (HttpContext ctx, string id) =>
+        {
+            var body = await ReadAsync(ctx);
+            var address = body.TryGetProperty("address", out var ad) ? ad.GetString() : null;
+            if (string.IsNullOrWhiteSpace(address) || !address.Contains('@', StringComparison.Ordinal)) return Fail(400, "address_invalid", "address");
+            return await UserAction(ctx, blueId, id, UserWriters, u =>
+            {
+                u.Aliases.Add(address);
+                return UserJson(u);
+            });
+        });
+        a.MapPut("/users/{id}/manager", async (HttpContext ctx, string id) =>
+        {
+            var body = await ReadAsync(ctx);
+            var managerId = body.TryGetProperty("managerId", out var mg) ? mg.GetString() : null;
+            return await UserAction(ctx, blueId, id, UserWriters, u =>
+            {
+                u.ManagerId = managerId;
+                return UserJson(u);
+            });
+        });
+
+        a.MapGet("/guests", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.AccountType == "GUEST" && u.DeletedAt is null)
+                .Select(u => new { id = u.Id, mail = u.Upn, displayName = u.DisplayName, invitationState = "ACCEPTED", homeTenantId = (string?)null, homeTenantName = (string?)null, expiresAt = (DateTimeOffset?)null, lastSignInAt = u.LastSignInAt }).ToList());
+        });
+        a.MapPost("/guests/invitations", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            var email = body.GetProperty("email").GetString()!;
+            var guest = blueId.Data.AddUser(c.Tid, email, body.GetProperty("displayName").GetString()!);
+            guest.AccountType = "GUEST";
+            return Ok(new { id = guest.Id, mail = email, displayName = guest.DisplayName, invitationState = "PENDING", homeTenantId = (string?)null, homeTenantName = (string?)null, expiresAt = DateTimeOffset.UtcNow.AddDays(body.TryGetProperty("expiresInDays", out var d) ? d.GetInt32() : 30), lastSignInAt = (DateTimeOffset?)null });
+        });
+        a.MapPost("/resource-accounts", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            var upn = body.GetProperty("userPrincipalName").GetString()!;
+            if (blueId.Data.Users.Values.Any(u => string.Equals(u.Upn, upn, StringComparison.OrdinalIgnoreCase))) return Fail(409, "upn_taken", "userPrincipalName");
+            var r = blueId.Data.AddUser(c.Tid, upn, body.GetProperty("displayName").GetString()!);
+            r.AccountType = "RESOURCE";
+            r.ResourceKind = body.GetProperty("kind").GetString();
+            r.ManagerId = body.TryGetProperty("managerId", out var mg) ? mg.GetString() : null;
+            return Ok(UserJson(r));
+        });
+
+        a.MapGet("/policies/tokens", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Security);
+            if (c is null) return err!;
+            var p = blueId.TokenPolicies.GetValueOrDefault(c.Tid);
+            return Ok(new { accessTokenMinutes = p.Access, refreshTokenDays = p.Refresh, defaultAccessTokenMinutes = 15, defaultRefreshTokenDays = 30 });
+        });
+        a.MapPut("/policies/tokens", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Security);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            int? Int(string name) => body.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
+            var access = Int("accessTokenMinutes");
+            var refresh = Int("refreshTokenDays");
+            if (access is < 5 or > 60) return Fail(400, "validation_failed", "accessTokenMinutes");
+            if (refresh is < 1 or > 90) return Fail(400, "validation_failed", "refreshTokenDays");
+            blueId.TokenPolicies[c.Tid] = (access, refresh);
+            return Ok(new { accessTokenMinutes = access, refreshTokenDays = refresh, defaultAccessTokenMinutes = 15, defaultRefreshTokenDays = 30 });
+        });
+
+        a.MapGet("/platform/tenants", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Platform);
+            if (c is null) return err!;
+            return Ok(blueId.Data.Tenants.Values.OrderBy(t => t.Name, StringComparer.Ordinal)
+                .Select(t => new { id = t.Id, name = t.Name, status = "ACTIVE", users = blueId.Data.Users.Values.Count(u => u.TenantId == t.Id && u.DeletedAt is null) }).ToList());
+        });
+        a.MapPost("/platform/tenants/{id}/support-sessions", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Platform);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            var reason = body.TryGetProperty("reason", out var r) ? r.GetString() ?? "" : "";
+            var minutes = body.TryGetProperty("minutes", out var m) ? m.GetInt32() : 0;
+            if (reason.Length < 10) return Fail(400, "validation_failed", "reason");
+            if (minutes is < 5 or > 120) return Fail(400, "validation_failed", "minutes");
+            if (!blueId.Data.Tenants.ContainsKey(id)) return Fail(404, "tenant_not_found");
+            return Ok(new { url = blueId.Issuer + "support/" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
+        });
+    }
+
+    private static async Task<IResult> UserAction(HttpContext ctx, FakeBlueId blueId, string id, string[] roles, Func<FakeUser, object> act)
+    {
+        var (c, err) = await AuthAsync(ctx, blueId, roles);
+        if (c is null) return err!;
+        var u = Target(blueId, c, id);
+        if (u is null) return Fail(404, "user_not_found");
+        if (u.Id == c.User.Id) return Fail(400, "cannot_act_on_self");
+        u.UpdatedAt = DateTimeOffset.UtcNow;
+        return Ok(act(u));
+    }
+
+    private static async Task<JsonElement> ReadAsync(HttpContext ctx)
+    {
+        if (ctx.Request.ContentLength is 0 or null && !ctx.Request.HasJsonContentType()) return JsonDocument.Parse("{}").RootElement;
+        return await ctx.Request.ReadFromJsonAsync<JsonElement>();
+    }
+}

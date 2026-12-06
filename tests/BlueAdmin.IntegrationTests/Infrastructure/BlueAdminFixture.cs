@@ -131,6 +131,17 @@ public class BlueAdminFixture : IAsyncLifetime
     public RecordingEmailSender Emails { get; } = new();
 
     /// <summary>Runs a job class from the app's container in its own scope, as Hangfire would.</summary>
+    /// <summary>Rows of <c>audit.admin_actions</c> with this action and target (every write is one row, D3).</summary>
+    public async Task<long> AuditCountAsync(string action, string target)
+    {
+        await using var conn = new Npgsql.NpgsqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand("SELECT count(*) FROM audit.admin_actions WHERE action = @a AND target = @t", conn);
+        cmd.Parameters.AddWithValue("a", action);
+        cmd.Parameters.AddWithValue("t", target);
+        return (long)(await cmd.ExecuteScalarAsync())!;
+    }
+
     public async Task RunJobAsync<T>(Func<T, Task> run) where T : notnull
     {
         using var scope = App.Services.CreateScope();

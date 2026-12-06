@@ -43,7 +43,7 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             new AuditInfo("user.alias.add", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();
 
     public async Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct) =>
-        (await Send(HttpMethod.Put, "/users/" + Q(id) + "/manager", new { id = managerId },
+        (await Send(HttpMethod.Put, "/users/" + Q(id) + "/manager", new { managerId },
             new AuditInfo("user.manager.set", "user", id, displayName, new Dictionary<string, string> { ["manager"] = managerId }), ct)).AsDone();
 
     public async Task<SourceResult<JsonElement>> GetTokenPolicyAsync(CancellationToken ct) =>

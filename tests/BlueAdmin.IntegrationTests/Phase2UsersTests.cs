@@ -70,7 +70,8 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         var resources = await b.GetJsonAsync<JsonElement>("/api/users?view=resources&top=200");
         resources.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().Contain(room.Id);
         var blockedView = await b.GetJsonAsync<JsonElement>("/api/users?view=blocked&top=200");
-        blockedView.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().Equal(blocked.Id);
+        var blockedIds = blockedView.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();
+        blockedIds.Should().Contain(blocked.Id).And.OnlyContain(id => !fx.BlueId.Data.Users[id].AccountEnabled);
 
         var admins = await b.GetAsync("/api/users?view=admins");
         admins.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -273,18 +274,22 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
-    public async Task Block_waits_for_BlueID_admin_api()
+    public async Task Block_signs_the_person_out_through_BlueID_admin_api()
     {
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("blocked") + "@acme.test", "Blocked");
         using var b = await fx.SignInAsync(fx.UserAdmin);
         var caps = await b.GetJsonAsync<JsonElement>("/api/users/capabilities");
-        caps.GetProperty("block").GetProperty("awaitingRequest").GetString().Should().Be("B-02");
-        caps.GetProperty("resetPassword").GetProperty("awaitingRequest").GetString().Should().Be("B-03");
-        caps.GetProperty("create").GetProperty("available").GetBoolean().Should().BeTrue();
-        var r = await b.SendAsync(HttpMethod.Post, $"/api/users/{fx.PlainUser.Id}/block");
-        r.StatusCode.Should().Be(HttpStatusCode.NotImplemented);
-        var body = await Json(r);
-        body.GetProperty("code").GetString().Should().Be("awaiting_blueid");
-        body.GetProperty("field").GetString().Should().Be("B-02");
+        caps.GetProperty("block").GetProperty("available").GetBoolean().Should().BeTrue("contract 1.23: /admin/v1 with admin.readwrite");
+        var r = await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/block");
+        r.IsSuccessStatusCode.Should().BeTrue(await r.Content.ReadAsStringAsync());
+        person.AccountEnabled.Should().BeFalse();
+        (await fx.AuditCountAsync("user.signin.block", person.Id)).Should().Be(1);
+
+        // The person's own admin roles still decide (contract 8.7): a plain user gets BlueID's 403, not a silent success.
+        using var plain = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var denied = await plain.SendAsync(HttpMethod.Post, $"/api/users/{fx.PlainUser.Id}/block");
+        denied.IsSuccessStatusCode.Should().BeFalse();
+        fx.PlainUser.AccountEnabled.Should().BeTrue();
     }
 
     [Fact]

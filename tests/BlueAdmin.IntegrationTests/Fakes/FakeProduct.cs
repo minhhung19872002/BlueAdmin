@@ -111,13 +111,22 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     private static IResult Fail(int status, string code, string? field = null) =>
         Results.Json(new { success = false, data = (object?)null, message = code, errors = new[] { new { code, field } } }, statusCode: status);
 
+    private int _refusedTokens;
+
+    /// <summary>Bearer tokens this product refused (wrong audience, signature or expiry).</summary>
+    public int RefusedTokens => _refusedTokens;
+
     /// <summary>Tenant and scope of every app token presented (BlueID contract 1.23, 3.5: a tenant, no scope).</summary>
     public List<(string Tid, string? Scope)> AppCalls { get; } = [];
 
     private async Task<(string? Sub, string? Tid, IResult? Error)> AuthAsync(HttpContext ctx, bool allowApp = false)
     {
         var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, Resource);
-        if (jwt is null) return (null, null, Fail(401, "unauthorized"));
+        if (jwt is null)
+        {
+            if (!string.IsNullOrEmpty(ctx.Request.Headers.Authorization)) Interlocked.Increment(ref _refusedTokens);
+            return (null, null, Fail(401, "unauthorized"));
+        }
         if (jwt.TryGetClaim("idtyp", out var idtyp) && idtyp.Value == "app")
         {
             // App token (contract 13): only where the endpoint allows it, with role AdminCenter.Read.

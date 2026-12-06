@@ -285,8 +285,9 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         tid.ValueKind.Should().Be(JsonValueKind.Null);
 
         var session = await op.SendAsync(HttpMethod.Post, $"/api/operator/support/{id}/support-session", new { userId = fx.HelpdeskAdmin.Id, reason = "Check mailbox", minutes = 30 });
-        session.StatusCode.Should().Be(HttpStatusCode.NotImplemented);
-        (await Json(session)).GetProperty("field").GetString().Should().Be("B-07");
+        // Contract 1.23 (B-07): /admin/v1/platform/* takes the operator's delegated token; the link opens once, in their own browser.
+        session.StatusCode.Should().Be(HttpStatusCode.OK, await session.Content.ReadAsStringAsync());
+        (await Json(session)).GetProperty("url").GetString().Should().StartWith(fx.BlueId.Issuer + "support/");
 
         (await a.GetAsync("/api/operator/support")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var suggestions = await a.GetJsonAsync<JsonElement>("/api/support/suggestions?q=" + Uri.EscapeDataString("receive mail"));
@@ -294,6 +295,7 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
 
         var overview = await op.GetJsonAsync<JsonElement>("/api/operator/overview");
         overview.GetProperty("openSupport").GetInt32().Should().BeGreaterThan(0);
-        overview.GetProperty("tenants").GetProperty("request").GetString().Should().Be("B-07");
+        overview.GetProperty("tenants").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/platform/tenants with the operator's token (B-07, contract 1.23)");
+        overview.GetProperty("tenants").GetProperty("value").EnumerateArray().Select(t => t.GetProperty("name").GetString()).Should().Contain("Acme");
     }
 }
