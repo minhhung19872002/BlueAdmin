@@ -17,6 +17,9 @@ import { DeletedUsersPage } from '../modules/users/DeletedUsersPage';
 import { GroupsPage } from '../modules/groups/GroupsPage';
 import { ResourcesPage } from '../modules/groups/ResourcesPage';
 import { RolesPage } from '../modules/roles/RolesPage';
+import { BillingPage } from '../modules/billing/BillingPage';
+import { DomainsPage } from '../modules/setup/DomainsPage';
+import { SetupGuidePage } from '../modules/setup/SetupGuidePage';
 import { UiPrefsContext } from './prefs';
 
 const queryClient = new QueryClient({
@@ -61,6 +64,19 @@ function SignedInApp() {
           </>
         )}
         {data.permissions.includes('RolesRead') && <Route path="/roles" element={<RolesPage />} />}
+        {data.permissions.includes('BillingRead') && (
+          <>
+            <Route path="/billing" element={<BillingPage me={data} />} />
+            <Route path="/billing/licenses" element={<BillingPage me={data} licenses key="licenses" />} />
+          </>
+        )}
+        {data.permissions.includes('DomainsRead') && (
+          <>
+            <Route path="/setup" element={<SetupGuidePage />} />
+            <Route path="/setup/domains" element={<DomainsPage />} />
+            <Route path="/setup/domains/:domain" element={<DomainsPage />} />
+          </>
+        )}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>

@@ -22,6 +22,8 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("request_number", "support");
+
             modelBuilder.Entity("BlueAdmin.Domain.Audit.AdminAction", b =>
                 {
                     b.Property<Guid>("Id")

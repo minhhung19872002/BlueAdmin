@@ -22,11 +22,11 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 | A-020 | Nhóm | xem research A-020 | research A-020 | Đang làm | Phase 3: danh sách lọc theo loại tại BlueID (bảo mật, bảo mật có thư, phân phối, động), tìm, xem thành viên/chủ sở hữu, thêm/gỡ thành viên (nhóm động bị chặn); tạo/sửa/xoá/khôi phục nhóm và sửa chủ sở hữu `Chờ BlueID` (B-14) | `Phase3GroupsRolesTests.Groups_…`, `Members_…`, `Dynamic_…` |
 | A-021 | Hộp thư dùng chung, phòng, thiết bị | xem research A-021 | research A-021 | Đang làm | Danh sách tài khoản tài nguyên của BlueID (hợp đồng 8.6); tạo `Chờ BlueID` (B-02: `/admin/v1/resource-accounts`); quyền vào hộp thư theo thẻ BlueMail (Phase 5) | `Phase3GroupsRolesTests.Resource_creation_waits_for_BlueID_admin_api`, `Phase2UsersTests.Views_…` |
 | A-030 | Vai trò quản trị | xem research A-030 | research A-030 | Đang làm | Danh mục vai trò + quyền BlueAdmin của từng vai trò, vai trò của chính mình (claim B-05); ai đang giữ vai trò, gán/gỡ, phạm vi đơn vị tổ chức, vai trò sản phẩm khai, cảnh báo số quản trị viên toàn cục `Chờ BlueID` (B-10) | `Phase3GroupsRolesTests.Roles_page_…`, `SecurityTests` |
-| A-040 | Sản phẩm của bạn | xem research A-040 | research A-040 | Chưa làm | | |
-| A-041 | Giấy phép | xem research A-041 | research A-041 | Chưa làm | | |
-| A-042 | Yêu cầu mua thêm/gia hạn | xem research A-042 | research A-042 | Chưa làm | | |
-| A-050 | Tên miền | xem research A-050 | research A-050 | Chưa làm | | |
-| A-051 | Hướng dẫn cài đặt | xem research A-051 | research A-051 | Chưa làm | | |
+| A-040 | Sản phẩm của bạn | xem research A-040 | research A-040 | Đang làm | Phase 4: sản phẩm + SKU theo cấu hình, liên kết trang quản trị sản phẩm; số ghế/gia hạn/dùng thử `Chờ BlueID` (B-11); không có thanh toán trực tuyến (spec 10) | `Phase4BillingDomainsTests.Billing_…` |
+| A-041 | Giấy phép | xem research A-041 | research A-041 | Đang làm | Gán/gỡ theo người ở trang người dùng (Phase 2); ghế còn lại `Chờ BlueID` (B-11); gán theo nhóm `Chờ BlueID` (B-12) | `Phase4BillingDomainsTests.Billing_…`, `Phase2UsersTests.Seat_limit_…` |
+| A-042 | Yêu cầu mua thêm/gia hạn | xem research A-042 | research A-042 | Xong (Phase 4) | Thành yêu cầu hỗ trợ thương mại số `BA-000123` (sequence CSDL), hạn trả lời theo mức C, ghi nhật ký; M365 có thanh toán trực tuyến — BlueAdmin cố ý không có | `Phase4BillingDomainsTests.Purchase_request_…` |
+| A-050 | Tên miền | xem research A-050 | research A-050 | Đang làm | Danh sách từ BlueID; bản ghi DNS của mọi sản phẩm gộp một bảng (hợp đồng 7), kiểm DNS ngay, tải dạng zone; một sản phẩm hỏng chỉ mất phần của nó; thêm/xác minh/chọn dịch vụ/mặc định/gỡ `Chờ BlueID` (B-03) | `Phase4BillingDomainsTests.Dns_records_…` |
+| A-051 | Hướng dẫn cài đặt | xem research A-051 | research A-051 | Xong (Phase 4) | Các bước tính trực tiếp từ nguồn (tên miền, DNS, người dùng, chuyển thư qua liên kết `import` của BlueMail — hợp đồng 12), không lưu danh sách việc | `Phase4BillingDomainsTests.Setup_guide_…` |
 | A-060 | Cài đặt — Dịch vụ | xem research A-060 | research A-060 | Chưa làm | | |
 | A-061 | Cài đặt — Bảo mật và quyền riêng tư | xem research A-061 | research A-061 | Chưa làm | | |
 | A-062 | Cài đặt — Hồ sơ tổ chức | xem research A-062 | research A-062 | Chưa làm | | |

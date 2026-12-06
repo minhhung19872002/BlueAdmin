@@ -24,6 +24,9 @@ public interface IBlueAdminDb
     DbSet<BlueAdmin.Domain.Operations.Operation> Operations { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>Next human number of a support request (database sequence, unique across tenants).</summary>
+    Task<long> NextSupportNumberAsync(CancellationToken ct);
 }
 
 /// <summary>Records an action that does not call another system (BlueAdmin's own data), one row per action (spec principle 3).</summary>

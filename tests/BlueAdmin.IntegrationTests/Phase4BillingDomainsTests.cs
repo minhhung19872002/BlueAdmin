@@ -1,0 +1,100 @@
+using System.Net;
+using System.Text.Json;
+using BlueAdmin.IntegrationTests.Fakes;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueAdmin.IntegrationTests;
+
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
+{
+    private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    [Fact]
+    public async Task Billing_lists_products_and_skus_and_seats_wait_for_BlueID()
+    {
+        using var b = await fx.SignInAsync(fx.BillingAdmin);
+        var billing = await b.GetJsonAsync<JsonElement>("/api/billing");
+        var products = billing.GetProperty("products").EnumerateArray().ToList();
+        products.Select(p => p.GetProperty("key").GetString()).Should().BeEquivalentTo(["MAIL", "CHAT", "DRIVE"]);
+        var sku = products.Single(p => p.GetProperty("key").GetString() == "MAIL").GetProperty("skus")[0];
+        sku.GetProperty("sku").GetString().Should().Be("mail.standard");
+        sku.GetProperty("seats").GetProperty("request").GetString().Should().Be("B-11");
+        billing.GetProperty("groupLicensing").GetProperty("awaitingRequest").GetString().Should().Be("B-12");
+        billing.GetProperty("purchaseRequest").GetProperty("available").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Purchase_request_becomes_a_numbered_commercial_support_request_and_is_audited()
+    {
+        using var b = await fx.SignInAsync(fx.BillingAdmin);
+        var r = await b.SendAsync(HttpMethod.Post, "/api/billing/purchase-requests",
+            new { sku = "mail.standard", seats = 25, kind = "more", note = "Q1 hires", contactName = "Billing Person", contactEmail = "billing@acme.test" });
+        r.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = await Json(r);
+        created.GetProperty("number").GetString().Should().MatchRegex(@"^BA-\d{6}$");
+
+        var r2 = await b.SendAsync(HttpMethod.Post, "/api/billing/purchase-requests",
+            new { sku = "mail.standard", seats = 1, kind = "renew", contactName = "Billing Person", contactEmail = "billing@acme.test" });
+        (await Json(r2)).GetProperty("number").GetString().Should().NotBe(created.GetProperty("number").GetString());
+
+        var bad = await b.SendAsync(HttpMethod.Post, "/api/billing/purchase-requests",
+            new { sku = "nope", seats = 1, kind = "more", contactName = "x", contactEmail = "x@acme.test" });
+        (await Json(bad)).GetProperty("code").GetString().Should().Be("license_sku_unknown");
+
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var audit = await admin.GetJsonAsync<JsonElement>("/api/audit/actions?action=billing.purchase.request");
+        audit.GetProperty("items").EnumerateArray().Should().Contain(a => a.GetProperty("target").GetString() == created.GetProperty("number").GetString());
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.SendAsync(HttpMethod.Post, "/api/billing/purchase-requests",
+            new { sku = "mail.standard", seats = 1, kind = "more", contactName = "x", contactEmail = "x@acme.test" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Dns_records_of_all_products_merge_into_one_table_and_one_broken_product_is_named()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var domains = await b.GetJsonAsync<JsonElement>("/api/domains");
+        domains.GetProperty("domains").GetProperty("value").EnumerateArray().Select(d => d.GetProperty("name").GetString()).Should().Contain("acme.test");
+        domains.GetProperty("capabilities").GetProperty("add").GetProperty("awaitingRequest").GetString().Should().Be("B-03");
+
+        fx.Drive.Mode = FakeProductMode.Broken;
+        try
+        {
+            var dns = await b.GetJsonAsync<JsonElement>("/api/domains/acme.test/records?check=true");
+            dns.GetProperty("records").GetArrayLength().Should().Be(4);
+            dns.GetProperty("ok").GetInt32().Should().Be(2);
+            dns.GetProperty("missing").GetInt32().Should().Be(2);
+            var drive = dns.GetProperty("sources").EnumerateArray().Single(s => s.GetProperty("product").GetString() == "DRIVE");
+            drive.GetProperty("records").GetProperty("ok").GetBoolean().Should().BeFalse();
+        }
+        finally
+        {
+            fx.Drive.Mode = FakeProductMode.Normal;
+        }
+
+        var zone = await b.GetAsync("/api/domains/acme.test/records.txt");
+        var text = await zone.Content.ReadAsStringAsync();
+        text.Should().Contain("acme.test. 3600 IN MX 10 mx.mail.blue.test.").And.Contain("IN TXT \"v=spf1 include:spf.mail.blue.test -all\"");
+
+        (await b.GetAsync("/api/domains/other.test/records")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Setup_guide_is_computed_from_sources()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var guide = await b.GetJsonAsync<JsonElement>("/api/setup");
+        var steps = guide.GetProperty("steps").EnumerateArray().ToDictionary(s => s.GetProperty("key").GetString()!, s => s);
+        steps["domain"].GetProperty("state").GetString().Should().Be("Done");
+        steps["dns"].GetProperty("state").GetString().Should().Be("Todo");
+        steps["users"].GetProperty("state").GetString().Should().Be("Done");
+        steps.Should().ContainKey("migrateMail");
+        guide.GetProperty("total").GetInt32().Should().Be(4);
+
+        using var plain = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await plain.GetAsync("/api/setup")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+}

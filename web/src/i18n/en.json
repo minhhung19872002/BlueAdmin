@@ -173,7 +173,12 @@
     "resource_account_no_sign_in": "Resource accounts never sign in.",
     "search_too_long": "The search is too long.",
     "order_by_invalid": "Unknown sort order.",
-    "view_unknown": "Unknown view."
+    "view_unknown": "Unknown view.",
+    "seats_invalid": "Seats must be 1 to 100 000.",
+    "purchase_kind_invalid": "Unknown request.",
+    "contact_name_invalid": "Enter a contact name.",
+    "contact_email_invalid": "Enter a valid email.",
+    "domain_not_found": "The domain isn't in your organization."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -507,6 +512,104 @@
       "ProductChat": "BlueChat admin",
       "ProductDrive": "BlueDrive admin",
       "ProductSite": "BlueSite admin"
+    }
+  },
+  "billing": {
+    "help": "Products your organization uses and their licenses. Seats bought and used come from BlueID.",
+    "licensesHelp": "Licenses per product. Assign them on the user page.",
+    "groupLicensing": "Assign licenses to a group",
+    "buyMore": "Buy more",
+    "openAdmin": "Open {{product}} admin",
+    "noPayment": "There is no online payment: requests go to your provider, who answers by email.",
+    "requestSent": "Request {{number}} was sent",
+    "kind": "Request",
+    "kinds": {
+      "more": "More seats",
+      "renew": "Renew",
+      "trial_convert": "Convert trial to paid"
+    },
+    "seats": "Seats",
+    "note": "Note",
+    "contactName": "Contact name",
+    "contactEmail": "Contact email",
+    "contactPhone": "Contact phone",
+    "send": "Send request",
+    "col": {
+      "product": "Product",
+      "sku": "License",
+      "seats": "Seats",
+      "actions": "Actions"
+    }
+  },
+  "domains": {
+    "add": "Add domain",
+    "verify": "Verify",
+    "chooseServices": "Choose services",
+    "setDefault": "Set as default",
+    "remove": "Remove",
+    "download": "Download records",
+    "checkNow": "Check DNS now",
+    "verified": "Verified",
+    "unverified": "Not verified",
+    "default": "Default",
+    "required": "Required",
+    "optional": "Optional",
+    "summary": "{{ok}} correct, {{missing}} missing, {{mismatch}} different, {{unknown}} not checked",
+    "service": {
+      "email": "Email",
+      "chat": "Chat",
+      "drive": "Files",
+      "site": "Sites"
+    },
+    "check": {
+      "OK": "Correct",
+      "MISSING": "Missing",
+      "MISMATCH": "Different",
+      "UNKNOWN": "Couldn't check"
+    },
+    "col": {
+      "name": "Domain",
+      "status": "Status",
+      "default": "Default",
+      "services": "Services",
+      "product": "Product",
+      "type": "Type",
+      "host": "Host name",
+      "value": "Value",
+      "ttl": "TTL",
+      "purpose": "Purpose",
+      "required": "Need"
+    }
+  },
+  "setup": {
+    "progress": "{{done}} of {{total}}",
+    "open": "Open",
+    "state": {
+      "Done": "Done",
+      "Todo": "To do",
+      "Blocked": "Do the step above first",
+      "Optional": "Optional",
+      "NotOffered": "Not offered",
+      "Unavailable": "Service not responding",
+      "AwaitingBlueId": "Waiting for BlueID"
+    },
+    "step": {
+      "domain": {
+        "title": "Use your own domain",
+        "help": "Verified default domain: {{detail}}"
+      },
+      "dns": {
+        "title": "Add DNS records",
+        "help": "Records still to add: {{detail}}"
+      },
+      "users": {
+        "title": "Add users and assign licenses",
+        "help": "Add people one by one or with a CSV file."
+      },
+      "migrateMail": {
+        "title": "Move existing email",
+        "help": "Import mail with {{detail}}'s own tool."
+      }
     }
   }
 }

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using System.Text.Json;
 using BlueAdmin.Domain.Audit;
 using BlueAdmin.Domain.Common;
@@ -26,6 +27,16 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
     public DbSet<OrgPrefs> OrgPrefs => Set<OrgPrefs>();
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
     public DbSet<BlueAdmin.Domain.Operations.Operation> Operations => Set<BlueAdmin.Domain.Operations.Operation>();
+
+    public async Task<long> NextSupportNumberAsync(CancellationToken ct)
+    {
+        var conn = Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) await Database.OpenConnectionAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT nextval('support.request_number')";
+        cmd.Transaction = Database.CurrentTransaction?.GetDbTransaction();
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -71,6 +82,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.ExtraEmails));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
         });
+        b.HasSequence<long>("request_number", "support");
         b.Entity<SupportRequest>(e =>
         {
             e.ToTable("requests", "support");

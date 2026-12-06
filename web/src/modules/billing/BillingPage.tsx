@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import { App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
+import { useBilling, usePurchaseRequest, type PurchaseRequestBody } from '../../api/billing';
+import type { Me } from '../../api/me';
+import { SourceState } from '../../components/SourceState';
+import { GatedButton, errorText } from '../../components/Gated';
+import { ErrorView } from '../../components/Pages';
+
+/** Your products and licenses (spec 6.5). Seat counts come only from BlueID (B-11); buying is a request to the operator. */
+export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const billing = useBilling();
+  const purchase = usePurchaseRequest();
+  const [buySku, setBuySku] = useState<string | null>(null);
+  const [form] = Form.useForm<PurchaseRequestBody>();
+  if (billing.isError) return <ErrorView error={billing.error} onRetry={() => void billing.refetch()} />;
+  const d = billing.data;
+  const rows = (d?.products ?? []).flatMap((p) => p.skus.map((s) => ({ key: s.sku, product: p, sku: s })));
+
+  const submit = async (v: PurchaseRequestBody) => {
+    try {
+      const r = await purchase.mutateAsync(v);
+      void message.success(t('billing.requestSent', { number: r.number }));
+      setBuySku(null);
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t(licenses ? 'nav.billing.licenses' : 'nav.billing.products')}
+      </Typography.Title>
+      <Typography.Paragraph>{t(licenses ? 'billing.licensesHelp' : 'billing.help')}</Typography.Paragraph>
+      {d && licenses && (
+        <Space className="ba-toolbar">
+          <GatedButton capability={d.groupLicensing}>{t('billing.groupLicensing')}</GatedButton>
+        </Space>
+      )}
+      {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} />}
+      <Table
+        rowKey="key"
+        loading={billing.isFetching}
+        pagination={false}
+        dataSource={rows}
+        columns={[
+          { title: t('billing.col.product'), key: 'product', render: (_, r) => r.product.name },
+          { title: t('billing.col.sku'), key: 'sku', render: (_, r) => <Typography.Text code>{r.sku.sku}</Typography.Text> },
+          { title: t('billing.col.seats'), key: 'seats', render: (_, r) => <SourceState result={r.sku.seats} systemName={t('systems.ID')} /> },
+          {
+            title: t('billing.col.actions'),
+            key: 'actions',
+            render: (_, r) => (
+              <Space wrap>
+                {d?.purchaseRequest.available && (
+                  <Button size="small" onClick={() => setBuySku(r.sku.sku)}>
+                    {t('billing.buyMore')}
+                  </Button>
+                )}
+                {r.product.adminCenterUrl && (
+                  <Typography.Link href={r.product.adminCenterUrl} target="_blank" rel="noopener noreferrer">
+                    {t('billing.openAdmin', { product: r.product.name })}
+                  </Typography.Link>
+                )}
+              </Space>
+            ),
+          },
+        ]}
+      />
+      <Card size="small" className="ba-gap">
+        <Typography.Text type="secondary">{t('billing.noPayment')}</Typography.Text>
+      </Card>
+      <Drawer open={!!buySku} width={480} title={t('billing.buyMore')} onClose={() => setBuySku(null)} destroyOnClose>
+        <Form<PurchaseRequestBody>
+          form={form}
+          layout="vertical"
+          initialValues={{ sku: buySku, seats: 1, kind: 'more', contactName: me.displayName ?? '', contactEmail: me.email ?? '' }}
+          onFinish={(v) => void submit({ ...v, sku: buySku! })}
+        >
+          <Form.Item label={t('billing.col.sku')}>
+            <Typography.Text code>{buySku}</Typography.Text>
+          </Form.Item>
+          <Form.Item name="kind" label={t('billing.kind')}>
+            <Select options={['more', 'renew', 'trial_convert'].map((k) => ({ value: k, label: t(`billing.kinds.${k}`) }))} />
+          </Form.Item>
+          <Form.Item name="seats" label={t('billing.seats')} rules={[{ required: true, message: t('users.required') }]}>
+            <InputNumber min={1} max={100000} />
+          </Form.Item>
+          <Form.Item name="note" label={t('billing.note')}>
+            <Input.TextArea maxLength={4000} rows={3} />
+          </Form.Item>
+          <Form.Item name="contactName" label={t('billing.contactName')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input maxLength={200} />
+          </Form.Item>
+          <Form.Item name="contactEmail" label={t('billing.contactEmail')} rules={[{ required: true, type: 'email', message: t('error.contact_email_invalid') }]}>
+            <Input maxLength={320} />
+          </Form.Item>
+          <Form.Item name="contactPhone" label={t('billing.contactPhone')}>
+            <Input maxLength={40} />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={purchase.isPending}>
+            {t('billing.send')}
+          </Button>
+        </Form>
+      </Drawer>
+    </div>
+  );
+}

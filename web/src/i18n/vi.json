@@ -173,7 +173,12 @@
     "resource_account_no_sign_in": "Tài khoản tài nguyên không bao giờ đăng nhập.",
     "search_too_long": "Từ khoá quá dài.",
     "order_by_invalid": "Thứ tự sắp xếp không hợp lệ.",
-    "view_unknown": "Chế độ xem không hợp lệ."
+    "view_unknown": "Chế độ xem không hợp lệ.",
+    "seats_invalid": "Số ghế từ 1 tới 100 000.",
+    "purchase_kind_invalid": "Loại yêu cầu không hợp lệ.",
+    "contact_name_invalid": "Nhập người liên hệ.",
+    "contact_email_invalid": "Nhập thư hợp lệ.",
+    "domain_not_found": "Tên miền không thuộc tổ chức."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -507,6 +512,104 @@
       "ProductChat": "Quản trị BlueChat",
       "ProductDrive": "Quản trị BlueDrive",
       "ProductSite": "Quản trị BlueSite"
+    }
+  },
+  "billing": {
+    "help": "Sản phẩm tổ chức đang dùng và giấy phép. Số ghế đã mua, đã dùng lấy từ BlueID.",
+    "licensesHelp": "Giấy phép theo sản phẩm. Gán ở trang người dùng.",
+    "groupLicensing": "Gán giấy phép cho nhóm",
+    "buyMore": "Mua thêm",
+    "openAdmin": "Mở trang quản trị {{product}}",
+    "noPayment": "Không thanh toán trực tuyến: yêu cầu được gửi tới nhà cung cấp, họ trả lời qua thư.",
+    "requestSent": "Đã gửi yêu cầu {{number}}",
+    "kind": "Loại yêu cầu",
+    "kinds": {
+      "more": "Thêm ghế",
+      "renew": "Gia hạn",
+      "trial_convert": "Chuyển dùng thử thành trả phí"
+    },
+    "seats": "Số ghế",
+    "note": "Ghi chú",
+    "contactName": "Người liên hệ",
+    "contactEmail": "Thư liên hệ",
+    "contactPhone": "Điện thoại liên hệ",
+    "send": "Gửi yêu cầu",
+    "col": {
+      "product": "Sản phẩm",
+      "sku": "Giấy phép",
+      "seats": "Ghế",
+      "actions": "Thao tác"
+    }
+  },
+  "domains": {
+    "add": "Thêm tên miền",
+    "verify": "Xác minh",
+    "chooseServices": "Chọn dịch vụ",
+    "setDefault": "Đặt làm mặc định",
+    "remove": "Gỡ",
+    "download": "Tải bản ghi",
+    "checkNow": "Kiểm DNS ngay",
+    "verified": "Đã xác minh",
+    "unverified": "Chưa xác minh",
+    "default": "Mặc định",
+    "required": "Bắt buộc",
+    "optional": "Tuỳ chọn",
+    "summary": "{{ok}} đúng, {{missing}} thiếu, {{mismatch}} khác, {{unknown}} chưa kiểm được",
+    "service": {
+      "email": "Thư",
+      "chat": "Trò chuyện",
+      "drive": "Tệp",
+      "site": "Trang"
+    },
+    "check": {
+      "OK": "Đúng",
+      "MISSING": "Thiếu",
+      "MISMATCH": "Khác",
+      "UNKNOWN": "Không kiểm được"
+    },
+    "col": {
+      "name": "Tên miền",
+      "status": "Trạng thái",
+      "default": "Mặc định",
+      "services": "Dịch vụ",
+      "product": "Sản phẩm",
+      "type": "Loại",
+      "host": "Tên máy",
+      "value": "Giá trị",
+      "ttl": "TTL",
+      "purpose": "Mục đích",
+      "required": "Mức cần"
+    }
+  },
+  "setup": {
+    "progress": "{{done}}/{{total}}",
+    "open": "Mở",
+    "state": {
+      "Done": "Xong",
+      "Todo": "Cần làm",
+      "Blocked": "Làm bước trên trước",
+      "Optional": "Tuỳ chọn",
+      "NotOffered": "Không có",
+      "Unavailable": "Dịch vụ không phản hồi",
+      "AwaitingBlueId": "Đang chờ BlueID"
+    },
+    "step": {
+      "domain": {
+        "title": "Dùng tên miền riêng",
+        "help": "Tên miền mặc định đã xác minh: {{detail}}"
+      },
+      "dns": {
+        "title": "Thêm bản ghi DNS",
+        "help": "Số bản ghi còn thiếu: {{detail}}"
+      },
+      "users": {
+        "title": "Thêm người dùng và gán giấy phép",
+        "help": "Thêm từng người hoặc bằng tệp CSV."
+      },
+      "migrateMail": {
+        "title": "Chuyển thư cũ sang",
+        "help": "Nhập thư bằng công cụ của {{detail}}."
+      }
     }
   }
 }
