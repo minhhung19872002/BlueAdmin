@@ -139,6 +139,16 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
         rec.GetProperty("severity").GetString().Should().Be("WARNING");
         home.GetProperty("recommendations").EnumerateArray().Should().NotContain(r => r.GetProperty("product").GetString() == "CHAT");
 
+        // BlueID's figures and the actions derived from them (GET /admin/v1/overview, contract 1.23, B-03).
+        var idMetrics = products["ID"].GetProperty("metrics");
+        idMetrics.GetProperty("ok").GetBoolean().Should().BeTrue();
+        idMetrics.GetProperty("value").EnumerateArray().Select(m => m.GetProperty("key").GetString()).Should().Contain(["members", "mfaPercent", "failedSignInsLast7Days"]);
+        home.GetProperty("blueIdRecommendations").GetProperty("ok").GetBoolean().Should().BeTrue();
+        var mfa = home.GetProperty("recommendations").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "mfaCoverage");
+        mfa.GetProperty("product").GetString().Should().Be("ID");
+        mfa.GetProperty("titleKey").GetString().Should().Be("home.id.action.mfaCoverage.title");
+        mfa.GetProperty("path").GetString().Should().Be("/settings/security");
+
         var id = rec.GetProperty("id").GetString()!;
         var me = await admin.GetJsonAsync<JsonElement>("/api/me");
         var prefs = me.GetProperty("prefs");

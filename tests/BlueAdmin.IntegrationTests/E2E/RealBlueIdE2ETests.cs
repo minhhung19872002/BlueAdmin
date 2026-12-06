@@ -259,6 +259,11 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await SetHistory(history == 24 ? 23 : history + 1);
         await SetHistory(history);
 
+        var home = await Read("/api/home");
+        var idCard = home.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "ID");
+        output.WriteLine("home ID card: " + idCard.GetProperty("metrics").GetRawText());
+        idCard.GetProperty("metrics").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/overview (B-03)");
+        home.GetProperty("blueIdRecommendations").GetProperty("ok").GetBoolean().Should().BeTrue();
         var org = await Read("/api/settings/profile");
         org.GetProperty("settings").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/tenant (B-03)");
         org.GetProperty("brandingValue").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/branding (B-03)");

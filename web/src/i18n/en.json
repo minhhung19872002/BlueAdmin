@@ -122,6 +122,40 @@
         "title": "Admin centers",
         "body": "Open the admin page of each product."
       }
+    },
+    "id": {
+      "members": "Members",
+      "guests": "Guests",
+      "disabled": "Sign-in blocked",
+      "groups": "Groups",
+      "mfaPercent": "Multifactor coverage",
+      "signIns": "Sign-ins, last 7 days",
+      "failedSignIns": "Failed sign-ins, last 7 days",
+      "action": {
+        "unverifiedDomains": {
+          "title_one": "{{count}} domain is not verified",
+          "title_other": "{{count}} domains are not verified",
+          "description": "Add the TXT record BlueID gives, then verify, so people can use the domain."
+        },
+        "mfaCoverage": {
+          "title": "Not everyone uses multifactor authentication",
+          "description": "About {{count}}% of members sign in with a password only. Require it in the security policy."
+        },
+        "failedSignIns": {
+          "title_one": "{{count}} failed sign-in in the last 7 days",
+          "title_other": "{{count}} failed sign-ins in the last 7 days",
+          "description": "Look for repeated failures on one account in the sign-in report."
+        },
+        "expiringSecrets": {
+          "title_one": "{{count}} application secret expires soon",
+          "title_other": "{{count}} application secrets expire soon",
+          "description": "Renew them in BlueID before the applications stop signing in."
+        },
+        "seatsFull": {
+          "title": "All seats of a licence are used",
+          "description": "New people can't get this licence until seats are bought or freed."
+        }
+      }
     }
   },
   "state": {

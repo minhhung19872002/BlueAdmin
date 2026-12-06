@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useSavePrefs, type Me } from '../../api/me';
-import { useHomeSummary, type Recommendation } from '../../api/insights';
+import { recText, useHomeSummary, type Recommendation } from '../../api/insights';
 import { ErrorView } from '../../components/Pages';
 import { SourceState } from '../../components/SourceState';
 import { errorText } from '../../components/Gated';
@@ -53,29 +53,31 @@ export function RecommendationsPage({ me }: { me: Me }) {
         <List
           dataSource={items}
           renderItem={(r) => (
-            <Card className="ba-gap" size="small">
-              <Space direction="vertical" className="ba-full">
-                <Space wrap>
-                  <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
-                  <Tag>{r.productName}</Tag>
-                  {r.count !== null && r.count > 1 && <Tag>{t('recommended.affected', { count: r.count })}</Tag>}
-                  {r.dismissed && <Tag>{t('recommended.dismissed')}</Tag>}
+            <List.Item>
+              <Card className="ba-gap ba-full" size="small">
+                <Space direction="vertical" className="ba-full">
+                  <Space wrap>
+                    <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
+                    <Tag>{r.productName}</Tag>
+                    {r.count !== null && r.count > 1 && <Tag>{t('recommended.affected', { count: r.count })}</Tag>}
+                    {r.dismissed && <Tag>{t('recommended.dismissed')}</Tag>}
+                  </Space>
+                  <Typography.Text strong>{recText(t, r).title}</Typography.Text>
+                  {recText(t, r).description && <Typography.Text type="secondary">{recText(t, r).description}</Typography.Text>}
+                  <Space wrap>
+                    {r.path && <Link to={r.path}>{t('recommended.open')}</Link>}
+                    {r.url && (
+                      <Typography.Link href={r.url} target="_blank" rel="noopener noreferrer">
+                        {t('recommended.openIn', { system: r.productName })}
+                      </Typography.Link>
+                    )}
+                    <Button size="small" loading={savePrefs.isPending} onClick={() => setDismissed(r, !r.dismissed)}>
+                      {r.dismissed ? t('recommended.restore') : t('recommended.dismiss')}
+                    </Button>
+                  </Space>
                 </Space>
-                <Typography.Text strong>{r.title ?? r.code}</Typography.Text>
-                {r.description && <Typography.Text type="secondary">{r.description}</Typography.Text>}
-                <Space wrap>
-                  {r.path && <Link to={r.path}>{t('recommended.open')}</Link>}
-                  {r.url && (
-                    <Typography.Link href={r.url} target="_blank" rel="noopener noreferrer">
-                      {t('recommended.openIn', { system: r.productName })}
-                    </Typography.Link>
-                  )}
-                  <Button size="small" loading={savePrefs.isPending} onClick={() => setDismissed(r, !r.dismissed)}>
-                    {r.dismissed ? t('recommended.restore') : t('recommended.dismiss')}
-                  </Button>
-                </Space>
-              </Space>
-            </Card>
+              </Card>
+            </List.Item>
           )}
         />
       )}

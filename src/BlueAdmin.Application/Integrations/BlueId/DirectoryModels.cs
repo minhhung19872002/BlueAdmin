@@ -220,6 +220,25 @@ public sealed record DirectoryDomain
     public IReadOnlyList<string>? SupportedServices { get; init; }
 }
 
+public sealed record SeatUse(string Sku, int Seats, int Used);
+
+/// <summary>GET /admin/v1/overview (contract 1.23): the tenant's identity figures for the home page.</summary>
+public sealed record TenantOverview
+{
+    public string? Name { get; init; }
+    public int Members { get; init; }
+    public int Guests { get; init; }
+    public int Disabled { get; init; }
+    public int Groups { get; init; }
+    public int Domains { get; init; }
+    public int VerifiedDomains { get; init; }
+    public double MfaPercent { get; init; }
+    public int SignInsLast7Days { get; init; }
+    public int FailedSignInsLast7Days { get; init; }
+    public int ExpiringSecrets { get; init; }
+    public IReadOnlyList<SeatUse>? Licences { get; init; }
+}
+
 /// <summary>Address and technical contact of the organization (/admin/v1/tenant, contract 1.23).</summary>
 public sealed record TenantProfile
 {

@@ -217,6 +217,18 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Recommends_BlueID_actions_in_the_admins_language()
+    {
+        var page = await fx.SignInAsync(fx.VietnameseAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/recommendations");
+        await page.GetByText("Chưa phải ai cũng dùng xác thực nhiều yếu tố").WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "recommendations");
+        await page.GotoAsync(fx.BaseUrl + "/");
+        await page.GetByText("Tỉ lệ dùng xác thực nhiều yếu tố").First.WaitForAsync(new() { Timeout = 20_000 });
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Shows_BlueIDs_failed_sign_ins_report()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "failed" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Failed Signer");

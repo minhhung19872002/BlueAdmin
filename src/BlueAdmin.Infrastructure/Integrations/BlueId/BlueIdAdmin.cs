@@ -67,6 +67,9 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         return (await Send(HttpMethod.Get, "/users" + q, null, null, ct)).As<Page<DirectoryUser>>();
     }
 
+    public async Task<SourceResult<TenantOverview>> GetOverviewAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/overview", null, null, ct)).As<TenantOverview>();
+
     public async Task<SourceResult<TenantSettings>> GetTenantSettingsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/tenant", null, null, ct)).As<TenantSettings>();
 

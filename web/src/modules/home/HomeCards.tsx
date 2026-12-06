@@ -5,7 +5,7 @@ import type { Me } from '../../api/me';
 import { useBilling, useDomainList, useSetupGuide } from '../../api/billing';
 import { useHealth, usePosts, useSupportList } from '../../api/service';
 import { useUsers } from '../../api/users';
-import { useHomeSummary, type Metric } from '../../api/insights';
+import { recText, useHomeSummary, type Metric } from '../../api/insights';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 import { formatBytes, formatDate, formatNumber } from '../../lib/format';
@@ -157,10 +157,10 @@ function RecommendedCard() {
             <Space>
               <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
               {r.path ? (
-                <Link to={r.path}>{r.title ?? r.code}</Link>
+                <Link to={r.path}>{recText(t, r).title}</Link>
               ) : (
                 <Typography.Link href={r.url ?? undefined} target="_blank" rel="noopener noreferrer">
-                  {r.title ?? r.code}
+                  {recText(t, r).title}
                 </Typography.Link>
               )}
             </Space>
@@ -202,6 +202,7 @@ function metricText(m: Metric, locale: string) {
 }
 
 function ProductsCard({ me }: { me: Me }) {
+  const { t } = useTranslation();
   const q = useHomeSummary(true);
   if (q.isPending) return <Spin />;
   if (q.isError) return <ErrorView error={q.error} />;
@@ -213,7 +214,7 @@ function ProductsCard({ me }: { me: Me }) {
           {p.metrics.ok ? (
             (p.metrics.value ?? []).map((m) => (
               <div key={m.key} className="ba-metric">
-                <Typography.Text type="secondary">{m.label ?? m.key}</Typography.Text>
+                <Typography.Text type="secondary">{m.labelKey ? t(m.labelKey, { defaultValue: m.label ?? m.key }) : (m.label ?? m.key)}</Typography.Text>
                 <Typography.Text>{metricText(m, me.locale)}</Typography.Text>
               </div>
             ))

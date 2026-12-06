@@ -12,7 +12,7 @@ namespace BlueAdmin.Application.Features.Home;
 
 /// <summary>One "recommended action" merged from a product's summary (contract 4); <c>Id</c> is stable so it can be dismissed.</summary>
 public sealed record RecommendationDto(string Id, string Product, string ProductName, string Code, string Severity, string? Title, string? Description, int? Count,
-    string? Path, string? Url, bool Dismissed);
+    string? Path, string? Url, bool Dismissed, string? TitleKey = null, string? DescriptionKey = null);
 
 public sealed record ProductMetricsDto(string Product, string Name, SourceDto<IReadOnlyList<Metric>> Metrics, string? AdminUrl);
 
@@ -41,29 +41,70 @@ public static class Recommendations
         Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback));
 }
 
+/// <summary>BlueID's figures and the actions BlueAdmin derives from them (contract 1.23 has no list of actions for BlueID).</summary>
+public static class IdentityInsights
+{
+    public static IReadOnlyList<Metric> Metrics(TenantOverview o) =>
+    [
+        new("members", "home.id.members", "Members", o.Members, null, null),
+        new("guests", "home.id.guests", "Guests", o.Guests, null, null),
+        new("disabled", "home.id.disabled", "Sign-in blocked", o.Disabled, null, null),
+        new("groups", "home.id.groups", "Groups", o.Groups, null, null),
+        new("mfaPercent", "home.id.mfaPercent", "Multifactor coverage", Math.Round(o.MfaPercent, 1), "percent", null),
+        new("signInsLast7Days", "home.id.signIns", "Sign-ins, 7 days", o.SignInsLast7Days, null, null),
+        new("failedSignInsLast7Days", "home.id.failedSignIns", "Failed sign-ins, 7 days", o.FailedSignInsLast7Days, null, null),
+    ];
+
+    /// <summary>(code, severity, count, path) for each thing an admin should look at; codes are stable so they can be dismissed.</summary>
+    public static IReadOnlyList<(string Code, string Severity, int? Count, string Path)> Actions(TenantOverview o)
+    {
+        var list = new List<(string, string, int?, string)>();
+        if (o.Domains > o.VerifiedDomains) list.Add(("unverifiedDomains", "WARNING", o.Domains - o.VerifiedDomains, "/setup/domains"));
+        if (o.Members > 0 && o.MfaPercent < 100) list.Add(("mfaCoverage", o.MfaPercent < 80 ? "WARNING" : "INFO", (int)Math.Round(100 - o.MfaPercent), "/settings/security"));
+        if (o.FailedSignInsLast7Days > 0) list.Add(("failedSignIns", "INFO", o.FailedSignInsLast7Days, "/reports"));
+        if (o.ExpiringSecrets > 0) list.Add(("expiringSecrets", "WARNING", o.ExpiringSecrets, "/reports/audit"));
+        foreach (var l in o.Licences ?? [])
+        {
+            if (l.Seats > 0 && l.Used >= l.Seats) list.Add(("seatsFull:" + l.Sku, "WARNING", l.Used, "/billing"));
+        }
+        return list;
+    }
+}
+
 /// <summary>Home (spec 6.1): product metrics and recommended actions from every product's summary, each source on its own.</summary>
 public sealed record GetHomeSummary : IRequest<HomeSummaryDto>;
 
-public sealed class GetHomeSummaryHandler(IProductAdmin products, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetHomeSummary, HomeSummaryDto>
+public sealed class GetHomeSummaryHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetHomeSummary, HomeSummaryDto>
 {
     public async Task<HomeSummaryDto> Handle(GetHomeSummary request, CancellationToken ct)
     {
+        var overviewTask = blueIdAdmin.AdminApiEnabled ? blueIdAdmin.GetOverviewAsync(ct) : Task.FromResult(SourceResult<TenantOverview>.Fail(SourceState.AwaitingBlueId, "B-02"));
         var results = await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await products.GetSummaryAsync(p.Key, CallIdentity.Admin, null, ct))));
+        var overview = await overviewTask;
         var prefs = await db.UserPrefs.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == admin.TenantId && p.UserSub == admin.Sub, ct);
         var dismissed = new HashSet<string>(prefs?.DismissedActions ?? [], StringComparer.Ordinal);
         var cards = results.Select(x => new ProductMetricsDto(x.Product.Key, x.Product.Name,
             SourceDto.From(x.Product.Key, x.Result.Map<IReadOnlyList<Metric>>(s => s.Metrics ?? []), x.Product.AdminCenterUrl), x.Product.AdminCenterUrl)).ToList();
-        var recs = results.Where(x => x.Result.IsOk)
+        cards.Insert(0, new ProductMetricsDto(Systems.BlueId, "BlueID", SourceDto.From(Systems.BlueId, overview.Map(IdentityInsights.Metrics)), null));
+        var identity = overview.IsOk
+            ? IdentityInsights.Actions(overview.Value!).Select(a =>
+            {
+                var id = $"{Systems.BlueId}:{a.Code}::";
+                var key = a.Code.Split(':')[0];
+                return new RecommendationDto(id, Systems.BlueId, "BlueID", a.Code, a.Severity, null, null, a.Count, a.Path, null, dismissed.Contains(id),
+                    "home.id.action." + key + ".title", "home.id.action." + key + ".description");
+            })
+            : [];
+        var recs = identity.Concat(results.Where(x => x.Result.IsOk)
             .SelectMany(x => (x.Result.Value!.Actions ?? []).Select(a =>
             {
                 var id = Recommendations.Id(x.Product.Key, a);
                 return new RecommendationDto(id, x.Product.Key, x.Product.Name, a.Code, a.Severity, a.Title, a.Description, a.Count,
-                    Recommendations.Path(a.Target), Recommendations.SafeUrl(a.DeepLink) ? a.DeepLink : x.Product.AdminCenterUrl, dismissed.Contains(id));
-            }))
+                    Recommendations.Path(a.Target), Recommendations.SafeUrl(a.DeepLink) ? a.DeepLink : x.Product.AdminCenterUrl, dismissed.Contains(id), a.TitleKey, a.DescriptionKey);
+            })))
             .OrderBy(r => r.Dismissed).ThenBy(r => Recommendations.Rank(r.Severity)).ThenBy(r => r.Product, StringComparer.Ordinal)
             .ToList();
-        // BlueID has no summary in contract 1.21 (e.g. admins without MFA): request B-03.
-        return new HomeSummaryDto(cards, recs, SourceDto.Awaiting<bool>(Systems.BlueId, "B-03"));
+        return new HomeSummaryDto(cards, recs, SourceDto.From(Systems.BlueId, overview.Map(_ => true)));
     }
 }
 

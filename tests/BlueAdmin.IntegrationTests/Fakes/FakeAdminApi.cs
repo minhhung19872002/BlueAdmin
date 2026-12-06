@@ -146,6 +146,23 @@ internal static class FakeAdminApi
             id = Uuid("tenant/" + t.Id), name = t.Name, slug = t.Id, defaultLocale = t.DefaultLocale, defaultTimeZone = t.DefaultTimeZone, status = "ACTIVE", type = "CUSTOMER",
             usersMayConsent = t.UsersMayConsent, profile = t.Profile,
         };
+        a.MapGet("/overview", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "SECURITY_ADMIN", "HELPDESK_ADMIN", "BILLING_ADMIN", "DOMAIN_ADMIN"]);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            var people = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null && u.AccountType != "RESOURCE").ToList();
+            var members = people.Count(u => u.AccountType == "MEMBER");
+            var signIns = blueId.Data.SignIns.Where(s => s.TenantId == c.Tid && s.At > DateTimeOffset.UtcNow.AddDays(-7)).ToList();
+            return Ok(new
+            {
+                name = t.Name, members, guests = people.Count(u => u.AccountType == "GUEST"), disabled = people.Count(u => !u.AccountEnabled),
+                groups = blueId.Data.Groups.Values.Count(g => g.TenantId == c.Tid), domains = t.Domains.Count + t.UnverifiedDomains.Count, verifiedDomains = t.Domains.Count,
+                mfaPercent = members == 0 ? 0 : 100.0 * people.Count(u => u.AccountType == "MEMBER" && u.AdminRoles.Count > 0) / members, // as reports/mfa-coverage
+                signInsLast7Days = signIns.Count, failedSignInsLast7Days = signIns.Count(s => s.Result != "SUCCESS"), expiringSecrets = 0,
+                licences = t.Seats.Select(s => new { sku = s.Key, seats = s.Value, used = blueId.Data.SeatsUsed(c.Tid, s.Key) }),
+            });
+        });
         a.MapGet("/tenant", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "SECURITY_ADMIN", "HELPDESK_ADMIN", "BILLING_ADMIN", "DOMAIN_ADMIN"]);

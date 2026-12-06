@@ -122,6 +122,40 @@
         "title": "Trang quản trị sản phẩm",
         "body": "Mở trang quản trị của từng sản phẩm."
       }
+    },
+    "id": {
+      "members": "Thành viên",
+      "guests": "Khách",
+      "disabled": "Bị chặn đăng nhập",
+      "groups": "Nhóm",
+      "mfaPercent": "Tỉ lệ dùng xác thực nhiều yếu tố",
+      "signIns": "Lượt đăng nhập 7 ngày qua",
+      "failedSignIns": "Đăng nhập thất bại 7 ngày qua",
+      "action": {
+        "unverifiedDomains": {
+          "title_one": "{{count}} tên miền chưa xác minh",
+          "title_other": "{{count}} tên miền chưa xác minh",
+          "description": "Thêm bản ghi TXT BlueID đưa rồi xác minh để mọi người dùng được tên miền."
+        },
+        "mfaCoverage": {
+          "title": "Chưa phải ai cũng dùng xác thực nhiều yếu tố",
+          "description": "Khoảng {{count}}% thành viên chỉ đăng nhập bằng mật khẩu. Hãy bắt buộc trong chính sách bảo mật."
+        },
+        "failedSignIns": {
+          "title_one": "{{count}} lần đăng nhập thất bại trong 7 ngày qua",
+          "title_other": "{{count}} lần đăng nhập thất bại trong 7 ngày qua",
+          "description": "Xem báo cáo đăng nhập để tìm tài khoản bị thử nhiều lần."
+        },
+        "expiringSecrets": {
+          "title_one": "{{count}} khoá bí mật của ứng dụng sắp hết hạn",
+          "title_other": "{{count}} khoá bí mật của ứng dụng sắp hết hạn",
+          "description": "Gia hạn ở BlueID trước khi ứng dụng không đăng nhập được."
+        },
+        "seatsFull": {
+          "title": "Một giấy phép đã dùng hết ghế",
+          "description": "Người mới chưa nhận được giấy phép này cho tới khi mua thêm hoặc giải phóng ghế."
+        }
+      }
     }
   },
   "state": {
