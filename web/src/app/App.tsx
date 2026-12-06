@@ -27,6 +27,7 @@ import { HealthPage } from '../modules/health/HealthPage';
 import { MessagesPage } from '../modules/messages/MessagesPage';
 import { SupportPage } from '../modules/support/SupportPage';
 import { OperatorIncidentsPage, OperatorOverviewPage, OperatorPostsPage, OperatorSupportPage } from '../modules/operator/OperatorPages';
+import { ReportsPage } from '../modules/reports/ReportsPage';
 import { UiPrefsContext } from './prefs';
 
 const queryClient = new QueryClient({
@@ -111,6 +112,7 @@ function SignedInApp() {
             <Route path="/support/:id" element={<SupportPage me={data} />} />
           </>
         )}
+        {data.permissions.includes('ReportsRead') && <Route path="/reports" element={<ReportsPage me={data} />} />}
         {data.permissions.includes('Operator') && (
           <>
             <Route path="/operator" element={<OperatorOverviewPage />} />

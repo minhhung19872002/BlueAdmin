@@ -1,0 +1,232 @@
+import { Button, List, Space, Spin, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import type { Me } from '../../api/me';
+import { useBilling, useDomainList, useSetupGuide } from '../../api/billing';
+import { useHealth, usePosts, useSupportList } from '../../api/service';
+import { useUsers } from '../../api/users';
+import { useHomeSummary, type Metric } from '../../api/insights';
+import { SourceState } from '../../components/SourceState';
+import { ErrorView } from '../../components/Pages';
+import { formatBytes, formatDate, formatNumber } from '../../lib/format';
+import { serviceName, statusColor } from '../health/HealthPage';
+
+const severityColor: Record<string, string> = { CRITICAL: 'error', WARNING: 'warning', INFO: 'processing' };
+
+/** Each card loads its own source, so one failing source only affects its card (spec 13.3). */
+export function CardBody({ cardKey, me }: { cardKey: string; me: Me }) {
+  switch (cardKey) {
+    case 'users':
+      return <UsersCard />;
+    case 'billing':
+      return <BillingCard />;
+    case 'domains':
+      return <DomainsCard />;
+    case 'health':
+      return <HealthCard />;
+    case 'messages':
+      return <MessagesCard me={me} />;
+    case 'recommended':
+      return <RecommendedCard />;
+    case 'support':
+      return <SupportCard />;
+    case 'setup':
+      return <SetupCard />;
+    case 'products':
+      return <ProductsCard me={me} />;
+    default:
+      return null;
+  }
+}
+
+function Big({ value, label }: { value: string | number; label: string }) {
+  return (
+    <div>
+      <Typography.Text className="ba-big-number">{value}</Typography.Text>
+      <Typography.Text type="secondary"> {label}</Typography.Text>
+    </div>
+  );
+}
+
+function UsersCard() {
+  const { t } = useTranslation();
+  const q = useUsers({ view: 'active', search: '', orderBy: 'displayName', top: 1, cursor: null });
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  return (
+    <Space direction="vertical">
+      {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count')} /> : <SourceState result={q.data.users} />}
+      <Space wrap>
+        <Link to="/users?add=1">{t('home.cards.users.add')}</Link>
+        <Link to="/users">{t('home.cards.users.resetPassword')}</Link>
+      </Space>
+    </Space>
+  );
+}
+
+function BillingCard() {
+  const { t } = useTranslation();
+  const q = useBilling();
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  const skus = q.data.products.flatMap((p) => p.skus);
+  return (
+    <Space direction="vertical">
+      <Big value={skus.length} label={t('home.cards.billing.skus')} />
+      {skus[0] && !skus[0].seats.ok && <SourceState result={skus[0].seats} />}
+    </Space>
+  );
+}
+
+function DomainsCard() {
+  const { t } = useTranslation();
+  const q = useDomainList();
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  if (!q.data.domains.ok) return <SourceState result={q.data.domains} />;
+  const list = q.data.domains.value ?? [];
+  const unverified = list.filter((d) => !d.verified).length;
+  return (
+    <Space direction="vertical">
+      <Big value={list.length} label={t('home.cards.domains.count')} />
+      {unverified > 0 ? <Tag color="warning">{t('home.cards.domains.unverified', { count: unverified })}</Tag> : <Tag color="success">{t('home.cards.domains.allVerified')}</Tag>}
+    </Space>
+  );
+}
+
+function HealthCard() {
+  const { t } = useTranslation();
+  const q = useHealth();
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  const bad = q.data.services.filter((s) => s.status !== 'Operational');
+  return (
+    <Space direction="vertical">
+      <Big value={q.data.open.length} label={t('home.cards.health.open')} />
+      <Space wrap>
+        {bad.length === 0 ? (
+          <Tag color="success">{t('home.cards.health.allHealthy')}</Tag>
+        ) : (
+          bad.map((s) => (
+            <Tag key={s.service} color={statusColor[s.status]}>
+              {`${serviceName(t, s)}: ${t(`health.status.${s.status}`)}`}
+            </Tag>
+          ))
+        )}
+      </Space>
+    </Space>
+  );
+}
+
+function MessagesCard({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const q = usePosts({ view: 'unread', service: '', category: '', tag: '', q: '', skip: 0 });
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  return (
+    <Space direction="vertical" className="ba-full">
+      <Big value={q.data.unread} label={t('home.cards.messages.unread')} />
+      <List
+        size="small"
+        dataSource={q.data.items.slice(0, 3)}
+        renderItem={(p) => (
+          <List.Item>
+            <Link to={`/messages/${p.id}`}>{p.title}</Link>
+            <Typography.Text type="secondary">{formatDate(p.publishedAt, me.locale, me.timeZone)}</Typography.Text>
+          </List.Item>
+        )}
+      />
+    </Space>
+  );
+}
+
+function RecommendedCard() {
+  const { t } = useTranslation();
+  const q = useHomeSummary(true);
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  const open = q.data.recommendations.filter((r) => !r.dismissed);
+  return (
+    <Space direction="vertical" className="ba-full">
+      <Big value={open.length} label={t('home.cards.recommended.count')} />
+      <List
+        size="small"
+        dataSource={open.slice(0, 4)}
+        renderItem={(r) => (
+          <List.Item>
+            <Space>
+              <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
+              {r.path ? (
+                <Link to={r.path}>{r.title ?? r.code}</Link>
+              ) : (
+                <Typography.Link href={r.url ?? undefined} target="_blank" rel="noopener noreferrer">
+                  {r.title ?? r.code}
+                </Typography.Link>
+              )}
+            </Space>
+          </List.Item>
+        )}
+      />
+    </Space>
+  );
+}
+
+function SupportCard() {
+  const { t } = useTranslation();
+  const q = useSupportList(false, { status: 'open' });
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  const waiting = q.data.filter((r) => r.status === 'WaitingCustomer').length;
+  return (
+    <Space direction="vertical">
+      <Big value={q.data.length} label={t('home.cards.support.open')} />
+      {waiting > 0 && <Tag color="warning">{t('home.cards.support.waiting', { count: waiting })}</Tag>}
+      <Link to="/support">{t('support.new')}</Link>
+    </Space>
+  );
+}
+
+function SetupCard() {
+  const { t } = useTranslation();
+  const q = useSetupGuide();
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  return <Big value={`${q.data.done}/${q.data.total}`} label={t('home.cards.setup.done')} />;
+}
+
+function metricText(m: Metric, locale: string) {
+  if (m.value === null) return '—';
+  const v = m.unit === 'bytes' ? formatBytes(m.value, locale) : m.unit === 'percent' ? `${formatNumber(m.value, locale)}%` : formatNumber(m.value, locale);
+  if (m.limit === null || m.limit === undefined) return v;
+  return `${v} / ${m.unit === 'bytes' ? formatBytes(m.limit, locale) : formatNumber(m.limit, locale)}`;
+}
+
+function ProductsCard({ me }: { me: Me }) {
+  const q = useHomeSummary(true);
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  return (
+    <Space direction="vertical" className="ba-full">
+      {q.data.products.map((p) => (
+        <div key={p.product}>
+          <Typography.Text strong>{p.name}</Typography.Text>
+          {p.metrics.ok ? (
+            (p.metrics.value ?? []).map((m) => (
+              <div key={m.key} className="ba-metric">
+                <Typography.Text type="secondary">{m.label ?? m.key}</Typography.Text>
+                <Typography.Text>{metricText(m, me.locale)}</Typography.Text>
+              </div>
+            ))
+          ) : (
+            <SourceState result={p.metrics} systemName={p.name} />
+          )}
+          {p.adminUrl && (
+            <Button type="link" size="small" className="ba-link-cell" href={p.adminUrl} target="_blank" rel="noopener noreferrer">
+              {p.name}
+            </Button>
+          )}
+        </div>
+      ))}
+    </Space>
+  );
+}

@@ -72,35 +72,49 @@
     "cards": {
       "users": {
         "title": "Users",
-        "body": "Add people, reset passwords, assign licenses."
+        "body": "Add people, reset passwords, assign licenses.",
+        "count": "active users",
+        "add": "Add a user",
+        "resetPassword": "Reset a password"
       },
       "billing": {
         "title": "Billing",
-        "body": "Products, seats and license use."
+        "body": "Products, seats and license use.",
+        "skus": "licensed products"
       },
       "domains": {
         "title": "Domains",
-        "body": "Add a domain and check its DNS records."
+        "body": "Add a domain and check its DNS records.",
+        "count": "domains",
+        "unverified": "{{count}} not verified",
+        "allVerified": "All verified"
       },
       "health": {
         "title": "Service health",
-        "body": "Status of every Blue service."
+        "body": "Status of every Blue service.",
+        "open": "active issues",
+        "allHealthy": "All services healthy"
       },
       "messages": {
         "title": "Message center",
-        "body": "Changes and announcements for your organization."
+        "body": "Changes and announcements for your organization.",
+        "unread": "unread posts"
       },
       "recommended": {
         "title": "Recommended actions",
-        "body": "What needs attention across products."
+        "body": "What needs attention across products.",
+        "count": "recommended actions"
       },
       "support": {
         "title": "Support",
-        "body": "Open and follow support requests."
+        "body": "Open and follow support requests.",
+        "open": "open requests",
+        "waiting": "{{count}} waiting for you"
       },
       "setup": {
         "title": "Setup",
-        "body": "Finish setting up your organization."
+        "body": "Finish setting up your organization.",
+        "done": "setup steps done"
       },
       "products": {
         "title": "Admin centers",
@@ -225,7 +239,10 @@
     "user_required": "Enter a user.",
     "email_failed": "The email couldn't be sent. Try again later.",
     "email_not_configured": "Email isn't set up for BlueAdmin.",
-    "support_request_closed": "This request is closed."
+    "support_request_closed": "This request is closed.",
+    "period_unsupported": "This period isn't available for the report.",
+    "report_not_found": "The report wasn't found.",
+    "export_too_large": "The report is too large to export. Choose a shorter period."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -950,5 +967,47 @@
     "titleVi": "Title (Vietnamese)",
     "updateEn": "Update (English)",
     "updateVi": "Update (Vietnamese)"
+  },
+  "search": {
+    "prefix": {
+      "resetPassword": "reset password for|reset password"
+    },
+    "commands": "Commands",
+    "cmd": {
+      "resetPassword": "Reset password for {{name}}"
+    },
+    "pages": "Pages and settings",
+    "users": "Users",
+    "groups": "Groups",
+    "none": "No results"
+  },
+  "reports": {
+    "periods": {
+      "D7": "7 days",
+      "D30": "30 days",
+      "D90": "90 days",
+      "D180": "180 days"
+    },
+    "period": "Period",
+    "view": "View",
+    "chart": "Chart",
+    "table": "Table",
+    "noData": "no data",
+    "concealed": "Names of people and sites are hidden in reports (codes stay the same between reports).",
+    "notConcealed": "Reports show the names of people and sites.",
+    "privacySetting": "Change in Org profile",
+    "date": "Date",
+    "activeUsers": "Active users by service",
+    "productReports": "Reports by service",
+    "choose": "Choose a report",
+    "exportCsv": "Export CSV",
+    "latency": "Data is up to {{hours}} hours behind."
+  },
+  "recommended": {
+    "severity": {
+      "CRITICAL": "Critical",
+      "WARNING": "Warning",
+      "INFO": "Info"
+    }
   }
 }

@@ -13,6 +13,11 @@ export const palette = {
     info: '#0f5fbf',
     topBar: '#0b3d7a',
     topBarText: '#ffffff',
+    // Chart series, fixed order (validated with the dataviz palette checks; light needs direct labels + table view).
+    series1: '#257de0',
+    series2: '#f47230',
+    series3: '#00b894',
+    series4: '#f2a600',
   },
   dark: {
     primary: '#5ea3f0',
@@ -27,6 +32,10 @@ export const palette = {
     info: '#5ea3f0',
     topBar: '#0b1f3a',
     topBarText: '#ffffff',
+    series1: '#338ced',
+    series2: '#e76624',
+    series3: '#00a888',
+    series4: '#d28e05',
   },
 } as const;
 

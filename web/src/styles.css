@@ -185,3 +185,113 @@ body,
 .ba-message-operator {
   border-inline-start-color: var(--ba-primary);
 }
+
+.ba-chart {
+  margin: 0;
+}
+
+.ba-chart-title {
+  font-weight: 600;
+  margin-block-end: 4px;
+}
+
+.ba-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+.ba-chart-box {
+  position: relative;
+}
+
+.ba-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ba-chart-grid {
+  stroke: var(--ba-border);
+  stroke-width: 1;
+}
+
+.ba-chart-axis,
+.ba-chart-label {
+  fill: var(--ba-textMuted);
+  font-size: 12px;
+}
+
+.ba-chart-label {
+  fill: var(--ba-text);
+}
+
+.ba-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ba-chart-cross {
+  stroke: var(--ba-textMuted);
+  stroke-width: 1;
+}
+
+.ba-chart-dot {
+  stroke: var(--ba-surface);
+  stroke-width: 2;
+}
+
+.ba-chart-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  background: var(--ba-surface);
+  color: var(--ba-text);
+  border: 1px solid var(--ba-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.ba-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-inline-end: 6px;
+}
+
+.ba-series-1, .ba-fill-1 { background: var(--ba-series1); fill: var(--ba-series1); }
+.ba-series-2, .ba-fill-2 { background: var(--ba-series2); fill: var(--ba-series2); }
+.ba-series-3, .ba-fill-3 { background: var(--ba-series3); fill: var(--ba-series3); }
+.ba-series-4, .ba-fill-4 { background: var(--ba-series4); fill: var(--ba-series4); }
+.ba-stroke-1 { stroke: var(--ba-series1); }
+.ba-stroke-2 { stroke: var(--ba-series2); }
+.ba-stroke-3 { stroke: var(--ba-series3); }
+.ba-stroke-4 { stroke: var(--ba-series4); }
+
+.ba-metric {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ba-search-top {
+  width: min(420px, 40vw);
+}
+
+.ba-big-number {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.ba-report-select {
+  min-width: 280px;
+}

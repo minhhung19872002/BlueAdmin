@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd';
 import { DownloadOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, useUserMutations, useUsers, type UserRow } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
@@ -31,7 +31,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     const saved = localStorage.getItem('ba-user-columns');
     return saved ? (JSON.parse(saved) as OptionalColumn[]) : ['jobTitle', 'department'];
   });
-  const [adding, setAdding] = useState(false);
+  const [params] = useSearchParams();
+  const [adding, setAdding] = useState(params.get('add') === '1');
   const [importing, setImporting] = useState(false);
   const [operationId, setOperationId] = useState<string | null>(null);
   const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' } | null>(null);

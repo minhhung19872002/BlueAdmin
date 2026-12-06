@@ -1,0 +1,100 @@
+import { useId, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatNumber } from '../lib/format';
+
+export interface Series {
+  key: string;
+  label: string;
+  values: (number | null)[];
+}
+
+const W = 720;
+const H = 260;
+const PAD = { top: 16, right: 96, bottom: 28, left: 48 };
+
+/** Line chart with fixed-order series colours, legend + direct end labels, crosshair tooltip (dataviz rules). Text uses text tokens. */
+export function LineChart({ title, x, series, locale, formatX }: { title: string; x: string[]; series: Series[]; locale: string; formatX: (v: string) => string }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [hover, setHover] = useState<number | null>(null);
+  const max = useMemo(() => Math.max(1, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null))), [series]);
+  const step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max / step) * step;
+  const px = (i: number) => PAD.left + (x.length <= 1 ? 0 : (i * (W - PAD.left - PAD.right)) / (x.length - 1));
+  const py = (v: number) => PAD.top + (1 - v / top) * (H - PAD.top - PAD.bottom);
+  const ticks = [0, top / 2, top];
+  const path = (vals: (number | null)[]) =>
+    vals.map((v, i) => (v === null ? null : `${i === 0 || vals[i - 1] === null ? 'M' : 'L'}${px(i).toFixed(1)},${py(v).toFixed(1)}`)).filter(Boolean).join(' ');
+  const labelIdx = [0, Math.floor((x.length - 1) / 2), x.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  const onMove = (e: React.MouseEvent<SVGRectElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const rel = ((e.clientX - box.left) / box.width) * (W - PAD.left - PAD.right);
+    setHover(Math.max(0, Math.min(x.length - 1, Math.round((rel / (W - PAD.left - PAD.right)) * (x.length - 1)))));
+  };
+  return (
+    <figure className="ba-chart" aria-labelledby={`${id}-t`}>
+      <figcaption id={`${id}-t`} className="ba-chart-title">
+        {title}
+      </figcaption>
+      {series.length > 1 && (
+        <ul className="ba-chart-legend">
+          {series.map((s, i) => (
+            <li key={s.key}>
+              <span className={`ba-swatch ba-series-${(i % 4) + 1}`} aria-hidden="true" />
+              {s.label}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="ba-chart-box">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="ba-chart-svg">
+          {ticks.map((v) => (
+            <g key={v}>
+              <line x1={PAD.left} x2={W - PAD.right} y1={py(v)} y2={py(v)} className="ba-chart-grid" />
+              <text x={PAD.left - 6} y={py(v)} className="ba-chart-axis" textAnchor="end" dominantBaseline="middle">
+                {formatNumber(v, locale)}
+              </text>
+            </g>
+          ))}
+          {labelIdx.map((i) => (
+            <text key={i} x={px(i)} y={H - 8} className="ba-chart-axis" textAnchor={i === 0 ? 'start' : i === x.length - 1 ? 'end' : 'middle'}>
+              {formatX(x[i])}
+            </text>
+          ))}
+          {series.map((s, i) => {
+            const last = s.values.map((v, j) => (v === null ? -1 : j)).reduce((a, b) => Math.max(a, b), -1);
+            return (
+              <g key={s.key}>
+                <path d={path(s.values)} className={`ba-chart-line ba-stroke-${(i % 4) + 1}`} />
+                {last >= 0 && series.length <= 4 && (
+                  <text x={px(last) + 6} y={py(s.values[last]!)} className="ba-chart-label" dominantBaseline="middle">
+                    {s.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {hover !== null && (
+            <g>
+              <line x1={px(hover)} x2={px(hover)} y1={PAD.top} y2={H - PAD.bottom} className="ba-chart-cross" />
+              {series.map((s, i) =>
+                s.values[hover] === null ? null : <circle key={s.key} cx={px(hover)} cy={py(s.values[hover]!)} r={4} className={`ba-chart-dot ba-fill-${(i % 4) + 1}`} />,
+              )}
+            </g>
+          )}
+          <rect x={PAD.left} y={PAD.top} width={W - PAD.left - PAD.right} height={H - PAD.top - PAD.bottom} fill="transparent" onMouseMove={onMove} onMouseLeave={() => setHover(null)} />
+        </svg>
+        {hover !== null && (
+          <div className="ba-chart-tip" role="status" style={{ insetInlineStart: `${(px(hover) / W) * 100}%` }}>
+            <strong>{formatX(x[hover])}</strong>
+            {series.map((s, i) => (
+              <div key={s.key}>
+                <span className={`ba-swatch ba-series-${(i % 4) + 1}`} aria-hidden="true" /> {s.label}: {s.values[hover] === null ? t('reports.noData') : formatNumber(s.values[hover]!, locale)}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </figure>
+  );
+}

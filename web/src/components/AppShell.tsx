@@ -1,5 +1,6 @@
+import { AdminSearch } from './AdminSearch';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, Button, Dropdown, Input, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
+import { Alert, Button, Dropdown, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
 import { MenuFoldOutlined, MenuUnfoldOutlined, PushpinFilled, PushpinOutlined, UserOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -109,7 +110,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           </Typography.Text>
           <Typography.Text className="ba-header-text">{t('app.title')}</Typography.Text>
         </Space>
-        <Input.Search className="ba-search" placeholder={t('top.search')} aria-label={t('top.search')} allowClear />
+        <AdminSearch me={me} />
         <Space size="middle">
           <label className="ba-header-text">
             <Switch

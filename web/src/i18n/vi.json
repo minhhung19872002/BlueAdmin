@@ -72,35 +72,49 @@
     "cards": {
       "users": {
         "title": "Người dùng",
-        "body": "Thêm người, đặt lại mật khẩu, gán giấy phép."
+        "body": "Thêm người, đặt lại mật khẩu, gán giấy phép.",
+        "count": "người dùng đang hoạt động",
+        "add": "Thêm người dùng",
+        "resetPassword": "Đặt lại mật khẩu"
       },
       "billing": {
         "title": "Thanh toán",
-        "body": "Sản phẩm, số ghế và mức dùng giấy phép."
+        "body": "Sản phẩm, số ghế và mức dùng giấy phép.",
+        "skus": "sản phẩm có giấy phép"
       },
       "domains": {
         "title": "Tên miền",
-        "body": "Thêm tên miền và kiểm tra bản ghi DNS."
+        "body": "Thêm tên miền và kiểm tra bản ghi DNS.",
+        "count": "tên miền",
+        "unverified": "{{count}} chưa xác minh",
+        "allVerified": "Đã xác minh hết"
       },
       "health": {
         "title": "Tình trạng dịch vụ",
-        "body": "Trạng thái của từng dịch vụ Blue."
+        "body": "Trạng thái của từng dịch vụ Blue.",
+        "open": "vấn đề đang diễn ra",
+        "allHealthy": "Mọi dịch vụ bình thường"
       },
       "messages": {
         "title": "Trung tâm tin nhắn",
-        "body": "Thay đổi và thông báo cho tổ chức của bạn."
+        "body": "Thay đổi và thông báo cho tổ chức của bạn.",
+        "unread": "bài chưa đọc"
       },
       "recommended": {
         "title": "Việc nên làm",
-        "body": "Những gì cần chú ý ở các sản phẩm."
+        "body": "Những gì cần chú ý ở các sản phẩm.",
+        "count": "việc nên làm"
       },
       "support": {
         "title": "Hỗ trợ",
-        "body": "Mở và theo dõi yêu cầu hỗ trợ."
+        "body": "Mở và theo dõi yêu cầu hỗ trợ.",
+        "open": "yêu cầu đang mở",
+        "waiting": "{{count}} đang chờ bạn"
       },
       "setup": {
         "title": "Thiết lập",
-        "body": "Hoàn tất thiết lập tổ chức."
+        "body": "Hoàn tất thiết lập tổ chức.",
+        "done": "bước cài đặt đã xong"
       },
       "products": {
         "title": "Trang quản trị sản phẩm",
@@ -225,7 +239,10 @@
     "user_required": "Nhập người dùng.",
     "email_failed": "Không gửi được thư. Hãy thử lại sau.",
     "email_not_configured": "BlueAdmin chưa được cấu hình gửi thư.",
-    "support_request_closed": "Yêu cầu này đã đóng."
+    "support_request_closed": "Yêu cầu này đã đóng.",
+    "period_unsupported": "Báo cáo không có khoảng thời gian này.",
+    "report_not_found": "Không tìm thấy báo cáo.",
+    "export_too_large": "Báo cáo quá lớn để xuất. Hãy chọn khoảng ngắn hơn."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -950,5 +967,47 @@
     "titleVi": "Tiêu đề (tiếng Việt)",
     "updateEn": "Cập nhật (tiếng Anh)",
     "updateVi": "Cập nhật (tiếng Việt)"
+  },
+  "search": {
+    "prefix": {
+      "resetPassword": "đặt lại mật khẩu cho|đặt lại mật khẩu"
+    },
+    "commands": "Lệnh",
+    "cmd": {
+      "resetPassword": "Đặt lại mật khẩu cho {{name}}"
+    },
+    "pages": "Trang và cài đặt",
+    "users": "Người dùng",
+    "groups": "Nhóm",
+    "none": "Không có kết quả"
+  },
+  "reports": {
+    "periods": {
+      "D7": "7 ngày",
+      "D30": "30 ngày",
+      "D90": "90 ngày",
+      "D180": "180 ngày"
+    },
+    "period": "Khoảng thời gian",
+    "view": "Cách xem",
+    "chart": "Biểu đồ",
+    "table": "Bảng",
+    "noData": "không có số liệu",
+    "concealed": "Tên người và site được ẩn trong báo cáo (mã thay thế giữ nguyên giữa các báo cáo).",
+    "notConcealed": "Báo cáo hiện tên người và site.",
+    "privacySetting": "Đổi trong Hồ sơ tổ chức",
+    "date": "Ngày",
+    "activeUsers": "Người dùng hoạt động theo dịch vụ",
+    "productReports": "Báo cáo theo dịch vụ",
+    "choose": "Chọn báo cáo",
+    "exportCsv": "Xuất CSV",
+    "latency": "Số liệu trễ tối đa {{hours}} giờ."
+  },
+  "recommended": {
+    "severity": {
+      "CRITICAL": "Nghiêm trọng",
+      "WARNING": "Cảnh báo",
+      "INFO": "Thông tin"
+    }
   }
 }

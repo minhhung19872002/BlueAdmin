@@ -1,0 +1,156 @@
+import { useMemo, useState } from 'react';
+import { Alert, Button, Card, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { DownloadOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import type { Me } from '../../api/me';
+import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportColumn } from '../../api/insights';
+import { ErrorView } from '../../components/Pages';
+import { LineChart } from '../../components/LineChart';
+import { SourceState } from '../../components/SourceState';
+import { formatBytes, formatDate, formatNumber } from '../../lib/format';
+
+const periods = ['D7', 'D30', 'D90', 'D180'];
+
+/** Cell text by the column's declared type (contract 10). Dates are UTC days, shown as dates. */
+function cell(c: ReportColumn, v: unknown, me: Me): string {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'object') {
+    const o = v as { displayName?: string; userPrincipalName?: string; url?: string };
+    return c.type === 'user' ? `${o.displayName ?? ''}${o.userPrincipalName && o.userPrincipalName !== o.displayName ? ` (${o.userPrincipalName})` : ''}` : (o.displayName ?? o.url ?? '');
+  }
+  if (typeof v === 'number') return c.type === 'bytes' ? formatBytes(v, me.locale) : c.type === 'percent' ? `${formatNumber(v, me.locale)}%` : formatNumber(v, me.locale);
+  if (c.type === 'date' && typeof v === 'string') return formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
+  return String(v);
+}
+
+/** Usage reports (spec 6.9): active users of every product on one chart, then each product's own reports. */
+export function ReportsPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const [period, setPeriod] = useState('D30');
+  const [selected, setSelected] = useState<string | undefined>();
+  const [asTable, setAsTable] = useState(false);
+  const catalog = useReportCatalog();
+  const active = useActiveUsers(period);
+  const day = (v: string) => formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
+
+  const options = useMemo(
+    () =>
+      (catalog.data?.products ?? [])
+        .filter((p) => p.reports.ok)
+        .map((p) => ({
+          label: p.name,
+          options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: r.title ?? r.name })),
+        })),
+    [catalog.data],
+  );
+  const [product, name] = selected?.split('/') ?? [];
+  const def = catalog.data?.products.find((p) => p.product === product)?.reports.value?.find((r) => r.name === name);
+  const usablePeriod = def && !def.periods.includes(period) ? (def.periods[0] ?? period) : period;
+  const report = useReport(product, name, usablePeriod, null);
+
+  const okSeries = (active.data?.series ?? []).filter((s) => s.values.ok);
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.reports.usage')}
+      </Typography.Title>
+      <Space wrap className="ba-toolbar">
+        <Segmented aria-label={t('reports.period')} value={period} onChange={(v) => setPeriod(String(v))} options={periods.map((p) => ({ value: p, label: t(`reports.periods.${p}`) }))} />
+        <Segmented aria-label={t('reports.view')} value={asTable ? 'table' : 'chart'} onChange={(v) => setAsTable(v === 'table')}
+          options={[{ value: 'chart', label: t('reports.chart') }, { value: 'table', label: t('reports.table') }]} />
+      </Space>
+      {catalog.data && (
+        <Alert
+          className="ba-gap"
+          type="info"
+          showIcon
+          message={catalog.data.concealNames ? t('reports.concealed') : t('reports.notConcealed')}
+          action={<Link to="/settings/profile">{t('reports.privacySetting')}</Link>}
+        />
+      )}
+      <Card>
+        {active.isError && <ErrorView error={active.error} onRetry={() => void active.refetch()} />}
+        {active.isPending && <Spin />}
+        {active.data &&
+          (asTable ? (
+            <Table
+              size="small"
+              rowKey="date"
+              pagination={false}
+              scroll={{ y: 360 }}
+              dataSource={active.data.dates.map((d, i) => ({ date: d, ...Object.fromEntries(okSeries.map((s) => [s.product, s.values.value?.[i] ?? null])) }))}
+              columns={[
+                { title: t('reports.date'), dataIndex: 'date', render: (v: string) => day(v) },
+                ...okSeries.map((s) => ({ title: s.name, dataIndex: s.product, render: (v: number | null) => (v === null ? '' : formatNumber(v, me.locale)) })),
+              ]}
+            />
+          ) : (
+            <LineChart
+              title={t('reports.activeUsers')}
+              x={active.data.dates}
+              series={okSeries.map((s) => ({ key: s.product, label: s.name, values: s.values.value ?? [] }))}
+              locale={me.locale}
+              formatX={day}
+            />
+          ))}
+        <Space direction="vertical" className="ba-full">
+          {(active.data?.series ?? [])
+            .filter((s) => !s.values.ok)
+            .map((s) => (
+              <SourceState key={s.product} result={s.values} systemName={s.name} />
+            ))}
+          {catalog.data && !catalog.data.signIns.ok && <SourceState result={catalog.data.signIns} systemName={t('systems.ID')} />}
+        </Space>
+      </Card>
+
+      <Typography.Title level={2} className="ba-h3">
+        {t('reports.productReports')}
+      </Typography.Title>
+      {catalog.isError && <ErrorView error={catalog.error} onRetry={() => void catalog.refetch()} />}
+      <Space direction="vertical" className="ba-full">
+        {(catalog.data?.products ?? [])
+          .filter((p) => !p.reports.ok)
+          .map((p) => (
+            <SourceState key={p.product} result={p.reports} systemName={p.name} />
+          ))}
+      </Space>
+      <Space wrap className="ba-toolbar">
+        <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={selected} onChange={setSelected} options={options} />
+        {def && product && name && (
+          <Button icon={<DownloadOutlined />} href={reportCsvUrl(product, name, usablePeriod)}>
+            {t('reports.exportCsv')}
+          </Button>
+        )}
+        {def && usablePeriod !== period && <Tag>{t(`reports.periods.${usablePeriod}`)}</Tag>}
+      </Space>
+      {def?.description && <Typography.Paragraph type="secondary">{def.description}</Typography.Paragraph>}
+      {report.isError && <ErrorView error={report.error} onRetry={() => void report.refetch()} />}
+      {report.data && (
+        <>
+          {report.data.data.dataLatencyHours ? <Typography.Paragraph type="secondary">{t('reports.latency', { hours: report.data.data.dataLatencyHours })}</Typography.Paragraph> : null}
+          {def?.kind === 'DAILY' && !asTable && report.data.data.columns.some((c) => c.chart) && (
+            <Card className="ba-gap">
+              <LineChart
+                title={def.title ?? def.name}
+                x={[...report.data.data.rows].reverse().map((r) => String(r.date ?? ''))}
+                series={report.data.data.columns
+                  .filter((c) => c.chart)
+                  .map((c) => ({ key: c.key, label: c.label ?? c.key, values: [...report.data!.data.rows].reverse().map((r) => (typeof r[c.key] === 'number' ? (r[c.key] as number) : null)) }))}
+                locale={me.locale}
+                formatX={day}
+              />
+            </Card>
+          )}
+          <Table
+            size="small"
+            loading={report.isFetching}
+            rowKey={(_, i) => String(i)}
+            dataSource={report.data.data.rows}
+            columns={report.data.data.columns.map((c) => ({ title: c.label ?? c.key, key: c.key, render: (_: unknown, r: Record<string, unknown>) => cell(c, r[c.key], me) }))}
+          />
+        </>
+      )}
+    </div>
+  );
+}

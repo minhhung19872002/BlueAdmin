@@ -24,6 +24,7 @@ thay mặt quản trị viên và dẫn sâu sang trang quản trị riêng củ
 | 4 — Sản phẩm/giấy phép, yêu cầu mua, tên miền + DNS gộp, hướng dẫn cài đặt | Xong (ghế chờ B-11, nhóm giấy phép B-12, thao tác tên miền B-03) |
 | 5 — Thẻ sản phẩm trong chi tiết người, trình nghỉ việc, cài đặt dịch vụ/bảo mật/hồ sơ tổ chức | Xong (chính sách BlueID chờ B-02/B-03) |
 | 6 — Tình trạng dịch vụ (dò nền, sự cố tự động), trung tâm thông báo + thư tóm tắt, hỗ trợ, vùng người điều hành | Xong (dò sản phẩm chờ B-06, phiên hỗ trợ/danh sách tổ chức chờ B-07) |
+| 7 — Báo cáo sử dụng gộp (biểu đồ, CSV, ẩn tên), trang chủ đầy đủ, tìm kiếm quản trị | Xong (báo cáo đăng nhập chờ B-13) |
 
 ## Chạy ở máy dev
 

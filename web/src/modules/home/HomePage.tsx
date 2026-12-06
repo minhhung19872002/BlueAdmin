@@ -4,6 +4,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, EyeInvisibleOutlined, EyeOutlined }
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { can, useSavePrefs, type HomeCard, type Me } from '../../api/me';
+import { CardBody } from './HomeCards';
 
 /** Where each home card leads and who may see it (same permissions as the server navigation). */
 const cardTargets: Record<string, { path: string; permission: string }> = {
@@ -12,7 +13,7 @@ const cardTargets: Record<string, { path: string; permission: string }> = {
   domains: { path: '/setup/domains', permission: 'DomainsRead' },
   health: { path: '/health', permission: 'HealthRead' },
   messages: { path: '/messages', permission: 'MessagesRead' },
-  recommended: { path: '/', permission: 'AdminCenter' },
+  recommended: { path: '/recommendations', permission: 'AdminCenter' },
   support: { path: '/support', permission: 'SupportRead' },
   setup: { path: '/setup', permission: 'DomainsRead' },
   products: { path: '/admin-centers', permission: 'AdminCenter' },
@@ -92,7 +93,7 @@ export function HomePage({ me }: { me: Me }) {
                   )
                 }
               >
-                <Typography.Paragraph>{t(`home.cards.${c.key}.body`)}</Typography.Paragraph>
+                {editing ? <Typography.Paragraph>{t(`home.cards.${c.key}.body`)}</Typography.Paragraph> : <CardBody cardKey={c.key} me={me} />}
               </Card>
             </Col>
           ))}
