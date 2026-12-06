@@ -130,8 +130,10 @@ public interface IBlueIdAdmin
     Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct);
 
     /// <summary>GET|PUT /admin/v1/policies/tokens (contract 5.4).</summary>
-    Task<SourceResult<JsonElement>> GetTokenPolicyAsync(CancellationToken ct);
-    Task<SourceResult<JsonElement>> PutTokenPolicyAsync(int? accessTokenMinutes, int? refreshTokenDays, CancellationToken ct);
+    Task<SourceResult<JsonElement>> GetPolicyAsync(string kind, CancellationToken ct);
+
+    /// <summary>PUT /admin/v1/policies/{kind} (password, mfa, tokens — contract 1.23, B-03) with the whole policy.</summary>
+    Task<SourceResult<JsonElement>> PutPolicyAsync(string kind, IReadOnlyDictionary<string, JsonElement> policy, IReadOnlyCollection<string> changed, CancellationToken ct);
 
     /// <summary>POST /admin/v1/platform/tenants/{id}/support-sessions (contract 9, platform operators).</summary>
     Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct);

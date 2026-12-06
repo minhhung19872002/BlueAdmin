@@ -482,6 +482,29 @@ internal static class FakeAdminApi
             return Ok(UserJson(r));
         });
 
+        System.Text.Json.Nodes.JsonObject PolicyOf(string tid, string kind) => blueId.Policies.GetOrAdd(tid + "/" + kind, _ => kind == "password"
+            ? new() { ["minLength"] = 12, ["requireClasses"] = 0, ["blocklistEnabled"] = true, ["maxAgeDays"] = null, ["history"] = 0 }
+            : new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() });
+        foreach (var kind in new[] { "password", "mfa" })
+        {
+            a.MapGet("/policies/" + kind, async (HttpContext ctx) =>
+            {
+                var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+                if (c is null) return err!;
+                return Ok(PolicyOf(c.Tid, kind).DeepClone());
+            });
+            a.MapPut("/policies/" + kind, async (HttpContext ctx) =>
+            {
+                var (c, err) = await AuthAsync(ctx, blueId, Security);
+                if (c is null) return err!;
+                var body = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(ctx)).GetRawText())!.AsObject();
+                if (kind == "password" && (body["minLength"]?.GetValue<int>() ?? 0) < 8) return Fail(400, "validation_failed", "minLength");
+                if (kind == "mfa" && body["rememberDeviceDays"]?.GetValue<int>() is < 0 or > 90) return Fail(400, "validation_failed", "rememberDeviceDays");
+                var policy = PolicyOf(c.Tid, kind);
+                foreach (var (k, v) in body.ToList()) policy[k] = v?.DeepClone();
+                return Ok(policy.DeepClone());
+            });
+        }
         a.MapGet("/policies/tokens", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, Security);

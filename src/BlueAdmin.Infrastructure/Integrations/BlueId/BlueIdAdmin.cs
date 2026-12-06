@@ -174,11 +174,12 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Put, "/users/" + Q(id) + "/manager", new { managerId },
             new AuditInfo("user.manager.set", "user", id, displayName, new Dictionary<string, string> { ["manager"] = managerId }), ct)).AsDone();
 
-    public async Task<SourceResult<JsonElement>> GetTokenPolicyAsync(CancellationToken ct) =>
-        (await Send(HttpMethod.Get, "/policies/tokens", null, null, ct)).AsJson();
+    public async Task<SourceResult<JsonElement>> GetPolicyAsync(string kind, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/policies/" + Q(kind), null, null, ct)).AsJson();
 
-    public async Task<SourceResult<JsonElement>> PutTokenPolicyAsync(int? accessTokenMinutes, int? refreshTokenDays, CancellationToken ct) =>
-        (await Send(HttpMethod.Put, "/policies/tokens", new { accessTokenMinutes, refreshTokenDays }, new AuditInfo("policy.tokens.update", "setting", "tokens"), ct)).AsJson();
+    public async Task<SourceResult<JsonElement>> PutPolicyAsync(string kind, IReadOnlyDictionary<string, JsonElement> policy, IReadOnlyCollection<string> changed, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/policies/" + Q(kind), policy,
+            new AuditInfo("policy." + kind + ".update", "setting", kind, null, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct)).AsJson();
 
     public async Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/platform/tenants/" + Q(tenantId) + "/support-sessions", new { userId, reason, minutes },

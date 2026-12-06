@@ -239,6 +239,20 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         // Writes carry the CSRF cookie's value in X-BA-CSRF, as the web client does.
         var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
         await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var security = await Read("/api/settings/security");
+        foreach (var key in new[] { "passwordPolicy", "defaultMfa", "tokenPolicy" })
+            security.GetProperty(key).GetProperty("state").GetString().Should().Be("Ok", key + " comes from /admin/v1/policies (B-03)");
+        var history = security.GetProperty("passwordPolicy").GetProperty("value").GetProperty("history").GetInt32();
+        async Task SetHistory(int value)
+        {
+            var put = await api.PutAsync(BaseUrl + "/api/settings/security/blueid/password", new() { DataObject = new { values = new { history = value } } });
+            var text = await put.TextAsync();
+            output.WriteLine($"PUT password policy history={value}: {put.Status} {text}");
+            put.Status.Should().Be(200, text);
+        }
+        await SetHistory(history == 24 ? 23 : history + 1);
+        await SetHistory(history);
+
         var domainName = "e2e" + Guid.NewGuid().ToString("N")[..8] + ".test";
         var addDomain = await api.PostAsync(BaseUrl + "/api/domains", new() { DataObject = new { domain = domainName, supportedServices = new[] { "email" } } });
         var addText = await addDomain.TextAsync();

@@ -807,7 +807,30 @@
       "passwordPolicy": "Password policy",
       "defaultMfa": "Multifactor authentication by default",
       "selfServiceReset": "Self-service password reset",
-      "tokenPolicy": "Session and token lifetime"
+      "tokenPolicy": "Session and token lifetime",
+      "saved": "Saved in BlueID",
+      "save": "Save",
+      "emptyNever": "Leave empty for never.",
+      "emptyDefault": "Leave empty for BlueID's default ({{value}}).",
+      "field": {
+        "password": {
+          "minLength": "Minimum length",
+          "requireClasses": "Character kinds required (upper, lower, digit, symbol)",
+          "blocklistEnabled": "Refuse common and leaked passwords",
+          "maxAgeDays": "Passwords expire after (days)",
+          "history": "Earlier passwords that can't be reused"
+        },
+        "mfa": {
+          "required": "Everyone must use multifactor authentication",
+          "emailOtpAllowed": "Allow codes by email",
+          "rememberDeviceDays": "Remember a device for (days)",
+          "appPasswordsAllowed": "Allow app passwords"
+        },
+        "tokens": {
+          "accessTokenMinutes": "Access token lifetime (minutes)",
+          "refreshTokenDays": "Stay signed in for (days)"
+        }
+      }
     },
     "profile": {
       "organization": "Organization",

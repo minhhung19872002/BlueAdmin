@@ -66,6 +66,11 @@ public sealed class SettingsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.SettingsRead)]
     public Task<SecuritySettingsDto> Security(CancellationToken ct) => mediator.Send(new GetSecuritySettings(), ct);
 
+    /// <summary>BlueID password, MFA and token policies (contract 1.23, B-03).</summary>
+    [HttpPut("security/blueid/{kind}")]
+    [RequirePermission(Permission.SecuritySettingsWrite)]
+    public Task<JsonElement> SetPolicy(string kind, [FromBody] ValuesBody body, CancellationToken ct) => mediator.Send(new SetBlueIdPolicy(kind, body.Values), ct);
+
     [HttpGet("profile")]
     [RequirePermission(Permission.SettingsRead)]
     public Task<OrgProfileDto> Profile(CancellationToken ct) => mediator.Send(new GetOrgProfile(), ct);

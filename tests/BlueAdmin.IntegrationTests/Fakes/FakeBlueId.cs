@@ -345,6 +345,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Token policy of each tenant (GET|PUT /admin/v1/policies/tokens).</summary>
     public ConcurrentDictionary<string, (int? Access, int? Refresh)> TokenPolicies { get; } = new();
 
+    /// <summary>Password and MFA policies per tenant (/admin/v1/policies/password|mfa, contract 1.23): "tid/kind" → JSON object.</summary>
+    public ConcurrentDictionary<string, System.Text.Json.Nodes.JsonObject> Policies { get; } = new();
+
     public int RefreshTokenReuseCount => _used.Count;
 
     private static string ResourceScopes(string scope, string resource) =>

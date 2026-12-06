@@ -151,6 +151,24 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Changes_BlueIDs_MFA_policy_from_the_security_page()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/settings/security");
+        var required = page.GetByRole(AriaRole.Switch, new() { Name = "Everyone must use multifactor authentication" });
+        await required.WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByText("Waiting for BlueID (B-20)").WaitForAsync();
+        await AssertAccessibleAsync(page, "security policies");
+        await required.ClickAsync();
+        var mfaSave = page.GetByRole(AriaRole.Button, new() { Name = "Save" }).Nth(1);
+        await mfaSave.ClickAsync();
+        await page.GetByText("Saved in BlueID").WaitForAsync(new() { Timeout = 20_000 });
+        fx.BlueId.Policies[Infrastructure.BlueAdminFixture.TenantA + "/mfa"]["required"]!.GetValue<bool>().Should().BeTrue();
+        fx.BlueId.Policies.TryRemove(Infrastructure.BlueAdminFixture.TenantA + "/mfa", out _);
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Shows_BlueIDs_failed_sign_ins_report()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "failed" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Failed Signer");

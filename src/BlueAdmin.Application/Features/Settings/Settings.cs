@@ -64,11 +64,48 @@ public sealed record ProductSecurityDto(string Product, string Name, string? Adm
 
 public sealed record SecuritySettingsDto(
     SourceDto<JsonElement> TokenPolicy,
-    SourceDto<object> PasswordPolicy,
-    SourceDto<object> DefaultMfa,
+    SourceDto<JsonElement> PasswordPolicy,
+    SourceDto<JsonElement> DefaultMfa,
     SourceDto<object> SelfServiceReset,
     IReadOnlyList<ProductSecurityDto> Products,
     bool CanEdit);
+
+/// <summary>BlueID's tenant policies (contract 1.23, B-03) and the fields BlueAdmin lets an admin change in each.</summary>
+public static class BlueIdPolicies
+{
+    public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> Fields = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
+    {
+        ["password"] = new HashSet<string>(StringComparer.Ordinal) { "minLength", "requireClasses", "blocklistEnabled", "maxAgeDays", "history" },
+        ["mfa"] = new HashSet<string>(StringComparer.Ordinal) { "required", "emailOtpAllowed", "rememberDeviceDays", "passkeyAttestation", "appPasswordsAllowed", "allowedAaguids" },
+        ["tokens"] = new HashSet<string>(StringComparer.Ordinal) { "accessTokenMinutes", "refreshTokenDays" },
+    };
+}
+
+/// <summary>Change some fields of one BlueID policy: the rest are sent as BlueID has them (PUT takes the whole policy).</summary>
+public sealed record SetBlueIdPolicy(string Kind, IReadOnlyDictionary<string, JsonElement>? Values) : IRequest<JsonElement>;
+
+public sealed class SetBlueIdPolicyHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IClock clock, Health.IAppSettings settings) : IRequestHandler<SetBlueIdPolicy, JsonElement>
+{
+    public async Task<JsonElement> Handle(SetBlueIdPolicy r, CancellationToken ct)
+    {
+        if (!BlueIdPolicies.Fields.TryGetValue(r.Kind, out var fields)) throw AppException.NotFound("policy_not_found");
+        if (r.Values is null || r.Values.Count == 0) throw AppException.Invalid("no_changes", null);
+        if (r.Values.Keys.FirstOrDefault(k => !fields.Contains(k)) is { } unknown) throw AppException.Invalid("field_unknown", unknown);
+        // Weakening sign-in for everyone is a sensitive change: a recent sign-in is required, as for roles.
+        ProductAccess.RequireRecentSignIn(admin, clock, settings);
+        var current = (await blueIdAdmin.GetPolicyAsync(r.Kind, ct)).OrThrow();
+        var policy = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (current.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var p in current.EnumerateObject().Where(p => fields.Contains(p.Name))) policy[p.Name] = p.Value.Clone();
+        }
+        foreach (var (k, v) in r.Values) policy[k] = v;
+        var changed = r.Values.Where(v => current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(v.Key, out var old) || old.GetRawText() != v.Value.GetRawText())
+            .Select(v => v.Key).ToList();
+        if (changed.Count == 0) return current;
+        return (await blueIdAdmin.PutPolicyAsync(r.Kind, policy, changed, ct)).OrThrow();
+    }
+}
 
 public sealed record GetSecuritySettings : IRequest<SecuritySettingsDto>;
 
@@ -111,9 +148,12 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
 {
     public async Task<SecuritySettingsDto> Handle(GetSecuritySettings request, CancellationToken ct)
     {
-        var token = blueIdAdmin.AdminApiEnabled
-            ? SourceDto.From(Systems.BlueId, await blueIdAdmin.GetTokenPolicyAsync(ct))
+        async Task<SourceDto<JsonElement>> Policy(string kind) => blueIdAdmin.AdminApiEnabled
+            ? SourceDto.From(Systems.BlueId, await blueIdAdmin.GetPolicyAsync(kind, ct))
             : SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-02");
+        var token = await Policy("tokens");
+        var password = await Policy("password");
+        var mfa = await Policy("mfa");
         var perProduct = await Task.WhenAll(products.Products.Select(async p =>
         {
             var doc = await products.GetSettingsAsync(p.Key, ct);
@@ -121,10 +161,9 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
                 SourceDto.From(p.Key, doc.Map(d => SecuritySettings.Only(d, "security")), p.AdminCenterUrl),
                 admin.Has(Permission.SecuritySettingsWrite) || admin.Has(ProductAccess.For(p.Key)));
         }));
-        return new SecuritySettingsDto(token,
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-03"),
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-03"),
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-03"),
+        // Self-service password reset is not in contract 1.23: request B-20.
+        return new SecuritySettingsDto(token, password, mfa,
+            SourceDto.Awaiting<object>(Systems.BlueId, "B-20"),
             perProduct.Where(x => x.Settings.State != "Ok" || (x.Settings.Value.TryGetProperty("fields", out var f) && f.GetArrayLength() > 0)).ToList(),
             admin.Has(Permission.SecuritySettingsWrite));
     }

@@ -181,6 +181,9 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         var security = await b.GetJsonAsync<JsonElement>("/api/settings/security");
         security.GetProperty("tokenPolicy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/tokens with admin.readwrite (contract 1.23)");
         security.GetProperty("tokenPolicy").GetProperty("value").GetProperty("defaultAccessTokenMinutes").GetInt32().Should().Be(15);
+        security.GetProperty("passwordPolicy").GetProperty("value").GetProperty("minLength").GetInt32().Should().Be(12, "GET /admin/v1/policies/password (contract 1.23)");
+        security.GetProperty("defaultMfa").GetProperty("value").GetProperty("required").GetBoolean().Should().BeFalse();
+        security.GetProperty("selfServiceReset").GetProperty("request").GetString().Should().Be("B-20");
         var mailSec = security.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL");
         mailSec.GetProperty("settings").GetProperty("value").GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("key").GetString()).Should().Equal("externalSharing");
     }
@@ -251,5 +254,45 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
 
         using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
         (await helpdesk.GetAsync("/api/settings/profile")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+    [Fact]
+    public async Task BlueID_password_and_MFA_policies_change_only_the_fields_sent_after_a_recent_sign_in()
+    {
+        fx.BlueId.AuthAge = TimeSpan.FromMinutes(30);
+        try
+        {
+            using var old = await fx.SignInAsync(fx.GlobalAdmin);
+            var r = await old.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/password", new { values = new { maxAgeDays = 90 } });
+            r.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await Json(r)).GetProperty("code").GetString().Should().Be("reauth_required");
+        }
+        finally
+        {
+            fx.BlueId.AuthAge = TimeSpan.Zero;
+        }
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var ok = await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/password", new { values = new { maxAgeDays = 90, history = 5 } });
+        ok.StatusCode.Should().Be(HttpStatusCode.OK, await ok.Content.ReadAsStringAsync());
+        var policy = fx.BlueId.Policies[BlueAdminFixture.TenantA + "/password"];
+        policy["maxAgeDays"]!.GetValue<int>().Should().Be(90);
+        policy["minLength"]!.GetValue<int>().Should().Be(12, "fields not sent keep BlueID's value");
+
+        var weak = await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/password", new { values = new { minLength = 4 } });
+        weak.StatusCode.Should().Be(HttpStatusCode.BadRequest, "BlueID refuses and its reason comes through");
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/password", new { values = new { secret = 1 } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/lockout", new { values = new { x = 1 } })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/mfa", new { values = new { required = true } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        fx.BlueId.Policies[BlueAdminFixture.TenantA + "/mfa"]["required"]!.GetValue<bool>().Should().BeTrue();
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/tokens", new { values = new { accessTokenMinutes = 30 } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        fx.BlueId.TokenPolicies[BlueAdminFixture.TenantA].Access.Should().Be(30);
+
+        (await fx.AuditCountAsync("policy.password.update", "password")).Should().BeGreaterThan(0);
+        (await fx.AuditCountAsync("policy.mfa.update", "mfa")).Should().BeGreaterThan(0);
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/mfa", new { values = new { required = false } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/mfa", out _);
+        fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/password", out _);
+        fx.BlueId.TokenPolicies.TryRemove(BlueAdminFixture.TenantA, out _);
     }
 }

@@ -62,9 +62,9 @@ export interface ProductSettings {
 }
 
 export interface SecuritySettings {
-  tokenPolicy: Source<unknown>;
-  passwordPolicy: Source<unknown>;
-  defaultMfa: Source<unknown>;
+  tokenPolicy: Source<Record<string, unknown>>;
+  passwordPolicy: Source<Record<string, unknown>>;
+  defaultMfa: Source<Record<string, unknown>>;
   selfServiceReset: Source<unknown>;
   products: ProductSettings[];
   canEdit: boolean;
@@ -113,6 +113,15 @@ export const useServices = () => useQuery({ queryKey: ['services'], queryFn: ({ 
 
 export const useProductSettings = (product: string) =>
   useQuery({ queryKey: ['settings', product], queryFn: ({ signal }) => http.get<ProductSettings>(`/api/settings/services/${enc(product)}`, signal) });
+
+/** PUT one BlueID policy (password, mfa, tokens — contract 1.23); only the fields sent change. */
+export function useSetBlueIdPolicy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { kind: string; values: Record<string, unknown> }) => http.put<Record<string, unknown>>(`/api/settings/security/blueid/${enc(v.kind)}`, { values: v.values }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['security'] }),
+  });
+}
 
 export function usePatchSettings(product: string) {
   const qc = useQueryClient();

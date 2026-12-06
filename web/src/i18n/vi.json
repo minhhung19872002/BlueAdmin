@@ -807,7 +807,30 @@
       "passwordPolicy": "Chính sách mật khẩu",
       "defaultMfa": "Xác thực nhiều yếu tố mặc định",
       "selfServiceReset": "Tự đặt lại mật khẩu",
-      "tokenPolicy": "Thời hạn phiên và thẻ"
+      "tokenPolicy": "Thời hạn phiên và thẻ",
+      "saved": "Đã lưu ở BlueID",
+      "save": "Lưu",
+      "emptyNever": "Để trống nếu không bao giờ hết hạn.",
+      "emptyDefault": "Để trống để dùng mặc định của BlueID ({{value}}).",
+      "field": {
+        "password": {
+          "minLength": "Độ dài tối thiểu",
+          "requireClasses": "Số loại ký tự bắt buộc (hoa, thường, số, ký hiệu)",
+          "blocklistEnabled": "Từ chối mật khẩu phổ biến và đã lộ",
+          "maxAgeDays": "Mật khẩu hết hạn sau (ngày)",
+          "history": "Số mật khẩu cũ không được dùng lại"
+        },
+        "mfa": {
+          "required": "Mọi người phải dùng xác thực nhiều yếu tố",
+          "emailOtpAllowed": "Cho phép mã qua thư",
+          "rememberDeviceDays": "Nhớ thiết bị trong (ngày)",
+          "appPasswordsAllowed": "Cho phép mật khẩu ứng dụng"
+        },
+        "tokens": {
+          "accessTokenMinutes": "Thời hạn thẻ truy cập (phút)",
+          "refreshTokenDays": "Giữ đăng nhập trong (ngày)"
+        }
+      }
     },
     "profile": {
       "organization": "Tổ chức",
