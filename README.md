@@ -19,6 +19,7 @@ thay mặt quản trị viên và dẫn sâu sang trang quản trị riêng củ
 |---|---|
 | 0 — Hợp đồng, yêu cầu, khung đối chiếu | Xong (chủ sản phẩm duyệt song song) |
 | 1 — Nền móng: BFF đăng nhập BlueID, điều hướng theo vai trò, bố cục, đa ngôn ngữ, nhật ký thao tác, lớp gọi hệ thống khác | Xong |
+| 2 — Người dùng: danh sách, thêm (trình hướng dẫn), CSV, chi tiết, hàng loạt chạy nền | Xong (phần cần `/admin/v1` chờ BlueID B-02/B-03/B-15) |
 
 ## Chạy ở máy dev
 

@@ -21,6 +21,7 @@ public interface IBlueAdminDb
     DbSet<UserPrefs> UserPrefs { get; }
     DbSet<OrgPrefs> OrgPrefs { get; }
     DbSet<AdminAction> AdminActions { get; }
+    DbSet<BlueAdmin.Domain.Operations.Operation> Operations { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

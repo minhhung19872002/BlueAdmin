@@ -41,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<IBlueIdDirectory, BlueIdDirectory>();
         services.AddScoped<IBlueIdAdmin, BlueIdAdmin>();
         services.AddScoped<IProductAdmin, ProductAdmin>();
+        services.AddSingleton<Operations.OperationQueue>();
+        services.AddSingleton<IOperationQueue>(sp => sp.GetRequiredService<Operations.OperationQueue>());
+        services.AddHostedService(sp => sp.GetRequiredService<Operations.OperationQueue>());
 
         services.AddHttpClient(Downstream.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => CreateHandler(options.BlueId.CaFile));

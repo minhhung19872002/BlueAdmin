@@ -70,15 +70,42 @@
     "moveDown": "Xuống dưới",
     "open": "Mở",
     "cards": {
-      "users": { "title": "Người dùng", "body": "Thêm người, đặt lại mật khẩu, gán giấy phép." },
-      "billing": { "title": "Thanh toán", "body": "Sản phẩm, số ghế và mức dùng giấy phép." },
-      "domains": { "title": "Tên miền", "body": "Thêm tên miền và kiểm tra bản ghi DNS." },
-      "health": { "title": "Tình trạng dịch vụ", "body": "Trạng thái của từng dịch vụ Blue." },
-      "messages": { "title": "Trung tâm tin nhắn", "body": "Thay đổi và thông báo cho tổ chức của bạn." },
-      "recommended": { "title": "Việc nên làm", "body": "Những gì cần chú ý ở các sản phẩm." },
-      "support": { "title": "Hỗ trợ", "body": "Mở và theo dõi yêu cầu hỗ trợ." },
-      "setup": { "title": "Thiết lập", "body": "Hoàn tất thiết lập tổ chức." },
-      "products": { "title": "Trang quản trị sản phẩm", "body": "Mở trang quản trị của từng sản phẩm." }
+      "users": {
+        "title": "Người dùng",
+        "body": "Thêm người, đặt lại mật khẩu, gán giấy phép."
+      },
+      "billing": {
+        "title": "Thanh toán",
+        "body": "Sản phẩm, số ghế và mức dùng giấy phép."
+      },
+      "domains": {
+        "title": "Tên miền",
+        "body": "Thêm tên miền và kiểm tra bản ghi DNS."
+      },
+      "health": {
+        "title": "Tình trạng dịch vụ",
+        "body": "Trạng thái của từng dịch vụ Blue."
+      },
+      "messages": {
+        "title": "Trung tâm tin nhắn",
+        "body": "Thay đổi và thông báo cho tổ chức của bạn."
+      },
+      "recommended": {
+        "title": "Việc nên làm",
+        "body": "Những gì cần chú ý ở các sản phẩm."
+      },
+      "support": {
+        "title": "Hỗ trợ",
+        "body": "Mở và theo dõi yêu cầu hỗ trợ."
+      },
+      "setup": {
+        "title": "Thiết lập",
+        "body": "Hoàn tất thiết lập tổ chức."
+      },
+      "products": {
+        "title": "Trang quản trị sản phẩm",
+        "body": "Mở trang quản trị của từng sản phẩm."
+      }
     }
   },
   "state": {
@@ -102,7 +129,38 @@
     "reauth_required": "Xác nhận lại danh tính để tiếp tục.",
     "validation_failed": "Kiểm tra lại trường được đánh dấu.",
     "etag_mismatch": "Người khác vừa thay đổi mục này. Tải lại để xem bản mới nhất.",
-    "generic": "Mã lỗi: {{code}}"
+    "generic": "Mã lỗi: {{code}}",
+    "network_error": "Mạng không sẵn sàng.",
+    "awaiting_blueid": "Đang chờ BlueID.",
+    "domain_not_verified": "Tên miền chưa được xác minh.",
+    "license_sku_unknown": "Giấy phép không tồn tại.",
+    "license_seats_in_use": "Giấy phép này đã hết ghế.",
+    "license_already_assigned": "Giấy phép đã được gán.",
+    "resource_account_unlicensed": "Tài khoản tài nguyên không nhận giấy phép.",
+    "upn_taken": "Tên đăng nhập đã được dùng.",
+    "address_taken": "Địa chỉ đã được dùng.",
+    "user_name_invalid": "Chỉ dùng chữ, số và . _ -",
+    "display_name_invalid": "Nhập tên hiển thị.",
+    "user_not_found": "Người dùng không còn tồn tại.",
+    "if_match_required": "Tải lại người dùng trước khi lưu.",
+    "cannot_delete_self": "Bạn không thể tự xoá mình.",
+    "cannot_block_self": "Bạn không thể tự chặn mình.",
+    "cannot_include_self": "Bỏ chính bạn khỏi danh sách chọn.",
+    "last_global_admin": "Không thể gỡ quản trị viên toàn cục cuối cùng.",
+    "too_long": "Quá dài.",
+    "duplicate_in_file": "Bị lặp trong tệp.",
+    "import_has_issues": "Hãy sửa lỗi trước.",
+    "csv_header_invalid": "Dòng tiêu đề không đúng mẫu.",
+    "csv_empty": "Tệp không có dòng nào.",
+    "csv_too_many_rows": "Quá nhiều dòng.",
+    "source_unavailable": "Dịch vụ không phản hồi. Thử lại sau.",
+    "forbidden_at_source": "Dịch vụ từ chối: không có quyền.",
+    "unsupported_by_source": "Dịch vụ chưa hỗ trợ việc này.",
+    "view_awaiting_blueid": "Chế độ xem này đang chờ BlueID.",
+    "field_not_editable": "Không sửa được trường này ở đây.",
+    "manager_self": "Người dùng không thể là quản lý của chính mình.",
+    "no_changes": "Không có thay đổi.",
+    "rejected": "Dịch vụ từ chối thay đổi."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -111,5 +169,194 @@
     "signInAgain": "Đăng nhập",
     "signinError": "Đăng nhập không thành công",
     "noAccess": "Tài khoản của bạn không phải quản trị viên của tổ chức này."
+  },
+  "common": {
+    "previous": "Trước",
+    "next": "Tiếp",
+    "back": "Quay lại",
+    "close": "Đóng",
+    "apply": "Áp dụng",
+    "saved": "Đã lưu",
+    "done": "Xong",
+    "skipped": "Bỏ qua",
+    "none": "Không có"
+  },
+  "systems": {
+    "ID": "BlueID",
+    "MAIL": "BlueMail",
+    "CHAT": "BlueChat",
+    "DRIVE": "BlueDrive"
+  },
+  "users": {
+    "add": "Thêm người dùng",
+    "export": "Xuất danh sách",
+    "refresh": "Làm mới",
+    "columns": "Chọn cột",
+    "search": "Tìm theo tên hoặc tên đăng nhập",
+    "sort": "Sắp xếp theo",
+    "total": "{{count}} người dùng",
+    "unlicensed": "Chưa có giấy phép",
+    "signInAllowed": "Được đăng nhập",
+    "signInBlocked": "Bị chặn đăng nhập",
+    "license": "Giấy phép",
+    "block": "Chặn đăng nhập",
+    "unblock": "Mở chặn đăng nhập",
+    "resetPassword": "Đặt lại mật khẩu",
+    "revokeSessions": "Đăng xuất mọi phiên",
+    "resetMfa": "Đặt lại xác thực nhiều yếu tố",
+    "delete": "Xoá người dùng",
+    "deleteTitle": "Xoá {{name}}?",
+    "deleteBody": "Có thể khôi phục trong 30 ngày ở mục Người dùng đã xoá.",
+    "required": "Bắt buộc",
+    "openUser": "Mở người dùng",
+    "view": {
+      "active": "Tất cả",
+      "members": "Thành viên",
+      "guests": "Khách",
+      "resources": "Phòng và hộp thư dùng chung",
+      "blocked": "Bị chặn đăng nhập",
+      "admins": "Quản trị viên",
+      "licensed": "Có giấy phép",
+      "unlicensed": "Chưa có giấy phép"
+    },
+    "type": {
+      "MEMBER": "Thành viên",
+      "GUEST": "Khách",
+      "RESOURCE": "Tài nguyên"
+    },
+    "col": {
+      "displayName": "Tên hiển thị",
+      "userPrincipalName": "Tên đăng nhập",
+      "licenses": "Giấy phép",
+      "signIn": "Đăng nhập",
+      "jobTitle": "Chức danh",
+      "department": "Phòng ban",
+      "office": "Văn phòng",
+      "accountType": "Loại tài khoản",
+      "createdAt": "Ngày tạo",
+      "lastSignInAt": "Đăng nhập gần nhất"
+    },
+    "field": {
+      "displayName": "Tên hiển thị",
+      "givenName": "Tên",
+      "familyName": "Họ",
+      "userName": "Tên đăng nhập",
+      "domain": "Tên miền",
+      "jobTitle": "Chức danh",
+      "department": "Phòng ban",
+      "office": "Văn phòng",
+      "mobilePhone": "Điện thoại di động",
+      "businessPhone": "Điện thoại cơ quan",
+      "employeeId": "Mã nhân viên",
+      "usageLocation": "Quốc gia sử dụng (mã)"
+    },
+    "bulk": {
+      "actions": "Thao tác cho {{count}} người đã chọn",
+      "assignLicense": "Gán giấy phép",
+      "removeLicense": "Gỡ giấy phép",
+      "deleteTitle": "Xoá {{count}} người dùng?",
+      "deleteBody": "Có thể khôi phục trong 30 ngày."
+    },
+    "wizard": {
+      "step": {
+        "basics": "Thông tin cơ bản",
+        "licenses": "Giấy phép sản phẩm",
+        "profile": "Thiết lập thêm",
+        "review": "Xem lại",
+        "done": "Xong"
+      },
+      "password": "Mật khẩu",
+      "passwordAuto": "Tự tạo mật khẩu",
+      "passwordManual": "Tôi tự đặt mật khẩu",
+      "passwordValue": "Mật khẩu",
+      "forceChange": "Buộc người dùng đổi mật khẩu khi đăng nhập lần đầu",
+      "sendTo": "Gửi mật khẩu qua thư tới",
+      "passwordAwaiting": "Đặt mật khẩu từ đây đang chờ BlueID ({{request}}); người dùng tự đặt qua luồng của BlueID.",
+      "licensesHelp": "Chọn các sản phẩm người này được dùng. Mỗi sản phẩm tự khởi tạo tài khoản sau khi gán giấy phép.",
+      "rolesAwaiting": "Vai trò quản trị đang chờ BlueID ({{request}}).",
+      "finish": "Hoàn tất",
+      "created": "Đã thêm {{name}}",
+      "result": {
+        "account": "Tài khoản",
+        "password": "Mật khẩu",
+        "license": "Giấy phép {{sku}}"
+      }
+    },
+    "provisioning": {
+      "title": "Khởi tạo ở từng sản phẩm",
+      "state": {
+        "PROVISIONED": "Sẵn sàng",
+        "PENDING": "Đang khởi tạo",
+        "FAILED": "Lỗi",
+        "NOT_LICENSED": "Chưa có giấy phép",
+        "SUSPENDED": "Tạm ngừng"
+      }
+    },
+    "import": {
+      "title": "Thêm nhiều người dùng",
+      "template": "Tải mẫu CSV",
+      "choose": "Chọn tệp CSV",
+      "help": "Tối đa {{max}} dòng. Sửa tại chỗ, kiểm lại rồi thêm.",
+      "issues": "{{count}} lỗi cần sửa",
+      "ready": "{{count}} dòng sẵn sàng",
+      "row": "Dòng",
+      "removeRow": "Bỏ",
+      "recheck": "Kiểm lại",
+      "run": "Thêm {{count}} người dùng",
+      "step": {
+        "upload": "Tải lên",
+        "check": "Kiểm tra",
+        "run": "Thêm"
+      },
+      "col": {
+        "userPrincipalName": "Tên đăng nhập",
+        "displayName": "Tên hiển thị",
+        "jobTitle": "Chức danh",
+        "department": "Phòng ban",
+        "licenses": "Giấy phép"
+      }
+    },
+    "panel": {
+      "account": "Tài khoản",
+      "licenses": "Giấy phép và ứng dụng",
+      "signIns": "Đăng nhập",
+      "manager": "Quản lý",
+      "groups": "Nhóm",
+      "roles": "Vai trò quản trị",
+      "directReports": "Cấp dưới trực tiếp",
+      "viaGroup": "Từ nhóm",
+      "productCardLater": "Cài đặt {{product}} của người này hiện ở đây."
+    },
+    "deleted": {
+      "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn."
+    }
+  },
+  "operation": {
+    "download": "Tải kết quả",
+    "item": "Mục",
+    "result": "Kết quả",
+    "reason": "Lý do",
+    "counts": "Xong {{done}}/{{total}}, lỗi {{failed}}",
+    "state": {
+      "Queued": "Đang chờ",
+      "Running": "Đang chạy",
+      "Succeeded": "Hoàn tất",
+      "PartiallySucceeded": "Hoàn tất, có lỗi",
+      "Failed": "Lỗi",
+      "Interrupted": "Bị gián đoạn"
+    },
+    "itemState": {
+      "Pending": "Đang chờ",
+      "Succeeded": "Xong",
+      "Failed": "Lỗi",
+      "Skipped": "Bỏ qua"
+    },
+    "kind": {
+      "users.bulk.assignLicense": "Gán giấy phép",
+      "users.bulk.removeLicense": "Gỡ giấy phép",
+      "users.bulk.delete": "Xoá người dùng",
+      "users.bulk.block": "Chặn đăng nhập",
+      "users.import": "Thêm nhiều người dùng"
+    }
   }
 }

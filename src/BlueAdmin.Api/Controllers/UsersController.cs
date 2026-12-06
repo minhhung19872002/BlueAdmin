@@ -1,0 +1,133 @@
+using System.Text;
+using System.Text.Json;
+using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Features.Users;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Security;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BlueAdmin.Api.Controllers;
+
+/// <summary>Users (spec 6.2). Data stays at BlueID; every write goes through IDownstream and is audited.</summary>
+[ApiController]
+[Route("api/users")]
+public sealed class UsersController(ISender mediator) : ControllerBase
+{
+    [HttpGet]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<UserListDto> List([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? orderBy = null,
+        [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool count = false, CancellationToken ct = default) =>
+        mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count), ct);
+
+    [HttpGet("export")]
+    [RequirePermission(Permission.UsersRead)]
+    public async Task<IActionResult> Export([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? columns = null, CancellationToken ct = default)
+    {
+        var csv = await mediator.Send(new ExportUsers(view, search, (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)), ct);
+        return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{view}-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpGet("capabilities")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<UserCapabilities> Capabilities(CancellationToken ct) => mediator.Send(new GetUserCapabilities(), ct);
+
+    [HttpGet("license-options")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<LicenseOptionsDto> LicenseOptions(CancellationToken ct) => mediator.Send(new GetLicenseOptions(), ct);
+
+    [HttpGet("domains")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<SourceDto<IReadOnlyList<DirectoryDomain>>> Domains(CancellationToken ct) => mediator.Send(new GetUserDomains(), ct);
+
+    [HttpGet("{id}")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<UserDetailDto> Get(string id, CancellationToken ct) => mediator.Send(new GetUser(id), ct);
+
+    [HttpGet("{id}/provisioning")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<IReadOnlyList<ProductProvisioning>> Provisioning(string id, CancellationToken ct) => mediator.Send(new GetProvisioning(id), ct);
+
+    [HttpPost]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> Create([FromBody] CreateUser body, CancellationToken ct)
+    {
+        var result = await mediator.Send(body, ct);
+        return Created($"/api/users/{result.User.Id}", result);
+    }
+
+    [HttpPatch("{id}")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<UserDetailDto> Update(string id, [FromBody] Dictionary<string, JsonElement> changes, CancellationToken ct) =>
+        mediator.Send(new UpdateUser(id, Request.Headers.IfMatch.ToString(), changes), ct);
+
+    [HttpDelete("{id}")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteUser(id), ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id}/block")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> Block(string id, CancellationToken ct)
+    {
+        await mediator.Send(new BlockUser(id), ct);
+        return NoContent();
+    }
+
+    public sealed record LicenseBody(string Sku);
+
+    [HttpPost("{id}/licenses")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<IReadOnlyList<LicenseAssignment>> AssignLicense(string id, [FromBody] LicenseBody body, CancellationToken ct) =>
+        mediator.Send(new ChangeLicense(id, body.Sku, true), ct);
+
+    [HttpDelete("{id}/licenses/{sku}")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<IReadOnlyList<LicenseAssignment>> RemoveLicense(string id, string sku, CancellationToken ct) =>
+        mediator.Send(new ChangeLicense(id, sku, false), ct);
+
+    /// <summary>Bulk action on selected users; runs in the background (each user one audited call).</summary>
+    [HttpPost("bulk")]
+    [RequirePermission(Permission.UsersRead)]
+    public async Task<IActionResult> Bulk([FromBody] BulkUserAction body, CancellationToken ct)
+    {
+        var op = await mediator.Send(body, ct);
+        return Accepted($"/api/operations/{op.Id}", op);
+    }
+
+    [HttpGet("import/template")]
+    [RequirePermission(Permission.UsersWrite)]
+    public IActionResult ImportTemplateCsv() => File(Encoding.UTF8.GetBytes(ImportTemplate.Csv()), "text/csv; charset=utf-8", "users-template.csv");
+
+    [HttpPost("import/validate")]
+    [RequirePermission(Permission.UsersWrite)]
+    [RequestSizeLimit(2_000_000)]
+    public Task<ImportValidation> ValidateImport([FromBody] ValidateImport body, CancellationToken ct) => mediator.Send(body, ct);
+
+    [HttpPost("import")]
+    [RequirePermission(Permission.UsersWrite)]
+    [RequestSizeLimit(2_000_000)]
+    public async Task<IActionResult> Import([FromBody] RunImport body, CancellationToken ct)
+    {
+        var op = await mediator.Send(body, ct);
+        return Accepted($"/api/operations/{op.Id}", op);
+    }
+}
+
+[ApiController]
+[Route("api/operations")]
+public sealed class OperationsController(ISender mediator) : ControllerBase
+{
+    [HttpGet("{id:guid}")]
+    [RequirePermission(Permission.AdminCenter)]
+    public Task<OperationDto> Get(Guid id, CancellationToken ct) => mediator.Send(new GetOperation(id), ct);
+
+    [HttpGet("{id:guid}/results.csv")]
+    [RequirePermission(Permission.AdminCenter)]
+    public async Task<IActionResult> Results(Guid id, CancellationToken ct) =>
+        File(Encoding.UTF8.GetBytes(await mediator.Send(new GetOperationResultsCsv(id), ct)), "text/csv; charset=utf-8", $"operation-{id}.csv");
+}

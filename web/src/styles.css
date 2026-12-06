@@ -92,3 +92,57 @@ body,
     animation: none !important;
   }
 }
+
+.ba-toolbar {
+  margin-block: 12px;
+}
+
+.ba-search-inline {
+  width: 280px;
+}
+
+.ba-pager {
+  margin-block-start: 12px;
+}
+
+.ba-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ba-full {
+  width: 100%;
+}
+
+.ba-gap {
+  margin-block: 12px;
+}
+
+.ba-grow {
+  flex: 1;
+}
+
+.ba-steps {
+  margin-block-end: 24px;
+}
+
+.ba-h3 {
+  font-size: 16px !important;
+  margin-block: 16px 8px !important;
+}
+
+.ba-domain-select {
+  min-width: 200px;
+}
+
+.ba-link-cell {
+  padding-inline: 0;
+  height: auto;
+}
+
+.ba-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  column-gap: 16px;
+}

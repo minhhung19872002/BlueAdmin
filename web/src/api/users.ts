@@ -1,0 +1,266 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http } from './client';
+import type { SourceResult } from '../components/SourceState';
+
+export interface Source<T> extends SourceResult<T> {
+  ok: boolean;
+  field?: string | null;
+}
+
+export interface UserRow {
+  id: string;
+  displayName: string;
+  userPrincipalName: string;
+  mail: string | null;
+  accountType: string;
+  resourceKind: string | null;
+  accountEnabled: boolean;
+  status: string;
+  licenses: string[];
+  jobTitle: string | null;
+  department: string | null;
+  office: string | null;
+  createdAt: string | null;
+  lastSignInAt: string | null;
+}
+
+export interface UserList {
+  users: Source<UserRow[]>;
+  nextCursor: string | null;
+  count: number | null;
+}
+
+export interface Capability {
+  available: boolean;
+  awaitingRequest: string | null;
+}
+
+export type CapabilityKey =
+  | 'create' | 'edit' | 'delete' | 'licenses' | 'setPassword' | 'resetPassword' | 'block' | 'unblock' | 'revokeSessions' | 'resetMfa'
+  | 'changeUpn' | 'aliases' | 'manager' | 'roles' | 'signIns' | 'seats' | 'deletedUsers' | 'guests' | 'resourceAccounts';
+
+export type Capabilities = Record<CapabilityKey, Capability>;
+
+export interface DirectoryUser {
+  id: string;
+  userPrincipalName: string;
+  displayName: string;
+  givenName: string | null;
+  familyName: string | null;
+  mail: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  office: string | null;
+  mobilePhone: string | null;
+  businessPhone: string | null;
+  employeeId: string | null;
+  managerId: string | null;
+  usageLocation: string | null;
+  accountType: string;
+  accountEnabled: boolean;
+  status: string;
+  licenses: string[] | null;
+  createdAt: string | null;
+  lastSignInAt: string | null;
+}
+
+export interface DirectoryGroup {
+  id: string;
+  displayName: string;
+  mail: string | null;
+  type: string;
+}
+
+export interface LicenseAssignment {
+  sku: string;
+  resource: string | null;
+  assignedVia: string[] | null;
+}
+
+export interface ProductTab {
+  key: string;
+  name: string;
+  adminCenterUrl: string | null;
+}
+
+export interface UserDetail {
+  user: DirectoryUser;
+  eTag: string | null;
+  manager: Source<DirectoryUser>;
+  directReports: Source<DirectoryUser[]>;
+  groups: Source<DirectoryGroup[]>;
+  licenses: Source<LicenseAssignment[]>;
+  roles: Source<unknown>;
+  signIns: Source<unknown>;
+  products: ProductTab[];
+}
+
+export interface ProvisioningState {
+  state: string;
+  since: string | null;
+}
+
+export interface ProductProvisioning {
+  product: string;
+  name: string;
+  state: Source<ProvisioningState>;
+}
+
+export interface LicenseOption {
+  sku: string;
+  product: string;
+  productName: string | null;
+}
+
+export interface Domain {
+  name: string;
+  unicodeName: string | null;
+  isDefault: boolean;
+  verified: boolean;
+}
+
+export interface StepResult {
+  step: string;
+  state: string;
+  code: string | null;
+  request: string | null;
+}
+
+export interface CreateUserResult {
+  user: DirectoryUser;
+  steps: StepResult[];
+  provisioningProducts: string[];
+}
+
+export interface OperationItem {
+  key: string;
+  label: string | null;
+  state: string;
+  code: string | null;
+  request: string | null;
+  resultId: string | null;
+}
+
+export interface Operation {
+  id: string;
+  kind: string;
+  state: string;
+  total: number;
+  done: number;
+  failed: number;
+  items: OperationItem[];
+}
+
+export interface ImportRow {
+  row: number;
+  userPrincipalName: string;
+  displayName: string;
+  givenName: string | null;
+  familyName: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  office: string | null;
+  mobilePhone: string | null;
+  usageLocation: string | null;
+  licenses: string[];
+}
+
+export interface ImportIssue {
+  row: number;
+  field: string;
+  code: string;
+}
+
+export interface UserQuery {
+  view: string;
+  search: string;
+  orderBy: string;
+  top: number;
+  cursor: string | null;
+}
+
+const qs = (o: Record<string, string | number | boolean | null | undefined>) =>
+  new URLSearchParams(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
+
+export function useUsers(q: UserQuery) {
+  return useQuery({
+    queryKey: ['users', q],
+    queryFn: ({ signal }) => http.get<UserList>(`/api/users?${qs({ ...q, count: q.cursor === null })}`, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCapabilities() {
+  return useQuery({ queryKey: ['users', 'capabilities'], queryFn: ({ signal }) => http.get<Capabilities>('/api/users/capabilities', signal), staleTime: 300_000 });
+}
+
+export function useLicenseOptions() {
+  return useQuery({
+    queryKey: ['users', 'license-options'],
+    queryFn: ({ signal }) => http.get<{ options: LicenseOption[]; seats: Source<unknown> }>('/api/users/license-options', signal),
+    staleTime: 300_000,
+  });
+}
+
+export function useDomains() {
+  return useQuery({ queryKey: ['users', 'domains'], queryFn: ({ signal }) => http.get<Source<Domain[]>>('/api/users/domains', signal), staleTime: 60_000 });
+}
+
+export function useUser(id: string | null) {
+  return useQuery({
+    queryKey: ['user', id],
+    queryFn: ({ signal }) => http.get<UserDetail>(`/api/users/${encodeURIComponent(id!)}`, signal),
+    enabled: !!id,
+  });
+}
+
+export function useProvisioning(id: string | null, poll: boolean) {
+  return useQuery({
+    queryKey: ['user', id, 'provisioning'],
+    queryFn: ({ signal }) => http.get<ProductProvisioning[]>(`/api/users/${encodeURIComponent(id!)}/provisioning`, signal),
+    enabled: !!id,
+    refetchInterval: (q) =>
+      poll && q.state.data?.some((p) => p.state.ok && p.state.value?.state === 'PENDING') ? 2000 : false,
+  });
+}
+
+export function useOperation(id: string | null) {
+  return useQuery({
+    queryKey: ['operation', id],
+    queryFn: ({ signal }) => http.get<Operation>(`/api/operations/${id}`, signal),
+    enabled: !!id,
+    refetchInterval: (q) => (q.state.data && !['Queued', 'Running'].includes(q.state.data.state) ? false : 1000),
+  });
+}
+
+export function useUserMutations() {
+  const qc = useQueryClient();
+  const refresh = (id?: string) => {
+    void qc.invalidateQueries({ queryKey: ['users'] });
+    if (id) void qc.invalidateQueries({ queryKey: ['user', id] });
+  };
+  return {
+    create: useMutation({ mutationFn: (body: unknown) => http.post<CreateUserResult>('/api/users', body), onSuccess: () => refresh() }),
+    update: useMutation({
+      mutationFn: (v: { id: string; etag: string; changes: Record<string, string | null> }) => http.patch<UserDetail>(`/api/users/${encodeURIComponent(v.id)}`, v.changes, v.etag),
+      onSuccess: (d) => {
+        qc.setQueryData(['user', d.user.id], d);
+        refresh();
+      },
+    }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}`), onSuccess: () => refresh() }),
+    block: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/block`), onSuccess: (_, id) => refresh(id) }),
+    license: useMutation({
+      mutationFn: (v: { id: string; sku: string; assign: boolean }) =>
+        v.assign
+          ? http.post<LicenseAssignment[]>(`/api/users/${encodeURIComponent(v.id)}/licenses`, { sku: v.sku })
+          : http.del<LicenseAssignment[]>(`/api/users/${encodeURIComponent(v.id)}/licenses/${encodeURIComponent(v.sku)}`),
+      onSuccess: (_, v) => refresh(v.id),
+    }),
+    bulk: useMutation({ mutationFn: (body: { action: string; userIds: string[]; sku?: string }) => http.post<Operation>('/api/users/bulk', body) }),
+    validateImport: useMutation({
+      mutationFn: (body: { csv?: string; rows?: ImportRow[] }) => http.post<{ rows: ImportRow[]; issues: ImportIssue[] }>('/api/users/import/validate', body),
+    }),
+    runImport: useMutation({ mutationFn: (rows: ImportRow[]) => http.post<Operation>('/api/users/import', { rows }) }),
+  };
+}

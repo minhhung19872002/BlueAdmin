@@ -1,0 +1,284 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
+using BlueAdmin.Application.Security;
+using MediatR;
+
+namespace BlueAdmin.Application.Features.Users;
+
+// ---------- capabilities ----------
+
+public sealed record GetUserCapabilities : IRequest<UserCapabilities>;
+
+public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetUserCapabilities, UserCapabilities>
+{
+    public Task<UserCapabilities> Handle(GetUserCapabilities request, CancellationToken ct) => Task.FromResult(For(admin, blueIdAdmin.AdminApiEnabled));
+
+    /// <summary>What the admin can do on users now; actions BlueID has not opened name the request they wait for.</summary>
+    public static UserCapabilities For(ICurrentAdmin admin, bool adminApi)
+    {
+        Capability Yes(Permission p) => new(admin.Has(p), null);
+        Capability Wait(string request) => new(false, request);
+        Capability AdminApi(Permission p) => adminApi ? new(admin.Has(p), null) : new(false, "B-02");
+        return new UserCapabilities(
+            Create: Yes(Permission.UsersWrite),
+            Edit: Yes(Permission.UsersWrite),
+            Delete: Yes(Permission.UsersWrite),
+            Licenses: Yes(Permission.LicensesWrite),
+            SetPassword: Wait("B-15"),
+            ResetPassword: Wait("B-03"),
+            Block: AdminApi(Permission.UsersWrite),
+            Unblock: Wait("B-03"),
+            RevokeSessions: Wait("B-03"),
+            ResetMfa: Wait("B-03"),
+            ChangeUpn: Wait("B-15"),
+            Aliases: AdminApi(Permission.UsersWrite),
+            Manager: Yes(Permission.UsersWrite),
+            Roles: Wait("B-10"),
+            SignIns: Wait("B-13"),
+            Seats: Wait("B-11"),
+            DeletedUsers: Wait("B-03"),
+            Guests: AdminApi(Permission.GuestsWrite),
+            ResourceAccounts: AdminApi(Permission.ResourcesWrite));
+    }
+}
+
+// ---------- detail ----------
+
+public sealed record GetUser(string Id) : IRequest<UserDetailDto>;
+
+public sealed class GetUserHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<GetUser, UserDetailDto>
+{
+    public async Task<UserDetailDto> Handle(GetUser r, CancellationToken ct)
+    {
+        var user = await directory.GetUserAsync(r.Id, ct);
+        if (user.State == SourceState.NotFound) throw AppException.NotFound("user_not_found");
+        var u = user.OrThrow();
+
+        // Independent sources in parallel; each keeps its own state (one failing source does not fail the panel).
+        var manager = u.ManagerId is null ? Task.FromResult<SourceResult<DirectoryUser>?>(null) : WrapAsync(directory.GetManagerAsync(u.Id, ct));
+        var reports = directory.DirectReportsAsync(u.Id, ct);
+        var groups = directory.MemberOfAsync(u.Id, ct);
+        var licenses = directory.UserLicensesAsync(u.Id, ct);
+        await Task.WhenAll(manager, reports, groups, licenses);
+
+        var managerDto = manager.Result is { } m
+            ? SourceDto.From(Systems.BlueId, m)
+            : new SourceDto<DirectoryUser>(Systems.BlueId, nameof(SourceState.Ok), null, null, null, null, null);
+
+        return new UserDetailDto(
+            u,
+            user.ETag,
+            managerDto,
+            SourceDto.From(Systems.BlueId, reports.Result.Map<IReadOnlyList<DirectoryUser>>(p => p.Items)),
+            SourceDto.From(Systems.BlueId, groups.Result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)),
+            SourceDto.From(Systems.BlueId, licenses.Result.Map<IReadOnlyList<LicenseAssignment>>(p => p.Items)),
+            SourceDto.Awaiting<object>(Systems.BlueId, "B-10"),
+            SourceDto.Awaiting<object>(Systems.BlueId, "B-13"),
+            u.IsResource ? [] : products.Products.Select(p => new ProductTab(p.Key, p.Name, p.AdminCenterUrl)).ToList());
+    }
+
+    private static async Task<SourceResult<DirectoryUser>?> WrapAsync(Task<SourceResult<DirectoryUser>> t) => await t;
+}
+
+// ---------- create (wizard, spec 6.2.2) ----------
+
+public sealed record NewUserPassword(string Mode, string? Value, bool ForceChange, string? SendTo);
+
+public sealed record CreateUser(
+    string UserNameLocalPart,
+    string Domain,
+    string DisplayName,
+    string? GivenName,
+    string? FamilyName,
+    string? JobTitle,
+    string? Department,
+    string? Office,
+    string? MobilePhone,
+    string? ManagerId,
+    string? OrgUnitId,
+    string? UsageLocation,
+    IReadOnlyList<string>? Licenses,
+    NewUserPassword? Password) : IRequest<CreateUserResult>;
+
+public sealed record StepResult(string Step, string State, string? Code, string? Request);
+
+public sealed record CreateUserResult(DirectoryUser User, IReadOnlyList<StepResult> Steps, IReadOnlyList<string> ProvisioningProducts);
+
+public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<CreateUser, CreateUserResult>
+{
+    [GeneratedRegex(@"^[A-Za-z0-9](?:[A-Za-z0-9._%+'-]{0,62}[A-Za-z0-9])?$")]
+    private static partial Regex LocalPart();
+
+    public static void Validate(CreateUser r)
+    {
+        if (string.IsNullOrWhiteSpace(r.DisplayName) || r.DisplayName.Length > 256) throw AppException.Invalid("display_name_invalid", "displayName");
+        if (string.IsNullOrWhiteSpace(r.UserNameLocalPart) || !LocalPart().IsMatch(r.UserNameLocalPart) || r.UserNameLocalPart.Contains("..", StringComparison.Ordinal))
+        {
+            throw AppException.Invalid("user_name_invalid", "userNameLocalPart");
+        }
+        if (string.IsNullOrWhiteSpace(r.Domain)) throw AppException.Invalid("domain_required", "domain");
+        foreach (var (field, value) in new[] { ("givenName", r.GivenName), ("familyName", r.FamilyName), ("jobTitle", r.JobTitle), ("department", r.Department), ("office", r.Office) })
+        {
+            if (value is { Length: > 128 }) throw AppException.Invalid("too_long", field);
+        }
+        if (r.Password is { Mode: not ("auto" or "manual") }) throw AppException.Invalid("password_mode_invalid", "password.mode");
+    }
+
+    public async Task<CreateUserResult> Handle(CreateUser r, CancellationToken ct)
+    {
+        Validate(r);
+        var domains = (await directory.ListDomainsAsync(ct)).OrThrow();
+        var domain = domains.Items.FirstOrDefault(d => string.Equals(d.Name, r.Domain.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (domain is null || !domain.Verified) throw AppException.Invalid("domain_not_verified", "domain");
+
+        var knownSkus = products.Products.SelectMany(p => p.Skus).ToHashSet(StringComparer.Ordinal);
+        var skus = (r.Licenses ?? []).Distinct(StringComparer.Ordinal).ToList();
+        if (skus.FirstOrDefault(s => !knownSkus.Contains(s)) is { } unknown) throw AppException.Invalid("license_sku_unknown", "licenses");
+
+        var created = (await directory.CreateUserAsync(new CreateDirectoryUser
+        {
+            UserPrincipalName = r.UserNameLocalPart.Trim() + "@" + domain.Name,
+            DisplayName = r.DisplayName.Trim(),
+            GivenName = Clean(r.GivenName),
+            FamilyName = Clean(r.FamilyName),
+            JobTitle = Clean(r.JobTitle),
+            Department = Clean(r.Department),
+            Office = Clean(r.Office),
+            MobilePhone = Clean(r.MobilePhone),
+            ManagerId = Clean(r.ManagerId),
+            OrgUnitId = Clean(r.OrgUnitId),
+            UsageLocation = Clean(r.UsageLocation),
+        }, ct)).OrThrow();
+
+        var steps = new List<StepResult> { new("account", "Ok", null, null) };
+        // Password, forced change and sending it by mail are not in contract 1.21 (request B-15): the step says so instead of guessing.
+        steps.Add(r.Password is null ? new("password", "Skipped", null, null) : new("password", nameof(SourceState.AwaitingBlueId), null, "B-15"));
+        foreach (var sku in skus)
+        {
+            var assigned = await directory.AssignLicenseAsync(created.Id, sku, created.DisplayName, ct);
+            steps.Add(new("license:" + sku, assigned.State.ToString(), assigned.ErrorCode, assigned.State == SourceState.AwaitingBlueId ? assigned.Reason : null));
+        }
+        var provisioning = products.Products.Where(p => p.Skus.Any(s => skus.Contains(s) && steps.Any(x => x.Step == "license:" + s && x.State == "Ok"))).Select(p => p.Key).ToList();
+        return new CreateUserResult(created, steps, provisioning);
+    }
+
+    private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+}
+
+// ---------- edit ----------
+
+public sealed record UpdateUser(string Id, string ETag, IReadOnlyDictionary<string, JsonElement> Changes) : IRequest<UserDetailDto>
+{
+    /// <summary>Profile fields BlueAdmin edits through PATCH /directory/v1/users/{id} (contract 8.3 user object, request B-15).</summary>
+    public static readonly IReadOnlySet<string> Editable = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "displayName", "givenName", "familyName", "jobTitle", "department", "office", "mobilePhone", "businessPhone", "employeeId",
+        "managerId", "orgUnitId", "usageLocation",
+    };
+}
+
+public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediator) : IRequestHandler<UpdateUser, UserDetailDto>
+{
+    public async Task<UserDetailDto> Handle(UpdateUser r, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(r.ETag)) throw new AppException(428, "if_match_required");
+        if (r.Changes.Count == 0) throw AppException.Invalid("no_changes");
+        var changes = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, value) in r.Changes)
+        {
+            if (!UpdateUser.Editable.Contains(key)) throw AppException.Invalid("field_not_editable", key);
+            if (value.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)) throw AppException.Invalid("validation_failed", key);
+            var s = value.ValueKind == JsonValueKind.Null ? null : value.GetString()?.Trim();
+            if (key == "displayName" && string.IsNullOrEmpty(s)) throw AppException.Invalid("display_name_invalid", key);
+            if (s is { Length: > 256 }) throw AppException.Invalid("too_long", key);
+            changes[key] = string.IsNullOrEmpty(s) ? null : s;
+        }
+        if (changes.TryGetValue("managerId", out var mgr) && Equals(mgr, r.Id)) throw AppException.Invalid("manager_self", "managerId");
+        (await directory.PatchUserAsync(r.Id, r.ETag, changes, new AuditInfo("user.update", "user", r.Id, null,
+            new Dictionary<string, string> { ["fields"] = string.Join(',', changes.Keys) }), ct)).OrThrow();
+        return await mediator.Send(new GetUser(r.Id), ct);
+    }
+}
+
+// ---------- licenses ----------
+
+public sealed record ChangeLicense(string UserId, string Sku, bool Assign) : IRequest<IReadOnlyList<LicenseAssignment>>;
+
+public sealed class ChangeLicenseHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<ChangeLicense, IReadOnlyList<LicenseAssignment>>
+{
+    public async Task<IReadOnlyList<LicenseAssignment>> Handle(ChangeLicense r, CancellationToken ct)
+    {
+        if (r.Assign && !products.Products.SelectMany(p => p.Skus).Contains(r.Sku, StringComparer.Ordinal)) throw AppException.Invalid("license_sku_unknown", "sku");
+        var result = r.Assign
+            ? await directory.AssignLicenseAsync(r.UserId, r.Sku, null, ct)
+            : await directory.RemoveLicenseAsync(r.UserId, r.Sku, null, ct);
+        return result.OrThrow().Items;
+    }
+}
+
+// ---------- delete, block ----------
+
+public sealed record DeleteUser(string Id) : IRequest<Unit>;
+
+public sealed class DeleteUserHandler(IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<DeleteUser, Unit>
+{
+    public async Task<Unit> Handle(DeleteUser r, CancellationToken ct)
+    {
+        if (r.Id == admin.Sub) throw AppException.Invalid("cannot_delete_self");
+        (await directory.DeleteUserAsync(r.Id, null, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+public sealed record BlockUser(string Id) : IRequest<Unit>;
+
+public sealed class BlockUserHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<BlockUser, Unit>
+{
+    public async Task<Unit> Handle(BlockUser r, CancellationToken ct)
+    {
+        if (r.Id == admin.Sub) throw AppException.Invalid("cannot_block_self");
+        (await blueIdAdmin.DisableUserAsync(r.Id, null, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+// ---------- provisioning (lesson 4: "sent" is not "done") ----------
+
+public sealed record GetProvisioning(string Id) : IRequest<IReadOnlyList<ProductProvisioning>>;
+
+public sealed class GetProvisioningHandler(IProductAdmin products) : IRequestHandler<GetProvisioning, IReadOnlyList<ProductProvisioning>>
+{
+    public async Task<IReadOnlyList<ProductProvisioning>> Handle(GetProvisioning r, CancellationToken ct)
+    {
+        var tasks = products.Products.Select(async p => new ProductProvisioning(p.Key, p.Name,
+            SourceDto.From(p.Key, await products.GetProvisioningAsync(p.Key, r.Id, ct), p.AdminCenterUrl))).ToList();
+        return await Task.WhenAll(tasks);
+    }
+}
+
+// ---------- license options ----------
+
+public sealed record GetLicenseOptions : IRequest<LicenseOptionsDto>;
+
+public sealed record LicenseOptionsDto(IReadOnlyList<LicenseOption> Options, SourceDto<object> Seats);
+
+public sealed class GetLicenseOptionsHandler(IProductAdmin products) : IRequestHandler<GetLicenseOptions, LicenseOptionsDto>
+{
+    public Task<LicenseOptionsDto> Handle(GetLicenseOptions request, CancellationToken ct) => Task.FromResult(new LicenseOptionsDto(
+        products.Products.SelectMany(p => p.Skus.Select(s => new LicenseOption(s, p.Key, p.Name))).ToList(),
+        SourceDto.Awaiting<object>(Systems.BlueId, "B-11")));
+}
+
+// ---------- domains for the user name ----------
+
+public sealed record GetUserDomains : IRequest<SourceDto<IReadOnlyList<DirectoryDomain>>>;
+
+public sealed class GetUserDomainsHandler(IBlueIdDirectory directory) : IRequestHandler<GetUserDomains, SourceDto<IReadOnlyList<DirectoryDomain>>>
+{
+    public async Task<SourceDto<IReadOnlyList<DirectoryDomain>>> Handle(GetUserDomains request, CancellationToken ct) =>
+        SourceDto.From(Systems.BlueId, (await directory.ListDomainsAsync(ct)).Map<IReadOnlyList<DirectoryDomain>>(p => p.Items.Where(d => d.Verified).ToList()));
+}

@@ -63,6 +63,7 @@ public sealed class BlueAdminFixture : IAsyncLifetime
             settings[$"Products:{i}:BaseUrl"] = p.BaseUrl;
             settings[$"Products:{i}:AdminCenterUrl"] = p.BaseUrl + "/admin";
             settings[$"Products:{i}:Scope"] = p.Scope;
+            settings[$"Products:{i}:Skus:0"] = p.Key.ToLowerInvariant() + ".standard";
             i++;
         }
 

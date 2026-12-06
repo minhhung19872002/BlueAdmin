@@ -57,6 +57,7 @@ public static class BlueAdminHost
         builder.Services.AddScoped<CurrentAdmin>();
         builder.Services.AddScoped<ICurrentAdmin>(sp => sp.GetRequiredService<CurrentAdmin>());
         builder.Services.AddScoped<ICurrentSession>(sp => sp.GetRequiredService<CurrentAdmin>());
+        builder.Services.AddScoped<ICurrentSessionId>(sp => sp.GetRequiredService<CurrentAdmin>());
 
         builder.Services.AddBlueAdminAuth(options);
         builder.Services.AddAuthorization();

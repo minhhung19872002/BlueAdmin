@@ -25,6 +25,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
     public DbSet<UserPrefs> UserPrefs => Set<UserPrefs>();
     public DbSet<OrgPrefs> OrgPrefs => Set<OrgPrefs>();
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
+    public DbSet<BlueAdmin.Domain.Operations.Operation> Operations => Set<BlueAdmin.Domain.Operations.Operation>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -117,6 +118,16 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.HasIndex(x => new { x.Chain, x.Seq }).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
             e.HasIndex(x => new { x.ActorSub, x.CreatedAt });
+        });
+        b.Entity<BlueAdmin.Domain.Operations.Operation>(e =>
+        {
+            e.ToTable("operations", "ops");
+            e.Property(x => x.State).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.Kind).HasMaxLength(64);
+            Json(e.Property(x => x.Items));
+            Json(e.Property(x => x.Parameters));
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            e.HasIndex(x => x.State);
         });
     }
 

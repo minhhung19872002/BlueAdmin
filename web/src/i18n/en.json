@@ -70,15 +70,42 @@
     "moveDown": "Move down",
     "open": "Open",
     "cards": {
-      "users": { "title": "Users", "body": "Add people, reset passwords, assign licenses." },
-      "billing": { "title": "Billing", "body": "Products, seats and license use." },
-      "domains": { "title": "Domains", "body": "Add a domain and check its DNS records." },
-      "health": { "title": "Service health", "body": "Status of every Blue service." },
-      "messages": { "title": "Message center", "body": "Changes and announcements for your organization." },
-      "recommended": { "title": "Recommended actions", "body": "What needs attention across products." },
-      "support": { "title": "Support", "body": "Open and follow support requests." },
-      "setup": { "title": "Setup", "body": "Finish setting up your organization." },
-      "products": { "title": "Admin centers", "body": "Open the admin page of each product." }
+      "users": {
+        "title": "Users",
+        "body": "Add people, reset passwords, assign licenses."
+      },
+      "billing": {
+        "title": "Billing",
+        "body": "Products, seats and license use."
+      },
+      "domains": {
+        "title": "Domains",
+        "body": "Add a domain and check its DNS records."
+      },
+      "health": {
+        "title": "Service health",
+        "body": "Status of every Blue service."
+      },
+      "messages": {
+        "title": "Message center",
+        "body": "Changes and announcements for your organization."
+      },
+      "recommended": {
+        "title": "Recommended actions",
+        "body": "What needs attention across products."
+      },
+      "support": {
+        "title": "Support",
+        "body": "Open and follow support requests."
+      },
+      "setup": {
+        "title": "Setup",
+        "body": "Finish setting up your organization."
+      },
+      "products": {
+        "title": "Admin centers",
+        "body": "Open the admin page of each product."
+      }
     }
   },
   "state": {
@@ -102,7 +129,38 @@
     "reauth_required": "Confirm it's you to continue.",
     "validation_failed": "Check the highlighted field.",
     "etag_mismatch": "Someone else changed this. Reload to see the latest.",
-    "generic": "Error code: {{code}}"
+    "generic": "Error code: {{code}}",
+    "network_error": "The network is not available.",
+    "awaiting_blueid": "Waiting for BlueID.",
+    "domain_not_verified": "The domain is not verified.",
+    "license_sku_unknown": "Unknown license.",
+    "license_seats_in_use": "No seats left for this license.",
+    "license_already_assigned": "The license is already assigned.",
+    "resource_account_unlicensed": "Resource accounts can't have licenses.",
+    "upn_taken": "This user name is already used.",
+    "address_taken": "This address is already used.",
+    "user_name_invalid": "Use letters, digits and . _ - only.",
+    "display_name_invalid": "Enter a display name.",
+    "user_not_found": "The user no longer exists.",
+    "if_match_required": "Reload the user before saving.",
+    "cannot_delete_self": "You can't delete yourself.",
+    "cannot_block_self": "You can't block yourself.",
+    "cannot_include_self": "Remove yourself from the selection.",
+    "last_global_admin": "The last global admin can't be removed.",
+    "too_long": "Too long.",
+    "duplicate_in_file": "Appears twice in the file.",
+    "import_has_issues": "Fix the problems first.",
+    "csv_header_invalid": "The CSV header doesn't match the template.",
+    "csv_empty": "The file has no rows.",
+    "csv_too_many_rows": "Too many rows.",
+    "source_unavailable": "The service isn't responding. Try again.",
+    "forbidden_at_source": "The service refused: no permission.",
+    "unsupported_by_source": "The service doesn't support this yet.",
+    "view_awaiting_blueid": "This view waits for BlueID.",
+    "field_not_editable": "This field can't be changed here.",
+    "manager_self": "A user can't be their own manager.",
+    "no_changes": "Nothing changed.",
+    "rejected": "The service refused the change."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -111,5 +169,194 @@
     "signInAgain": "Sign in",
     "signinError": "Sign-in failed",
     "noAccess": "Your account isn't an administrator of this organization."
+  },
+  "common": {
+    "previous": "Previous",
+    "next": "Next",
+    "back": "Back",
+    "close": "Close",
+    "apply": "Apply",
+    "saved": "Saved",
+    "done": "Done",
+    "skipped": "Skipped",
+    "none": "None"
+  },
+  "systems": {
+    "ID": "BlueID",
+    "MAIL": "BlueMail",
+    "CHAT": "BlueChat",
+    "DRIVE": "BlueDrive"
+  },
+  "users": {
+    "add": "Add a user",
+    "export": "Export users",
+    "refresh": "Refresh",
+    "columns": "Choose columns",
+    "search": "Search by name or user name",
+    "sort": "Sort by",
+    "total": "{{count}} users",
+    "unlicensed": "Unlicensed",
+    "signInAllowed": "Sign-in allowed",
+    "signInBlocked": "Sign-in blocked",
+    "license": "License",
+    "block": "Block sign-in",
+    "unblock": "Unblock sign-in",
+    "resetPassword": "Reset password",
+    "revokeSessions": "Sign out of all sessions",
+    "resetMfa": "Reset multifactor authentication",
+    "delete": "Delete user",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "The user can be restored for 30 days from Deleted users.",
+    "required": "Required",
+    "openUser": "Open user",
+    "view": {
+      "active": "All",
+      "members": "Members",
+      "guests": "Guests",
+      "resources": "Rooms and shared mailboxes",
+      "blocked": "Sign-in blocked",
+      "admins": "Admins",
+      "licensed": "Licensed",
+      "unlicensed": "Unlicensed"
+    },
+    "type": {
+      "MEMBER": "Member",
+      "GUEST": "Guest",
+      "RESOURCE": "Resource"
+    },
+    "col": {
+      "displayName": "Display name",
+      "userPrincipalName": "User name",
+      "licenses": "Licenses",
+      "signIn": "Sign-in",
+      "jobTitle": "Job title",
+      "department": "Department",
+      "office": "Office",
+      "accountType": "Account type",
+      "createdAt": "Created",
+      "lastSignInAt": "Last sign-in"
+    },
+    "field": {
+      "displayName": "Display name",
+      "givenName": "First name",
+      "familyName": "Last name",
+      "userName": "User name",
+      "domain": "Domain",
+      "jobTitle": "Job title",
+      "department": "Department",
+      "office": "Office",
+      "mobilePhone": "Mobile phone",
+      "businessPhone": "Office phone",
+      "employeeId": "Employee ID",
+      "usageLocation": "Usage location (country code)"
+    },
+    "bulk": {
+      "actions": "Actions for {{count}} selected",
+      "assignLicense": "Assign a license",
+      "removeLicense": "Remove a license",
+      "deleteTitle": "Delete {{count}} users?",
+      "deleteBody": "They can be restored for 30 days."
+    },
+    "wizard": {
+      "step": {
+        "basics": "Basics",
+        "licenses": "Product licenses",
+        "profile": "Optional settings",
+        "review": "Review",
+        "done": "Done"
+      },
+      "password": "Password",
+      "passwordAuto": "Automatically create a password",
+      "passwordManual": "Let me create the password",
+      "passwordValue": "Password",
+      "forceChange": "Require the user to change the password at first sign-in",
+      "sendTo": "Send the password in email to",
+      "passwordAwaiting": "Setting the password from here waits for BlueID ({{request}}); the user sets it with BlueID's own sign-up flow.",
+      "licensesHelp": "Choose the products this user can use. Each product sets up the account itself after the license is assigned.",
+      "rolesAwaiting": "Admin roles wait for BlueID ({{request}}).",
+      "finish": "Finish adding",
+      "created": "{{name}} was added",
+      "result": {
+        "account": "Account",
+        "password": "Password",
+        "license": "License {{sku}}"
+      }
+    },
+    "provisioning": {
+      "title": "Setup in each product",
+      "state": {
+        "PROVISIONED": "Ready",
+        "PENDING": "Setting up",
+        "FAILED": "Failed",
+        "NOT_LICENSED": "No license",
+        "SUSPENDED": "Suspended"
+      }
+    },
+    "import": {
+      "title": "Add multiple users",
+      "template": "Download the CSV template",
+      "choose": "Choose a CSV file",
+      "help": "Up to {{max}} rows. Fix rows here, check again, then add.",
+      "issues": "{{count}} problems to fix",
+      "ready": "{{count}} rows ready",
+      "row": "Row",
+      "removeRow": "Remove",
+      "recheck": "Check again",
+      "run": "Add {{count}} users",
+      "step": {
+        "upload": "Upload",
+        "check": "Check",
+        "run": "Add"
+      },
+      "col": {
+        "userPrincipalName": "User name",
+        "displayName": "Display name",
+        "jobTitle": "Job title",
+        "department": "Department",
+        "licenses": "Licenses"
+      }
+    },
+    "panel": {
+      "account": "Account",
+      "licenses": "Licenses and apps",
+      "signIns": "Sign-ins",
+      "manager": "Manager",
+      "groups": "Groups",
+      "roles": "Admin roles",
+      "directReports": "Direct reports",
+      "viaGroup": "From a group",
+      "productCardLater": "{{product}} settings for this user appear here."
+    },
+    "deleted": {
+      "help": "Deleted users can be restored for 30 days, then they are removed for good."
+    }
+  },
+  "operation": {
+    "download": "Download results",
+    "item": "Item",
+    "result": "Result",
+    "reason": "Reason",
+    "counts": "{{done}} of {{total}} done, {{failed}} failed",
+    "state": {
+      "Queued": "Waiting",
+      "Running": "Running",
+      "Succeeded": "Completed",
+      "PartiallySucceeded": "Completed with errors",
+      "Failed": "Failed",
+      "Interrupted": "Interrupted"
+    },
+    "itemState": {
+      "Pending": "Waiting",
+      "Succeeded": "Done",
+      "Failed": "Failed",
+      "Skipped": "Skipped"
+    },
+    "kind": {
+      "users.bulk.assignLicense": "Assign a license",
+      "users.bulk.removeLicense": "Remove a license",
+      "users.bulk.delete": "Delete users",
+      "users.bulk.block": "Block sign-in",
+      "users.import": "Add multiple users"
+    }
   }
 }

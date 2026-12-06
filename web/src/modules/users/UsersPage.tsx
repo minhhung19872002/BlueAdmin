@@ -1,0 +1,256 @@
+import { useMemo, useState } from 'react';
+import { App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd';
+import { DownloadOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
+import { can, type Me } from '../../api/me';
+import { useCapabilities, useLicenseOptions, useUserMutations, useUsers, type UserRow } from '../../api/users';
+import { SourceState } from '../../components/SourceState';
+import { GatedButton, errorText } from '../../components/Gated';
+import { formatDateTime } from '../../lib/format';
+import { AddUserWizard } from './AddUserWizard';
+import { ImportUsers } from './ImportUsers';
+import { UserPanel } from './UserPanel';
+import { OperationProgress } from './OperationProgress';
+
+const optionalColumns = ['jobTitle', 'department', 'office', 'accountType', 'createdAt', 'lastSignInAt'] as const;
+type OptionalColumn = (typeof optionalColumns)[number];
+
+/** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
+export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const navigate = useNavigate();
+  const { id: openId } = useParams();
+  const [view, setView] = useState(initialView);
+  const [search, setSearch] = useState('');
+  const [orderBy, setOrderBy] = useState('displayName');
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [columns, setColumns] = useState<OptionalColumn[]>(() => {
+    const saved = localStorage.getItem('ba-user-columns');
+    return saved ? (JSON.parse(saved) as OptionalColumn[]) : ['jobTitle', 'department'];
+  });
+  const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [operationId, setOperationId] = useState<string | null>(null);
+  const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' } | null>(null);
+  const [sku, setSku] = useState<string>();
+
+  const cursor = cursors[cursors.length - 1];
+  const list = useUsers({ view, search, orderBy, top: 50, cursor });
+  const caps = useCapabilities();
+  const licenseOptions = useLicenseOptions();
+  const m = useUserMutations();
+  const writable = can(me, 'UsersWrite');
+
+  const resetPaging = () => {
+    setCursors([null]);
+    setSelected([]);
+  };
+
+  const cols: TableColumnsType<UserRow> = useMemo(() => {
+    const base: TableColumnsType<UserRow> = [
+      {
+        title: t('users.col.displayName'),
+        dataIndex: 'displayName',
+        render: (v: string, r) => (
+          <Button type="link" className="ba-link-cell" onClick={() => navigate(`/users/${r.id}`)}>
+            {v}
+          </Button>
+        ),
+      },
+      { title: t('users.col.userPrincipalName'), dataIndex: 'userPrincipalName' },
+      {
+        title: t('users.col.licenses'),
+        dataIndex: 'licenses',
+        render: (v: string[]) => (v.length === 0 ? <Typography.Text type="secondary">{t('users.unlicensed')}</Typography.Text> : v.map((s) => <Tag key={s}>{s}</Tag>)),
+      },
+      {
+        title: t('users.col.signIn'),
+        dataIndex: 'accountEnabled',
+        render: (v: boolean) => (v ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>),
+      },
+    ];
+    const extra: Record<OptionalColumn, TableColumnsType<UserRow>[number]> = {
+      jobTitle: { title: t('users.col.jobTitle'), dataIndex: 'jobTitle' },
+      department: { title: t('users.col.department'), dataIndex: 'department' },
+      office: { title: t('users.col.office'), dataIndex: 'office' },
+      accountType: { title: t('users.col.accountType'), dataIndex: 'accountType', render: (v: string) => t(`users.type.${v}`, { defaultValue: v }) },
+      createdAt: { title: t('users.col.createdAt'), dataIndex: 'createdAt', render: (v: string | null) => formatDateTime(v, me.locale, me.timeZone) },
+      lastSignInAt: { title: t('users.col.lastSignInAt'), dataIndex: 'lastSignInAt', render: (v: string | null) => formatDateTime(v, me.locale, me.timeZone) },
+    };
+    return [...base, ...columns.map((c) => extra[c])];
+  }, [columns, me.locale, me.timeZone, navigate, t]);
+
+  const runBulk = async (action: string, extraSku?: string) => {
+    try {
+      const op = await m.bulk.mutateAsync({ action, userIds: selected, sku: extraSku });
+      setOperationId(op.id);
+      setSelected([]);
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  const confirmDelete = () =>
+    Modal.confirm({
+      title: t('users.bulk.deleteTitle', { count: selected.length }),
+      content: t('users.bulk.deleteBody'),
+      okText: t('users.delete'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: () => runBulk('delete'),
+    });
+
+  const data = list.data?.users;
+  const rows = data?.ok ? (data.value ?? []) : [];
+
+  return (
+    <div className="ba-page">
+      <Space className="ba-page-head" wrap>
+        <Typography.Title level={1} className="ba-h1">
+          {t(view === 'guests' ? 'nav.users.guests' : 'nav.users.active')}
+        </Typography.Title>
+      </Space>
+      <Tabs
+        activeKey={view}
+        onChange={(v) => {
+          setView(v);
+          resetPaging();
+        }}
+        items={['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'].map((v) => ({
+          key: v,
+          label: t(`users.view.${v}`),
+          disabled: ['admins', 'licensed', 'unlicensed'].includes(v),
+        }))}
+      />
+      <Space wrap className="ba-toolbar">
+        {writable && (
+          <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.create} onClick={() => setAdding(true)}>
+            {t('users.add')}
+          </GatedButton>
+        )}
+        {writable && (
+          <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>
+            {t('users.import.title')}
+          </Button>
+        )}
+        <Button icon={<DownloadOutlined />} href={`/api/users/export?view=${view}&search=${encodeURIComponent(search)}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
+          {t('users.export')}
+        </Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void list.refetch()} aria-label={t('users.refresh')} />
+        <Popover
+          trigger="click"
+          title={t('users.columns')}
+          content={
+            <Checkbox.Group
+              className="ba-vertical"
+              value={columns}
+              onChange={(v) => {
+                setColumns(v as OptionalColumn[]);
+                localStorage.setItem('ba-user-columns', JSON.stringify(v));
+              }}
+              options={optionalColumns.map((c) => ({ value: c, label: t(`users.col.${c}`) }))}
+            />
+          }
+        >
+          <Button icon={<SettingOutlined />}>{t('users.columns')}</Button>
+        </Popover>
+        {selected.length > 0 && (
+          <Dropdown
+            menu={{
+              items: [
+                { key: 'assignLicense', label: t('users.bulk.assignLicense'), disabled: !can(me, 'LicensesWrite') },
+                { key: 'removeLicense', label: t('users.bulk.removeLicense'), disabled: !can(me, 'LicensesWrite') },
+                {
+                  key: 'block',
+                  label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
+                  disabled: !caps.data?.block.available,
+                },
+                { key: 'resetPassword', label: `${t('users.resetPassword')} — ${t('state.AwaitingBlueId', { request: caps.data?.resetPassword.awaitingRequest ?? '' })}`, disabled: true },
+                { type: 'divider' },
+                { key: 'delete', label: t('users.delete'), danger: true, disabled: !writable },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'assignLicense' || key === 'removeLicense') setBulkSku({ action: key });
+                else if (key === 'delete') confirmDelete();
+                else if (key === 'block') void runBulk('block');
+              },
+            }}
+          >
+            <Button>{t('users.bulk.actions', { count: selected.length })}</Button>
+          </Dropdown>
+        )}
+        <Input.Search
+          allowClear
+          className="ba-search-inline"
+          placeholder={t('users.search')}
+          aria-label={t('users.search')}
+          onSearch={(v) => {
+            setSearch(v.trim());
+            resetPaging();
+          }}
+        />
+        <Select
+          aria-label={t('users.sort')}
+          value={orderBy}
+          onChange={(v) => {
+            setOrderBy(v);
+            resetPaging();
+          }}
+          options={[
+            { value: 'displayName', label: t('users.col.displayName') },
+            { value: 'userPrincipalName', label: t('users.col.userPrincipalName') },
+          ]}
+        />
+      </Space>
+      {data && !data.ok && <SourceState result={data} systemName={t('systems.ID')} />}
+      {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} />}
+      <Table<UserRow>
+        rowKey="id"
+        size="middle"
+        loading={list.isFetching}
+        columns={cols}
+        dataSource={rows}
+        pagination={false}
+        rowSelection={{ selectedRowKeys: selected, onChange: (k) => setSelected(k as string[]) }}
+        scroll={{ x: true }}
+      />
+      <Space className="ba-pager">
+        {list.data?.count != null && <Typography.Text type="secondary">{t('users.total', { count: list.data.count })}</Typography.Text>}
+        <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
+          {t('common.previous')}
+        </Button>
+        <Button disabled={!list.data?.nextCursor} onClick={() => setCursors([...cursors, list.data!.nextCursor])}>
+          {t('common.next')}
+        </Button>
+      </Space>
+
+      <Modal
+        open={!!bulkSku}
+        title={bulkSku ? t(`users.bulk.${bulkSku.action}`) : ''}
+        okText={t('common.apply')}
+        cancelText={t('home.cancel')}
+        okButtonProps={{ disabled: !sku }}
+        onCancel={() => setBulkSku(null)}
+        onOk={() => {
+          void runBulk(bulkSku!.action, sku);
+          setBulkSku(null);
+        }}
+      >
+        <Select
+          className="ba-full"
+          aria-label={t('users.license')}
+          value={sku}
+          onChange={setSku}
+          options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+        />
+      </Modal>
+      {adding && <AddUserWizard onClose={() => setAdding(false)} onOpenUser={(id) => navigate(`/users/${id}`)} />}
+      {importing && <ImportUsers onClose={() => setImporting(false)} />}
+      {operationId && <OperationProgress id={operationId} onClose={() => setOperationId(null)} />}
+      {openId && <UserPanel me={me} id={openId} onClose={() => navigate('/users')} />}
+    </div>
+  );
+}

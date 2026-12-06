@@ -11,13 +11,13 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 | A-001 | Bố cục, điều hướng, chế độ rút gọn/đầy đủ | xem research A-001 | research A-001 | Xong (Phase 1) | Điều hướng tính ở máy chủ theo vai trò; ghim mục, thu gọn, chế độ đơn giản lưu theo người (`/api/me/prefs`); thêm giao diện tối | `Phase1Tests.Navigation_is_pruned_by_role_on_the_server`, `SecurityTests`, `web/src/__tests__/scan.test.ts` |
 | A-002 | Trang chủ — thẻ | xem research A-002 | research A-002 | Đang làm | Phase 1: thẻ sắp xếp/ẩn được, lưu theo người; dữ liệu trong thẻ ở Phase 7 | `Phase1Tests.Writes_need_the_csrf_header` (lưu bố cục) |
 | A-003 | Ô tìm kiếm quản trị | xem research A-003 | research A-003 | Chưa làm | | |
-| A-010 | Người dùng đang hoạt động | xem research A-010 | research A-010 | Chưa làm | | |
-| A-011 | Thêm người dùng (trình hướng dẫn) | xem research A-011 | research A-011 | Chưa làm | | |
-| A-012 | Thêm nhiều người bằng CSV | xem research A-012 | research A-012 | Chưa làm | | |
-| A-013 | Chi tiết một người | xem research A-013 | research A-013 | Chưa làm | | |
+| A-010 | Người dùng đang hoạt động | xem research A-010 | research A-010 | Xong (Phase 2) | Lọc theo BlueID (`filter` hợp đồng 8.2): tất cả/thành viên/khách/tài nguyên/bị chặn; lọc "quản trị viên" `Chờ BlueID` (B-10), "có/không giấy phép" `Chờ BlueID` (B-03 — `licenses` không lọc được); thao tác hàng loạt gán/gỡ giấy phép, xoá chạy nền có kết quả từng người; chặn đăng nhập `Chờ BlueID` (B-02), đặt lại mật khẩu `Chờ BlueID` (B-03); M365 không có xuất CSV có tài liệu — BlueAdmin có (BOM UTF-8, chống chèn công thức) | `Phase2UsersTests.List_…`, `Views_…`, `Bulk_…`, `Export_…` |
+| A-011 | Thêm người dùng (trình hướng dẫn) | xem research A-011 | research A-011 | Xong (Phase 2) | Cơ bản → giấy phép → hồ sơ → xem lại → xong + tình trạng khởi tạo ở từng sản phẩm (hỏi `provisioning` tới khi sẵn sàng); mật khẩu/buộc đổi/gửi thư `Chờ BlueID` (B-15); vai trò `Chờ BlueID` (B-10); ghế còn lại `Chờ BlueID` (B-11) | `Phase2UsersTests.Add_user_with_license_end_to_end_and_products_provision`, `Add_user_refuses_…` |
+| A-012 | Thêm nhiều người bằng CSV | xem research A-012 | research A-012 | Xong (Phase 2) | Mẫu tải về, kiểm từng dòng (tên miền đã xác minh, trùng trong tệp, SKU), sửa tại chỗ, chạy nền, kết quả tải về; tối đa 1 000 dòng/lần | `Phase2UsersTests.Csv_import_validates_rows_then_creates_in_background` |
+| A-013 | Chi tiết một người | xem research A-013 | research A-013 | Đang làm | Phase 2: hồ sơ sửa được (ETag/412), quản lý, nhóm, cấp dưới, giấy phép bật/tắt từng SKU + tình trạng khởi tạo; vai trò `Chờ BlueID` (B-10), đăng nhập gần đây `Chờ BlueID` (B-13), đặt lại mật khẩu/mở chặn/đăng xuất mọi phiên/MFA `Chờ BlueID` (B-03); thẻ sản phẩm ở Phase 5 | `Phase2UsersTests.Edit_uses_etag_and_reports_conflicts`, `Seat_limit_…`, `One_broken_product_…` |
 | A-014 | Thẻ sản phẩm trong chi tiết người | (Exchange/OneDrive/Teams tab trong khung chi tiết) | research A-013 | Chưa làm | | |
-| A-015 | Người dùng đã xoá | xem research A-015 | research A-015 | Chưa làm | | |
-| A-016 | Khách | xem research A-016 | research A-016 | Chưa làm | | |
+| A-015 | Người dùng đã xoá | xem research A-015 | research A-015 | Chờ BlueID (B-03) | Xoá mềm 30 ngày làm được (`DELETE /directory/v1/users/{id}`); danh sách/khôi phục/xoá vĩnh viễn chưa có trong hợp đồng | `Phase2UsersTests.Delete_is_soft_and_audited_and_self_delete_is_refused` |
+| A-016 | Khách | xem research A-016 | research A-016 | Đang làm | Danh sách khách qua `/directory/v1` (`accountType eq "GUEST"`), gỡ = xoá người dùng; mời `Chờ BlueID` (B-02: `/admin/v1/guests/invitations` chưa nhận Bearer) | `Phase2UsersTests.Views_…` |
 | A-017 | Trình hướng dẫn nghỉ việc | xem research A-017 | research A-017 | Chưa làm | | |
 | A-020 | Nhóm | xem research A-020 | research A-020 | Chưa làm | | |
 | A-021 | Hộp thư dùng chung, phòng, thiết bị | xem research A-021 | research A-021 | Chưa làm | | |

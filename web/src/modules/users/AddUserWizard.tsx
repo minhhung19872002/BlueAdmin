@@ -1,0 +1,232 @@
+import { useState } from 'react';
+import { Alert, Button, Checkbox, Descriptions, Drawer, Form, Input, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
+import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, type CreateUserResult } from '../../api/users';
+import { SourceState } from '../../components/SourceState';
+import { errorText } from '../../components/Gated';
+import { ProvisioningList } from './ProvisioningList';
+
+interface Basics {
+  givenName?: string;
+  familyName?: string;
+  displayName: string;
+  userNameLocalPart: string;
+  domain: string;
+  passwordMode: 'auto' | 'manual';
+  password?: string;
+  forceChange: boolean;
+  sendTo?: string;
+}
+
+interface Profile {
+  jobTitle?: string;
+  department?: string;
+  office?: string;
+  mobilePhone?: string;
+  usageLocation?: string;
+}
+
+/** Add a user (spec 6.2.2): basics → product licenses → profile → review → done with provisioning per product. */
+export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; onOpenUser: (id: string) => void }) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState(0);
+  const [basics, setBasics] = useState<Basics>();
+  const [licenses, setLicenses] = useState<string[]>([]);
+  const [profile, setProfile] = useState<Profile>({});
+  const [result, setResult] = useState<CreateUserResult>();
+  const [basicsForm] = Form.useForm<Basics>();
+  const [profileForm] = Form.useForm<Profile>();
+  const domains = useDomains();
+  const options = useLicenseOptions();
+  const caps = useCapabilities();
+  const m = useUserMutations();
+  const provisioning = useProvisioning(result?.user.id ?? null, true);
+  const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
+  const defaultDomain = verified.find((d) => d.isDefault)?.name ?? verified[0]?.name;
+  const passwordAwaiting = caps.data?.setPassword.awaitingRequest;
+
+  const create = async () => {
+    if (!basics) return;
+    const r = await m.create.mutateAsync({
+      userNameLocalPart: basics.userNameLocalPart,
+      domain: basics.domain,
+      displayName: basics.displayName,
+      givenName: basics.givenName,
+      familyName: basics.familyName,
+      ...profile,
+      licenses,
+      password: { mode: basics.passwordMode, value: basics.password, forceChange: basics.forceChange, sendTo: basics.sendTo },
+    });
+    setResult(r);
+    setStep(4);
+  };
+
+  const steps = ['basics', 'licenses', 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
+
+  return (
+    <Drawer open width={720} title={t('users.add')} onClose={onClose} destroyOnClose>
+      <Steps size="small" current={step} items={steps} className="ba-steps" />
+      {step === 0 && (
+        <Form<Basics>
+          form={basicsForm}
+          layout="vertical"
+          initialValues={basics ?? { domain: defaultDomain, passwordMode: 'auto', forceChange: true }}
+          onValuesChange={(changed, all) => {
+            if (('givenName' in changed || 'familyName' in changed) && !basicsForm.isFieldTouched('displayName')) {
+              basicsForm.setFieldValue('displayName', [all.familyName, all.givenName].filter(Boolean).join(' '));
+            }
+          }}
+          onFinish={(v) => {
+            setBasics(v);
+            setStep(1);
+          }}
+        >
+          {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} />}
+          <Space.Compact block>
+            <Form.Item name="familyName" label={t('users.field.familyName')} className="ba-grow">
+              <Input maxLength={128} />
+            </Form.Item>
+            <Form.Item name="givenName" label={t('users.field.givenName')} className="ba-grow">
+              <Input maxLength={128} />
+            </Form.Item>
+          </Space.Compact>
+          <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input maxLength={256} />
+          </Form.Item>
+          <Form.Item label={t('users.field.userName')} required>
+            <Space.Compact block>
+              <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }, { pattern: /^[A-Za-z0-9][A-Za-z0-9._%+'-]*$/, message: t('error.user_name_invalid') }]}>
+                <Input aria-label={t('users.field.userName')} />
+              </Form.Item>
+              <Form.Item name="domain" noStyle rules={[{ required: true }]}>
+                <Select aria-label={t('users.field.domain')} className="ba-domain-select" options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))} />
+              </Form.Item>
+            </Space.Compact>
+          </Form.Item>
+          <Typography.Title level={3} className="ba-h3">
+            {t('users.wizard.password')}
+          </Typography.Title>
+          {passwordAwaiting && <Alert type="info" showIcon message={t('users.wizard.passwordAwaiting', { request: passwordAwaiting })} className="ba-gap" />}
+          <Form.Item name="passwordMode">
+            <Radio.Group disabled={!!passwordAwaiting}>
+              <Radio value="auto">{t('users.wizard.passwordAuto')}</Radio>
+              <Radio value="manual">{t('users.wizard.passwordManual')}</Radio>
+            </Radio.Group>
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(a, b) => a.passwordMode !== b.passwordMode}>
+            {({ getFieldValue }) =>
+              getFieldValue('passwordMode') === 'manual' && (
+                <Form.Item name="password" label={t('users.wizard.passwordValue')}>
+                  <Input.Password disabled={!!passwordAwaiting} autoComplete="new-password" />
+                </Form.Item>
+              )
+            }
+          </Form.Item>
+          <Form.Item name="forceChange" valuePropName="checked">
+            <Checkbox disabled={!!passwordAwaiting}>{t('users.wizard.forceChange')}</Checkbox>
+          </Form.Item>
+          <Form.Item name="sendTo" label={t('users.wizard.sendTo')} rules={[{ type: 'email', message: t('error.validation_failed') }]}>
+            <Input type="email" disabled={!!passwordAwaiting} />
+          </Form.Item>
+          <Button type="primary" htmlType="submit">
+            {t('common.next')}
+          </Button>
+        </Form>
+      )}
+      {step === 1 && (
+        <div>
+          <Typography.Paragraph>{t('users.wizard.licensesHelp')}</Typography.Paragraph>
+          {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} />}
+          <Checkbox.Group
+            className="ba-vertical"
+            value={licenses}
+            onChange={(v) => setLicenses(v as string[])}
+            options={(options.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} (${o.sku})` }))}
+          />
+          <Space className="ba-gap">
+            <Button onClick={() => setStep(0)}>{t('common.back')}</Button>
+            <Button type="primary" onClick={() => setStep(2)}>
+              {t('common.next')}
+            </Button>
+          </Space>
+        </div>
+      )}
+      {step === 2 && (
+        <Form<Profile>
+          form={profileForm}
+          layout="vertical"
+          initialValues={profile}
+          onFinish={(v) => {
+            setProfile(v);
+            setStep(3);
+          }}
+        >
+          {caps.data?.roles.awaitingRequest && <Alert type="info" showIcon className="ba-gap" message={t('users.wizard.rolesAwaiting', { request: caps.data.roles.awaitingRequest })} />}
+          {(['jobTitle', 'department', 'office', 'mobilePhone', 'usageLocation'] as const).map((f) => (
+            <Form.Item key={f} name={f} label={t(`users.field.${f}`)}>
+              <Input maxLength={f === 'usageLocation' ? 2 : 128} />
+            </Form.Item>
+          ))}
+          <Space>
+            <Button onClick={() => setStep(1)}>{t('common.back')}</Button>
+            <Button type="primary" htmlType="submit">
+              {t('common.next')}
+            </Button>
+          </Space>
+        </Form>
+      )}
+      {step === 3 && basics && (
+        <div>
+          <Descriptions column={1} bordered size="small">
+            <Descriptions.Item label={t('users.field.displayName')}>{basics.displayName}</Descriptions.Item>
+            <Descriptions.Item label={t('users.field.userName')}>{`${basics.userNameLocalPart}@${basics.domain}`}</Descriptions.Item>
+            <Descriptions.Item label={t('users.col.licenses')}>
+              {licenses.length === 0 ? t('users.unlicensed') : licenses.map((l) => <Tag key={l}>{l}</Tag>)}
+            </Descriptions.Item>
+            {Object.entries(profile)
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <Descriptions.Item key={k} label={t(`users.field.${k}`)}>
+                  {v}
+                </Descriptions.Item>
+              ))}
+          </Descriptions>
+          {m.create.isError && <Alert type="error" showIcon className="ba-gap" message={errorText(t, m.create.error)} />}
+          <Space className="ba-gap">
+            <Button onClick={() => setStep(2)}>{t('common.back')}</Button>
+            <Button type="primary" loading={m.create.isPending} onClick={() => void create().catch(() => undefined)}>
+              {t('users.wizard.finish')}
+            </Button>
+          </Space>
+        </div>
+      )}
+      {step === 4 && result && (
+        <Result
+          status="success"
+          title={t('users.wizard.created', { name: result.user.displayName })}
+          subTitle={result.user.userPrincipalName}
+          extra={
+            <Space direction="vertical" className="ba-full">
+              {result.steps.map((s) => (
+                <Typography.Text key={s.step}>
+                  {t(`users.wizard.result.${s.step.split(':')[0]}`, { sku: s.step.split(':')[1] ?? '' })}:{' '}
+                  {s.state === 'Ok' ? t('common.done') : s.request ? t('state.AwaitingBlueId', { request: s.request }) : s.state === 'Skipped' ? t('common.skipped') : t(`error.${s.code}`, { defaultValue: s.code ?? s.state })}
+                </Typography.Text>
+              ))}
+              <Typography.Title level={3} className="ba-h3">
+                {t('users.provisioning.title')}
+              </Typography.Title>
+              <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+              <Space>
+                <Button onClick={() => onOpenUser(result.user.id)}>{t('users.openUser')}</Button>
+                <Button type="primary" onClick={onClose}>
+                  {t('common.close')}
+                </Button>
+              </Space>
+            </Space>
+          }
+        />
+      )}
+    </Drawer>
+  );
+}

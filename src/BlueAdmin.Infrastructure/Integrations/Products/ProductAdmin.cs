@@ -14,7 +14,7 @@ public sealed class ProductAdmin(IDownstream downstream, IOptions<BlueAdminOptio
     private const string Base = "/blueadmin/v1";
 
     public IReadOnlyList<ProductInfo> Products => options.Value.Products
-        .Select(p => new ProductInfo(p.Key.ToUpperInvariant(), p.Name, p.Resource, string.IsNullOrWhiteSpace(p.BaseUrl) ? null : p.BaseUrl, p.AdminCenterUrl, p.Scope))
+        .Select(p => new ProductInfo(p.Key.ToUpperInvariant(), p.Name, p.Resource, string.IsNullOrWhiteSpace(p.BaseUrl) ? null : p.BaseUrl, p.AdminCenterUrl, p.Scope) { Skus = p.Skus })
         .ToList();
 
     public ProductInfo? Find(string key) => Products.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));

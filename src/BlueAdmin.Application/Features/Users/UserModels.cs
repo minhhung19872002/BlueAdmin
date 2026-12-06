@@ -1,0 +1,97 @@
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
+
+namespace BlueAdmin.Application.Features.Users;
+
+/// <summary>List views of spec 6.2.1 (left navigation + filters).</summary>
+public static class UserViews
+{
+    public const string Active = "active";
+    public const string Guests = "guests";
+    public const string Resources = "resources";
+    public const string Blocked = "blocked";
+    public const string Members = "members";
+
+    /// <summary>Views that need data BlueID does not offer yet (contract 8.2 cannot filter on licenses or roles).</summary>
+    public static readonly IReadOnlyDictionary<string, string> Awaiting = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["admins"] = "B-10",
+        ["licensed"] = "B-03",
+        ["unlicensed"] = "B-03",
+    };
+
+    public static string? Filter(string view) => view switch
+    {
+        Active => "accountType ne \"RESOURCE\"",
+        Members => "accountType eq \"MEMBER\"",
+        Guests => "accountType eq \"GUEST\"",
+        Resources => "accountType eq \"RESOURCE\"",
+        Blocked => "accountEnabled eq false and accountType ne \"RESOURCE\"",
+        _ => null,
+    };
+}
+
+public sealed record UserRow(
+    string Id,
+    string DisplayName,
+    string UserPrincipalName,
+    string? Mail,
+    string AccountType,
+    string? ResourceKind,
+    bool AccountEnabled,
+    string Status,
+    IReadOnlyList<string> Licenses,
+    string? JobTitle,
+    string? Department,
+    string? Office,
+    DateTimeOffset? CreatedAt,
+    DateTimeOffset? LastSignInAt)
+{
+    public static UserRow From(DirectoryUser u) => new(u.Id, u.DisplayName, u.UserPrincipalName, u.Mail, u.AccountType, u.Resource?.Kind,
+        u.AccountEnabled, u.Status, u.Licenses ?? [], u.JobTitle, u.Department, u.Office, u.CreatedAt, u.LastSignInAt);
+}
+
+public sealed record UserListDto(SourceDto<IReadOnlyList<UserRow>> Users, string? NextCursor, long? Count);
+
+/// <summary>Whether an action can run now, and if not which request it waits for (shown as "Chờ BlueID (B-xx)").</summary>
+public sealed record Capability(bool Available, string? AwaitingRequest);
+
+public sealed record UserCapabilities(
+    Capability Create,
+    Capability Edit,
+    Capability Delete,
+    Capability Licenses,
+    Capability SetPassword,
+    Capability ResetPassword,
+    Capability Block,
+    Capability Unblock,
+    Capability RevokeSessions,
+    Capability ResetMfa,
+    Capability ChangeUpn,
+    Capability Aliases,
+    Capability Manager,
+    Capability Roles,
+    Capability SignIns,
+    Capability Seats,
+    Capability DeletedUsers,
+    Capability Guests,
+    Capability ResourceAccounts);
+
+public sealed record ProductProvisioning(string Product, string Name, SourceDto<ProvisioningState> State);
+
+public sealed record LicenseOption(string Sku, string Product, string? ProductName);
+
+public sealed record UserDetailDto(
+    DirectoryUser User,
+    string? ETag,
+    SourceDto<DirectoryUser> Manager,
+    SourceDto<IReadOnlyList<DirectoryUser>> DirectReports,
+    SourceDto<IReadOnlyList<DirectoryGroup>> Groups,
+    SourceDto<IReadOnlyList<LicenseAssignment>> Licenses,
+    SourceDto<object> Roles,
+    SourceDto<object> SignIns,
+    IReadOnlyList<ProductTab> Products);
+
+/// <summary>A product's tab in the user panel (spec 6.2.4): the card itself is loaded separately (it can be slow).</summary>
+public sealed record ProductTab(string Key, string Name, string? AdminCenterUrl);

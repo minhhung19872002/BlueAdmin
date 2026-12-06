@@ -5,29 +5,32 @@ using BlueAdmin.Infrastructure.Sessions;
 
 namespace BlueAdmin.Api.Auth;
 
-public sealed class CurrentAdmin(IHttpContextAccessor accessor) : ICurrentAdmin, ICurrentSession
+/// <summary>The admin of the request — or of the background operation (<see cref="AmbientAdmin"/>) when one is running.</summary>
+public sealed class CurrentAdmin(IHttpContextAccessor accessor) : ICurrentAdmin, ICurrentSession, ICurrentSessionId
 {
+    private static AdminSnapshot? Ambient => AmbientAdmin.Current;
+
     private ClaimsPrincipal? User => accessor.HttpContext?.User;
 
     private string? Claim(string type) => User?.FindFirst(type)?.Value;
 
-    public bool IsAuthenticated => User?.Identity?.IsAuthenticated == true && Claim(BaClaims.Sub) is not null && Claim(BaClaims.Tid) is not null;
-    public string Sub => Claim(BaClaims.Sub) ?? "";
-    public string TenantId => Claim(BaClaims.Tid) ?? "";
-    public string? DisplayName => Claim(BaClaims.Name);
-    public string? Email => Claim(BaClaims.Email);
-    public string? UserPrincipalName => Claim(BaClaims.Upn);
-    public string? SessionId => Claim(BaClaims.SessionId);
+    public bool IsAuthenticated => Ambient is not null || User?.Identity?.IsAuthenticated == true && Claim(BaClaims.Sub) is not null && Claim(BaClaims.Tid) is not null;
+    public string Sub => Ambient?.Sub ?? Claim(BaClaims.Sub) ?? "";
+    public string TenantId => Ambient?.TenantId ?? Claim(BaClaims.Tid) ?? "";
+    public string? DisplayName => Ambient is { } a ? a.DisplayName : Claim(BaClaims.Name);
+    public string? Email => Ambient is { } a ? a.Email : Claim(BaClaims.Email);
+    public string? UserPrincipalName => Ambient is { } a ? a.UserPrincipalName : Claim(BaClaims.Upn);
+    public string? SessionId => Ambient is { } a ? a.SessionId : Claim(BaClaims.SessionId);
 
-    public IReadOnlySet<string> Roles => ReadRoles(User);
+    public IReadOnlySet<string> Roles => Ambient?.Roles ?? ReadRoles(User);
 
-    public string Locale => NormalizeLocale(Claim(BaClaims.Locale));
-    public string TimeZone => Claim(BaClaims.ZoneInfo) ?? "UTC";
-    public string? Ip => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+    public string Locale => Ambient?.Locale ?? NormalizeLocale(Claim(BaClaims.Locale));
+    public string TimeZone => Ambient?.TimeZone ?? Claim(BaClaims.ZoneInfo) ?? "UTC";
+    public string? Ip => Ambient is { } a ? a.Ip : accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
-    public DateTimeOffset? AuthTime => long.TryParse(Claim(BaClaims.AuthTime), out var t) ? DateTimeOffset.FromUnixTimeSeconds(t) : null;
+    public DateTimeOffset? AuthTime => Ambient is { } a ? a.AuthTime : long.TryParse(Claim(BaClaims.AuthTime), out var t) ? DateTimeOffset.FromUnixTimeSeconds(t) : null;
 
-    public bool IsSupportSession => Claim(BaClaims.Act) is { } act && act.Contains("\"bid_support\":true", StringComparison.Ordinal)
+    public bool IsSupportSession => Ambient?.IsSupportSession ?? Claim(BaClaims.Act) is { } act && act.Contains("\"bid_support\":true", StringComparison.Ordinal)
         || User?.FindAll(BaClaims.Amr).Any(c => c.Value == "support") == true;
 
     /// <summary>Roles from the array claim (BlueID contract 1.18: always JSON arrays; one claim per value after mapping).</summary>

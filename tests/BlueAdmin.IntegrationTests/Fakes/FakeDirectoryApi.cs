@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -8,7 +7,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 namespace BlueAdmin.IntegrationTests.Fakes;
 
 /// <summary>Test-only /directory/v1 of the fake BlueID (contract 1.21 section 8): envelope, filters, cursor, ETag, admin checks.</summary>
-internal static partial class FakeDirectoryApi
+internal static class FakeDirectoryApi
 {
     private static readonly string[] WriteRoles = ["GLOBAL_ADMIN", "USER_ADMIN"];
     private static readonly string[] LicenseRoles = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
@@ -60,42 +59,25 @@ internal static partial class FakeDirectoryApi
         dynamicRule = (string?)null, visibility = g.Visibility, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
     };
 
-    [GeneratedRegex("""^\s*(\w+)\s+(eq|ne|sw)\s+("(?:[^"\\]|\\.)*"|true|false)\s*$""", RegexOptions.IgnoreCase)]
-    private static partial Regex Clause();
-
-    private static Func<FakeUser, bool>? ParseFilter(string? filter)
+    private static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter.Parse(filter, attr => attr switch
     {
-        if (string.IsNullOrWhiteSpace(filter)) return _ => true;
-        var preds = new List<Func<FakeUser, bool>>();
-        foreach (var part in Regex.Split(filter, @"\s+and\s+", RegexOptions.IgnoreCase))
-        {
-            var m = Clause().Match(part);
-            if (!m.Success) return null;
-            var attr = m.Groups[1].Value;
-            var op = m.Groups[2].Value.ToLowerInvariant();
-            var raw = m.Groups[3].Value;
-            var value = raw.StartsWith('"') ? JsonSerializer.Deserialize<string>(raw)! : raw;
-            Func<FakeUser, string?>? get = attr switch
-            {
-                "accountType" => u => u.AccountType,
-                "accountEnabled" => u => u.AccountEnabled ? "true" : "false",
-                "userPrincipalName" => u => u.Upn,
-                "displayName" => u => u.DisplayName,
-                "department" => u => u.Department,
-                "resourceKind" => u => u.ResourceKind,
-                "id" => u => u.Id,
-                _ => null,
-            };
-            if (get is null) return null;
-            preds.Add(op switch
-            {
-                "eq" => u => string.Equals(get(u), value, StringComparison.OrdinalIgnoreCase),
-                "ne" => u => !string.Equals(get(u), value, StringComparison.OrdinalIgnoreCase),
-                _ => u => get(u)?.StartsWith(value, StringComparison.OrdinalIgnoreCase) == true,
-            });
-        }
-        return u => preds.All(p => p(u));
-    }
+        "id" => u => u.Id,
+        "userPrincipalName" => u => u.Upn,
+        "mail" => u => u.Upn,
+        "displayName" => u => u.DisplayName,
+        "givenName" => u => u.GivenName,
+        "familyName" => u => u.FamilyName,
+        "jobTitle" => u => u.JobTitle,
+        "department" => u => u.Department,
+        "managerId" => u => u.ManagerId,
+        "orgUnitId" => u => u.OrgUnitId,
+        "accountType" => u => u.AccountType,
+        "accountEnabled" => u => u.AccountEnabled ? "true" : "false",
+        "status" => u => u.AccountEnabled ? "ACTIVE" : "DISABLED",
+        "resourceKind" => u => u.ResourceKind,
+        "locale" => u => u.Locale,
+        _ => null,
+    });
 
     private static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor)
     {

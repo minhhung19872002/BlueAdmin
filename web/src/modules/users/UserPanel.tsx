@@ -1,0 +1,223 @@
+import { useEffect } from 'react';
+import { Alert, App, Button, Descriptions, Drawer, Form, Input, List, Modal, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
+import { can, type Me } from '../../api/me';
+import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
+import { SourceState } from '../../components/SourceState';
+import { ErrorView } from '../../components/Pages';
+import { GatedButton, errorText } from '../../components/Gated';
+import { formatDateTime } from '../../lib/format';
+import { ProvisioningList } from './ProvisioningList';
+
+const profileFields = ['displayName', 'givenName', 'familyName', 'jobTitle', 'department', 'office', 'mobilePhone', 'businessPhone', 'employeeId', 'usageLocation'] as const;
+type ProfileField = (typeof profileFields)[number];
+
+/** One user (spec 6.2.4): account, licenses and apps, a tab per product, recent sign-ins. */
+export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const user = useUser(id);
+  const d = user.data;
+  return (
+    <Drawer open width={760} onClose={onClose} title={d?.user.displayName ?? t('app.loading')} destroyOnClose>
+      {user.isPending && <Spin />}
+      {user.isError && <ErrorView error={user.error} onRetry={() => void user.refetch()} />}
+      {d && (
+        <>
+          <Space wrap className="ba-gap">
+            <Typography.Text type="secondary">{d.user.userPrincipalName}</Typography.Text>
+            {d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
+            <Tag>{t(`users.type.${d.user.accountType}`, { defaultValue: d.user.accountType })}</Tag>
+          </Space>
+          <Tabs
+            items={[
+              { key: 'account', label: t('users.panel.account'), children: <AccountTab me={me} detail={d} onDeleted={onClose} /> },
+              { key: 'licenses', label: t('users.panel.licenses'), children: <LicensesTab me={me} detail={d} /> },
+              ...d.products.map((p) => ({
+                key: `product:${p.key}`,
+                label: p.name,
+                children: (
+                  <Space direction="vertical" className="ba-full">
+                    <Alert type="info" showIcon message={t('users.panel.productCardLater', { product: p.name })} />
+                    {p.adminCenterUrl && (
+                      <Button href={p.adminCenterUrl} target="_blank" rel="noreferrer">
+                        {t('state.openProductAdmin', { system: p.name })}
+                      </Button>
+                    )}
+                  </Space>
+                ),
+              })),
+              { key: 'signins', label: t('users.panel.signIns'), children: <SourceState result={d.signIns} systemName={t('systems.ID')} /> },
+            ]}
+          />
+        </>
+      )}
+    </Drawer>
+  );
+}
+
+function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onDeleted: () => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const caps = useCapabilities();
+  const m = useUserMutations();
+  const [form] = Form.useForm<Record<ProfileField, string>>();
+  const u = detail.user;
+  const writable = can(me, 'UsersWrite');
+  const self = u.id === me.sub;
+
+  useEffect(() => {
+    form.setFieldsValue(Object.fromEntries(profileFields.map((f) => [f, (u[f] as string | null) ?? ''])) as Record<ProfileField, string>);
+  }, [form, u]);
+
+  const save = async (values: Record<ProfileField, string>) => {
+    const changes = Object.fromEntries(
+      profileFields.filter((f) => (values[f] ?? '') !== ((u[f] as string | null) ?? '')).map((f) => [f, values[f] === '' ? null : values[f]]),
+    );
+    if (Object.keys(changes).length === 0) return;
+    try {
+      await m.update.mutateAsync({ id: u.id, etag: detail.eTag ?? '', changes });
+      void message.success(t('common.saved'));
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  const confirmDelete = () =>
+    Modal.confirm({
+      title: t('users.deleteTitle', { name: u.displayName }),
+      content: t('users.deleteBody'),
+      okText: t('users.delete'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: async () => {
+        try {
+          await m.remove.mutateAsync(u.id);
+          onDeleted();
+        } catch (e) {
+          void message.error(errorText(t, e));
+        }
+      },
+    });
+
+  const action = (key: 'resetPassword' | 'block' | 'unblock' | 'revokeSessions' | 'resetMfa', onClick?: () => void) => (
+    <GatedButton key={key} capability={caps.data?.[key]} disabled={self} onClick={onClick}>
+      {t(`users.${key}`)}
+    </GatedButton>
+  );
+
+  return (
+    <Space direction="vertical" className="ba-full" size="large">
+      {writable && (
+        <Space wrap>
+          {action('resetPassword')}
+          {u.accountEnabled
+            ? action('block', () =>
+                void m.block.mutateAsync(u.id).then(
+                  () => message.success(t('common.saved')),
+                  (e: unknown) => message.error(errorText(t, e)),
+                ))
+            : action('unblock')}
+          {action('revokeSessions')}
+          {action('resetMfa')}
+          <Button danger disabled={self} onClick={confirmDelete}>
+            {t('users.delete')}
+          </Button>
+        </Space>
+      )}
+      <Form form={form} layout="vertical" disabled={!writable} onFinish={(v) => void save(v)}>
+        <div className="ba-form-grid">
+          {profileFields.map((f) => (
+            <Form.Item key={f} name={f} label={t(`users.field.${f}`)} rules={f === 'displayName' ? [{ required: true, message: t('users.required') }] : []}>
+              <Input maxLength={f === 'usageLocation' ? 2 : 256} />
+            </Form.Item>
+          ))}
+        </div>
+        {writable && (
+          <Button type="primary" htmlType="submit" loading={m.update.isPending}>
+            {t('home.save')}
+          </Button>
+        )}
+      </Form>
+      <Descriptions column={1} size="small" bordered>
+        <Descriptions.Item label={t('users.panel.manager')}>
+          {detail.manager.ok ? (detail.manager.value?.displayName ?? t('common.none')) : <SourceState result={detail.manager} systemName={t('systems.ID')} />}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('users.panel.groups')}>
+          {detail.groups.ok ? (
+            (detail.groups.value ?? []).length === 0 ? t('common.none') : (detail.groups.value ?? []).map((g) => <Tag key={g.id}>{g.displayName}</Tag>)
+          ) : (
+            <SourceState result={detail.groups} systemName={t('systems.ID')} />
+          )}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('users.panel.roles')}>
+          <SourceState result={detail.roles} systemName={t('systems.ID')} />
+        </Descriptions.Item>
+        <Descriptions.Item label={t('users.col.createdAt')}>{formatDateTime(u.createdAt, me.locale, me.timeZone)}</Descriptions.Item>
+        <Descriptions.Item label={t('users.col.lastSignInAt')}>{formatDateTime(u.lastSignInAt, me.locale, me.timeZone)}</Descriptions.Item>
+      </Descriptions>
+      {detail.directReports.ok && (detail.directReports.value ?? []).length > 0 && (
+        <List
+          header={t('users.panel.directReports')}
+          size="small"
+          bordered
+          dataSource={detail.directReports.value ?? []}
+          renderItem={(r) => <List.Item>{r.displayName}</List.Item>}
+        />
+      )}
+    </Space>
+  );
+}
+
+function LicensesTab({ me, detail }: { me: Me; detail: UserDetail }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const options = useLicenseOptions();
+  const provisioning = useProvisioning(detail.user.id, true);
+  const m = useUserMutations();
+  const assigned = new Set((detail.licenses.value ?? []).map((l) => l.sku));
+  const writable = can(me, 'LicensesWrite') && detail.user.accountType !== 'RESOURCE';
+
+  const toggle = async (sku: string, assign: boolean) => {
+    try {
+      await m.license.mutateAsync({ id: detail.user.id, sku, assign });
+      void provisioning.refetch();
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  return (
+    <Space direction="vertical" className="ba-full" size="large">
+      {!detail.licenses.ok && <SourceState result={detail.licenses} systemName={t('systems.ID')} />}
+      {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} />}
+      <List
+        bordered
+        dataSource={options.data?.options ?? []}
+        renderItem={(o) => {
+          const via = (detail.licenses.value ?? []).find((l) => l.sku === o.sku)?.assignedVia ?? [];
+          return (
+            <List.Item
+              actions={[
+                <Switch
+                  key="s"
+                  aria-label={`${o.productName ?? o.product} ${o.sku}`}
+                  checked={assigned.has(o.sku)}
+                  disabled={!writable || (via.length > 0 && !via.includes('direct'))}
+                  loading={m.license.isPending && m.license.variables?.sku === o.sku}
+                  onChange={(v) => void toggle(o.sku, v)}
+                />,
+              ]}
+            >
+              <List.Item.Meta title={o.productName ?? o.product} description={o.sku} />
+              {via.some((v) => v !== 'direct') && <Tag>{t('users.panel.viaGroup')}</Tag>}
+            </List.Item>
+          );
+        }}
+      />
+      <Typography.Title level={3} className="ba-h3">
+        {t('users.provisioning.title')}
+      </Typography.Title>
+      <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+    </Space>
+  );
+}

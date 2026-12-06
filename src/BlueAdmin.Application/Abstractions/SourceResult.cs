@@ -60,5 +60,6 @@ public sealed record SourceResult<T>
         ? new SourceResult<TOut> { State = State, Value = map(Value!), ETag = ETag, ContractVersion = ContractVersion, HttpStatus = HttpStatus }
         : SourceResult<TOut>.Fail(State, Reason, HttpStatus, Errors, Message);
 
-    public SourceResult<TOut> As<TOut>() => SourceResult<TOut>.Fail(State, Reason, HttpStatus, Errors, Message);
+    /// <summary>Carries a failure over to another value type (never call on Ok).</summary>
+    public SourceResult<TOut> Forward<TOut>() => SourceResult<TOut>.Fail(State, Reason, HttpStatus, Errors, Message);
 }

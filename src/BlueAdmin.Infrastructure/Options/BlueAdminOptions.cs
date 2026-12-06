@@ -45,6 +45,9 @@ public sealed class ProductSettings
 
     /// <summary>Delegated admin scope on the product's resource (request B-04).</summary>
     public string Scope { get; set; } = "";
+
+    /// <summary>License SKUs of the product at BlueID (e.g. <c>mail.standard</c>).</summary>
+    public List<string> Skus { get; set; } = [];
 }
 
 public sealed class DownstreamSettings

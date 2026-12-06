@@ -12,6 +12,8 @@ import type { Mode } from '../theme/tokens';
 import { AppShell } from '../components/AppShell';
 import { ErrorView, NoAccessPage, NotFoundPage, SignedOutPage, SignInErrorPage } from '../components/Pages';
 import { HomePage } from '../modules/home/HomePage';
+import { UsersPage } from '../modules/users/UsersPage';
+import { DeletedUsersPage } from '../modules/users/DeletedUsersPage';
 import { UiPrefsContext } from './prefs';
 
 const queryClient = new QueryClient({
@@ -40,6 +42,14 @@ function SignedInApp() {
     <AppShell me={data}>
       <Routes>
         <Route path="/" element={<HomePage me={data} />} />
+        {data.permissions.includes('UsersRead') && (
+          <>
+            <Route path="/users" element={<UsersPage me={data} />} />
+            <Route path="/users/guests" element={<UsersPage me={data} initialView="guests" key="guests" />} />
+            <Route path="/users/deleted" element={<DeletedUsersPage />} />
+            <Route path="/users/:id" element={<UsersPage me={data} />} />
+          </>
+        )}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>

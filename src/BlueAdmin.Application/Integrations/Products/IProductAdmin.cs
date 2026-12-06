@@ -4,7 +4,11 @@ using BlueAdmin.Application.Abstractions;
 namespace BlueAdmin.Application.Integrations.Products;
 
 /// <summary>A product registered with BlueAdmin (operator configuration, admin contract 2.1).</summary>
-public sealed record ProductInfo(string Key, string Name, string Resource, string? BaseUrl, string? AdminCenterUrl, string Scope);
+public sealed record ProductInfo(string Key, string Name, string Resource, string? BaseUrl, string? AdminCenterUrl, string Scope)
+{
+    /// <summary>License SKUs of the product at BlueID (operator configuration; the tenant's seats come from BlueID, request B-11).</summary>
+    public IReadOnlyList<string> Skus { get; init; } = [];
+}
 
 /// <summary>
 /// The admin contract client (docs/05-hop-dong-quan-tri.md). One instance serves every product; the product key selects base

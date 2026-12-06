@@ -1,0 +1,311 @@
+using System.Net;
+using System.Text.Json;
+using BlueAdmin.IntegrationTests.Fakes;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using Npgsql;
+
+namespace BlueAdmin.IntegrationTests;
+
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase2UsersTests(BlueAdminFixture fx)
+{
+    private static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..8];
+
+    private static async Task<JsonElement> Json(HttpResponseMessage r)
+    {
+        var text = await r.Content.ReadAsStringAsync();
+        return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    private async Task<JsonElement> WaitOperationAsync(AdminBrowser b, string id)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var op = await b.GetJsonAsync<JsonElement>("/api/operations/" + id);
+            if (op.GetProperty("state").GetString() is not ("Queued" or "Running")) return op;
+            await Task.Delay(100);
+        }
+        throw new TimeoutException("operation did not finish");
+    }
+
+    [Fact]
+    public async Task List_shows_licenses_and_sign_in_state_with_cursor_paging_and_count()
+    {
+        var tag = Unique("Paging");
+        for (var i = 0; i < 5; i++) fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, $"{tag.ToLowerInvariant()}{i}@acme.test", $"{tag} {i}").Licenses.Add("mail.standard");
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+
+        var first = await b.GetJsonAsync<JsonElement>($"/api/users?search={tag}&top=2&count=true");
+        first.GetProperty("users").GetProperty("state").GetString().Should().Be("Ok");
+        first.GetProperty("count").GetInt64().Should().Be(5);
+        var rows = first.GetProperty("users").GetProperty("value");
+        rows.GetArrayLength().Should().Be(2);
+        rows[0].GetProperty("licenses")[0].GetString().Should().Be("mail.standard");
+        rows[0].GetProperty("accountEnabled").GetBoolean().Should().BeTrue();
+
+        var seen = rows.EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToList();
+        var cursor = first.GetProperty("nextCursor").GetString();
+        while (cursor is not null)
+        {
+            var page = await b.GetJsonAsync<JsonElement>($"/api/users?search={tag}&top=2&cursor={Uri.EscapeDataString(cursor)}");
+            seen.AddRange(page.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()));
+            cursor = page.GetProperty("nextCursor").ValueKind == JsonValueKind.Null ? null : page.GetProperty("nextCursor").GetString();
+        }
+        seen.Should().HaveCount(5).And.OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task Views_filter_at_BlueID_and_unavailable_views_say_which_request()
+    {
+        var room = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("room") + "@acme.test", Unique("Room"));
+        room.AccountType = "RESOURCE";
+        room.ResourceKind = "ROOM";
+        var blocked = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("blk") + "@acme.test", Unique("Blocked"));
+        blocked.AccountEnabled = false;
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+
+        var active = await b.GetJsonAsync<JsonElement>("/api/users?view=active&top=200");
+        active.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().NotContain(room.Id);
+        var resources = await b.GetJsonAsync<JsonElement>("/api/users?view=resources&top=200");
+        resources.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().Contain(room.Id);
+        var blockedView = await b.GetJsonAsync<JsonElement>("/api/users?view=blocked&top=200");
+        blockedView.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().Equal(blocked.Id);
+
+        var admins = await b.GetAsync("/api/users?view=admins");
+        admins.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await admins.Content.ReadAsStringAsync()).Should().Contain("view_awaiting_blueid");
+    }
+
+    [Fact]
+    public async Task Add_user_with_license_end_to_end_and_products_provision()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var local = Unique("lan");
+        var r = await b.SendAsync(HttpMethod.Post, "/api/users", new
+        {
+            userNameLocalPart = local, domain = "acme.test", displayName = "Nguyễn Thị Lan", givenName = "Lan", familyName = "Nguyễn",
+            jobTitle = "Kế toán", department = "Tài chính", licenses = new[] { "mail.standard" },
+            password = new { mode = "auto", forceChange = true },
+        });
+        r.StatusCode.Should().Be(HttpStatusCode.Created, await r.Content.ReadAsStringAsync());
+        var created = await Json(r);
+        var id = created.GetProperty("user").GetProperty("id").GetString()!;
+        var steps = created.GetProperty("steps").EnumerateArray().ToDictionary(s => s.GetProperty("step").GetString()!, s => s);
+        steps["account"].GetProperty("state").GetString().Should().Be("Ok");
+        steps["license:mail.standard"].GetProperty("state").GetString().Should().Be("Ok");
+        steps["password"].GetProperty("state").GetString().Should().Be("AwaitingBlueId");
+        steps["password"].GetProperty("request").GetString().Should().Be("B-15");
+        created.GetProperty("provisioningProducts").EnumerateArray().Select(x => x.GetString()).Should().Equal("MAIL");
+
+        fx.BlueId.Data.Users[id].Licenses.Should().Contain("mail.standard");
+        fx.BlueId.Data.Users[id].Department.Should().Be("Tài chính");
+
+        // "Sent" is not "done": poll each product until provisioning is reported (lesson 4).
+        JsonElement mail = default;
+        for (var i = 0; i < 50; i++)
+        {
+            var states = await b.GetJsonAsync<JsonElement>($"/api/users/{id}/provisioning");
+            mail = states.EnumerateArray().Single(x => x.GetProperty("product").GetString() == "MAIL");
+            if (mail.GetProperty("state").GetProperty("value").GetProperty("state").GetString() == "PROVISIONED") break;
+            await Task.Delay(100);
+        }
+        mail.GetProperty("state").GetProperty("value").GetProperty("state").GetString().Should().Be("PROVISIONED");
+
+        var detail = await b.GetJsonAsync<JsonElement>($"/api/users/{id}");
+        detail.GetProperty("licenses").GetProperty("value")[0].GetProperty("sku").GetString().Should().Be("mail.standard");
+        detail.GetProperty("roles").GetProperty("request").GetString().Should().Be("B-10");
+        detail.GetProperty("products").GetArrayLength().Should().Be(3);
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT action FROM audit.admin_actions WHERE actor_sub = @a AND (target = @upn OR target = @id) ORDER BY seq", conn);
+        cmd.Parameters.AddWithValue("a", fx.GlobalAdmin.Id);
+        cmd.Parameters.AddWithValue("upn", local + "@acme.test");
+        cmd.Parameters.AddWithValue("id", id);
+        var actions = new List<string>();
+        await using (var reader = await cmd.ExecuteReaderAsync()) while (await reader.ReadAsync()) actions.Add(reader.GetString(0));
+        actions.Should().Contain(["user.create", "license.assign"]);
+    }
+
+    [Fact]
+    public async Task Add_user_refuses_unverified_domain_and_unknown_sku_before_calling_BlueID()
+    {
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var bad = await b.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = Unique("x"), domain = "other.test", displayName = "X" });
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(bad)).GetProperty("code").GetString().Should().Be("domain_not_verified");
+        var sku = await b.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = Unique("x"), domain = "acme.test", displayName = "X", licenses = new[] { "nope.sku" } });
+        (await Json(sku)).GetProperty("code").GetString().Should().Be("license_sku_unknown");
+        var name = await b.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = "bad name", domain = "acme.test", displayName = "X" });
+        (await Json(name)).GetProperty("field").GetString().Should().Be("userNameLocalPart");
+    }
+
+    [Fact]
+    public async Task Edit_uses_etag_and_reports_conflicts()
+    {
+        var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("edit") + "@acme.test", "Edit Me");
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var detail = await b.GetJsonAsync<JsonElement>($"/api/users/{u.Id}");
+        var etag = detail.GetProperty("eTag").GetString()!;
+
+        var missing = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}", new { jobTitle = "A" });
+        missing.StatusCode.Should().Be((HttpStatusCode)428);
+
+        var ok = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}", new { jobTitle = "Lead", department = "Ops" }, etag);
+        ok.StatusCode.Should().Be(HttpStatusCode.OK, await ok.Content.ReadAsStringAsync());
+        u.JobTitle.Should().Be("Lead");
+
+        var stale = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}", new { jobTitle = "Other" }, etag);
+        stale.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        (await Json(stale)).GetProperty("code").GetString().Should().Be("etag_mismatch");
+
+        var notEditable = await b.SendAsync(HttpMethod.Patch, $"/api/users/{u.Id}", new { accountType = "GUEST" }, u.ETag);
+        (await Json(notEditable)).GetProperty("field").GetString().Should().Be("accountType");
+    }
+
+    [Fact]
+    public async Task Seat_limit_comes_back_as_stable_code()
+    {
+        fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Seats["drive.standard"] = fx.BlueId.Data.SeatsUsed(BlueAdminFixture.TenantA, "drive.standard");
+        var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("seat") + "@acme.test", "Seat");
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var r = await b.SendAsync(HttpMethod.Post, $"/api/users/{u.Id}/licenses", new { sku = "drive.standard" });
+        r.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Json(r)).GetProperty("code").GetString().Should().Be("license_seats_in_use");
+        fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Seats["drive.standard"] = 1000;
+    }
+
+    [Fact]
+    public async Task Roles_are_enforced_on_the_server()
+    {
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.GetAsync("/api/users")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await helpdesk.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = "x", domain = "acme.test", displayName = "X" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var billing = await fx.SignInAsync(fx.BillingAdmin);
+        (await billing.GetAsync("/api/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await billing.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "delete", userIds = new[] { fx.PlainUser.Id } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Other_tenant_user_does_not_exist()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var r = await b.GetAsync($"/api/users/{fx.OtherTenantAdmin.Id}");
+        r.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Bulk_license_runs_in_background_with_per_user_results_and_audit()
+    {
+        var users = Enumerable.Range(0, 3).Select(i => fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("bulk") + "@acme.test", "Bulk " + i)).ToList();
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var r = await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "assignLicense", sku = "chat.standard", userIds = users.Select(u => u.Id).Append("missing-user").ToArray() });
+        r.StatusCode.Should().Be(HttpStatusCode.Accepted, await r.Content.ReadAsStringAsync());
+        var op = await WaitOperationAsync(b, (await Json(r)).GetProperty("id").GetString()!);
+        op.GetProperty("state").GetString().Should().Be("PartiallySucceeded");
+        op.GetProperty("done").GetInt32().Should().Be(4);
+        op.GetProperty("failed").GetInt32().Should().Be(1);
+        users.Should().OnlyContain(u => u.Licenses.Contains("chat.standard"));
+        var failed = op.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("state").GetString() == "Failed");
+        failed.GetProperty("code").GetString().Should().Be("user_not_found");
+
+        var csv = await (await b.GetAsync($"/api/operations/{op.GetProperty("id").GetString()}/results.csv")).Content.ReadAsStringAsync();
+        csv.Should().Contain("user_not_found");
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM audit.admin_actions WHERE actor_sub = @a AND action = 'license.assign' AND details->>'sku' = 'chat.standard'", conn);
+        cmd.Parameters.AddWithValue("a", fx.UserAdmin.Id);
+        ((long)(await cmd.ExecuteScalarAsync())!).Should().BeGreaterThanOrEqualTo(4);
+    }
+
+    [Fact]
+    public async Task Csv_import_validates_rows_then_creates_in_background()
+    {
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var template = await (await b.GetAsync("/api/users/import/template")).Content.ReadAsByteArrayAsync();
+        template.Take(3).Should().Equal((byte)0xEF, (byte)0xBB, (byte)0xBF);
+        System.Text.Encoding.UTF8.GetString(template, 3, template.Length - 3).Should().StartWith("userPrincipalName,displayName");
+
+        var a = Unique("imp") + "@acme.test";
+        var csv = "userPrincipalName,displayName,licenses\r\n" + a + ",Imported A,mail.standard\r\nbad@other.test,Bad,\r\n" + a + ",Dup,\r\nz@acme.test,,nope\r\n";
+        var v = await Json(await b.SendAsync(HttpMethod.Post, "/api/users/import/validate", new { csv }));
+        var issues = v.GetProperty("issues").EnumerateArray().Select(i => (i.GetProperty("row").GetInt32(), i.GetProperty("code").GetString())).ToList();
+        issues.Should().Contain([(3, "domain_not_verified"), (4, "duplicate_in_file"), (5, "display_name_invalid"), (5, "license_sku_unknown")]);
+
+        var refused = await b.SendAsync(HttpMethod.Post, "/api/users/import", new { rows = v.GetProperty("rows") });
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("import_has_issues");
+
+        var fixedRows = v.GetProperty("rows").EnumerateArray().Take(1).ToArray();
+        var started = await b.SendAsync(HttpMethod.Post, "/api/users/import", new { rows = fixedRows });
+        started.StatusCode.Should().Be(HttpStatusCode.Accepted, await started.Content.ReadAsStringAsync());
+        var op = await WaitOperationAsync(b, (await Json(started)).GetProperty("id").GetString()!);
+        op.GetProperty("state").GetString().Should().Be("Succeeded");
+        fx.BlueId.Data.ByUpn(a).Licenses.Should().Contain("mail.standard");
+    }
+
+    [Fact]
+    public async Task Export_is_csv_with_bom_and_neutralised_formulas()
+    {
+        var tag = Unique("Exp");
+        fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag.ToLowerInvariant() + "@acme.test", tag + " Person").JobTitle = "=HYPERLINK(\"x\")";
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var r = await b.GetAsync($"/api/users/export?search={tag}&columns=displayName,jobTitle");
+        r.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        var bytes = await r.Content.ReadAsByteArrayAsync();
+        bytes.Take(3).Should().Equal((byte)0xEF, (byte)0xBB, (byte)0xBF);
+        var text = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        text.Should().StartWith("displayName,jobTitle\r\n");
+        text.Should().Contain("\"'=HYPERLINK(\"\"x\"\")\"");
+    }
+
+    [Fact]
+    public async Task Delete_is_soft_and_audited_and_self_delete_is_refused()
+    {
+        var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("del") + "@acme.test", "Delete Me");
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{u.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        u.DeletedAt.Should().NotBeNull();
+        (await b.GetAsync($"/api/users/{u.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var self = await b.SendAsync(HttpMethod.Delete, $"/api/users/{fx.UserAdmin.Id}");
+        (await Json(self)).GetProperty("code").GetString().Should().Be("cannot_delete_self");
+    }
+
+    [Fact]
+    public async Task Block_waits_for_BlueID_admin_api()
+    {
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var caps = await b.GetJsonAsync<JsonElement>("/api/users/capabilities");
+        caps.GetProperty("block").GetProperty("awaitingRequest").GetString().Should().Be("B-02");
+        caps.GetProperty("resetPassword").GetProperty("awaitingRequest").GetString().Should().Be("B-03");
+        caps.GetProperty("create").GetProperty("available").GetBoolean().Should().BeTrue();
+        var r = await b.SendAsync(HttpMethod.Post, $"/api/users/{fx.PlainUser.Id}/block");
+        r.StatusCode.Should().Be(HttpStatusCode.NotImplemented);
+        var body = await Json(r);
+        body.GetProperty("code").GetString().Should().Be("awaiting_blueid");
+        body.GetProperty("field").GetString().Should().Be("B-02");
+    }
+
+    [Fact]
+    public async Task One_broken_product_does_not_break_the_provisioning_view()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        fx.Chat.Mode = FakeProductMode.Broken;
+        fx.Drive.Mode = FakeProductMode.NotImplemented;
+        try
+        {
+            var states = await b.GetJsonAsync<JsonElement>($"/api/users/{fx.PlainUser.Id}/provisioning");
+            var byKey = states.EnumerateArray().ToDictionary(x => x.GetProperty("product").GetString()!, x => x.GetProperty("state"));
+            byKey["MAIL"].GetProperty("state").GetString().Should().Be("Ok");
+            byKey["CHAT"].GetProperty("state").GetString().Should().Be("Unavailable");
+            byKey["DRIVE"].GetProperty("state").GetString().Should().Be("Unsupported");
+            byKey["DRIVE"].GetProperty("adminUrl").GetString().Should().EndWith("/admin");
+        }
+        finally
+        {
+            fx.Chat.Mode = FakeProductMode.Normal;
+            fx.Drive.Mode = FakeProductMode.Normal;
+        }
+    }
+}
