@@ -1,0 +1,99 @@
+using BlueAdmin.Domain.Common;
+
+namespace BlueAdmin.Domain.Support;
+
+public enum SupportSeverity
+{
+    A,
+    B,
+    C,
+}
+
+public enum SupportStatus
+{
+    New,
+    InProgress,
+    WaitingCustomer,
+    Resolved,
+    Closed,
+}
+
+public enum SupportKind
+{
+    Technical,
+
+    /// <summary>Buy more seats / renewal request (spec 6.5).</summary>
+    Commercial,
+}
+
+public sealed class SupportContact
+{
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    public string? Phone { get; set; }
+    public string? PreferredLanguage { get; set; }
+}
+
+public sealed class SupportAttachment
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long Size { get; set; }
+    public string Sha256 { get; set; } = "";
+}
+
+public sealed class SupportRequest : Entity
+{
+    /// <summary>Human number, unique: BA-000123.</summary>
+    public string Number { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Service { get; set; } = "";
+    public SupportKind Kind { get; set; }
+    public SupportSeverity Severity { get; set; } = SupportSeverity.C;
+    public SupportContact Contact { get; set; } = new();
+    public SupportStatus Status { get; set; } = SupportStatus.New;
+    public string? AssignedTo { get; set; }
+    public string? AssignedToName { get; set; }
+    public List<SupportAttachment> Attachments { get; set; } = [];
+    public string? TenantName { get; set; }
+
+    /// <summary>First operator answer due (by severity, spec 7).</summary>
+    public DateTimeOffset? ResponseDueAt { get; set; }
+    public DateTimeOffset? FirstResponseAt { get; set; }
+
+    /// <summary>Commercial requests: SKU and seats asked.</summary>
+    public string? Sku { get; set; }
+    public int? Seats { get; set; }
+
+    public static TimeSpan ResponseTarget(SupportSeverity severity) => severity switch
+    {
+        SupportSeverity.A => TimeSpan.FromHours(1),
+        SupportSeverity.B => TimeSpan.FromHours(4),
+        _ => TimeSpan.FromHours(8),
+    };
+}
+
+public enum AuthorSide
+{
+    Customer,
+    Operator,
+}
+
+public sealed class SupportMessage : Entity
+{
+    public Guid RequestId { get; set; }
+    public string AuthorSub { get; set; } = "";
+    public string? AuthorName { get; set; }
+    public AuthorSide AuthorSide { get; set; }
+    public string Body { get; set; } = "";
+    public List<SupportAttachment> Attachments { get; set; } = [];
+}
+
+/// <summary>Attachment bytes (kept in BlueAdmin's own database, max 10 MB each).</summary>
+public sealed class SupportAttachmentBlob : Entity
+{
+    public Guid RequestId { get; set; }
+    public byte[] Content { get; set; } = [];
+}

@@ -1,0 +1,127 @@
+namespace BlueAdmin.Application.Security;
+
+/// <summary>
+/// Admin role codes BlueAdmin understands. They come from BlueID (claim <c>bid_admin_roles</c>, request B-05) — BlueAdmin never
+/// infers a role. Product-registered roles are the <c>adminRoles</c> codes of BlueID contract 3.1 (e.g. MAIL_ADMIN).
+/// Unknown codes are kept and ignored for permissions (BlueID contract section 1 rule 2).
+/// </summary>
+public static class AdminRoles
+{
+    public const string GlobalAdmin = "GLOBAL_ADMIN";
+    public const string GlobalReader = "GLOBAL_READER";
+    public const string UserAdmin = "USER_ADMIN";
+    public const string HelpdeskAdmin = "HELPDESK_ADMIN";
+    public const string GroupsAdmin = "GROUPS_ADMIN";
+    public const string LicenseAdmin = "LICENSE_ADMIN";
+    public const string BillingAdmin = "BILLING_ADMIN";
+    public const string DomainAdmin = "DOMAIN_ADMIN";
+    public const string PrivilegedRoleAdmin = "PRIVILEGED_ROLE_ADMIN";
+    public const string SecurityAdmin = "SECURITY_ADMIN";
+    public const string ComplianceAdmin = "COMPLIANCE_ADMIN";
+    public const string ReportsReader = "REPORTS_READER";
+    public const string ServiceSupportAdmin = "SERVICE_SUPPORT_ADMIN";
+    public const string MessageCenterReader = "MESSAGE_CENTER_READER";
+    public const string MailAdmin = "MAIL_ADMIN";
+    public const string ChatAdmin = "CHAT_ADMIN";
+    public const string DriveAdmin = "DRIVE_ADMIN";
+    public const string SiteAdmin = "SITE_ADMIN";
+    public const string PlatformOperator = "PLATFORM_OPERATOR";
+
+    public static readonly IReadOnlyList<string> Known =
+    [
+        GlobalAdmin, GlobalReader, UserAdmin, HelpdeskAdmin, GroupsAdmin, LicenseAdmin, BillingAdmin, DomainAdmin, PrivilegedRoleAdmin,
+        SecurityAdmin, ComplianceAdmin, ReportsReader, ServiceSupportAdmin, MessageCenterReader, MailAdmin, ChatAdmin, DriveAdmin,
+        SiteAdmin, PlatformOperator,
+    ];
+
+    /// <summary>Roles that make someone a tenant admin at all (may enter BlueAdmin).</summary>
+    public static bool IsAnyTenantAdmin(IReadOnlySet<string> roles) => roles.Any(r => r != PlatformOperator && Known.Contains(r));
+}
+
+/// <summary>Fine-grained permissions BlueAdmin checks on the server (spec principle 2). Each endpoint names one.</summary>
+public enum Permission
+{
+    SignedIn,
+    AdminCenter,
+    UsersRead,
+    UsersWrite,
+    UsersResetPassword,
+    UsersDelete,
+    GuestsWrite,
+    GroupsRead,
+    GroupsWrite,
+    ResourcesWrite,
+    RolesRead,
+    RolesWrite,
+    RolesWriteGlobal,
+    BillingRead,
+    LicensesWrite,
+    PurchaseRequest,
+    DomainsRead,
+    DomainsWrite,
+    SettingsRead,
+    SettingsWrite,
+    SecuritySettingsWrite,
+    OrgProfileWrite,
+    HealthRead,
+    MessagesRead,
+    ReportsRead,
+    ReportsPrivacyWrite,
+    AuditRead,
+    SupportRead,
+    SupportWrite,
+    ProductMail,
+    ProductChat,
+    ProductDrive,
+    ProductSite,
+    Operator,
+}
+
+public static class PermissionMap
+{
+    private static readonly Dictionary<Permission, string[]> Map = new()
+    {
+        [Permission.UsersRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.UserAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin],
+        [Permission.UsersWrite] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin],
+        [Permission.UsersResetPassword] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin, AdminRoles.HelpdeskAdmin],
+        [Permission.UsersDelete] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin],
+        [Permission.GuestsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin],
+        [Permission.GroupsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.UserAdmin, AdminRoles.GroupsAdmin, AdminRoles.HelpdeskAdmin],
+        [Permission.GroupsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin, AdminRoles.GroupsAdmin],
+        [Permission.ResourcesWrite] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin],
+        [Permission.RolesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.PrivilegedRoleAdmin, AdminRoles.UserAdmin],
+        [Permission.RolesWrite] = [AdminRoles.GlobalAdmin, AdminRoles.PrivilegedRoleAdmin],
+        [Permission.RolesWriteGlobal] = [AdminRoles.GlobalAdmin, AdminRoles.PrivilegedRoleAdmin],
+        [Permission.BillingRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.BillingAdmin, AdminRoles.LicenseAdmin, AdminRoles.UserAdmin],
+        [Permission.LicensesWrite] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin, AdminRoles.LicenseAdmin],
+        [Permission.PurchaseRequest] = [AdminRoles.GlobalAdmin, AdminRoles.BillingAdmin],
+        [Permission.DomainsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.DomainAdmin],
+        [Permission.DomainsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.DomainAdmin],
+        [Permission.SettingsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.SecurityAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin],
+        [Permission.SettingsWrite] = [AdminRoles.GlobalAdmin],
+        [Permission.SecuritySettingsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.SecurityAdmin],
+        [Permission.OrgProfileWrite] = [AdminRoles.GlobalAdmin],
+        [Permission.HealthRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.MessageCenterReader],
+        [Permission.MessagesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.MessageCenterReader, AdminRoles.ServiceSupportAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin],
+        [Permission.ReportsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ReportsReader, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin],
+        [Permission.ReportsPrivacyWrite] = [AdminRoles.GlobalAdmin],
+        [Permission.AuditRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ComplianceAdmin, AdminRoles.SecurityAdmin],
+        [Permission.SupportRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.BillingAdmin],
+        [Permission.SupportWrite] = [AdminRoles.GlobalAdmin, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.BillingAdmin],
+        [Permission.ProductMail] = [AdminRoles.GlobalAdmin, AdminRoles.MailAdmin],
+        [Permission.ProductChat] = [AdminRoles.GlobalAdmin, AdminRoles.ChatAdmin],
+        [Permission.ProductDrive] = [AdminRoles.GlobalAdmin, AdminRoles.DriveAdmin],
+        [Permission.ProductSite] = [AdminRoles.GlobalAdmin, AdminRoles.SiteAdmin],
+        [Permission.Operator] = [AdminRoles.PlatformOperator],
+    };
+
+    public static bool Has(IReadOnlySet<string> roles, Permission permission) => permission switch
+    {
+        Permission.SignedIn => true,
+        Permission.AdminCenter => AdminRoles.IsAnyTenantAdmin(roles) || roles.Contains(AdminRoles.PlatformOperator),
+        _ => Map.TryGetValue(permission, out var allowed) && allowed.Any(roles.Contains),
+    };
+
+    public static IReadOnlyList<Permission> All(IReadOnlySet<string> roles) =>
+        Enum.GetValues<Permission>().Where(p => Has(roles, p)).ToList();
+}

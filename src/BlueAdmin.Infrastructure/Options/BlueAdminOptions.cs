@@ -1,0 +1,73 @@
+namespace BlueAdmin.Infrastructure.Options;
+
+/// <summary>BlueID settings of BlueAdmin (environment <c>BA_BLUEID__*</c>).</summary>
+public sealed class BlueIdSettings
+{
+    /// <summary>Issuer exactly as in discovery, with the trailing slash (contract 2).</summary>
+    public string Issuer { get; set; } = "";
+
+    /// <summary>BlueAdmin's client (request B-01).</summary>
+    public string ClientId { get; set; } = "blueadmin";
+
+    /// <summary>BlueAdmin's own resource identifier (request B-01) — audience of the events BlueID pushes to BlueAdmin.</summary>
+    public string Resource { get; set; } = "";
+
+    public string? KeyFile { get; set; }
+    public string? KeyPem { get; set; }
+    public string? KeyId { get; set; }
+
+    /// <summary>Delegated scopes asked at sign-in for <c>{issuer}/directory</c> (contract 3.3).</summary>
+    public string DirectoryScopes { get; set; } = "directory.read directory.readwrite";
+
+    /// <summary>Delegated scope that opens /admin/v1 (request B-02). Empty until BlueID offers it.</summary>
+    public string? AdminScope { get; set; }
+
+    /// <summary>Extra CA certificate (PEM) trusted for BlueID and products in dev (BlueID docs/12 section 3).</summary>
+    public string? CaFile { get; set; }
+
+    /// <summary>Re-authentication window for sensitive actions (spec 8; <c>max_age</c>).</summary>
+    public int SensitiveMaxAgeSeconds { get; set; } = 600;
+
+    /// <summary>Only tests turn this off (fake BlueID over http on loopback).</summary>
+    public bool RequireHttpsMetadata { get; set; } = true;
+
+    public string DirectoryResource => Issuer.TrimEnd('/') + "/directory";
+}
+
+/// <summary>One product (environment <c>BA_PRODUCTS__0__KEY</c>…, admin contract 2.1).</summary>
+public sealed class ProductSettings
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Resource { get; set; } = "";
+    public string? BaseUrl { get; set; }
+    public string? AdminCenterUrl { get; set; }
+
+    /// <summary>Delegated admin scope on the product's resource (request B-04).</summary>
+    public string Scope { get; set; } = "";
+}
+
+public sealed class DownstreamSettings
+{
+    public int ReadTimeoutMs { get; set; } = 3000;
+    public int WriteTimeoutMs { get; set; } = 10000;
+    public int DefaultCacheSeconds { get; set; } = 30;
+}
+
+public sealed class BlueAdminOptions
+{
+    public BlueIdSettings BlueId { get; set; } = new();
+    public List<ProductSettings> Products { get; set; } = [];
+    public DownstreamSettings Downstream { get; set; } = new();
+
+    /// <summary>Public URL of BlueAdmin (links in emails).</summary>
+    public string PublicUrl { get; set; } = "https://localhost:5301";
+
+    /// <summary>SMTP for digests and incident emails: host:port (no auth in dev, Mailpit).</summary>
+    public string? SmtpHost { get; set; }
+    public int SmtpPort { get; set; } = 25;
+    public string MailFrom { get; set; } = "admin-center@blue.test";
+
+    /// <summary>Probe interval of service health (seconds, D11).</summary>
+    public int ProbeIntervalSeconds { get; set; } = 60;
+}

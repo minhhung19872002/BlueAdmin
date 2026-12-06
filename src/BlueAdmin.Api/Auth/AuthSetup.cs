@@ -1,0 +1,184 @@
+using System.Security.Claims;
+using BlueAdmin.Infrastructure;
+using BlueAdmin.Infrastructure.Options;
+using BlueAdmin.Infrastructure.Sessions;
+using BlueID.AspNetCore;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+
+namespace BlueAdmin.Api.Auth;
+
+/// <summary>BFF sign-in with BlueID (D1; BlueID docs/11 section 4).</summary>
+public static class AuthSetup
+{
+    public const string CookieName = "__Host-ba";
+    public const string OidcScheme = "blueid-oidc";
+    public const string ReauthParameter = "reauth";
+
+    public static IServiceCollection AddBlueAdminAuth(this IServiceCollection services, BlueAdminOptions options)
+    {
+        var bid = options.BlueId;
+        services.AddAuthentication(o =>
+            {
+                o.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                o.DefaultChallengeScheme = OidcScheme;
+            })
+            .AddCookie(o =>
+            {
+                o.Cookie.Name = CookieName;
+                o.Cookie.HttpOnly = true;
+                o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                o.Cookie.SameSite = SameSiteMode.Lax;
+                o.Cookie.Path = "/";
+                o.ExpireTimeSpan = ValkeyAdminSessionStore.Absolute;
+                o.SlidingExpiration = false;
+                o.Events.OnRedirectToLogin = ctx => ApiAware(ctx, 401, "unauthenticated");
+                o.Events.OnRedirectToAccessDenied = ctx => ApiAware(ctx, 403, "forbidden");
+                o.Events.OnValidatePrincipal = ValidatePrincipalAsync;
+            })
+            .AddOpenIdConnect(OidcScheme, o =>
+            {
+                o.Authority = bid.Issuer;
+                o.ClientId = bid.ClientId;
+                o.RequireHttpsMetadata = bid.RequireHttpsMetadata;
+                o.ResponseType = OpenIdConnectResponseType.Code;
+                o.ResponseMode = OpenIdConnectResponseMode.Query;
+                o.UsePkce = true;
+                o.MapInboundClaims = false;
+                o.SaveTokens = false;
+                o.GetClaimsFromUserInfoEndpoint = false;
+                o.CallbackPath = "/signin-oidc";
+                o.SignedOutCallbackPath = "/signout-callback-oidc";
+                o.BackchannelHttpHandler = DependencyInjection.CreateHandler(bid.CaFile);
+                o.TokenValidationParameters.NameClaimType = BaClaims.Name;
+                o.ClaimActions.Remove("iat");
+                o.ClaimActions.Remove("acr");
+                o.Scope.Clear();
+                foreach (var s in ("openid profile email offline_access " + bid.DirectoryScopes + " " + (bid.AdminScope ?? "")).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct())
+                {
+                    o.Scope.Add(s);
+                }
+                o.Events.OnRedirectToIdentityProvider = ctx =>
+                {
+                    // Contract 3.2: resource on authorize and token; the first token is the directory's (delegated, D4).
+                    ctx.ProtocolMessage.SetParameter("resource", bid.DirectoryResource);
+                    if (ctx.Properties.Items.ContainsKey(ReauthParameter))
+                    {
+                        // Sensitive action: force a fresh sign-in (OIDC max_age, request B-08); auth_time is checked on return.
+                        ctx.ProtocolMessage.MaxAge = "0";
+                        ctx.ProtocolMessage.Prompt = "login";
+                    }
+                    if (ctx.Properties.Items.TryGetValue("claims", out var claims) && claims is not null)
+                    {
+                        ctx.ProtocolMessage.SetParameter("claims", claims);
+                    }
+                    return Task.CompletedTask;
+                };
+                o.Events.OnAuthorizationCodeReceived = ctx =>
+                {
+                    var blueId = ctx.HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<BlueIdOptions>>().Value;
+                    ctx.TokenEndpointRequest!.ClientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+                    ctx.TokenEndpointRequest.ClientAssertion = BlueIdTokenClient.CreateAssertion(blueId, bid.Issuer);
+                    ctx.TokenEndpointRequest.SetParameter("resource", bid.DirectoryResource);
+                    return Task.CompletedTask;
+                };
+                o.Events.OnTokenValidated = OnTokenValidatedAsync;
+                o.Events.OnRemoteFailure = ctx =>
+                {
+                    ctx.HandleResponse();
+                    var error = ctx.Failure?.Message ?? "signin_failed";
+                    ctx.Response.Redirect("/signin-error?code=" + Uri.EscapeDataString(error.Length > 120 ? error[..120] : error));
+                    return Task.CompletedTask;
+                };
+            });
+        return services;
+    }
+
+    private static Task ApiAware(RedirectContext<CookieAuthenticationOptions> ctx, int status, string code)
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api"))
+        {
+            ctx.Response.StatusCode = status;
+            return ctx.Response.WriteAsJsonAsync(new { code });
+        }
+        ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    }
+
+    private static async Task OnTokenValidatedAsync(TokenValidatedContext ctx)
+    {
+        var principal = ctx.Principal!;
+        var services = ctx.HttpContext.RequestServices;
+        var store = services.GetRequiredService<IAdminSessionStore>();
+        var sub = principal.FindFirst(BaClaims.Sub)?.Value;
+        var tid = principal.FindFirst(BaClaims.Tid)?.Value;
+        if (sub is null || tid is null)
+        {
+            ctx.Fail("id_token_without_sub_or_tid");
+            return;
+        }
+
+        if (ctx.Properties!.Items.ContainsKey(ReauthParameter))
+        {
+            // Re-authentication must be real: auth_time within the window (spec 8; we check, not only ask).
+            var authTime = long.TryParse(principal.FindFirst(BaClaims.AuthTime)?.Value, out var t) ? DateTimeOffset.FromUnixTimeSeconds(t) : DateTimeOffset.MinValue;
+            if (DateTimeOffset.UtcNow - authTime > TimeSpan.FromMinutes(5))
+            {
+                ctx.Fail("reauth_not_performed");
+                return;
+            }
+        }
+
+        var tokens = ctx.TokenEndpointResponse!;
+        var session = new AdminSession
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Sub = sub,
+            TenantId = tid,
+            BlueIdSid = principal.FindFirst(BaClaims.Sid)?.Value,
+            RefreshToken = tokens.RefreshToken,
+            IdToken = tokens.IdToken,
+            AuthTime = long.TryParse(principal.FindFirst(BaClaims.AuthTime)?.Value, out var at) ? DateTimeOffset.FromUnixTimeSeconds(at) : DateTimeOffset.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow,
+            LastSeenAt = DateTimeOffset.UtcNow,
+        };
+        var bid = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<BlueAdminOptions>>().Value.BlueId;
+        if (tokens.AccessToken is not null)
+        {
+            var expires = int.TryParse(tokens.ExpiresIn, out var e) ? e : 300;
+            var scopes = string.Join(' ', (bid.DirectoryScopes + " " + (bid.AdminScope ?? "")).Split(' ', StringSplitOptions.RemoveEmptyEntries).Distinct());
+            session.Tokens[bid.DirectoryResource + " " + bid.DirectoryScopes] = new CachedToken { AccessToken = tokens.AccessToken, ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expires) };
+            if (scopes != bid.DirectoryScopes) session.Tokens[bid.DirectoryResource + " " + scopes] = session.Tokens[bid.DirectoryResource + " " + bid.DirectoryScopes];
+            if (!string.IsNullOrWhiteSpace(bid.AdminScope)) session.Tokens[bid.DirectoryResource + " " + bid.AdminScope] = session.Tokens[bid.DirectoryResource + " " + bid.DirectoryScopes];
+        }
+        await store.SaveAsync(session, ctx.HttpContext.RequestAborted);
+
+        var identity = (ClaimsIdentity)principal.Identity!;
+        identity.AddClaim(new Claim(BaClaims.SessionId, session.Id));
+        // Array claims (bid_admin_roles, amr) arrive as one claim per element with MapInboundClaims = false; act stays raw JSON.
+    }
+
+    /// <summary>Every request: the server session exists and BlueID has not revoked the person or session (contract 7.5).</summary>
+    private static async Task ValidatePrincipalAsync(CookieValidatePrincipalContext ctx)
+    {
+        var services = ctx.HttpContext.RequestServices;
+        var sessionId = ctx.Principal?.FindFirst(BaClaims.SessionId)?.Value;
+        var store = services.GetRequiredService<IAdminSessionStore>();
+        var session = sessionId is null ? null : await store.GetAsync(sessionId, ctx.HttpContext.RequestAborted);
+        var revoked = session is null ? null : await services.GetRequiredService<IBlueIdRevocations>().CheckAsync(ctx.Principal!, ctx.HttpContext.RequestAborted);
+        if (session is null || revoked is not null)
+        {
+            if (session is not null) await store.DeleteAsync(session.Id, CancellationToken.None);
+            ctx.RejectPrincipal();
+            await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return;
+        }
+        if (DateTimeOffset.UtcNow - session.LastSeenAt > TimeSpan.FromMinutes(1))
+        {
+            session.LastSeenAt = DateTimeOffset.UtcNow;
+            await store.SaveAsync(session, CancellationToken.None);
+        }
+    }
+}

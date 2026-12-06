@@ -1,0 +1,61 @@
+using System.Text.Json;
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Infrastructure.Integrations.Downstream;
+using BlueAdmin.Infrastructure.Options;
+using Microsoft.Extensions.Options;
+using static BlueAdmin.Infrastructure.Integrations.Downstream.DownstreamExtensions;
+
+namespace BlueAdmin.Infrastructure.Integrations.BlueId;
+
+/// <summary>Documented parts of BlueID /admin/v1 (see <see cref="IBlueIdAdmin"/>). Needs the delegated admin scope (request B-02).</summary>
+public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOptions> options) : IBlueIdAdmin
+{
+    private const string Base = "/admin/v1";
+
+    public bool AdminApiEnabled => !string.IsNullOrWhiteSpace(options.Value.BlueId.AdminScope);
+
+    private async Task<SourceResult<DownstreamResponse>> Send(HttpMethod method, string path, object? body, AuditInfo? audit, CancellationToken ct)
+    {
+        if (!AdminApiEnabled) return SourceResult<DownstreamResponse>.Fail(SourceState.AwaitingBlueId, "B-02");
+        return await downstream.SendAsync(new DownstreamRequest
+        {
+            System = Systems.BlueId, Method = method, Path = Base + path, Body = body, Audit = audit,
+            Scope = options.Value.BlueId.AdminScope,
+        }, ct);
+    }
+
+    public async Task<SourceResult<JsonElement>> InviteGuestAsync(string email, string displayName, int expiresInDays, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/guests/invitations", new { email, displayName, expiresInDays }, new AuditInfo("guest.invite", "user", email, displayName), ct)).AsJson();
+
+    public async Task<SourceResult<JsonElement>> ListGuestsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/guests", null, null, ct)).AsJson();
+
+    public async Task<SourceResult<DirectoryUser>> CreateResourceAccountAsync(string kind, string userPrincipalName, string displayName, int? capacity, string? location, string? managerId, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/resource-accounts", new { kind, userPrincipalName, displayName, capacity, location, managerId },
+            new AuditInfo("resource.create", "user", userPrincipalName, displayName, new Dictionary<string, string> { ["kind"] = kind }), ct)).As<DirectoryUser>();
+
+    public async Task<SourceResult<bool>> DisableUserAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/disable", null, new AuditInfo("user.signin.block", "user", id, displayName), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/aliases", new { address },
+            new AuditInfo("user.alias.add", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/users/" + Q(id) + "/manager", new { id = managerId },
+            new AuditInfo("user.manager.set", "user", id, displayName, new Dictionary<string, string> { ["manager"] = managerId }), ct)).AsDone();
+
+    public async Task<SourceResult<JsonElement>> GetTokenPolicyAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/policies/tokens", null, null, ct)).AsJson();
+
+    public async Task<SourceResult<JsonElement>> PutTokenPolicyAsync(int? accessTokenMinutes, int? refreshTokenDays, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/policies/tokens", new { accessTokenMinutes, refreshTokenDays }, new AuditInfo("policy.tokens.update", "setting", "tokens"), ct)).AsJson();
+
+    public async Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/platform/tenants/" + Q(tenantId) + "/support-sessions", new { userId, reason, minutes },
+            new AuditInfo("support.session.open", "user", userId, null, new Dictionary<string, string> { ["tenant"] = tenantId, ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) }), ct)).AsJson();
+
+    public async Task<SourceResult<JsonElement>> ListPlatformTenantsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/platform/tenants", null, null, ct)).AsJson();
+}

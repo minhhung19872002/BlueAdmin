@@ -7,7 +7,7 @@ node_modules/
 web/dist/
 web/test-results/
 web/playwright-report/
-src/BlueAdmin.Api/wwwroot/app/
+src/BlueAdmin.Api/wwwroot/
 TestResults/
 *.log
 deploy/.env

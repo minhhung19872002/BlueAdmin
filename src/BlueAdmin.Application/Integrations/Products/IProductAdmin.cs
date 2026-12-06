@@ -1,0 +1,35 @@
+using System.Text.Json;
+using BlueAdmin.Application.Abstractions;
+
+namespace BlueAdmin.Application.Integrations.Products;
+
+/// <summary>A product registered with BlueAdmin (operator configuration, admin contract 2.1).</summary>
+public sealed record ProductInfo(string Key, string Name, string Resource, string? BaseUrl, string? AdminCenterUrl, string Scope);
+
+/// <summary>
+/// The admin contract client (docs/05-hop-dong-quan-tri.md). One instance serves every product; the product key selects base
+/// address, resource and scope. Answers <see cref="SourceState.Unsupported"/> when the product has not implemented the endpoint.
+/// </summary>
+public interface IProductAdmin
+{
+    IReadOnlyList<ProductInfo> Products { get; }
+    ProductInfo? Find(string key);
+
+    Task<SourceResult<ProductSummary>> GetSummaryAsync(string product, CallIdentity identity, string? appTenant, CancellationToken ct);
+    Task<SourceResult<ProductHealth>> GetHealthAsync(string product, CallIdentity identity, CancellationToken ct);
+    Task<SourceResult<JsonElement>> GetUserCardAsync(string product, string sub, CancellationToken ct);
+    Task<SourceResult<JsonElement>> PatchUserCardAsync(string product, string sub, string etag, IReadOnlyDictionary<string, JsonElement> values, string? userName, CancellationToken ct);
+    Task<SourceResult<ProvisioningState>> GetProvisioningAsync(string product, string sub, CancellationToken ct);
+    Task<SourceResult<IReadOnlyList<OffboardingStep>>> GetOffboardingStepsAsync(string product, string sub, CancellationToken ct);
+    Task<SourceResult<OffboardingResult>> RunOffboardingAsync(string product, string sub, IReadOnlyList<OffboardingSelection> steps, bool dryRun, Guid requestId, string? userName, CancellationToken ct);
+    Task<SourceResult<OperationInfo>> GetOperationAsync(string product, string id, CancellationToken ct);
+    Task<SourceResult<IReadOnlyList<DnsRecord>>> GetDomainRecordsAsync(string product, string domain, bool check, CancellationToken ct);
+    Task<SourceResult<IReadOnlyList<ReportDefinition>>> ListReportsAsync(string product, CancellationToken ct);
+    Task<SourceResult<ReportData>> GetReportAsync(string product, string name, string period, string? cursor, CancellationToken ct);
+    Task<SourceResult<JsonElement>> GetSettingsAsync(string product, CancellationToken ct);
+    Task<SourceResult<JsonElement>> PatchSettingsAsync(string product, string etag, IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct);
+    Task<SourceResult<JsonElement>> GetAuditAsync(string product, AuditQuery query, CancellationToken ct);
+    Task<SourceResult<IReadOnlyList<LinkItem>>> GetLinksAsync(string product, CancellationToken ct);
+}
+
+public sealed record AuditQuery(DateTimeOffset From, DateTimeOffset To, string? Actor, string? Action, string? Target, string? Q, int Top, string? Cursor);

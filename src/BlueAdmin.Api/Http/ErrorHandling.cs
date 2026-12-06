@@ -1,0 +1,30 @@
+using BlueAdmin.Application.Abstractions;
+
+namespace BlueAdmin.Api.Http;
+
+/// <summary>Errors leave BlueAdmin with a stable <c>code</c> (spec 0.7); the UI translates codes, the server never sends text.</summary>
+public sealed class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandlingMiddleware> log)
+{
+    public async Task InvokeAsync(HttpContext ctx)
+    {
+        try
+        {
+            await next(ctx);
+        }
+        catch (AppException ex) when (!ctx.Response.HasStarted)
+        {
+            ctx.Response.StatusCode = ex.Status;
+            await ctx.Response.WriteAsJsonAsync(new { code = ex.Code, field = ex.Field });
+        }
+        catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
+        {
+            // Client went away.
+        }
+        catch (Exception ex) when (!ctx.Response.HasStarted)
+        {
+            log.LogError(ex, "Unhandled error on {Path}", ctx.Request.Path);
+            ctx.Response.StatusCode = 500;
+            await ctx.Response.WriteAsJsonAsync(new { code = "internal_error", traceId = ctx.TraceIdentifier });
+        }
+    }
+}

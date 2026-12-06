@@ -1,0 +1,80 @@
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
+using BlueAdmin.Infrastructure.Audit;
+using BlueAdmin.Infrastructure.Integrations.BlueId;
+using BlueAdmin.Infrastructure.Integrations.Downstream;
+using BlueAdmin.Infrastructure.Integrations.Products;
+using BlueAdmin.Infrastructure.Options;
+using BlueAdmin.Infrastructure.Persistence;
+using BlueAdmin.Infrastructure.Sessions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using StackExchange.Redis;
+
+namespace BlueAdmin.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>Database, Valkey, sessions, audit and every integration (D3).</summary>
+    public static IServiceCollection AddBlueAdminInfrastructure(this IServiceCollection services, IConfiguration config, BlueAdminOptions options)
+    {
+        var db = config.GetConnectionString("Db") ?? throw new InvalidOperationException("BA_CONNECTIONSTRINGS__DB is required.");
+        services.AddDbContext<BlueAdminDbContext>(o => o
+            .UseNpgsql(db, n => n.MigrationsHistoryTable("__ef_migrations", "public").EnableRetryOnFailure(3))
+            .UseSnakeCaseNamingConvention());
+        services.AddScoped<IBlueAdminDb>(sp => sp.GetRequiredService<BlueAdminDbContext>());
+
+        services.AddSingleton<IConnectionMultiplexer>(_ => Valkey(config).Value);
+
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IAdminActionLog, AdminActionLog>();
+        services.AddScoped<IActionRecorder, ActionRecorder>();
+        services.AddSingleton<IAdminSessionStore, ValkeyAdminSessionStore>();
+        services.AddSingleton<IDownstreamCache, ValkeyDownstreamCache>();
+        services.AddScoped<IDelegatedTokens, DelegatedTokens>();
+        services.AddScoped<IAppTokens, AppTokens>();
+        services.AddScoped<IDownstream, Downstream>();
+        services.AddScoped<IBlueIdDirectory, BlueIdDirectory>();
+        services.AddScoped<IBlueIdAdmin, BlueIdAdmin>();
+        services.AddScoped<IProductAdmin, ProductAdmin>();
+
+        services.AddHttpClient(Downstream.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => CreateHandler(options.BlueId.CaFile));
+        return services;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<ConnectionMultiplexer>> Connections = new(StringComparer.Ordinal);
+
+    /// <summary>One Valkey connection per process and address (sessions, cache, data protection keys, BlueID stores).</summary>
+    public static Lazy<ConnectionMultiplexer> Valkey(IConfiguration config)
+    {
+        var cs = config["Valkey"] ?? throw new InvalidOperationException("BA_VALKEY is required.");
+        return Connections.GetOrAdd(cs, c => new Lazy<ConnectionMultiplexer>(() => ConnectionMultiplexer.Connect(c)));
+    }
+
+    /// <summary>Handler trusting the system store plus, in dev, one extra root (BlueID docs/12 section 3 — never disables validation).</summary>
+    public static HttpMessageHandler CreateHandler(string? caFile)
+    {
+        var handler = new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+        if (string.IsNullOrWhiteSpace(caFile)) return handler;
+        var root = X509CertificateLoader.LoadCertificateFromFile(caFile);
+        handler.SslOptions = new SslClientAuthenticationOptions
+        {
+            RemoteCertificateValidationCallback = (_, cert, _, errors) =>
+            {
+                if (errors == SslPolicyErrors.None) return true;
+                if (cert is null || (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != 0) return false;
+                using var chain = new X509Chain();
+                chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+                chain.ChainPolicy.CustomTrustStore.Add(root);
+                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                return chain.Build(new X509Certificate2(cert));
+            },
+        };
+        return handler;
+    }
+}

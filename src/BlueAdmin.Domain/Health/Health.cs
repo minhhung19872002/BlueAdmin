@@ -1,0 +1,83 @@
+using BlueAdmin.Domain.Common;
+
+namespace BlueAdmin.Domain.Health;
+
+/// <summary>Services shown on the service health page (spec 5, health.incidents.service).</summary>
+public static class ServiceKeys
+{
+    public const string Mail = "MAIL";
+    public const string Chat = "CHAT";
+    public const string Drive = "DRIVE";
+    public const string Site = "SITE";
+    public const string Id = "ID";
+    public const string Admin = "ADMIN";
+
+    public static readonly IReadOnlyList<string> All = [Id, Mail, Chat, Drive, Site, Admin];
+
+    public static bool IsKnown(string? value) => value is not null && All.Contains(value);
+}
+
+public enum IncidentStatus
+{
+    Investigating,
+    ServiceDegraded,
+    ServiceInterrupted,
+    Restoring,
+    Resolved,
+    PostIncidentReport,
+}
+
+public enum IncidentClassification
+{
+    Incident,
+    Advisory,
+}
+
+public enum ComponentStatus
+{
+    Operational,
+    Degraded,
+    Interrupted,
+}
+
+public sealed class IncidentUpdate
+{
+    public DateTimeOffset At { get; set; }
+    public LocalizedText Text { get; set; } = new();
+    public IncidentStatus Status { get; set; }
+    public string? Author { get; set; }
+}
+
+public sealed class Incident : Entity
+{
+    public string Service { get; set; } = ServiceKeys.Mail;
+    public LocalizedText Title { get; set; } = new();
+    public IncidentStatus Status { get; set; }
+    public IncidentClassification Classification { get; set; }
+    public LocalizedText Impact { get; set; } = new();
+    public DateTimeOffset StartAt { get; set; }
+    public DateTimeOffset? EndAt { get; set; }
+
+    /// <summary>Tenants affected; null = every tenant.</summary>
+    public List<string>? AffectedTenants { get; set; }
+
+    public List<IncidentUpdate> Updates { get; set; } = [];
+    public bool AutoDetected { get; set; }
+
+    /// <summary>When an operator schedules it; not visible to tenants before.</summary>
+    public DateTimeOffset? PublishAt { get; set; }
+
+    public bool IsOpen => Status is not (IncidentStatus.Resolved or IncidentStatus.PostIncidentReport);
+
+    public bool AppliesTo(string tenantId) => AffectedTenants is null || AffectedTenants.Contains(tenantId, StringComparer.Ordinal);
+}
+
+public sealed class ProbeResult : Entity
+{
+    public string Service { get; set; } = ServiceKeys.Mail;
+    public string Component { get; set; } = "";
+    public DateTimeOffset CheckedAt { get; set; }
+    public ComponentStatus Status { get; set; }
+    public int? LatencyMs { get; set; }
+    public string? Message { get; set; }
+}

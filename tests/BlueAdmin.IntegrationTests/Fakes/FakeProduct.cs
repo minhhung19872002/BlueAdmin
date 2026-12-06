@@ -1,0 +1,389 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace BlueAdmin.IntegrationTests.Fakes;
+
+public enum FakeProductMode
+{
+    Normal,
+
+    /// <summary>Every endpoint answers 500.</summary>
+    Broken,
+
+    /// <summary>Every endpoint waits 5 s (BlueAdmin times out at 3 s).</summary>
+    Slow,
+
+    /// <summary>The product has not implemented the admin contract (404 without code).</summary>
+    NotImplemented,
+
+    /// <summary>Contract 2.0 (other MAJOR).</summary>
+    NextMajor,
+}
+
+/// <summary>
+/// Test-only product implementing admin contract 1.0 (docs/05-hop-dong-quan-tri.md): token on behalf of the admin with the product
+/// admin scope, its own role check, envelope, BlueAdmin-Contract header, ETag/412, dry run, idempotent offboarding.
+/// </summary>
+public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, string scope, string adminRole) : IAsyncDisposable
+{
+    private WebApplication? _app;
+    public string Key { get; } = key;
+    public string Resource { get; } = resource;
+    public string Scope { get; } = scope;
+    public string BaseUrl { get; private set; } = "";
+    public FakeProductMode Mode { get; set; } = FakeProductMode.Normal;
+    public TimeSpan ProvisionDelay { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>sub → (state, since).</summary>
+    public ConcurrentDictionary<string, (string State, DateTimeOffset Since)> Provisioning { get; } = new();
+    public ConcurrentDictionary<string, Dictionary<string, JsonElement>> Cards { get; } = new();
+    public Dictionary<string, JsonElement> Settings { get; } = new() { ["externalSharing"] = JsonSerializer.SerializeToElement("ONLY_ORG"), ["quotaGb"] = JsonSerializer.SerializeToElement(50) };
+    public int SettingsVersion { get; private set; } = 1;
+    public ConcurrentDictionary<string, string> OffboardingRuns { get; } = new();
+    public List<(string Sub, string Step, JsonElement Parameters)> ExecutedSteps { get; } = [];
+    private int _calls;
+
+    public int Calls => _calls;
+
+    public async Task StartAsync()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        _app = builder.Build();
+        _app.Use(async (ctx, next) =>
+        {
+            Interlocked.Increment(ref _calls);
+            switch (Mode)
+            {
+                case FakeProductMode.Broken:
+                    ctx.Response.StatusCode = 500;
+                    return;
+                case FakeProductMode.Slow:
+                    await Task.Delay(TimeSpan.FromSeconds(5), ctx.RequestAborted);
+                    break;
+                case FakeProductMode.NotImplemented:
+                    ctx.Response.StatusCode = 404;
+                    return;
+            }
+            ctx.Response.Headers["BlueAdmin-Contract"] = Mode == FakeProductMode.NextMajor ? "2.0" : "1.0";
+            await next(ctx);
+        });
+        Map(_app);
+        await _app.StartAsync();
+        BaseUrl = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First().TrimEnd('/');
+        blueId.ProductResources[Resource] = Scope;
+        blueId.LicenseChanged += OnLicenseChanged;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        blueId.LicenseChanged -= OnLicenseChanged;
+        if (_app is not null) await _app.DisposeAsync();
+    }
+
+    private void OnLicenseChanged(FakeUser user, string sku, bool added)
+    {
+        if (!sku.StartsWith(Key.ToLowerInvariant() + ".", StringComparison.Ordinal)) return;
+        if (!added)
+        {
+            Provisioning[user.Id] = ("NOT_LICENSED", DateTimeOffset.UtcNow);
+            return;
+        }
+        // Provisioning takes a moment at a real product: "sent" is not "done" (spec lesson 4).
+        Provisioning[user.Id] = ("PENDING", DateTimeOffset.UtcNow);
+        _ = Task.Delay(ProvisionDelay).ContinueWith(_ => Provisioning[user.Id] = ("PROVISIONED", DateTimeOffset.UtcNow), TaskScheduler.Default);
+    }
+
+    private static IResult Ok(object data, HttpContext ctx, string? etag = null, int status = 200)
+    {
+        if (etag is not null) ctx.Response.Headers.ETag = etag;
+        return Results.Json(new { success = true, data, message = (string?)null, errors = Array.Empty<object>() }, statusCode: status);
+    }
+
+    private static IResult Fail(int status, string code, string? field = null) =>
+        Results.Json(new { success = false, data = (object?)null, message = code, errors = new[] { new { code, field } } }, statusCode: status);
+
+    private async Task<(string? Sub, string? Tid, IResult? Error)> AuthAsync(HttpContext ctx, bool allowApp = false)
+    {
+        var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, Resource);
+        if (jwt is null) return (null, null, Fail(401, "unauthorized"));
+        if (!jwt.GetClaim("scp").Value.Split(' ').Contains(Scope)) return (null, null, Fail(403, "insufficient_scope"));
+        // The product decides itself (contract 2.3): its admin role, or global admin when BlueID emits it (B-05).
+        var roles = FakeBlueId.Values(jwt, "roles");
+        var adminRoles = FakeBlueId.Values(jwt, "bid_admin_roles");
+        if (!roles.Contains(adminRole) && !adminRoles.Contains("GLOBAL_ADMIN") && !adminRoles.Contains(Key + "_ADMIN")) return (null, null, Fail(403, "forbidden"));
+        return (jwt.Subject, jwt.GetClaim("tid").Value, null);
+    }
+
+    private string Lang(HttpContext ctx) => ctx.Request.Headers.AcceptLanguage.ToString().StartsWith("vi", StringComparison.Ordinal) ? "vi" : "en";
+
+    private string L(HttpContext ctx, string en, string vi) => Lang(ctx) == "vi" ? vi : en;
+
+    private void Map(WebApplication app)
+    {
+        var g = app.MapGroup("/blueadmin/v1");
+
+        g.MapGet("/summary", async ctx =>
+        {
+            var (sub, _, err) = await AuthAsync(ctx, true);
+            await (sub is null ? err! : Ok(new
+            {
+                product = Key,
+                metrics = new[] { new { key = "accounts", labelKey = Key + ".summary.accounts", label = L(ctx, "Accounts", "Tài khoản"), value = Provisioning.Count, unit = "count" } },
+                actions = new[]
+                {
+                    new { code = Key + "_DOMAIN_RECORD_MISSING", severity = "WARNING", titleKey = Key + ".action.dns", title = L(ctx, "A DNS record is missing", "Thiếu một bản ghi DNS"), count = 1, deepLink = BaseUrl + "/admin/domains", target = new { type = "domain", id = "acme.test" } },
+                },
+                generatedAt = DateTimeOffset.UtcNow,
+            }, ctx)).ExecuteAsync(ctx);
+        });
+
+        g.MapGet("/health", async ctx =>
+        {
+            var (sub, _, err) = await AuthAsync(ctx, true);
+            await (sub is null ? err! : Ok(new
+            {
+                status = "OPERATIONAL",
+                components = new[] { new { key = "api", labelKey = Key + ".health.api", label = "API", status = "OPERATIONAL", checkedAt = DateTimeOffset.UtcNow } },
+                checkedAt = DateTimeOffset.UtcNow,
+            }, ctx)).ExecuteAsync(ctx);
+        });
+
+        g.MapGet("/users/{sub}/card", async (HttpContext ctx, string sub) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!blueId.Data.Users.TryGetValue(sub, out var u) || u.TenantId != tid) return Fail(404, "user_not_found");
+            return Ok(Card(ctx, sub), ctx, CardEtag(sub));
+        });
+
+        g.MapMethods("/users/{sub}/card", ["PATCH"], async (HttpContext ctx, string sub) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!blueId.Data.Users.TryGetValue(sub, out var u) || u.TenantId != tid) return Fail(404, "user_not_found");
+            var ifMatch = ctx.Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
+            if (ifMatch != CardEtag(sub)) return Fail(412, "etag_mismatch");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var values = body.GetProperty("values");
+            foreach (var p in values.EnumerateObject())
+            {
+                if (p.Name == "usedBytes") return Fail(400, "validation_failed", "usedBytes");
+                if (p.Name != "forwardTo" && p.Name != "quotaGb") return Fail(400, "validation_failed", p.Name);
+            }
+            var card = Cards.GetOrAdd(sub, _ => []);
+            foreach (var p in values.EnumerateObject()) card[p.Name] = p.Value.Clone();
+            card["__v"] = JsonSerializer.SerializeToElement((card.TryGetValue("__v", out var v) ? v.GetInt32() : 1) + 1);
+            return Ok(Card(ctx, sub), ctx, CardEtag(sub));
+        });
+
+        g.MapGet("/users/{sub}/provisioning", async (HttpContext ctx, string sub) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!blueId.Data.Users.TryGetValue(sub, out var u) || u.TenantId != tid) return Fail(404, "user_not_found");
+            var (state, since) = Provisioning.TryGetValue(sub, out var p) ? p : ("NOT_LICENSED", DateTimeOffset.UtcNow);
+            return Ok(new { state, since, detailKey = (string?)null, detail = (string?)null }, ctx);
+        });
+
+        g.MapGet("/users/{sub}/offboarding", async (HttpContext ctx, string sub) =>
+        {
+            var (caller, _, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return Ok(new
+            {
+                steps = new object[]
+                {
+                    new { id = "keepData", titleKey = Key + ".off.keep", title = L(ctx, "Keep the data for the manager", "Giữ dữ liệu cho quản lý"), defaultSelected = true, destructive = false, requires = Array.Empty<string>(), conflicts = new[] { "wipeData" },
+                          parameters = new[] { new { key = "grantTo", type = "user", labelKey = Key + ".off.grantTo", label = L(ctx, "Give access to", "Cho phép truy cập"), value = (object?)null, editable = true, required = true } } },
+                    new { id = "wipeData", titleKey = Key + ".off.wipe", title = L(ctx, "Delete the data now", "Xoá dữ liệu ngay"), defaultSelected = false, destructive = true, requires = Array.Empty<string>(), conflicts = new[] { "keepData" }, parameters = Array.Empty<object>() },
+                },
+            }, ctx);
+        });
+
+        g.MapPost("/users/{sub}/offboarding", async (HttpContext ctx, string sub) =>
+        {
+            var (caller, _, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var dryRun = body.GetProperty("dryRun").GetBoolean();
+            var requestId = body.GetProperty("requestId").GetString()!;
+            var steps = body.GetProperty("steps").EnumerateArray().ToList();
+            var ids = steps.Select(s => s.GetProperty("id").GetString()!).ToList();
+            if (ids.Contains("keepData") && ids.Contains("wipeData")) return Fail(409, "step_conflict");
+            if (!dryRun && OffboardingRuns.ContainsKey(requestId))
+            {
+                return Ok(new { results = ids.Select(i => new { id = i, status = "SUCCEEDED", messageKey = (string?)null, message = (string?)null }), operation = (object?)null }, ctx);
+            }
+            var results = new List<object>();
+            foreach (var s in steps)
+            {
+                var id = s.GetProperty("id").GetString()!;
+                var parameters = s.TryGetProperty("parameters", out var p) ? p.Clone() : default;
+                if (id == "keepData" && (parameters.ValueKind != JsonValueKind.Object || !parameters.TryGetProperty("grantTo", out _)))
+                {
+                    results.Add(new { id, status = dryRun ? "WOULD_FAIL" : "FAILED", messageKey = Key + ".off.grantToRequired", message = L(ctx, "Choose who gets access", "Chọn người được truy cập") });
+                    continue;
+                }
+                if (!dryRun) ExecutedSteps.Add((sub, id, parameters));
+                results.Add(new { id, status = dryRun ? "WOULD_SUCCEED" : "SUCCEEDED", messageKey = (string?)null, message = (string?)null });
+            }
+            if (!dryRun) OffboardingRuns[requestId] = sub;
+            return Ok(new { results, operation = (object?)null }, ctx);
+        });
+
+        g.MapGet("/domains/{domain}/records", async (HttpContext ctx, string domain) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!blueId.Data.Tenants[tid!].Domains.Any(d => d.Name == domain)) return Fail(404, "domain_not_found");
+            var check = ctx.Request.Query["check"] == "true";
+            return Ok(new
+            {
+                items = new[]
+                {
+                    new { id = "mx", type = "MX", name = domain, value = "mx." + Key.ToLowerInvariant() + ".blue.test", priority = (int?)10, ttl = 3600, required = true, purposeKey = Key + ".dns.mx", purpose = L(ctx, "Receive mail", "Nhận thư"),
+                          check = check ? new { status = "OK", found = new[] { "10 mx." + Key.ToLowerInvariant() + ".blue.test" }, checkedAt = DateTimeOffset.UtcNow } : null },
+                    new { id = "spf", type = "TXT", name = domain, value = "v=spf1 include:spf." + Key.ToLowerInvariant() + ".blue.test -all", priority = (int?)null, ttl = 3600, required = true, purposeKey = Key + ".dns.spf", purpose = "SPF",
+                          check = check ? new { status = "MISSING", found = Array.Empty<string>(), checkedAt = DateTimeOffset.UtcNow } : null },
+                },
+            }, ctx);
+        });
+
+        g.MapGet("/reports", async ctx =>
+        {
+            var (sub, _, err) = await AuthAsync(ctx, true);
+            await (sub is null ? err! : Ok(new
+            {
+                items = new object[]
+                {
+                    new { name = "activeUsers", titleKey = Key + ".rep.active", title = L(ctx, "Active users", "Người dùng hoạt động"), kind = "DAILY", periods = new[] { "D7", "D30", "D90", "D180" },
+                          columns = new object[] { new { key = "date", type = "date", label = L(ctx, "Date", "Ngày") }, new { key = "activeUsers", type = "int", label = L(ctx, "Active users", "Người hoạt động"), chart = true } } },
+                    new { name = "usage", titleKey = Key + ".rep.usage", title = L(ctx, "Usage per user", "Mức dùng theo người"), kind = "PER_USER", periods = new[] { "D7", "D30" },
+                          columns = new object[] { new { key = "user", type = "user", label = L(ctx, "User", "Người dùng") }, new { key = "bytes", type = "bytes", label = L(ctx, "Storage", "Dung lượng") } } },
+                },
+            }, ctx)).ExecuteAsync(ctx);
+        });
+
+        g.MapGet("/reports/{name}", async (HttpContext ctx, string name) =>
+        {
+            var (sub, tid, err) = await AuthAsync(ctx, true);
+            if (sub is null) return err!;
+            var period = ctx.Request.Query["period"].ToString();
+            var days = period switch { "D7" => 7, "D30" => 30, "D90" => 90, "D180" => 180, _ => 0 };
+            if (days == 0) return Fail(400, "period_unsupported");
+            var to = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+            if (name == "activeUsers")
+            {
+                var rows = Enumerable.Range(0, days).Select(i => new Dictionary<string, object> { ["date"] = to.AddDays(-i).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), ["activeUsers"] = 10 + (i % 5) }).ToList();
+                if (ctx.Request.Headers.Accept.ToString().Contains("text/csv", StringComparison.Ordinal))
+                {
+                    return Results.Text("﻿Date,Active users\n" + string.Join('\n', rows.Select(r => r["date"] + "," + r["activeUsers"])), "text/csv");
+                }
+                return Ok(new { name, period, from = to.AddDays(1 - days).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), to = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), generatedAt = DateTimeOffset.UtcNow,
+                    columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "activeUsers", type = "int", label = "Active users", chart = true } }, rows, nextCursor = (string?)null }, ctx);
+            }
+            if (name == "usage")
+            {
+                var users = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal).ToList();
+                var rows = users.Select(u => new Dictionary<string, object> { ["user"] = new { id = u.Id, displayName = u.DisplayName, userPrincipalName = u.Upn }, ["bytes"] = 1024L * 1024 * (u.Upn.Length) }).ToList();
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "bytes", type = "bytes", label = "Storage" } }, rows, nextCursor = (string?)null }, ctx);
+            }
+            return Fail(404, "report_not_found");
+        });
+
+        g.MapGet("/settings", async ctx =>
+        {
+            var (sub, _, err) = await AuthAsync(ctx);
+            await (sub is null ? err! : Ok(SettingsDoc(ctx), ctx, "\"s" + SettingsVersion + "\"")).ExecuteAsync(ctx);
+        });
+
+        g.MapMethods("/settings", ["PATCH"], async (HttpContext ctx) =>
+        {
+            var (sub, _, err) = await AuthAsync(ctx);
+            if (sub is null) return err!;
+            var ifMatch = ctx.Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
+            if (ifMatch != "\"s" + SettingsVersion + "\"") return Fail(412, "etag_mismatch");
+            var values = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("values");
+            foreach (var p in values.EnumerateObject())
+            {
+                if (!Settings.ContainsKey(p.Name)) return Fail(400, "validation_failed", p.Name);
+                if (p.Name == "quotaGb" && (p.Value.ValueKind != JsonValueKind.Number || p.Value.GetInt32() is < 1 or > 1024)) return Fail(400, "validation_failed", p.Name);
+            }
+            foreach (var p in values.EnumerateObject()) Settings[p.Name] = p.Value.Clone();
+            SettingsVersion++;
+            return Ok(SettingsDoc(ctx), ctx, "\"s" + SettingsVersion + "\"");
+        });
+
+        g.MapGet("/audit", async ctx =>
+        {
+            var (sub, _, err) = await AuthAsync(ctx);
+            await (sub is null ? err! : Ok(new
+            {
+                items = new[] { new { id = Key + "-a1", occurredAt = DateTimeOffset.UtcNow.AddHours(-1), actor = new { type = "user", id = sub, displayName = "Admin" }, action = Key.ToLowerInvariant() + ".settings.update", actionLabel = "Settings changed", target = new { type = "setting", id = "externalSharing", displayName = "External sharing" }, result = "SUCCESS", ip = "203.0.113.5", details = new Dictionary<string, string>() } },
+                nextCursor = (string?)null,
+            }, ctx)).ExecuteAsync(ctx);
+        });
+
+        g.MapGet("/links", async ctx =>
+        {
+            var (sub, _, err) = await AuthAsync(ctx);
+            await (sub is null ? err! : Ok(new
+            {
+                items = new object[]
+                {
+                    new { key = "admin_center", labelKey = Key + ".link.admin", label = Key + " admin center", url = BaseUrl + "/admin" },
+                    new { key = "user_settings", labelKey = Key + ".link.user", label = "User settings", urlTemplate = BaseUrl + "/admin/users/{sub}" },
+                },
+            }, ctx)).ExecuteAsync(ctx);
+        });
+    }
+
+    private string CardEtag(string sub) => "\"c" + (Cards.TryGetValue(sub, out var c) && c.TryGetValue("__v", out var v) ? v.GetInt32() : 1) + "\"";
+
+    private object Card(HttpContext ctx, string sub)
+    {
+        var card = Cards.GetOrAdd(sub, _ => []);
+        var (state, _) = Provisioning.TryGetValue(sub, out var p) ? p : ("NOT_LICENSED", DateTimeOffset.UtcNow);
+        return new
+        {
+            product = Key,
+            etag = CardEtag(sub),
+            titleKey = Key + ".card.title", title = Key,
+            status = new { state, labelKey = Key + ".state." + state, label = state },
+            groups = new[] { new { key = "main", labelKey = Key + ".card.main", label = L(ctx, "General", "Chung") } },
+            fields = new object[]
+            {
+                new { key = "usedBytes", type = "bytes", labelKey = Key + ".card.used", label = L(ctx, "Used", "Đã dùng"), value = 1048576L, editable = false, group = "main" },
+                new { key = "quotaGb", type = "int", labelKey = Key + ".card.quota", label = L(ctx, "Quota (GB)", "Hạn mức (GB)"), value = card.TryGetValue("quotaGb", out var q) ? q : JsonSerializer.SerializeToElement(50), editable = true, group = "main", constraints = new { min = 1, max = 1024 } },
+                new { key = "forwardTo", type = "email", labelKey = Key + ".card.forward", label = L(ctx, "Forward to", "Chuyển tiếp tới"), value = card.TryGetValue("forwardTo", out var f) ? f : default, editable = true, group = "main" },
+                new { key = "future", type = "hologram", labelKey = Key + ".card.future", label = "Future type", value = "x", editable = true, group = "main" },
+            },
+            links = new[] { new { key = "user_settings", labelKey = Key + ".link.user", label = "Open", url = BaseUrl + "/admin/users/" + sub } },
+        };
+    }
+
+    private object SettingsDoc(HttpContext ctx) => new
+    {
+        product = Key,
+        etag = "\"s" + SettingsVersion + "\"",
+        sections = new[] { new { key = "sharing", labelKey = Key + ".set.sharing", label = L(ctx, "Sharing", "Chia sẻ") } },
+        fields = new object[]
+        {
+            new { key = "externalSharing", type = "enum", group = "sharing", tags = new[] { "security" }, value = Settings["externalSharing"], editable = true, labelKey = Key + ".set.ext", label = L(ctx, "External sharing", "Chia sẻ ra ngoài"),
+                  constraints = new { options = new[] { new { value = "ANYONE", label = "Anyone" }, new { value = "ONLY_ORG", label = "Only organisation" } } } },
+            new { key = "quotaGb", type = "int", group = "sharing", value = Settings["quotaGb"], editable = true, labelKey = Key + ".set.quota", label = "Quota", constraints = new { min = 1, max = 1024 } },
+        },
+        links = new[] { new { key = "admin_center", label = "Admin", url = BaseUrl + "/admin" } },
+    };
+}

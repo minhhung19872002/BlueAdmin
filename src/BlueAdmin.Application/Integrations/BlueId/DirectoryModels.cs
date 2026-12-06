@@ -1,0 +1,131 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace BlueAdmin.Application.Integrations.BlueId;
+
+// Objects of BlueID /directory/v1 (contract 1.21, section 8.3). Unknown fields are ignored and unknown enum values are kept as
+// strings (contract section 1 rules 1–2), so every enum-like field is a string here.
+
+public sealed record UserAddress(string Address, string Type);
+
+public sealed record ResourceInfo(string Kind, int? Capacity, string? Location);
+
+public sealed record DirectoryUser
+{
+    public required string Id { get; init; }
+    public string? TenantId { get; init; }
+    public string UserPrincipalName { get; init; } = "";
+    public string DisplayName { get; init; } = "";
+    public string? GivenName { get; init; }
+    public string? FamilyName { get; init; }
+    public string? Mail { get; init; }
+    public IReadOnlyList<UserAddress>? Addresses { get; init; }
+    public string? JobTitle { get; init; }
+    public string? Department { get; init; }
+    public string? Office { get; init; }
+    public string? MobilePhone { get; init; }
+    public string? BusinessPhone { get; init; }
+    public string? EmployeeId { get; init; }
+    public string? ManagerId { get; init; }
+    public string? OrgUnitId { get; init; }
+    public string AccountType { get; init; } = "MEMBER";
+    public string? HomeTenantId { get; init; }
+    public string? Source { get; init; }
+    public string? ExternalId { get; init; }
+    public string Status { get; init; } = "ACTIVE";
+    public bool AccountEnabled { get; init; } = true;
+    public string? Locale { get; init; }
+    public string? TimeZone { get; init; }
+    public string? UsageLocation { get; init; }
+    public IReadOnlyList<string>? Licenses { get; init; }
+    public ResourceInfo? Resource { get; init; }
+    public DateTimeOffset? CreatedAt { get; init; }
+    public DateTimeOffset? UpdatedAt { get; init; }
+    public DateTimeOffset? LastSignInAt { get; init; }
+    public DateTimeOffset? DeletedAt { get; init; }
+    public DateTimeOffset? RestoreUntil { get; init; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; init; }
+
+    public bool IsGuest => string.Equals(AccountType, "GUEST", StringComparison.Ordinal);
+    public bool IsResource => string.Equals(AccountType, "RESOURCE", StringComparison.Ordinal);
+}
+
+public sealed record DirectoryGroup
+{
+    public required string Id { get; init; }
+    public string DisplayName { get; init; } = "";
+    public string? Description { get; init; }
+    public string? Mail { get; init; }
+
+    /// <summary>SECURITY | DISTRIBUTION | MAIL_SECURITY (extensible).</summary>
+    public string Type { get; init; } = "SECURITY";
+
+    /// <summary>ASSIGNED | DYNAMIC.</summary>
+    public string Membership { get; init; } = "ASSIGNED";
+    public string? DynamicRule { get; init; }
+    public string? Visibility { get; init; }
+    public string? Source { get; init; }
+    public string? ExternalId { get; init; }
+    public DateTimeOffset? CreatedAt { get; init; }
+    public DateTimeOffset? UpdatedAt { get; init; }
+}
+
+public sealed record GroupMember(string Type, string Id, string? DisplayName, string? Mail);
+
+public sealed record DirectoryDomain
+{
+    public required string Name { get; init; }
+    public string? UnicodeName { get; init; }
+    public bool Verified { get; init; }
+    public DateTimeOffset? VerifiedAt { get; init; }
+    public bool IsDefault { get; init; }
+    public bool Federated { get; init; }
+
+    /// <summary>(1.21) ["email"] = mail of the domain at Blue products; [] = identity only. Unknown values are ignored.</summary>
+    public IReadOnlyList<string>? SupportedServices { get; init; }
+}
+
+public sealed record DirectoryTenant(string Id, string Name, string? DefaultLocale, string? DefaultTimeZone, string? DataRegion, string? Status);
+
+public sealed record OrgUnit(string Id, string? ParentId, string Name);
+
+public sealed record LicenseAssignment(string Sku, string? Resource, IReadOnlyList<string>? AssignedVia);
+
+public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, long? Count = null);
+
+/// <summary>Query of GET /directory/v1/users (contract 8.2).</summary>
+public sealed record UserQuery
+{
+    public string? Filter { get; init; }
+    public string? Select { get; init; }
+    public string? OrderBy { get; init; }
+    public int Top { get; init; } = 100;
+    public string? Cursor { get; init; }
+    public bool Count { get; init; }
+}
+
+/// <summary>Body of POST /directory/v1/users with the fields the contract documents (8.4, 8.6, 13). See request B-15.</summary>
+public sealed record CreateDirectoryUser
+{
+    public required string UserPrincipalName { get; init; }
+    public required string DisplayName { get; init; }
+    public string? GivenName { get; init; }
+    public string? FamilyName { get; init; }
+    public string? JobTitle { get; init; }
+    public string? Department { get; init; }
+    public string? Office { get; init; }
+    public string? MobilePhone { get; init; }
+    public string? ManagerId { get; init; }
+    public string? OrgUnitId { get; init; }
+    public string? UsageLocation { get; init; }
+    public string AccountType { get; init; } = "MEMBER";
+    public ResourceInfo? Resource { get; init; }
+}
+
+/// <summary>Filter language helpers (contract 8.2: strings in double quotes).</summary>
+public static class DirectoryFilter
+{
+    public static string Quote(string value) => "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+}

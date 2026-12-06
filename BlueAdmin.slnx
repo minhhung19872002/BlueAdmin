@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BlueAdmin.Api/BlueAdmin.Api.csproj" />
+    <Project Path="src/BlueAdmin.Application/BlueAdmin.Application.csproj" />
+    <Project Path="src/BlueAdmin.Domain/BlueAdmin.Domain.csproj" />
+    <Project Path="src/BlueAdmin.Infrastructure/BlueAdmin.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BlueAdmin.ContractTests/BlueAdmin.ContractTests.csproj" />
+    <Project Path="tests/BlueAdmin.IntegrationTests/BlueAdmin.IntegrationTests.csproj" />
+    <Project Path="tests/BlueAdmin.UnitTests/BlueAdmin.UnitTests.csproj" />
+  </Folder>
+</Solution>

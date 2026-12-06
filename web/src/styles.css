@@ -1,0 +1,94 @@
+/* Colours only through the --ba-* variables set from theme/tokens.ts. Logical properties keep RTL right. */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--ba-bg);
+  color: var(--ba-text);
+}
+
+.ba-root {
+  min-height: 100%;
+}
+
+.ba-skip {
+  position: absolute;
+  inset-inline-start: -9999px;
+}
+
+.ba-skip:focus {
+  inset-inline-start: 8px;
+  top: 8px;
+  z-index: 1000;
+  padding: 8px 12px;
+  background: var(--ba-surface);
+  color: var(--ba-text);
+  outline: 2px solid var(--ba-primary);
+}
+
+.ba-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 16px;
+}
+
+.ba-brand,
+.ba-header-text,
+.ba-header-text:hover {
+  color: var(--ba-topBarText) !important;
+}
+
+.ba-search {
+  max-width: 480px;
+  flex: 1;
+}
+
+.ba-sider {
+  border-inline-end: 1px solid var(--ba-border);
+}
+
+.ba-nav-item {
+  display: inline-flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ba-content {
+  padding: 24px;
+  outline: none;
+}
+
+.ba-page-head {
+  width: 100%;
+  justify-content: space-between;
+  margin-block-end: 16px;
+}
+
+.ba-h1 {
+  margin: 0 !important;
+  font-size: 24px !important;
+}
+
+.ba-card-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.ba-card-hidden {
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ba-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

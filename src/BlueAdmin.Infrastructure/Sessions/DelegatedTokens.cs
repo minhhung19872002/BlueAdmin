@@ -1,0 +1,102 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Infrastructure.Options;
+using BlueID.AspNetCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+
+namespace BlueAdmin.Infrastructure.Sessions;
+
+/// <summary>Gives the current session id (the <c>ba_sid</c> claim of the cookie).</summary>
+public interface ICurrentSession
+{
+    string? SessionId { get; }
+}
+
+public sealed record TokenOutcome(string? AccessToken, SourceState State, string? Reason)
+{
+    public static TokenOutcome Ok(string token) => new(token, SourceState.Ok, null);
+}
+
+public interface IDelegatedTokens
+{
+    /// <summary>An access token of the signed-in admin for <paramref name="resource"/> (BlueID contract 3.2: refresh token with another resource).</summary>
+    Task<TokenOutcome> GetAsync(string resource, string scope, CancellationToken ct);
+}
+
+/// <summary>
+/// Delegated tokens per resource from the session's refresh token. Refresh tokens rotate (contract 4): every refresh runs under the
+/// session lock and the new refresh token is stored before the lock is released, so parallel calls never reuse an old one.
+/// </summary>
+public sealed class DelegatedTokens(
+    ICurrentSession current,
+    IAdminSessionStore sessions,
+    IHttpClientFactory http,
+    IOptions<BlueAdminOptions> options,
+    IOptions<BlueIdOptions> blueIdOptions,
+    ConfigurationManager<OpenIdConnectConfiguration> metadata,
+    ILogger<DelegatedTokens> log) : IDelegatedTokens
+{
+    private static readonly TimeSpan Margin = TimeSpan.FromSeconds(60);
+
+    public async Task<TokenOutcome> GetAsync(string resource, string scope, CancellationToken ct)
+    {
+        var sessionId = current.SessionId;
+        if (sessionId is null) return new TokenOutcome(null, SourceState.TokenUnavailable, "no_session");
+        var key = resource + " " + scope;
+
+        var session = await sessions.GetAsync(sessionId, ct);
+        if (session is null) return new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired");
+        if (Fresh(session, key) is { } cached) return TokenOutcome.Ok(cached);
+
+        await using var held = await sessions.LockAsync(sessionId, TimeSpan.FromSeconds(8), ct);
+        if (held is null) return new TokenOutcome(null, SourceState.Unavailable, "session_busy");
+
+        // Another request may have refreshed while we waited.
+        session = await sessions.GetAsync(sessionId, ct);
+        if (session is null) return new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired");
+        if (Fresh(session, key) is { } again) return TokenOutcome.Ok(again);
+        if (session.RefreshToken is null) return new TokenOutcome(null, SourceState.TokenUnavailable, "no_refresh_token");
+
+        var config = await metadata.GetConfigurationAsync(ct);
+        var form = new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = session.RefreshToken,
+            ["client_id"] = blueIdOptions.Value.ClientId ?? options.Value.BlueId.ClientId,
+            ["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            ["client_assertion"] = BlueIdTokenClient.CreateAssertion(blueIdOptions.Value, options.Value.BlueId.Issuer),
+            ["resource"] = resource,
+            ["scope"] = scope,
+        };
+        using var client = http.CreateClient(BlueIdDefaults.HttpClient);
+        using var response = await client.PostAsync(config.TokenEndpoint, new FormUrlEncodedContent(form), ct);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = body.TryGetProperty("error", out var e) ? e.GetString() : null;
+            log.LogWarning("BlueID refused a token for {Resource}: {Error}", resource, error);
+            return error switch
+            {
+                // The refresh token is dead (revoked, expired, reused): the admin must sign in again.
+                "invalid_grant" => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
+                // BlueAdmin may not ask for this resource or scope yet (requests B-02, B-04).
+                "invalid_target" or "invalid_scope" or "unauthorized_client" => new TokenOutcome(null, SourceState.AwaitingBlueId, resource.EndsWith("/directory", StringComparison.Ordinal) ? "B-02" : "B-04"),
+                _ => new TokenOutcome(null, SourceState.Unavailable, error ?? ((int)response.StatusCode).ToString()),
+            };
+        }
+
+        var access = body.GetProperty("access_token").GetString()!;
+        var expiresIn = body.TryGetProperty("expires_in", out var exp) ? exp.GetInt32() : 300;
+        if (body.TryGetProperty("refresh_token", out var rt) && rt.GetString() is { } newRefresh) session.RefreshToken = newRefresh;
+        session.Tokens[key] = new CachedToken { AccessToken = access, ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn) };
+        await sessions.SaveAsync(session, ct);
+        return TokenOutcome.Ok(access);
+    }
+
+    private static string? Fresh(AdminSession session, string key) =>
+        session.Tokens.TryGetValue(key, out var t) && t.ExpiresAt - Margin > DateTimeOffset.UtcNow ? t.AccessToken : null;
+}

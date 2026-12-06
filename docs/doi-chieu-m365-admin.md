@@ -8,8 +8,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 
 | Mã | Chức năng | Hành vi của M365 admin center | Nguồn | BlueAdmin | Khác biệt | Bằng chứng |
 |---|---|---|---|---|---|---|
-| A-001 | Bố cục, điều hướng, chế độ rút gọn/đầy đủ | xem research A-001 | research A-001 | Chưa làm | | |
-| A-002 | Trang chủ — thẻ | xem research A-002 | research A-002 | Chưa làm | | |
+| A-001 | Bố cục, điều hướng, chế độ rút gọn/đầy đủ | xem research A-001 | research A-001 | Xong (Phase 1) | Điều hướng tính ở máy chủ theo vai trò; ghim mục, thu gọn, chế độ đơn giản lưu theo người (`/api/me/prefs`); thêm giao diện tối | `Phase1Tests.Navigation_is_pruned_by_role_on_the_server`, `SecurityTests`, `web/src/__tests__/scan.test.ts` |
+| A-002 | Trang chủ — thẻ | xem research A-002 | research A-002 | Đang làm | Phase 1: thẻ sắp xếp/ẩn được, lưu theo người; dữ liệu trong thẻ ở Phase 7 | `Phase1Tests.Writes_need_the_csrf_header` (lưu bố cục) |
 | A-003 | Ô tìm kiếm quản trị | xem research A-003 | research A-003 | Chưa làm | | |
 | A-010 | Người dùng đang hoạt động | xem research A-010 | research A-010 | Chưa làm | | |
 | A-011 | Thêm người dùng (trình hướng dẫn) | xem research A-011 | research A-011 | Chưa làm | | |

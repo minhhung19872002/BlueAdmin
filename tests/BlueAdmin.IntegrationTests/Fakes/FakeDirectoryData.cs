@@ -1,0 +1,95 @@
+using System.Collections.Concurrent;
+
+namespace BlueAdmin.IntegrationTests.Fakes;
+
+// Test-only data of the fake BlueID (contract 1.21 objects). Never used outside tests.
+
+public sealed class FakeUser
+{
+    public string Id { get; init; } = Guid.NewGuid().ToString("D");
+    public required string TenantId { get; init; }
+    public required string Upn { get; set; }
+    public required string DisplayName { get; set; }
+    public string? GivenName { get; set; }
+    public string? FamilyName { get; set; }
+    public string? JobTitle { get; set; }
+    public string? Department { get; set; }
+    public string? ManagerId { get; set; }
+    public string? OrgUnitId { get; set; }
+    public string AccountType { get; set; } = "MEMBER";
+    public string Status { get; set; } = "ACTIVE";
+    public bool AccountEnabled { get; set; } = true;
+    public string Locale { get; set; } = "en";
+    public string TimeZone { get; set; } = "UTC";
+    public List<string> Licenses { get; } = [];
+
+    /// <summary>BlueID admin role codes (claim bid_admin_roles, request B-05).</summary>
+    public List<string> AdminRoles { get; } = [];
+
+    /// <summary>App roles per product resource (claim roles of that resource).</summary>
+    public Dictionary<string, List<string>> AppRoles { get; } = [];
+
+    public string? ResourceKind { get; set; }
+    public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? DeletedAt { get; set; }
+    public DateTimeOffset? LastSignInAt { get; set; }
+    public int Version { get; set; } = 1;
+    public string ETag => "W/\"" + Version + "\"";
+}
+
+public sealed class FakeGroup
+{
+    public string Id { get; init; } = Guid.NewGuid().ToString("D");
+    public required string TenantId { get; init; }
+    public required string DisplayName { get; set; }
+    public string Type { get; set; } = "SECURITY";
+    public string Membership { get; set; } = "ASSIGNED";
+    public string? Mail { get; set; }
+    public string Visibility { get; set; } = "PUBLIC";
+    public List<(string Type, string Id)> Members { get; } = [];
+    public List<string> Owners { get; } = [];
+}
+
+public sealed class FakeTenant
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public string DefaultLocale { get; init; } = "en";
+    public List<(string Name, bool IsDefault, string[] Services)> Domains { get; } = [];
+
+    /// <summary>SKU → purchased seats.</summary>
+    public Dictionary<string, int> Seats { get; } = [];
+}
+
+/// <summary>The fake BlueID's state, shared with tests to arrange and assert.</summary>
+public sealed class FakeDirectoryData
+{
+    public ConcurrentDictionary<string, FakeTenant> Tenants { get; } = new();
+    public ConcurrentDictionary<string, FakeUser> Users { get; } = new();
+    public ConcurrentDictionary<string, FakeGroup> Groups { get; } = new();
+
+    public FakeTenant AddTenant(string id, string name, string domain)
+    {
+        var t = new FakeTenant { Id = id, Name = name };
+        t.Domains.Add((domain, true, ["email"]));
+        t.Seats["mail.standard"] = 10;
+        t.Seats["chat.standard"] = 10;
+        t.Seats["drive.standard"] = 10;
+        Tenants[id] = t;
+        return t;
+    }
+
+    public FakeUser AddUser(string tenantId, string upn, string name, params string[] adminRoles)
+    {
+        var u = new FakeUser { TenantId = tenantId, Upn = upn, DisplayName = name };
+        u.AdminRoles.AddRange(adminRoles);
+        Users[u.Id] = u;
+        return u;
+    }
+
+    public FakeUser ByUpn(string upn) => Users.Values.Single(u => string.Equals(u.Upn, upn, StringComparison.OrdinalIgnoreCase));
+
+    public int SeatsUsed(string tenantId, string sku) =>
+        Users.Values.Count(u => u.TenantId == tenantId && u.DeletedAt is null && u.Licenses.Contains(sku));
+}

@@ -1,0 +1,66 @@
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Security;
+using BlueAdmin.Domain.Prefs;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueAdmin.Application.Features.Me;
+
+public sealed record MeDto(
+    string Sub,
+    string TenantId,
+    string? DisplayName,
+    string? Email,
+    string? UserPrincipalName,
+    IReadOnlyList<string> Roles,
+    IReadOnlyList<string> Permissions,
+    IReadOnlyList<NavItemDto> Navigation,
+    PrefsDto Prefs,
+    string Locale,
+    string TimeZone,
+    bool IsSupportSession,
+    bool IsTenantAdmin);
+
+public sealed record NavItemDto(string Key, string Module, string Path, bool InSimplifiedView, IReadOnlyList<NavItemDto> Children)
+{
+    public static NavItemDto From(NavItem n) => new(n.Key, n.Module, n.Path, n.InSimplifiedView, n.Children.Select(From).ToList());
+}
+
+public sealed record PrefsDto(IReadOnlyList<HomeCard> HomeLayout, IReadOnlyList<string> PinnedNav, bool SimplifiedView, string? Locale, string? TimeZone, IReadOnlyList<string> DismissedActions);
+
+public sealed record GetMe : IRequest<MeDto>;
+
+public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IRequestHandler<GetMe, MeDto>
+{
+    public async Task<MeDto> Handle(GetMe request, CancellationToken ct)
+    {
+        var prefs = await db.UserPrefs.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == admin.TenantId && p.UserSub == admin.Sub, ct);
+        var roles = admin.Roles;
+        return new MeDto(
+            admin.Sub,
+            admin.TenantId,
+            admin.DisplayName,
+            admin.Email,
+            admin.UserPrincipalName,
+            roles.OrderBy(r => r, StringComparer.Ordinal).ToList(),
+            PermissionMap.All(roles).Select(p => p.ToString()).ToList(),
+            Navigation.For(roles).Select(NavItemDto.From).ToList(),
+            ToDto(prefs),
+            prefs?.Locale ?? admin.Locale,
+            prefs?.TimeZone ?? admin.TimeZone,
+            admin.IsSupportSession,
+            AdminRoles.IsAnyTenantAdmin(roles));
+    }
+
+    public static PrefsDto ToDto(UserPrefs? p) => p is null
+        ? new PrefsDto(DefaultHome, [], false, null, null, [])
+        : new PrefsDto(p.HomeLayout.Count > 0 ? p.HomeLayout : DefaultHome, p.PinnedNav, p.SimplifiedView, p.Locale, p.TimeZone, p.DismissedActions);
+
+    /// <summary>Home cards (spec 6.1) in their default order.</summary>
+    public static readonly IReadOnlyList<HomeCard> DefaultHome =
+    [
+        new() { Key = "users" }, new() { Key = "billing" }, new() { Key = "domains" }, new() { Key = "health" },
+        new() { Key = "messages" }, new() { Key = "recommended" }, new() { Key = "support" }, new() { Key = "setup" },
+        new() { Key = "products" },
+    ];
+}

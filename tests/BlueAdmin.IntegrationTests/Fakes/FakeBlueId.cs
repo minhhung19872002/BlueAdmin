@@ -1,0 +1,303 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace BlueAdmin.IntegrationTests.Fakes;
+
+/// <summary>
+/// Test-only BlueID following contract 1.21 where BlueAdmin uses it: discovery, JWKS, authorize (code + PKCE S256, resource),
+/// token (authorization_code, refresh_token with rotation and reuse detection, private_key_jwt with typ client-authentication+jwt),
+/// /directory/v1 (users, licenses, groups, domains, tenant, orgUnits) with tenant isolation and admin checks. Behaviour of the
+/// pending requests is switchable: B-04 (product resources for blueadmin), B-05 (claim bid_admin_roles).
+/// </summary>
+public sealed class FakeBlueId : IAsyncDisposable
+{
+    public const string ClientId = "blueadmin";
+    private WebApplication? _app;
+    private readonly ECDsa _signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private readonly ConcurrentDictionary<string, CodeGrant> _codes = new();
+    private readonly ConcurrentDictionary<string, RefreshGrant> _refresh = new();
+    private readonly ConcurrentDictionary<string, bool> _assertionJtis = new();
+    private readonly ConcurrentDictionary<string, bool> _revokedSessions = new();
+
+    public FakeDirectoryData Data { get; } = new();
+    public string Issuer { get; private set; } = "";
+    public string DirectoryResource => Issuer.TrimEnd('/') + "/directory";
+
+    /// <summary>BlueAdmin client's public key (the private key is given to BlueAdmin).</summary>
+    public ECDsa ClientKey { get; } = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+    public string ClientKeyPem => ClientKey.ExportPkcs8PrivateKeyPem();
+
+    /// <summary>The person the authorize endpoint signs in (no login UI in the fake).</summary>
+    public string? NextUserUpn { get; set; }
+
+    /// <summary>Request B-04: may blueadmin obtain tokens for product resources?</summary>
+    public bool ProductTokensAllowed { get; set; } = true;
+
+    /// <summary>Request B-05: emit bid_admin_roles in tokens?</summary>
+    public bool EmitAdminRoles { get; set; } = true;
+
+    /// <summary>Product resources with their delegated admin scope (request B-04).</summary>
+    public Dictionary<string, string> ProductResources { get; } = [];
+
+    /// <summary>Called after a license change (stands for the BlueID event user.license_changed to products).</summary>
+    public event Action<FakeUser, string, bool>? LicenseChanged;
+
+    public List<string> AuthorizeRequests { get; } = [];
+    private int _tokenRequests;
+
+    public int TokenRequests => _tokenRequests;
+
+    public async Task StartAsync()
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        _app = builder.Build();
+        Map(_app);
+        await _app.StartAsync();
+        var address = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        Issuer = address.TrimEnd('/') + "/";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_app is not null) await _app.DisposeAsync();
+        _signingKey.Dispose();
+        ClientKey.Dispose();
+    }
+
+    private sealed record CodeGrant(string UserId, string RedirectUri, string Challenge, string Resource, string Scope, string? Nonce, string Sid, long AuthTime, DateTimeOffset Expires);
+
+    private sealed record RefreshGrant(string UserId, string Sid, string Scope, long AuthTime, string Chain);
+
+    private ECDsaSecurityKey Key => new(_signingKey) { KeyId = "fake-1" };
+
+    private void Map(WebApplication app)
+    {
+        app.MapGet("/.well-known/openid-configuration", () => Results.Json(new
+        {
+            issuer = Issuer,
+            authorization_endpoint = Issuer + "connect/authorize",
+            token_endpoint = Issuer + "connect/token",
+            end_session_endpoint = Issuer + "connect/logout",
+            jwks_uri = Issuer + ".well-known/jwks.json",
+            response_types_supported = new[] { "code" },
+            subject_types_supported = new[] { "public" },
+            id_token_signing_alg_values_supported = new[] { "ES256", "RS256" },
+            code_challenge_methods_supported = new[] { "S256" },
+            token_endpoint_auth_methods_supported = new[] { "private_key_jwt" },
+            acr_values_supported = new[] { "urn:blueid:acr:1fa", "urn:blueid:acr:mfa", "urn:blueid:acr:phr" },
+        }));
+        app.MapGet("/.well-known/jwks.json", () =>
+        {
+            var jwk = JsonWebKeyConverter.ConvertFromECDsaSecurityKey(Key);
+            return Results.Json(new { keys = new[] { new { kty = jwk.Kty, crv = jwk.Crv, x = jwk.X, y = jwk.Y, kid = jwk.Kid, use = "sig", alg = "ES256" } } });
+        });
+        app.MapGet("/connect/authorize", Authorize);
+        app.MapPost("/connect/token", (Delegate)TokenAsync);
+        app.MapGet("/connect/logout", () => Results.Ok());
+        FakeDirectoryApi.Map(app, this);
+    }
+
+    private IResult Authorize(HttpContext ctx)
+    {
+        var q = ctx.Request.Query;
+        AuthorizeRequests.Add(ctx.Request.QueryString.Value ?? "");
+        if (q["client_id"] != ClientId) return Results.BadRequest("unknown client");
+        var redirect = q["redirect_uri"].ToString();
+        if (q["code_challenge_method"] != "S256" || string.IsNullOrEmpty(q["code_challenge"])) return Error(redirect, q["state"], "invalid_request");
+        var resource = q["resource"].ToString();
+        if (string.IsNullOrEmpty(resource)) return Error(redirect, q["state"], "invalid_target");
+        var user = NextUserUpn is null ? null : Data.Users.Values.FirstOrDefault(u => string.Equals(u.Upn, NextUserUpn, StringComparison.OrdinalIgnoreCase));
+        if (user is null || !user.AccountEnabled || user.DeletedAt is not null) return Error(redirect, q["state"], "access_denied");
+        var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var sid = Guid.NewGuid().ToString("D");
+        _codes[code] = new CodeGrant(user.Id, redirect, q["code_challenge"]!, resource, q["scope"].ToString(), q["nonce"], sid,
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds(), DateTimeOffset.UtcNow.AddSeconds(60));
+        user.LastSignInAt = DateTimeOffset.UtcNow;
+        return Results.Redirect(redirect + "?code=" + code + "&state=" + Uri.EscapeDataString(q["state"].ToString()) + "&iss=" + Uri.EscapeDataString(Issuer));
+    }
+
+    private static IResult Error(string redirect, string? state, string error) =>
+        Results.Redirect(redirect + "?error=" + error + "&state=" + Uri.EscapeDataString(state ?? ""));
+
+    private static IResult TokenError(string error, int status = 400) => Results.Json(new { error }, statusCode: status);
+
+    private async Task<IResult> TokenAsync(HttpContext ctx)
+    {
+        Interlocked.Increment(ref _tokenRequests);
+        var form = await ctx.Request.ReadFormAsync();
+        if (!await ValidAssertionAsync(form["client_assertion"].ToString(), form["client_assertion_type"].ToString())) return TokenError("invalid_client", 401);
+        var grant = form["grant_type"].ToString();
+        var resource = form["resource"].ToString();
+        if (grant == "authorization_code")
+        {
+            if (!_codes.TryRemove(form["code"].ToString(), out var code) || code.Expires < DateTimeOffset.UtcNow) return TokenError("invalid_grant");
+            var verifier = form["code_verifier"].ToString();
+            var challenge = Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+            if (challenge != code.Challenge || form["redirect_uri"] != code.RedirectUri) return TokenError("invalid_grant");
+            if (!string.IsNullOrEmpty(resource) && resource != code.Resource) return TokenError("invalid_target");
+            var user = Data.Users[code.UserId];
+            var chain = Guid.NewGuid().ToString("N");
+            var refresh = NewRefresh(new RefreshGrant(user.Id, code.Sid, code.Scope, code.AuthTime, chain));
+            return Results.Json(new
+            {
+                access_token = AccessToken(user, code.Resource, ResourceScopes(code.Scope, code.Resource), code.Sid, code.AuthTime),
+                token_type = "Bearer",
+                expires_in = 900,
+                refresh_token = refresh,
+                id_token = IdToken(user, code.Nonce, code.Sid, code.AuthTime),
+            });
+        }
+        if (grant == "refresh_token")
+        {
+            var presented = form["refresh_token"].ToString();
+            if (!_refresh.TryRemove(presented, out var old))
+            {
+                // Reuse of a rotated refresh token revokes the whole chain (contract 4).
+                foreach (var kv in _refresh.Where(kv => kv.Value.Chain == ChainOf(presented)).ToList()) _refresh.TryRemove(kv.Key, out _);
+                return TokenError("invalid_grant");
+            }
+            _used[presented] = old.Chain;
+            if (_revokedSessions.ContainsKey(old.Sid)) return TokenError("invalid_grant");
+            var user = Data.Users[old.UserId];
+            if (!user.AccountEnabled || user.DeletedAt is not null) return TokenError("invalid_grant");
+            var scope = form["scope"].ToString();
+            if (resource != DirectoryResource)
+            {
+                if (!ProductTokensAllowed || !ProductResources.TryGetValue(resource, out var productScope)) return TokenError("invalid_target");
+                if (!string.IsNullOrEmpty(scope) && scope.Split(' ').Any(s => s != productScope)) return TokenError("invalid_scope");
+                scope = productScope;
+            }
+            else
+            {
+                var allowed = new[] { "directory.read", "directory.readwrite" };
+                if (!string.IsNullOrEmpty(scope) && scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(s => !allowed.Contains(s))) return TokenError("invalid_scope");
+                if (string.IsNullOrEmpty(scope)) scope = "directory.read directory.readwrite";
+            }
+            var refresh = NewRefresh(old);
+            return Results.Json(new
+            {
+                access_token = AccessToken(user, resource, scope, old.Sid, old.AuthTime),
+                token_type = "Bearer",
+                expires_in = 900,
+                refresh_token = refresh,
+            });
+        }
+        return TokenError("unsupported_grant_type");
+    }
+
+    private readonly ConcurrentDictionary<string, string> _used = new();
+
+    private string? ChainOf(string token) => _used.TryGetValue(token, out var chain) ? chain : null;
+
+    private string NewRefresh(RefreshGrant grant)
+    {
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        _refresh[token] = grant;
+        return token;
+    }
+
+    /// <summary>Ends a BlueID session (refresh tokens of it stop working).</summary>
+    public void RevokeSession(string sid) => _revokedSessions[sid] = true;
+
+    public int RefreshTokenReuseCount => _used.Count;
+
+    private static string ResourceScopes(string scope, string resource) =>
+        string.Join(' ', scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => s.StartsWith("directory.", StringComparison.Ordinal) || s.EndsWith(".admin", StringComparison.Ordinal)));
+
+    private async Task<bool> ValidAssertionAsync(string assertion, string type)
+    {
+        if (type != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" || string.IsNullOrEmpty(assertion)) return false;
+        var result = await new JsonWebTokenHandler().ValidateTokenAsync(assertion, new TokenValidationParameters
+        {
+            ValidIssuer = ClientId,
+            ValidAudiences = [Issuer, Issuer + "connect/token"],
+            IssuerSigningKey = new ECDsaSecurityKey(ClientKey),
+            ValidTypes = ["client-authentication+jwt"],
+            ValidateLifetime = true,
+            TryAllIssuerSigningKeys = true,
+        });
+        if (!result.IsValid) return false;
+        var jwt = (JsonWebToken)result.SecurityToken;
+        if (jwt.Subject != ClientId) return false;
+        return _assertionJtis.TryAdd(jwt.Id, true);
+    }
+
+    public string AccessToken(FakeUser user, string resource, string scope, string sid, long authTime)
+    {
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = user.Id, ["tid"] = user.TenantId, ["idtyp"] = "user", ["acct"] = "member", ["sid"] = sid, ["auth_time"] = authTime,
+            ["amr"] = new[] { "pwd" }, ["acr"] = "urn:blueid:acr:1fa", ["client_id"] = ClientId, ["scp"] = scope, ["scope"] = scope,
+            ["name"] = user.DisplayName, ["preferred_username"] = user.Upn, ["email"] = user.Upn, ["locale"] = user.Locale,
+            ["zoneinfo"] = user.TimeZone, ["ver"] = "1.0",
+            ["lic"] = user.Licenses.ToArray(),
+            ["roles"] = user.AppRoles.TryGetValue(resource, out var r) ? r.ToArray() : Array.Empty<string>(),
+        };
+        if (EmitAdminRoles) claims["bid_admin_roles"] = user.AdminRoles.ToArray();
+        return Sign(claims, resource, "at+jwt");
+    }
+
+    private string IdToken(FakeUser user, string? nonce, string sid, long authTime)
+    {
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = user.Id, ["tid"] = user.TenantId, ["sid"] = sid, ["auth_time"] = authTime, ["acct"] = "member",
+            ["name"] = user.DisplayName, ["preferred_username"] = user.Upn, ["email"] = user.Upn, ["locale"] = user.Locale,
+            ["zoneinfo"] = user.TimeZone, ["amr"] = new[] { "pwd" }, ["ver"] = "1.0",
+        };
+        if (nonce is not null) claims["nonce"] = nonce;
+        if (EmitAdminRoles) claims["bid_admin_roles"] = user.AdminRoles.ToArray();
+        return Sign(claims, ClientId, "JWT");
+    }
+
+    private string Sign(Dictionary<string, object> claims, string audience, string typ) =>
+        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = Issuer,
+            Audience = audience,
+            Claims = claims,
+            IssuedAt = DateTime.UtcNow,
+            NotBefore = DateTime.UtcNow.AddSeconds(-5),
+            Expires = DateTime.UtcNow.AddMinutes(15),
+            TokenType = typ,
+            SigningCredentials = new SigningCredentials(Key, SecurityAlgorithms.EcdsaSha256),
+            AdditionalHeaderClaims = new Dictionary<string, object>(),
+        });
+
+    /// <summary>Validates an access token the fake issued (used by the fake directory and fake products).</summary>
+    public async Task<JsonWebToken?> ValidateAccessTokenAsync(string? authorization, string audience)
+    {
+        if (authorization is null || !authorization.StartsWith("Bearer ", StringComparison.Ordinal)) return null;
+        var result = await new JsonWebTokenHandler().ValidateTokenAsync(authorization[7..], new TokenValidationParameters
+        {
+            ValidIssuer = Issuer,
+            ValidAudience = audience,
+            IssuerSigningKey = Key,
+            ValidTypes = ["at+jwt"],
+        });
+        if (!result.IsValid) return null;
+        var jwt = (JsonWebToken)result.SecurityToken;
+        return _revokedSessions.ContainsKey(jwt.GetClaim("sid").Value) ? null : jwt;
+    }
+
+    internal void RaiseLicenseChanged(FakeUser user, string sku, bool added) => LicenseChanged?.Invoke(user, sku, added);
+
+    public static string[] Values(JsonWebToken jwt, string claim) =>
+        jwt.TryGetPayloadValue<JsonElement>(claim, out var e) && e.ValueKind == JsonValueKind.Array
+            ? e.EnumerateArray().Select(x => x.GetString()!).ToArray()
+            : jwt.TryGetPayloadValue<string>(claim, out var s) ? [s] : [];
+}

@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useState } from 'react';
+import { App as AntApp, ConfigProvider, Spin } from 'antd';
+import enUS from 'antd/locale/en_US';
+import viVN from 'antd/locale/vi_VN';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useMe } from '../api/me';
+import { applyLocale, normalizeLocale } from '../i18n';
+import { cssVars, themeFor } from '../theme/theme';
+import type { Mode } from '../theme/tokens';
+import { AppShell } from '../components/AppShell';
+import { ErrorView, NoAccessPage, NotFoundPage, SignedOutPage, SignInErrorPage } from '../components/Pages';
+import { HomePage } from '../modules/home/HomePage';
+import { UiPrefsContext } from './prefs';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
+
+function initialMode(): Mode {
+  const saved = localStorage.getItem('ba-mode');
+  if (saved === 'dark' || saved === 'light') return saved;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function SignedInApp() {
+  const me = useMe();
+  const { t } = useTranslation();
+  useEffect(() => {
+    if (me.data) void applyLocale(me.data.locale);
+  }, [me.data]);
+
+  if (me.isPending) return <Spin size="large" tip={t('app.loading')} fullscreen />;
+  if (me.isError) return <ErrorView error={me.error} onRetry={() => void me.refetch()} />;
+  const data = me.data;
+  if (!data.isTenantAdmin && !data.permissions.includes('Operator')) return <NoAccessPage />;
+
+  return (
+    <AppShell me={data}>
+      <Routes>
+        <Route path="/" element={<HomePage me={data} />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </AppShell>
+  );
+}
+
+export function App() {
+  const [mode, setModeState] = useState<Mode>(initialMode);
+  const { i18n } = useTranslation();
+  const setMode = (m: Mode) => {
+    localStorage.setItem('ba-mode', m);
+    setModeState(m);
+  };
+  useEffect(() => {
+    for (const [k, v] of Object.entries(cssVars(mode))) document.documentElement.style.setProperty(k, v);
+    document.documentElement.dataset.mode = mode;
+  }, [mode]);
+  const prefs = useMemo(() => ({ mode, setMode }), [mode]);
+  const lng = normalizeLocale(i18n.language);
+
+  return (
+    <UiPrefsContext.Provider value={prefs}>
+      <ConfigProvider theme={themeFor(mode)} locale={lng === 'vi' ? viVN : enUS} direction={i18n.dir(lng)}>
+        <AntApp>
+          <QueryClientProvider client={queryClient}>
+            <BrowserRouter>
+              <Routes>
+                <Route path="/signed-out" element={<SignedOutPage />} />
+                <Route path="/signin-error" element={<SignInErrorPage />} />
+                <Route path="*" element={<SignedInApp />} />
+              </Routes>
+            </BrowserRouter>
+          </QueryClientProvider>
+        </AntApp>
+      </ConfigProvider>
+    </UiPrefsContext.Provider>
+  );
+}

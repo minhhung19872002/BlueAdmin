@@ -1,0 +1,119 @@
+using System.Text.Json.Serialization;
+using BlueAdmin.Api.Auth;
+using BlueAdmin.Api.Events;
+using BlueAdmin.Api.Http;
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Me;
+using BlueAdmin.Infrastructure;
+using BlueAdmin.Infrastructure.Options;
+using BlueAdmin.Infrastructure.Persistence;
+using BlueAdmin.Infrastructure.Sessions;
+using BlueID.AspNetCore;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+
+namespace BlueAdmin.Api;
+
+public static class BlueAdminHost
+{
+    public static WebApplication Build(string[] args, Action<WebApplicationBuilder>? configure = null)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        builder.Configuration.AddEnvironmentVariables("BA_");
+        configure?.Invoke(builder);
+
+        builder.Host.UseSerilog((ctx, cfg) => cfg.ReadFrom.Configuration(ctx.Configuration).WriteTo.Console());
+
+        var options = builder.Configuration.Get<BlueAdminOptions>() ?? new BlueAdminOptions();
+        builder.Services.Configure<BlueAdminOptions>(builder.Configuration);
+        if (string.IsNullOrWhiteSpace(options.BlueId.Issuer)) throw new InvalidOperationException("BA_BLUEID__ISSUER is required.");
+        var keyPem = options.BlueId.KeyPem ?? (options.BlueId.KeyFile is { Length: > 0 } f ? File.ReadAllText(f) : null);
+        if (string.IsNullOrWhiteSpace(keyPem)) throw new InvalidOperationException("BA_BLUEID__KEYFILE (private key of the blueadmin client, request B-01) is required.");
+        builder.Services.PostConfigure<BlueAdminOptions>(o => o.BlueId.KeyPem = keyPem);
+
+        builder.Services.AddBlueAdminInfrastructure(builder.Configuration, options);
+
+        // Shared BlueID stores (several BlueAdmin processes) registered before AddBlueId (BlueID docs/11 section 7).
+        builder.Services.AddSingleton<IBlueIdRevocations, ValkeyRevocations>();
+        builder.Services.AddSingleton<IBlueIdEventStore, ValkeyEventStore>();
+        builder.Services.AddBlueId(o =>
+        {
+            o.Issuer = options.BlueId.Issuer;
+            o.Resource = string.IsNullOrWhiteSpace(options.BlueId.Resource) ? options.BlueId.Issuer.TrimEnd('/') + "/blueadmin" : options.BlueId.Resource;
+            o.ClientId = options.BlueId.ClientId;
+            o.PrivateKeyPem = keyPem;
+            o.KeyId = options.BlueId.KeyId;
+            o.BackchannelHandler = DependencyInjection.CreateHandler(options.BlueId.CaFile);
+        });
+        builder.Services.AddScoped<IBlueIdEventHandler, SessionEndingEvents>();
+
+        builder.Services.AddDataProtection()
+            .SetApplicationName("blueadmin")
+            .PersistKeysToStackExchangeRedis(() => DependencyInjection.Valkey(builder.Configuration).Value.GetDatabase(), "ba:dp-keys");
+
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<CurrentAdmin>();
+        builder.Services.AddScoped<ICurrentAdmin>(sp => sp.GetRequiredService<CurrentAdmin>());
+        builder.Services.AddScoped<ICurrentSession>(sp => sp.GetRequiredService<CurrentAdmin>());
+
+        builder.Services.AddBlueAdminAuth(options);
+        builder.Services.AddAuthorization();
+        builder.Services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<GetMe>());
+        builder.Services.AddControllers().AddApplicationPart(typeof(BlueAdminHost).Assembly).AddJsonOptions(j =>
+        {
+            j.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            j.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        });
+        builder.Services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+            o.KnownIPNetworks.Clear();
+            o.KnownProxies.Clear();
+        });
+        builder.Services.AddBlueAdminJobs(builder.Configuration, options);
+
+        var app = builder.Build();
+        app.UseForwardedHeaders();
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseMiddleware<ErrorHandlingMiddleware>();
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+        app.UseAuthentication();
+        app.UseMiddleware<CsrfMiddleware>();
+        app.UseAuthorization();
+
+        app.MapGet("/healthz", () => Results.Ok(new { status = "OPERATIONAL" })).AllowAnonymous();
+        app.MapSignIn();
+        app.MapBackchannelLogout();
+        app.MapBlueIdEvents("/blueid/events");
+        app.MapControllers();
+        app.MapBlueAdminJobs();
+        app.MapFallback(ctx =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/api"))
+            {
+                ctx.Response.StatusCode = 404;
+                return ctx.Response.WriteAsJsonAsync(new { code = "not_found" });
+            }
+            var index = Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html");
+            if (!File.Exists(index))
+            {
+                ctx.Response.StatusCode = 404;
+                return Task.CompletedTask;
+            }
+            ctx.Response.ContentType = "text/html; charset=utf-8";
+            ctx.Response.Headers.CacheControl = "no-cache";
+            return ctx.Response.SendFileAsync(index);
+        });
+        return app;
+    }
+
+    public static async Task MigrateAsync(WebApplication app)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>();
+        await db.Database.MigrateAsync();
+    }
+}

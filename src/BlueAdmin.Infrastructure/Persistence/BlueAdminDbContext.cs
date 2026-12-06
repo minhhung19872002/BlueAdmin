@@ -1,0 +1,149 @@
+using System.Text.Json;
+using BlueAdmin.Domain.Audit;
+using BlueAdmin.Domain.Common;
+using BlueAdmin.Domain.Health;
+using BlueAdmin.Domain.Messages;
+using BlueAdmin.Domain.Prefs;
+using BlueAdmin.Domain.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace BlueAdmin.Infrastructure.Persistence;
+
+/// <summary>BlueAdmin's own data only (spec section 5). No users, groups, licenses, domains, mailboxes.</summary>
+public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> options) : DbContext(options), BlueAdmin.Application.Abstractions.IBlueAdminDb
+{
+    public DbSet<Incident> Incidents => Set<Incident>();
+    public DbSet<ProbeResult> ProbeResults => Set<ProbeResult>();
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PostRead> PostReads => Set<PostRead>();
+    public DbSet<DigestPrefs> DigestPrefs => Set<DigestPrefs>();
+    public DbSet<SupportRequest> SupportRequests => Set<SupportRequest>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<SupportAttachmentBlob> SupportAttachmentBlobs => Set<SupportAttachmentBlob>();
+    public DbSet<UserPrefs> UserPrefs => Set<UserPrefs>();
+    public DbSet<OrgPrefs> OrgPrefs => Set<OrgPrefs>();
+    public DbSet<AdminAction> AdminActions => Set<AdminAction>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Incident>(e =>
+        {
+            e.ToTable("incidents", "health");
+            e.Property(x => x.Service).HasMaxLength(16);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.Classification).HasConversion<string>().HasMaxLength(16);
+            Json(e.Property(x => x.Title));
+            Json(e.Property(x => x.Impact));
+            Json(e.Property(x => x.AffectedTenants));
+            Json(e.Property(x => x.Updates));
+            e.HasIndex(x => new { x.Service, x.StartAt });
+        });
+        b.Entity<ProbeResult>(e =>
+        {
+            e.ToTable("probe_results", "health");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.HasIndex(x => new { x.Service, x.Component, x.CheckedAt });
+        });
+        b.Entity<Post>(e =>
+        {
+            e.ToTable("posts", "messages");
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(32);
+            Json(e.Property(x => x.Title));
+            Json(e.Property(x => x.Body));
+            Json(e.Property(x => x.Services));
+            Json(e.Property(x => x.Tags));
+            Json(e.Property(x => x.Audience));
+            e.HasIndex(x => x.PublishedAt);
+        });
+        b.Entity<PostRead>(e =>
+        {
+            e.ToTable("reads", "messages");
+            e.HasIndex(x => new { x.PostId, x.UserSub }).IsUnique();
+        });
+        b.Entity<DigestPrefs>(e =>
+        {
+            e.ToTable("digest_prefs", "messages");
+            e.Property(x => x.Frequency).HasConversion<string>().HasMaxLength(16);
+            Json(e.Property(x => x.Services));
+            Json(e.Property(x => x.ExtraEmails));
+            e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
+        });
+        b.Entity<SupportRequest>(e =>
+        {
+            e.ToTable("requests", "support");
+            e.Property(x => x.Severity).HasConversion<string>().HasMaxLength(1);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            Json(e.Property(x => x.Contact));
+            Json(e.Property(x => x.Attachments));
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.Status });
+        });
+        b.Entity<SupportMessage>(e =>
+        {
+            e.ToTable("messages", "support");
+            e.Property(x => x.AuthorSide).HasConversion<string>().HasMaxLength(16);
+            Json(e.Property(x => x.Attachments));
+            e.HasIndex(x => x.RequestId);
+        });
+        b.Entity<SupportAttachmentBlob>(e =>
+        {
+            e.ToTable("attachment_blobs", "support");
+            e.HasIndex(x => x.RequestId);
+        });
+        b.Entity<UserPrefs>(e =>
+        {
+            e.ToTable("user_prefs", "prefs");
+            Json(e.Property(x => x.HomeLayout));
+            Json(e.Property(x => x.PinnedNav));
+            Json(e.Property(x => x.DismissedActions));
+            e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
+        });
+        b.Entity<OrgPrefs>(e =>
+        {
+            e.ToTable("org_prefs", "prefs");
+            Json(e.Property(x => x.LauncherTiles));
+            Json(e.Property(x => x.ReportPrivacy));
+            e.HasIndex(x => x.TenantId).IsUnique();
+        });
+        b.Entity<AdminAction>(e =>
+        {
+            e.ToTable("admin_actions", "audit");
+            e.Property(x => x.Result).HasConversion<string>().HasMaxLength(16);
+            Json(e.Property(x => x.Downstream));
+            Json(e.Property(x => x.Details));
+            e.HasIndex(x => new { x.Chain, x.Seq }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            e.HasIndex(x => new { x.ActorSub, x.CreatedAt });
+        });
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Stores the property as jsonb with a deep comparer (values are compared by their JSON).</summary>
+    private static void Json<T>(PropertyBuilder<T> property)
+    {
+        property.HasColumnType("jsonb").HasConversion(
+            v => JsonSerializer.Serialize(v, JsonOptions),
+            v => JsonSerializer.Deserialize<T>(v, JsonOptions)!,
+            new ValueComparer<T>(
+                (a, c) => JsonSerializer.Serialize(a, JsonOptions) == JsonSerializer.Serialize(c, JsonOptions),
+                v => JsonSerializer.Serialize(v, JsonOptions).GetHashCode(StringComparison.Ordinal),
+                v => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(v, JsonOptions), JsonOptions)!));
+    }
+
+    Task<int> BlueAdmin.Application.Abstractions.IBlueAdminDb.SaveChangesAsync(CancellationToken ct) => SaveChangesAsync(ct);
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<Entity>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.CreatedAt == default) entry.Entity.CreatedAt = now;
+            if (entry.State == EntityState.Modified) entry.Entity.UpdatedAt = now;
+        }
+        return base.SaveChangesAsync(cancellationToken);
+    }
+}

@@ -1,0 +1,367 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.IdentityModel.JsonWebTokens;
+
+namespace BlueAdmin.IntegrationTests.Fakes;
+
+/// <summary>Test-only /directory/v1 of the fake BlueID (contract 1.21 section 8): envelope, filters, cursor, ETag, admin checks.</summary>
+internal static partial class FakeDirectoryApi
+{
+    private static readonly string[] WriteRoles = ["GLOBAL_ADMIN", "USER_ADMIN"];
+    private static readonly string[] LicenseRoles = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
+    private static readonly string[] GroupRoles = ["GLOBAL_ADMIN", "USER_ADMIN", "GROUPS_ADMIN"];
+
+    private static IResult Ok(object data, string? etag = null, int status = 200, HttpContext? ctx = null)
+    {
+        if (etag is not null && ctx is not null) ctx.Response.Headers.ETag = etag;
+        return Results.Json(new { success = true, data, message = (string?)null, errors = Array.Empty<object>() }, statusCode: status);
+    }
+
+    private static IResult Fail(int status, string code, string? field = null) =>
+        Results.Json(new { success = false, data = (object?)null, message = code, errors = new[] { new { code, field } } }, statusCode: status);
+
+    private sealed record Caller(string Sub, string Tid, string[] Scopes, FakeUser User);
+
+    private static async Task<(Caller? Caller, IResult? Error)> AuthAsync(HttpContext ctx, FakeBlueId blueId, bool write)
+    {
+        var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, blueId.DirectoryResource);
+        if (jwt is null) return (null, Fail(401, "unauthorized"));
+        var scopes = jwt.GetClaim("scp").Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!scopes.Contains(write ? "directory.readwrite" : "directory.read") && !(!write && scopes.Contains("directory.readwrite")))
+        {
+            return (null, Fail(403, "insufficient_scope"));
+        }
+        var sub = jwt.Subject;
+        if (!blueId.Data.Users.TryGetValue(sub, out var user) || !user.AccountEnabled) return (null, Fail(401, "unauthorized"));
+        return (new Caller(sub, jwt.GetClaim("tid").Value, scopes, user), null);
+    }
+
+    private static bool HasRole(Caller c, string[] roles) => c.User.AdminRoles.Any(roles.Contains);
+
+    private static object UserJson(FakeUser u) => new
+    {
+        id = u.Id, tenantId = u.TenantId, userPrincipalName = u.Upn, displayName = u.DisplayName, givenName = u.GivenName, familyName = u.FamilyName,
+        mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }, jobTitle = u.JobTitle, department = u.Department,
+        office = (string?)null, mobilePhone = (string?)null, businessPhone = (string?)null, employeeId = (string?)null, managerId = u.ManagerId,
+        orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = "LOCAL", externalId = (string?)null,
+        status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
+        locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = "VN",
+        licenses = u.Licenses.ToArray(), resource = u.ResourceKind is null ? null : new { kind = u.ResourceKind, capacity = (int?)null, location = (string?)null },
+        createdAt = u.CreatedAt, updatedAt = u.UpdatedAt, lastSignInAt = u.LastSignInAt, deletedAt = u.DeletedAt,
+        restoreUntil = u.DeletedAt?.AddDays(30), futureField = "ignored-by-consumers",
+    };
+
+    private static object GroupJson(FakeGroup g) => new
+    {
+        id = g.Id, displayName = g.DisplayName, description = (string?)null, mail = g.Mail, type = g.Type, membership = g.Membership,
+        dynamicRule = (string?)null, visibility = g.Visibility, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
+    };
+
+    [GeneratedRegex("""^\s*(\w+)\s+(eq|ne|sw)\s+("(?:[^"\\]|\\.)*"|true|false)\s*$""", RegexOptions.IgnoreCase)]
+    private static partial Regex Clause();
+
+    private static Func<FakeUser, bool>? ParseFilter(string? filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter)) return _ => true;
+        var preds = new List<Func<FakeUser, bool>>();
+        foreach (var part in Regex.Split(filter, @"\s+and\s+", RegexOptions.IgnoreCase))
+        {
+            var m = Clause().Match(part);
+            if (!m.Success) return null;
+            var attr = m.Groups[1].Value;
+            var op = m.Groups[2].Value.ToLowerInvariant();
+            var raw = m.Groups[3].Value;
+            var value = raw.StartsWith('"') ? JsonSerializer.Deserialize<string>(raw)! : raw;
+            Func<FakeUser, string?>? get = attr switch
+            {
+                "accountType" => u => u.AccountType,
+                "accountEnabled" => u => u.AccountEnabled ? "true" : "false",
+                "userPrincipalName" => u => u.Upn,
+                "displayName" => u => u.DisplayName,
+                "department" => u => u.Department,
+                "resourceKind" => u => u.ResourceKind,
+                "id" => u => u.Id,
+                _ => null,
+            };
+            if (get is null) return null;
+            preds.Add(op switch
+            {
+                "eq" => u => string.Equals(get(u), value, StringComparison.OrdinalIgnoreCase),
+                "ne" => u => !string.Equals(get(u), value, StringComparison.OrdinalIgnoreCase),
+                _ => u => get(u)?.StartsWith(value, StringComparison.OrdinalIgnoreCase) == true,
+            });
+        }
+        return u => preds.All(p => p(u));
+    }
+
+    private static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor)
+    {
+        var offset = string.IsNullOrEmpty(cursor) ? 0 : int.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(cursor)), System.Globalization.CultureInfo.InvariantCulture);
+        var page = all.Skip(offset).Take(top).ToList();
+        var next = offset + top < all.Count ? Convert.ToBase64String(Encoding.UTF8.GetBytes((offset + top).ToString(System.Globalization.CultureInfo.InvariantCulture))) : null;
+        return (page, next);
+    }
+
+    public static void Map(WebApplication app, FakeBlueId blueId)
+    {
+        var data = blueId.Data;
+        var d = app.MapGroup("/directory/v1");
+
+        d.MapGet("/users", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            var filter = ParseFilter(ctx.Request.Query["filter"]);
+            if (filter is null) return Fail(400, "filter_invalid");
+            var top = int.TryParse(ctx.Request.Query["top"], out var t) ? Math.Clamp(t, 1, 999) : 100;
+            var all = data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).Where(filter)
+                .OrderBy(u => u.DisplayName, StringComparer.Ordinal).ThenBy(u => u.Id, StringComparer.Ordinal).ToList();
+            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
+            object result = ctx.Request.Query["count"] == "true"
+                ? new { items = page.Select(UserJson), nextCursor = next, count = all.Count }
+                : new { items = page.Select(UserJson), nextCursor = next };
+            return Ok(result);
+        });
+
+        d.MapGet("/users/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            var u = Find(data, c.Tid, id);
+            return u is null ? Fail(404, "user_not_found") : Ok(UserJson(u), u.ETag, ctx: ctx);
+        });
+
+        d.MapPost("/users", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, WriteRoles)) return Fail(403, "forbidden");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var upn = body.GetProperty("userPrincipalName").GetString()!;
+            var domain = upn.Split('@').Last();
+            if (!data.Tenants[c.Tid].Domains.Any(x => x.Name == domain)) return Fail(422, "domain_not_verified", "userPrincipalName");
+            if (data.Users.Values.Any(u => string.Equals(u.Upn, upn, StringComparison.OrdinalIgnoreCase))) return Fail(409, "upn_taken", "userPrincipalName");
+            var user = data.AddUser(c.Tid, upn, body.GetProperty("displayName").GetString()!);
+            if (body.TryGetProperty("jobTitle", out var jt) && jt.ValueKind == JsonValueKind.String) user.JobTitle = jt.GetString();
+            if (body.TryGetProperty("department", out var dep) && dep.ValueKind == JsonValueKind.String) user.Department = dep.GetString();
+            if (body.TryGetProperty("managerId", out var mgr) && mgr.ValueKind == JsonValueKind.String) user.ManagerId = mgr.GetString();
+            if (body.TryGetProperty("accountType", out var at) && at.GetString() == "RESOURCE")
+            {
+                user.AccountType = "RESOURCE";
+                user.ResourceKind = body.GetProperty("resource").GetProperty("kind").GetString();
+            }
+            return Ok(UserJson(user), user.ETag, 201, ctx);
+        });
+
+        d.MapMethods("/users/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, WriteRoles)) return Fail(403, "forbidden");
+            var u = Find(data, c.Tid, id);
+            if (u is null) return Fail(404, "user_not_found");
+            var ifMatch = ctx.Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
+            if (ifMatch != u.ETag) return Fail(412, "etag_mismatch");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            foreach (var p in body.EnumerateObject())
+            {
+                switch (p.Name)
+                {
+                    case "displayName": u.DisplayName = p.Value.GetString()!; break;
+                    case "jobTitle": u.JobTitle = p.Value.GetString(); break;
+                    case "department": u.Department = p.Value.GetString(); break;
+                    case "givenName": u.GivenName = p.Value.GetString(); break;
+                    case "familyName": u.FamilyName = p.Value.GetString(); break;
+                    case "managerId": u.ManagerId = p.Value.GetString(); break;
+                    default: return Fail(400, "validation_failed", p.Name);
+                }
+            }
+            u.Version++;
+            u.UpdatedAt = DateTimeOffset.UtcNow;
+            return Ok(UserJson(u), u.ETag, ctx: ctx);
+        });
+
+        d.MapDelete("/users/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, WriteRoles)) return Fail(403, "forbidden");
+            var u = Find(data, c.Tid, id);
+            if (u is null) return Fail(404, "user_not_found");
+            if (u.AdminRoles.Contains("GLOBAL_ADMIN") && data.Users.Values.Count(x => x.TenantId == c.Tid && x.DeletedAt is null && x.AdminRoles.Contains("GLOBAL_ADMIN")) == 1)
+            {
+                return Fail(409, "last_global_admin");
+            }
+            u.DeletedAt = DateTimeOffset.UtcNow;
+            return Results.NoContent();
+        });
+
+        d.MapGet("/users/{id}/manager", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            var u = Find(data, c.Tid, id);
+            if (u is null) return Fail(404, "user_not_found");
+            var m = u.ManagerId is null ? null : Find(data, c.Tid, u.ManagerId);
+            return m is null ? Fail(404, "manager_not_found") : Ok(UserJson(m));
+        });
+
+        d.MapGet("/users/{id}/directReports", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            return Ok(new { items = data.Users.Values.Where(u => u.TenantId == c.Tid && u.ManagerId == id && u.DeletedAt is null).Select(UserJson), nextCursor = (string?)null });
+        });
+
+        d.MapGet("/users/{id}/memberOf", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            return Ok(new { items = data.Groups.Values.Where(g => g.TenantId == c.Tid && g.Members.Any(m => m.Id == id)).Select(GroupJson), nextCursor = (string?)null });
+        });
+
+        d.MapGet("/users/{id}/licenses", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            var u = Find(data, c.Tid, id);
+            return u is null ? Fail(404, "user_not_found") : Ok(Licenses(u));
+        });
+
+        d.MapPost("/users/{id}/licenses", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, LicenseRoles)) return Fail(403, "forbidden");
+            var u = Find(data, c.Tid, id);
+            if (u is null) return Fail(404, "user_not_found");
+            var sku = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("sku").GetString()!;
+            var tenant = data.Tenants[c.Tid];
+            if (!tenant.Seats.TryGetValue(sku, out var seats)) return Fail(400, "license_sku_unknown", "sku");
+            if (u.AccountType == "RESOURCE") return Fail(422, "resource_account_unlicensed");
+            if (u.Licenses.Contains(sku)) return Fail(409, "license_already_assigned");
+            if (data.SeatsUsed(c.Tid, sku) >= seats) return Fail(409, "license_seats_in_use");
+            u.Licenses.Add(sku);
+            blueId.RaiseLicenseChanged(u, sku, true);
+            return Ok(Licenses(u));
+        });
+
+        d.MapDelete("/users/{id}/licenses/{sku}", async (HttpContext ctx, string id, string sku) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, LicenseRoles)) return Fail(403, "forbidden");
+            var u = Find(data, c.Tid, id);
+            if (u is null) return Fail(404, "user_not_found");
+            u.Licenses.Remove(sku);
+            blueId.RaiseLicenseChanged(u, sku, false);
+            return Ok(Licenses(u));
+        });
+
+        d.MapGet("/groups", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            var top = int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100;
+            var all = data.Groups.Values.Where(g => g.TenantId == c.Tid).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ToList();
+            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
+            return Ok(new { items = page.Select(GroupJson), nextCursor = next });
+        });
+
+        d.MapGet("/groups/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            return data.Groups.TryGetValue(id, out var g) && g.TenantId == c.Tid ? Ok(GroupJson(g)) : Fail(404, "group_not_found");
+        });
+
+        d.MapGet("/groups/{id}/members", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            return Ok(new { items = g.Members.Select(m => Member(data, m.Type, m.Id)), nextCursor = (string?)null });
+        });
+
+        d.MapGet("/groups/{id}/owners", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            return Ok(new { items = g.Owners.Select(o => Member(data, "user", o)), nextCursor = (string?)null });
+        });
+
+        d.MapPost("/groups/{id}/members", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, GroupRoles)) return Fail(403, "forbidden");
+            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (g.Membership == "DYNAMIC") return Fail(422, "group_is_dynamic");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var memberId = body.GetProperty("id").GetString()!;
+            if (g.Members.Any(m => m.Id == memberId)) return Fail(409, "member_exists");
+            g.Members.Add((body.GetProperty("type").GetString()!, memberId));
+            return Results.NoContent();
+        });
+
+        d.MapDelete("/groups/{id}/members/{memberId}", async (HttpContext ctx, string id, string memberId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, GroupRoles)) return Fail(403, "forbidden");
+            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            g.Members.RemoveAll(m => m.Id == memberId);
+            return Results.NoContent();
+        });
+
+        d.MapGet("/domains", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            return Ok(new
+            {
+                items = data.Tenants[c.Tid].Domains.Select(x => new { name = x.Name, unicodeName = x.Name, verified = true, verifiedAt = DateTimeOffset.UtcNow.AddDays(-10), isDefault = x.IsDefault, federated = false, supportedServices = x.Services }),
+                nextCursor = (string?)null,
+            });
+        });
+
+        d.MapGet("/tenant", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            var t = data.Tenants[c.Tid];
+            return Ok(new { id = t.Id, name = t.Name, defaultLocale = t.DefaultLocale, defaultTimeZone = "Asia/Ho_Chi_Minh", dataRegion = "VN", status = "ACTIVE" });
+        });
+
+        d.MapGet("/orgUnits", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            return Ok(new { items = new[] { new { id = "ou-" + c.Tid, parentId = (string?)null, name = data.Tenants[c.Tid].Name } }, nextCursor = (string?)null });
+        });
+    }
+
+    private static object Licenses(FakeUser u) => new
+    {
+        items = u.Licenses.Select(s => new { sku = s, resource = "https://api." + s.Split('.')[0] + ".blue.test", assignedVia = new[] { "direct" } }),
+        nextCursor = (string?)null,
+    };
+
+    private static object Member(FakeDirectoryData data, string type, string id) => type == "user" && data.Users.TryGetValue(id, out var u)
+        ? new { type, id, displayName = u.DisplayName, mail = (string?)u.Upn }
+        : data.Groups.TryGetValue(id, out var g) ? new { type, id, displayName = g.DisplayName, mail = g.Mail } : new { type, id, displayName = id, mail = (string?)null };
+
+    /// <summary>Another tenant's object does not exist for the caller.</summary>
+    private static FakeUser? Find(FakeDirectoryData data, string tid, string id)
+    {
+        var key = id.StartsWith("upn:", StringComparison.Ordinal) ? data.Users.Values.FirstOrDefault(u => u.Upn == id[4..])?.Id : id;
+        return key is not null && data.Users.TryGetValue(key, out var u) && u.TenantId == tid && u.DeletedAt is null ? u : null;
+    }
+
+    internal static string[] Scopes(JsonWebToken jwt) => jwt.GetClaim("scp").Value.Split(' ');
+}

@@ -18,3 +18,27 @@ thay mặt quản trị viên và dẫn sâu sang trang quản trị riêng củ
 | Phase | Trạng thái |
 |---|---|
 | 0 — Hợp đồng, yêu cầu, khung đối chiếu | Xong (chủ sản phẩm duyệt song song) |
+| 1 — Nền móng: BFF đăng nhập BlueID, điều hướng theo vai trò, bố cục, đa ngôn ngữ, nhật ký thao tác, lớp gọi hệ thống khác | Xong |
+
+## Chạy ở máy dev
+
+Cần: .NET SDK 10, Node 22, Docker; BlueID dev chạy ở `https://id.blue.test:54443/` (BlueID docs/12); biến `GITHUB_PACKAGES_TOKEN`
+(read:packages) để tải gói `BlueID.AspNetCore`.
+
+```bash
+docker compose -f deploy/docker-compose.dev.yml -p blueadmin up -d     # PostgreSQL 55432, Valkey 55379, Mailpit 58025
+cd web && npm ci && npm run build && cd ..                             # giao diện vào src/BlueAdmin.Api/wwwroot
+dotnet run --project src/BlueAdmin.Api                                 # https://localhost:5301
+```
+
+Khoá riêng của client `blueadmin` (yêu cầu B-01): `deploy/dev/blueadmin-client.key.pem` (không commit, xem `deploy/dev/README.md`).
+Cấu hình bằng biến môi trường tiền tố `BA_` (vd. `BA_BLUEID__ISSUER`, `BA_CONNECTIONSTRINGS__DB`, `BA_VALKEY`).
+
+Phát triển giao diện: `cd web && npm run dev` (cổng 5302, chuyển `/api` và `/signin` sang 5301).
+
+## Kiểm thử
+
+```bash
+dotnet test BlueAdmin.slnx        # cần Docker: Testcontainers PostgreSQL + Valkey; BlueID giả và sản phẩm giả chỉ trong tests/
+cd web && npx vitest run          # bản dịch đủ khoá, không màu/chuỗi viết thẳng, client API
+```

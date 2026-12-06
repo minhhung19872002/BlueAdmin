@@ -1,0 +1,78 @@
+namespace BlueAdmin.Application.Security;
+
+/// <summary>A navigation entry of the left rail (spec 6 layout). Shown only when the permission holds (computed on the server).</summary>
+public sealed record NavItem(string Key, string Module, string Path, Permission Permission, bool InSimplifiedView, IReadOnlyList<NavItem> Children);
+
+public static class Navigation
+{
+    private static NavItem Leaf(string key, string module, string path, Permission p, bool simplified = true) => new(key, module, path, p, simplified, []);
+
+    public static readonly IReadOnlyList<NavItem> Tree =
+    [
+        Leaf("home", "home", "/", Permission.AdminCenter),
+        new("users", "users", "/users", Permission.UsersRead, true,
+        [
+            Leaf("users.active", "users", "/users", Permission.UsersRead),
+            Leaf("users.guests", "users", "/users/guests", Permission.UsersRead, false),
+            Leaf("users.deleted", "users", "/users/deleted", Permission.UsersRead),
+        ]),
+        new("teams", "groups", "/groups", Permission.GroupsRead, true,
+        [
+            Leaf("groups.active", "groups", "/groups", Permission.GroupsRead),
+            Leaf("groups.resources", "groups", "/groups/resources", Permission.GroupsRead, false),
+        ]),
+        Leaf("roles", "roles", "/roles", Permission.RolesRead, false),
+        new("billing", "billing", "/billing", Permission.BillingRead, true,
+        [
+            Leaf("billing.products", "billing", "/billing", Permission.BillingRead),
+            Leaf("billing.licenses", "billing", "/billing/licenses", Permission.BillingRead),
+        ]),
+        new("setup", "setup", "/setup", Permission.DomainsRead, true,
+        [
+            Leaf("setup.guide", "setup", "/setup", Permission.DomainsRead),
+            Leaf("setup.domains", "setup", "/setup/domains", Permission.DomainsRead),
+        ]),
+        new("settings", "settings", "/settings", Permission.SettingsRead, true,
+        [
+            Leaf("settings.services", "settings", "/settings/services", Permission.SettingsRead),
+            Leaf("settings.security", "settings", "/settings/security", Permission.SettingsRead, false),
+            Leaf("settings.profile", "settings", "/settings/profile", Permission.SettingsRead),
+        ]),
+        new("health", "health", "/health", Permission.HealthRead, true,
+        [
+            Leaf("health.service", "health", "/health", Permission.HealthRead),
+            Leaf("health.messages", "messages", "/messages", Permission.MessagesRead),
+        ]),
+        new("reports", "reports", "/reports", Permission.ReportsRead, false,
+        [
+            Leaf("reports.usage", "reports", "/reports", Permission.ReportsRead, false),
+            Leaf("reports.audit", "reports", "/reports/audit", Permission.AuditRead, false),
+        ]),
+        Leaf("support", "support", "/support", Permission.SupportRead),
+        Leaf("admincenters", "home", "/admin-centers", Permission.AdminCenter, false),
+        new("operator", "operator", "/operator", Permission.Operator, true,
+        [
+            Leaf("operator.overview", "operator", "/operator", Permission.Operator),
+            Leaf("operator.support", "operator", "/operator/support", Permission.Operator),
+            Leaf("operator.incidents", "operator", "/operator/incidents", Permission.Operator),
+            Leaf("operator.posts", "operator", "/operator/posts", Permission.Operator),
+        ]),
+    ];
+
+    /// <summary>The tree pruned to what <paramref name="roles"/> may see; a parent stays when one child stays.</summary>
+    public static IReadOnlyList<NavItem> For(IReadOnlySet<string> roles) => Prune(Tree, roles);
+
+    private static List<NavItem> Prune(IReadOnlyList<NavItem> items, IReadOnlySet<string> roles)
+    {
+        var result = new List<NavItem>();
+        foreach (var item in items)
+        {
+            var children = Prune(item.Children, roles);
+            if (item.Children.Count > 0 ? children.Count > 0 : PermissionMap.Has(roles, item.Permission))
+            {
+                result.Add(item with { Children = children });
+            }
+        }
+        return result;
+    }
+}
