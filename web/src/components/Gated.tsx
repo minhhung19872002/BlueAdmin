@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { Button, Tooltip, type ButtonProps } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +23,7 @@ export function GatedButton({ capability, children, ...props }: { capability?: C
   return <Button {...props}>{children}</Button>;
 }
 
-export function errorText(t: (k: string, o?: Record<string, unknown>) => string, error: unknown): string {
+export function errorText(t: TFunction, error: unknown): string {
   const e = error as { code?: string; field?: string } | null;
   const code = e?.code ?? 'network_error';
   if (code === 'awaiting_blueid') return t('state.AwaitingBlueId', { request: e?.field ?? '' });
