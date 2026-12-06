@@ -15,6 +15,7 @@ internal static class FakeAdminApi
     private static readonly string[] Helpdesk = ["GLOBAL_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
     private static readonly string[] Security = ["GLOBAL_ADMIN", "SECURITY_ADMIN"];
     private static readonly string[] Platform = ["PLATFORM_ADMIN"];
+    private static readonly string[] Billing = ["GLOBAL_ADMIN", "BILLING_ADMIN", "USER_ADMIN", "LICENSE_ADMIN", "HELPDESK_ADMIN"];
 
     private sealed record Caller(FakeUser User, string Tid);
 
@@ -92,6 +93,19 @@ internal static class FakeAdminApi
             });
         });
 
+        a.MapGet("/subscriptions", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Billing);
+            if (c is null) return err!;
+            var tenant = blueId.Data.Tenants[c.Tid];
+            var people = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).ToList();
+            return Ok(tenant.Seats.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => new
+            {
+                sku = kv.Key, resource = (string?)null, seats = kv.Value, used = people.Count(u => u.Licenses.Contains(kv.Key)),
+                validFrom = DateTimeOffset.UtcNow.AddDays(-30), validTo = kv.Key.StartsWith("chat", StringComparison.Ordinal) ? DateTimeOffset.UtcNow.AddDays(10) : (DateTimeOffset?)null,
+                status = "ACTIVE", isTrial = kv.Key.StartsWith("chat", StringComparison.Ordinal), expiresSoon = kv.Key.StartsWith("chat", StringComparison.Ordinal), limits = new Dictionary<string, long>(),
+            }).ToList());
+        });
         a.MapGet("/users/deleted", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, UserWriters);

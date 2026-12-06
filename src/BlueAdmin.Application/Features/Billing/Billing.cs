@@ -2,32 +2,45 @@ using System.Globalization;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Users;
+using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Support;
 using MediatR;
 
 namespace BlueAdmin.Application.Features.Billing;
 
-public sealed record SkuDto(string Sku, SourceDto<object> Seats);
+/// <summary>One SKU of a product; <see cref="Seats"/> is BlueID's subscription, or no value when the tenant has not bought it.</summary>
+public sealed record SkuDto(string Sku, SourceDto<Subscription?> Seats);
 
 public sealed record BilledProductDto(string Key, string Name, string? AdminCenterUrl, IReadOnlyList<SkuDto> Skus);
 
-public sealed record BillingDto(IReadOnlyList<BilledProductDto> Products, SourceDto<object> Subscriptions, Capability GroupLicensing, Capability PurchaseRequest);
+public sealed record BillingDto(IReadOnlyList<BilledProductDto> Products, SourceDto<IReadOnlyList<Subscription>> Subscriptions, Capability GroupLicensing, Capability PurchaseRequest);
 
 /// <summary>
 /// "Your products" and "Licenses" (spec 6.5). Seats bought/used, renewal and trial come only from BlueID (lesson 5: the count and the
-/// list from the same source) — request B-11; group licensing is B-12.
+/// list from the same source) — <c>GET /admin/v1/subscriptions</c> (contract 1.23, request B-11); group licensing is B-12.
 /// </summary>
 public sealed record GetBilling : IRequest<BillingDto>;
 
-public sealed class GetBillingHandler(IProductAdmin products, ICurrentAdmin admin) : IRequestHandler<GetBilling, BillingDto>
+public sealed class GetBillingHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetBilling, BillingDto>
 {
-    public Task<BillingDto> Handle(GetBilling request, CancellationToken ct) => Task.FromResult(new BillingDto(
-        products.Products.Select(p => new BilledProductDto(p.Key, p.Name, p.AdminCenterUrl,
-            p.Skus.Select(s => new SkuDto(s, SourceDto.Awaiting<object>(Systems.BlueId, "B-11"))).ToList())).ToList(),
-        SourceDto.Awaiting<object>(Systems.BlueId, "B-11"),
-        new Capability(false, "B-12"),
-        new Capability(admin.Has(Security.Permission.PurchaseRequest), null)));
+    public async Task<BillingDto> Handle(GetBilling request, CancellationToken ct)
+    {
+        var subs = await blueIdAdmin.ListSubscriptionsAsync(ct);
+        return new BillingDto(
+            products.Products.Select(p => new BilledProductDto(p.Key, p.Name, p.AdminCenterUrl,
+                p.Skus.Select(s => new SkuDto(s, SkuSeats.Of(subs, s))).ToList())).ToList(),
+            SourceDto.From(Systems.BlueId, subs),
+            new Capability(false, "B-12"),
+            new Capability(admin.Has(Security.Permission.PurchaseRequest), null));
+    }
+}
+
+public static class SkuSeats
+{
+    /// <summary>The subscription of one SKU from BlueID's list: no value when the tenant has not bought it; the list's state otherwise.</summary>
+    public static SourceDto<Subscription?> Of(SourceResult<IReadOnlyList<Subscription>> subs, string sku) =>
+        SourceDto.From(Systems.BlueId, subs.Map<Subscription?>(l => l.FirstOrDefault(x => string.Equals(x.Sku, sku, StringComparison.Ordinal))));
 }
 
 /// <summary>Buy more / renew (spec 6.5): becomes a commercial support request for the platform operator. No online payment (spec 10).</summary>

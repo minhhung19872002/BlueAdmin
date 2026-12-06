@@ -150,7 +150,16 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
             className="ba-vertical"
             value={licenses}
             onChange={(v) => setLicenses(v as string[])}
-            options={(options.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} (${o.sku})` }))}
+            options={(options.data?.options ?? []).map((o) => {
+              // Seats left as BlueID counts them (contract 1.23, B-11); none left → cannot be chosen.
+              const sub = options.data?.seats.value?.find((s) => s.sku === o.sku);
+              const left = sub ? Math.max(0, sub.seats - sub.used) : undefined;
+              return {
+                value: o.sku,
+                disabled: left === 0 && !licenses.includes(o.sku),
+                label: `${o.productName ?? o.product} (${o.sku})${left === undefined ? '' : ' · ' + t('users.wizard.available', { count: left })}`,
+              };
+            })}
           />
           <Space className="ba-gap">
             <Button onClick={() => setStep(0)}>{t('common.back')}</Button>

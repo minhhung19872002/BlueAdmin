@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Typography } from 'antd';
+import { App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { useBilling, usePurchaseRequest, type PurchaseRequestBody } from '../../api/billing';
+import { useBilling, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
 import type { Me } from '../../api/me';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
+import { formatDateTime } from '../../lib/format';
 
 /** Your products and licenses (spec 6.5). Seat counts come only from BlueID (B-11); buying is a request to the operator. */
 export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
@@ -49,7 +50,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         columns={[
           { title: t('billing.col.product'), key: 'product', render: (_, r) => r.product.name },
           { title: t('billing.col.sku'), key: 'sku', render: (_, r) => <Typography.Text code>{r.sku.sku}</Typography.Text> },
-          { title: t('billing.col.seats'), key: 'seats', render: (_, r) => <SourceState result={r.sku.seats} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} /> },
+          { title: t('billing.col.seats'), key: 'seats', render: (_, r) => <Seats me={me} sku={r.sku} onRetry={() => void billing.refetch()} /> },
           {
             title: t('billing.col.actions'),
             key: 'actions',
@@ -107,5 +108,21 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         </Form>
       </Drawer>
     </div>
+  );
+}
+
+/** Seats of one SKU as BlueID counts them (contract 1.23, B-11): used of bought, trial, end date. */
+function Seats({ me, sku, onRetry }: { me: Me; sku: Sku; onRetry: () => void }) {
+  const { t } = useTranslation();
+  if (sku.seats.state !== 'Ok') return <SourceState result={sku.seats} systemName={t('systems.ID')} onRetry={onRetry} />;
+  const s = sku.seats.value;
+  if (!s) return <Typography.Text type="secondary">{t('billing.notBought')}</Typography.Text>;
+  return (
+    <Space wrap size="small">
+      <Typography.Text>{t('billing.seatsUsed', { used: s.used, seats: s.seats })}</Typography.Text>
+      {s.isTrial && <Tag>{t('billing.trial')}</Tag>}
+      {s.expiresSoon && <Tag color="warning">{t('billing.expiresSoon')}</Tag>}
+      {s.validTo && <Typography.Text type="secondary">{t('billing.validTo', { date: formatDateTime(s.validTo, me.locale, me.timeZone) })}</Typography.Text>}
+    </Space>
   );
 }

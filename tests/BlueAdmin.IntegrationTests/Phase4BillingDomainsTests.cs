@@ -12,7 +12,7 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
     private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
 
     [Fact]
-    public async Task Billing_lists_products_and_skus_and_seats_wait_for_BlueID()
+    public async Task Billing_lists_products_and_skus_with_seats_counted_by_BlueID()
     {
         using var b = await fx.SignInAsync(fx.BillingAdmin);
         var billing = await b.GetJsonAsync<JsonElement>("/api/billing");
@@ -20,7 +20,29 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
         products.Select(p => p.GetProperty("key").GetString()).Should().BeEquivalentTo(["MAIL", "CHAT", "DRIVE"]);
         var sku = products.Single(p => p.GetProperty("key").GetString() == "MAIL").GetProperty("skus")[0];
         sku.GetProperty("sku").GetString().Should().Be("mail.standard");
-        sku.GetProperty("seats").GetProperty("request").GetString().Should().Be("B-11");
+        // Contract 1.23 (B-11): seats bought and used come from BlueID, the same source as the licence lists (lesson 5).
+        var seats = sku.GetProperty("seats");
+        seats.GetProperty("state").GetString().Should().Be("Ok");
+        seats.GetProperty("value").GetProperty("seats").GetInt32().Should().Be(fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Seats["mail.standard"]);
+        seats.GetProperty("value").GetProperty("used").GetInt32().Should().Be(
+            fx.BlueId.Data.Users.Values.Count(u => u.TenantId == BlueAdminFixture.TenantA && u.DeletedAt is null && u.Licenses.Contains("mail.standard")));
+        var otherSeats = fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Seats;
+        otherSeats.Remove("drive.standard", out var bought);
+        JsonElement otherBilling;
+        try
+        {
+            otherBilling = await b.GetJsonAsync<JsonElement>("/api/billing");
+        }
+        finally
+        {
+            otherSeats["drive.standard"] = bought;
+        }
+        var drive = otherBilling.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("key").GetString() == "DRIVE").GetProperty("skus")[0].GetProperty("seats");
+        drive.GetProperty("state").GetString().Should().Be("Ok");
+        drive.GetProperty("value").ValueKind.Should().Be(JsonValueKind.Null, "the tenant has not bought drive.standard");
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var options = await admin.GetJsonAsync<JsonElement>("/api/users/license-options");
+        options.GetProperty("seats").GetProperty("value").EnumerateArray().Should().Contain(s => s.GetProperty("sku").GetString() == "chat.standard" && s.GetProperty("isTrial").GetBoolean());
         billing.GetProperty("groupLicensing").GetProperty("awaitingRequest").GetString().Should().Be("B-12");
         billing.GetProperty("purchaseRequest").GetProperty("available").GetBoolean().Should().BeTrue();
     }

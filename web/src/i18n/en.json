@@ -380,7 +380,8 @@
         "account": "Account",
         "password": "Password",
         "license": "License {{sku}}"
-      }
+      },
+      "available": "{{count}} available"
     },
     "provisioning": {
       "title": "Setup in each product",
@@ -643,7 +644,12 @@
       "sku": "License",
       "seats": "Seats",
       "actions": "Actions"
-    }
+    },
+    "seatsUsed": "{{used}} of {{seats}} used",
+    "notBought": "Not bought",
+    "trial": "Trial",
+    "expiresSoon": "Expires soon",
+    "validTo": "Until {{date}}"
   },
   "domains": {
     "add": "Add domain",

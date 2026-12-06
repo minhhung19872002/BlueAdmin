@@ -39,6 +39,9 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/subscriptions — SKU, seats bought and used, validity, trial (contract 1.23, request B-11).</summary>
+    Task<SourceResult<IReadOnlyList<Subscription>>> ListSubscriptionsAsync(CancellationToken ct);
+
     /// <summary>GET /admin/v1/users/deleted — soft-deleted people with <c>deletedAt</c>, <c>restoreUntil</c> (contract 1.23, 8.7).</summary>
     Task<SourceResult<IReadOnlyList<DirectoryUser>>> ListDeletedUsersAsync(CancellationToken ct);
 

@@ -2,9 +2,22 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from './client';
 import type { Capability, Source } from './users';
 
+/** BlueID's subscription to one SKU (contract 1.23, B-11): seats bought and used, counted by BlueID. */
+export interface Subscription {
+  sku: string;
+  seats: number;
+  used: number;
+  validFrom: string | null;
+  validTo: string | null;
+  status: string | null;
+  isTrial: boolean;
+  expiresSoon: boolean;
+}
+
 export interface Sku {
   sku: string;
-  seats: Source<unknown>;
+  /** No value: the tenant has not bought this SKU. */
+  seats: Source<Subscription | null>;
 }
 
 export interface BilledProduct {
@@ -16,7 +29,7 @@ export interface BilledProduct {
 
 export interface Billing {
   products: BilledProduct[];
-  subscriptions: Source<unknown>;
+  subscriptions: Source<Subscription[]>;
   groupLicensing: Capability;
   purchaseRequest: Capability;
 }

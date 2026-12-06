@@ -58,6 +58,9 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
 
+    public async Task<SourceResult<IReadOnlyList<Subscription>>> ListSubscriptionsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/subscriptions", null, null, ct)).AsItems<Subscription>(); // fresh: "used" must match the licence lists (lesson 5)
+
     public async Task<SourceResult<IReadOnlyList<DirectoryUser>>> ListDeletedUsersAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/users/deleted", null, null, ct)).AsItems<DirectoryUser>();
 

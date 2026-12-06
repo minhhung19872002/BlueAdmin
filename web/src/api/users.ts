@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
 import type { SourceResult } from '../components/SourceState';
+import type { Subscription } from './billing';
 
 export interface Source<T> extends SourceResult<T> {
   ok: boolean;
@@ -211,7 +212,7 @@ export function useCapabilities() {
 export function useLicenseOptions() {
   return useQuery({
     queryKey: ['users', 'license-options'],
-    queryFn: ({ signal }) => http.get<{ options: LicenseOption[]; seats: Source<unknown> }>('/api/users/license-options', signal),
+    queryFn: ({ signal }) => http.get<{ options: LicenseOption[]; seats: Source<Subscription[]> }>('/api/users/license-options', signal),
     staleTime: 300_000,
   });
 }

@@ -10,6 +10,20 @@ public sealed record UserAddress(string Address, string Type);
 
 public sealed record ResourceInfo(string Kind, int? Capacity, string? Location);
 
+/// <summary>A tenant's subscription to one SKU (BlueID /admin/v1/subscriptions, contract 1.23; seats used are counted by BlueID).</summary>
+public sealed record Subscription
+{
+    public required string Sku { get; init; }
+    public string? Resource { get; init; }
+    public int Seats { get; init; }
+    public int Used { get; init; }
+    public DateTimeOffset? ValidFrom { get; init; }
+    public DateTimeOffset? ValidTo { get; init; }
+    public string? Status { get; init; }
+    public bool IsTrial { get; init; }
+    public bool ExpiresSoon { get; init; }
+}
+
 public sealed record DirectoryUser
 {
     public required string Id { get; init; }

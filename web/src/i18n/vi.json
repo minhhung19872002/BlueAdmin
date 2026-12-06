@@ -380,7 +380,8 @@
         "account": "Tài khoản",
         "password": "Mật khẩu",
         "license": "Giấy phép {{sku}}"
-      }
+      },
+      "available": "Còn {{count}}"
     },
     "provisioning": {
       "title": "Khởi tạo ở từng sản phẩm",
@@ -643,7 +644,12 @@
       "sku": "Giấy phép",
       "seats": "Ghế",
       "actions": "Thao tác"
-    }
+    },
+    "seatsUsed": "Đã dùng {{used}}/{{seats}}",
+    "notBought": "Chưa mua",
+    "trial": "Dùng thử",
+    "expiresSoon": "Sắp hết hạn",
+    "validTo": "Đến {{date}}"
   },
   "domains": {
     "add": "Thêm tên miền",

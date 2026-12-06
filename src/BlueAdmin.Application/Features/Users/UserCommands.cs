@@ -41,7 +41,7 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
             Manager: Yes(Permission.UsersWrite),
             Roles: Wait("B-10"),
             SignIns: Wait("B-13"),
-            Seats: Wait("B-11"),
+            Seats: AdminApi(Permission.UsersRead),
             DeletedUsers: AdminApi(Permission.UsersDelete),
             Guests: AdminApi(Permission.GuestsWrite),
             ResourceAccounts: AdminApi(Permission.ResourcesWrite));
@@ -353,13 +353,14 @@ public sealed class GetProvisioningHandler(IProductAdmin products) : IRequestHan
 
 public sealed record GetLicenseOptions : IRequest<LicenseOptionsDto>;
 
-public sealed record LicenseOptionsDto(IReadOnlyList<LicenseOption> Options, SourceDto<object> Seats);
+/// <summary>Licenses to offer, with BlueID's subscriptions (seats bought and used, contract 1.23 B-11) for "N available".</summary>
+public sealed record LicenseOptionsDto(IReadOnlyList<LicenseOption> Options, SourceDto<IReadOnlyList<Subscription>> Seats);
 
-public sealed class GetLicenseOptionsHandler(IProductAdmin products) : IRequestHandler<GetLicenseOptions, LicenseOptionsDto>
+public sealed class GetLicenseOptionsHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetLicenseOptions, LicenseOptionsDto>
 {
-    public Task<LicenseOptionsDto> Handle(GetLicenseOptions request, CancellationToken ct) => Task.FromResult(new LicenseOptionsDto(
+    public async Task<LicenseOptionsDto> Handle(GetLicenseOptions request, CancellationToken ct) => new(
         products.Products.SelectMany(p => p.Skus.Select(s => new LicenseOption(s, p.Key, p.Name))).ToList(),
-        SourceDto.Awaiting<object>(Systems.BlueId, "B-11")));
+        SourceDto.From(Systems.BlueId, await blueIdAdmin.ListSubscriptionsAsync(ct)));
 }
 
 // ---------- domains for the user name ----------
