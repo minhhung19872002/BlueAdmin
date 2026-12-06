@@ -220,6 +220,52 @@ public sealed record DirectoryDomain
     public IReadOnlyList<string>? SupportedServices { get; init; }
 }
 
+/// <summary>Address and technical contact of the organization (/admin/v1/tenant, contract 1.23).</summary>
+public sealed record TenantProfile
+{
+    public string? Street { get; init; }
+    public string? City { get; init; }
+    public string? Region { get; init; }
+    public string? PostalCode { get; init; }
+    public string? Country { get; init; }
+    public string? Phone { get; init; }
+    public string? TechnicalContactName { get; init; }
+    public string? TechnicalContactEmail { get; init; }
+}
+
+/// <summary>GET /admin/v1/tenant.</summary>
+public sealed record TenantSettings
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public string? Slug { get; init; }
+    public string? DefaultLocale { get; init; }
+    public string? DefaultTimeZone { get; init; }
+    public string? Status { get; init; }
+    public string? Type { get; init; }
+    public bool UsersMayConsent { get; init; }
+    public TenantProfile? Profile { get; init; }
+}
+
+/// <summary>PATCH /admin/v1/tenant: null leaves a field as it is.</summary>
+public sealed record TenantChange(string? Name, string? DefaultLocale, string? DefaultTimeZone, bool? UsersMayConsent, TenantProfile? Profile);
+
+/// <summary>GET|PUT /admin/v1/branding: what people see on BlueID's sign-in page.</summary>
+public sealed record TenantBranding
+{
+    public string? DisplayName { get; init; }
+    public string? AccentColor { get; init; }
+    public string? SignInMessage { get; init; }
+    public string? TermsUrl { get; init; }
+    public string? PrivacyUrl { get; init; }
+    public bool HasLogo { get; init; }
+    public int LogoVersion { get; init; }
+    public bool HasBackground { get; init; }
+    public int BackgroundVersion { get; init; }
+}
+
+public sealed record BrandingChange(string? DisplayName, string? AccentColor, string? SignInMessage, string? TermsUrl, string? PrivacyUrl);
+
 public sealed record DirectoryTenant(string Id, string Name, string? DefaultLocale, string? DefaultTimeZone, string? DataRegion, string? Status);
 
 public sealed record OrgUnit(string Id, string? ParentId, string Name);

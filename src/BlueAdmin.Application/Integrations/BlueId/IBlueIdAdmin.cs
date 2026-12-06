@@ -39,6 +39,21 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/tenant (contract 1.23, B-03).</summary>
+    Task<SourceResult<TenantSettings>> GetTenantSettingsAsync(CancellationToken ct);
+
+    /// <summary>PATCH /admin/v1/tenant.</summary>
+    Task<SourceResult<TenantSettings>> UpdateTenantSettingsAsync(TenantChange change, IReadOnlyCollection<string> changed, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/branding.</summary>
+    Task<SourceResult<TenantBranding>> GetBrandingAsync(CancellationToken ct);
+
+    /// <summary>PUT /admin/v1/branding.</summary>
+    Task<SourceResult<TenantBranding>> SetBrandingAsync(BrandingChange change, CancellationToken ct);
+
+    /// <summary>PUT /admin/v1/branding/logo (<c>png</c>) or /background (<c>image</c>), base64; null removes it (DELETE).</summary>
+    Task<SourceResult<TenantBranding>> SetBrandingImageAsync(string kind, string? base64, CancellationToken ct);
+
     /// <summary>GET /admin/v1/domains (contract 1.23, B-03).</summary>
     Task<SourceResult<IReadOnlyList<AdminDomain>>> ListDomainsAsync(CancellationToken ct);
 

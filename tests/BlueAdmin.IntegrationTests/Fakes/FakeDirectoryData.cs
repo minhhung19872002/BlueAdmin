@@ -66,8 +66,14 @@ public sealed class FakeGroup
 public sealed class FakeTenant
 {
     public required string Id { get; init; }
-    public required string Name { get; init; }
-    public string DefaultLocale { get; init; } = "en";
+    public required string Name { get; set; }
+    public string DefaultLocale { get; set; } = "en";
+    public string DefaultTimeZone { get; set; } = "Asia/Ho_Chi_Minh";
+    public bool UsersMayConsent { get; set; }
+
+    /// <summary>/admin/v1/tenant profile and /admin/v1/branding (contract 1.23), as BlueID returns them.</summary>
+    public System.Text.Json.Nodes.JsonObject Profile { get; set; } = [];
+    public System.Text.Json.Nodes.JsonObject Branding { get; } = new() { ["hasLogo"] = false, ["logoVersion"] = 0, ["hasBackground"] = false, ["backgroundVersion"] = 0 };
     public List<(string Name, bool IsDefault, string[] Services)> Domains { get; } = [];
 
     /// <summary>Domains added but not verified yet (/admin/v1, contract 1.23): name → services.</summary>

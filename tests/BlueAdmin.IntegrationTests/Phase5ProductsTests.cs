@@ -238,7 +238,7 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         using var b = await fx.SignInAsync(fx.GlobalAdmin);
         var profile = await b.GetJsonAsync<JsonElement>("/api/settings/profile");
         profile.GetProperty("tenant").GetProperty("value").GetProperty("name").GetString().Should().NotBeNullOrEmpty();
-        profile.GetProperty("editTenant").GetProperty("awaitingRequest").GetString().Should().Be("B-03");
+        profile.GetProperty("editTenant").GetProperty("available").GetBoolean().Should().BeTrue("PATCH /admin/v1/tenant (contract 1.23, B-03)");
 
         var bad = await b.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { tiles = new[] { new { name = "Intranet", url = "http://intranet.acme.test" } } });
         (await Json(bad)).GetProperty("code").GetString().Should().Be("url_must_be_https");
@@ -294,5 +294,58 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/mfa", out _);
         fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/password", out _);
         fx.BlueId.TokenPolicies.TryRemove(BlueAdminFixture.TenantA, out _);
+    }
+    [Fact]
+    public async Task Organization_name_address_contact_and_branding_are_changed_in_BlueID()
+    {
+        var tenant = fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA];
+        var name = tenant.Name;
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            var profile = await b.GetJsonAsync<JsonElement>("/api/settings/profile");
+            profile.GetProperty("settings").GetProperty("value").GetProperty("defaultTimeZone").GetString().Should().Be("Asia/Ho_Chi_Minh");
+
+            (await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { defaultLocale = "fr" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { profile = new { technicalContactEmail = "not-mail" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var ok = await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new
+            {
+                name = "Acme Renamed", defaultLocale = tenant.DefaultLocale,
+                profile = new { city = " Hà Nội ", country = "vn", technicalContactName = "IT", technicalContactEmail = "it@acme.test" },
+            });
+            ok.StatusCode.Should().Be(HttpStatusCode.OK, await ok.Content.ReadAsStringAsync());
+            tenant.Name.Should().Be("Acme Renamed");
+            tenant.Profile["city"]!.GetValue<string>().Should().Be("Hà Nội");
+            tenant.Profile["country"]!.GetValue<string>().Should().Be("VN");
+            (await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { profile = new { phone = "+84 24 0000 0000", city = "" } })).StatusCode.Should().Be(HttpStatusCode.OK);
+            tenant.Profile["technicalContactEmail"]!.GetValue<string>().Should().Be("it@acme.test", "fields not sent keep their value");
+            tenant.Profile["city"].Should().BeNull("an empty field is cleared");
+            (await Json(ok)).GetProperty("settings").GetProperty("value").GetProperty("profile").GetProperty("technicalContactEmail").GetString().Should().Be("it@acme.test");
+
+            (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding", new { accentColor = "blue" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding", new { termsUrl = "http://acme.test/terms" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding", new { displayName = "Acme", accentColor = "#1A2B3C", termsUrl = "https://acme.test/terms" }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            tenant.Branding["accentColor"]!.GetValue<string>().Should().Be("#1a2b3c");
+
+            var png = Convert.ToBase64String([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
+            (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding/logo", new { image = Convert.ToBase64String([1, 2, 3, 4, 5, 6, 7, 8, 9]) }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest, "a logo must be PNG");
+            var logo = await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding/logo", new { image = png });
+            logo.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Json(logo)).GetProperty("brandingValue").GetProperty("value").GetProperty("hasLogo").GetBoolean().Should().BeTrue();
+            (await b.SendAsync(HttpMethod.Delete, "/api/settings/profile/branding/logo")).StatusCode.Should().Be(HttpStatusCode.OK);
+            tenant.Branding["hasLogo"]!.GetValue<bool>().Should().BeFalse();
+
+            foreach (var (action, target) in new[] { ("org.profile.update", "profile"), ("org.branding.update", "branding"), ("org.branding.logo.set", "logo"), ("org.branding.logo.remove", "logo") })
+                (await fx.AuditCountAsync(action, target)).Should().BeGreaterThan(0, action);
+            using var reader = await fx.SignInAsync(fx.HelpdeskAdmin);
+            (await reader.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { name = "x" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            tenant.Name = name;
+            tenant.Profile = [];
+        }
     }
 }

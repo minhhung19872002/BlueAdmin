@@ -6,6 +6,7 @@ import { useOrgProfile, useSaveOrgPrefs, type Tile } from '../../api/products';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
+import { BrandingForm, EditOrgModal } from './OrgForms';
 
 /** Organization profile (spec 6.7): BlueID tenant data, custom launcher tiles and report privacy (BlueAdmin's own data). */
 export function OrgProfilePage() {
@@ -14,6 +15,7 @@ export function OrgProfilePage() {
   const profile = useOrgProfile();
   const save = useSaveOrgPrefs();
   const [tiles, setTiles] = useState<Tile[]>([]);
+  const [editing, setEditing] = useState(false);
   const d = profile.data;
   useEffect(() => {
     if (d) setTiles(d.tiles);
@@ -38,20 +40,45 @@ export function OrgProfilePage() {
         {t('nav.settings.profile')}
       </Typography.Title>
       <Space direction="vertical" className="ba-full" size="large">
-        <Card title={t('settings.profile.organization')} extra={<GatedButton capability={d!.editTenant}>{t('settings.profile.edit')}</GatedButton>}>
+        <Card
+          title={t('settings.profile.organization')}
+          extra={
+            <GatedButton capability={d!.settings.ok ? d!.editTenant : { available: false, awaitingRequest: d!.editTenant.awaitingRequest }} onClick={() => setEditing(true)}>
+              {t('settings.profile.edit')}
+            </GatedButton>
+          }
+        >
           {tenant.ok && tenant.value ? (
             <Descriptions column={1} size="small">
-              <Descriptions.Item label={t('settings.profile.name')}>{tenant.value.name}</Descriptions.Item>
-              <Descriptions.Item label={t('settings.profile.locale')}>{tenant.value.defaultLocale ?? ''}</Descriptions.Item>
-              <Descriptions.Item label={t('settings.profile.timeZone')}>{tenant.value.defaultTimeZone ?? ''}</Descriptions.Item>
+              <Descriptions.Item label={t('settings.profile.name')}>{d!.settings.value?.name ?? tenant.value.name}</Descriptions.Item>
+              <Descriptions.Item label={t('settings.profile.locale')}>{d!.settings.value?.defaultLocale ?? tenant.value.defaultLocale ?? ''}</Descriptions.Item>
+              <Descriptions.Item label={t('settings.profile.timeZone')}>{d!.settings.value?.defaultTimeZone ?? tenant.value.defaultTimeZone ?? ''}</Descriptions.Item>
               <Descriptions.Item label={t('settings.profile.dataRegion')}>{tenant.value.dataRegion ?? ''}</Descriptions.Item>
+              {d!.settings.value?.profile && (
+                <>
+                  <Descriptions.Item label={t('settings.profile.address')}>
+                    {['street', 'city', 'region', 'postalCode', 'country']
+                      .map((k) => d!.settings.value!.profile![k])
+                      .filter(Boolean)
+                      .join(', ')}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t('settings.profile.technicalContact')}>
+                    {[d!.settings.value.profile.technicalContactName, d!.settings.value.profile.technicalContactEmail].filter(Boolean).join(' · ')}
+                  </Descriptions.Item>
+                </>
+              )}
             </Descriptions>
           ) : (
             <SourceState result={tenant} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />
           )}
         </Card>
+        {editing && d!.settings.value && <EditOrgModal settings={d!.settings.value} onClose={() => setEditing(false)} />}
         <Card title={t('settings.profile.branding')}>
-          <GatedButton capability={d!.branding}>{t('settings.profile.editBranding')}</GatedButton>
+          {d!.brandingValue.ok && d!.brandingValue.value ? (
+            <BrandingForm branding={d!.brandingValue.value} canEdit={d!.branding.available} />
+          ) : (
+            <SourceState result={d!.brandingValue} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />
+          )}
         </Card>
         <Card title={t('settings.profile.tiles')}>
           <Typography.Paragraph type="secondary">{t('settings.profile.tilesHelp')}</Typography.Paragraph>

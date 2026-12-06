@@ -253,7 +253,15 @@
     "domain_txt_not_found": "BlueID chưa thấy bản ghi TXT. Kiểm tra ở nơi quản lý DNS rồi thử lại sau.",
     "domain_in_use": "Còn người hoặc địa chỉ dùng tên miền này. Chuyển họ sang tên miền khác trước.",
     "domain_is_default": "Đặt một tên miền khác làm mặc định trước.",
-    "domain_invalid": "Nhập tên miền, ví dụ contoso.vn."
+    "domain_invalid": "Nhập tên miền, ví dụ contoso.vn.",
+    "email_invalid": "Nhập địa chỉ thư hợp lệ.",
+    "color_invalid": "Chọn một màu.",
+    "logo_must_be_png": "Logo phải là ảnh PNG.",
+    "image_too_large": "Ảnh lớn hơn 1 MB.",
+    "image_invalid": "Tệp này không phải ảnh BlueID nhận.",
+    "locale_invalid": "Chọn tiếng Anh hoặc tiếng Việt.",
+    "time_zone_invalid": "Chọn múi giờ trong danh sách.",
+    "name_invalid": "Nhập tên dài tối đa 128 ký tự."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -848,7 +856,36 @@
       "addTile": "Thêm ô",
       "removeTile": "Bỏ ô",
       "reportPrivacy": "Quyền riêng tư của báo cáo",
-      "concealNames": "Hiện bí danh thay cho tên trong báo cáo sử dụng"
+      "concealNames": "Hiện bí danh thay cho tên trong báo cáo sử dụng",
+      "editOrganization": "Sửa thông tin tổ chức",
+      "address": "Địa chỉ",
+      "technicalContact": "Liên hệ kỹ thuật",
+      "usersMayConsent": "Cho phép mọi người đồng ý cho ứng dụng dùng dữ liệu của họ",
+      "logo": "Logo",
+      "background": "Ảnh nền trang đăng nhập",
+      "imageSet": "Đã đặt",
+      "imageNone": "Chưa đặt",
+      "upload": "Tải lên {{name}}",
+      "removeImage": "Gỡ {{name}}",
+      "localeName": {
+        "en": "Tiếng Anh",
+        "vi": "Tiếng Việt"
+      },
+      "field": {
+        "street": "Số nhà, đường",
+        "city": "Thành phố",
+        "region": "Tỉnh hoặc vùng",
+        "postalCode": "Mã bưu chính",
+        "country": "Mã quốc gia",
+        "phone": "Điện thoại",
+        "technicalContactName": "Tên người liên hệ",
+        "technicalContactEmail": "Thư của người liên hệ",
+        "displayName": "Tên trên trang đăng nhập",
+        "accentColor": "Màu nhấn",
+        "signInMessage": "Lời nhắn trên trang đăng nhập",
+        "termsUrl": "Điều khoản sử dụng (https)",
+        "privacyUrl": "Tuyên bố quyền riêng tư (https)"
+      }
     }
   },
   "health": {

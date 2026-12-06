@@ -75,6 +75,24 @@ public sealed class SettingsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.SettingsRead)]
     public Task<OrgProfileDto> Profile(CancellationToken ct) => mediator.Send(new GetOrgProfile(), ct);
 
+    [HttpPatch("profile/organization")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<OrgProfileDto> UpdateOrganization([FromBody] UpdateOrgSettings body, CancellationToken ct) => mediator.Send(body, ct);
+
+    [HttpPut("profile/branding")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<OrgProfileDto> UpdateBranding([FromBody] UpdateBranding body, CancellationToken ct) => mediator.Send(body, ct);
+
+    public sealed record ImageBody(string Image);
+
+    [HttpPut("profile/branding/{kind}")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<OrgProfileDto> SetImage(string kind, [FromBody] ImageBody body, CancellationToken ct) => mediator.Send(new SetBrandingImage(kind, string.IsNullOrEmpty(body.Image) ? throw Application.Abstractions.AppException.Invalid("image_invalid", "image") : body.Image), ct);
+
+    [HttpDelete("profile/branding/{kind}")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<OrgProfileDto> RemoveImage(string kind, CancellationToken ct) => mediator.Send(new SetBrandingImage(kind, null), ct);
+
     [HttpPut("profile/prefs")]
     [RequirePermission(Permission.OrgProfileWrite)]
     public Task<OrgProfileDto> UpdatePrefs([FromBody] UpdateOrgPrefs body, CancellationToken ct) => mediator.Send(body, ct);

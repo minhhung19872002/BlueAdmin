@@ -175,6 +175,8 @@ public sealed record TileDto(Guid Id, string Name, string Url, string? Descripti
 
 public sealed record OrgProfileDto(
     SourceDto<DirectoryTenant> Tenant,
+    SourceDto<TenantSettings> Settings,
+    SourceDto<TenantBranding> BrandingValue,
     Capability EditTenant,
     Capability Branding,
     IReadOnlyList<TileDto> Tiles,
@@ -183,17 +185,111 @@ public sealed record OrgProfileDto(
 
 public sealed record GetOrgProfile : IRequest<OrgProfileDto>;
 
-public sealed class GetOrgProfileHandler(IBlueIdDirectory directory, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetOrgProfile, OrgProfileDto>
+public sealed class GetOrgProfileHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetOrgProfile, OrgProfileDto>
 {
     public async Task<OrgProfileDto> Handle(GetOrgProfile request, CancellationToken ct)
     {
         var tenant = await directory.GetTenantAsync(ct);
+        var api = blueIdAdmin.AdminApiEnabled;
+        var settings = api ? SourceDto.From(Systems.BlueId, await blueIdAdmin.GetTenantSettingsAsync(ct)) : SourceDto.Awaiting<TenantSettings>(Systems.BlueId, "B-02");
+        var branding = api ? SourceDto.From(Systems.BlueId, await blueIdAdmin.GetBrandingAsync(ct)) : SourceDto.Awaiting<TenantBranding>(Systems.BlueId, "B-02");
         var prefs = await db.OrgPrefs.AsNoTracking().FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct) ?? new OrgPrefs();
-        return new OrgProfileDto(SourceDto.From(Systems.BlueId, tenant),
-            new Capability(false, "B-03"), new Capability(false, "B-03"),
+        // Name, address, contact and branding are BlueID's, through /admin/v1 (contract 1.23, B-03).
+        var edit = api ? new Capability(admin.Has(Permission.OrgProfileWrite), null) : new Capability(false, "B-02");
+        return new OrgProfileDto(SourceDto.From(Systems.BlueId, tenant), settings, branding, edit, edit,
             prefs.LauncherTiles.Select(t => new TileDto(t.Id, t.Name, t.Url, t.Description, t.IconUrl)).ToList(),
             prefs.ReportPrivacy.ConcealNames,
             admin.Has(Permission.OrgProfileWrite));
+    }
+}
+
+/// <summary>Change the organization's name, defaults, address or technical contact in BlueID.</summary>
+public sealed record UpdateOrgSettings(string? Name, string? DefaultLocale, string? DefaultTimeZone, bool? UsersMayConsent, TenantProfile? Profile) : IRequest<OrgProfileDto>;
+
+public sealed class UpdateOrgSettingsHandler(IBlueIdAdmin blueIdAdmin, ISender mediator) : IRequestHandler<UpdateOrgSettings, OrgProfileDto>
+{
+    public static readonly IReadOnlySet<string> Locales = new HashSet<string>(StringComparer.Ordinal) { "vi", "en" };
+
+    public async Task<OrgProfileDto> Handle(UpdateOrgSettings r, CancellationToken ct)
+    {
+        var current = (await blueIdAdmin.GetTenantSettingsAsync(ct)).OrThrow();
+        var name = r.Name?.Trim();
+        if (name is not null && (name.Length is 0 or > 128)) throw AppException.Invalid("name_invalid", "name");
+        if (r.DefaultLocale is not null && !Locales.Contains(r.DefaultLocale)) throw AppException.Invalid("locale_invalid", "defaultLocale");
+        if (r.DefaultTimeZone is not null && !TimeZoneInfo.TryFindSystemTimeZoneById(r.DefaultTimeZone, out _)) throw AppException.Invalid("time_zone_invalid", "defaultTimeZone");
+        var profile = r.Profile is null ? null : Merge(r.Profile, current.Profile ?? new TenantProfile());
+        if (profile?.TechnicalContactEmail is { } email && !System.Net.Mail.MailAddress.TryCreate(email, out _)) throw AppException.Invalid("email_invalid", "profile.technicalContactEmail");
+        var change = new TenantChange(
+            name == current.Name ? null : name,
+            r.DefaultLocale == current.DefaultLocale ? null : r.DefaultLocale,
+            r.DefaultTimeZone == current.DefaultTimeZone ? null : r.DefaultTimeZone,
+            r.UsersMayConsent == current.UsersMayConsent ? null : r.UsersMayConsent,
+            profile is null || profile == (current.Profile ?? new TenantProfile()) ? null : profile);
+        var changed = new[] { ("name", (object?)change.Name), ("defaultLocale", change.DefaultLocale), ("defaultTimeZone", change.DefaultTimeZone), ("usersMayConsent", change.UsersMayConsent), ("profile", change.Profile) }
+            .Where(x => x.Item2 is not null).Select(x => x.Item1).ToList();
+        if (changed.Count > 0) (await blueIdAdmin.UpdateTenantSettingsAsync(change, changed, ct)).OrThrow();
+        return await mediator.Send(new GetOrgProfile(), ct);
+    }
+
+    /// <summary>BlueID replaces the whole profile: a field not sent keeps its value, an empty one is cleared.</summary>
+    private static TenantProfile Merge(TenantProfile p, TenantProfile current)
+    {
+        static string? C(string? s, string? old, int max, string field) =>
+            s is null ? old : string.IsNullOrWhiteSpace(s) ? null : s.Trim().Length <= max ? s.Trim() : throw AppException.Invalid("too_long", "profile." + field);
+        return new TenantProfile
+        {
+            Street = C(p.Street, current.Street, 200, "street"), City = C(p.City, current.City, 100, "city"), Region = C(p.Region, current.Region, 100, "region"),
+            PostalCode = C(p.PostalCode, current.PostalCode, 20, "postalCode"), Country = C(p.Country, current.Country, 2, "country")?.ToUpperInvariant(),
+            Phone = C(p.Phone, current.Phone, 32, "phone"),
+            TechnicalContactName = C(p.TechnicalContactName, current.TechnicalContactName, 128, "technicalContactName"),
+            TechnicalContactEmail = C(p.TechnicalContactEmail, current.TechnicalContactEmail, 254, "technicalContactEmail"),
+        };
+    }
+}
+
+/// <summary>BlueID's sign-in page look: name, accent colour, message, terms and privacy links.</summary>
+public sealed record UpdateBranding(string? DisplayName, string? AccentColor, string? SignInMessage, string? TermsUrl, string? PrivacyUrl) : IRequest<OrgProfileDto>;
+
+public sealed class UpdateBrandingHandler(IBlueIdAdmin blueIdAdmin, ISender mediator) : IRequestHandler<UpdateBranding, OrgProfileDto>
+{
+    public async Task<OrgProfileDto> Handle(UpdateBranding r, CancellationToken ct)
+    {
+        static string? N(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        var color = N(r.AccentColor);
+        if (color is not null && !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9A-Fa-f]{6}$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
+            throw AppException.Invalid("color_invalid", "accentColor");
+        if (N(r.DisplayName) is { Length: > 128 }) throw AppException.Invalid("too_long", "displayName");
+        if (N(r.SignInMessage) is { Length: > 500 }) throw AppException.Invalid("too_long", "signInMessage");
+        foreach (var (url, field) in new[] { (N(r.TermsUrl), "termsUrl"), (N(r.PrivacyUrl), "privacyUrl") })
+        {
+            if (url is not null && !(Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && url.Length <= 2048)) throw AppException.Invalid("url_must_be_https", field);
+        }
+        (await blueIdAdmin.SetBrandingAsync(new BrandingChange(N(r.DisplayName), color?.ToLowerInvariant(), N(r.SignInMessage), N(r.TermsUrl), N(r.PrivacyUrl)), ct)).OrThrow();
+        return await mediator.Send(new GetOrgProfile(), ct);
+    }
+}
+
+/// <summary>Logo (PNG) or sign-in background (PNG/JPEG) as base64; null removes it.</summary>
+public sealed record SetBrandingImage(string Kind, string? Base64) : IRequest<OrgProfileDto>;
+
+public sealed class SetBrandingImageHandler(IBlueIdAdmin blueIdAdmin, ISender mediator) : IRequestHandler<SetBrandingImage, OrgProfileDto>
+{
+    public const int MaxBytes = 1024 * 1024;
+
+    public async Task<OrgProfileDto> Handle(SetBrandingImage r, CancellationToken ct)
+    {
+        if (r.Kind is not ("logo" or "background")) throw AppException.NotFound("image_not_found");
+        if (r.Base64 is not null)
+        {
+            var bytes = new byte[r.Base64.Length];
+            if (!Convert.TryFromBase64String(r.Base64, bytes, out var n)) throw AppException.Invalid("image_invalid", "image");
+            if (n > MaxBytes) throw AppException.Invalid("image_too_large", "image");
+            var png = n > 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
+            var jpeg = n > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+            if (!(png || (r.Kind == "background" && jpeg))) throw AppException.Invalid(r.Kind == "logo" ? "logo_must_be_png" : "image_invalid", "image");
+        }
+        (await blueIdAdmin.SetBrandingImageAsync(r.Kind, r.Base64, ct)).OrThrow();
+        return await mediator.Send(new GetOrgProfile(), ct);
     }
 }
 

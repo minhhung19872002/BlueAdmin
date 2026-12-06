@@ -169,6 +169,43 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Edits_the_organization_and_its_branding_in_BlueID()
+    {
+        var tenant = fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA];
+        var name = tenant.Name;
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            await page.GetByLabel("Name on the sign-in page").WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, "organization profile");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit organization" });
+            await dialog.GetByLabel("Name", new() { Exact = true }).FillAsync("Acme From E2E");
+            await dialog.GetByLabel("City").FillAsync("Đà Nẵng");
+            await AssertAccessibleAsync(page, "edit organization");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            await page.GetByText("Acme From E2E").First.WaitForAsync();
+            tenant.Name.Should().Be("Acme From E2E");
+            tenant.Profile["city"]!.GetValue<string>().Should().Be("Đà Nẵng");
+
+            await page.GetByLabel("Name on the sign-in page").FillAsync("Acme");
+            var saved = await page.RunAndWaitForResponseAsync(
+                () => page.GetByRole(AriaRole.Button, new() { Name = "Save" }).Nth(0).ClickAsync(),
+                r => r.Url.EndsWith("/api/settings/profile/branding", StringComparison.Ordinal) && r.Request.Method == "PUT");
+            saved.Status.Should().Be(200);
+            tenant.Branding["displayName"]!.GetValue<string>().Should().Be("Acme");
+        }
+        finally
+        {
+            tenant.Name = name;
+            tenant.Profile = [];
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Shows_BlueIDs_failed_sign_ins_report()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "failed" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Failed Signer");

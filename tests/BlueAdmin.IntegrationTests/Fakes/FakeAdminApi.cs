@@ -141,6 +141,68 @@ internal static class FakeAdminApi
                 .OrderByDescending(e => e.At).Take(top).Select(e => e.Entry).ToList());
         });
 
+        object TenantJson(FakeTenant t) => new
+        {
+            id = Uuid("tenant/" + t.Id), name = t.Name, slug = t.Id, defaultLocale = t.DefaultLocale, defaultTimeZone = t.DefaultTimeZone, status = "ACTIVE", type = "CUSTOMER",
+            usersMayConsent = t.UsersMayConsent, profile = t.Profile,
+        };
+        a.MapGet("/tenant", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "SECURITY_ADMIN", "HELPDESK_ADMIN", "BILLING_ADMIN", "DOMAIN_ADMIN"]);
+            if (c is null) return err!;
+            return Ok(TenantJson(blueId.Data.Tenants[c.Tid]));
+        });
+        a.MapMethods("/tenant", ["PATCH"], async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN"]);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            if (b.TryGetProperty("name", out var n)) t.Name = n.GetString()!;
+            if (b.TryGetProperty("defaultLocale", out var l)) t.DefaultLocale = l.GetString()!;
+            if (b.TryGetProperty("defaultTimeZone", out var z)) t.DefaultTimeZone = z.GetString()!;
+            if (b.TryGetProperty("usersMayConsent", out var u)) t.UsersMayConsent = u.GetBoolean();
+            if (b.TryGetProperty("profile", out var p)) t.Profile = System.Text.Json.Nodes.JsonNode.Parse(p.GetRawText())!.AsObject();
+            return Ok(TenantJson(t));
+        });
+        a.MapGet("/branding", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "GLOBAL_READER"]);
+            if (c is null) return err!;
+            return Ok(blueId.Data.Tenants[c.Tid].Branding.DeepClone());
+        });
+        a.MapPut("/branding", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN"]);
+            if (c is null) return err!;
+            var branding = blueId.Data.Tenants[c.Tid].Branding;
+            foreach (var p in (await ctx.Request.ReadFromJsonAsync<JsonElement>()).EnumerateObject())
+                branding[p.Name] = System.Text.Json.Nodes.JsonNode.Parse(p.Value.GetRawText());
+            return Ok(branding.DeepClone());
+        });
+        foreach (var image in new[] { "logo", "background" })
+        {
+            var key = image == "logo" ? "Logo" : "Background";
+            a.MapPut("/branding/" + image, async (HttpContext ctx) =>
+            {
+                var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN"]);
+                if (c is null) return err!;
+                var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+                if (!b.TryGetProperty(image == "logo" ? "png" : "image", out var data) || data.GetString() is not { Length: > 0 }) return Fail(400, "validation_failed", "image");
+                var branding = blueId.Data.Tenants[c.Tid].Branding;
+                branding["has" + key] = true;
+                branding[image + "Version"] = branding[image + "Version"]!.GetValue<int>() + 1;
+                return Ok(branding.DeepClone());
+            });
+            a.MapDelete("/branding/" + image, async (HttpContext ctx) =>
+            {
+                var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN"]);
+                if (c is null) return err!;
+                var branding = blueId.Data.Tenants[c.Tid].Branding;
+                branding["has" + key] = false;
+                return Ok(branding.DeepClone());
+            });
+        }
         var domainWriters = new[] { "GLOBAL_ADMIN", "DOMAIN_ADMIN" };
         object DomainJson(string name, bool verified, bool isDefault, string[] services) => new
         {

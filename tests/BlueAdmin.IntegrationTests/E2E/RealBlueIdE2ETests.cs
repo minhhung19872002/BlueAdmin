@@ -253,6 +253,22 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await SetHistory(history == 24 ? 23 : history + 1);
         await SetHistory(history);
 
+        var org = await Read("/api/settings/profile");
+        org.GetProperty("settings").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/tenant (B-03)");
+        org.GetProperty("brandingValue").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/branding (B-03)");
+        var profileValue = org.GetProperty("settings").GetProperty("value").GetProperty("profile");
+        output.WriteLine("tenant profile before: " + profileValue.GetRawText());
+        string? contact = profileValue.ValueKind == JsonValueKind.Object && profileValue.TryGetProperty("technicalContactName", out var tc) ? tc.GetString() : null;
+        async Task SetContact(string? value)
+        {
+            var patch = await api.PatchAsync(BaseUrl + "/api/settings/profile/organization", new() { DataObject = new { profile = new { technicalContactName = value ?? "" } } });
+            var text = await patch.TextAsync();
+            output.WriteLine($"PATCH organization contact={value}: {patch.Status} {text[..Math.Min(300, text.Length)]}");
+            patch.Status.Should().Be(200, text);
+        }
+        await SetContact("E2E contact");
+        await SetContact(contact);
+
         var domainName = "e2e" + Guid.NewGuid().ToString("N")[..8] + ".test";
         var addDomain = await api.PostAsync(BaseUrl + "/api/domains", new() { DataObject = new { domain = domainName, supportedServices = new[] { "email" } } });
         var addText = await addDomain.TextAsync();

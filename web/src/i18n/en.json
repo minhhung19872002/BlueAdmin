@@ -253,7 +253,15 @@
     "domain_txt_not_found": "BlueID did not find the TXT record yet. Check it at your DNS host and try again later.",
     "domain_in_use": "People or addresses still use this domain. Move them to another domain first.",
     "domain_is_default": "Set another domain as the default first.",
-    "domain_invalid": "Enter a domain name such as contoso.vn."
+    "domain_invalid": "Enter a domain name such as contoso.vn.",
+    "email_invalid": "Enter a valid email address.",
+    "color_invalid": "Choose a color.",
+    "logo_must_be_png": "The logo must be a PNG image.",
+    "image_too_large": "The image is larger than 1 MB.",
+    "image_invalid": "This file is not an image BlueID accepts.",
+    "locale_invalid": "Choose English or Vietnamese.",
+    "time_zone_invalid": "Choose a time zone from the list.",
+    "name_invalid": "Enter a name of at most 128 characters."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -848,7 +856,36 @@
       "addTile": "Add tile",
       "removeTile": "Remove tile",
       "reportPrivacy": "Report privacy",
-      "concealNames": "Show pseudonyms instead of names in usage reports"
+      "concealNames": "Show pseudonyms instead of names in usage reports",
+      "editOrganization": "Edit organization",
+      "address": "Address",
+      "technicalContact": "Technical contact",
+      "usersMayConsent": "Let people allow apps to use their data",
+      "logo": "Logo",
+      "background": "Sign-in background",
+      "imageSet": "Set",
+      "imageNone": "Not set",
+      "upload": "Upload {{name}}",
+      "removeImage": "Remove {{name}}",
+      "localeName": {
+        "en": "English",
+        "vi": "Vietnamese"
+      },
+      "field": {
+        "street": "Street",
+        "city": "City",
+        "region": "Province or region",
+        "postalCode": "Postal code",
+        "country": "Country code",
+        "phone": "Phone",
+        "technicalContactName": "Contact name",
+        "technicalContactEmail": "Contact email",
+        "displayName": "Name on the sign-in page",
+        "accentColor": "Accent color",
+        "signInMessage": "Message on the sign-in page",
+        "termsUrl": "Terms of use (https)",
+        "privacyUrl": "Privacy statement (https)"
+      }
     }
   },
   "health": {

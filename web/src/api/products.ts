@@ -78,7 +78,27 @@ export interface Tile {
   iconUrl?: string | null;
 }
 
+export interface TenantSettings {
+  name: string;
+  defaultLocale: string | null;
+  defaultTimeZone: string | null;
+  usersMayConsent: boolean;
+  profile: Record<string, string | null> | null;
+}
+
+export interface Branding {
+  displayName: string | null;
+  accentColor: string | null;
+  signInMessage: string | null;
+  termsUrl: string | null;
+  privacyUrl: string | null;
+  hasLogo: boolean;
+  hasBackground: boolean;
+}
+
 export interface OrgProfile {
+  settings: Source<TenantSettings>;
+  brandingValue: Source<Branding>;
   tenant: Source<{ id: string; name: string; defaultLocale: string | null; defaultTimeZone: string | null; dataRegion: string | null; status: string | null }>;
   editTenant: Capability;
   branding: Capability;
@@ -137,6 +157,21 @@ export function usePatchSettings(product: string) {
 export const useSecuritySettings = () => useQuery({ queryKey: ['security'], queryFn: ({ signal }) => http.get<SecuritySettings>('/api/settings/security', signal) });
 
 export const useOrgProfile = () => useQuery({ queryKey: ['org-profile'], queryFn: ({ signal }) => http.get<OrgProfile>('/api/settings/profile', signal) });
+
+/** BlueID's tenant and branding through /admin/v1 (contract 1.23, B-03). */
+export function useOrgAdmin() {
+  const qc = useQueryClient();
+  const done = (data: OrgProfile) => qc.setQueryData(['org-profile'], data);
+  return {
+    organization: useMutation({ mutationFn: (v: Partial<TenantSettings>) => http.patch<OrgProfile>('/api/settings/profile/organization', v), onSuccess: done }),
+    branding: useMutation({ mutationFn: (v: Partial<Branding>) => http.put<OrgProfile>('/api/settings/profile/branding', v), onSuccess: done }),
+    image: useMutation({
+      mutationFn: (v: { kind: string; image: string | null }) =>
+        v.image === null ? http.del<OrgProfile>(`/api/settings/profile/branding/${v.kind}`) : http.put<OrgProfile>(`/api/settings/profile/branding/${v.kind}`, { image: v.image }),
+      onSuccess: done,
+    }),
+  };
+}
 
 export function useSaveOrgPrefs() {
   const qc = useQueryClient();

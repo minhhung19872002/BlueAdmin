@@ -59,6 +59,35 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
 
+    public async Task<SourceResult<TenantSettings>> GetTenantSettingsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/tenant", null, null, ct)).As<TenantSettings>();
+
+    public async Task<SourceResult<TenantSettings>> UpdateTenantSettingsAsync(TenantChange change, IReadOnlyCollection<string> changed, CancellationToken ct)
+    {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (change.Name is not null) body["name"] = change.Name;
+        if (change.DefaultLocale is not null) body["defaultLocale"] = change.DefaultLocale;
+        if (change.DefaultTimeZone is not null) body["defaultTimeZone"] = change.DefaultTimeZone;
+        if (change.UsersMayConsent is not null) body["usersMayConsent"] = change.UsersMayConsent;
+        if (change.Profile is not null) body["profile"] = change.Profile;
+        return (await Send(HttpMethod.Patch, "/tenant", body,
+            new AuditInfo("org.profile.update", "org", "profile", change.Name, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct)).As<TenantSettings>();
+    }
+
+    public async Task<SourceResult<TenantBranding>> GetBrandingAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/branding", null, null, ct)).As<TenantBranding>();
+
+    public async Task<SourceResult<TenantBranding>> SetBrandingAsync(BrandingChange change, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/branding", change, new AuditInfo("org.branding.update", "org", "branding", change.DisplayName), ct)).As<TenantBranding>();
+
+    public async Task<SourceResult<TenantBranding>> SetBrandingImageAsync(string kind, string? base64, CancellationToken ct)
+    {
+        var path = "/branding/" + Q(kind);
+        object body = kind == "logo" ? new { png = base64 } : new { image = base64 };
+        var audit = new AuditInfo(base64 is null ? "org.branding." + kind + ".remove" : "org.branding." + kind + ".set", "org", kind, kind);
+        return (base64 is null ? await Send(HttpMethod.Delete, path, null, audit, ct) : await Send(HttpMethod.Put, path, body, audit, ct)).As<TenantBranding>();
+    }
+
     public async Task<SourceResult<IReadOnlyList<AdminDomain>>> ListDomainsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/domains", null, null, ct)).AsItems<AdminDomain>();
 
