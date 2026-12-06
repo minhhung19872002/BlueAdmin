@@ -7,6 +7,7 @@ import { can, type Me } from '../../api/me';
 import { useCapabilities, useDomains, useUsers, type UserRow } from '../../api/users';
 import { useCreateResource } from '../../api/groups';
 import { SourceState } from '../../components/SourceState';
+import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { GatedButton, errorText } from '../../components/Gated';
 
 interface ResourceForm {
@@ -31,12 +32,12 @@ export function ResourcesPage({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<ResourceForm>();
   const verified = domains.data?.value ?? [];
-  const defaultDomain = verified.find((d) => d.isDefault)?.name ?? verified[0]?.name;
+  const defaultDomain = defaultDomainOf(verified);
 
   const submit = async (v: ResourceForm) => {
     try {
       // The drawer may have opened before the domains came, so its initial value can be empty: use the default then.
-      const created = await create.mutateAsync({ ...v, domain: v.domain || defaultDomain! });
+      const created = await create.mutateAsync({ ...v, domain: domainOrDefault(v.domain, defaultDomain)! });
       setOpen(false);
       navigate(`/users/${created.id}`);
     } catch (e) {
@@ -99,7 +100,7 @@ export function ResourcesPage({ me }: { me: Me }) {
               <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }]}>
                 <Input aria-label={t('resources.address')} />
               </Form.Item>
-              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (v || defaultDomain ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
+              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (domainOrDefault(v as string | undefined, defaultDomain) ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
                 <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} placeholder={defaultDomain && `@${defaultDomain}`} options={verified.map((d) => ({ value: d.name, label: `@${d.name}` }))} />
               </Form.Item>
             </Space.Compact>

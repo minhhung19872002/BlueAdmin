@@ -3,6 +3,7 @@ import { Alert, Button, Checkbox, Descriptions, Drawer, Form, Input, Radio, Resu
 import { useTranslation } from 'react-i18next';
 import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, type CreateUserResult } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
+import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
 import { ProvisioningList } from './ProvisioningList';
 
@@ -42,7 +43,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
   const m = useUserMutations();
   const provisioning = useProvisioning(result?.user.id ?? null, true);
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
-  const defaultDomain = verified.find((d) => d.isDefault)?.name ?? verified[0]?.name;
+  const defaultDomain = defaultDomainOf(verified);
   const passwordAwaiting = caps.data?.setPassword.awaitingRequest;
 
   // Domains usually arrive after the form is shown: fill the default once, unless the admin already chose one.
@@ -83,7 +84,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
           }}
           onFinish={(v) => {
             // The default domain may not be in the form yet (it is filled after the domains arrive): use it directly.
-            setBasics({ ...v, domain: v.domain || defaultDomain! });
+            setBasics({ ...v, domain: domainOrDefault(v.domain, defaultDomain)! });
             setStep(1);
           }}
         >
@@ -105,7 +106,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
                 <Input aria-label={t('users.field.userName')} />
               </Form.Item>
               {/* A validator rather than required: antd would put aria-required on the Select wrapper, which has no role (WCAG 4.1.2). */}
-              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (v || defaultDomain ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
+              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (domainOrDefault(v as string | undefined, defaultDomain) ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
                 <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))} />
               </Form.Item>
             </Space.Compact>
