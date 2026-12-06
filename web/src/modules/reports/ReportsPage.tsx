@@ -98,9 +98,9 @@ export function ReportsPage({ me }: { me: Me }) {
           {(active.data?.series ?? [])
             .filter((s) => !s.values.ok)
             .map((s) => (
-              <SourceState key={s.product} result={s.values} systemName={s.name} />
+              <SourceState key={s.product} result={s.values} systemName={s.name} onRetry={() => void active.refetch()} />
             ))}
-          {catalog.data && !catalog.data.signIns.ok && <SourceState result={catalog.data.signIns} systemName={t('systems.ID')} />}
+          {catalog.data && !catalog.data.signIns.ok && <SourceState result={catalog.data.signIns} systemName={t('systems.ID')} onRetry={() => void catalog.refetch()} />}
         </Space>
       </Card>
 
@@ -112,7 +112,7 @@ export function ReportsPage({ me }: { me: Me }) {
         {(catalog.data?.products ?? [])
           .filter((p) => !p.reports.ok)
           .map((p) => (
-            <SourceState key={p.product} result={p.reports} systemName={p.name} />
+            <SourceState key={p.product} result={p.reports} systemName={p.name} onRetry={() => void catalog.refetch()} />
           ))}
       </Space>
       <Space wrap className="ba-toolbar">

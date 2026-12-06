@@ -101,7 +101,7 @@ function DomainRecords({ domain }: { domain: string }) {
           message={t('domains.summary', { ok: d.ok, missing: d.missing, mismatch: d.mismatch, unknown: d.unknown })}
         />
       )}
-      {d?.sources.filter((s) => !s.records.ok).map((s) => <SourceState key={s.product} result={s.records} systemName={s.name} />)}
+      {d?.sources.filter((s) => !s.records.ok).map((s) => <SourceState key={s.product} result={s.records} systemName={s.name} onRetry={() => void dns.refetch()} />)}
       <Table
         rowKey={(r) => `${r.product}:${r.record.id}`}
         loading={dns.isFetching}

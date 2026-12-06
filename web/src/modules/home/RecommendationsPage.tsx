@@ -43,9 +43,9 @@ export function RecommendationsPage({ me }: { me: Me }) {
       </Space>
       <Space direction="vertical" className="ba-full">
         {failed.map((p) => (
-          <SourceState key={p.product} result={p.metrics} systemName={p.name} />
+          <SourceState key={p.product} result={p.metrics} systemName={p.name} onRetry={() => void summary.refetch()} />
         ))}
-        {!summary.data.blueIdRecommendations.ok && <SourceState result={summary.data.blueIdRecommendations} systemName={t('systems.ID')} />}
+        {!summary.data.blueIdRecommendations.ok && <SourceState result={summary.data.blueIdRecommendations} systemName={t('systems.ID')} onRetry={() => void summary.refetch()} />}
       </Space>
       {items.length === 0 ? (
         <Empty description={t('recommended.none')} />

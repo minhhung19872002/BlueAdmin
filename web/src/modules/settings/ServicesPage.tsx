@@ -62,7 +62,7 @@ function ProductSettingsView({ me, product }: { me: Me; product: string }) {
       {d.settings.ok && d.settings.value ? (
         <DescriptorForm doc={d.settings.value} canEdit={d.canEdit} locale={me.locale} timeZone={me.timeZone} onSave={(values, etag) => patch.mutateAsync({ values, etag })} />
       ) : (
-        <SourceState result={d.settings} systemName={d.name} />
+        <SourceState result={d.settings} systemName={d.name} onRetry={() => void settings.refetch()} />
       )}
     </div>
   );

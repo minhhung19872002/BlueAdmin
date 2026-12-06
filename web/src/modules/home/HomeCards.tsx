@@ -55,7 +55,7 @@ function UsersCard() {
   if (q.isError) return <ErrorView error={q.error} />;
   return (
     <Space direction="vertical">
-      {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count')} /> : <SourceState result={q.data.users} />}
+      {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count')} /> : <SourceState result={q.data.users} onRetry={() => void q.refetch()} />}
       <Space wrap>
         <Link to="/users?add=1">{t('home.cards.users.add')}</Link>
         <Link to="/users">{t('home.cards.users.resetPassword')}</Link>
@@ -73,7 +73,7 @@ function BillingCard() {
   return (
     <Space direction="vertical">
       <Big value={skus.length} label={t('home.cards.billing.skus')} />
-      {skus[0] && !skus[0].seats.ok && <SourceState result={skus[0].seats} />}
+      {skus[0] && !skus[0].seats.ok && <SourceState result={skus[0].seats} onRetry={() => void q.refetch()} />}
     </Space>
   );
 }
@@ -83,7 +83,7 @@ function DomainsCard() {
   const q = useDomainList();
   if (q.isPending) return <Spin />;
   if (q.isError) return <ErrorView error={q.error} />;
-  if (!q.data.domains.ok) return <SourceState result={q.data.domains} />;
+  if (!q.data.domains.ok) return <SourceState result={q.data.domains} onRetry={() => void q.refetch()} />;
   const list = q.data.domains.value ?? [];
   const unverified = list.filter((d) => !d.verified).length;
   return (
@@ -218,7 +218,7 @@ function ProductsCard({ me }: { me: Me }) {
               </div>
             ))
           ) : (
-            <SourceState result={p.metrics} systemName={p.name} />
+            <SourceState result={p.metrics} systemName={p.name} onRetry={() => void q.refetch()} />
           )}
           {p.adminUrl && (
             <Button type="link" size="small" className="ba-link-cell" href={p.adminUrl} target="_blank" rel="noopener noreferrer">

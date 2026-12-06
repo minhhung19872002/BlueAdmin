@@ -28,7 +28,7 @@ export function RolesPage() {
           <Typography.Title level={2} className="ba-h3">
             {t('roles.globalAdmins')}
           </Typography.Title>
-          <SourceState result={d.globalAdmins} systemName={t('systems.ID')} />
+          <SourceState result={d.globalAdmins} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
           <Space>
             <GatedButton type="primary" capability={d.assign}>
               {t('roles.assign')}
@@ -53,10 +53,10 @@ export function RolesPage() {
               { title: t('roles.col.name'), dataIndex: 'code', render: (v: string) => t(`roles.name.${v}`, { defaultValue: v }) },
               { title: t('roles.col.description'), dataIndex: 'code', key: 'description', render: (v: string) => t(`roles.description.${v}`, { defaultValue: '' }) },
               { title: t('roles.col.privileged'), dataIndex: 'privileged', render: (v: boolean) => (v ? <Tag color="warning">{t('roles.privileged')}</Tag> : '') },
-              { title: t('roles.col.holders'), key: 'holders', render: (_, r) => <SourceState result={r.holders} systemName={t('systems.ID')} /> },
+              { title: t('roles.col.holders'), key: 'holders', render: (_, r) => <SourceState result={r.holders} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} /> },
             ]}
           />
-          <SourceState result={d.productRoles} systemName={t('systems.ID')} />
+          <SourceState result={d.productRoles} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
         </Space>
       )}
     </div>

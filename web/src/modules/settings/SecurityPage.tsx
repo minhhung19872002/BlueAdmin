@@ -30,7 +30,7 @@ export function SecurityPage({ me }: { me: Me }) {
             {blueId.map(([key, source]) => (
               <div key={key} className="ba-vertical">
                 <Typography.Text strong>{t(`settings.security.${key}`)}</Typography.Text>
-                {source.ok ? <Typography.Text code>{JSON.stringify(source.value)}</Typography.Text> : <SourceState result={source} systemName={t('systems.ID')} />}
+                {source.ok ? <Typography.Text code>{JSON.stringify(source.value)}</Typography.Text> : <SourceState result={source} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />}
               </div>
             ))}
           </Space>

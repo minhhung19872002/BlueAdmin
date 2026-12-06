@@ -39,7 +39,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 label: p.name,
                 children: <ProductCardTab me={me} userId={d.user.id} product={p.key} name={p.name} adminCenterUrl={p.adminCenterUrl} />,
               })),
-              { key: 'signins', label: t('users.panel.signIns'), children: <SourceState result={d.signIns} systemName={t('systems.ID')} /> },
+              { key: 'signins', label: t('users.panel.signIns'), children: <SourceState result={d.signIns} systemName={t('systems.ID')} onRetry={() => void user.refetch()} /> },
             ]}
           />
         </>

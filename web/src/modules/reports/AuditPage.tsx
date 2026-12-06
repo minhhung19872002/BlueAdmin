@@ -74,7 +74,7 @@ export function AuditPage({ me }: { me: Me }) {
         {(search.data?.sources ?? [])
           .filter((s) => !s.source.ok)
           .map((s) => (
-            <SourceState key={s.service} result={s.source} systemName={s.name} />
+            <SourceState key={s.service} result={s.source} systemName={s.name} onRetry={() => void search.refetch()} />
           ))}
       </Space>
       {search.isError && <ErrorView error={search.error} onRetry={() => void search.refetch()} />}

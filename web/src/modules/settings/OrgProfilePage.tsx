@@ -47,7 +47,7 @@ export function OrgProfilePage() {
               <Descriptions.Item label={t('settings.profile.dataRegion')}>{tenant.value.dataRegion ?? ''}</Descriptions.Item>
             </Descriptions>
           ) : (
-            <SourceState result={tenant} systemName={t('systems.ID')} />
+            <SourceState result={tenant} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />
           )}
         </Card>
         <Card title={t('settings.profile.branding')}>

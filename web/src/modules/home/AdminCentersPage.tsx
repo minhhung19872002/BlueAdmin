@@ -22,7 +22,7 @@ export function AdminCentersPage() {
         {centers.data.map((c) => (
           <Col key={c.system} xs={24} md={12} xl={8}>
             <Card title={<h2 className="ba-card-title">{c.name}</h2>}>
-              {!c.source.ok && <SourceState result={c.source} systemName={c.name} />}
+              {!c.source.ok && <SourceState result={c.source} systemName={c.name} onRetry={() => void centers.refetch()} />}
               <Space direction="vertical">
                 {c.links.map((l) => (
                   <Typography.Link key={l.key} href={l.url} target="_blank" rel="noopener noreferrer">

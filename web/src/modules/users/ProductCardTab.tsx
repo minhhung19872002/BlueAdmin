@@ -25,7 +25,7 @@ export function ProductCardTab({ me, userId, product, name, adminCenterUrl }: { 
           onSave={(values, etag) => patch.mutateAsync({ values, etag })}
         />
       ) : (
-        <SourceState result={d.card} systemName={name} />
+        <SourceState result={d.card} systemName={name} onRetry={() => void card.refetch()} />
       )}
       {adminCenterUrl && (
         <Button href={adminCenterUrl} target="_blank" rel="noopener noreferrer">
