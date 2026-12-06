@@ -115,7 +115,7 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
 
         var detail = await b.GetJsonAsync<JsonElement>($"/api/users/{id}");
         detail.GetProperty("licenses").GetProperty("value")[0].GetProperty("sku").GetString().Should().Be("mail.standard");
-        detail.GetProperty("roles").GetProperty("request").GetString().Should().Be("B-10");
+        detail.GetProperty("roles").GetProperty("value").GetArrayLength().Should().Be(0, "a new person holds no admin role (admin-role-assignments, contract 1.23)");
         detail.GetProperty("products").GetArrayLength().Should().Be(3);
 
         await using var conn = new NpgsqlConnection(fx.ConnectionString);

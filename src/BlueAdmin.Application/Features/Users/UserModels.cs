@@ -89,7 +89,7 @@ public sealed record UserDetailDto(
     SourceDto<IReadOnlyList<DirectoryUser>> DirectReports,
     SourceDto<IReadOnlyList<DirectoryGroup>> Groups,
     SourceDto<IReadOnlyList<LicenseAssignment>> Licenses,
-    SourceDto<object> Roles,
+    SourceDto<IReadOnlyList<AdminRoleAssignment>> Roles,
     SourceDto<object> SignIns,
     IReadOnlyList<ProductTab> Products);
 

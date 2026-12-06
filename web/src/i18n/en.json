@@ -248,7 +248,8 @@
     "range_invalid": "The start must be before the end.",
     "range_too_large": "Choose at most 90 days.",
     "cursor_invalid": "The page link has expired. Search again.",
-    "mail_invalid": "Enter a valid email name."
+    "mail_invalid": "Enter a valid email name.",
+    "role_not_for_groups": "This role can only be given to people."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -635,7 +636,17 @@
       "ProductChat": "BlueChat admin",
       "ProductDrive": "BlueDrive admin",
       "ProductSite": "BlueSite admin"
-    }
+    },
+    "assignTitle": "Assign an admin role",
+    "role": "Role",
+    "person": "Person",
+    "removeTitle": "Take {{role}} away from {{name}}?",
+    "assigned": "Role assigned",
+    "productRoles": "Product roles",
+    "productRolesHelp": "Roles each product declares; the product checks them.",
+    "assignProduct": "Assign",
+    "groupHolder": "group",
+    "noHolders": "Nobody"
   },
   "billing": {
     "help": "Products your organization uses and their licenses. Seats bought and used come from BlueID.",

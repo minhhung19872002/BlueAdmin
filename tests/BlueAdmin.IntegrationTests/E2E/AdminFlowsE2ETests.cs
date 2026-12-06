@@ -141,6 +141,32 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Assigns_an_admin_role_from_the_roles_page()
+    {
+        var tag = "rolee2e" + Guid.NewGuid().ToString("N")[..6];
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Role " + tag);
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/roles");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Assign a role" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        await AssertAccessibleAsync(page, "assign role"); // before a dropdown opens: Ant Design's open option list is not checked here
+        await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Role" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Helpdesk");
+        await page.Keyboard.PressAsync("Enter");
+        var picker = dialog.GetByRole(AriaRole.Combobox, new() { Name = "Person" });
+        await picker.ClickAsync();
+        await page.Keyboard.TypeAsync(tag);
+        await page.GetByRole(AriaRole.Option, new() { NameRegex = new System.Text.RegularExpressions.Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Assign" }).ClickAsync();
+        await page.GetByText("Role assigned").WaitForAsync(new() { Timeout = 20_000 });
+        person.AdminRoles.Should().Equal("HELPDESK_ADMIN");
+        await page.GetByText(tag + "@acme.test").First.WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "roles page");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Creates_a_group_gives_it_a_licence_and_deletes_it()
     {
         var name = "E2E Group " + Guid.NewGuid().ToString("N")[..6];

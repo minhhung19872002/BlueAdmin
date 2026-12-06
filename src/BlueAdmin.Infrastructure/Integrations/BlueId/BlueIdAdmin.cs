@@ -58,6 +58,28 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
 
+    public async Task<SourceResult<IReadOnlyList<AdminRoleDefinition>>> ListAdminRolesAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/admin-roles", null, null, ct)).AsItems<AdminRoleDefinition>();
+
+    public async Task<SourceResult<IReadOnlyList<AdminRoleAssignment>>> ListAdminRoleAssignmentsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/admin-role-assignments", null, null, ct)).AsItems<AdminRoleAssignment>();
+
+    public async Task<SourceResult<bool>> AssignAdminRoleAsync(string userId, string role, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/admin-role-assignments", new { userId, role, scope = "TENANT" },
+            new AuditInfo("role.assign", "user", userId, displayName, new Dictionary<string, string> { ["role"] = role }), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> RemoveAdminRoleAsync(string assignmentId, string role, string? userId, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/admin-role-assignments/" + Q(assignmentId), null,
+            new AuditInfo("role.remove", "user", userId ?? assignmentId, displayName, new Dictionary<string, string> { ["role"] = role }), ct)).AsDone();
+
+    public async Task<SourceResult<IReadOnlyList<AppRoleAssignment>>> ListAppRoleAssignmentsAsync(string resourceId, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/app-role-assignments?resourceId=" + Q(resourceId), null, null, ct)).AsItems<AppRoleAssignment>();
+
+    public async Task<SourceResult<bool>> ChangeAppRoleAsync(string resourceId, string role, string? userId, string? groupId, bool assign, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/app-role-assignments" + (assign ? "" : "/remove"), new { resourceId, role, userId, groupId },
+            new AuditInfo(assign ? "product_role.assign" : "product_role.remove", groupId is null ? "user" : "group", userId ?? groupId!, displayName,
+                new Dictionary<string, string> { ["role"] = role, ["resource"] = resourceId }), ct)).AsDone();
+
     public async Task<SourceResult<DirectoryGroup>> CreateGroupAsync(NewGroup group, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/groups", new
         {

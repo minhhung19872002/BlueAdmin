@@ -111,4 +111,40 @@ public sealed class RolesController(ISender mediator) : ControllerBase
     [HttpGet]
     [RequirePermission(Permission.RolesRead)]
     public Task<RolesDto> List(CancellationToken ct) => mediator.Send(new GetRoles(), ct);
+
+    public sealed record AssignBody(string Role, string UserId);
+
+    [HttpPost("assignments")]
+    [RequirePermission(Permission.RolesWrite)]
+    public async Task<IActionResult> Assign([FromBody] AssignBody body, CancellationToken ct)
+    {
+        await mediator.Send(new AssignAdminRole(body.Role, body.UserId), ct);
+        return NoContent();
+    }
+
+    [HttpDelete("assignments/{id}")]
+    [RequirePermission(Permission.RolesWrite)]
+    public async Task<IActionResult> Remove(string id, CancellationToken ct)
+    {
+        await mediator.Send(new RemoveAdminRole(id), ct);
+        return NoContent();
+    }
+
+    public sealed record ProductRoleBody(string ResourceId, string Role, string? UserId, string? GroupId);
+
+    [HttpPost("product-assignments")]
+    [RequirePermission(Permission.RolesWrite)]
+    public async Task<IActionResult> AssignProductRole([FromBody] ProductRoleBody body, CancellationToken ct)
+    {
+        await mediator.Send(new ChangeProductRole(body.ResourceId, body.Role, body.UserId, body.GroupId, true), ct);
+        return NoContent();
+    }
+
+    [HttpPost("product-assignments/remove")]
+    [RequirePermission(Permission.RolesWrite)]
+    public async Task<IActionResult> RemoveProductRole([FromBody] ProductRoleBody body, CancellationToken ct)
+    {
+        await mediator.Send(new ChangeProductRole(body.ResourceId, body.Role, body.UserId, body.GroupId, false), ct);
+        return NoContent();
+    }
 }

@@ -39,6 +39,24 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/admin-roles — BlueID's admin roles and the roles products declare (contract 1.23, B-10).</summary>
+    Task<SourceResult<IReadOnlyList<AdminRoleDefinition>>> ListAdminRolesAsync(CancellationToken ct);
+
+    /// <summary>GET /admin/v1/admin-role-assignments.</summary>
+    Task<SourceResult<IReadOnlyList<AdminRoleAssignment>>> ListAdminRoleAssignmentsAsync(CancellationToken ct);
+
+    /// <summary>POST /admin/v1/admin-role-assignments: a BlueID admin role for a person, whole tenant (D56: never to a group).</summary>
+    Task<SourceResult<bool>> AssignAdminRoleAsync(string userId, string role, string? displayName, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/admin-role-assignments/{id}.</summary>
+    Task<SourceResult<bool>> RemoveAdminRoleAsync(string assignmentId, string role, string? userId, string? displayName, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/app-role-assignments?resourceId= — who holds a product's roles.</summary>
+    Task<SourceResult<IReadOnlyList<AppRoleAssignment>>> ListAppRoleAssignmentsAsync(string resourceId, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/app-role-assignments or …/remove: a product role for a person or a group.</summary>
+    Task<SourceResult<bool>> ChangeAppRoleAsync(string resourceId, string role, string? userId, string? groupId, bool assign, string? displayName, CancellationToken ct);
+
     /// <summary>POST /admin/v1/groups (contract 1.23, B-14).</summary>
     Task<SourceResult<DirectoryGroup>> CreateGroupAsync(NewGroup group, CancellationToken ct);
 

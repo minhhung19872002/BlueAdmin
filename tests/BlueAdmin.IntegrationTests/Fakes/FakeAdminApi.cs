@@ -12,6 +12,14 @@ namespace BlueAdmin.IntegrationTests.Fakes;
 internal static class FakeAdminApi
 {
     private static readonly string[] UserWriters = ["GLOBAL_ADMIN", "USER_ADMIN"];
+    private static readonly string[] RoleReaders = ["GLOBAL_ADMIN", "GLOBAL_READER", "PRIVILEGED_ROLE_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
+    private static readonly string[] RoleWriters = ["GLOBAL_ADMIN", "PRIVILEGED_ROLE_ADMIN"];
+    private static readonly string[] BlueIdRoles =
+        ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "HELPDESK_ADMIN", "GROUPS_ADMIN", "LICENSE_ADMIN", "BILLING_ADMIN", "DOMAIN_ADMIN", "PRIVILEGED_ROLE_ADMIN", "SECURITY_ADMIN"];
+
+    /// <summary>A stable uuid for a fake id (assignment = principal + role, resource = its URL).</summary>
+    internal static string Uuid(string seed) => new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed))[..16]).ToString("D");
+
     private static readonly string[] GroupWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "GROUPS_ADMIN"];
     private static readonly string[] LicenseWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
     private static readonly string[] Helpdesk = ["GLOBAL_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
@@ -108,6 +116,87 @@ internal static class FakeAdminApi
                 status = "ACTIVE", isTrial = kv.Key.StartsWith("chat", StringComparison.Ordinal), expiresSoon = kv.Key.StartsWith("chat", StringComparison.Ordinal), limits = new Dictionary<string, long>(),
             }).ToList());
         });
+        a.MapGet("/admin-roles", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);
+            if (c is null) return err!;
+            var own = BlueIdRoles.Select(r => (object)new
+            {
+                code = r, source = "blueid", displayName = "BlueID " + r, description = "Description of " + r, permissions = Array.Empty<string>(),
+                scopes = new[] { "TENANT", "ORG_UNIT" }, assignableTo = new[] { "USER" }, resourceId = (string?)null, resource = (string?)null, product = (string?)null,
+            });
+            var products = blueId.ProductResources.Keys.SelectMany(res => new[] { ("Admin", new[] { "USER", "GROUP" }), ("Reader", new[] { "USER" }) }.Select(x => (object)new
+            {
+                code = x.Item1, source = "product", displayName = x.Item1, description = x.Item1 + " of " + res, permissions = Array.Empty<string>(),
+                scopes = new[] { "TENANT" }, assignableTo = x.Item2, resourceId = Uuid(res), resource = res, product = res.Split('.')[1].ToUpperInvariant(),
+            }));
+            return Ok(own.Concat(products).ToList());
+        });
+        a.MapGet("/admin-role-assignments", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);
+            if (c is null) return err!;
+            return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null)
+                .SelectMany(u => u.AdminRoles.Select(r => new { id = Uuid(u.Id + "/" + r), role = r, userId = u.Id, userPrincipalName = u.Upn, scope = "TENANT", orgUnitId = (string?)null }))
+                .ToList());
+        });
+        a.MapPost("/admin-role-assignments", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, RoleWriters);
+            if (c is null) return err!;
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var role = b.GetProperty("role").GetString()!;
+            if (!BlueIdRoles.Contains(role)) return Fail(400, "role_unknown");
+            if (Target(blueId, c, b.GetProperty("userId").GetString()!) is not { } u) return Fail(404, "user_not_found");
+            if (u.AdminRoles.Contains(role)) return Fail(409, "role_already_assigned");
+            u.AdminRoles.Add(role);
+            return Ok(new { });
+        });
+        a.MapDelete("/admin-role-assignments/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, RoleWriters);
+            if (c is null) return err!;
+            foreach (var u in blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid))
+                foreach (var r in u.AdminRoles.ToList())
+                    if (Uuid(u.Id + "/" + r) == id)
+                    {
+                        u.AdminRoles.Remove(r);
+                        return Ok(new { });
+                    }
+            return Fail(404, "role_assignment_not_found");
+        });
+        string? ResourceOf(string resourceId) => blueId.ProductResources.Keys.FirstOrDefault(r => Uuid(r) == resourceId);
+        a.MapGet("/app-role-assignments", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);
+            if (c is null) return err!;
+            var resourceId = ctx.Request.Query["resourceId"].ToString();
+            if (ResourceOf(resourceId) is not { } res) return Fail(404, "resource_not_found");
+            var people = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null && u.AppRoles.ContainsKey(res))
+                .SelectMany(u => u.AppRoles[res].Select(r => new { id = Uuid(u.Id + "/" + res + "/" + r), resourceId, role = r, userId = (string?)u.Id, groupId = (string?)null, applicationId = (string?)null, principalName = (string?)u.Upn }));
+            var groups = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid && g.AppRoles.ContainsKey(res))
+                .SelectMany(g => g.AppRoles[res].Select(r => new { id = Uuid(g.Id + "/" + res + "/" + r), resourceId, role = r, userId = (string?)null, groupId = (string?)g.Id, applicationId = (string?)null, principalName = (string?)g.DisplayName }));
+            return Ok(people.Concat(groups).ToList());
+        });
+        async Task<IResult> ChangeAppRole(HttpContext ctx, bool assign)
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, RoleWriters);
+            if (c is null) return err!;
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            if (ResourceOf(b.GetProperty("resourceId").GetString()!) is not { } res) return Fail(404, "resource_not_found");
+            var role = b.GetProperty("role").GetString()!;
+            string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            Dictionary<string, List<string>>? roles = S("userId") is { } uid ? Target(blueId, c, uid)?.AppRoles
+                : S("groupId") is { } gid && blueId.Data.Groups.TryGetValue(gid, out var g) && g.TenantId == c.Tid ? g.AppRoles : null;
+            if (roles is null) return Fail(404, "principal_not_found");
+            var list = roles.TryGetValue(res, out var l) ? l : roles[res] = [];
+            if (assign == list.Contains(role)) return Fail(assign ? 409 : 404, assign ? "role_already_assigned" : "role_assignment_not_found");
+            if (assign) list.Add(role); else list.Remove(role);
+            return Ok(new { });
+        }
+        a.MapPost("/app-role-assignments", (Delegate)((HttpContext ctx) => ChangeAppRole(ctx, true)));
+        a.MapPost("/app-role-assignments/remove", (Delegate)((HttpContext ctx) => ChangeAppRole(ctx, false)));
+
         a.MapPost("/groups", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);

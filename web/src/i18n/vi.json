@@ -248,7 +248,8 @@
     "range_invalid": "Thời điểm bắt đầu phải trước thời điểm kết thúc.",
     "range_too_large": "Chọn tối đa 90 ngày.",
     "cursor_invalid": "Liên kết trang đã hết hạn. Hãy tìm lại.",
-    "mail_invalid": "Tên thư không hợp lệ."
+    "mail_invalid": "Tên thư không hợp lệ.",
+    "role_not_for_groups": "Vai trò này chỉ gán được cho người."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -635,7 +636,17 @@
       "ProductChat": "Quản trị BlueChat",
       "ProductDrive": "Quản trị BlueDrive",
       "ProductSite": "Quản trị BlueSite"
-    }
+    },
+    "assignTitle": "Gán vai trò quản trị",
+    "role": "Vai trò",
+    "person": "Người",
+    "removeTitle": "Gỡ vai trò {{role}} của {{name}}?",
+    "assigned": "Đã gán vai trò",
+    "productRoles": "Vai trò sản phẩm",
+    "productRolesHelp": "Vai trò do từng sản phẩm khai báo; sản phẩm tự kiểm.",
+    "assignProduct": "Gán",
+    "groupHolder": "nhóm",
+    "noHolders": "Chưa ai"
   },
   "billing": {
     "help": "Sản phẩm tổ chức đang dùng và giấy phép. Số ghế đã mua, đã dùng lấy từ BlueID.",

@@ -46,11 +46,32 @@ export interface GroupDetail {
   capabilities: GroupCapabilities;
 }
 
+export interface RoleHolder {
+  assignmentId: string;
+  type: string;
+  id: string;
+  name: string | null;
+  scope: string;
+}
+
 export interface Role {
   code: string;
+  displayName: string | null;
+  description: string | null;
   privileged: boolean;
   permissions: string[];
-  holders: Source<unknown>;
+  holders: Source<RoleHolder[]>;
+}
+
+export interface ProductRole {
+  product: string | null;
+  resource: string | null;
+  resourceId: string;
+  code: string;
+  displayName: string | null;
+  description: string | null;
+  assignableTo: string[];
+  holders: Source<RoleHolder[]>;
 }
 
 export interface Roles {
@@ -58,8 +79,26 @@ export interface Roles {
   myRoles: string[];
   assign: Capability;
   scopeByOrgUnit: Capability;
-  productRoles: Source<unknown>;
-  globalAdmins: Source<unknown>;
+  productRoles: Source<ProductRole[]>;
+  globalAdmins: Source<RoleHolder[]>;
+}
+
+/** Admin roles and product roles through BlueID /admin/v1 (contract 1.23, B-10). */
+export function useRoleAdmin() {
+  const qc = useQueryClient();
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ['roles'] });
+    void qc.invalidateQueries({ queryKey: ['user'] });
+  };
+  return {
+    assign: useMutation({ mutationFn: (v: { role: string; userId: string }) => http.post<void>('/api/roles/assignments', v), onSuccess: done }),
+    remove: useMutation({ mutationFn: (assignmentId: string) => http.del<void>(`/api/roles/assignments/${encodeURIComponent(assignmentId)}`), onSuccess: done }),
+    product: useMutation({
+      mutationFn: (v: { resourceId: string; role: string; userId?: string; groupId?: string; assign: boolean }) =>
+        http.post<void>(v.assign ? '/api/roles/product-assignments' : '/api/roles/product-assignments/remove', { resourceId: v.resourceId, role: v.role, userId: v.userId, groupId: v.groupId }),
+      onSuccess: done,
+    }),
+  };
 }
 
 export function useGroups(type: string, search: string, cursor: string | null) {

@@ -1,16 +1,65 @@
-import { Alert, Space, Table, Tag, Typography } from 'antd';
+import { useState } from 'react';
+import { Alert, App, Button, Form, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { CloseOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useRoles, type Role } from '../../api/groups';
+import { ApiError, signInUrl } from '../../api/client';
+import { useRoleAdmin, useRoles, type ProductRole, type Role, type RoleHolder } from '../../api/groups';
+import type { Source } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
-import { GatedButton } from '../../components/Gated';
+import { GatedButton, errorText } from '../../components/Gated';
+import { UserPicker } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
 
-/** Admin roles (spec 6.4): catalog with what each role allows in BlueAdmin; holders and assignment come from BlueID (B-10). */
+/** Admin roles (spec 6.4): BlueID's catalog with what each role allows in BlueAdmin, holders, assignment (contract 1.23, B-10). */
 export function RolesPage() {
   const { t } = useTranslation();
+  const { message, modal } = App.useApp();
   const roles = useRoles();
+  const admin = useRoleAdmin();
+  const [assigning, setAssigning] = useState<{ role?: string; product?: ProductRole }>();
   if (roles.isError) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
   const d = roles.data;
+  const canAssign = !!d?.assign.available;
+  const roleName = (r: Pick<Role, 'code' | 'displayName'>) => t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code });
+
+  const fail = (e: unknown) => {
+    if (e instanceof ApiError && e.code === 'reauth_required') window.location.assign(signInUrl(undefined, true));
+    else void message.error(errorText(t, e));
+  };
+
+  const holders = (source: Source<RoleHolder[]>, label: string, remove?: (h: RoleHolder) => void) =>
+    source.state !== 'Ok' ? (
+      <SourceState result={source} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
+    ) : (source.value ?? []).length === 0 ? (
+      <Typography.Text type="secondary">{t('roles.noHolders')}</Typography.Text>
+    ) : (
+      <Space wrap size={4}>
+        {(source.value ?? []).map((h) => (
+          <Tag
+            key={h.assignmentId}
+            closable={canAssign && !!remove}
+            closeIcon={canAssign && remove ? <CloseOutlined aria-label={t('roles.removeTitle', { role: label, name: h.name ?? h.id })} /> : undefined}
+            onClose={(e) => {
+              e.preventDefault();
+              remove?.(h);
+            }}
+          >
+            {h.name ?? h.id}
+            {h.type === 'group' ? ` (${t('roles.groupHolder')})` : ''}
+          </Tag>
+        ))}
+      </Space>
+    );
+
+  const confirmRemove = (label: string, h: RoleHolder, run: () => Promise<void>) =>
+    modal.confirm({
+      title: t('roles.removeTitle', { role: label, name: h.name ?? h.id }),
+      okButtonProps: { danger: true },
+      okText: t('groups.removeMember'),
+      cancelText: t('home.cancel'),
+      onOk: () => run().catch(fail),
+    });
+
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
@@ -28,12 +77,11 @@ export function RolesPage() {
           <Typography.Title level={2} className="ba-h3">
             {t('roles.globalAdmins')}
           </Typography.Title>
-          <SourceState result={d.globalAdmins} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
+          {holders(d.globalAdmins, t('roles.name.GLOBAL_ADMIN'))}
           <Space>
-            <GatedButton type="primary" capability={d.assign}>
+            <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({})}>
               {t('roles.assign')}
             </GatedButton>
-            <GatedButton capability={d.scopeByOrgUnit}>{t('roles.scope')}</GatedButton>
           </Space>
           <Table<Role>
             rowKey="code"
@@ -50,15 +98,118 @@ export function RolesPage() {
               ),
             }}
             columns={[
-              { title: t('roles.col.name'), dataIndex: 'code', render: (v: string) => t(`roles.name.${v}`, { defaultValue: v }) },
-              { title: t('roles.col.description'), dataIndex: 'code', key: 'description', render: (v: string) => t(`roles.description.${v}`, { defaultValue: '' }) },
+              { title: t('roles.col.name'), key: 'name', render: (_, r) => roleName(r) },
+              { title: t('roles.col.description'), key: 'description', render: (_, r) => t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' }) },
               { title: t('roles.col.privileged'), dataIndex: 'privileged', render: (v: boolean) => (v ? <Tag color="warning">{t('roles.privileged')}</Tag> : '') },
-              { title: t('roles.col.holders'), key: 'holders', render: (_, r) => <SourceState result={r.holders} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} /> },
+              {
+                title: t('roles.col.holders'),
+                key: 'holders',
+                render: (_, r) => holders(r.holders, roleName(r), (h) => confirmRemove(roleName(r), h, () => admin.remove.mutateAsync(h.assignmentId))),
+              },
             ]}
           />
-          <SourceState result={d.productRoles} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
+          <Typography.Title level={2} className="ba-h3">
+            {t('roles.productRoles')}
+          </Typography.Title>
+          <Typography.Text type="secondary">{t('roles.productRolesHelp')}</Typography.Text>
+          {d.productRoles.state !== 'Ok' && <SourceState result={d.productRoles} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />}
+          {d.productRoles.state === 'Ok' && (
+            <Table<ProductRole>
+              rowKey={(r) => r.resourceId + '/' + r.code}
+              pagination={false}
+              dataSource={d.productRoles.value ?? []}
+              columns={[
+                { title: t('billing.col.product'), dataIndex: 'product', render: (v: string | null) => (v ? t(`systems.${v}`, { defaultValue: v }) : '') },
+                { title: t('roles.col.name'), key: 'name', render: (_, r) => r.displayName ?? r.code },
+                { title: t('roles.col.description'), dataIndex: 'description' },
+                {
+                  title: t('roles.col.holders'),
+                  key: 'holders',
+                  render: (_, r) =>
+                    holders(r.holders, r.displayName ?? r.code, (h) =>
+                      confirmRemove(r.displayName ?? r.code, h, () =>
+                        admin.product.mutateAsync({ resourceId: r.resourceId, role: r.code, userId: h.type === 'user' ? h.id : undefined, groupId: h.type === 'group' ? h.id : undefined, assign: false }),
+                      ),
+                    ),
+                },
+                {
+                  key: 'actions',
+                  render: (_, r) =>
+                    canAssign && (
+                      <Button size="small" onClick={() => setAssigning({ product: r })}>
+                        {t('roles.assignProduct')}
+                      </Button>
+                    ),
+                },
+              ]}
+            />
+          )}
+          {assigning && (
+            <AssignRoleModal
+              roles={d.roles}
+              product={assigning.product}
+              roleName={roleName}
+              onClose={() => setAssigning(undefined)}
+              onAssign={async (role, userId) => {
+                try {
+                  if (assigning.product) await admin.product.mutateAsync({ resourceId: assigning.product.resourceId, role: assigning.product.code, userId, assign: true });
+                  else await admin.assign.mutateAsync({ role, userId });
+                  void message.success(t('roles.assigned'));
+                  setAssigning(undefined);
+                } catch (e) {
+                  fail(e);
+                }
+              }}
+            />
+          )}
         </Space>
       )}
     </div>
+  );
+}
+
+function AssignRoleModal({
+  roles,
+  product,
+  roleName,
+  onClose,
+  onAssign,
+}: {
+  roles: Role[];
+  product?: ProductRole;
+  roleName: (r: Role) => string;
+  onClose: () => void;
+  onAssign: (role: string, userId: string) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const [role, setRole] = useState<string>();
+  const [userId, setUserId] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const ready = !!userId && (!!product || !!role);
+  return (
+    <Modal
+      open
+      title={product ? `${t('roles.assignProduct')}: ${product.displayName ?? product.code}` : t('roles.assignTitle')}
+      okText={t('roles.assignProduct')}
+      cancelText={t('home.cancel')}
+      okButtonProps={{ disabled: !ready }}
+      confirmLoading={busy}
+      onCancel={onClose}
+      onOk={() => {
+        setBusy(true);
+        void onAssign(product?.code ?? role!, userId!).finally(() => setBusy(false));
+      }}
+    >
+      <Form layout="vertical">
+        {!product && (
+          <Form.Item label={t('roles.role')} required>
+            <Select aria-label={t('roles.role')} value={role} onChange={setRole} showSearch optionFilterProp="label" options={roles.map((r) => ({ value: r.code, label: roleName(r) }))} />
+          </Form.Item>
+        )}
+        <Form.Item label={t('roles.person')} required>
+          <UserPicker value={userId} onChange={setUserId} label={t('roles.person')} />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }

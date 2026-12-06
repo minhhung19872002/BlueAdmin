@@ -39,7 +39,7 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
             ChangeUpn: Wait("B-15"),
             Aliases: AdminApi(Permission.UsersWrite),
             Manager: Yes(Permission.UsersWrite),
-            Roles: Wait("B-10"),
+            Roles: AdminApi(Permission.RolesWrite),
             SignIns: Wait("B-13"),
             Seats: AdminApi(Permission.UsersRead),
             DeletedUsers: AdminApi(Permission.UsersDelete),
@@ -52,7 +52,7 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
 
 public sealed record GetUser(string Id) : IRequest<UserDetailDto>;
 
-public sealed class GetUserHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<GetUser, UserDetailDto>
+public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<GetUser, UserDetailDto>
 {
     public async Task<UserDetailDto> Handle(GetUser r, CancellationToken ct)
     {
@@ -65,7 +65,8 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IProductAdmin pro
         var reports = directory.DirectReportsAsync(u.Id, ct);
         var groups = directory.MemberOfAsync(u.Id, ct);
         var licenses = directory.UserLicensesAsync(u.Id, ct);
-        await Task.WhenAll(manager, reports, groups, licenses);
+        var roles = blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
+        await Task.WhenAll(manager, reports, groups, licenses, roles);
 
         var managerDto = manager.Result is { } m
             ? SourceDto.From(Systems.BlueId, m)
@@ -78,7 +79,7 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IProductAdmin pro
             SourceDto.From(Systems.BlueId, reports.Result.Map<IReadOnlyList<DirectoryUser>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, groups.Result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, licenses.Result.Map<IReadOnlyList<LicenseAssignment>>(p => p.Items)),
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-10"),
+            SourceDto.From(Systems.BlueId, roles.Result.Map<IReadOnlyList<AdminRoleAssignment>>(l => l.Where(a => a.UserId == u.Id).ToList())),
             SourceDto.Awaiting<object>(Systems.BlueId, "B-13"),
             u.IsResource ? [] : products.Products.Select(p => new ProductTab(p.Key, p.Name, p.AdminCenterUrl)).ToList());
     }

@@ -58,6 +58,7 @@ public sealed class FakeGroup
     public string? Description { get; set; }
     public string? DynamicRule { get; set; }
     public List<string> Licenses { get; } = [];
+    public Dictionary<string, List<string>> AppRoles { get; } = [];
     public List<(string Type, string Id)> Members { get; } = [];
     public List<string> Owners { get; } = [];
 }

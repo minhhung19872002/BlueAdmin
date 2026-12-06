@@ -170,7 +170,11 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
           )}
         </Descriptions.Item>
         <Descriptions.Item label={t('users.panel.roles')}>
-          <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
+          {detail.roles.ok ? (
+            (detail.roles.value ?? []).length === 0 ? t('common.none') : (detail.roles.value ?? []).map((r) => <Tag key={r.id}>{t(`roles.name.${r.role}`, { defaultValue: r.role })}</Tag>)
+          ) : (
+            <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
+          )}
         </Descriptions.Item>
         <Descriptions.Item label={t('users.col.createdAt')}>{formatDateTime(u.createdAt, me.locale, me.timeZone)}</Descriptions.Item>
         <Descriptions.Item label={t('users.col.lastSignInAt')}>{formatDateTime(u.lastSignInAt, me.locale, me.timeZone)}</Descriptions.Item>

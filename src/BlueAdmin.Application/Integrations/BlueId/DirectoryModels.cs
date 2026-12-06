@@ -66,6 +66,43 @@ public sealed record DirectoryUser
     public bool IsResource => string.Equals(AccountType, "RESOURCE", StringComparison.Ordinal);
 }
 
+/// <summary>An admin role BlueID knows (GET /admin/v1/admin-roles, contract 1.23): its own (<c>source = blueid</c>) or declared by a product.</summary>
+public sealed record AdminRoleDefinition
+{
+    public required string Code { get; init; }
+    public string Source { get; init; } = "blueid";
+    public string? DisplayName { get; init; }
+    public string? Description { get; init; }
+    public IReadOnlyList<string> Scopes { get; init; } = [];
+    public IReadOnlyList<string> AssignableTo { get; init; } = [];
+    public string? ResourceId { get; init; }
+    public string? Resource { get; init; }
+    public string? Product { get; init; }
+}
+
+/// <summary>One person holding a BlueID admin role (GET /admin/v1/admin-role-assignments).</summary>
+public sealed record AdminRoleAssignment
+{
+    public required string Id { get; init; }
+    public required string Role { get; init; }
+    public string? UserId { get; init; }
+    public string? UserPrincipalName { get; init; }
+    public string Scope { get; init; } = "TENANT";
+    public string? OrgUnitId { get; init; }
+}
+
+/// <summary>A product role held by a person, group or application (GET /admin/v1/app-role-assignments?resourceId=).</summary>
+public sealed record AppRoleAssignment
+{
+    public required string Id { get; init; }
+    public required string ResourceId { get; init; }
+    public required string Role { get; init; }
+    public string? UserId { get; init; }
+    public string? GroupId { get; init; }
+    public string? ApplicationId { get; init; }
+    public string? PrincipalName { get; init; }
+}
+
 /// <summary>A group to create (BlueID CreateGroup, contract 1.23).</summary>
 public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility);
 

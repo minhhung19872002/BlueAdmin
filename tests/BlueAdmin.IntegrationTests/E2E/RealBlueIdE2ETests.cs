@@ -227,6 +227,10 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         billing.GetProperty("subscriptions").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/subscriptions (B-11)");
         var bought = billing.GetProperty("subscriptions").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("sku").GetString()!).ToList();
         (await Read("/api/users/deleted")).GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users/deleted");
+        var roles = await Read("/api/roles");
+        roles.GetProperty("globalAdmins").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/admin-role-assignments (B-10)");
+        roles.GetProperty("globalAdmins").GetProperty("value").GetArrayLength().Should().BeGreaterThan(0);
+        roles.GetProperty("productRoles").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/admin-roles and app-role-assignments");
 
         // Writes carry the CSRF cookie's value in X-BA-CSRF, as the web client does.
         var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;

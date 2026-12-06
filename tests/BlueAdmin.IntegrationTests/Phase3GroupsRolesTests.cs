@@ -79,6 +79,53 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Admin_and_product_roles_are_assigned_and_removed_through_BlueID_and_audited()
+    {
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("role") + "@acme.test", "Role Person");
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var unknown = await b.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "NO_SUCH_ROLE", userId = person.Id });
+        unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "HELPDESK_ADMIN", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        person.AdminRoles.Should().Equal("HELPDESK_ADMIN");
+        var detail = await b.GetJsonAsync<JsonElement>($"/api/users/{person.Id}");
+        var assignment = detail.GetProperty("roles").GetProperty("value").EnumerateArray().Single();
+        assignment.GetProperty("role").GetString().Should().Be("HELPDESK_ADMIN");
+        (await b.SendAsync(HttpMethod.Delete, $"/api/roles/assignments/{assignment.GetProperty("id").GetString()}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        person.AdminRoles.Should().BeEmpty();
+
+        var roles = await b.GetJsonAsync<JsonElement>("/api/roles");
+        var mailAdmin = roles.GetProperty("productRoles").GetProperty("value").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "Admin" && r.GetProperty("product").GetString() == "MAIL");
+        var resourceId = mailAdmin.GetProperty("resourceId").GetString();
+        (await b.SendAsync(HttpMethod.Post, "/api/roles/product-assignments", new { resourceId, role = "Admin", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        person.AppRoles[mailAdmin.GetProperty("resource").GetString()!].Should().Equal("Admin");
+        var group = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Mail admins"));
+        var reader = await b.SendAsync(HttpMethod.Post, "/api/roles/product-assignments", new { resourceId, role = "Reader", groupId = group.Id });
+        reader.StatusCode.Should().Be(HttpStatusCode.BadRequest, "the product's Reader role is for people only");
+        (await Json(reader)).GetProperty("code").GetString().Should().Be("role_not_for_groups");
+        (await b.SendAsync(HttpMethod.Post, "/api/roles/product-assignments/remove", new { resourceId, role = "Admin", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await fx.AuditCountAsync("role.assign", person.Id)).Should().Be(1);
+        (await fx.AuditCountAsync("role.remove", person.Id)).Should().Be(1);
+        (await fx.AuditCountAsync("product_role.assign", person.Id)).Should().Be(1);
+        (await fx.AuditCountAsync("product_role.remove", person.Id)).Should().Be(1);
+
+        using var userAdmin = await fx.SignInAsync(fx.UserAdmin);
+        (await userAdmin.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "GLOBAL_ADMIN", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task The_last_global_admin_keeps_the_role()
+    {
+        using var b = await fx.SignInAsync(fx.OtherTenantAdmin);
+        var roles = await b.GetJsonAsync<JsonElement>("/api/roles");
+        var holders = roles.GetProperty("globalAdmins").GetProperty("value").EnumerateArray().ToList();
+        if (holders.Count != 1) return; // another test gave tenant B a second global admin
+        var r = await b.SendAsync(HttpMethod.Delete, $"/api/roles/assignments/{holders[0].GetProperty("assignmentId").GetString()}");
+        r.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Json(r)).GetProperty("code").GetString().Should().Be("last_global_admin");
+    }
+
+    [Fact]
     public async Task Members_are_added_and_removed_through_BlueID_and_audited()
     {
         var g = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Members"));
@@ -130,7 +177,7 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
     }
 
     [Fact]
-    public async Task Roles_page_lists_catalog_and_my_roles_and_waits_for_holders()
+    public async Task Roles_page_lists_catalog_holders_and_product_roles_from_BlueID()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);
         var roles = await b.GetJsonAsync<JsonElement>("/api/roles");
@@ -138,8 +185,11 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         var global = roles.GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "GLOBAL_ADMIN");
         global.GetProperty("privileged").GetBoolean().Should().BeTrue();
         global.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Contain("UsersWrite");
-        global.GetProperty("holders").GetProperty("request").GetString().Should().Be("B-10");
-        roles.GetProperty("assign").GetProperty("awaitingRequest").GetString().Should().Be("B-10");
+        global.GetProperty("displayName").GetString().Should().Be("BlueID GLOBAL_ADMIN", "names and descriptions come from GET /admin/v1/admin-roles (contract 1.23, B-10)");
+        global.GetProperty("holders").GetProperty("value").EnumerateArray().Select(h => h.GetProperty("id").GetString()).Should().Contain(fx.GlobalAdmin.Id);
+        roles.GetProperty("globalAdmins").GetProperty("value").EnumerateArray().Select(h => h.GetProperty("id").GetString()).Should().Contain(fx.GlobalAdmin.Id);
+        roles.GetProperty("assign").GetProperty("available").GetBoolean().Should().BeTrue();
+        roles.GetProperty("productRoles").GetProperty("value").EnumerateArray().Should().Contain(r => r.GetProperty("code").GetString() == "Admin" && r.GetProperty("product").GetString() == "MAIL");
 
         using var billing = await fx.SignInAsync(fx.BillingAdmin);
         (await billing.GetAsync("/api/roles")).StatusCode.Should().Be(HttpStatusCode.Forbidden);

@@ -1,45 +1,143 @@
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Features.Health;
+using BlueAdmin.Application.Features.Products;
 using BlueAdmin.Application.Features.Users;
+using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Security;
 using MediatR;
 
 namespace BlueAdmin.Application.Features.Roles;
 
-/// <summary>One admin role and what it lets its holder do in BlueAdmin (BlueAdmin's own permission map, spec 6.4).</summary>
-public sealed record RoleDto(string Code, bool Privileged, IReadOnlyList<string> Permissions, SourceDto<object> Holders);
+/// <summary>Someone holding a role: a person (BlueID admin roles, D56) or, for product roles, a person or a group.</summary>
+public sealed record RoleHolder(string AssignmentId, string Type, string Id, string? Name, string Scope);
+
+/// <summary>One admin role: BlueID's name and description, what it lets its holder do in BlueAdmin (spec 6.4), who holds it.</summary>
+public sealed record RoleDto(string Code, string? DisplayName, string? Description, bool Privileged, IReadOnlyList<string> Permissions, SourceDto<IReadOnlyList<RoleHolder>> Holders);
+
+/// <summary>A role a product declares (BlueID admin-roles, <c>source = product</c>) and its holders.</summary>
+public sealed record ProductRoleDto(string? Product, string? Resource, string ResourceId, string Code, string? DisplayName, string? Description,
+    IReadOnlyList<string> AssignableTo, SourceDto<IReadOnlyList<RoleHolder>> Holders);
 
 public sealed record RolesDto(
     IReadOnlyList<RoleDto> Roles,
     IReadOnlyList<string> MyRoles,
     Capability Assign,
     Capability ScopeByOrgUnit,
-    SourceDto<object> ProductRoles,
-    SourceDto<object> GlobalAdmins);
+    SourceDto<IReadOnlyList<ProductRoleDto>> ProductRoles,
+    SourceDto<IReadOnlyList<RoleHolder>> GlobalAdmins);
 
 public sealed record GetRoles : IRequest<RolesDto>;
 
-public sealed class GetRolesHandler(ICurrentAdmin admin) : IRequestHandler<GetRoles, RolesDto>
+public static class RoleRules
 {
-    private static readonly IReadOnlySet<string> Privileged = new HashSet<string>(StringComparer.Ordinal)
+    /// <summary>Roles whose holders can change everything, roles included: assigning them needs the global permission (spec 8).</summary>
+    public static readonly IReadOnlySet<string> Privileged = new HashSet<string>(StringComparer.Ordinal)
     {
         AdminRoles.GlobalAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.SecurityAdmin, AdminRoles.UserAdmin,
     };
 
-    public Task<RolesDto> Handle(GetRoles request, CancellationToken ct)
+    public static RoleHolder Holder(AdminRoleAssignment a) => new(a.Id, "user", a.UserId ?? "", a.UserPrincipalName, a.Scope);
+
+    public static RoleHolder Holder(AppRoleAssignment a) =>
+        new(a.Id, a.GroupId is not null ? "group" : a.ApplicationId is not null ? "application" : "user", a.UserId ?? a.GroupId ?? a.ApplicationId ?? "", a.PrincipalName, "TENANT");
+}
+
+public sealed class GetRolesHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetRoles, RolesDto>
+{
+    public async Task<RolesDto> Handle(GetRoles request, CancellationToken ct)
     {
-        // Role holders, assignment and product-declared roles are BlueID data not in contract 1.21 (request B-10).
-        var roles = AdminRoles.Known.Where(r => r != AdminRoles.PlatformOperator)
-            .Select(code => new RoleDto(code, Privileged.Contains(code),
+        // Role catalog and holders from BlueID /admin/v1 (contract 1.23, B-10); what a role allows in BlueAdmin is BlueAdmin's own map.
+        var definitionsTask = blueIdAdmin.ListAdminRolesAsync(ct);
+        var assignmentsTask = blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
+        await Task.WhenAll(definitionsTask, assignmentsTask);
+        var definitions = definitionsTask.Result;
+        var assignments = assignmentsTask.Result;
+        var blueIdRoles = (definitions.Value ?? []).Where(d => d.Source == "blueid").ToDictionary(d => d.Code, StringComparer.Ordinal);
+
+        SourceDto<IReadOnlyList<RoleHolder>> HoldersOf(string code) => SourceDto.From(Systems.BlueId,
+            assignments.Map<IReadOnlyList<RoleHolder>>(l => l.Where(a => a.Role == code).Select(RoleRules.Holder).OrderBy(h => h.Name, StringComparer.OrdinalIgnoreCase).ToList()));
+
+        var codes = AdminRoles.Known.Where(r => r != AdminRoles.PlatformOperator).Concat(blueIdRoles.Keys).Distinct(StringComparer.Ordinal);
+        var roles = codes.Select(code => new RoleDto(code,
+                blueIdRoles.GetValueOrDefault(code)?.DisplayName, blueIdRoles.GetValueOrDefault(code)?.Description,
+                RoleRules.Privileged.Contains(code),
                 PermissionMap.All(new HashSet<string>(StringComparer.Ordinal) { code }).Where(p => p is not (Permission.SignedIn or Permission.AdminCenter)).Select(p => p.ToString()).ToList(),
-                SourceDto.Awaiting<object>(Systems.BlueId, "B-10")))
+                HoldersOf(code)))
             .ToList();
-        return Task.FromResult(new RolesDto(
+
+        return new RolesDto(
             roles,
             admin.Roles.OrderBy(r => r, StringComparer.Ordinal).ToList(),
-            new Capability(false, "B-10"),
-            new Capability(false, "B-10"),
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-10"),
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-10")));
+            blueIdAdmin.AdminApiEnabled ? new Capability(admin.Has(Permission.RolesWrite), null) : new Capability(false, "B-02"),
+            // Roles scoped to an organisational unit are in the contract (scope ORG_UNIT); BlueAdmin assigns tenant-wide roles only.
+            new Capability(false, null),
+            await ProductRolesAsync(definitions, ct),
+            HoldersOf(AdminRoles.GlobalAdmin));
+    }
+
+    private async Task<SourceDto<IReadOnlyList<ProductRoleDto>>> ProductRolesAsync(SourceResult<IReadOnlyList<AdminRoleDefinition>> definitions, CancellationToken ct)
+    {
+        if (!definitions.IsOk) return SourceDto.From(Systems.BlueId, definitions.Map<IReadOnlyList<ProductRoleDto>>(_ => []));
+        var declared = definitions.Value!.Where(d => d.Source == "product" && !string.IsNullOrEmpty(d.ResourceId)).ToList();
+        var byResource = new Dictionary<string, SourceResult<IReadOnlyList<AppRoleAssignment>>>(StringComparer.Ordinal);
+        foreach (var resourceId in declared.Select(d => d.ResourceId!).Distinct(StringComparer.Ordinal))
+            byResource[resourceId] = await blueIdAdmin.ListAppRoleAssignmentsAsync(resourceId, ct);
+        IReadOnlyList<ProductRoleDto> list = declared
+            .OrderBy(d => d.Product, StringComparer.Ordinal).ThenBy(d => d.Code, StringComparer.Ordinal)
+            .Select(d => new ProductRoleDto(d.Product, d.Resource, d.ResourceId!, d.Code, d.DisplayName, d.Description, d.AssignableTo,
+                SourceDto.From(Systems.BlueId, byResource[d.ResourceId!].Map<IReadOnlyList<RoleHolder>>(l => l.Where(a => a.Role == d.Code).Select(RoleRules.Holder).ToList()))))
+            .ToList();
+        return SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<ProductRoleDto>>.Ok(list));
+    }
+}
+
+/// <summary>Give a person a BlueID admin role for the whole tenant (contract 1.23, D56: people only). Sensitive: recent sign-in.</summary>
+public sealed record AssignAdminRole(string Role, string UserId) : IRequest<Unit>;
+
+public sealed class AssignAdminRoleHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IClock clock, IAppSettings settings) : IRequestHandler<AssignAdminRole, Unit>
+{
+    public async Task<Unit> Handle(AssignAdminRole r, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(r.UserId)) throw AppException.Invalid("user_required", "userId");
+        if (RoleRules.Privileged.Contains(r.Role) && !admin.Has(Permission.RolesWriteGlobal)) throw new AppException(403, "forbidden");
+        ProductAccess.RequireRecentSignIn(admin, clock, settings);
+        var definitions = (await blueIdAdmin.ListAdminRolesAsync(ct)).OrThrow();
+        if (!definitions.Any(d => d.Source == "blueid" && d.Code == r.Role)) throw AppException.Invalid("role_unknown", "role");
+        (await blueIdAdmin.AssignAdminRoleAsync(r.UserId, r.Role, null, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+/// <summary>Take a BlueID admin role away. The tenant keeps at least one global admin.</summary>
+public sealed record RemoveAdminRole(string AssignmentId) : IRequest<Unit>;
+
+public sealed class RemoveAdminRoleHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IClock clock, IAppSettings settings) : IRequestHandler<RemoveAdminRole, Unit>
+{
+    public async Task<Unit> Handle(RemoveAdminRole r, CancellationToken ct)
+    {
+        var assignments = (await blueIdAdmin.ListAdminRoleAssignmentsAsync(ct)).OrThrow();
+        var a = assignments.FirstOrDefault(x => x.Id == r.AssignmentId) ?? throw AppException.NotFound("role_assignment_not_found");
+        if (RoleRules.Privileged.Contains(a.Role) && !admin.Has(Permission.RolesWriteGlobal)) throw new AppException(403, "forbidden");
+        if (a.Role == AdminRoles.GlobalAdmin && assignments.Count(x => x.Role == AdminRoles.GlobalAdmin) <= 1) throw new AppException(422, "last_global_admin");
+        ProductAccess.RequireRecentSignIn(admin, clock, settings);
+        (await blueIdAdmin.RemoveAdminRoleAsync(a.Id, a.Role, a.UserId, a.UserPrincipalName, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+/// <summary>Give or take a product's role for a person or, where the product allows it, a group.</summary>
+public sealed record ChangeProductRole(string ResourceId, string Role, string? UserId, string? GroupId, bool Assign) : IRequest<Unit>;
+
+public sealed class ChangeProductRoleHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<ChangeProductRole, Unit>
+{
+    public async Task<Unit> Handle(ChangeProductRole r, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(r.UserId) == string.IsNullOrEmpty(r.GroupId)) throw AppException.Invalid("principal_required", "userId");
+        var definition = (await blueIdAdmin.ListAdminRolesAsync(ct)).OrThrow()
+            .FirstOrDefault(d => d.Source == "product" && d.ResourceId == r.ResourceId && d.Code == r.Role) ?? throw AppException.Invalid("role_unknown", "role");
+        if (r.GroupId is not null && !definition.AssignableTo.Contains("GROUP")) throw AppException.Invalid("role_not_for_groups", "groupId");
+        (await blueIdAdmin.ChangeAppRoleAsync(r.ResourceId, r.Role, r.UserId, r.GroupId, r.Assign, null, ct)).OrThrow();
+        return Unit.Value;
     }
 }
