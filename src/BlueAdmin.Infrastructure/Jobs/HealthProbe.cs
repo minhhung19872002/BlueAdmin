@@ -4,6 +4,7 @@ using BlueAdmin.Application.Features.Health;
 using BlueAdmin.Application.Features.Messages;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Health;
+using BlueAdmin.Infrastructure.Sessions;
 using Microsoft.EntityFrameworkCore;
 
 namespace BlueAdmin.Infrastructure.Jobs;
@@ -11,15 +12,17 @@ namespace BlueAdmin.Infrastructure.Jobs;
 /// <summary>
 /// Automatic probing (spec 6.8): asks every product's <c>/blueadmin/v1/health</c> with BlueAdmin's app token (contract 13), stores the
 /// component results, and opens/closes an auto-detected incident after <see cref="IAppSettings.AutoIncidentAfter"/> bad/good rounds in a row.
-/// BlueID's own health endpoint waits for request B-09.
+/// BlueID's own health endpoint waits for request B-09; until then BlueID is "up" when its discovery document (contract section 2)
+/// answers within 3 s, as that request says.
 /// </summary>
-public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IClock clock, IAppSettings settings, IEmailSender email, ITextResources text, IPublicUrl publicUrl)
+public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownstream downstream, IClock clock, IAppSettings settings, IEmailSender email, ITextResources text, IPublicUrl publicUrl)
 {
     public const string Reachability = "_reachability";
 
     public async Task RunAsync(CancellationToken ct)
     {
         var now = clock.UtcNow;
+        await ProbeBlueIdAsync(now, ct);
         foreach (var p in products.Products)
         {
             var sw = Stopwatch.StartNew();
@@ -33,6 +36,10 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IClock 
                 }
                 db.ProbeResults.Add(new ProbeResult { Service = p.Key, Component = Reachability, CheckedAt = now, LatencyMs = latency, Status = ComponentStatus.Operational });
             }
+            else if (health.Reason == TokenOutcome.BlueIdUnreachable)
+            {
+                // The product was never asked (no token from BlueID): its state is unknown, and BlueID's row shows the outage.
+            }
             else if (health.State is SourceState.Unavailable or SourceState.Incompatible)
             {
                 // No answer at all: the service is down as far as admins can tell.
@@ -42,8 +49,26 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IClock 
         db.ProbeResults.Add(new ProbeResult { Service = ServiceKeys.Admin, Component = "app", CheckedAt = now, LatencyMs = 0, Status = ComponentStatus.Operational });
         await db.SaveChangesAsync(ct);
 
+        await AutoIncidentAsync(ServiceKeys.Id, now, ct);
         foreach (var p in products.Products) await AutoIncidentAsync(p.Key, now, ct);
         await db.ProbeResults.Where(r => r.CheckedAt < now.AddDays(-7)).ExecuteDeleteAsync(ct);
+    }
+
+    private async Task ProbeBlueIdAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        if (!downstream.IsConfigured(Systems.BlueId)) return;
+        var sw = Stopwatch.StartNew();
+        var discovery = await downstream.SendAsync(new DownstreamRequest
+        {
+            System = Systems.BlueId, Method = HttpMethod.Get, Path = "/.well-known/openid-configuration",
+            Identity = CallIdentity.Anonymous, Timeout = TimeSpan.FromSeconds(3),
+        }, ct);
+        db.ProbeResults.Add(new ProbeResult
+        {
+            Service = ServiceKeys.Id, Component = Reachability, CheckedAt = now, LatencyMs = (int)sw.ElapsedMilliseconds,
+            Status = discovery.IsOk ? ComponentStatus.Operational : ComponentStatus.Interrupted,
+            Message = discovery.IsOk ? null : discovery.ErrorCode ?? discovery.Reason ?? discovery.HttpStatus?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
     }
 
     public static ComponentStatus Map(string? status) => status switch
@@ -66,7 +91,7 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IClock 
         var allUp = roundTimes.All(at => components.Where(c => c.CheckedAt == at).All(c => c.Status == ComponentStatus.Operational));
         var open = await db.Incidents.FirstOrDefaultAsync(i => i.Service == service && i.AutoDetected && i.DeletedAt == null
             && i.Status != IncidentStatus.Resolved && i.Status != IncidentStatus.PostIncidentReport, ct);
-        var args = new Dictionary<string, string> { ["service"] = products.Find(service)?.Name ?? service };
+        var args = new Dictionary<string, string> { ["service"] = service == ServiceKeys.Id ? text.Get(null, "systems.ID") : products.Find(service)?.Name ?? service };
         if (allDown && open is null)
         {
             var incident = new Incident

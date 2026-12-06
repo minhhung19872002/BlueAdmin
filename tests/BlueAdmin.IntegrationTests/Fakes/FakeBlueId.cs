@@ -52,6 +52,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Simulates request B-06 granted: client-credentials tokens for products' admin contract (off = contract 1.21).</summary>
     public bool AppTokensForProducts { get; set; }
 
+    /// <summary>BlueID stopped behind its proxy: every request gets the proxy's 502 page (HTML, not JSON), as Caddy answers.</summary>
+    public bool Down { get; set; }
+
     /// <summary>Age of <c>auth_time</c> in issued sign-ins, to test sensitive actions (tests set it, then reset to zero).</summary>
     public TimeSpan AuthAge { get; set; } = TimeSpan.Zero;
 
@@ -108,6 +111,17 @@ public sealed class FakeBlueId : IAsyncDisposable
 
     private void Map(WebApplication app)
     {
+        app.Use(async (ctx, next) =>
+        {
+            if (!Down)
+            {
+                await next(ctx);
+                return;
+            }
+            ctx.Response.StatusCode = 502;
+            ctx.Response.ContentType = "text/html";
+            await ctx.Response.WriteAsync("<html><body>502 Bad Gateway</body></html>");
+        });
         app.MapGet("/.well-known/openid-configuration", () => Results.Json(new
         {
             issuer = Issuer,

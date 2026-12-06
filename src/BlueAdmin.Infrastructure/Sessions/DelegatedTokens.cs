@@ -19,6 +19,15 @@ public interface ICurrentSession
 public sealed record TokenOutcome(string? AccessToken, SourceState State, string? Reason)
 {
     public static TokenOutcome Ok(string token) => new(token, SourceState.Ok, null);
+
+    /// <summary>Reason when BlueID itself could not be reached for the token: the target system was never asked, so it is not "down".</summary>
+    public const string BlueIdUnreachable = "blueid_unreachable";
+
+    public static TokenOutcome Unreachable() => new(null, SourceState.Unavailable, BlueIdUnreachable);
+
+    /// <summary>Failures of reaching BlueID (discovery, token endpoint, a proxy's non-JSON error page), not answers from it.</summary>
+    public static bool IsTransport(Exception ex, CancellationToken ct) =>
+        !ct.IsCancellationRequested && ex is HttpRequestException or IOException or TaskCanceledException or JsonException or InvalidOperationException;
 }
 
 public interface IDelegatedTokens
@@ -61,11 +70,24 @@ public sealed class DelegatedTokens(
         if (Fresh(session, key) is { } again) return TokenOutcome.Ok(again);
         if (session.RefreshToken is null) return new TokenOutcome(null, SourceState.TokenUnavailable, "no_refresh_token");
 
+        try
+        {
+            return await RefreshAsync(session, session.RefreshToken, key, resource, scope, ct);
+        }
+        catch (Exception ex) when (TokenOutcome.IsTransport(ex, ct))
+        {
+            log.LogWarning(ex, "BlueID could not be reached for a token for {Resource}", resource);
+            return TokenOutcome.Unreachable();
+        }
+    }
+
+    private async Task<TokenOutcome> RefreshAsync(AdminSession session, string refreshToken, string key, string resource, string scope, CancellationToken ct)
+    {
         var config = await metadata.GetConfigurationAsync(ct);
         var form = new Dictionary<string, string>
         {
             ["grant_type"] = "refresh_token",
-            ["refresh_token"] = session.RefreshToken,
+            ["refresh_token"] = refreshToken,
             ["client_id"] = blueIdOptions.Value.ClientId ?? options.Value.BlueId.ClientId,
             ["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
             ["client_assertion"] = BlueIdTokenClient.CreateAssertion(blueIdOptions.Value, options.Value.BlueId.Issuer),
@@ -74,6 +96,7 @@ public sealed class DelegatedTokens(
         };
         using var client = http.CreateClient(BlueIdDefaults.HttpClient);
         using var response = await client.PostAsync(config.TokenEndpoint, new FormUrlEncodedContent(form), ct);
+        if ((int)response.StatusCode >= 500) return TokenOutcome.Unreachable(); // BlueID down behind its proxy (e.g. 502)
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
         if (!response.IsSuccessStatusCode)
         {

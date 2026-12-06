@@ -74,6 +74,46 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task BlueID_down_shows_on_its_own_row_and_is_not_blamed_on_the_products()
+    {
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        var health = await admin.GetJsonAsync<JsonElement>("/api/health");
+        Service(health, "ID").GetProperty("status").GetString().Should().Be("Operational", "BlueID's discovery answers (B-09 fallback)");
+
+        fx.BlueId.Down = true;
+        try
+        {
+            // Before the fix the probe threw on BlueID's error page and recorded nothing for any service.
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+            await Task.Delay(20);
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+
+            // One source down never fails the page (principle 4): the list says BlueID is not answering.
+            var users = await admin.GetJsonAsync<JsonElement>("/api/users?view=active&top=5");
+            users.GetProperty("users").GetProperty("ok").GetBoolean().Should().BeFalse();
+            users.GetProperty("users").GetProperty("state").GetString().Should().Be("Unavailable");
+        }
+        finally
+        {
+            fx.BlueId.Down = false;
+        }
+        health = await admin.GetJsonAsync<JsonElement>("/api/health");
+        Service(health, "ID").GetProperty("status").GetString().Should().Be("Interrupted");
+        Service(health, "MAIL").GetProperty("status").GetString().Should().NotBe("Interrupted", "BlueMail was never asked: no token while BlueID is down");
+        health.GetProperty("open").EnumerateArray().Should().NotContain(i => i.GetProperty("service").GetString() == "MAIL" && i.GetProperty("autoDetected").GetBoolean());
+        var auto = health.GetProperty("open").EnumerateArray().Single(i => i.GetProperty("service").GetString() == "ID" && i.GetProperty("autoDetected").GetBoolean());
+        auto.GetProperty("title").GetString().Should().Contain("BlueID");
+
+        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        await Task.Delay(20);
+        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        health = await admin.GetJsonAsync<JsonElement>("/api/health");
+        Service(health, "ID").GetProperty("status").GetString().Should().Be("Operational");
+        health.GetProperty("open").EnumerateArray().Should().NotContain(i => i.GetProperty("service").GetString() == "ID" && i.GetProperty("autoDetected").GetBoolean());
+    }
+
+    [Fact]
     public async Task Operator_incident_reaches_only_affected_tenants_and_scheduled_ones_wait()
     {
         using var op = await fx.SignInAsync(fx.Operator);

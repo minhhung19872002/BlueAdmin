@@ -31,5 +31,9 @@ public sealed class AppTokens(BlueIdTokenClient tokens, IOptions<BlueAdminOption
             // BlueID 1.21 serves client credentials with a tenant only for products with a SKU (contract 3.4): request B-06.
             return new TokenOutcome(null, SourceState.AwaitingBlueId, "B-06: " + ex.Message);
         }
+        catch (Exception ex) when (TokenOutcome.IsTransport(ex, ct))
+        {
+            return TokenOutcome.Unreachable();
+        }
     }
 }
