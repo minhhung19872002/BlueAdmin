@@ -28,6 +28,9 @@ public sealed class BlueIdSettings
     /// <summary>Re-authentication window for sensitive actions (spec 8; <c>max_age</c>).</summary>
     public int SensitiveMaxAgeSeconds { get; set; } = 600;
 
+    /// <summary>BlueID's tenant admin portal (https), listed in "Specialist admin centers" (spec 6.11). Empty = not listed.</summary>
+    public string? AdminUrl { get; set; }
+
     /// <summary>Only tests turn this off (fake BlueID over http on loopback).</summary>
     public bool RequireHttpsMetadata { get; set; } = true;
 

@@ -36,7 +36,9 @@ public static class Recommendations
 
     public static int Rank(string severity) => Array.IndexOf(Order, severity) is var i and >= 0 ? i : Order.Length;
 
-    public static bool SafeUrl(string? url) => url is not null && (url.StartsWith("https://", StringComparison.Ordinal) || url.StartsWith("http://localhost", StringComparison.Ordinal));
+    /// <summary>Only https links, or http on a loopback address in development (contract 12).</summary>
+    public static bool SafeUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback));
 }
 
 /// <summary>Home (spec 6.1): product metrics and recommended actions from every product's summary, each source on its own.</summary>

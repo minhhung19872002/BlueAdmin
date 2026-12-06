@@ -1,0 +1,84 @@
+import { App, Button, Card, Empty, List, Space, Spin, Switch, Tag, Typography } from 'antd';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useSavePrefs, type Me } from '../../api/me';
+import { useHomeSummary, type Recommendation } from '../../api/insights';
+import { ErrorView } from '../../components/Pages';
+import { SourceState } from '../../components/SourceState';
+import { errorText } from '../../components/Gated';
+
+const severityColor: Record<string, string> = { CRITICAL: 'error', WARNING: 'warning', INFO: 'processing' };
+
+/** Recommended actions (spec 6.1/6.9): merged from every product's summary; dismissing is per admin and can be undone. */
+export function RecommendationsPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const summary = useHomeSummary(true);
+  const savePrefs = useSavePrefs();
+  const [showDismissed, setShowDismissed] = useState(false);
+
+  const setDismissed = (r: Recommendation, dismissed: boolean) => {
+    const current = new Set(me.prefs.dismissedActions);
+    if (dismissed) current.add(r.id);
+    else current.delete(r.id);
+    savePrefs.mutate(
+      { ...me.prefs, dismissedActions: [...current] },
+      { onSuccess: () => void summary.refetch(), onError: (e) => void message.error(errorText(t, e)) },
+    );
+  };
+
+  if (summary.isPending) return <Spin />;
+  if (summary.isError) return <ErrorView error={summary.error} onRetry={() => void summary.refetch()} />;
+  const items = summary.data.recommendations.filter((r) => showDismissed || !r.dismissed);
+  const failed = summary.data.products.filter((p) => !p.metrics.ok);
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.recommendations')}
+      </Typography.Title>
+      <Space className="ba-toolbar">
+        <Switch checked={showDismissed} onChange={setShowDismissed} aria-label={t('recommended.showDismissed')} />
+        <Typography.Text>{t('recommended.showDismissed')}</Typography.Text>
+      </Space>
+      <Space direction="vertical" className="ba-full">
+        {failed.map((p) => (
+          <SourceState key={p.product} result={p.metrics} systemName={p.name} />
+        ))}
+        {!summary.data.blueIdRecommendations.ok && <SourceState result={summary.data.blueIdRecommendations} systemName={t('systems.ID')} />}
+      </Space>
+      {items.length === 0 ? (
+        <Empty description={t('recommended.none')} />
+      ) : (
+        <List
+          dataSource={items}
+          renderItem={(r) => (
+            <Card className="ba-gap" size="small">
+              <Space direction="vertical" className="ba-full">
+                <Space wrap>
+                  <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
+                  <Tag>{r.productName}</Tag>
+                  {r.count !== null && r.count > 1 && <Tag>{t('recommended.affected', { count: r.count })}</Tag>}
+                  {r.dismissed && <Tag>{t('recommended.dismissed')}</Tag>}
+                </Space>
+                <Typography.Text strong>{r.title ?? r.code}</Typography.Text>
+                {r.description && <Typography.Text type="secondary">{r.description}</Typography.Text>}
+                <Space wrap>
+                  {r.path && <Link to={r.path}>{t('recommended.open')}</Link>}
+                  {r.url && (
+                    <Typography.Link href={r.url} target="_blank" rel="noopener noreferrer">
+                      {t('recommended.openIn', { system: r.productName })}
+                    </Typography.Link>
+                  )}
+                  <Button size="small" loading={savePrefs.isPending} onClick={() => setDismissed(r, !r.dismissed)}>
+                    {r.dismissed ? t('recommended.restore') : t('recommended.dismiss')}
+                  </Button>
+                </Space>
+              </Space>
+            </Card>
+          )}
+        />
+      )}
+    </div>
+  );
+}

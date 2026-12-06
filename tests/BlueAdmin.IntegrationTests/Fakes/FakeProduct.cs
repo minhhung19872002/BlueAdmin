@@ -128,6 +128,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         return (jwt.Subject, jwt.GetClaim("tid").Value, null);
     }
 
+    public sealed record FakeAuditEntry(string Id, DateTimeOffset OccurredAt, string Action, string TargetName);
+
+    /// <summary>The product's own audit log (contract 11); tests add entries.</summary>
+    public List<FakeAuditEntry> AuditLog { get; } = [];
+
     private string Lang(HttpContext ctx) => ctx.Request.Headers.AcceptLanguage.ToString().StartsWith("vi", StringComparison.Ordinal) ? "vi" : "en";
 
     private string L(HttpContext ctx, string en, string vi) => Lang(ctx) == "vi" ? vi : en;
@@ -330,14 +335,23 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             return Ok(SettingsDoc(ctx), ctx, "\"s" + SettingsVersion + "\"");
         });
 
-        g.MapGet("/audit", async ctx =>
+        g.MapGet("/audit", async (HttpContext ctx) =>
         {
             var (sub, _, err) = await AuthAsync(ctx);
-            await (sub is null ? err! : Ok(new
-            {
-                items = new[] { new { id = Key + "-a1", occurredAt = DateTimeOffset.UtcNow.AddHours(-1), actor = new { type = "user", id = sub, displayName = "Admin" }, action = Key.ToLowerInvariant() + ".settings.update", actionLabel = "Settings changed", target = new { type = "setting", id = "externalSharing", displayName = "External sharing" }, result = "SUCCESS", ip = "203.0.113.5", details = new Dictionary<string, string>() } },
-                nextCursor = (string?)null,
-            }, ctx)).ExecuteAsync(ctx);
+            if (sub is null) return err!;
+            var q = ctx.Request.Query;
+            if (!DateTimeOffset.TryParse(q["from"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var from)
+                || !DateTimeOffset.TryParse(q["to"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var to)) return Fail(400, "validation_failed", "from");
+            if (to - from > TimeSpan.FromDays(90)) return Fail(400, "range_too_large", "from");
+            var top = int.TryParse(q["top"], out var t) ? t : 100;
+            var text = q["q"].ToString();
+            var items = AuditLog.Where(a => a.OccurredAt >= from && a.OccurredAt < to)
+                .Where(a => string.IsNullOrEmpty(text) || a.Action.Contains(text, StringComparison.OrdinalIgnoreCase) || a.TargetName.Contains(text, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(a => a.OccurredAt).Take(top)
+                .Select(a => new { id = a.Id, occurredAt = a.OccurredAt, actor = new { type = "user", id = sub, displayName = "Admin" }, action = a.Action, actionLabel = "Settings changed",
+                    target = new { type = "setting", id = a.TargetName, displayName = a.TargetName }, result = "SUCCESS", ip = "203.0.113.5", details = new Dictionary<string, string> { ["n"] = a.Id } })
+                .ToList();
+            return Ok(new { items, nextCursor = (string?)null }, ctx);
         });
 
         g.MapGet("/links", async ctx =>

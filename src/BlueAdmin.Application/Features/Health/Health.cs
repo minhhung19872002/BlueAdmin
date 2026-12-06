@@ -103,6 +103,9 @@ public interface IAppSettings
 
     /// <summary>BlueID's platform administration page (tenants and plans stay there, spec 7).</summary>
     string? PlatformAdminUrl { get; }
+
+    /// <summary>BlueID's tenant admin portal, listed among the specialist admin centers (spec 6.11).</summary>
+    string? BlueIdAdminUrl { get; }
 }
 
 /// <summary>Emails the admins who asked for incident notices (spec 6.8) when an incident affecting their tenant opens, changes or ends.</summary>

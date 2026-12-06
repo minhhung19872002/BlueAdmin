@@ -107,3 +107,62 @@ export const useHomeSummary = (enabled: boolean) => useQuery({ queryKey: ['home'
 
 export const useAdminSearch = (q: string) =>
   useQuery({ queryKey: ['search', q], queryFn: ({ signal }) => http.get<SearchResult>(`/api/search?q=${enc(q)}`, signal), enabled: q.trim().length >= 2, staleTime: 30_000 });
+
+export interface AuditEntry {
+  id: string;
+  service: string;
+  occurredAt: string;
+  actorType: string;
+  actorId: string | null;
+  actorName: string | null;
+  action: string;
+  actionLabel: string | null;
+  targetType: string | null;
+  targetId: string | null;
+  targetName: string | null;
+  result: string;
+  ip: string | null;
+  details: Record<string, string>;
+}
+
+export interface AuditSearch {
+  items: AuditEntry[];
+  sources: { service: string; name: string; source: Source<number> }[];
+  nextCursor: string | null;
+  from: string;
+  to: string;
+}
+
+export interface AuditFilter {
+  from: string;
+  to: string;
+  actor: string;
+  action: string;
+  services: string[];
+  q: string;
+}
+
+export function auditQuery(f: AuditFilter) {
+  const p = new URLSearchParams({ from: f.from, to: f.to });
+  if (f.actor) p.set('actor', f.actor);
+  if (f.action) p.set('action', f.action);
+  if (f.services.length) p.set('services', f.services.join(','));
+  if (f.q) p.set('q', f.q);
+  return p.toString();
+}
+
+export const useAuditSearch = (f: AuditFilter, cursor: string | null) =>
+  useQuery({
+    queryKey: ['audit-search', f, cursor],
+    queryFn: ({ signal }) => http.get<AuditSearch>(`/api/audit/search?${auditQuery(f)}&top=100${cursor ? `&cursor=${enc(cursor)}` : ''}`, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export interface AdminCenter {
+  system: string;
+  name: string;
+  links: { key: string; label: string | null; url: string }[];
+  source: Source<boolean>;
+}
+
+export const useAdminCenters = () => useQuery({ queryKey: ['admin-centers'], queryFn: ({ signal }) => http.get<AdminCenter[]>('/api/admin-centers', signal) });

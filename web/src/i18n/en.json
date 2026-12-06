@@ -56,7 +56,8 @@
     "operator.overview": "Platform overview",
     "operator.support": "Support requests",
     "operator.incidents": "Incidents",
-    "operator.posts": "Message center posts"
+    "operator.posts": "Message center posts",
+    "recommendations": "Recommended actions"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -242,7 +243,10 @@
     "support_request_closed": "This request is closed.",
     "period_unsupported": "This period isn't available for the report.",
     "report_not_found": "The report wasn't found.",
-    "export_too_large": "The report is too large to export. Choose a shorter period."
+    "export_too_large": "The report is too large to export. Choose a shorter period.",
+    "range_invalid": "The start must be before the end.",
+    "range_too_large": "Choose at most 90 days.",
+    "cursor_invalid": "The page link has expired. Search again."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1008,6 +1012,53 @@
       "CRITICAL": "Critical",
       "WARNING": "Warning",
       "INFO": "Info"
+    },
+    "showDismissed": "Show dismissed",
+    "none": "Nothing to do right now.",
+    "affected": "{{count}} items",
+    "dismissed": "Dismissed",
+    "open": "Go there",
+    "openIn": "Open in {{system}}",
+    "restore": "Restore",
+    "dismiss": "Dismiss"
+  },
+  "audit": {
+    "range": "Time",
+    "rangeHelp": "Up to 90 days per search. Times are in your time zone.",
+    "actor": "Done by (user ID)",
+    "actorHelp": "The user ID shown in the user's details.",
+    "action": "Action",
+    "services": "Services",
+    "text": "Text",
+    "search": "Search",
+    "col": {
+      "at": "Date",
+      "service": "Service",
+      "actor": "Done by",
+      "action": "Activity",
+      "target": "Item",
+      "result": "Result"
+    },
+    "actorType": {
+      "user": "User",
+      "app": "App",
+      "system": "System"
+    },
+    "result": {
+      "SUCCESS": "Succeeded",
+      "FAILURE": "Failed"
+    },
+    "ip": "IP address"
+  },
+  "adminCenters": {
+    "help": "Admin centers of each service. You see only those where you have an admin role.",
+    "none": "You have no role in any specialist admin center.",
+    "link": {
+      "admin_center": "Admin center",
+      "user_settings": "User settings",
+      "import": "Import",
+      "security": "Security",
+      "reports": "Reports"
     }
   }
 }

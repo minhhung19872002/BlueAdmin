@@ -10,6 +10,7 @@ public static class Navigation
     public static readonly IReadOnlyList<NavItem> Tree =
     [
         Leaf("home", "home", "/", Permission.AdminCenter),
+        Leaf("recommendations", "home", "/recommendations", Permission.AdminCenter, false),
         new("users", "users", "/users", Permission.UsersRead, true,
         [
             Leaf("users.active", "users", "/users", Permission.UsersRead),

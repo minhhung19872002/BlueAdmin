@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import { Button, DatePicker, Descriptions, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { DownloadOutlined } from '@ant-design/icons';
+import dayjs, { type Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
+import type { Me } from '../../api/me';
+import { auditQuery, useAuditSearch, type AuditEntry, type AuditFilter } from '../../api/insights';
+import { ErrorView } from '../../components/Pages';
+import { SourceState } from '../../components/SourceState';
+import { formatDateTime } from '../../lib/format';
+
+const services = ['ADMIN', 'ID', 'MAIL', 'CHAT', 'DRIVE'];
+
+interface FormValues {
+  range: [Dayjs, Dayjs];
+  actor?: string;
+  action?: string;
+  services?: string[];
+  q?: string;
+}
+
+/** Unified audit log search (spec 6.9): BlueAdmin, BlueID and every product in one list, newest first. */
+export function AuditPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const [form] = Form.useForm<FormValues>();
+  const initial = (): AuditFilter => ({ from: dayjs().subtract(7, 'day').toISOString(), to: dayjs().toISOString(), actor: '', action: '', services: [], q: '' });
+  const [filter, setFilter] = useState<AuditFilter>(initial);
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [open, setOpen] = useState<AuditEntry | null>(null);
+  const search = useAuditSearch(filter, cursors[cursors.length - 1]);
+  const name = (s: string) => t(`systems.${s}`, { defaultValue: s });
+
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.reports.audit')}
+      </Typography.Title>
+      <Form<FormValues>
+        form={form}
+        layout="inline"
+        className="ba-toolbar"
+        initialValues={{ range: [dayjs(filter.from), dayjs(filter.to)] }}
+        onFinish={(v) => {
+          setCursors([null]);
+          setFilter({ from: v.range[0].toISOString(), to: v.range[1].toISOString(), actor: v.actor ?? '', action: v.action?.trim() ?? '', services: v.services ?? [], q: v.q?.trim() ?? '' });
+        }}
+      >
+        <Form.Item name="range" label={t('audit.range')} rules={[{ required: true, message: t('users.required') }]}>
+          <DatePicker.RangePicker showTime disabledDate={(d) => d.isAfter(dayjs())} />
+        </Form.Item>
+        <Form.Item name="actor" label={t('audit.actor')} tooltip={t('audit.actorHelp')}>
+          <Input maxLength={100} />
+        </Form.Item>
+        <Form.Item name="action" label={t('audit.action')}>
+          <Input maxLength={200} />
+        </Form.Item>
+        <Form.Item name="services" label={t('audit.services')}>
+          <Select mode="multiple" allowClear className="ba-domain-select" options={services.map((s) => ({ value: s, label: name(s) }))} />
+        </Form.Item>
+        <Form.Item name="q" label={t('audit.text')}>
+          <Input maxLength={200} />
+        </Form.Item>
+        <Space>
+          <Button type="primary" htmlType="submit">
+            {t('audit.search')}
+          </Button>
+          <Button icon={<DownloadOutlined />} href={`/api/audit/search/export.csv?${auditQuery(filter)}`}>
+            {t('reports.exportCsv')}
+          </Button>
+        </Space>
+      </Form>
+      <Typography.Paragraph type="secondary">{t('audit.rangeHelp')}</Typography.Paragraph>
+      <Space direction="vertical" className="ba-full">
+        {(search.data?.sources ?? [])
+          .filter((s) => !s.source.ok)
+          .map((s) => (
+            <SourceState key={s.service} result={s.source} systemName={s.name} />
+          ))}
+      </Space>
+      {search.isError && <ErrorView error={search.error} onRetry={() => void search.refetch()} />}
+      <Table<AuditEntry>
+        rowKey="id"
+        size="small"
+        loading={search.isFetching}
+        dataSource={search.data?.items ?? []}
+        pagination={false}
+        columns={[
+          { title: t('audit.col.at'), dataIndex: 'occurredAt', render: (v: string) => formatDateTime(v, me.locale, me.timeZone) },
+          { title: t('audit.col.service'), dataIndex: 'service', render: (v: string) => name(v) },
+          { title: t('audit.col.actor'), key: 'actor', render: (_, r) => r.actorName ?? r.actorId ?? t(`audit.actorType.${r.actorType}`, { defaultValue: r.actorType }) },
+          {
+            title: t('audit.col.action'),
+            key: 'action',
+            render: (_, r) => (
+              <Button type="link" className="ba-link-cell" onClick={() => setOpen(r)}>
+                {r.actionLabel ?? r.action}
+              </Button>
+            ),
+          },
+          { title: t('audit.col.target'), key: 'target', render: (_, r) => r.targetName ?? r.targetId ?? '' },
+          { title: t('audit.col.result'), dataIndex: 'result', render: (v: string) => <Tag color={v === 'SUCCESS' ? 'success' : 'error'}>{t(`audit.result.${v}`, { defaultValue: v })}</Tag> },
+        ]}
+      />
+      <Space className="ba-toolbar">
+        <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
+          {t('common.previous')}
+        </Button>
+        <Button disabled={!search.data?.nextCursor} onClick={() => setCursors([...cursors, search.data!.nextCursor])}>
+          {t('common.next')}
+        </Button>
+      </Space>
+      <Drawer open={!!open} width={560} title={open?.actionLabel ?? open?.action} onClose={() => setOpen(null)}>
+        {open && (
+          <Descriptions column={1} size="small" bordered>
+            <Descriptions.Item label={t('audit.col.at')}>{formatDateTime(open.occurredAt, me.locale, me.timeZone)}</Descriptions.Item>
+            <Descriptions.Item label={t('audit.col.service')}>{name(open.service)}</Descriptions.Item>
+            <Descriptions.Item label={t('audit.col.actor')}>{`${open.actorName ?? ''} ${open.actorId ? `(${open.actorId})` : ''}`}</Descriptions.Item>
+            <Descriptions.Item label={t('audit.action')}>{open.action}</Descriptions.Item>
+            <Descriptions.Item label={t('audit.col.target')}>{`${open.targetType ?? ''} ${open.targetName ?? ''} ${open.targetId ? `(${open.targetId})` : ''}`}</Descriptions.Item>
+            <Descriptions.Item label={t('audit.col.result')}>{open.result}</Descriptions.Item>
+            <Descriptions.Item label={t('audit.ip')}>{open.ip ?? ''}</Descriptions.Item>
+            {Object.entries(open.details).map(([k, v]) => (
+              <Descriptions.Item key={k} label={k}>
+                {v}
+              </Descriptions.Item>
+            ))}
+          </Descriptions>
+        )}
+      </Drawer>
+    </div>
+  );
+}

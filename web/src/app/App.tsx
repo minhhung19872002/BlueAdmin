@@ -28,6 +28,9 @@ import { MessagesPage } from '../modules/messages/MessagesPage';
 import { SupportPage } from '../modules/support/SupportPage';
 import { OperatorIncidentsPage, OperatorOverviewPage, OperatorPostsPage, OperatorSupportPage } from '../modules/operator/OperatorPages';
 import { ReportsPage } from '../modules/reports/ReportsPage';
+import { AuditPage } from '../modules/reports/AuditPage';
+import { RecommendationsPage } from '../modules/home/RecommendationsPage';
+import { AdminCentersPage } from '../modules/home/AdminCentersPage';
 import { UiPrefsContext } from './prefs';
 
 const queryClient = new QueryClient({
@@ -56,6 +59,13 @@ function SignedInApp() {
     <AppShell me={data}>
       <Routes>
         <Route path="/" element={<HomePage me={data} />} />
+        {data.permissions.includes('AdminCenter') && (
+          <>
+            <Route path="/recommendations" element={<RecommendationsPage me={data} />} />
+            <Route path="/admin-centers" element={<AdminCentersPage />} />
+          </>
+        )}
+        {data.permissions.includes('AuditRead') && <Route path="/reports/audit" element={<AuditPage me={data} />} />}
         {data.permissions.includes('UsersRead') && (
           <>
             <Route path="/users" element={<UsersPage me={data} />} />

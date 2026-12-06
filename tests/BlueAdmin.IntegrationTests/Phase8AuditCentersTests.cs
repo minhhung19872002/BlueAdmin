@@ -1,0 +1,103 @@
+using System.Net;
+using System.Text.Json;
+using BlueAdmin.IntegrationTests.Fakes;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueAdmin.IntegrationTests;
+
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase8AuditCentersTests(BlueAdminFixture fx)
+{
+    private static string Iso(DateTimeOffset t) => Uri.EscapeDataString(t.UtcDateTime.ToString("O"));
+
+    [Fact]
+    public async Task Unified_audit_merges_sources_newest_first_and_pages_without_gaps_or_duplicates()
+    {
+        var tag = "unified" + Guid.NewGuid().ToString("N")[..6];
+        var now = DateTimeOffset.UtcNow;
+        for (var i = 0; i < 4; i++)
+        {
+            fx.Mail.AuditLog.Add(new FakeProduct.FakeAuditEntry($"m{tag}{i}", now.AddMinutes(-10 - i * 2), "mail.settings.update", tag));
+            fx.Chat.AuditLog.Add(new FakeProduct.FakeAuditEntry($"c{tag}{i}", now.AddMinutes(-11 - i * 2), "chat.settings.update", tag));
+        }
+        // Two entries at exactly the same time across products: the cursor must not drop either.
+        fx.Drive.AuditLog.Add(new FakeProduct.FakeAuditEntry($"d{tag}", now.AddMinutes(-10), "drive.settings.update", tag));
+
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var from = now.AddHours(-1);
+        var to = now.AddMinutes(1);
+        var ids = new List<string>();
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var page = await admin.GetJsonAsync<JsonElement>($"/api/audit/search?from={Iso(from)}&to={Iso(to)}&q={tag}&top=3" + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)));
+            var items = page.GetProperty("items").EnumerateArray().ToList();
+            items.Select(i => i.GetProperty("occurredAt").GetDateTimeOffset()).Should().BeInDescendingOrder();
+            ids.AddRange(items.Select(i => i.GetProperty("id").GetString()!));
+            if (pages == 0)
+            {
+                var sources = page.GetProperty("sources").EnumerateArray().ToDictionary(s => s.GetProperty("service").GetString()!);
+                sources["ID"].GetProperty("source").GetProperty("request").GetString().Should().Be("B-13");
+                sources["MAIL"].GetProperty("source").GetProperty("ok").GetBoolean().Should().BeTrue();
+            }
+            cursor = page.GetProperty("nextCursor").GetString();
+            pages++;
+        }
+        while (cursor is not null && pages < 10);
+        ids.Should().OnlyHaveUniqueItems().And.HaveCount(9);
+        ids.Should().Contain("DRIVE:d" + tag).And.Contain("MAIL:m" + tag + "0");
+
+        var csv = await (await admin.GetAsync($"/api/audit/search/export.csv?from={Iso(from)}&to={Iso(to)}&q={tag}&services=MAIL")).Content.ReadAsStringAsync();
+        csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task Own_actions_are_in_the_search_and_a_broken_product_only_loses_its_part()
+    {
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var marker = "audit-" + Guid.NewGuid().ToString("N")[..6];
+        (await admin.SendAsync(HttpMethod.Post, "/api/support/requests", new
+        {
+            title = marker, description = "x", service = "OTHER", severity = "C", contact = new { name = "A", email = "a@acme.test" },
+        })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        fx.Mail.Mode = FakeProductMode.Broken;
+        try
+        {
+            var r = await admin.GetJsonAsync<JsonElement>("/api/audit/search?action=support.create");
+            r.GetProperty("items").EnumerateArray().Should().Contain(i => i.GetProperty("service").GetString() == "ADMIN" && i.GetProperty("targetName").GetString() == marker);
+            var sources = r.GetProperty("sources").EnumerateArray().ToDictionary(s => s.GetProperty("service").GetString()!);
+            sources["MAIL"].GetProperty("source").GetProperty("ok").GetBoolean().Should().BeFalse();
+        }
+        finally
+        {
+            fx.Mail.Mode = FakeProductMode.Normal;
+        }
+        (await admin.GetAsync($"/api/audit/search?from={Iso(DateTimeOffset.UtcNow.AddDays(-100))}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await admin.GetAsync("/api/audit/search?cursor=@@")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.GetAsync("/api/audit/search")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Admin_centers_list_only_products_that_accept_the_admin()
+    {
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var all = await admin.GetJsonAsync<JsonElement>("/api/admin-centers");
+        all.EnumerateArray().Select(c => c.GetProperty("system").GetString()).Should().Contain(["MAIL", "CHAT", "DRIVE"]);
+        var mail = all.EnumerateArray().First(c => c.GetProperty("system").GetString() == "MAIL");
+        mail.GetProperty("links").GetArrayLength().Should().BeGreaterThan(0, mail.GetRawText());
+        mail.GetProperty("links")[0].GetProperty("key").GetString().Should().Be("admin_center");
+
+        // A user admin holds no product role: every product refuses (contract 2.3), so no product center is listed.
+        using var userAdmin = await fx.SignInAsync(fx.UserAdmin);
+        (await userAdmin.GetJsonAsync<JsonElement>("/api/admin-centers")).EnumerateArray().Select(c => c.GetProperty("system").GetString())
+            .Should().NotContain(["MAIL", "CHAT", "DRIVE"]);
+
+        var me = await admin.GetJsonAsync<JsonElement>("/api/me");
+        me.GetProperty("navigation").EnumerateArray().Select(n => n.GetProperty("key").GetString()).Should().Contain("recommendations");
+    }
+}

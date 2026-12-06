@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Audit;
 using BlueAdmin.Application.Features.Home;
 using BlueAdmin.Application.Features.Reports;
 using BlueAdmin.Application.Security;
@@ -48,7 +49,36 @@ public sealed class HomeController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.AdminCenter)]
     public Task<HomeSummaryDto> Home(CancellationToken ct) => mediator.Send(new GetHomeSummary(), ct);
 
+    [HttpGet("admin-centers")]
+    [RequirePermission(Permission.AdminCenter)]
+    public Task<IReadOnlyList<AdminCenterDto>> AdminCenters(CancellationToken ct) => mediator.Send(new ListAdminCenters(), ct);
+
     [HttpGet("search")]
     [RequirePermission(Permission.AdminCenter)]
     public Task<SearchDto> Search([FromQuery] string q, CancellationToken ct) => mediator.Send(new AdminSearch(q), ct);
+}
+
+/// <summary>Unified audit log search (spec 6.9): BlueAdmin, products (contract 11), BlueID (B-13).</summary>
+[ApiController]
+[Route("api/audit/search")]
+public sealed class AuditSearchController(ISender mediator) : ControllerBase
+{
+    [HttpGet]
+    [RequirePermission(Permission.AuditRead)]
+    public Task<AuditSearchDto> Search([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? actor, [FromQuery] string? action,
+        [FromQuery] string? services, [FromQuery] string? q, [FromQuery] int top = 100, [FromQuery] string? cursor = null, CancellationToken ct = default) =>
+        mediator.Send(Query(from, to, actor, action, services, q, top, cursor), ct);
+
+    [HttpGet("export.csv")]
+    [RequirePermission(Permission.AuditRead)]
+    public async Task<IActionResult> Export([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? actor, [FromQuery] string? action,
+        [FromQuery] string? services, [FromQuery] string? q, CancellationToken ct = default)
+    {
+        var csv = await mediator.Send(new ExportAudit(Query(from, to, actor, action, services, q, 500, null)), ct);
+        return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"audit-{DateTime.UtcNow:yyyyMMdd-HHmm}.csv");
+    }
+
+    private static SearchAudit Query(DateTimeOffset? from, DateTimeOffset? to, string? actor, string? action, string? services, string? q, int top, string? cursor) =>
+        new(from, to, string.IsNullOrWhiteSpace(actor) ? null : actor.Trim(), string.IsNullOrWhiteSpace(action) ? null : action.Trim(),
+            (services ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), string.IsNullOrWhiteSpace(q) ? null : q.Trim(), top, cursor);
 }
