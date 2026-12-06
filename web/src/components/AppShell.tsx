@@ -126,7 +126,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             {mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}
           </label>
           <Dropdown menu={accountMenu} trigger={['click']}>
-            <Button type="text" className="ba-header-text" icon={<UserOutlined />} aria-label={t('top.account')}>
+            <Button type="text" className="ba-header-text" icon={<UserOutlined />} aria-label={t('top.accountOf', { name: me.displayName ?? me.userPrincipalName })}>
               {me.displayName ?? me.userPrincipalName}
             </Button>
           </Dropdown>

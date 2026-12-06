@@ -18,7 +18,8 @@
     "account": "My account",
     "supportSession": "Support session — actions are recorded under the support engineer",
     "collapse": "Collapse navigation",
-    "expand": "Expand navigation"
+    "expand": "Expand navigation",
+    "accountOf": "{{name}}, my account"
   },
   "nav": {
     "label": "Navigation",
@@ -272,7 +273,9 @@
     "yes": "Yes",
     "no": "No",
     "secondsUnit": "s",
-    "seconds": "{{count}} s"
+    "seconds": "{{count}} s",
+    "selectAll": "Select all",
+    "selectRow": "Select {{name}}"
   },
   "systems": {
     "ID": "BlueID",
@@ -454,7 +457,8 @@
       "users.bulk.block": "Block sign-in",
       "users.import": "Add multiple users",
       "users.offboarding": "Offboard user"
-    }
+    },
+    "progress": "Progress"
   },
   "groups": {
     "add": "Add a group",

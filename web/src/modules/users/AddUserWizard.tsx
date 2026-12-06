@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Descriptions, Drawer, Form, Input, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, type CreateUserResult } from '../../api/users';
@@ -44,6 +44,11 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
   const defaultDomain = verified.find((d) => d.isDefault)?.name ?? verified[0]?.name;
   const passwordAwaiting = caps.data?.setPassword.awaitingRequest;
+
+  // Domains usually arrive after the form is shown: fill the default once, unless the admin already chose one.
+  useEffect(() => {
+    if (step === 0 && defaultDomain && !basicsForm.getFieldValue('domain')) basicsForm.setFieldValue('domain', defaultDomain);
+  }, [step, defaultDomain, basicsForm]);
 
   const create = async () => {
     if (!basics) return;
@@ -98,7 +103,8 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
               <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }, { pattern: /^[A-Za-z0-9][A-Za-z0-9._%+'-]*$/, message: t('error.user_name_invalid') }]}>
                 <Input aria-label={t('users.field.userName')} />
               </Form.Item>
-              <Form.Item name="domain" noStyle rules={[{ required: true }]}>
+              {/* A validator rather than required: antd would put aria-required on the Select wrapper, which has no role (WCAG 4.1.2). */}
+              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (v ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
                 <Select aria-label={t('users.field.domain')} className="ba-domain-select" options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))} />
               </Form.Item>
             </Space.Compact>

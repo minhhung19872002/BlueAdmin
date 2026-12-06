@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, App, Button, Checkbox, Drawer, Modal, Space, Spin, Steps, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Drawer, Space, Spin, Steps, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { useOffboardingPlan, useOffboardingPreview, useOffboardingRun, type OffboardingInput, type OffboardingStep, type PreviewItem } from '../../api/products';
@@ -14,7 +14,7 @@ type Params = Record<string, Record<string, unknown>>;
 /** Offboarding wizard (spec 6.2.7): choose steps → preview (dry run) → run in background with a result per step. */
 export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const plan = useOffboardingPlan(userId);
   const preview = useOffboardingPreview(userId);
   const run = useOffboardingRun(userId);
@@ -97,14 +97,14 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
       return;
     }
     // Destructive steps lose data for good: two confirmations (contract 6.1).
-    Modal.confirm({
+    modal.confirm({
       title: t('offboarding.destructiveTitle'),
       content: destructive.map((x) => labelOf(x.key)).join(', '),
       okText: t('common.next'),
       okButtonProps: { danger: true },
       cancelText: t('home.cancel'),
       onOk: () =>
-        Modal.confirm({
+        modal.confirm({
           title: t('offboarding.destructiveConfirm', { name: d?.displayName }),
           okText: t('offboarding.run'),
           okButtonProps: { danger: true },

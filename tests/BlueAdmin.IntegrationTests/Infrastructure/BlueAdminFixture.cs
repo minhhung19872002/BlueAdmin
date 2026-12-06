@@ -17,7 +17,7 @@ namespace BlueAdmin.IntegrationTests.Infrastructure;
 /// One BlueAdmin process for a test collection: real PostgreSQL and Valkey (Testcontainers), the test-only fake BlueID and three
 /// fake products implementing admin contract 1.0 (MAIL, CHAT, DRIVE).
 /// </summary>
-public sealed class BlueAdminFixture : IAsyncLifetime
+public class BlueAdminFixture : IAsyncLifetime
 {
     public const string TenantA = "tenant-acme";
     public const string TenantB = "tenant-other";
@@ -33,7 +33,13 @@ public sealed class BlueAdminFixture : IAsyncLifetime
     public TestServer Server { get; private set; } = null!;
     public string ConnectionString => _postgres.GetConnectionString();
 
-    public async Task InitializeAsync()
+    /// <summary>E2E: BlueAdmin on a real HTTP port (Kestrel) serving the built web, for a real browser; otherwise an in-memory test server.</summary>
+    protected virtual bool RealServer => false;
+
+    /// <summary>Address a browser opens (E2E only).</summary>
+    public string BaseUrl { get; private set; } = "";
+
+    public virtual async Task InitializeAsync()
     {
         await Task.WhenAll(_postgres.StartAsync(), _valkey.StartAsync(), BlueId.StartAsync());
         Mail = new FakeProduct(BlueId, "MAIL", "https://api.mail.blue.test", "mail.admin", "Mail.Admin");
@@ -72,16 +78,46 @@ public sealed class BlueAdminFixture : IAsyncLifetime
         App = BlueAdminHost.Build([], b =>
         {
             b.Configuration.AddInMemoryCollection(settings);
-            b.WebHost.UseTestServer();
+            if (RealServer)
+            {
+                b.WebHost.UseUrls("http://127.0.0.1:0");
+                b.Environment.WebRootPath = WebRoot();
+                b.Environment.WebRootFileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(WebRoot());
+            }
+            else
+            {
+                b.WebHost.UseTestServer();
+            }
             b.Environment.EnvironmentName = "Testing";
             b.Services.AddSingleton<BlueAdmin.Application.Abstractions.IEmailSender>(Emails);
         });
         await BlueAdminHost.MigrateAsync(App);
         await App.StartAsync();
-        Server = App.GetTestServer();
+        if (RealServer)
+        {
+            var address = App.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>()
+                .Features.Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.First();
+            // "localhost" is a secure context for the browser, so the __Host- (Secure) cookie works over plain HTTP.
+            BaseUrl = "http://localhost:" + new Uri(address).Port;
+        }
+        else
+        {
+            Server = App.GetTestServer();
+        }
     }
 
-    public async Task DisposeAsync()
+    /// <summary>The web build (npm run build) in src/BlueAdmin.Api/wwwroot, found from the test's folder upwards.</summary>
+    private static string WebRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "src", "BlueAdmin.Api", "wwwroot");
+            if (File.Exists(Path.Combine(candidate, "index.html"))) return candidate;
+        }
+        throw new InvalidOperationException("Build the web first: cd web && npm run build");
+    }
+
+    public virtual async Task DisposeAsync()
     {
         if (App is not null) await App.DisposeAsync();
         await Mail.DisposeAsync();

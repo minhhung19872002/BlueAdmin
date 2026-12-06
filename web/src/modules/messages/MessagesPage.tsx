@@ -7,6 +7,7 @@ import type { Me } from '../../api/me';
 import { useDigestPrefs, usePost, usePostActions, usePosts, useSaveDigestPrefs, type Post } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
+import { useLabelledSelection } from '../../components/labelledSelection';
 import { formatDate, formatDateTime } from '../../lib/format';
 
 const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
@@ -24,6 +25,7 @@ export function MessagesPage({ me }: { me: Me }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const posts = usePosts(f);
+  const selection = useLabelledSelection(posts.data?.items ?? [], (p) => p.id, (p) => p.title, selected, setSelected);
   const actions = usePostActions();
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch, skip: 0 });
   const bulk = (b: { read?: boolean; archived?: boolean }) =>
@@ -59,7 +61,7 @@ export function MessagesPage({ me }: { me: Me }) {
         rowKey="id"
         loading={posts.isFetching}
         dataSource={posts.data?.items ?? []}
-        rowSelection={{ selectedRowKeys: selected, onChange: (k) => setSelected(k as string[]) }}
+        rowSelection={selection}
         pagination={{ current: f.skip / 50 + 1, pageSize: 50, total: posts.data?.total ?? 0, onChange: (p) => setF({ ...f, skip: (p - 1) * 50 }), showSizeChanger: false }}
         columns={[
           {

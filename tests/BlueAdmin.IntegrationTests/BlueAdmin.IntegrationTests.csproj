@@ -9,6 +9,8 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" /><PackageReference Include="Testcontainers.PostgreSql" /><PackageReference Include="Testcontainers.Redis" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="Deque.AxeCore.Playwright" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

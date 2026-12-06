@@ -53,6 +53,16 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Chưa xem được admin center thật (mục dưới) — cột Khác biệt dựa trên tài liệu chính thức.
 - Nghiệm thu Phase 9 (`docker compose up -d` với BlueID dev): stack chạy, TLS tới BlueID dev qua CA riêng, BlueID trả `invalid_client`
   vì client `blueadmin` chưa đăng ký (B-01) → trang lỗi đăng nhập có mã `blueid_invalid_client`. Đăng nhập thật làm được ngay khi B-01 xong.
+  B-01 không tự làm được ở phía BlueAdmin: BlueID dev chỉ nhận ứng dụng gắn với một tài nguyên đã có trong `OAuthSeeder.Products`
+  (BlueID docs/12 mục 4.1), thêm tài nguyên mới là thay đổi hợp đồng của BlueID.
+- E2E trình duyệt thật (đặc tả mục 9; `tests/BlueAdmin.IntegrationTests/E2E`, Playwright + Chrome, `--filter Category=E2E`):
+  BlueAdmin chạy trên cổng HTTP thật với giao diện đã build, đăng nhập qua BlueID giả bằng chuyển hướng OIDC như production.
+  Kịch bản: đăng nhập + trang chủ + báo cáo (EN/VI, sáng/tối, 1366×768 và 375×812); thêm người có giấy phép → sản phẩm cấp tài
+  khoản; đặt lại mật khẩu / thêm tên miền hiện khoá chờ B-03; nghỉ việc có xem trước, hai lần xác nhận bước xoá dữ liệu, kết quả.
+  Mỗi màn hình qua axe-core (WCAG 2.0/2.1 A + AA, lỗi serious/critical = trượt). Lần chạy đầu tìm ra và đã sửa: tương phản nhãn
+  trạng thái và chữ phụ, mục menu đang chọn ở chế độ tối, nút xác nhận không theo theme (`Modal.confirm` tĩnh → `App.useApp().modal`),
+  ô chọn dòng và thanh tiến độ không có tên, `aria-required` trên Select, nút tài khoản có tên không chứa chữ hiển thị, tên miền
+  mặc định không được điền khi danh sách tên miền về sau biểu mẫu.
 
 ## Ngoài phạm vi (đặc tả mục 10)
 

@@ -12,6 +12,7 @@ import { AddUserWizard } from './AddUserWizard';
 import { ImportUsers } from './ImportUsers';
 import { UserPanel } from './UserPanel';
 import { OperationProgress } from './OperationProgress';
+import { useLabelledSelection } from '../../components/labelledSelection';
 
 const optionalColumns = ['jobTitle', 'department', 'office', 'accountType', 'createdAt', 'lastSignInAt'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
@@ -19,7 +20,7 @@ type OptionalColumn = (typeof optionalColumns)[number];
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
 export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {
   const { t } = useTranslation();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const { id: openId } = useParams();
   const [view, setView] = useState(initialView);
@@ -95,7 +96,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   };
 
   const confirmDelete = () =>
-    Modal.confirm({
+    modal.confirm({
       title: t('users.bulk.deleteTitle', { count: selected.length }),
       content: t('users.bulk.deleteBody'),
       okText: t('users.delete'),
@@ -106,6 +107,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
 
   const data = list.data?.users;
   const rows = data?.ok ? (data.value ?? []) : [];
+  const selection = useLabelledSelection(rows, (r) => r.id, (r) => r.displayName, selected, setSelected);
 
   return (
     <div className="ba-page">
@@ -215,7 +217,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         columns={cols}
         dataSource={rows}
         pagination={false}
-        rowSelection={{ selectedRowKeys: selected, onChange: (k) => setSelected(k as string[]) }}
+        rowSelection={selection}
         scroll={{ x: true }}
       />
       <Space className="ba-pager">

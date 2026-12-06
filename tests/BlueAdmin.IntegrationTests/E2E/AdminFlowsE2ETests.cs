@@ -1,0 +1,110 @@
+using System.Text.RegularExpressions;
+using Deque.AxeCore.Commons;
+using Deque.AxeCore.Playwright;
+using FluentAssertions;
+using Microsoft.Playwright;
+
+namespace BlueAdmin.IntegrationTests.E2E;
+
+[Collection(E2ECollection.Name)]
+[Trait("Category", "E2E")]
+public sealed class AdminFlowsE2ETests(E2EFixture fx)
+{
+    private static async Task AssertAccessibleAsync(IPage page, string where)
+    {
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForTimeoutAsync(400); // let entry animations settle so colours are final
+        var result = await page.RunAxe(new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
+        var serious = result.Violations.Where(v => v.Impact is "serious" or "critical")
+            .Select(v => $"{v.Id}: {v.Help} -> {string.Join(" | ", v.Nodes.Take(3).Select(n => n.Html + " :: " + string.Join(";", n.Any.Select(a => a.Message))))}").ToList();
+        serious.Should().BeEmpty($"WCAG 2.1 AA on {where}");
+    }
+
+    [Theory]
+    [InlineData("en", 1366, 768, false)]
+    [InlineData("vi", 375, 812, false)]
+    [InlineData("en", 375, 812, true)]
+    [InlineData("vi", 1366, 768, true)]
+    public async Task Signs_in_through_BlueID_and_home_is_accessible(string lang, int width, int height, bool dark)
+    {
+        var user = lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin;
+        var page = await fx.SignInAsync(user, width, height, dark);
+        var heading = page.GetByRole(AriaRole.Heading, new() { Level = 1 });
+        (await heading.TextContentAsync()).Should().Be((lang == "vi" ? "Xin chào, " : "Welcome, ") + user.DisplayName);
+        (await page.Locator("html").GetAttributeAsync("lang")).Should().StartWith(lang);
+        await AssertAccessibleAsync(page, $"home {lang} {width}x{height} {(dark ? "dark" : "light")}");
+        await page.GotoAsync(fx.BaseUrl + "/reports");
+        await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync();
+        await AssertAccessibleAsync(page, $"reports {lang} {(dark ? "dark" : "light")}");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Adds_a_licensed_user_and_products_provision_them()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/users?add=1");
+        var wizard = page.GetByRole(AriaRole.Dialog);
+        var local = "e2e" + Guid.NewGuid().ToString("N")[..6];
+        await wizard.GetByLabel("Display name").FillAsync("E2E " + local);
+        await wizard.GetByLabel("User name", new() { Exact = true }).FillAsync(local);
+        await AssertAccessibleAsync(page, "add user wizard");
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByText(new Regex(@"\(mail\.standard\)")).ClickAsync();
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Finish adding" }).ClickAsync();
+        await wizard.GetByText($"E2E {local} was added").WaitForAsync();
+
+        var created = fx.BlueId.Data.Users.Values.Single(u => u.Upn.StartsWith(local + "@", StringComparison.Ordinal));
+        created.Licenses.Should().Contain("mail.standard");
+        fx.Mail.Provisioning.Should().ContainKey(created.Id);
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Reset_password_block_and_add_domain_show_what_waits_for_BlueID()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/users/" + fx.PlainUser.Id);
+        var panel = page.GetByRole(AriaRole.Dialog);
+        var reset = panel.GetByRole(AriaRole.Button, new() { Name = "Reset password" });
+        await reset.WaitForAsync();
+        (await reset.IsDisabledAsync()).Should().BeTrue("password reset is /admin/v1 (request B-03)");
+        await AssertAccessibleAsync(page, "user details");
+
+        await page.GotoAsync(fx.BaseUrl + "/setup/domains");
+        var add = page.GetByRole(AriaRole.Button, new() { Name = "Add domain" });
+        await add.WaitForAsync();
+        (await add.IsDisabledAsync()).Should().BeTrue("adding a domain is /admin/v1 (request B-03)");
+        await AssertAccessibleAsync(page, "domains");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Offboards_a_user_with_preview_then_run()
+    {
+        var leaver = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "leaver" + Guid.NewGuid().ToString("N")[..4] + "@acme.test", "Leaving Person");
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/users/" + leaver.Id);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Offboard user" }).ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Offboard Leaving Person" });
+        await drawer.GetByRole(AriaRole.Checkbox).First.WaitForAsync();
+        // Start from nothing, then choose the destructive MAIL step: it must ask twice before running.
+        var ticked = drawer.Locator("input[type=checkbox]:checked");
+        while (await ticked.CountAsync() > 0) await ticked.First.UncheckAsync();
+        await drawer.GetByRole(AriaRole.Checkbox, new() { Name = "Delete the data now" }).First.CheckAsync();
+        await AssertAccessibleAsync(page, "offboarding");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Preview" }).ClickAsync();
+        await drawer.GetByText("Nothing has changed yet").WaitForAsync();
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Run" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "These steps delete data for good" }).GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "Delete the data of Leaving Person now? This can't be undone." }).GetByRole(AriaRole.Button, new() { Name = "Run" }).ClickAsync();
+        var result = page.GetByRole(AriaRole.Dialog, new() { Name = "Offboard user" });
+        await result.GetByRole(AriaRole.Status).GetByText(new Regex("^Completed")).WaitForAsync(new() { Timeout = 30_000 });
+        (await result.InnerTextAsync()).Should().Contain("Done");
+        await AssertAccessibleAsync(page, "offboarding result");
+        fx.Mail.ExecutedSteps.Should().Contain(x => x.Sub == leaver.Id && x.Step == "wipeData");
+        await page.Context.CloseAsync();
+    }
+}

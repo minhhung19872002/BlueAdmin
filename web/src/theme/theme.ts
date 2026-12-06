@@ -11,16 +11,28 @@ export function themeFor(mode: Mode): ThemeConfig {
       colorBgContainer: p.surface,
       colorText: p.text,
       colorTextSecondary: p.textMuted,
+      // Secondary/description text keeps 4.5:1 (WCAG 2.1 AA); the Ant Design defaults are lighter.
+      colorTextDescription: p.textMuted,
+      colorTextTertiary: p.textMuted,
       colorBorder: p.border,
       colorSuccess: p.success,
       colorWarning: p.warning,
       colorError: p.danger,
       colorInfo: p.info,
+      colorSuccessBg: p.successBg,
+      colorWarningBg: p.warningBg,
+      colorErrorBg: p.dangerBg,
+      colorInfoBg: p.infoBg,
+      colorSuccessText: p.success,
+      colorWarningText: p.warning,
+      colorErrorText: p.danger,
+      colorInfoText: p.info,
       borderRadius: 6,
       fontFamily: "'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif",
     },
     components: {
       Layout: { headerBg: p.topBar, headerColor: p.topBarText, siderBg: p.surface, bodyBg: p.bg },
+      Menu: { itemSelectedBg: p.navSelectedBg, itemSelectedColor: p.navSelectedText, subMenuItemSelectedColor: p.navSelectedText },
     },
   };
 }

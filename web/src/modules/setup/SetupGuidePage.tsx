@@ -18,7 +18,7 @@ export function SetupGuidePage() {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.setup.guide')}
       </Typography.Title>
-      {d && <Progress percent={Math.round((d.done / Math.max(d.total, 1)) * 100)} format={() => t('setup.progress', { done: d.done, total: d.total })} />}
+      {d && <Progress aria-label={t('setup.progress', { done: d.done, total: d.total })} percent={Math.round((d.done / Math.max(d.total, 1)) * 100)} format={() => t('setup.progress', { done: d.done, total: d.total })} />}
       <List
         loading={guide.isFetching}
         className="ba-gap"

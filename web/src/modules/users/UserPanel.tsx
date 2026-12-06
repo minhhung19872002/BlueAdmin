@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Descriptions, Drawer, Form, Input, List, Modal, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd';
+import { App, Button, Descriptions, Drawer, Form, Input, List, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
@@ -50,7 +50,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
 
 function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onDeleted: () => void }) {
   const { t } = useTranslation();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const caps = useCapabilities();
   const m = useUserMutations();
   const [form] = Form.useForm<Record<ProfileField, string>>();
@@ -77,7 +77,7 @@ function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onD
   };
 
   const confirmDelete = () =>
-    Modal.confirm({
+    modal.confirm({
       title: t('users.deleteTitle', { name: u.displayName }),
       content: t('users.deleteBody'),
       okText: t('users.delete'),

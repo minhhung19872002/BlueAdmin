@@ -25,7 +25,7 @@ export function OperationProgress({ id, onClose, itemLabel }: { id: string; onCl
     >
       {o && (
         <>
-          <Progress percent={o.total === 0 ? 100 : Math.round((o.done / o.total) * 100)} status={o.failed > 0 ? 'exception' : running ? 'active' : 'success'} />
+          <Progress aria-label={t('operation.progress')} percent={o.total === 0 ? 100 : Math.round((o.done / o.total) * 100)} status={o.failed > 0 ? 'exception' : running ? 'active' : 'success'} />
           <p role="status" aria-live="polite">
             {t(`operation.state.${o.state}`)} — {t('operation.counts', { done: o.done, total: o.total, failed: o.failed })}
           </p>
