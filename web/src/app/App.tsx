@@ -29,6 +29,11 @@ const DeletedUsersPage = lazy(() =>
     default: m.DeletedUsersPage,
   })),
 );
+const GuestsPage = lazy(() =>
+  import("../modules/users/GuestsPage").then((m) => ({
+    default: m.GuestsPage,
+  })),
+);
 const GroupsPage = lazy(() =>
   import("../modules/groups/GroupsPage").then((m) => ({
     default: m.GroupsPage,
@@ -175,13 +180,8 @@ function SignedInApp() {
           {data.permissions.includes("UsersRead") && (
             <>
               <Route path="/users" element={<UsersPage me={data} />} />
-              <Route
-                path="/users/guests"
-                element={
-                  <UsersPage me={data} initialView="guests" key="guests" />
-                }
-              />
               <Route path="/users/deleted" element={<DeletedUsersPage me={data} />} />
+              <Route path="/users/guests" element={<GuestsPage me={data} />} />
               <Route path="/users/:id" element={<UsersPage me={data} />} />
             </>
           )}

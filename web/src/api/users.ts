@@ -207,6 +207,32 @@ export function useDeletedUsers(enabled: boolean) {
   };
 }
 
+export interface Guest {
+  id: string;
+  mail: string | null;
+  displayName: string;
+  invitationState: string | null;
+  homeTenantName: string | null;
+  expiresAt: string | null;
+  lastSignInAt: string | null;
+}
+
+/** Guests (spec 6.2.6): BlueID /admin/v1/guests — invite, review (keep for more days), remove = delete the user. */
+export function useGuests() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['users', 'guests'], queryFn: ({ signal }) => http.get<Source<Guest[]>>('/api/users/guests', signal) });
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['users'] });
+  return {
+    list,
+    invite: useMutation({ mutationFn: (v: { email: string; displayName?: string; expiresInDays: number }) => http.post<Guest>('/api/users/guests/invitations', v), onSuccess: refresh }),
+    review: useMutation({
+      mutationFn: (v: { id: string; expiresInDays: number }) => http.post<Guest>(`/api/users/guests/${encodeURIComponent(v.id)}/review`, { expiresInDays: v.expiresInDays }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}`), onSuccess: refresh }),
+  };
+}
+
 export function useCapabilities() {
   return useQuery({ queryKey: ['users', 'capabilities'], queryFn: ({ signal }) => http.get<Capabilities>('/api/users/capabilities', signal), staleTime: 300_000 });
 }

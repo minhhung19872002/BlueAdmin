@@ -348,6 +348,43 @@ public sealed class GetDeletedUsersHandler(IBlueIdAdmin blueIdAdmin) : IRequestH
         SourceDto.From(Systems.BlueId, (await blueIdAdmin.ListDeletedUsersAsync(ct)).Map<IReadOnlyList<DirectoryUser>>(l => l.OrderByDescending(u => u.DeletedAt).ToList()));
 }
 
+// ---------- guests (spec 6.2.6, contract 1.23) ----------
+
+public sealed record GetGuests : IRequest<SourceDto<IReadOnlyList<Guest>>>;
+
+public sealed class GetGuestsHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetGuests, SourceDto<IReadOnlyList<Guest>>>
+{
+    public async Task<SourceDto<IReadOnlyList<Guest>>> Handle(GetGuests r, CancellationToken ct) =>
+        SourceDto.From(Systems.BlueId, (await blueIdAdmin.ListGuestsAsync(ct)).Map<IReadOnlyList<Guest>>(l => l.OrderBy(g => g.ExpiresAt ?? DateTimeOffset.MaxValue).ToList()));
+}
+
+/// <summary>Invite someone outside the organization; BlueID mails the invitation and the guest's access ends after <c>ExpiresInDays</c>.</summary>
+public sealed record InviteGuest(string Email, string? DisplayName, int ExpiresInDays) : IRequest<Guest>;
+
+public sealed class InviteGuestHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<InviteGuest, Guest>
+{
+    public async Task<Guest> Handle(InviteGuest r, CancellationToken ct)
+    {
+        var email = (r.Email ?? "").Trim();
+        if (email.Length > 254 || !System.Net.Mail.MailAddress.TryCreate(email, out var parsed) || parsed.Address != email) throw AppException.Invalid("email_invalid", "email");
+        if (r.DisplayName is { Length: > 256 }) throw AppException.Invalid("too_long", "displayName");
+        if (r.ExpiresInDays is < 1 or > 365) throw AppException.Invalid("days_invalid", "expiresInDays");
+        return (await blueIdAdmin.InviteGuestAsync(email, string.IsNullOrWhiteSpace(r.DisplayName) ? null : r.DisplayName.Trim(), r.ExpiresInDays, ct)).OrThrow();
+    }
+}
+
+/// <summary>Access review: keep the guest for more days (removing one is deleting the user).</summary>
+public sealed record ReviewGuest(string Id, int ExpiresInDays) : IRequest<Guest>;
+
+public sealed class ReviewGuestHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<ReviewGuest, Guest>
+{
+    public async Task<Guest> Handle(ReviewGuest r, CancellationToken ct)
+    {
+        if (r.ExpiresInDays is < 1 or > 365) throw AppException.Invalid("days_invalid", "expiresInDays");
+        return (await blueIdAdmin.ReviewGuestAsync(r.Id, r.ExpiresInDays, null, ct)).OrThrow();
+    }
+}
+
 public sealed record RestoreUser(string Id) : IRequest<DirectoryUser>;
 
 public sealed class RestoreUserHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RestoreUser, DirectoryUser>

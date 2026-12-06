@@ -29,6 +29,20 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{view}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
+    [HttpGet("guests")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<SourceDto<IReadOnlyList<Guest>>> Guests(CancellationToken ct) => mediator.Send(new GetGuests(), ct);
+
+    [HttpPost("guests/invitations")]
+    [RequirePermission(Permission.GuestsWrite)]
+    public Task<Guest> Invite([FromBody] InviteGuest body, CancellationToken ct) => mediator.Send(body, ct);
+
+    public sealed record ReviewBody(int ExpiresInDays);
+
+    [HttpPost("guests/{id}/review")]
+    [RequirePermission(Permission.GuestsWrite)]
+    public Task<Guest> Review(string id, [FromBody] ReviewBody body, CancellationToken ct) => mediator.Send(new ReviewGuest(id, body.ExpiresInDays), ct);
+
     [HttpGet("deleted")]
     [RequirePermission(Permission.UsersDelete)]
     public Task<SourceDto<IReadOnlyList<DirectoryUser>>> Deleted(CancellationToken ct) => mediator.Send(new GetDeletedUsers(), ct);

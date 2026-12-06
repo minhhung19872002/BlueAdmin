@@ -296,7 +296,9 @@
     "locale_invalid": "Chọn tiếng Anh hoặc tiếng Việt.",
     "time_zone_invalid": "Chọn múi giờ trong danh sách.",
     "name_invalid": "Nhập tên dài tối đa 128 ký tự.",
-    "password_invalid": "Nhập mật khẩu dài tối đa 256 ký tự."
+    "password_invalid": "Nhập mật khẩu dài tối đa 256 ký tự.",
+    "guest_exists": "Người này đã là khách hoặc thành viên.",
+    "days_invalid": "Chọn từ 1 đến 365 ngày."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -509,6 +511,29 @@
       "title": "Đổi tên đăng nhập của {{name}}",
       "ok": "Đổi",
       "help": "{{upn}} trở thành địa chỉ phụ nên thư gửi tới vẫn đến. Người này đăng nhập bằng tên mới."
+    },
+    "guests": {
+      "help": "Người ngoài tổ chức bạn đã mời. BlueID gửi thư mời; quyền truy cập hết vào ngày hiển thị trừ khi bạn gia hạn.",
+      "invite": "Mời khách",
+      "send": "Gửi lời mời",
+      "sent": "Đã gửi lời mời tới {{email}}",
+      "colMail": "Thư điện tử",
+      "colState": "Lời mời",
+      "colExpires": "Truy cập đến",
+      "never": "Không có hạn",
+      "days": "Giữ quyền truy cập trong (ngày)",
+      "review": "Rà soát",
+      "reviewTitle": "Gia hạn cho {{name}}?",
+      "keep": "Giữ quyền truy cập",
+      "remove": "Gỡ",
+      "removeTitle": "Gỡ {{name}}?",
+      "removeBody": "Khách không đăng nhập được nữa. Tài khoản chuyển sang Người dùng đã xoá và còn khôi phục được trong một thời gian.",
+      "empty": "Chưa có khách",
+      "state": {
+        "PENDING": "Chưa nhận lời",
+        "ACCEPTED": "Đã nhận lời",
+        "EXPIRED": "Hết hạn"
+      }
     }
   },
   "operation": {

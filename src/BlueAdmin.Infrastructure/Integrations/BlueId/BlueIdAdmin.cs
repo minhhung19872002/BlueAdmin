@@ -26,11 +26,15 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         }, ct);
     }
 
-    public async Task<SourceResult<JsonElement>> InviteGuestAsync(string email, string displayName, int expiresInDays, CancellationToken ct) =>
-        (await Send(HttpMethod.Post, "/guests/invitations", new { email, displayName, expiresInDays }, new AuditInfo("guest.invite", "user", email, displayName), ct)).AsJson();
+    public async Task<SourceResult<Guest>> InviteGuestAsync(string email, string? displayName, int expiresInDays, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/guests/invitations", new { email, displayName, expiresInDays }, new AuditInfo("guest.invite", "user", email, displayName), ct)).As<Guest>();
 
-    public async Task<SourceResult<JsonElement>> ListGuestsAsync(CancellationToken ct) =>
-        (await Send(HttpMethod.Get, "/guests", null, null, ct)).AsJson();
+    public async Task<SourceResult<IReadOnlyList<Guest>>> ListGuestsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/guests", null, null, ct)).AsItems<Guest>();
+
+    public async Task<SourceResult<Guest>> ReviewGuestAsync(string id, int expiresInDays, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/guests/" + Q(id) + "/review", new { expiresInDays },
+            new AuditInfo("guest.review", "user", id, displayName, new Dictionary<string, string> { ["days"] = expiresInDays.ToString(CultureInfo.InvariantCulture) }), ct)).As<Guest>();
 
     public async Task<SourceResult<DirectoryUser>> CreateResourceAccountAsync(string kind, string userPrincipalName, string displayName, int? capacity, string? location, string? managerId, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/resource-accounts", new { kind, userPrincipalName, displayName, capacity, location, managerId },

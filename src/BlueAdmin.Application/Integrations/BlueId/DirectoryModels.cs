@@ -220,6 +220,20 @@ public sealed record DirectoryDomain
     public IReadOnlyList<string>? SupportedServices { get; init; }
 }
 
+/// <summary>GET /admin/v1/guests: a guest with its invitation and when its access ends (contract 1.23).</summary>
+public sealed record Guest
+{
+    public required string Id { get; init; }
+    public string? Mail { get; init; }
+    public string DisplayName { get; init; } = "";
+    public string? InvitationState { get; init; }
+    public string? HomeTenantName { get; init; }
+    public DateTimeOffset? ExpiresAt { get; init; }
+    public DateTimeOffset? LastSignInAt { get; init; }
+    public DateTimeOffset? CreatedAt { get; init; }
+    public bool EmailCodeGuest { get; init; }
+}
+
 public sealed record SeatUse(string Sku, int Seats, int Used);
 
 /// <summary>GET /admin/v1/overview (contract 1.23): the tenant's identity figures for the home page.</summary>

@@ -109,7 +109,7 @@ public sealed class OpenSupportSessionHandler(IBlueAdminDb db, ICurrentAdmin adm
         if (r.Minutes is < 5 or > 480) throw AppException.Invalid("minutes_invalid", "minutes");
         if (string.IsNullOrWhiteSpace(r.UserId)) throw AppException.Invalid("user_required", "userId");
         var req = await SupportAccess.FindAsync(db, admin, r.RequestId, true, ct);
-        if (!blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-07");
+        if (!blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
         return (await blueIdAdmin.OpenSupportSessionAsync(req.TenantId!, r.UserId, req.Number + ": " + r.Reason.Trim(), r.Minutes, ct)).OrThrow();
     }
 }
@@ -306,7 +306,7 @@ public sealed class GetPlatformOverviewHandler(IBlueAdminDb db, IProductAdmin pr
         var open = await db.SupportRequests.AsNoTracking().Where(x => x.DeletedAt == null && x.Status != SupportStatus.Closed && x.Status != SupportStatus.Resolved).ToListAsync(ct);
         var tenants = blueIdAdmin.AdminApiEnabled
             ? SourceDto.From(Systems.BlueId, await blueIdAdmin.ListPlatformTenantsAsync(ct))
-            : SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-07");
+            : SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-02");
         return new PlatformOverviewDto(health.Services, health.Open.Count, open.Count(x => x.Kind == SupportKind.Technical), open.Count(x => SupportRules.IsOverdue(x, now)),
             open.Count(x => x.Kind == SupportKind.Commercial), tenants, settings.PlatformAdminUrl);
     }

@@ -12,11 +12,14 @@ public interface IBlueIdAdmin
 {
     bool AdminApiEnabled { get; }
 
-    /// <summary>POST /admin/v1/guests/invitations (contract 4.1).</summary>
-    Task<SourceResult<JsonElement>> InviteGuestAsync(string email, string displayName, int expiresInDays, CancellationToken ct);
+    /// <summary>POST /admin/v1/guests/invitations (contract 4.1, 1.23): BlueID mails the invitation.</summary>
+    Task<SourceResult<Guest>> InviteGuestAsync(string email, string? displayName, int expiresInDays, CancellationToken ct);
 
     /// <summary>GET /admin/v1/guests (contract 4.1).</summary>
-    Task<SourceResult<JsonElement>> ListGuestsAsync(CancellationToken ct);
+    Task<SourceResult<IReadOnlyList<Guest>>> ListGuestsAsync(CancellationToken ct);
+
+    /// <summary>POST /admin/v1/guests/{id}/review: the guest keeps access for <paramref name="expiresInDays"/> more days.</summary>
+    Task<SourceResult<Guest>> ReviewGuestAsync(string id, int expiresInDays, string? displayName, CancellationToken ct);
 
     /// <summary>POST /admin/v1/resource-accounts (contract 8.6).</summary>
     Task<SourceResult<DirectoryUser>> CreateResourceAccountAsync(string kind, string userPrincipalName, string displayName, int? capacity, string? location, string? managerId, CancellationToken ct);

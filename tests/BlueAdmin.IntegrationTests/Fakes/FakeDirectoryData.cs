@@ -38,6 +38,10 @@ public sealed class FakeUser
     public Dictionary<string, List<string>> AppRoles { get; } = [];
 
     public string? ResourceKind { get; set; }
+
+    /// <summary>Guests: invitation state and when access ends (/admin/v1/guests, contract 1.23).</summary>
+    public string InvitationState { get; set; } = "ACCEPTED";
+    public DateTimeOffset? GuestExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? DeletedAt { get; set; }

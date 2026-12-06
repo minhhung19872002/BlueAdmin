@@ -564,8 +564,18 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
             if (c is null) return err!;
-            return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.AccountType == "GUEST" && u.DeletedAt is null)
-                .Select(u => new { id = u.Id, mail = u.Upn, displayName = u.DisplayName, invitationState = "ACCEPTED", homeTenantId = (string?)null, homeTenantName = (string?)null, expiresAt = (DateTimeOffset?)null, lastSignInAt = u.LastSignInAt }).ToList());
+            return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.AccountType == "GUEST" && u.DeletedAt is null).Select(GuestJson).ToList());
+        });
+        a.MapPost("/guests/{id}/review", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            var days = (await ReadAsync(ctx)).TryGetProperty("expiresInDays", out var d) ? d.GetInt32() : 0;
+            if (days is < 1 or > 365) return Fail(400, "validation_failed", "expiresInDays");
+            var g = Target(blueId, c, id);
+            if (g is null || g.AccountType != "GUEST") return Fail(404, "guest_not_found");
+            g.GuestExpiresAt = DateTimeOffset.UtcNow.AddDays(days);
+            return Ok(GuestJson(g));
         });
         a.MapPost("/guests/invitations", async (HttpContext ctx) =>
         {
@@ -573,9 +583,13 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             var body = await ReadAsync(ctx);
             var email = body.GetProperty("email").GetString()!;
-            var guest = blueId.Data.AddUser(c.Tid, email, body.GetProperty("displayName").GetString()!);
+            if (blueId.Data.Users.Values.Any(u => u.TenantId == c.Tid && u.DeletedAt is null && string.Equals(u.Upn, email, StringComparison.OrdinalIgnoreCase))) return Fail(409, "guest_exists", "email");
+            var name = body.TryGetProperty("displayName", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString()! : email.Split('@')[0];
+            var guest = blueId.Data.AddUser(c.Tid, email, name);
             guest.AccountType = "GUEST";
-            return Ok(new { id = guest.Id, mail = email, displayName = guest.DisplayName, invitationState = "PENDING", homeTenantId = (string?)null, homeTenantName = (string?)null, expiresAt = DateTimeOffset.UtcNow.AddDays(body.TryGetProperty("expiresInDays", out var d) ? d.GetInt32() : 30), lastSignInAt = (DateTimeOffset?)null });
+            guest.InvitationState = "PENDING";
+            guest.GuestExpiresAt = DateTimeOffset.UtcNow.AddDays(body.TryGetProperty("expiresInDays", out var d) ? d.GetInt32() : 30);
+            return Ok(GuestJson(guest));
         });
         a.MapPost("/resource-accounts", async (HttpContext ctx) =>
         {
@@ -655,6 +669,12 @@ internal static class FakeAdminApi
             return Ok(new { url = blueId.Issuer + "support/" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
         });
     }
+
+    private static object GuestJson(FakeUser u) => new
+    {
+        id = u.Id, mail = u.Upn, displayName = u.DisplayName, invitationState = u.InvitationState, homeTenantId = (string?)null, homeTenantName = (string?)null,
+        expiresAt = u.GuestExpiresAt, lastSignInAt = u.LastSignInAt, createdAt = DateTimeOffset.UtcNow.AddDays(-1), emailCodeGuest = true,
+    };
 
     private static async Task<IResult> UserAction(HttpContext ctx, FakeBlueId blueId, string id, string[] roles, Func<FakeUser, object> act)
     {

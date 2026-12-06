@@ -243,6 +243,27 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Invites_a_guest_and_keeps_them_longer()
+    {
+        var email = "guest" + Guid.NewGuid().ToString("N")[..6] + "@partner.example";
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/users/guests");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Guest users" }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Invite guest" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Invite guest" });
+        await dialog.GetByLabel("Email").FillAsync(email);
+        await dialog.GetByLabel("Display name").FillAsync("Partner E2E");
+        await AssertAccessibleAsync(page, "invite guest");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Send invitation" }).ClickAsync();
+        await page.GetByRole(AriaRole.Cell, new() { Name = email }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Not accepted yet" }).First.WaitForAsync();
+        await AssertAccessibleAsync(page, "guests");
+        var guest = fx.BlueId.Data.Users.Values.Single(u => u.Upn == email);
+        guest.AccountType.Should().Be("GUEST");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Shows_BlueIDs_failed_sign_ins_report()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "failed" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Failed Signer");

@@ -296,7 +296,9 @@
     "locale_invalid": "Choose English or Vietnamese.",
     "time_zone_invalid": "Choose a time zone from the list.",
     "name_invalid": "Enter a name of at most 128 characters.",
-    "password_invalid": "Type a password of at most 256 characters."
+    "password_invalid": "Type a password of at most 256 characters.",
+    "guest_exists": "This person is already a guest or a member.",
+    "days_invalid": "Choose between 1 and 365 days."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -509,6 +511,29 @@
       "title": "Change the user name of {{name}}",
       "ok": "Change",
       "help": "{{upn}} becomes an extra address, so mail sent to it still arrives. The person signs in with the new name."
+    },
+    "guests": {
+      "help": "People outside the organization you invited. BlueID mails the invitation; access ends on the date shown unless you keep them longer.",
+      "invite": "Invite guest",
+      "send": "Send invitation",
+      "sent": "Invitation sent to {{email}}",
+      "colMail": "Email",
+      "colState": "Invitation",
+      "colExpires": "Access until",
+      "never": "No end date",
+      "days": "Keep access for (days)",
+      "review": "Review",
+      "reviewTitle": "Keep {{name}} longer?",
+      "keep": "Keep access",
+      "remove": "Remove",
+      "removeTitle": "Remove {{name}}?",
+      "removeBody": "The guest can no longer sign in. The account goes to Deleted users, where it can be restored for a while.",
+      "empty": "No guests",
+      "state": {
+        "PENDING": "Not accepted yet",
+        "ACCEPTED": "Accepted",
+        "EXPIRED": "Expired"
+      }
     }
   },
   "operation": {

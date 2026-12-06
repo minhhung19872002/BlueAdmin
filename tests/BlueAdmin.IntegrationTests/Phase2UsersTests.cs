@@ -432,4 +432,32 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
         (await helpdesk.SendAsync(HttpMethod.Post, $"/api/users/{id}/rename", new { userNameLocalPart = local + "3", domain = "acme.test" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+    [Fact]
+    public async Task Guests_are_invited_reviewed_and_removed_through_BlueID()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var email = Unique("partner") + "@partner.example";
+        (await b.SendAsync(HttpMethod.Post, "/api/users/guests/invitations", new { email = "not mail", expiresInDays = 30 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/guests/invitations", new { email, expiresInDays = 0 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var invited = await b.SendAsync(HttpMethod.Post, "/api/users/guests/invitations", new { email, displayName = "Partner Person", expiresInDays = 30 });
+        invited.StatusCode.Should().Be(HttpStatusCode.OK, await invited.Content.ReadAsStringAsync());
+        var guest = await Json(invited);
+        guest.GetProperty("invitationState").GetString().Should().Be("PENDING");
+        var id = guest.GetProperty("id").GetString()!;
+        (await b.SendAsync(HttpMethod.Post, "/api/users/guests/invitations", new { email, expiresInDays = 30 })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var list = await b.GetJsonAsync<JsonElement>("/api/users/guests");
+        list.GetProperty("state").GetString().Should().Be("Ok");
+        list.GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Contain(id);
+
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/guests/{id}/review", new { expiresInDays = 400 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/guests/{id}/review", new { expiresInDays = 90 })).StatusCode.Should().Be(HttpStatusCode.OK);
+        fx.BlueId.Data.Users[id].GuestExpiresAt.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(90), TimeSpan.FromMinutes(1));
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{id}")).IsSuccessStatusCode.Should().BeTrue("removing a guest is deleting the user");
+
+        (await fx.AuditCountAsync("guest.invite", email)).Should().Be(2, "the refused second invitation is recorded too");
+        (await fx.AuditCountAsync("guest.review", id)).Should().Be(1);
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.SendAsync(HttpMethod.Post, "/api/users/guests/invitations", new { email = "x" + email, expiresInDays = 30 })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
 }
