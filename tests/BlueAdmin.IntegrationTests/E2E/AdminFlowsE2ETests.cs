@@ -304,6 +304,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await AssertAccessibleAsync(page, "assign role"); // before a dropdown opens: Ant Design's open option list is not checked here
         await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Role" }).ClickAsync();
         await page.Keyboard.TypeAsync("Helpdesk");
+        await page.Locator(".ant-select-item-option-content").GetByText(new System.Text.RegularExpressions.Regex("Helpdesk")).First.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
         await page.Keyboard.PressAsync("Enter");
         var picker = dialog.GetByRole(AriaRole.Combobox, new() { Name = "Person" });
         await picker.ClickAsync();
