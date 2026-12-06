@@ -316,11 +316,8 @@ internal static class FakeDirectoryApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
-            return Ok(new
-            {
-                items = data.Tenants[c.Tid].Domains.Select(x => new { name = x.Name, unicodeName = x.Name, verified = true, verifiedAt = DateTimeOffset.UtcNow.AddDays(-10), isDefault = x.IsDefault, federated = false, supportedServices = x.Services }),
-                nextCursor = (string?)null,
-            });
+            // As BlueID dev answers (checked on the wire 2026-12-06): data is a bare array here, not { items, nextCursor }.
+            return Ok(data.Tenants[c.Tid].Domains.Select(x => new { name = x.Name, unicodeName = x.Name, verified = true, verifiedAt = DateTimeOffset.UtcNow.AddDays(-10), isDefault = x.IsDefault, federated = false, supportedServices = x.Services }));
         });
 
         d.MapGet("/tenant", async (HttpContext ctx) =>

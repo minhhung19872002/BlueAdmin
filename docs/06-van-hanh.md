@@ -41,6 +41,17 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.blueid-dev.
 # https://localhost:55443/
 ```
 
+Lớp phủ thêm `host.docker.internal` cho `api`: sản phẩm dev chạy trên máy (BlueID docs/12 §3) khai `__BASEURL=https://host.docker.internal:<cổng>`
+hoặc theo tên miền dev của sản phẩm. BlueID dev phải đang chạy (`dev-run.sh web` và `api` — BlueID docs/12 §2), không thì trang lỗi
+đăng nhập có mã `blueid_unreachable`.
+
+E2E với BlueID thật (tài khoản mẫu BlueID docs/12 §5):
+
+```bash
+BA_E2E_BLUEID_URL=https://localhost:55443 dotnet test tests/BlueAdmin.IntegrationTests --filter Category=E2E-BlueID
+# BA_E2E_BLUEID_PASSWORD nếu mật khẩu mẫu khác mặc định
+```
+
 Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFILE`); kiểm chứng chỉ không bao giờ bị tắt.
 
 ## 4. Cấu hình (biến `BA_…`)
@@ -48,11 +59,11 @@ Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFI
 | Biến | Ý nghĩa |
 |---|---|
 | `BA_SITE` | Tên máy công khai; cũng là `AllowedHosts` và gốc liên kết trong thư |
-| `BA_BLUEID_ISSUER`, `BA_BLUEID_RESOURCE`, `BA_BLUEID_CLIENTID`, `BA_BLUEID_KEYID` | Hợp đồng BlueID 1.21 |
+| `BA_BLUEID_ISSUER`, `BA_BLUEID_RESOURCE`, `BA_BLUEID_CLIENTID`, `BA_BLUEID_KEYID` | Hợp đồng BlueID 1.22 |
 | `BA_BLUEID_ADMINURL` | Cổng quản trị BlueID, hiện ở "Trung tâm quản trị chuyên sâu" |
 | `BA_PLATFORMADMINURL` | Trang quản trị nền tảng BlueID, hiện ở tổng quan người điều hành |
 | `BA_SMTPHOST`, `BA_SMTPPORT`, `BA_MAILFROM` | Thư sự cố, tóm tắt, trả lời hỗ trợ; trống = không gửi (giao diện báo rõ) |
-| Sản phẩm | `BA_PRODUCTS__0__KEY`, `__NAME`, `__RESOURCE`, `__SCOPE`, `__BASEURL`, `__ADMINCENTERURL`, `__SKUS__0` … (thêm vào `environment` của `api`) |
+| Sản phẩm | `BA_PRODUCTS__0__KEY`, `__NAME`, `__RESOURCE`, `__SCOPE`, `__BASEURL`, `__ADMINCENTERURL`, `__SKUS__0` … trong `deploy/products.env` (chép từ `products.env.example`, không đưa vào git; compose nạp nếu có) |
 | `BA_JOBSENABLED` | `false` tắt việc nền ở một bản `api` |
 
 ## 5. Sao lưu, khôi phục

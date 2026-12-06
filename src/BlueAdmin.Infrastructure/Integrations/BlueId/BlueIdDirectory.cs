@@ -83,8 +83,14 @@ public sealed class BlueIdDirectory(IDownstream downstream) : IBlueIdDirectory
         (await Write(HttpMethod.Delete, "/groups/" + Q(groupId) + "/members/" + Q(memberId), null,
             new AuditInfo("group.member.remove", "group", groupId, groupName, new Dictionary<string, string> { ["member"] = memberId }), ct)).AsDone();
 
-    public async Task<SourceResult<Page<DirectoryDomain>>> ListDomainsAsync(CancellationToken ct) =>
-        (await Get("/domains", ct, ShortCache)).As<Page<DirectoryDomain>>();
+    /// <summary>BlueID answers this one list with a bare array in <c>data</c> (no paging); <c>{ items }</c> is accepted too.</summary>
+    public async Task<SourceResult<Page<DirectoryDomain>>> ListDomainsAsync(CancellationToken ct)
+    {
+        var items = (await Get("/domains", ct, ShortCache)).AsItems<DirectoryDomain>();
+        return items.IsOk
+            ? SourceResult<Page<DirectoryDomain>>.Ok(new Page<DirectoryDomain>(items.Value!, null), items.ETag, items.ContractVersion)
+            : items.Forward<Page<DirectoryDomain>>();
+    }
 
     public async Task<SourceResult<DirectoryTenant>> GetTenantAsync(CancellationToken ct) =>
         (await Get("/tenant", ct, TimeSpan.FromMinutes(5))).As<DirectoryTenant>();

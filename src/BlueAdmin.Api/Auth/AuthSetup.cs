@@ -76,6 +76,15 @@ public static class AuthSetup
                     }
                     return Task.CompletedTask;
                 };
+                o.Events.OnPushAuthorization = ctx =>
+                {
+                    // BlueID advertises PAR (RFC 9126) and authenticates the client there as at the token endpoint (private_key_jwt).
+                    var blueId = ctx.HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<BlueIdOptions>>().Value;
+                    ctx.ProtocolMessage.ClientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+                    ctx.ProtocolMessage.ClientAssertion = BlueIdTokenClient.CreateAssertion(blueId, bid.Issuer);
+                    ctx.HandleClientAuthentication();
+                    return Task.CompletedTask;
+                };
                 o.Events.OnAuthorizationCodeReceived = ctx =>
                 {
                     var blueId = ctx.HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<BlueIdOptions>>().Value;

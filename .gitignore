@@ -11,6 +11,7 @@ src/BlueAdmin.Api/wwwroot/
 TestResults/
 *.log
 deploy/.env
+deploy/products.env
 deploy/dev/*.pem
 deploy/dev/*.key
 *.key.pem

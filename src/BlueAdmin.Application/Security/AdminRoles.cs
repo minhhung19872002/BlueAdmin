@@ -25,7 +25,8 @@ public static class AdminRoles
     public const string ChatAdmin = "CHAT_ADMIN";
     public const string DriveAdmin = "DRIVE_ADMIN";
     public const string SiteAdmin = "SITE_ADMIN";
-    public const string PlatformOperator = "PLATFORM_OPERATOR";
+    /// <summary>BlueID's platform operator role (contract 1.22 lists the codes as BlueID's portal does).</summary>
+    public const string PlatformOperator = "PLATFORM_ADMIN";
 
     public static readonly IReadOnlyList<string> Known =
     [

@@ -28,6 +28,10 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       valkey: { condition: service_healthy }
+    # Products BlueAdmin talks to (admin contract 2.1): BA_PRODUCTS__<n>__KEY, …__RESOURCE, …__BASEURL… — see products.env.example.
+    env_file:
+      - path: ./products.env
+        required: false
     environment:
       BA_CONNECTIONSTRINGS__DB: "Host=postgres;Database=blueadmin;Username=blueadmin;Password=${BA_DB_PASSWORD:?set BA_DB_PASSWORD}"
       BA_VALKEY: "valkey:6379"

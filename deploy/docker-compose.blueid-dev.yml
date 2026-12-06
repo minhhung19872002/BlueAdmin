@@ -6,6 +6,8 @@ services:
     networks: [default, blueid]
     environment:
       BA_BLUEID__CAFILE: /etc/blueadmin/ca/blueid-dev-root.crt
+    # Product dev servers run on the host (BlueID docs/12 §3): products.env points at host.docker.internal:<port>.
+    extra_hosts: ["host.docker.internal:host-gateway"]
   caddy:
     ports: !override
       - "127.0.0.1:${BA_HTTPS_PORT:-55443}:443"

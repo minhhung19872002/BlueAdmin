@@ -57,5 +57,6 @@ chạy với BlueID dev, sao lưu, nâng cấp, xử lý sự cố: [`docs/06-va
 ```bash
 dotnet test BlueAdmin.slnx        # cần Docker: Testcontainers PostgreSQL + Valkey; BlueID giả và sản phẩm giả chỉ trong tests/
                                   # E2E (Category=E2E): cần web đã build (npm run build) và Chrome; BA_E2E_CHANNEL=chromium để dùng Chromium của Playwright
+                                  # E2E-BlueID: BA_E2E_BLUEID_URL=https://localhost:55443 với BlueID dev thật (docs/06-van-hanh.md)
 cd web && npx vitest run          # bản dịch đủ khoá, không màu/chuỗi viết thẳng, client API
 ```

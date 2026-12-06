@@ -26,6 +26,7 @@ public sealed class FakeBlueId : IAsyncDisposable
     private WebApplication? _app;
     private readonly ECDsa _signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private readonly ConcurrentDictionary<string, CodeGrant> _codes = new();
+    private readonly ConcurrentDictionary<string, Dictionary<string, Microsoft.Extensions.Primitives.StringValues>> _pushed = new();
     private readonly ConcurrentDictionary<string, RefreshGrant> _refresh = new();
     private readonly ConcurrentDictionary<string, bool> _assertionJtis = new();
     private readonly ConcurrentDictionary<string, bool> _revokedSessions = new();
@@ -97,6 +98,8 @@ public sealed class FakeBlueId : IAsyncDisposable
             issuer = Issuer,
             authorization_endpoint = Issuer + "connect/authorize",
             token_endpoint = Issuer + "connect/token",
+            // As BlueID: pushed authorization requests (RFC 9126), with client authentication like the token endpoint.
+            pushed_authorization_request_endpoint = Issuer + "connect/par",
             end_session_endpoint = Issuer + "connect/logout",
             jwks_uri = Issuer + ".well-known/jwks.json",
             response_types_supported = new[] { "code" },
@@ -113,14 +116,32 @@ public sealed class FakeBlueId : IAsyncDisposable
         });
         app.MapGet("/connect/authorize", Authorize);
         app.MapPost("/connect/token", (Delegate)TokenAsync);
+        app.MapPost("/connect/par", (Delegate)PushAsync);
         app.MapGet("/connect/logout", () => Results.Ok());
         FakeDirectoryApi.Map(app, this);
+    }
+
+    private async Task<IResult> PushAsync(HttpContext ctx)
+    {
+        var form = await ctx.Request.ReadFormAsync();
+        if (form["client_id"] != ClientId) return TokenError("invalid_client", 401);
+        if (!await ValidAssertionAsync(form["client_assertion"].ToString(), form["client_assertion_type"].ToString())) return TokenError("invalid_client", 401);
+        var parameters = form.Where(f => f.Key is not ("client_assertion" or "client_assertion_type"))
+            .ToDictionary(f => f.Key, f => f.Value);
+        var uri = "urn:ietf:params:oauth:request_uri:" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        _pushed[uri] = parameters;
+        return Results.Json(new { request_uri = uri, expires_in = 60 }, statusCode: 201);
     }
 
     private IResult Authorize(HttpContext ctx)
     {
         var q = ctx.Request.Query;
-        AuthorizeRequests.Add(ctx.Request.QueryString.Value ?? "");
+        if (q["request_uri"].ToString() is { Length: > 0 } requestUri)
+        {
+            if (!_pushed.TryRemove(requestUri, out var pushed) || q["client_id"] != ClientId) return Results.BadRequest("invalid_request_uri");
+            q = new QueryCollection(pushed);
+        }
+        AuthorizeRequests.Add(QueryString.Create(q.SelectMany(p => p.Value.Select(v => new KeyValuePair<string, string?>(p.Key, v)))).Value ?? "");
         if (q["client_id"] != ClientId) return Results.BadRequest("unknown client");
         var redirect = q["redirect_uri"].ToString();
         if (q["code_challenge_method"] != "S256" || string.IsNullOrEmpty(q["code_challenge"])) return Error(redirect, q["state"], "invalid_request");

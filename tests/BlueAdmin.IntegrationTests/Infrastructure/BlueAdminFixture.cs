@@ -157,7 +157,7 @@ public class BlueAdminFixture : IAsyncLifetime
         BillingAdmin = data.AddUser(TenantA, "billing@acme.test", "Billing", "BILLING_ADMIN");
         PlainUser = data.AddUser(TenantA, "user@acme.test", "Plain User");
         OtherTenantAdmin = data.AddUser(TenantB, "admin@other.test", "Other Admin", "GLOBAL_ADMIN");
-        Operator = data.AddUser("tenant-platform", "admin@blue.test", "Operator", "PLATFORM_OPERATOR");
+        Operator = data.AddUser("tenant-platform", "admin@blue.test", "Operator", BlueAdmin.Application.Security.AdminRoles.PlatformOperator);
         foreach (var u in data.Users.Values) u.Locale = "en";
     }
 

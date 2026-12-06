@@ -55,6 +55,13 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   vì client `blueadmin` chưa đăng ký (B-01) → trang lỗi đăng nhập có mã `blueid_invalid_client`. Đăng nhập thật làm được ngay khi B-01 xong.
   B-01 không tự làm được ở phía BlueAdmin: BlueID dev chỉ nhận ứng dụng gắn với một tài nguyên đã có trong `OAuthSeeder.Products`
   (BlueID docs/12 mục 4.1), thêm tài nguyên mới là thay đổi hợp đồng của BlueID.
+- Hợp đồng BlueID 1.22 (2026-12-06): B-01 (ứng dụng `blueadmin`) và B-05 (claim `bid_admin_roles`) đã có; vai trò người điều hành
+  nền tảng là `PLATFORM_ADMIN`; BlueID công bố PAR (RFC 9126) nên BlueAdmin xác thực client ở `/connect/par` bằng `private_key_jwt`;
+  `GET /directory/v1/domains` trả `data` là mảng trần (đã kiểm trên đường truyền) — BlueAdmin nhận cả hai khuôn.
+  E2E với BlueID dev thật (`--filter Category=E2E-BlueID`, `BA_E2E_BLUEID_URL`): đăng nhập trên trang của BlueID bằng tài khoản
+  mẫu, giao diện theo ngôn ngữ người dùng (VI/EN, 1366×768 và 375×812), danh sách người dùng; thêm người có giấy phép
+  `mail.standard` → BlueID tạo người và gán giấy phép; đặt lại mật khẩu / chặn đăng nhập khoá chờ B-03/B-02; nghỉ việc (gỡ giấy
+  phép) xem trước rồi chạy; xoá người; tên miền đọc từ BlueID, thêm tên miền khoá chờ B-03. Kết quả: 2/2 đạt.
 - E2E trình duyệt thật (đặc tả mục 9; `tests/BlueAdmin.IntegrationTests/E2E`, Playwright + Chrome, `--filter Category=E2E`):
   BlueAdmin chạy trên cổng HTTP thật với giao diện đã build, đăng nhập qua BlueID giả bằng chuyển hướng OIDC như production.
   Kịch bản: đăng nhập + trang chủ + báo cáo (EN/VI, sáng/tối, 1366×768 và 375×812); thêm người có giấy phép → sản phẩm cấp tài
