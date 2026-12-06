@@ -42,7 +42,7 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
             Roles: Wait("B-10"),
             SignIns: Wait("B-13"),
             Seats: Wait("B-11"),
-            DeletedUsers: Wait("B-03"),
+            DeletedUsers: AdminApi(Permission.UsersDelete),
             Guests: AdminApi(Permission.GuestsWrite),
             ResourceAccounts: AdminApi(Permission.ResourcesWrite));
     }
@@ -302,6 +302,36 @@ public sealed class ResetUserPasswordHandler(IBlueIdAdmin blueIdAdmin, ICurrentA
         if (r.Password is { } p && (p.Length == 0 || p.Length > 256)) throw AppException.Invalid("password_invalid", "password");
         ProductAccess.RequireRecentSignIn(admin, clock, settings);
         return new ResetPasswordResult((await blueIdAdmin.ResetPasswordAsync(r.Id, r.Password, r.MustChange, null, ct)).OrThrow());
+    }
+}
+
+// ---------- deleted users (spec 6.2.5, contract 1.23 8.7) ----------
+
+public sealed record GetDeletedUsers : IRequest<SourceDto<IReadOnlyList<DirectoryUser>>>;
+
+public sealed class GetDeletedUsersHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetDeletedUsers, SourceDto<IReadOnlyList<DirectoryUser>>>
+{
+    public async Task<SourceDto<IReadOnlyList<DirectoryUser>>> Handle(GetDeletedUsers r, CancellationToken ct) =>
+        SourceDto.From(Systems.BlueId, (await blueIdAdmin.ListDeletedUsersAsync(ct)).Map<IReadOnlyList<DirectoryUser>>(l => l.OrderByDescending(u => u.DeletedAt).ToList()));
+}
+
+public sealed record RestoreUser(string Id) : IRequest<DirectoryUser>;
+
+public sealed class RestoreUserHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RestoreUser, DirectoryUser>
+{
+    public async Task<DirectoryUser> Handle(RestoreUser r, CancellationToken ct) => (await blueIdAdmin.RestoreUserAsync(r.Id, null, ct)).OrThrow();
+}
+
+/// <summary>Deleting for good cannot be undone: a sensitive action (spec 8, recent sign-in).</summary>
+public sealed record DeleteUserPermanently(string Id) : IRequest<Unit>;
+
+public sealed class DeleteUserPermanentlyHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IClock clock, IAppSettings settings) : IRequestHandler<DeleteUserPermanently, Unit>
+{
+    public async Task<Unit> Handle(DeleteUserPermanently r, CancellationToken ct)
+    {
+        ProductAccess.RequireRecentSignIn(admin, clock, settings);
+        (await blueIdAdmin.DeleteUserPermanentlyAsync(r.Id, null, ct)).OrThrow();
+        return Unit.Value;
     }
 }
 

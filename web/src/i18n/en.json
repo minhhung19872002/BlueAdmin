@@ -427,7 +427,15 @@
       "viaGroup": "From a group"
     },
     "deleted": {
-      "help": "Deleted users can be restored for 30 days, then they are removed for good."
+      "help": "Deleted users can be restored for 30 days, then they are removed for good.",
+      "restore": "Restore",
+      "purge": "Delete for good",
+      "purgeTitle": "Delete {{name}} for good?",
+      "purgeBody": "Their account and BlueID data are removed and cannot be restored.",
+      "restored": "{{name}} is back",
+      "colDeleted": "Deleted",
+      "colRestoreUntil": "Can be restored until",
+      "empty": "No deleted users"
     },
     "sessionsRevoked": "Signed out of {{count}} sessions",
     "resetMfaTitle": "Reset multifactor authentication for {{name}}?",

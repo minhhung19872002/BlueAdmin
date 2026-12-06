@@ -36,8 +36,7 @@ public static class Offboard
 
     public static Capability Capability(string id, IBlueIdAdmin blueIdAdmin) => id switch
     {
-        BlockSignIn => blueIdAdmin.AdminApiEnabled ? new(true, null) : new(false, "B-02"),
-        RevokeSessions => new(false, "B-03"),
+        BlockSignIn or RevokeSessions => blueIdAdmin.AdminApiEnabled ? new(true, null) : new(false, "B-02"),
         _ => new(true, null),
     };
 
@@ -210,13 +209,14 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                     (await directory.RemoveLicenseAsync(user.Id, l.Sku, user.DisplayName, ct)).OrThrow();
                 }
                 break;
+            case Offboard.RevokeSessions:
+                (await sp.GetRequiredService<IBlueIdAdmin>().RevokeSessionsAsync(user.Id, user.DisplayName, ct)).OrThrow();
+                break;
             case Offboard.BlockSignIn:
-                var blueIdAdmin = sp.GetRequiredService<IBlueIdAdmin>();
-                if (!blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
-                (await blueIdAdmin.DisableUserAsync(user.Id, user.DisplayName, ct)).OrThrow();
+                (await sp.GetRequiredService<IBlueIdAdmin>().DisableUserAsync(user.Id, user.DisplayName, ct)).OrThrow();
                 break;
             default:
-                throw new AppException(501, "awaiting_blueid", "B-03");
+                throw AppException.Invalid("step_unknown", "directory");
         }
     }
 }

@@ -190,6 +190,20 @@ export function useUsers(q: UserQuery) {
   });
 }
 
+export type DeletedUser = DirectoryUser & { deletedAt: string | null; restoreUntil: string | null };
+
+/** Soft-deleted people (spec 6.2.5): BlueID /admin/v1/users/deleted (contract 1.23). */
+export function useDeletedUsers(enabled: boolean) {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['users', 'deleted'], queryFn: ({ signal }) => http.get<Source<DeletedUser[]>>('/api/users/deleted', signal), enabled });
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['users'] });
+  return {
+    list,
+    restore: useMutation({ mutationFn: (id: string) => http.post<DirectoryUser>(`/api/users/${encodeURIComponent(id)}/restore`), onSuccess: refresh }),
+    purge: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}/permanent`), onSuccess: refresh }),
+  };
+}
+
 export function useCapabilities() {
   return useQuery({ queryKey: ['users', 'capabilities'], queryFn: ({ signal }) => http.get<Capabilities>('/api/users/capabilities', signal), staleTime: 300_000 });
 }

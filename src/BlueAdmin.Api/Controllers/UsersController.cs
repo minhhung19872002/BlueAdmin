@@ -29,6 +29,22 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{view}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
+    [HttpGet("deleted")]
+    [RequirePermission(Permission.UsersDelete)]
+    public Task<SourceDto<IReadOnlyList<DirectoryUser>>> Deleted(CancellationToken ct) => mediator.Send(new GetDeletedUsers(), ct);
+
+    [HttpPost("{id}/restore")]
+    [RequirePermission(Permission.UsersDelete)]
+    public Task<DirectoryUser> Restore(string id, CancellationToken ct) => mediator.Send(new RestoreUser(id), ct);
+
+    [HttpDelete("{id}/permanent")]
+    [RequirePermission(Permission.UsersDelete)]
+    public async Task<IActionResult> DeletePermanently(string id, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteUserPermanently(id), ct);
+        return NoContent();
+    }
+
     [HttpGet("capabilities")]
     [RequirePermission(Permission.UsersRead)]
     public Task<UserCapabilities> Capabilities(CancellationToken ct) => mediator.Send(new GetUserCapabilities(), ct);

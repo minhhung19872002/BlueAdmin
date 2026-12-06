@@ -92,6 +92,30 @@ internal static class FakeAdminApi
             });
         });
 
+        a.MapGet("/users/deleted", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is not null).Select(UserJson).ToList());
+        });
+        a.MapPost("/users/{id}/restore", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Users.TryGetValue(id, out var u) || u.TenantId != c.Tid || u.DeletedAt is null) return Fail(404, "user_not_found");
+            if (blueId.Data.Users.Values.Any(x => x.Id != u.Id && x.DeletedAt is null && string.Equals(x.Upn, u.Upn, StringComparison.OrdinalIgnoreCase))) return Fail(409, "upn_taken");
+            u.DeletedAt = null;
+            return Ok(UserJson(u));
+        });
+        a.MapDelete("/users/{id}/permanent", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Users.TryGetValue(id, out var u) || u.TenantId != c.Tid || u.DeletedAt is null) return Fail(404, "user_not_found");
+            blueId.Data.Users.TryRemove(id, out _);
+            return Ok(new { });
+        });
+
         a.MapGet("/guests", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, UserWriters);

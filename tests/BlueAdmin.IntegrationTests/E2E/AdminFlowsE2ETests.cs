@@ -141,6 +141,23 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Restores_a_deleted_user_from_the_deleted_users_page()
+    {
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "del." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Deleted Person");
+        person.DeletedAt = DateTimeOffset.UtcNow;
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/users/deleted");
+        var row = page.GetByRole(AriaRole.Row).Filter(new() { HasText = "Deleted Person" });
+        await row.WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "deleted users");
+        await row.GetByRole(AriaRole.Button, new() { Name = "Restore" }).ClickAsync();
+        await page.GetByText("Deleted Person is back").WaitForAsync(new() { Timeout = 20_000 });
+        person.DeletedAt.Should().BeNull();
+        await row.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Offboards_a_user_with_preview_then_run()
     {
         var leaver = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "leaver" + Guid.NewGuid().ToString("N")[..4] + "@acme.test", "Leaving Person");

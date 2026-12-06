@@ -427,7 +427,15 @@
       "viaGroup": "Từ nhóm"
     },
     "deleted": {
-      "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn."
+      "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn.",
+      "restore": "Khôi phục",
+      "purge": "Xoá vĩnh viễn",
+      "purgeTitle": "Xoá vĩnh viễn {{name}}?",
+      "purgeBody": "Tài khoản và dữ liệu BlueID của người này bị xoá và không khôi phục được.",
+      "restored": "Đã khôi phục {{name}}",
+      "colDeleted": "Đã xoá lúc",
+      "colRestoreUntil": "Khôi phục được đến",
+      "empty": "Không có người dùng đã xoá"
     },
     "sessionsRevoked": "Đã đăng xuất {{count}} phiên",
     "resetMfaTitle": "Đặt lại xác thực đa yếu tố cho {{name}}?",

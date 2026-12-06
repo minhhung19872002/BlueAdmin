@@ -58,6 +58,15 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
 
+    public async Task<SourceResult<IReadOnlyList<DirectoryUser>>> ListDeletedUsersAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/users/deleted", null, null, ct)).AsItems<DirectoryUser>();
+
+    public async Task<SourceResult<DirectoryUser>> RestoreUserAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/restore", null, new AuditInfo("user.restore", "user", id, displayName), ct)).As<DirectoryUser>();
+
+    public async Task<SourceResult<bool>> DeleteUserPermanentlyAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/users/" + Q(id) + "/permanent", null, new AuditInfo("user.delete.permanent", "user", id, displayName), ct)).AsDone();
+
     public async Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/aliases", new { address },
             new AuditInfo("user.alias.add", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();

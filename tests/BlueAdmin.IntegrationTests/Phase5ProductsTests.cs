@@ -119,7 +119,7 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
 
         var input = new
         {
-            directory = new[] { "removeGroups", "removeLicenses", "blockSignIn" },
+            directory = new[] { "removeGroups", "removeLicenses", "revokeSessions", "blockSignIn" },
             products = new object[]
             {
                 new { product = "MAIL", steps = new[] { new { id = "keepData", parameters = new Dictionary<string, object> { ["grantTo"] = manager.Id } } } },
@@ -131,6 +131,7 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         pv["MAIL:keepData"].Should().Be("WOULD_SUCCEED");
         pv["CHAT:keepData"].Should().Be("WOULD_FAIL");
         pv["ID:blockSignIn"].Should().Be("WOULD_SUCCEED");
+        pv["ID:revokeSessions"].Should().Be("WOULD_SUCCEED");
         fx.Mail.ExecutedSteps.Should().NotContain(x => x.Sub == leaver.Id);
         g.Members.Should().Contain(("user", leaver.Id));
 
@@ -151,6 +152,8 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         items["ID:removeGroups"].GetProperty("state").GetString().Should().Be("Succeeded");
         items["ID:removeLicenses"].GetProperty("state").GetString().Should().Be("Succeeded");
         items["ID:blockSignIn"].GetProperty("state").GetString().Should().Be("Succeeded");
+        items["ID:revokeSessions"].GetProperty("state").GetString().Should().Be("Succeeded");
+        (await fx.AuditCountAsync("user.sessions.revoke", leaver.Id)).Should().Be(1);
         leaver.AccountEnabled.Should().BeFalse();
         fx.Mail.ExecutedSteps.Should().ContainSingle(x => x.Sub == leaver.Id && x.Step == "keepData");
         g.Members.Should().NotContain(("user", leaver.Id));

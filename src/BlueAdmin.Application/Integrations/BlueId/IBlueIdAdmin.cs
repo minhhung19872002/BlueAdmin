@@ -39,6 +39,15 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/users/deleted — soft-deleted people with <c>deletedAt</c>, <c>restoreUntil</c> (contract 1.23, 8.7).</summary>
+    Task<SourceResult<IReadOnlyList<DirectoryUser>>> ListDeletedUsersAsync(CancellationToken ct);
+
+    /// <summary>POST /admin/v1/users/{id}/restore (contract 1.23, 8.7).</summary>
+    Task<SourceResult<DirectoryUser>> RestoreUserAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/users/{id}/permanent (contract 1.23, 8.7): cannot be undone.</summary>
+    Task<SourceResult<bool>> DeleteUserPermanentlyAsync(string id, string? displayName, CancellationToken ct);
+
     /// <summary>POST /admin/v1/users/{id}/aliases (contract 13).</summary>
     Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct);
 

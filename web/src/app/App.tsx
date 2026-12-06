@@ -181,7 +181,7 @@ function SignedInApp() {
                   <UsersPage me={data} initialView="guests" key="guests" />
                 }
               />
-              <Route path="/users/deleted" element={<DeletedUsersPage />} />
+              <Route path="/users/deleted" element={<DeletedUsersPage me={data} />} />
               <Route path="/users/:id" element={<UsersPage me={data} />} />
             </>
           )}

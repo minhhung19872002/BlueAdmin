@@ -345,6 +345,33 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Deleted_users_are_listed_restored_and_deleted_for_good_through_BlueID()
+    {
+        var back = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("back") + "@acme.test", "Coming Back");
+        var gone = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("gone") + "@acme.test", "Gone For Good");
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{back.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{gone.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var list = await b.GetJsonAsync<JsonElement>("/api/users/deleted");
+        list.GetProperty("state").GetString().Should().Be("Ok");
+        var rows = list.GetProperty("value").EnumerateArray().ToList();
+        rows.Select(r => r.GetProperty("id").GetString()).Should().Contain([back.Id, gone.Id]);
+        rows.Single(r => r.GetProperty("id").GetString() == back.Id).GetProperty("restoreUntil").ValueKind.Should().Be(JsonValueKind.String);
+
+        var restored = await b.SendAsync(HttpMethod.Post, $"/api/users/{back.Id}/restore");
+        restored.StatusCode.Should().Be(HttpStatusCode.OK, await restored.Content.ReadAsStringAsync());
+        back.DeletedAt.Should().BeNull();
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{gone.Id}/permanent")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        fx.BlueId.Data.Users.Should().NotContainKey(gone.Id);
+        (await fx.AuditCountAsync("user.restore", back.Id)).Should().Be(1);
+        (await fx.AuditCountAsync("user.delete.permanent", gone.Id)).Should().Be(1);
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.GetAsync("/api/users/deleted")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task One_broken_product_does_not_break_the_provisioning_view()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

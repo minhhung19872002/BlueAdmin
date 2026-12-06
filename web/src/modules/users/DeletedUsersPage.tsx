@@ -1,20 +1,69 @@
-import { Typography } from 'antd';
+import { App, Button, Space, Table, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { useCapabilities } from '../../api/users';
+import type { Me } from '../../api/me';
+import { ApiError, signInUrl } from '../../api/client';
+import { useCapabilities, useDeletedUsers, type DeletedUser } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
+import { errorText } from '../../components/Gated';
+import { formatDateTime } from '../../lib/format';
 
-/** Deleted users (spec 6.2.5): restore / delete forever need BlueID (request B-03, group "Người đã xoá"). */
-export function DeletedUsersPage() {
+/** Deleted users (spec 6.2.5): BlueID keeps them for a while (restoreUntil); restore or delete for good (contract 1.23, 8.7). */
+export function DeletedUsersPage({ me }: { me: Me }) {
   const { t } = useTranslation();
+  const { message, modal } = App.useApp();
   const caps = useCapabilities();
+  const cap = caps.data?.deletedUsers;
+  const d = useDeletedUsers(cap?.available === true);
+
+  const fail = (e: unknown) => {
+    if (e instanceof ApiError && e.code === 'reauth_required') window.location.assign(signInUrl(undefined, true));
+    else void message.error(errorText(t, e));
+  };
+  const restore = (u: DeletedUser) =>
+    void d.restore.mutateAsync(u.id).then(() => void message.success(t('users.deleted.restored', { name: u.displayName })), fail);
+  const purge = (u: DeletedUser) =>
+    modal.confirm({
+      title: t('users.deleted.purgeTitle', { name: u.displayName }),
+      content: t('users.deleted.purgeBody'),
+      okText: t('users.deleted.purge'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: () => d.purge.mutateAsync(u.id).catch(fail),
+    });
+
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
         {t('nav.users.deleted')}
       </Typography.Title>
       <Typography.Paragraph>{t('users.deleted.help')}</Typography.Paragraph>
-      {caps.data?.deletedUsers.awaitingRequest && (
-        <SourceState result={{ state: 'AwaitingBlueId', system: 'ID', request: caps.data.deletedUsers.awaitingRequest }} systemName={t('systems.ID')} />
+      {cap?.awaitingRequest && <SourceState result={{ state: 'AwaitingBlueId', system: 'ID', request: cap.awaitingRequest }} systemName={t('systems.ID')} />}
+      {d.list.data && d.list.data.state !== 'Ok' && <SourceState result={d.list.data} systemName={t('systems.ID')} onRetry={() => void d.list.refetch()} />}
+      {cap?.available && (
+        <Table<DeletedUser>
+          rowKey="id"
+          loading={d.list.isPending}
+          dataSource={d.list.data?.value ?? []}
+          locale={{ emptyText: t('users.deleted.empty') }}
+          pagination={{ pageSize: 50, hideOnSinglePage: true }}
+          columns={[
+            { title: t('users.col.displayName'), dataIndex: 'displayName' },
+            { title: t('users.col.userPrincipalName'), dataIndex: 'userPrincipalName' },
+            { title: t('users.deleted.colDeleted'), dataIndex: 'deletedAt', render: (v: string | null) => formatDateTime(v, me.locale, me.timeZone) },
+            { title: t('users.deleted.colRestoreUntil'), dataIndex: 'restoreUntil', render: (v: string | null) => formatDateTime(v, me.locale, me.timeZone) },
+            {
+              key: 'actions',
+              render: (_, u) => (
+                <Space>
+                  <Button onClick={() => restore(u)}>{t('users.deleted.restore')}</Button>
+                  <Button danger onClick={() => purge(u)}>
+                    {t('users.deleted.purge')}
+                  </Button>
+                </Space>
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );
