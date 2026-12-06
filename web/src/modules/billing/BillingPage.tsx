@@ -49,7 +49,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         columns={[
           { title: t('billing.col.product'), key: 'product', render: (_, r) => r.product.name },
           { title: t('billing.col.sku'), key: 'sku', render: (_, r) => <Typography.Text code>{r.sku.sku}</Typography.Text> },
-          { title: t('billing.col.seats'), key: 'seats', render: (_, r) => <SourceState result={r.sku.seats} systemName={t('systems.ID')} /> },
+          { title: t('billing.col.seats'), key: 'seats', render: (_, r) => <SourceState result={r.sku.seats} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} /> },
           {
             title: t('billing.col.actions'),
             key: 'actions',

@@ -142,7 +142,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                   <Typography.Title level={3} className="ba-h3">
                     {p.name}
                   </Typography.Title>
-                  {!p.steps.ok && <SourceState result={p.steps} systemName={p.name} />}
+                  {!p.steps.ok && <SourceState result={p.steps} systemName={p.name} onRetry={() => void plan.refetch()} />}
                   {(p.steps.value ?? []).map((s) => {
                     const key = `${p.product}:${s.id}`;
                     return (

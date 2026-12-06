@@ -36,21 +36,21 @@ export function SecurityPage({ me }: { me: Me }) {
           </Space>
         </Card>
         {d.products.map((p) => (
-          <ProductSecurityCard key={p.product} me={me} p={p} />
+          <ProductSecurityCard key={p.product} me={me} p={p} onRetry={() => void security.refetch()} />
         ))}
       </Space>
     </div>
   );
 }
 
-function ProductSecurityCard({ me, p }: { me: Me; p: ProductSettings }) {
+function ProductSecurityCard({ me, p, onRetry }: { me: Me; p: ProductSettings; onRetry: () => void }) {
   const patch = usePatchSettings(p.product);
   return (
     <Card title={p.name}>
       {p.settings.ok && p.settings.value ? (
         <DescriptorForm doc={p.settings.value} canEdit={p.canEdit} locale={me.locale} timeZone={me.timeZone} onSave={(values, etag) => patch.mutateAsync({ values, etag })} />
       ) : (
-        <SourceState result={p.settings} systemName={p.name} />
+        <SourceState result={p.settings} systemName={p.name} onRetry={onRetry} />
       )}
     </Card>
   );

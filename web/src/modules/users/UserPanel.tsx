@@ -32,8 +32,8 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
           </Space>
           <Tabs
             items={[
-              { key: 'account', label: t('users.panel.account'), children: <AccountTab me={me} detail={d} onDeleted={onClose} /> },
-              { key: 'licenses', label: t('users.panel.licenses'), children: <LicensesTab me={me} detail={d} /> },
+              { key: 'account', label: t('users.panel.account'), children: <AccountTab me={me} detail={d} onDeleted={onClose} onRetry={() => void user.refetch()} /> },
+              { key: 'licenses', label: t('users.panel.licenses'), children: <LicensesTab me={me} detail={d} onRetry={() => void user.refetch()} /> },
               ...d.products.map((p) => ({
                 key: `product:${p.key}`,
                 label: p.name,
@@ -48,7 +48,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
   );
 }
 
-function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onDeleted: () => void }) {
+function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDetail; onDeleted: () => void; onRetry: () => void }) {
   const { t } = useTranslation();
   const { message, modal } = App.useApp();
   const caps = useCapabilities();
@@ -140,17 +140,17 @@ function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onD
       </Form>
       <Descriptions column={1} size="small" bordered>
         <Descriptions.Item label={t('users.panel.manager')}>
-          {detail.manager.ok ? (detail.manager.value?.displayName ?? t('common.none')) : <SourceState result={detail.manager} systemName={t('systems.ID')} />}
+          {detail.manager.ok ? (detail.manager.value?.displayName ?? t('common.none')) : <SourceState result={detail.manager} systemName={t('systems.ID')} onRetry={onRetry} />}
         </Descriptions.Item>
         <Descriptions.Item label={t('users.panel.groups')}>
           {detail.groups.ok ? (
             (detail.groups.value ?? []).length === 0 ? t('common.none') : (detail.groups.value ?? []).map((g) => <Tag key={g.id}>{g.displayName}</Tag>)
           ) : (
-            <SourceState result={detail.groups} systemName={t('systems.ID')} />
+            <SourceState result={detail.groups} systemName={t('systems.ID')} onRetry={onRetry} />
           )}
         </Descriptions.Item>
         <Descriptions.Item label={t('users.panel.roles')}>
-          <SourceState result={detail.roles} systemName={t('systems.ID')} />
+          <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
         </Descriptions.Item>
         <Descriptions.Item label={t('users.col.createdAt')}>{formatDateTime(u.createdAt, me.locale, me.timeZone)}</Descriptions.Item>
         <Descriptions.Item label={t('users.col.lastSignInAt')}>{formatDateTime(u.lastSignInAt, me.locale, me.timeZone)}</Descriptions.Item>
@@ -168,7 +168,7 @@ function AccountTab({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onD
   );
 }
 
-function LicensesTab({ me, detail }: { me: Me; detail: UserDetail }) {
+function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRetry: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const options = useLicenseOptions();
@@ -188,7 +188,7 @@ function LicensesTab({ me, detail }: { me: Me; detail: UserDetail }) {
 
   return (
     <Space direction="vertical" className="ba-full" size="large">
-      {!detail.licenses.ok && <SourceState result={detail.licenses} systemName={t('systems.ID')} />}
+      {!detail.licenses.ok && <SourceState result={detail.licenses} systemName={t('systems.ID')} onRetry={onRetry} />}
       {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} />}
       <List
         bordered

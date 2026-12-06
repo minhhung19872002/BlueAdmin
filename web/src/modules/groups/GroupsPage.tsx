@@ -131,7 +131,7 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
               </Button>
             </Space.Compact>
           )}
-          {!d.members.ok && <SourceState result={d.members} systemName={t('systems.ID')} />}
+          {!d.members.ok && <SourceState result={d.members} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
           <List
             bordered
             size="small"
@@ -165,7 +165,7 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
           <Typography.Title level={3} className="ba-h3">
             {t('groups.owners')}
           </Typography.Title>
-          {!d.owners.ok && <SourceState result={d.owners} systemName={t('systems.ID')} />}
+          {!d.owners.ok && <SourceState result={d.owners} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
           <List bordered size="small" dataSource={d.owners.value ?? []} locale={{ emptyText: t('common.none') }} renderItem={(o) => <List.Item>{o.displayName ?? o.id}</List.Item>} />
           <GatedButton capability={d.capabilities.owners}>{t('groups.editOwners')}</GatedButton>
         </Space>
