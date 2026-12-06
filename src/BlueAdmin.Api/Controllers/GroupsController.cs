@@ -22,6 +22,56 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.GroupsRead)]
     public Task<GroupDetailDto> Get(string id, [FromQuery] string? membersCursor = null, CancellationToken ct = default) => mediator.Send(new GetGroup(id, membersCursor), ct);
 
+    public sealed record CreateBody(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility);
+
+    [HttpPost]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<DirectoryGroup> Create([FromBody] CreateBody b, CancellationToken ct) =>
+        mediator.Send(new CreateGroup(b.DisplayName, b.Type, b.Description, b.MailLocalPart, b.Domain, b.Membership, b.DynamicRule, b.Visibility), ct);
+
+    public sealed record UpdateBody(string? DisplayName, string? Description, string? Visibility, string? DynamicRule);
+
+    [HttpPatch("{id}")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<DirectoryGroup> Update(string id, [FromBody] UpdateBody b, CancellationToken ct) =>
+        mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule), ct);
+
+    [HttpDelete("{id}")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteGroup(id), ct);
+        return NoContent();
+    }
+
+    public sealed record OwnerBody(string UserId);
+
+    [HttpPost("{id}/owners")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public async Task<IActionResult> AddOwner(string id, [FromBody] OwnerBody body, CancellationToken ct)
+    {
+        await mediator.Send(new ChangeGroupOwner(id, body.UserId, true), ct);
+        return NoContent();
+    }
+
+    [HttpDelete("{id}/owners/{userId}")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public async Task<IActionResult> RemoveOwner(string id, string userId, CancellationToken ct)
+    {
+        await mediator.Send(new ChangeGroupOwner(id, userId, false), ct);
+        return NoContent();
+    }
+
+    public sealed record LicenseBody(string Sku);
+
+    [HttpPost("{id}/licenses")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<IReadOnlyList<string>> AssignLicense(string id, [FromBody] LicenseBody body, CancellationToken ct) => mediator.Send(new ChangeGroupLicense(id, body.Sku, true), ct);
+
+    [HttpDelete("{id}/licenses/{sku}")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<IReadOnlyList<string>> RemoveLicense(string id, string sku, CancellationToken ct) => mediator.Send(new ChangeGroupLicense(id, sku, false), ct);
+
     public sealed record MemberBody(string Type, string Id);
 
     [HttpPost("{id}/members")]

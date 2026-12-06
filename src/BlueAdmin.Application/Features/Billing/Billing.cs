@@ -18,7 +18,7 @@ public sealed record BillingDto(IReadOnlyList<BilledProductDto> Products, Source
 
 /// <summary>
 /// "Your products" and "Licenses" (spec 6.5). Seats bought/used, renewal and trial come only from BlueID (lesson 5: the count and the
-/// list from the same source) — <c>GET /admin/v1/subscriptions</c> (contract 1.23, request B-11); group licensing is B-12.
+/// list from the same source) — <c>GET /admin/v1/subscriptions</c> (contract 1.23, request B-11); group licensing is <c>groups/{id}/licenses</c> (B-12).
 /// </summary>
 public sealed record GetBilling : IRequest<BillingDto>;
 
@@ -31,7 +31,7 @@ public sealed class GetBillingHandler(IProductAdmin products, IBlueIdAdmin blueI
             products.Products.Select(p => new BilledProductDto(p.Key, p.Name, p.AdminCenterUrl,
                 p.Skus.Select(s => new SkuDto(s, SkuSeats.Of(subs, s))).ToList())).ToList(),
             SourceDto.From(Systems.BlueId, subs),
-            new Capability(false, "B-12"),
+            blueIdAdmin.AdminApiEnabled ? new Capability(admin.Has(Security.Permission.LicensesWrite), null) : new Capability(false, "B-02"),
             new Capability(admin.Has(Security.Permission.PurchaseRequest), null));
     }
 }

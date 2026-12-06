@@ -2,17 +2,18 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Users;
 using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Application.Security;
 using MediatR;
 
 namespace BlueAdmin.Application.Features.Groups;
 
-public sealed record GroupCapabilities(Capability Create, Capability Edit, Capability Delete, Capability Restore, Capability Members, Capability Owners);
+public sealed record GroupCapabilities(Capability Create, Capability Edit, Capability Delete, Capability Restore, Capability Members, Capability Owners, Capability Licenses);
 
 public sealed record GroupListDto(SourceDto<IReadOnlyList<DirectoryGroup>> Groups, string? NextCursor, GroupCapabilities Capabilities);
 
 public sealed record GroupDetailDto(DirectoryGroup Group, SourceDto<IReadOnlyList<GroupMember>> Members, string? MembersNextCursor,
-    SourceDto<IReadOnlyList<GroupMember>> Owners, GroupCapabilities Capabilities);
+    SourceDto<IReadOnlyList<GroupMember>> Owners, SourceDto<IReadOnlyList<string>> Licenses, GroupCapabilities Capabilities);
 
 /// <summary>Teams and groups list (spec 6.3): security, distribution, mail-enabled security, dynamic — filtered at BlueID (contract 8.2).</summary>
 public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor) : IRequest<GroupListDto>
@@ -38,29 +39,34 @@ public sealed record ListGroups(string? Type, string? Search, int Top, string? C
 
 public static class GroupCaps
 {
-    /// <summary>Contract 1.21 has only member add/remove for groups; the rest is request B-14.</summary>
-    public static GroupCapabilities For(ICurrentAdmin admin) => new(
-        Create: new(false, "B-14"),
-        Edit: new(false, "B-14"),
-        Delete: new(false, "B-14"),
-        Restore: new(false, "B-14"),
-        Members: new(admin.Has(Permission.GroupsWrite), null),
-        Owners: new(false, "B-14"));
+    /// <summary>Create, edit, delete, owners (B-14) and group licences (B-12) are in /admin/v1 (contract 1.23); restoring a deleted group is not (B-19).</summary>
+    public static GroupCapabilities For(ICurrentAdmin admin, bool adminApi)
+    {
+        Capability AdminApi(Permission p) => adminApi ? new(admin.Has(p), null) : new(false, "B-02");
+        return new(
+            Create: AdminApi(Permission.GroupsWrite),
+            Edit: AdminApi(Permission.GroupsWrite),
+            Delete: AdminApi(Permission.GroupsWrite),
+            Restore: new(false, "B-19"),
+            Members: new(admin.Has(Permission.GroupsWrite), null),
+            Owners: AdminApi(Permission.GroupsWrite),
+            Licenses: AdminApi(Permission.LicensesWrite));
+    }
 }
 
-public sealed class ListGroupsHandler(IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<ListGroups, GroupListDto>
+public sealed class ListGroupsHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<ListGroups, GroupListDto>
 {
     public async Task<GroupListDto> Handle(ListGroups r, CancellationToken ct)
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         var result = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(r.Type, r.Search), Top = Math.Clamp(r.Top, 1, 200), Cursor = r.Cursor }, ct);
-        return new GroupListDto(SourceDto.From(Systems.BlueId, result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)), result.Value?.NextCursor, GroupCaps.For(admin));
+        return new GroupListDto(SourceDto.From(Systems.BlueId, result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)), result.Value?.NextCursor, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
     }
 }
 
 public sealed record GetGroup(string Id, string? MembersCursor) : IRequest<GroupDetailDto>;
 
-public sealed class GetGroupHandler(IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<GetGroup, GroupDetailDto>
+public sealed class GetGroupHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetGroup, GroupDetailDto>
 {
     public async Task<GroupDetailDto> Handle(GetGroup r, CancellationToken ct)
     {
@@ -69,11 +75,13 @@ public sealed class GetGroupHandler(IBlueIdDirectory directory, ICurrentAdmin ad
         var g = group.OrThrow();
         var members = directory.GroupMembersAsync(r.Id, r.MembersCursor, ct);
         var owners = directory.GroupOwnersAsync(r.Id, ct);
-        await Task.WhenAll(members, owners);
+        var licenses = blueIdAdmin.ListGroupLicensesAsync(r.Id, ct);
+        await Task.WhenAll(members, owners, licenses);
         return new GroupDetailDto(g,
             SourceDto.From(Systems.BlueId, members.Result.Map<IReadOnlyList<GroupMember>>(p => p.Items)), members.Result.Value?.NextCursor,
             SourceDto.From(Systems.BlueId, owners.Result.Map<IReadOnlyList<GroupMember>>(p => p.Items)),
-            GroupCaps.For(admin));
+            SourceDto.From(Systems.BlueId, licenses.Result),
+            GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
     }
 }
 
@@ -93,6 +101,116 @@ public sealed class ChangeGroupMemberHandler(IBlueIdDirectory directory) : IRequ
             : await directory.RemoveGroupMemberAsync(r.GroupId, r.MemberId, group.DisplayName, ct)).OrThrow();
         return Unit.Value;
     }
+}
+
+// ---------- create, edit, delete, owners, licences (contract 1.23: B-14, B-12) ----------
+
+public sealed record CreateGroup(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility)
+    : IRequest<DirectoryGroup>;
+
+public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<CreateGroup, DirectoryGroup>
+{
+    private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal) { "SECURITY", "DISTRIBUTION", "MAIL_SECURITY" };
+
+    public async Task<DirectoryGroup> Handle(CreateGroup r, CancellationToken ct)
+    {
+        GroupRules.Name(r.DisplayName);
+        GroupRules.Description(r.Description);
+        GroupRules.Visibility(r.Visibility);
+        if (!Kinds.Contains(r.Type)) throw AppException.Invalid("group_type_unknown", "type");
+        if (r.Membership is not ("ASSIGNED" or "DYNAMIC")) throw AppException.Invalid("group_membership_invalid", "membership");
+        if (r.Membership == "DYNAMIC") GroupRules.Rule(r.DynamicRule);
+        else if (!string.IsNullOrEmpty(r.DynamicRule)) throw AppException.Invalid("dynamic_rule_not_dynamic", "dynamicRule");
+        // Mail-enabled kinds need an address on one of the tenant's verified domains; a security group has none.
+        string? mail = null;
+        if (r.Type != "SECURITY")
+        {
+            var local = r.MailLocalPart?.Trim() ?? "";
+            if (local.Length is 0 or > 64 || !local.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') || local.StartsWith('.') || local.EndsWith('.'))
+                throw AppException.Invalid("mail_invalid", "mailLocalPart");
+            var domain = (await directory.ListDomainsAsync(ct)).OrThrow().Items.FirstOrDefault(d => string.Equals(d.Name, r.Domain, StringComparison.OrdinalIgnoreCase) && d.Verified)
+                ?? throw AppException.Invalid("domain_not_verified", "domain");
+            mail = local + "@" + domain.Name;
+        }
+        return (await blueIdAdmin.CreateGroupAsync(new NewGroup(r.DisplayName.Trim(), r.Type, Blank(r.Description), mail, r.Membership,
+            r.Membership == "DYNAMIC" ? r.DynamicRule!.Trim() : null, r.Visibility), ct)).OrThrow();
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+}
+
+public sealed record UpdateGroup(string Id, string? DisplayName, string? Description, string? Visibility, string? DynamicRule) : IRequest<DirectoryGroup>;
+
+public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<UpdateGroup, DirectoryGroup>
+{
+    public async Task<DirectoryGroup> Handle(UpdateGroup r, CancellationToken ct)
+    {
+        var group = (await directory.GetGroupAsync(r.Id, ct)).OrThrow();
+        var changes = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (r.DisplayName is not null && r.DisplayName.Trim() != group.DisplayName) changes["displayName"] = GroupRules.Name(r.DisplayName);
+        if (r.Description is not null && r.Description.Trim() != (group.Description ?? "")) changes["description"] = GroupRules.Description(r.Description);
+        if (r.Visibility is not null && r.Visibility != group.Visibility) changes["visibility"] = GroupRules.Visibility(r.Visibility);
+        if (r.DynamicRule is not null && r.DynamicRule.Trim() != (group.DynamicRule ?? ""))
+        {
+            if (group.Membership != "DYNAMIC") throw AppException.Invalid("dynamic_rule_not_dynamic", "dynamicRule");
+            changes["dynamicRule"] = GroupRules.Rule(r.DynamicRule);
+        }
+        if (changes.Count == 0) return group;
+        return (await blueIdAdmin.UpdateGroupAsync(r.Id, changes, group.DisplayName, ct)).OrThrow();
+    }
+}
+
+public sealed record DeleteGroup(string Id) : IRequest<Unit>;
+
+public sealed class DeleteGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<DeleteGroup, Unit>
+{
+    public async Task<Unit> Handle(DeleteGroup r, CancellationToken ct)
+    {
+        var group = (await directory.GetGroupAsync(r.Id, ct)).OrThrow();
+        (await blueIdAdmin.DeleteGroupAsync(r.Id, group.DisplayName, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+public sealed record ChangeGroupOwner(string GroupId, string UserId, bool Add) : IRequest<Unit>;
+
+public sealed class ChangeGroupOwnerHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<ChangeGroupOwner, Unit>
+{
+    public async Task<Unit> Handle(ChangeGroupOwner r, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(r.UserId)) throw AppException.Invalid("owner_required", "userId");
+        var group = (await directory.GetGroupAsync(r.GroupId, ct)).OrThrow();
+        (await blueIdAdmin.ChangeGroupOwnerAsync(r.GroupId, r.UserId, r.Add, group.DisplayName, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+public sealed record ChangeGroupLicense(string GroupId, string Sku, bool Assign) : IRequest<IReadOnlyList<string>>;
+
+public sealed class ChangeGroupLicenseHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<ChangeGroupLicense, IReadOnlyList<string>>
+{
+    public async Task<IReadOnlyList<string>> Handle(ChangeGroupLicense r, CancellationToken ct)
+    {
+        if (r.Assign && !products.Products.SelectMany(p => p.Skus).Contains(r.Sku, StringComparer.Ordinal)) throw AppException.Invalid("license_sku_unknown", "sku");
+        var group = (await directory.GetGroupAsync(r.GroupId, ct)).OrThrow();
+        (await blueIdAdmin.ChangeGroupLicenseAsync(r.GroupId, r.Sku, r.Assign, group.DisplayName, ct)).OrThrow();
+        return (await blueIdAdmin.ListGroupLicensesAsync(r.GroupId, ct)).OrThrow();
+    }
+}
+
+internal static class GroupRules
+{
+    public static string Name(string? v) =>
+        string.IsNullOrWhiteSpace(v) || v.Trim().Length > 256 ? throw AppException.Invalid("display_name_invalid", "displayName") : v.Trim();
+
+    public static string? Description(string? v) =>
+        v is { Length: > 1024 } ? throw AppException.Invalid("too_long", "description") : string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
+    public static string? Visibility(string? v) =>
+        v is null or "PUBLIC" or "PRIVATE" ? v : throw AppException.Invalid("group_visibility_invalid", "visibility");
+
+    public static string Rule(string? v) =>
+        string.IsNullOrWhiteSpace(v) || v.Length > 2048 ? throw AppException.Invalid("dynamic_rule_invalid", "dynamicRule") : v.Trim();
 }
 
 // ---------- resources: rooms, equipment, shared mailboxes (BlueID contract 8.6) ----------

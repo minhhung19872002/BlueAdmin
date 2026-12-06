@@ -247,7 +247,8 @@
     "export_too_large": "The report is too large to export. Choose a shorter period.",
     "range_invalid": "The start must be before the end.",
     "range_too_large": "Choose at most 90 days.",
-    "cursor_invalid": "The page link has expired. Search again."
+    "cursor_invalid": "The page link has expired. Search again.",
+    "mail_invalid": "Enter a valid email name."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -517,6 +518,23 @@
       "mail": "Email",
       "type": "Type",
       "visibility": "Privacy"
+    },
+    "created": "{{name}} was created",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "Members lose what the group gave them: its email address, its licenses and access through it.",
+    "addOwner": "Add owner",
+    "licenses": "Licenses",
+    "licensesHelp": "Every member gets the group's licenses from BlueID; seats are counted per person.",
+    "field": {
+      "description": "Description",
+      "domain": "Domain",
+      "membership": "Membership",
+      "dynamicRule": "Membership rule",
+      "dynamicRuleHelp": "BlueID adds and removes members that match the rule, for example department eq \"Sales\"."
+    },
+    "membership": {
+      "ASSIGNED": "Assigned",
+      "DYNAMIC": "Dynamic"
     }
   },
   "resources": {

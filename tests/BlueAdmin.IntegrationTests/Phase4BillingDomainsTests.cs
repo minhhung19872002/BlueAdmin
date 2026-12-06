@@ -43,7 +43,7 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
         using var admin = await fx.SignInAsync(fx.GlobalAdmin);
         var options = await admin.GetJsonAsync<JsonElement>("/api/users/license-options");
         options.GetProperty("seats").GetProperty("value").EnumerateArray().Should().Contain(s => s.GetProperty("sku").GetString() == "chat.standard" && s.GetProperty("isTrial").GetBoolean());
-        billing.GetProperty("groupLicensing").GetProperty("awaitingRequest").GetString().Should().Be("B-12");
+        billing.GetProperty("groupLicensing").GetProperty("awaitingRequest").ValueKind.Should().Be(JsonValueKind.Null, "groups/{id}/licenses is in contract 1.23 (B-12); a billing admin does not write licences");
         billing.GetProperty("purchaseRequest").GetProperty("available").GetBoolean().Should().BeTrue();
     }
 

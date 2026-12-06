@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Input, List, Popconfirm, Space, Spin, Table, Tabs, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Input, List, Popconfirm, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useGroup, useGroupMembers, useGroups, type Group } from '../../api/groups';
+import { useGroup, useGroupAdmin, useGroupMembers, useGroups, type Group } from '../../api/groups';
+import { useLicenseOptions } from '../../api/users';
+import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { UserPicker } from '../../components/UserPicker';
@@ -19,6 +21,7 @@ export function GroupsPage() {
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [creating, setCreating] = useState(false);
   const list = useGroups(type, search, cursors[cursors.length - 1]);
   const data = list.data;
 
@@ -36,7 +39,7 @@ export function GroupsPage() {
         items={types.map((k) => ({ key: k, label: t(`groups.type.${k || 'ALL'}`) }))}
       />
       <Space wrap className="ba-toolbar">
-        <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create}>
+        <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>
           {t('groups.add')}
         </GatedButton>
         <Input.Search
@@ -80,16 +83,30 @@ export function GroupsPage() {
         </Button>
       </Space>
       {id && <GroupPanel id={id} onClose={() => navigate('/groups')} />}
+      {creating && (
+        <CreateGroupDrawer
+          onClose={() => setCreating(false)}
+          onCreated={(g) => {
+            setCreating(false);
+            navigate(`/groups/${g.id}`);
+          }}
+        />
+      )}
     </div>
   );
 }
 
 function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const group = useGroup(id);
   const members = useGroupMembers();
+  const admin = useGroupAdmin();
+  const options = useLicenseOptions();
   const [adding, setAdding] = useState<string>();
+  const [owner, setOwner] = useState<string>();
+  const [editing, setEditing] = useState(false);
+  const fail = (e: unknown) => void message.error(errorText(t, e));
   const d = group.data;
   const canEditMembers = !!d?.capabilities.members.available && d.group.membership !== 'DYNAMIC';
 
@@ -114,8 +131,23 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
             {d.group.mail && <Typography.Text copyable>{d.group.mail}</Typography.Text>}
           </Space>
           <Space wrap>
-            <GatedButton capability={d.capabilities.edit}>{t('groups.edit')}</GatedButton>
-            <GatedButton capability={d.capabilities.delete} danger>
+            <GatedButton capability={d.capabilities.edit} onClick={() => setEditing(true)}>
+              {t('groups.edit')}
+            </GatedButton>
+            <GatedButton
+              capability={d.capabilities.delete}
+              danger
+              onClick={() =>
+                modal.confirm({
+                  title: t('groups.deleteTitle', { name: d.group.displayName }),
+                  content: t('groups.deleteBody'),
+                  okText: t('groups.delete'),
+                  okButtonProps: { danger: true },
+                  cancelText: t('home.cancel'),
+                  onOk: () => admin.remove.mutateAsync(id).then(onClose, fail),
+                })
+              }
+            >
               {t('groups.delete')}
             </GatedButton>
           </Space>
@@ -166,8 +198,70 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
             {t('groups.owners')}
           </Typography.Title>
           {!d.owners.ok && <SourceState result={d.owners} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
-          <List bordered size="small" dataSource={d.owners.value ?? []} locale={{ emptyText: t('common.none') }} renderItem={(o) => <List.Item>{o.displayName ?? o.id}</List.Item>} />
-          <GatedButton capability={d.capabilities.owners}>{t('groups.editOwners')}</GatedButton>
+          {d.capabilities.owners.available && (
+            <Space.Compact block>
+              <UserPicker value={owner} onChange={setOwner} label={t('groups.addOwner')} />
+              <Button
+                type="primary"
+                disabled={!owner}
+                loading={admin.addOwner.isPending}
+                onClick={() => void admin.addOwner.mutateAsync({ id, userId: owner! }).then(() => setOwner(undefined), fail)}
+              >
+                {t('groups.addOwner')}
+              </Button>
+            </Space.Compact>
+          )}
+          <List
+            bordered
+            size="small"
+            dataSource={d.owners.value ?? []}
+            locale={{ emptyText: t('common.none') }}
+            renderItem={(o) => (
+              <List.Item
+                actions={
+                  d.capabilities.owners.available
+                    ? [
+                        <Button key="r" size="small" type="link" danger onClick={() => void admin.removeOwner.mutateAsync({ id, userId: o.id }).catch(fail)}>
+                          {t('groups.removeMember')}
+                        </Button>,
+                      ]
+                    : []
+                }
+              >
+                {o.displayName ?? o.id}
+              </List.Item>
+            )}
+          />
+          {d.capabilities.owners.awaitingRequest && <GatedButton capability={d.capabilities.owners}>{t('groups.editOwners')}</GatedButton>}
+          <Typography.Title level={3} className="ba-h3">
+            {t('groups.licenses')}
+          </Typography.Title>
+          <Typography.Text type="secondary">{t('groups.licensesHelp')}</Typography.Text>
+          {!d.licenses.ok && <SourceState result={d.licenses} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
+          {d.licenses.ok && (
+            <List
+              bordered
+              size="small"
+              dataSource={options.data?.options ?? []}
+              renderItem={(o) => (
+                <List.Item
+                  actions={[
+                    <Switch
+                      key="s"
+                      aria-label={`${o.productName ?? o.product} ${o.sku}`}
+                      checked={(d.licenses.value ?? []).includes(o.sku)}
+                      disabled={!d.capabilities.licenses.available}
+                      loading={admin.license.isPending && admin.license.variables?.sku === o.sku}
+                      onChange={(assign) => void admin.license.mutateAsync({ id, sku: o.sku, assign }).catch(fail)}
+                    />,
+                  ]}
+                >
+                  <List.Item.Meta title={o.productName ?? o.product} description={o.sku} />
+                </List.Item>
+              )}
+            />
+          )}
+          {editing && <EditGroupModal group={d.group} onClose={() => setEditing(false)} />}
         </Space>
       )}
     </Drawer>

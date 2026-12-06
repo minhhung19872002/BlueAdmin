@@ -295,3 +295,8 @@ body,
 .ba-report-select {
   min-width: 280px;
 }
+
+/* An empty list says so in readable text (WCAG 2.1 AA 4.5:1); Ant Design draws it in the disabled colour. */
+.ant-list .ant-list-empty-text {
+  color: var(--ba-textMuted);
+}

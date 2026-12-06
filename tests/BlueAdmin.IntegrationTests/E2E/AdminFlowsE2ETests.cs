@@ -141,6 +141,34 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Creates_a_group_gives_it_a_licence_and_deletes_it()
+    {
+        var name = "E2E Group " + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/groups");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a group" }).First.ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog);
+        await drawer.GetByLabel("Group name").FillAsync(name);
+        await AssertAccessibleAsync(page, "add group");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Add a group" }).ClickAsync();
+
+        // The new group opens in its panel.
+        var panel = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Licenses" });
+        await panel.WaitForAsync(new() { Timeout = 20_000 });
+        var group = fx.BlueId.Data.Groups.Values.Single(g => g.DisplayName == name);
+        await panel.GetByRole(AriaRole.Switch, new() { Name = "BlueMail mail.standard" }).ClickAsync();
+        for (var i = 0; i < 50 && group.Licenses.Count == 0; i++) await Task.Delay(100);
+        group.Licenses.Should().Equal("mail.standard");
+        await AssertAccessibleAsync(page, "group panel");
+
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Delete group" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Delete " + name + "?" }).GetByRole(AriaRole.Button, new() { Name = "Delete group" }).ClickAsync();
+        for (var i = 0; i < 50 && fx.BlueId.Data.Groups.ContainsKey(group.Id); i++) await Task.Delay(100);
+        fx.BlueId.Data.Groups.Should().NotContainKey(group.Id);
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Restores_a_deleted_user_from_the_deleted_users_page()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "del." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Deleted Person");

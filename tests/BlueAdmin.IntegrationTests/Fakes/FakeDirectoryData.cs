@@ -55,6 +55,9 @@ public sealed class FakeGroup
     public string Membership { get; set; } = "ASSIGNED";
     public string? Mail { get; set; }
     public string Visibility { get; set; } = "PUBLIC";
+    public string? Description { get; set; }
+    public string? DynamicRule { get; set; }
+    public List<string> Licenses { get; } = [];
     public List<(string Type, string Id)> Members { get; } = [];
     public List<string> Owners { get; } = [];
 }

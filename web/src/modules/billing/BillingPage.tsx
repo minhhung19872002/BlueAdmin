@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { useBilling, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
 import type { Me } from '../../api/me';
 import { SourceState } from '../../components/SourceState';
@@ -11,6 +12,7 @@ import { formatDateTime } from '../../lib/format';
 /** Your products and licenses (spec 6.5). Seat counts come only from BlueID (B-11); buying is a request to the operator. */
 export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { message } = App.useApp();
   const billing = useBilling();
   const purchase = usePurchaseRequest();
@@ -38,7 +40,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       <Typography.Paragraph>{t(licenses ? 'billing.licensesHelp' : 'billing.help')}</Typography.Paragraph>
       {d && licenses && (
         <Space className="ba-toolbar">
-          <GatedButton capability={d.groupLicensing}>{t('billing.groupLicensing')}</GatedButton>
+          <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>
         </Space>
       )}
       {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} />}

@@ -10,6 +10,7 @@ export interface Group {
   type: string;
   membership: string;
   visibility: string | null;
+  dynamicRule?: string | null;
   createdAt: string | null;
 }
 
@@ -27,6 +28,7 @@ export interface GroupCapabilities {
   restore: Capability;
   members: Capability;
   owners: Capability;
+  licenses: Capability;
 }
 
 export interface GroupList {
@@ -40,6 +42,7 @@ export interface GroupDetail {
   members: Source<GroupMember[]>;
   membersNextCursor: string | null;
   owners: Source<GroupMember[]>;
+  licenses: Source<string[]>;
   capabilities: GroupCapabilities;
 }
 
@@ -82,6 +85,47 @@ export function useGroupMembers() {
     remove: useMutation({
       mutationFn: (v: { groupId: string; id: string }) => http.del<void>(`/api/groups/${encodeURIComponent(v.groupId)}/members/${encodeURIComponent(v.id)}`),
       onSuccess: (_, v) => done(v.groupId),
+    }),
+  };
+}
+
+export interface NewGroupBody {
+  displayName: string;
+  type: string;
+  membership: string;
+  description?: string;
+  mailLocalPart?: string;
+  domain?: string;
+  dynamicRule?: string;
+  visibility?: string;
+}
+
+export interface GroupChanges {
+  displayName?: string;
+  description?: string;
+  visibility?: string;
+  dynamicRule?: string;
+}
+
+/** Create, edit, delete, owners and group licences through BlueID /admin/v1 (contract 1.23: B-14, B-12). */
+export function useGroupAdmin() {
+  const qc = useQueryClient();
+  const all = () => void qc.invalidateQueries({ queryKey: ['groups'] });
+  const one = (id: string) => {
+    all();
+    void qc.invalidateQueries({ queryKey: ['group', id] });
+  };
+  const g = (id: string) => `/api/groups/${encodeURIComponent(id)}`;
+  return {
+    create: useMutation({ mutationFn: (body: NewGroupBody) => http.post<Group>('/api/groups', body), onSuccess: all }),
+    update: useMutation({ mutationFn: (v: { id: string; changes: GroupChanges }) => http.patch<Group>(g(v.id), v.changes), onSuccess: (_, v) => one(v.id) }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(g(id)), onSuccess: all }),
+    addOwner: useMutation({ mutationFn: (v: { id: string; userId: string }) => http.post<void>(`${g(v.id)}/owners`, { userId: v.userId }), onSuccess: (_, v) => one(v.id) }),
+    removeOwner: useMutation({ mutationFn: (v: { id: string; userId: string }) => http.del<void>(`${g(v.id)}/owners/${encodeURIComponent(v.userId)}`), onSuccess: (_, v) => one(v.id) }),
+    license: useMutation({
+      mutationFn: (v: { id: string; sku: string; assign: boolean }) =>
+        v.assign ? http.post<string[]>(`${g(v.id)}/licenses`, { sku: v.sku }) : http.del<string[]>(`${g(v.id)}/licenses/${encodeURIComponent(v.sku)}`),
+      onSuccess: (_, v) => one(v.id),
     }),
   };
 }

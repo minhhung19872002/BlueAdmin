@@ -247,7 +247,8 @@
     "export_too_large": "Báo cáo quá lớn để xuất. Hãy chọn khoảng ngắn hơn.",
     "range_invalid": "Thời điểm bắt đầu phải trước thời điểm kết thúc.",
     "range_too_large": "Chọn tối đa 90 ngày.",
-    "cursor_invalid": "Liên kết trang đã hết hạn. Hãy tìm lại."
+    "cursor_invalid": "Liên kết trang đã hết hạn. Hãy tìm lại.",
+    "mail_invalid": "Tên thư không hợp lệ."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -517,6 +518,23 @@
       "mail": "Thư",
       "type": "Loại",
       "visibility": "Quyền riêng tư"
+    },
+    "created": "Đã tạo {{name}}",
+    "deleteTitle": "Xoá {{name}}?",
+    "deleteBody": "Thành viên mất những gì nhóm mang lại: địa chỉ thư của nhóm, giấy phép và quyền truy cập qua nhóm.",
+    "addOwner": "Thêm chủ nhóm",
+    "licenses": "Giấy phép",
+    "licensesHelp": "Mọi thành viên nhận giấy phép của nhóm từ BlueID; ghế được đếm theo từng người.",
+    "field": {
+      "description": "Mô tả",
+      "domain": "Tên miền",
+      "membership": "Thành viên",
+      "dynamicRule": "Quy tắc thành viên",
+      "dynamicRuleHelp": "BlueID tự thêm và bớt người khớp quy tắc, ví dụ department eq \"Sales\"."
+    },
+    "membership": {
+      "ASSIGNED": "Chỉ định",
+      "DYNAMIC": "Động"
     }
   },
   "resources": {

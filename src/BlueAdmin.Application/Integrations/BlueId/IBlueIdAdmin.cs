@@ -39,6 +39,24 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>POST /admin/v1/groups (contract 1.23, B-14).</summary>
+    Task<SourceResult<DirectoryGroup>> CreateGroupAsync(NewGroup group, CancellationToken ct);
+
+    /// <summary>PATCH /admin/v1/groups/{id}: only the fields given change.</summary>
+    Task<SourceResult<DirectoryGroup>> UpdateGroupAsync(string id, IReadOnlyDictionary<string, object?> changes, string? displayName, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/groups/{id}.</summary>
+    Task<SourceResult<bool>> DeleteGroupAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/groups/{id}/owners or DELETE …/owners/{userId}.</summary>
+    Task<SourceResult<bool>> ChangeGroupOwnerAsync(string id, string userId, bool add, string? displayName, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/groups/{id}/licenses — SKUs assigned to the group (B-12); members get them from BlueID.</summary>
+    Task<SourceResult<IReadOnlyList<string>>> ListGroupLicensesAsync(string id, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/groups/{id}/licenses or DELETE …/licenses/{sku} (B-12).</summary>
+    Task<SourceResult<bool>> ChangeGroupLicenseAsync(string id, string sku, bool assign, string? displayName, CancellationToken ct);
+
     /// <summary>GET /admin/v1/subscriptions — SKU, seats bought and used, validity, trial (contract 1.23, request B-11).</summary>
     Task<SourceResult<IReadOnlyList<Subscription>>> ListSubscriptionsAsync(CancellationToken ct);
 

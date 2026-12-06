@@ -12,6 +12,8 @@ namespace BlueAdmin.IntegrationTests.Fakes;
 internal static class FakeAdminApi
 {
     private static readonly string[] UserWriters = ["GLOBAL_ADMIN", "USER_ADMIN"];
+    private static readonly string[] GroupWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "GROUPS_ADMIN"];
+    private static readonly string[] LicenseWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
     private static readonly string[] Helpdesk = ["GLOBAL_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
     private static readonly string[] Security = ["GLOBAL_ADMIN", "SECURITY_ADMIN"];
     private static readonly string[] Platform = ["PLATFORM_ADMIN"];
@@ -106,6 +108,93 @@ internal static class FakeAdminApi
                 status = "ACTIVE", isTrial = kv.Key.StartsWith("chat", StringComparison.Ordinal), expiresSoon = kv.Key.StartsWith("chat", StringComparison.Ordinal), limits = new Dictionary<string, long>(),
             }).ToList());
         });
+        a.MapPost("/groups", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var mail = S("mail");
+            if (mail is not null && blueId.Data.Groups.Values.Any(g => string.Equals(g.Mail, mail, StringComparison.OrdinalIgnoreCase))) return Fail(409, "mail_taken");
+            var g = blueId.Data.AddGroup(c.Tid, S("displayName")!, S("type") ?? "SECURITY", S("membership") ?? "ASSIGNED");
+            g.Mail = mail;
+            g.Description = S("description");
+            g.DynamicRule = S("dynamicRule");
+            g.Visibility = S("visibility") ?? "PUBLIC";
+            return Ok(FakeDirectoryApi.GroupJson(g));
+        });
+        a.MapMethods("/groups/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            foreach (var p in b.EnumerateObject())
+            {
+                var v = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+                switch (p.Name)
+                {
+                    case "displayName": g.DisplayName = v!; break;
+                    case "description": g.Description = v; break;
+                    case "visibility": g.Visibility = v ?? "PUBLIC"; break;
+                    case "dynamicRule": g.DynamicRule = v; break;
+                    default: return Fail(400, "validation_failed");
+                }
+            }
+            return Ok(FakeDirectoryApi.GroupJson(g));
+        });
+        a.MapDelete("/groups/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            blueId.Data.Groups.TryRemove(id, out _);
+            return Ok(new { });
+        });
+        a.MapPost("/groups/{id}/owners", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            var userId = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetString()!;
+            if (!blueId.Data.Users.TryGetValue(userId, out var u) || u.TenantId != c.Tid) return Fail(404, "user_not_found");
+            if (g.Owners.Contains(userId)) return Fail(409, "owner_already_exists");
+            g.Owners.Add(userId);
+            return Ok(new { });
+        });
+        a.MapDelete("/groups/{id}/owners/{userId}", async (HttpContext ctx, string id, string userId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            return g.Owners.Remove(userId) ? Ok(new { }) : Fail(404, "owner_not_found");
+        });
+        a.MapGet("/groups/{id}/licenses", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. GroupWriters, .. LicenseWriters, "GLOBAL_READER", "HELPDESK_ADMIN"]);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            return Ok(g.Licenses.ToList());
+        });
+        a.MapPost("/groups/{id}/licenses", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, LicenseWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            var sku = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("sku").GetString()!;
+            if (!blueId.Data.Tenants[c.Tid].Seats.ContainsKey(sku)) return Fail(422, "license_not_purchased");
+            if (g.Licenses.Contains(sku)) return Fail(409, "license_already_assigned");
+            g.Licenses.Add(sku);
+            return Ok(new { });
+        });
+        a.MapDelete("/groups/{id}/licenses/{sku}", async (HttpContext ctx, string id, string sku) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, LicenseWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            return g.Licenses.Remove(sku) ? Ok(new { }) : Fail(404, "license_not_assigned");
+        });
+
         a.MapGet("/users/deleted", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, UserWriters);

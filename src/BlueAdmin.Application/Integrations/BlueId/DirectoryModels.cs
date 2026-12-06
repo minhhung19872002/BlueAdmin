@@ -66,6 +66,9 @@ public sealed record DirectoryUser
     public bool IsResource => string.Equals(AccountType, "RESOURCE", StringComparison.Ordinal);
 }
 
+/// <summary>A group to create (BlueID CreateGroup, contract 1.23).</summary>
+public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility);
+
 public sealed record DirectoryGroup
 {
     public required string Id { get; init; }

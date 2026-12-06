@@ -53,10 +53,10 @@ internal static class FakeDirectoryApi
         restoreUntil = u.DeletedAt?.AddDays(30), futureField = "ignored-by-consumers",
     };
 
-    private static object GroupJson(FakeGroup g) => new
+    internal static object GroupJson(FakeGroup g) => new
     {
-        id = g.Id, displayName = g.DisplayName, description = (string?)null, mail = g.Mail, type = g.Type, membership = g.Membership,
-        dynamicRule = (string?)null, visibility = g.Visibility, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
+        id = g.Id, displayName = g.DisplayName, description = g.Description, mail = g.Mail, type = g.Type, membership = g.Membership,
+        dynamicRule = g.DynamicRule, visibility = g.Visibility, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
     };
 
     private static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter<FakeUser>.Parse(filter, attr => attr switch

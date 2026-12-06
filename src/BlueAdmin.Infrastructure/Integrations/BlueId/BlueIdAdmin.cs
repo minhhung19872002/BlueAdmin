@@ -58,6 +58,31 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
 
+    public async Task<SourceResult<DirectoryGroup>> CreateGroupAsync(NewGroup group, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/groups", new
+        {
+            displayName = group.DisplayName, type = group.Type, description = group.Description, mail = group.Mail,
+            membership = group.Membership, dynamicRule = group.DynamicRule, visibility = group.Visibility,
+        }, new AuditInfo("group.create", "group", group.Mail ?? group.DisplayName, group.DisplayName, new Dictionary<string, string> { ["type"] = group.Type, ["membership"] = group.Membership }), ct)).As<DirectoryGroup>();
+
+    public async Task<SourceResult<DirectoryGroup>> UpdateGroupAsync(string id, IReadOnlyDictionary<string, object?> changes, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Patch, "/groups/" + Q(id), changes,
+            new AuditInfo("group.update", "group", id, displayName, new Dictionary<string, string> { ["fields"] = string.Join(",", changes.Keys) }), ct)).As<DirectoryGroup>();
+
+    public async Task<SourceResult<bool>> DeleteGroupAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/groups/" + Q(id), null, new AuditInfo("group.delete", "group", id, displayName), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> ChangeGroupOwnerAsync(string id, string userId, bool add, string? displayName, CancellationToken ct) =>
+        (await Send(add ? HttpMethod.Post : HttpMethod.Delete, "/groups/" + Q(id) + "/owners" + (add ? "" : "/" + Q(userId)), add ? new { userId } : null,
+            new AuditInfo(add ? "group.owner.add" : "group.owner.remove", "group", id, displayName, new Dictionary<string, string> { ["owner"] = userId }), ct)).AsDone();
+
+    public async Task<SourceResult<IReadOnlyList<string>>> ListGroupLicensesAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups/" + Q(id) + "/licenses", null, null, ct)).AsItems<string>();
+
+    public async Task<SourceResult<bool>> ChangeGroupLicenseAsync(string id, string sku, bool assign, string? displayName, CancellationToken ct) =>
+        (await Send(assign ? HttpMethod.Post : HttpMethod.Delete, "/groups/" + Q(id) + "/licenses" + (assign ? "" : "/" + Q(sku)), assign ? new { sku } : null,
+            new AuditInfo(assign ? "group.license.assign" : "group.license.remove", "group", id, displayName, new Dictionary<string, string> { ["sku"] = sku }), ct)).AsDone();
+
     public async Task<SourceResult<IReadOnlyList<Subscription>>> ListSubscriptionsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/subscriptions", null, null, ct)).AsItems<Subscription>(); // fresh: "used" must match the licence lists (lesson 5)
 
