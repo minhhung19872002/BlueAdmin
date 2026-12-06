@@ -290,6 +290,29 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await SetContact("E2E contact");
         await SetContact(contact);
 
+        // Guests (contract 1.23): invite, keep longer, remove; the e2e.<8 hex> name lets leftovers be found.
+        (await Read("/api/users/guests")).GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/guests");
+        var guestLocal = "e2e." + Guid.NewGuid().ToString("N")[..8];
+        var guestMail = guestLocal + "@example.test";
+        var invite = await api.PostAsync(BaseUrl + "/api/users/guests/invitations", new() { DataObject = new { email = guestMail, displayName = "E2E " + guestLocal, expiresInDays = 7 } });
+        var inviteText = await invite.TextAsync();
+        output.WriteLine($"POST guest invitation: {invite.Status} {inviteText}");
+        invite.Status.Should().Be(200, inviteText);
+        var guestId = (await invite.JsonAsync())!.Value.GetProperty("id").GetString()!;
+        try
+        {
+            var review = await api.PostAsync(BaseUrl + "/api/users/guests/" + guestId + "/review", new() { DataObject = new { expiresInDays = 30 } });
+            var reviewText = await review.TextAsync();
+            output.WriteLine($"POST guest review: {review.Status} {reviewText}");
+            review.Status.Should().Be(200, reviewText);
+            (await Read("/api/users/guests")).GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Contain(guestId);
+        }
+        finally
+        {
+            var removed = await api.DeleteAsync(BaseUrl + "/api/users/" + guestId);
+            output.WriteLine($"DELETE guest: {removed.Status}");
+        }
+
         var domainName = "e2e" + Guid.NewGuid().ToString("N")[..8] + ".test";
         var addDomain = await api.PostAsync(BaseUrl + "/api/domains", new() { DataObject = new { domain = domainName, supportedServices = new[] { "email" } } });
         var addText = await addDomain.TextAsync();
