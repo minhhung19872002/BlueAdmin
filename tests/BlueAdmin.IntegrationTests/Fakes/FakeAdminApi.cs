@@ -489,6 +489,24 @@ internal static class FakeAdminApi
             return g.Licenses.Remove(sku) ? Ok(new { }) : Fail(404, "license_not_assigned");
         });
 
+        // GET /admin/v1/users: the directory list plus isAdmin and licensed (contract 1.23).
+        a.MapGet("/users", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "HELPDESK_ADMIN", "LICENSE_ADMIN"]);
+            if (c is null) return err!;
+            var filter = FakeDirectoryApi.ParseFilter(ctx.Request.Query["filter"]);
+            if (filter is null) return Fail(400, "filter_invalid");
+            bool? Flag(string name) => bool.TryParse(ctx.Request.Query[name], out var v) ? v : null;
+            var isAdmin = Flag("isAdmin");
+            var licensed = Flag("licensed");
+            var top = int.TryParse(ctx.Request.Query["top"], out var t) ? Math.Clamp(t, 1, 999) : 100;
+            var all = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).Where(filter)
+                .Where(u => isAdmin is null || (u.AdminRoles.Count > 0) == isAdmin)
+                .Where(u => licensed is null || (u.Licenses.Count > 0) == licensed)
+                .OrderBy(u => u.DisplayName, StringComparer.Ordinal).ThenBy(u => u.Id, StringComparer.Ordinal).ToList();
+            var (page, next) = FakeDirectoryApi.Paginate(all, top, ctx.Request.Query["cursor"]);
+            return Ok(new { items = page.Select(FakeDirectoryApi.UserJson), nextCursor = next, count = ctx.Request.Query["count"] == "true" ? all.Count : (int?)null });
+        });
         a.MapGet("/users/deleted", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, UserWriters);

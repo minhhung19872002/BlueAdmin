@@ -206,6 +206,17 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Lists_admins_from_BlueIDs_admin_api()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/users");
+        await page.GetByRole(AriaRole.Tab, new() { Name = "Admins" }).ClickAsync();
+        await page.GetByRole(AriaRole.Cell, new() { Name = fx.GlobalAdmin.DisplayName }).First.WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "admins view");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Shows_BlueIDs_failed_sign_ins_report()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "failed" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Failed Signer");

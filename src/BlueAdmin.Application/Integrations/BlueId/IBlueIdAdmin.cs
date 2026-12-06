@@ -39,6 +39,9 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/users: the directory query plus <c>isAdmin</c> and <c>licensed</c> (contract 1.23, B-03).</summary>
+    Task<SourceResult<Page<DirectoryUser>>> ListUsersAsync(UserQuery query, bool? isAdmin, bool? licensed, CancellationToken ct);
+
     /// <summary>GET /admin/v1/tenant (contract 1.23, B-03).</summary>
     Task<SourceResult<TenantSettings>> GetTenantSettingsAsync(CancellationToken ct);
 

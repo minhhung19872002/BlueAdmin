@@ -73,9 +73,17 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         var blockedIds = blockedView.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();
         blockedIds.Should().Contain(blocked.Id).And.OnlyContain(id => !fx.BlueId.Data.Users[id].AccountEnabled);
 
-        var admins = await b.GetAsync("/api/users?view=admins");
-        admins.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await admins.Content.ReadAsStringAsync()).Should().Contain("view_awaiting_blueid");
+        // Roles and licences are filtered by BlueID's /admin/v1/users (isAdmin, licensed — contract 1.23, B-03).
+        async Task<List<string>> Ids(string view) => (await b.GetJsonAsync<JsonElement>($"/api/users?view={view}&top=200"))
+            .GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();
+        (await Ids("admins")).Should().Contain(fx.GlobalAdmin.Id).And.OnlyContain(id => fx.BlueId.Data.Users[id].AdminRoles.Count > 0);
+        var licensedUser = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("lic") + "@acme.test", "Licensed Person");
+        licensedUser.Licenses.Add("mail.standard");
+        var licensed = await Ids("licensed");
+        licensed.Should().Contain(licensedUser.Id).And.OnlyContain(id => fx.BlueId.Data.Users[id].Licenses.Count > 0);
+        (await Ids("unlicensed")).Should().NotContain(licensedUser.Id).And.Contain(blocked.Id);
+        var csv = await (await b.GetAsync("/api/users/export?view=licensed")).Content.ReadAsStringAsync();
+        csv.Should().Contain(licensedUser.Upn);
     }
 
     [Fact]

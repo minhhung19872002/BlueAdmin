@@ -13,17 +13,21 @@ public static class UserViews
     public const string Blocked = "blocked";
     public const string Members = "members";
 
-    /// <summary>Views that need data BlueID does not offer yet (contract 8.2 cannot filter on licenses or roles).</summary>
-    public static readonly IReadOnlyDictionary<string, string> Awaiting = new Dictionary<string, string>(StringComparer.Ordinal)
+    public const string Admins = "admins";
+    public const string Licensed = "licensed";
+    public const string Unlicensed = "unlicensed";
+
+    /// <summary>Views the directory API cannot filter (roles, licences): GET /admin/v1/users with <c>isAdmin</c>/<c>licensed</c> (contract 1.23, B-03).</summary>
+    public static readonly IReadOnlyDictionary<string, (bool? IsAdmin, bool? Licensed)> AdminApi = new Dictionary<string, (bool?, bool?)>(StringComparer.Ordinal)
     {
-        ["admins"] = "B-10",
-        ["licensed"] = "B-03",
-        ["unlicensed"] = "B-03",
+        [Admins] = (true, null),
+        [Licensed] = (null, true),
+        [Unlicensed] = (null, false),
     };
 
     public static string? Filter(string view) => view switch
     {
-        Active => "accountType ne \"RESOURCE\"",
+        Active or Admins or Licensed or Unlicensed => "accountType ne \"RESOURCE\"",
         Members => "accountType eq \"MEMBER\"",
         Guests => "accountType eq \"GUEST\"",
         Resources => "accountType eq \"RESOURCE\"",

@@ -59,6 +59,14 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
 
+    public async Task<SourceResult<Page<DirectoryUser>>> ListUsersAsync(UserQuery query, bool? isAdmin, bool? licensed, CancellationToken ct)
+    {
+        static string? B(bool? v) => v is null ? null : v.Value ? "true" : "false";
+        var q = Query(("filter", query.Filter), ("top", query.Top.ToString(CultureInfo.InvariantCulture)), ("cursor", query.Cursor), ("count", query.Count ? "true" : null),
+            ("isAdmin", B(isAdmin)), ("licensed", B(licensed)));
+        return (await Send(HttpMethod.Get, "/users" + q, null, null, ct)).As<Page<DirectoryUser>>();
+    }
+
     public async Task<SourceResult<TenantSettings>> GetTenantSettingsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/tenant", null, null, ct)).As<TenantSettings>();
 

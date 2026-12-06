@@ -136,6 +136,10 @@ body,
   min-width: 200px;
 }
 
+.ba-table-scroll {
+  overflow-x: auto;
+}
+
 .ba-link-cell {
   padding-inline: 0;
   height: auto;

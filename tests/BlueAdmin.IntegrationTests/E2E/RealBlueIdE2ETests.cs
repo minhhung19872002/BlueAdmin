@@ -227,6 +227,12 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         billing.GetProperty("subscriptions").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/subscriptions (B-11)");
         var bought = billing.GetProperty("subscriptions").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("sku").GetString()!).ToList();
         (await Read("/api/users/deleted")).GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users/deleted");
+        foreach (var view in new[] { "admins", "licensed", "unlicensed" })
+        {
+            var users = (await Read("/api/users?view=" + view + "&top=50")).GetProperty("users");
+            users.GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users?" + view + " (B-03)");
+            output.WriteLine($"view {view}: {users.GetProperty("value").GetArrayLength()} people");
+        }
         foreach (var report in new[] { "signIns?period=D7", "failedSignIns?period=D7", "inactiveUsers?period=D30", "mfaCoverage?period=D30" })
             (await Read("/api/reports/ID/" + report)).GetProperty("data").GetProperty("rows").ValueKind.Should().Be(JsonValueKind.Array, "BlueID report " + report + " (B-13)");
         var audit = await Read("/api/audit/search?services=ID");

@@ -125,7 +125,6 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         items={['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'].map((v) => ({
           key: v,
           label: t(`users.view.${v}`),
-          disabled: ['admins', 'licensed', 'unlicensed'].includes(v),
         }))}
       />
       <Space wrap className="ba-toolbar">
@@ -171,7 +170,10 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                   label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
                   disabled: !caps.data?.block.available,
                 },
-                { key: 'resetPassword', label: `${t('users.resetPassword')} — ${t('state.AwaitingBlueId', { request: caps.data?.resetPassword.awaitingRequest ?? '' })}`, disabled: true },
+                // Passwords are reset one person at a time (each is shown once); the bulk entry only says what it waits for.
+                ...(caps.data?.resetPassword.awaitingRequest
+                  ? [{ key: 'resetPassword', label: `${t('users.resetPassword')} — ${t('state.AwaitingBlueId', { request: caps.data.resetPassword.awaitingRequest })}`, disabled: true }]
+                  : []),
                 { type: 'divider' },
                 { key: 'delete', label: t('users.delete'), danger: true, disabled: !writable },
               ],
@@ -210,16 +212,10 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       </Space>
       {data && !data.ok && <SourceState result={data} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
-      <Table<UserRow>
-        rowKey="id"
-        size="middle"
-        loading={list.isFetching}
-        columns={cols}
-        dataSource={rows}
-        pagination={false}
-        rowSelection={selection}
-        scroll={{ x: true }}
-      />
+      {/* Scrolls in a wrapper, not with scroll.x: Ant Design would copy "select all" into a hidden measuring row (axe aria-hidden-focus). */}
+      <div className="ba-table-scroll">
+        <Table<UserRow> rowKey="id" size="middle" loading={list.isFetching} columns={cols} dataSource={rows} pagination={false} rowSelection={selection} />
+      </div>
       <Space className="ba-pager">
         {list.data?.count != null && <Typography.Text type="secondary">{t('users.total', { count: list.data.count })}</Typography.Text>}
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>

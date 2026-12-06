@@ -59,7 +59,7 @@ internal static class FakeDirectoryApi
         dynamicRule = g.DynamicRule, visibility = g.Visibility, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
     };
 
-    private static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter<FakeUser>.Parse(filter, attr => attr switch
+    internal static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter<FakeUser>.Parse(filter, attr => attr switch
     {
         "id" => u => u.Id,
         "userPrincipalName" => u => u.Upn,
@@ -79,7 +79,7 @@ internal static class FakeDirectoryApi
         _ => null,
     });
 
-    private static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor)
+    internal static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor)
     {
         var offset = string.IsNullOrEmpty(cursor) ? 0 : int.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(cursor)), System.Globalization.CultureInfo.InvariantCulture);
         var page = all.Skip(offset).Take(top).ToList();

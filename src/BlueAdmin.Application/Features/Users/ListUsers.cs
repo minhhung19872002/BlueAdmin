@@ -12,7 +12,6 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
 {
     public static string BuildFilter(string view, string? search)
     {
-        if (UserViews.Awaiting.ContainsKey(view)) throw AppException.Invalid("view_awaiting_blueid", "view");
         var parts = new List<string>();
         var viewFilter = UserViews.Filter(view) ?? throw AppException.Invalid("view_unknown", "view");
         parts.Add(viewFilter);
@@ -32,12 +31,21 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
     };
 }
 
-public sealed class ListUsersHandler(IBlueIdDirectory directory) : IRequestHandler<ListUsers, UserListDto>
+/// <summary>One page of a view: from the directory API, or from /admin/v1/users for the admin and licence views.</summary>
+public static class UserPages
+{
+    public static Task<SourceResult<Page<DirectoryUser>>> FetchAsync(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, string view, UserQuery query, CancellationToken ct) =>
+        UserViews.AdminApi.TryGetValue(view, out var flags)
+            ? blueIdAdmin.ListUsersAsync(query, flags.IsAdmin, flags.Licensed, ct)
+            : directory.ListUsersAsync(query, ct);
+}
+
+public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin) : IRequestHandler<ListUsers, UserListDto>
 {
     public async Task<UserListDto> Handle(ListUsers r, CancellationToken ct)
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
-        var result = await directory.ListUsersAsync(new UserQuery
+        var result = await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
         {
             Filter = ListUsers.BuildFilter(r.View, r.Search),
             OrderBy = ListUsers.Order(r.OrderBy),
@@ -62,7 +70,7 @@ public sealed record ExportUsers(string View, string? Search, IReadOnlyList<stri
     public const int MaxRows = 99_900;
 }
 
-public sealed class ExportUsersHandler(IBlueIdDirectory directory, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
+public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
 {
     public async Task<string> Handle(ExportUsers r, CancellationToken ct)
     {
@@ -74,7 +82,7 @@ public sealed class ExportUsersHandler(IBlueIdDirectory directory, IActionRecord
         var rows = 0;
         do
         {
-            var page = (await directory.ListUsersAsync(new UserQuery
+            var page = (await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).OrThrow();
