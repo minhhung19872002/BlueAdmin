@@ -31,10 +31,12 @@ export function ResourcesPage({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<ResourceForm>();
   const verified = domains.data?.value ?? [];
+  const defaultDomain = verified.find((d) => d.isDefault)?.name ?? verified[0]?.name;
 
   const submit = async (v: ResourceForm) => {
     try {
-      const created = await create.mutateAsync(v);
+      // The drawer may have opened before the domains came, so its initial value can be empty: use the default then.
+      const created = await create.mutateAsync({ ...v, domain: v.domain || defaultDomain! });
       setOpen(false);
       navigate(`/users/${created.id}`);
     } catch (e) {
@@ -84,7 +86,8 @@ export function ResourcesPage({ me }: { me: Me }) {
         </Button>
       </Space>
       <Drawer open={open} width={520} title={t('resources.add')} onClose={() => setOpen(false)} destroyOnClose>
-        <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: 'ROOM', domain: verified.find((d) => d.isDefault)?.name }} onFinish={(v) => void submit(v)}>
+        <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: 'ROOM', domain: defaultDomain }} onFinish={(v) => void submit(v)}>
+          {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
           <Form.Item name="kind" label={t('resources.kind')}>
             <Select options={['ROOM', 'EQUIPMENT', 'SHARED_MAILBOX'].map((k) => ({ value: k, label: t(`resources.kinds.${k}`) }))} />
           </Form.Item>
@@ -96,8 +99,8 @@ export function ResourcesPage({ me }: { me: Me }) {
               <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }]}>
                 <Input aria-label={t('resources.address')} />
               </Form.Item>
-              <Form.Item name="domain" noStyle>
-                <Select aria-label={t('users.field.domain')} className="ba-domain-select" options={verified.map((d) => ({ value: d.name, label: `@${d.name}` }))} />
+              <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (v || defaultDomain ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
+                <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} placeholder={defaultDomain && `@${defaultDomain}`} options={verified.map((d) => ({ value: d.name, label: `@${d.name}` }))} />
               </Form.Item>
             </Space.Compact>
           </Form.Item>
@@ -114,7 +117,7 @@ export function ResourcesPage({ me }: { me: Me }) {
             <Input maxLength={256} />
           </Form.Item>
           <Alert type="info" showIcon className="ba-gap" message={t('resources.permissionsHelp')} />
-          <Button type="primary" htmlType="submit" loading={create.isPending}>
+          <Button type="primary" htmlType="submit" loading={create.isPending || domains.isPending} disabled={domains.isPending}>
             {t('resources.add')}
           </Button>
         </Form>
