@@ -284,6 +284,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GotoAsync(fx.BaseUrl + "/reports");
         await page.GetByRole(AriaRole.Combobox, new() { Name = "Choose a report" }).ClickAsync();
         await page.Keyboard.TypeAsync("Failed sign");
+        // The report list loads asynchronously: press Enter only once the option is in the list, not on a list still empty.
+        await page.Locator(".ant-select-item-option-content").GetByText("Failed sign-ins", new() { Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
         await page.Keyboard.PressAsync("Enter");
         await page.GetByRole(AriaRole.Columnheader, new() { Name = "Failures" }).WaitForAsync(new() { Timeout = 20_000 });
         await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).WaitForAsync();
