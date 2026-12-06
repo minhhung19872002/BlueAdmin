@@ -1,0 +1,90 @@
+# Vận hành BlueAdmin (production)
+
+## 1. Thành phần
+
+| Dịch vụ | Ảnh | Vai trò |
+|---|---|---|
+| `caddy` | `caddy:2-alpine` | TLS (ACME, hoặc CA nội bộ khi `BA_SITE=localhost`), HTTP/2, HSTS, kiểm `/healthz` của `api` |
+| `api` | `blueadmin/api` (Dockerfile ở gốc kho) | BFF .NET + giao diện React tĩnh; chạy người dùng `app` (không root), cổng 8080 chỉ trong mạng compose |
+| `postgres` | `postgres:16-alpine` | Dữ liệu riêng của BlueAdmin (mục 5 đặc tả); migration tự chạy khi `api` khởi động |
+| `valkey` | `valkey/valkey:8-alpine` | Phiên BFF, đệm ngắn, khoá chống chạy trùng — không lưu đĩa (mất thì người dùng đăng nhập lại) |
+
+Việc nền (Hangfire, lược đồ `jobs` trong PostgreSQL) chạy trong `api`: dò tình trạng mỗi phút, thư tóm tắt mỗi 15 phút. Chạy nhiều bản
+`api` được (Hangfire khoá việc qua PostgreSQL); phiên dùng chung qua Valkey.
+
+## 2. Chuẩn bị
+
+1. **Đăng ký ở BlueID** (yêu cầu B-01): tài nguyên `BA_BLUEID_RESOURCE`, ứng dụng `blueadmin` (`private_key_jwt`) với
+   `redirectUris = https://<BA_SITE>/signin-oidc`, `backchannelLogoutUri = https://<BA_SITE>/blueid/backchannel-logout`,
+   `eventEndpoint = https://<BA_SITE>/blueid/events`.
+2. **Khoá riêng** của client (EC P-256, PKCS#8), chỉ ở máy chủ:
+   `openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out deploy/secrets/blueadmin-client.key.pem`.
+   Đưa JWK công khai (kid = `BA_BLUEID_KEYID`) cho người vận hành BlueID. Tệp được gắn vào container như Docker secret.
+3. `cp deploy/.env.example deploy/.env` và điền. `deploy/.env`, `deploy/secrets/`, `deploy/ca/*.crt` **không** commit.
+4. Biến `GITHUB_PACKAGES_TOKEN` (read:packages) khi build: được truyền như BuildKit secret, không nằm trong lớp ảnh nào.
+
+## 3. Chạy
+
+```bash
+export GITHUB_PACKAGES_TOKEN=...            # chỉ cần khi build
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env ps
+curl -fsS https://$BA_SITE/healthz          # {"status":"OPERATIONAL"}
+```
+
+**Với BlueID dev** (BlueID docs/12 §3): lấy CA gốc của Caddy dev rồi dùng lớp phủ vào mạng `blueid-dev_bidnet`:
+
+```bash
+docker exec blueid-dev-caddy-1 cat /data/caddy/pki/authorities/local/root.crt > deploy/ca/blueid-dev-root.crt
+# deploy/.env: BA_SITE=localhost, BA_BLUEID_ISSUER=https://id.blue.test:54443/, BA_BLUEID_RESOURCE=https://api.admin.blue.test
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.blueid-dev.yml --env-file deploy/.env up -d --build
+# https://localhost:55443/
+```
+
+Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFILE`); kiểm chứng chỉ không bao giờ bị tắt.
+
+## 4. Cấu hình (biến `BA_…`)
+
+| Biến | Ý nghĩa |
+|---|---|
+| `BA_SITE` | Tên máy công khai; cũng là `AllowedHosts` và gốc liên kết trong thư |
+| `BA_BLUEID_ISSUER`, `BA_BLUEID_RESOURCE`, `BA_BLUEID_CLIENTID`, `BA_BLUEID_KEYID` | Hợp đồng BlueID 1.21 |
+| `BA_BLUEID_ADMINURL` | Cổng quản trị BlueID, hiện ở "Trung tâm quản trị chuyên sâu" |
+| `BA_PLATFORMADMINURL` | Trang quản trị nền tảng BlueID, hiện ở tổng quan người điều hành |
+| `BA_SMTPHOST`, `BA_SMTPPORT`, `BA_MAILFROM` | Thư sự cố, tóm tắt, trả lời hỗ trợ; trống = không gửi (giao diện báo rõ) |
+| Sản phẩm | `BA_PRODUCTS__0__KEY`, `__NAME`, `__RESOURCE`, `__SCOPE`, `__BASEURL`, `__ADMINCENTERURL`, `__SKUS__0` … (thêm vào `environment` của `api`) |
+| `BA_JOBSENABLED` | `false` tắt việc nền ở một bản `api` |
+
+## 5. Sao lưu, khôi phục
+
+- Chỉ PostgreSQL cần sao lưu (nhật ký thao tác có chuỗi băm, yêu cầu hỗ trợ và tệp đính kèm, bài thông báo, sự cố, tuỳ chọn):
+  `docker compose -f deploy/docker-compose.yml exec postgres pg_dump -U blueadmin -Fc blueadmin > blueadmin-$(date +%F).dump`.
+- Khôi phục: `pg_restore -U blueadmin -d blueadmin --clean` vào container mới rồi khởi động `api`.
+- Sau khôi phục, kiểm chuỗi nhật ký: `GET /api/audit/verify` (quản trị viên có quyền đọc nhật ký).
+- Valkey không cần sao lưu. Khoá bảo vệ dữ liệu (cookie) nằm trong Valkey: mất thì mọi người đăng nhập lại.
+
+## 6. Nâng cấp
+
+`git pull && docker compose … up -d --build api`. Migration chạy khi khởi động; nếu lỗi, `api` không lên và Caddy trả 503 — xem
+`docker compose … logs api`. Quay lại: chạy ảnh cũ (`BA_IMAGE=blueadmin/api:<tag>`) với bản sao lưu trước nâng cấp.
+
+## 7. Bảo mật đã rà (Phase 9)
+
+- BFF: trình duyệt chỉ có cookie `__Host-` HttpOnly SameSite=Lax; thẻ BlueID ở máy chủ (Valkey).
+- Mọi yêu cầu ghi cần tiêu đề CSRF; mọi endpoint khai quyền (phép thử quét); quyền kiểm ở máy chủ và ở hệ thống đích.
+- CSP `script-src 'self'`, `frame-ancestors 'none'`, `form-action` chỉ tới BlueID; `nosniff`, `Referrer-Policy: no-referrer`, HSTS.
+- `X-Forwarded-*` chỉ được tin từ mạng riêng/loopback (Caddy) — IP trong nhật ký không giả được từ ngoài.
+- Tệp đính kèm: ≤ 10 MB, loại cho phép, tên làm sạch, luôn tải xuống (không hiển thị trong trang).
+- CSV xuất: ô bắt đầu bằng `= + - @` được vô hiệu (chống chèn công thức). Báo cáo ẩn tên áp cả vào CSV.
+- Liên kết từ sản phẩm chỉ nhận `https` (hoặc `http` loopback khi dev).
+- Đăng nhập: BlueID từ chối/không tới được → trang lỗi có mã ổn định (`blueid_invalid_client`, `blueid_unreachable`), không 500.
+
+## 8. Xử lý sự cố
+
+| Triệu chứng | Nguyên nhân thường gặp |
+|---|---|
+| Caddy 503 "no upstreams" | `api` chưa lên (migration, thiếu biến bắt buộc) hoặc `/healthz` trả 400 vì `BA_SITE` khác `Host` |
+| `/signin-error?code=blueid_invalid_client` | Client `blueadmin` chưa đăng ký ở BlueID (B-01) hoặc sai `BA_BLUEID_CLIENTID` |
+| `blueid_unreachable`, lỗi chứng chỉ trong log | Sai `BA_BLUEID_ISSUER`, chưa vào mạng của BlueID, hoặc thiếu CA riêng (`BA_BLUEID__CAFILE`) |
+| Trang hiện "Chờ BlueID (B-xx)" | Chức năng cần một yêu cầu BlueID chưa cài — xem `docs/yeu-cau/B-blueid.md` |
+| Một sản phẩm báo "không tới được" | Sản phẩm hỏng/chậm (thời gian chờ 3 s); các phần khác vẫn chạy; tình trạng dịch vụ mở sự cố tự động |

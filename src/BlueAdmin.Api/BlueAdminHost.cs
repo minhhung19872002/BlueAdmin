@@ -71,8 +71,14 @@ public static class BlueAdminHost
         builder.Services.Configure<ForwardedHeadersOptions>(o =>
         {
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+            // Only a proxy on a private or loopback network (Caddy in the compose network) may set the client IP and scheme;
+            // the IP goes into the audit log, so it must not be spoofable from outside.
             o.KnownIPNetworks.Clear();
             o.KnownProxies.Clear();
+            foreach (var net in TrustedProxyNetworks)
+            {
+                o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(net));
+            }
         });
         builder.Services.AddBlueAdminJobs(builder.Configuration, options);
 
@@ -111,6 +117,8 @@ public static class BlueAdminHost
         });
         return app;
     }
+
+    private static readonly string[] TrustedProxyNetworks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128", "fc00::/7"];
 
     public static async Task MigrateAsync(WebApplication app)
     {

@@ -1,0 +1,22 @@
+# TLS and HTTP/2 in front of BlueAdmin. BA_SITE is the public host name (Caddy gets a certificate for it);
+# "localhost" uses Caddy's internal CA for a local run.
+{
+	email {$BA_ACME_EMAIL:admin@localhost}
+}
+
+{$BA_SITE:localhost} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy api:8080 {
+		header_up X-Forwarded-Proto {scheme}
+		health_uri /healthz
+		health_interval 15s
+		# The api only answers its public host name (AllowedHosts).
+		health_headers {
+			Host {$BA_SITE:localhost}
+		}
+	}
+}

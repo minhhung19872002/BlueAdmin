@@ -1,0 +1,83 @@
+# BlueAdmin production stack: Caddy (TLS) -> api (BFF + web) -> PostgreSQL, Valkey.
+# Run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d   (see docs/06-van-hanh.md)
+name: blueadmin
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "${BA_HTTP_PORT:-80}:80"
+      - "${BA_HTTPS_PORT:-443}:443"
+    environment:
+      BA_SITE: ${BA_SITE:-localhost}
+      BA_ACME_EMAIL: ${BA_ACME_EMAIL:-admin@localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  api:
+    image: ${BA_IMAGE:-blueadmin/api:latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      secrets: [github_packages_token]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_healthy }
+    environment:
+      BA_CONNECTIONSTRINGS__DB: "Host=postgres;Database=blueadmin;Username=blueadmin;Password=${BA_DB_PASSWORD:?set BA_DB_PASSWORD}"
+      BA_VALKEY: "valkey:6379"
+      BA_BLUEID__ISSUER: ${BA_BLUEID_ISSUER:?set BA_BLUEID_ISSUER}
+      BA_BLUEID__CLIENTID: ${BA_BLUEID_CLIENTID:-blueadmin}
+      BA_BLUEID__RESOURCE: ${BA_BLUEID_RESOURCE:?set BA_BLUEID_RESOURCE}
+      BA_BLUEID__KEYFILE: /run/secrets/blueadmin_client_key
+      BA_BLUEID__KEYID: ${BA_BLUEID_KEYID:-}
+      BA_BLUEID__CAFILE: ${BA_BLUEID_CAFILE:-}
+      BA_BLUEID__ADMINURL: ${BA_BLUEID_ADMINURL:-}
+      BA_PUBLICURL: https://${BA_SITE:-localhost}
+      BA_SMTPHOST: ${BA_SMTPHOST:-}
+      BA_SMTPPORT: ${BA_SMTPPORT:-25}
+      BA_MAILFROM: ${BA_MAILFROM:-admin-center@localhost}
+      BA_PLATFORMADMINURL: ${BA_PLATFORMADMINURL:-}
+      BA_ALLOWEDHOSTS: ${BA_SITE:-localhost}
+    secrets: [blueadmin_client_key]
+    volumes:
+      - ${BA_CA_DIR:-./ca}:/etc/blueadmin/ca:ro
+    expose: ["8080"]
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: blueadmin
+      POSTGRES_USER: blueadmin
+      POSTGRES_PASSWORD: ${BA_DB_PASSWORD:?set BA_DB_PASSWORD}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blueadmin"]
+      interval: 5s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+secrets:
+  blueadmin_client_key:
+    file: ${BA_CLIENT_KEY_FILE:-./secrets/blueadmin-client.key.pem}
+  github_packages_token:
+    environment: GITHUB_PACKAGES_TOKEN
+
+volumes:
+  pg: {}
+  caddy-data: {}
+  caddy-config: {}

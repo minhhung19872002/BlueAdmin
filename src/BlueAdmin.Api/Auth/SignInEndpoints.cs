@@ -17,12 +17,22 @@ public static class SignInEndpoints
 
     public static IEndpointRouteBuilder MapSignIn(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/signin", (string? returnUrl, bool? reauth, string? claims) =>
+        app.MapGet("/signin", async (HttpContext ctx, ILoggerFactory logs, string? returnUrl, bool? reauth, string? claims) =>
         {
             var props = new AuthenticationProperties { RedirectUri = SafeReturn(returnUrl) };
             if (reauth == true) props.Items[AuthSetup.ReauthParameter] = "1";
             if (!string.IsNullOrEmpty(claims) && claims.Length < 2048) props.Items["claims"] = claims;
-            return Results.Challenge(props, [AuthSetup.OidcScheme]);
+            try
+            {
+                await ctx.ChallengeAsync(AuthSetup.OidcScheme, props);
+            }
+            catch (Exception ex) when (ex is OpenIdConnectProtocolException or HttpRequestException or InvalidOperationException)
+            {
+                // BlueID refused the request (e.g. client not registered) or could not be reached: a page with a stable code, not a 500.
+                logs.CreateLogger("BlueAdmin.SignIn").LogError(ex, "Sign-in could not start");
+                var error = ex is OpenIdConnectProtocolException && ex.Data["error"] is string e && e.All(c => char.IsAsciiLetterLower(c) || c == '_') ? "blueid_" + e : "blueid_unreachable";
+                ctx.Response.Redirect("/signin-error?code=" + error);
+            }
         }).AllowAnonymous();
 
         // POST with CSRF (under /api): ends the BlueAdmin session and gives the BlueID end-session URL (contract 6, id_token_hint).

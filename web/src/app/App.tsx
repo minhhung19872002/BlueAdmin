@@ -1,46 +1,143 @@
-import { useEffect, useMemo, useState } from 'react';
-import { App as AntApp, ConfigProvider, Spin } from 'antd';
-import enUS from 'antd/locale/en_US';
-import viVN from 'antd/locale/vi_VN';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { useMe } from '../api/me';
-import { applyLocale, normalizeLocale } from '../i18n';
-import { cssVars, themeFor } from '../theme/theme';
-import type { Mode } from '../theme/tokens';
-import { AppShell } from '../components/AppShell';
-import { ErrorView, NoAccessPage, NotFoundPage, SignedOutPage, SignInErrorPage } from '../components/Pages';
-import { HomePage } from '../modules/home/HomePage';
-import { UsersPage } from '../modules/users/UsersPage';
-import { DeletedUsersPage } from '../modules/users/DeletedUsersPage';
-import { GroupsPage } from '../modules/groups/GroupsPage';
-import { ResourcesPage } from '../modules/groups/ResourcesPage';
-import { RolesPage } from '../modules/roles/RolesPage';
-import { BillingPage } from '../modules/billing/BillingPage';
-import { DomainsPage } from '../modules/setup/DomainsPage';
-import { SetupGuidePage } from '../modules/setup/SetupGuidePage';
-import { ServicesPage } from '../modules/settings/ServicesPage';
-import { SecurityPage } from '../modules/settings/SecurityPage';
-import { OrgProfilePage } from '../modules/settings/OrgProfilePage';
-import { HealthPage } from '../modules/health/HealthPage';
-import { MessagesPage } from '../modules/messages/MessagesPage';
-import { SupportPage } from '../modules/support/SupportPage';
-import { OperatorIncidentsPage, OperatorOverviewPage, OperatorPostsPage, OperatorSupportPage } from '../modules/operator/OperatorPages';
-import { ReportsPage } from '../modules/reports/ReportsPage';
-import { AuditPage } from '../modules/reports/AuditPage';
-import { RecommendationsPage } from '../modules/home/RecommendationsPage';
-import { AdminCentersPage } from '../modules/home/AdminCentersPage';
-import { UiPrefsContext } from './prefs';
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { App as AntApp, ConfigProvider, Spin } from "antd";
+import enUS from "antd/locale/en_US";
+import viVN from "antd/locale/vi_VN";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { useMe } from "../api/me";
+import { applyLocale, normalizeLocale } from "../i18n";
+import { cssVars, themeFor } from "../theme/theme";
+import type { Mode } from "../theme/tokens";
+import { AppShell } from "../components/AppShell";
+import {
+  ErrorView,
+  NoAccessPage,
+  NotFoundPage,
+  SignedOutPage,
+  SignInErrorPage,
+} from "../components/Pages";
+import { HomePage } from "../modules/home/HomePage";
+import { UiPrefsContext } from "./prefs";
+
+// Pages load on first visit so the shell and home render fast (spec 8: home frame < 1 s).
+const UsersPage = lazy(() =>
+  import("../modules/users/UsersPage").then((m) => ({ default: m.UsersPage })),
+);
+const DeletedUsersPage = lazy(() =>
+  import("../modules/users/DeletedUsersPage").then((m) => ({
+    default: m.DeletedUsersPage,
+  })),
+);
+const GroupsPage = lazy(() =>
+  import("../modules/groups/GroupsPage").then((m) => ({
+    default: m.GroupsPage,
+  })),
+);
+const ResourcesPage = lazy(() =>
+  import("../modules/groups/ResourcesPage").then((m) => ({
+    default: m.ResourcesPage,
+  })),
+);
+const RolesPage = lazy(() =>
+  import("../modules/roles/RolesPage").then((m) => ({ default: m.RolesPage })),
+);
+const BillingPage = lazy(() =>
+  import("../modules/billing/BillingPage").then((m) => ({
+    default: m.BillingPage,
+  })),
+);
+const DomainsPage = lazy(() =>
+  import("../modules/setup/DomainsPage").then((m) => ({
+    default: m.DomainsPage,
+  })),
+);
+const SetupGuidePage = lazy(() =>
+  import("../modules/setup/SetupGuidePage").then((m) => ({
+    default: m.SetupGuidePage,
+  })),
+);
+const ServicesPage = lazy(() =>
+  import("../modules/settings/ServicesPage").then((m) => ({
+    default: m.ServicesPage,
+  })),
+);
+const SecurityPage = lazy(() =>
+  import("../modules/settings/SecurityPage").then((m) => ({
+    default: m.SecurityPage,
+  })),
+);
+const OrgProfilePage = lazy(() =>
+  import("../modules/settings/OrgProfilePage").then((m) => ({
+    default: m.OrgProfilePage,
+  })),
+);
+const HealthPage = lazy(() =>
+  import("../modules/health/HealthPage").then((m) => ({
+    default: m.HealthPage,
+  })),
+);
+const MessagesPage = lazy(() =>
+  import("../modules/messages/MessagesPage").then((m) => ({
+    default: m.MessagesPage,
+  })),
+);
+const SupportPage = lazy(() =>
+  import("../modules/support/SupportPage").then((m) => ({
+    default: m.SupportPage,
+  })),
+);
+const OperatorIncidentsPage = lazy(() =>
+  import("../modules/operator/OperatorPages").then((m) => ({
+    default: m.OperatorIncidentsPage,
+  })),
+);
+const OperatorOverviewPage = lazy(() =>
+  import("../modules/operator/OperatorPages").then((m) => ({
+    default: m.OperatorOverviewPage,
+  })),
+);
+const OperatorPostsPage = lazy(() =>
+  import("../modules/operator/OperatorPages").then((m) => ({
+    default: m.OperatorPostsPage,
+  })),
+);
+const OperatorSupportPage = lazy(() =>
+  import("../modules/operator/OperatorPages").then((m) => ({
+    default: m.OperatorSupportPage,
+  })),
+);
+const ReportsPage = lazy(() =>
+  import("../modules/reports/ReportsPage").then((m) => ({
+    default: m.ReportsPage,
+  })),
+);
+const AuditPage = lazy(() =>
+  import("../modules/reports/AuditPage").then((m) => ({
+    default: m.AuditPage,
+  })),
+);
+const RecommendationsPage = lazy(() =>
+  import("../modules/home/RecommendationsPage").then((m) => ({
+    default: m.RecommendationsPage,
+  })),
+);
+const AdminCentersPage = lazy(() =>
+  import("../modules/home/AdminCentersPage").then((m) => ({
+    default: m.AdminCentersPage,
+  })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
 function initialMode(): Mode {
-  const saved = localStorage.getItem('ba-mode');
-  if (saved === 'dark' || saved === 'light') return saved;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const saved = localStorage.getItem("ba-mode");
+  if (saved === "dark" || saved === "light") return saved;
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
 }
 
 function SignedInApp() {
@@ -50,90 +147,142 @@ function SignedInApp() {
     if (me.data) void applyLocale(me.data.locale);
   }, [me.data]);
 
-  if (me.isPending) return <Spin size="large" tip={t('app.loading')} fullscreen />;
-  if (me.isError) return <ErrorView error={me.error} onRetry={() => void me.refetch()} />;
+  if (me.isPending)
+    return <Spin size="large" tip={t("app.loading")} fullscreen />;
+  if (me.isError)
+    return <ErrorView error={me.error} onRetry={() => void me.refetch()} />;
   const data = me.data;
-  if (!data.isTenantAdmin && !data.permissions.includes('Operator')) return <NoAccessPage />;
+  if (!data.isTenantAdmin && !data.permissions.includes("Operator"))
+    return <NoAccessPage />;
 
   return (
     <AppShell me={data}>
-      <Routes>
-        <Route path="/" element={<HomePage me={data} />} />
-        {data.permissions.includes('AdminCenter') && (
-          <>
-            <Route path="/recommendations" element={<RecommendationsPage me={data} />} />
-            <Route path="/admin-centers" element={<AdminCentersPage />} />
-          </>
-        )}
-        {data.permissions.includes('AuditRead') && <Route path="/reports/audit" element={<AuditPage me={data} />} />}
-        {data.permissions.includes('UsersRead') && (
-          <>
-            <Route path="/users" element={<UsersPage me={data} />} />
-            <Route path="/users/guests" element={<UsersPage me={data} initialView="guests" key="guests" />} />
-            <Route path="/users/deleted" element={<DeletedUsersPage />} />
-            <Route path="/users/:id" element={<UsersPage me={data} />} />
-          </>
-        )}
-        {data.permissions.includes('GroupsRead') && (
-          <>
-            <Route path="/groups" element={<GroupsPage />} />
-            <Route path="/groups/resources" element={<ResourcesPage me={data} />} />
-            <Route path="/groups/:id" element={<GroupsPage />} />
-          </>
-        )}
-        {data.permissions.includes('RolesRead') && <Route path="/roles" element={<RolesPage />} />}
-        {data.permissions.includes('BillingRead') && (
-          <>
-            <Route path="/billing" element={<BillingPage me={data} />} />
-            <Route path="/billing/licenses" element={<BillingPage me={data} licenses key="licenses" />} />
-          </>
-        )}
-        {data.permissions.includes('DomainsRead') && (
-          <>
-            <Route path="/setup" element={<SetupGuidePage />} />
-            <Route path="/setup/domains" element={<DomainsPage />} />
-            <Route path="/setup/domains/:domain" element={<DomainsPage />} />
-          </>
-        )}
-        {data.permissions.includes('SettingsRead') && (
-          <>
-            <Route path="/settings" element={<ServicesPage me={data} />} />
-            <Route path="/settings/services" element={<ServicesPage me={data} />} />
-            <Route path="/settings/services/:product" element={<ServicesPage me={data} />} />
-            <Route path="/settings/security" element={<SecurityPage me={data} />} />
-            <Route path="/settings/profile" element={<OrgProfilePage />} />
-          </>
-        )}
-        {data.permissions.includes('HealthRead') && (
-          <>
-            <Route path="/health" element={<HealthPage me={data} />} />
-            <Route path="/health/incidents/:id" element={<HealthPage me={data} />} />
-          </>
-        )}
-        {data.permissions.includes('MessagesRead') && (
-          <>
-            <Route path="/messages" element={<MessagesPage me={data} />} />
-            <Route path="/messages/:id" element={<MessagesPage me={data} />} />
-          </>
-        )}
-        {data.permissions.includes('SupportRead') && (
-          <>
-            <Route path="/support" element={<SupportPage me={data} />} />
-            <Route path="/support/:id" element={<SupportPage me={data} />} />
-          </>
-        )}
-        {data.permissions.includes('ReportsRead') && <Route path="/reports" element={<ReportsPage me={data} />} />}
-        {data.permissions.includes('Operator') && (
-          <>
-            <Route path="/operator" element={<OperatorOverviewPage />} />
-            <Route path="/operator/support" element={<OperatorSupportPage me={data} />} />
-            <Route path="/operator/support/:id" element={<OperatorSupportPage me={data} />} />
-            <Route path="/operator/incidents" element={<OperatorIncidentsPage me={data} />} />
-            <Route path="/operator/posts" element={<OperatorPostsPage me={data} />} />
-          </>
-        )}
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <Suspense fallback={<Spin className="ba-page" />}>
+        <Routes>
+          <Route path="/" element={<HomePage me={data} />} />
+          {data.permissions.includes("AdminCenter") && (
+            <>
+              <Route
+                path="/recommendations"
+                element={<RecommendationsPage me={data} />}
+              />
+              <Route path="/admin-centers" element={<AdminCentersPage />} />
+            </>
+          )}
+          {data.permissions.includes("AuditRead") && (
+            <Route path="/reports/audit" element={<AuditPage me={data} />} />
+          )}
+          {data.permissions.includes("UsersRead") && (
+            <>
+              <Route path="/users" element={<UsersPage me={data} />} />
+              <Route
+                path="/users/guests"
+                element={
+                  <UsersPage me={data} initialView="guests" key="guests" />
+                }
+              />
+              <Route path="/users/deleted" element={<DeletedUsersPage />} />
+              <Route path="/users/:id" element={<UsersPage me={data} />} />
+            </>
+          )}
+          {data.permissions.includes("GroupsRead") && (
+            <>
+              <Route path="/groups" element={<GroupsPage />} />
+              <Route
+                path="/groups/resources"
+                element={<ResourcesPage me={data} />}
+              />
+              <Route path="/groups/:id" element={<GroupsPage />} />
+            </>
+          )}
+          {data.permissions.includes("RolesRead") && (
+            <Route path="/roles" element={<RolesPage />} />
+          )}
+          {data.permissions.includes("BillingRead") && (
+            <>
+              <Route path="/billing" element={<BillingPage me={data} />} />
+              <Route
+                path="/billing/licenses"
+                element={<BillingPage me={data} licenses key="licenses" />}
+              />
+            </>
+          )}
+          {data.permissions.includes("DomainsRead") && (
+            <>
+              <Route path="/setup" element={<SetupGuidePage />} />
+              <Route path="/setup/domains" element={<DomainsPage />} />
+              <Route path="/setup/domains/:domain" element={<DomainsPage />} />
+            </>
+          )}
+          {data.permissions.includes("SettingsRead") && (
+            <>
+              <Route path="/settings" element={<ServicesPage me={data} />} />
+              <Route
+                path="/settings/services"
+                element={<ServicesPage me={data} />}
+              />
+              <Route
+                path="/settings/services/:product"
+                element={<ServicesPage me={data} />}
+              />
+              <Route
+                path="/settings/security"
+                element={<SecurityPage me={data} />}
+              />
+              <Route path="/settings/profile" element={<OrgProfilePage />} />
+            </>
+          )}
+          {data.permissions.includes("HealthRead") && (
+            <>
+              <Route path="/health" element={<HealthPage me={data} />} />
+              <Route
+                path="/health/incidents/:id"
+                element={<HealthPage me={data} />}
+              />
+            </>
+          )}
+          {data.permissions.includes("MessagesRead") && (
+            <>
+              <Route path="/messages" element={<MessagesPage me={data} />} />
+              <Route
+                path="/messages/:id"
+                element={<MessagesPage me={data} />}
+              />
+            </>
+          )}
+          {data.permissions.includes("SupportRead") && (
+            <>
+              <Route path="/support" element={<SupportPage me={data} />} />
+              <Route path="/support/:id" element={<SupportPage me={data} />} />
+            </>
+          )}
+          {data.permissions.includes("ReportsRead") && (
+            <Route path="/reports" element={<ReportsPage me={data} />} />
+          )}
+          {data.permissions.includes("Operator") && (
+            <>
+              <Route path="/operator" element={<OperatorOverviewPage />} />
+              <Route
+                path="/operator/support"
+                element={<OperatorSupportPage me={data} />}
+              />
+              <Route
+                path="/operator/support/:id"
+                element={<OperatorSupportPage me={data} />}
+              />
+              <Route
+                path="/operator/incidents"
+                element={<OperatorIncidentsPage me={data} />}
+              />
+              <Route
+                path="/operator/posts"
+                element={<OperatorPostsPage me={data} />}
+              />
+            </>
+          )}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
     </AppShell>
   );
 }
@@ -142,11 +291,12 @@ export function App() {
   const [mode, setModeState] = useState<Mode>(initialMode);
   const { i18n } = useTranslation();
   const setMode = (m: Mode) => {
-    localStorage.setItem('ba-mode', m);
+    localStorage.setItem("ba-mode", m);
     setModeState(m);
   };
   useEffect(() => {
-    for (const [k, v] of Object.entries(cssVars(mode))) document.documentElement.style.setProperty(k, v);
+    for (const [k, v] of Object.entries(cssVars(mode)))
+      document.documentElement.style.setProperty(k, v);
     document.documentElement.dataset.mode = mode;
   }, [mode]);
   const prefs = useMemo(() => ({ mode, setMode }), [mode]);
@@ -154,7 +304,11 @@ export function App() {
 
   return (
     <UiPrefsContext.Provider value={prefs}>
-      <ConfigProvider theme={themeFor(mode)} locale={lng === 'vi' ? viVN : enUS} direction={i18n.dir(lng)}>
+      <ConfigProvider
+        theme={themeFor(mode)}
+        locale={lng === "vi" ? viVN : enUS}
+        direction={i18n.dir(lng)}
+      >
         <AntApp>
           <QueryClientProvider client={queryClient}>
             <BrowserRouter>

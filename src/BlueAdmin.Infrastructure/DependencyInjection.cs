@@ -75,7 +75,7 @@ public static class DependencyInjection
         var root = X509CertificateLoader.LoadCertificateFromFile(caFile);
         handler.SslOptions = new SslClientAuthenticationOptions
         {
-            RemoteCertificateValidationCallback = (_, cert, _, errors) =>
+            RemoteCertificateValidationCallback = (_, cert, presented, errors) =>
             {
                 if (errors == SslPolicyErrors.None) return true;
                 if (cert is null || (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != 0) return false;
@@ -83,7 +83,13 @@ public static class DependencyInjection
                 chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
                 chain.ChainPolicy.CustomTrustStore.Add(root);
                 chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-                return chain.Build(new X509Certificate2(cert));
+                // Intermediates the server sent (Caddy's local CA signs through one); without them the chain cannot reach the root.
+                if (presented is not null)
+                {
+                    foreach (var element in presented.ChainElements) chain.ChainPolicy.ExtraStore.Add(element.Certificate);
+                }
+                using var leaf = new X509Certificate2(cert);
+                return chain.Build(leaf);
             },
         };
         return handler;

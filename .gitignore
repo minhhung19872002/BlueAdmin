@@ -15,3 +15,5 @@ deploy/dev/*.pem
 deploy/dev/*.key
 *.key.pem
 .claude/settings.local.json
+deploy/secrets/
+deploy/ca/*.crt

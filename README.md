@@ -26,6 +26,7 @@ thay mặt quản trị viên và dẫn sâu sang trang quản trị riêng củ
 | 6 — Tình trạng dịch vụ (dò nền, sự cố tự động), trung tâm thông báo + thư tóm tắt, hỗ trợ, vùng người điều hành | Xong (dò sản phẩm chờ B-06, phiên hỗ trợ/danh sách tổ chức chờ B-07) |
 | 7 — Báo cáo sử dụng gộp (biểu đồ, CSV, ẩn tên), trang chủ đầy đủ, tìm kiếm quản trị | Xong (báo cáo đăng nhập chờ B-13) |
 | 8 — Tìm nhật ký kiểm toán gộp, việc nên làm, trung tâm quản trị chuyên sâu | Xong (nhật ký BlueID chờ B-13) |
+| 9 — Hoàn thiện: Docker production + Caddy, chia nhỏ giao diện, rà bảo mật, tài liệu vận hành, rà bảng đối chiếu | Xong — stack chạy với BlueID dev; đăng nhập thật chờ đăng ký client (B-01) |
 
 ## Chạy ở máy dev
 
@@ -45,6 +46,11 @@ Thư (tóm tắt, sự cố, trả lời hỗ trợ): `BA_SMTPHOST`, `BA_SMTPPOR
 `AutoIncidentAfter`), thư tóm tắt mỗi 15 phút; tắt bằng `BA_JOBSENABLED=false`.
 
 Phát triển giao diện: `cd web && npm run dev` (cổng 5302, chuyển `/api` và `/signin` sang 5301).
+
+## Production
+
+`docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (Caddy + api + PostgreSQL + Valkey). Hướng dẫn đủ,
+chạy với BlueID dev, sao lưu, nâng cấp, xử lý sự cố: [`docs/06-van-hanh.md`](docs/06-van-hanh.md).
 
 ## Kiểm thử
 

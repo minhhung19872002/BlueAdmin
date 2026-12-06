@@ -1,0 +1,16 @@
+# Overlay for running the production stack against BlueID dev (BlueID docs/12 §3): the api joins BlueID's network,
+# where Caddy answers as id.blue.test:54443, and trusts BlueID dev's root CA (copied to deploy/ca/blueid-dev-root.crt).
+# Run: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.blueid-dev.yml --env-file deploy/.env up -d
+services:
+  api:
+    networks: [default, blueid]
+    environment:
+      BA_BLUEID__CAFILE: /etc/blueadmin/ca/blueid-dev-root.crt
+  caddy:
+    ports: !override
+      - "127.0.0.1:${BA_HTTPS_PORT:-55443}:443"
+
+networks:
+  blueid:
+    external: true
+    name: blueid-dev_bidnet

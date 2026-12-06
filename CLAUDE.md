@@ -16,4 +16,6 @@
 - Build/test: `dotnet build BlueAdmin.slnx` · `dotnet test BlueAdmin.slnx` (cần Docker cho Testcontainers)
 - Web: `cd web && npm ci && npm run build && npx vitest run`
 - Dev: `docker compose -f deploy/docker-compose.dev.yml -p blueadmin up -d` rồi `dotnet run --project src/BlueAdmin.Api`
+- Production: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (thêm `-f deploy/docker-compose.blueid-dev.yml` khi chạy với BlueID dev) — xem `docs/06-van-hanh.md`
+- Bản Release phải build sạch (`dotnet build -c Release`): analyzer coi cảnh báo là lỗi; thư mục Migrations là mã sinh (`.editorconfig`).
 - Gói BlueID: biến `GITHUB_PACKAGES_TOKEN` (read:packages), `nuget.config` ở gốc.
