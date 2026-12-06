@@ -39,6 +39,21 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/sign-in-logs, newest first (contract 1.23, B-13).</summary>
+    Task<SourceResult<IReadOnlyList<SignInEntry>>> ListSignInsAsync(string? userId, string? result, DateTimeOffset? from, DateTimeOffset? to, int top, CancellationToken ct, long? before = null);
+
+    /// <summary>GET /admin/v1/reports/failed-sign-ins?days= (B-13).</summary>
+    Task<SourceResult<IReadOnlyList<FailedSignIns>>> FailedSignInsReportAsync(int days, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/reports/inactive-users?days= (B-13).</summary>
+    Task<SourceResult<IReadOnlyList<PersonRef>>> InactiveUsersReportAsync(int days, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/reports/mfa-coverage (B-13).</summary>
+    Task<SourceResult<MfaCoverage>> MfaCoverageReportAsync(CancellationToken ct);
+
+    /// <summary>GET /admin/v1/audit-logs, newest first (contract 1.23, B-13).</summary>
+    Task<SourceResult<IReadOnlyList<BlueIdAuditEntry>>> ListAuditLogsAsync(string? action, string? actorId, DateTimeOffset from, DateTimeOffset to, int top, CancellationToken ct);
+
     /// <summary>GET /admin/v1/admin-roles — BlueID's admin roles and the roles products declare (contract 1.23, B-10).</summary>
     Task<SourceResult<IReadOnlyList<AdminRoleDefinition>>> ListAdminRolesAsync(CancellationToken ct);
 

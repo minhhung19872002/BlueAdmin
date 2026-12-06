@@ -116,6 +116,63 @@ internal static class FakeAdminApi
                 status = "ACTIVE", isTrial = kv.Key.StartsWith("chat", StringComparison.Ordinal), expiresSoon = kv.Key.StartsWith("chat", StringComparison.Ordinal), limits = new Dictionary<string, long>(),
             }).ToList());
         });
+        a.MapGet("/sign-in-logs", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. RoleReaders, "SECURITY_ADMIN", "REPORTS_READER"]);
+            if (c is null) return err!;
+            var q = ctx.Request.Query;
+            var from = q.TryGetValue("from", out var f) ? DateTimeOffset.Parse(f!, System.Globalization.CultureInfo.InvariantCulture) : DateTimeOffset.MinValue;
+            var to = q.TryGetValue("to", out var t) ? DateTimeOffset.Parse(t!, System.Globalization.CultureInfo.InvariantCulture) : DateTimeOffset.MaxValue;
+            var top = q.TryGetValue("top", out var n) ? int.Parse(n!, System.Globalization.CultureInfo.InvariantCulture) : 50;
+            return Ok(blueId.Data.SignIns.Where(s => s.TenantId == c.Tid && s.At >= from && s.At < to
+                    && (!q.ContainsKey("userId") || s.UserId == q["userId"]) && (!q.ContainsKey("result") || s.Result == q["result"]))
+                .OrderByDescending(s => s.At).Take(top).Select(s => s.Entry).ToList());
+        });
+        a.MapGet("/audit-logs", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. RoleReaders, "SECURITY_ADMIN", "REPORTS_READER", "COMPLIANCE_ADMIN"]);
+            if (c is null) return err!;
+            var q = ctx.Request.Query;
+            var from = q.TryGetValue("from", out var f) ? DateTimeOffset.Parse(f!, System.Globalization.CultureInfo.InvariantCulture) : DateTimeOffset.MinValue;
+            var to = q.TryGetValue("to", out var t) ? DateTimeOffset.Parse(t!, System.Globalization.CultureInfo.InvariantCulture) : DateTimeOffset.MaxValue;
+            var top = q.TryGetValue("top", out var n) ? int.Parse(n!, System.Globalization.CultureInfo.InvariantCulture) : 50;
+            return Ok(blueId.Data.AuditLog.Where(e => e.TenantId == c.Tid && e.At >= from && e.At < to
+                    && (!q.ContainsKey("action") || e.Action == q["action"]) && (!q.ContainsKey("actorId") || e.ActorId == q["actorId"]))
+                .OrderByDescending(e => e.At).Take(top).Select(e => e.Entry).ToList());
+        });
+
+        var reportReaders = new[] { "GLOBAL_ADMIN", "GLOBAL_READER", "SECURITY_ADMIN", "REPORTS_READER" };
+        a.MapGet("/reports/failed-sign-ins", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, reportReaders);
+            if (c is null) return err!;
+            var since = DateTimeOffset.UtcNow.AddDays(-int.Parse(ctx.Request.Query["days"]!, System.Globalization.CultureInfo.InvariantCulture));
+            return Ok(blueId.Data.SignIns.Where(s => s.TenantId == c.Tid && s.Result != "SUCCESS" && s.At >= since && s.UserId is not null).GroupBy(s => s.UserId!)
+                .Select(g => new { userId = g.Key, userPrincipalName = blueId.Data.Users.TryGetValue(g.Key, out var u) ? u.Upn : null, failures = g.Count(), last = g.Max(x => x.At), distinctIps = 1 })
+                .ToList());
+        });
+        a.MapGet("/reports/inactive-users", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, reportReaders);
+            if (c is null) return err!;
+            var since = DateTimeOffset.UtcNow.AddDays(-int.Parse(ctx.Request.Query["days"]!, System.Globalization.CultureInfo.InvariantCulture));
+            var active = blueId.Data.SignIns.Where(s => s.TenantId == c.Tid && s.Result == "SUCCESS" && s.At >= since).Select(s => s.UserId).ToHashSet();
+            return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null && !active.Contains(u.Id))
+                .Select(u => new { id = u.Id, userPrincipalName = u.Upn, displayName = u.DisplayName, lastSignInAt = (DateTimeOffset?)null }).ToList());
+        });
+        a.MapGet("/reports/mfa-coverage", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, reportReaders);
+            if (c is null) return err!;
+            var members = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).ToList();
+            var withMfa = members.Count(u => u.AdminRoles.Count > 0);
+            return Ok(new
+            {
+                members = members.Count, withMfa, percent = members.Count == 0 ? 0 : 100.0 * withMfa / members.Count, required = false,
+                without = members.Where(u => u.AdminRoles.Count == 0).Select(u => new { id = u.Id, userPrincipalName = u.Upn, displayName = u.DisplayName, lastSignInAt = (DateTimeOffset?)null }),
+            });
+        });
+
         a.MapGet("/admin-roles", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);

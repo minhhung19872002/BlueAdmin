@@ -90,7 +90,7 @@ public sealed record UserDetailDto(
     SourceDto<IReadOnlyList<DirectoryGroup>> Groups,
     SourceDto<IReadOnlyList<LicenseAssignment>> Licenses,
     SourceDto<IReadOnlyList<AdminRoleAssignment>> Roles,
-    SourceDto<object> SignIns,
+    SourceDto<IReadOnlyList<SignInEntry>> SignIns,
     IReadOnlyList<ProductTab> Products);
 
 /// <summary>A product's tab in the user panel (spec 6.2.4): the card itself is loaded separately (it can be slow).</summary>

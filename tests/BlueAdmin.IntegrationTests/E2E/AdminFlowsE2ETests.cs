@@ -141,6 +141,21 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Shows_BlueIDs_failed_sign_ins_report()
+    {
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "failed" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Failed Signer");
+        fx.BlueId.Data.AddSignIn(person, DateTimeOffset.UtcNow.AddHours(-1), "FAILURE", "invalid_password");
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await page.GotoAsync(fx.BaseUrl + "/reports");
+        await page.GetByRole(AriaRole.Combobox, new() { Name = "Choose a report" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Failed sign");
+        await page.Keyboard.PressAsync("Enter");
+        await page.GetByRole(AriaRole.Columnheader, new() { Name = "Failures" }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).WaitForAsync();
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Assigns_an_admin_role_from_the_roles_page()
     {
         var tag = "rolee2e" + Guid.NewGuid().ToString("N")[..6];

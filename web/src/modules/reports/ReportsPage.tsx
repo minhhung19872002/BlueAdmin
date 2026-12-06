@@ -2,19 +2,22 @@ import { useMemo, useState } from 'react';
 import { Alert, Button, Card, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportColumn } from '../../api/insights';
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
 import { SourceState } from '../../components/SourceState';
-import { formatBytes, formatDate, formatNumber } from '../../lib/format';
+import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib/format';
 
 const periods = ['D7', 'D30', 'D90', 'D180'];
 
 /** Cell text by the column's declared type (contract 10). Dates are UTC days, shown as dates. */
-function cell(c: ReportColumn, v: unknown, me: Me): string {
+function cell(c: ReportColumn, v: unknown, me: Me, t: TFunction): string {
   if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return t(v ? 'common.yes' : 'common.no');
+  if (c.type === 'datetime' && typeof v === 'string') return formatDateTime(v, me.locale, me.timeZone);
   if (typeof v === 'object') {
     const o = v as { displayName?: string; userPrincipalName?: string; url?: string };
     return c.type === 'user' ? `${o.displayName ?? ''}${o.userPrincipalName && o.userPrincipalName !== o.displayName ? ` (${o.userPrincipalName})` : ''}` : (o.displayName ?? o.url ?? '');
@@ -27,6 +30,7 @@ function cell(c: ReportColumn, v: unknown, me: Me): string {
 /** Usage reports (spec 6.9): active users of every product on one chart, then each product's own reports. */
 export function ReportsPage({ me }: { me: Me }) {
   const { t } = useTranslation();
+  const colLabel = (c: ReportColumn) => (c.labelKey ? t(c.labelKey, { defaultValue: c.label ?? c.key }) : (c.label ?? c.key));
   const [period, setPeriod] = useState('D30');
   const [selected, setSelected] = useState<string | undefined>();
   const [asTable, setAsTable] = useState(false);
@@ -39,8 +43,8 @@ export function ReportsPage({ me }: { me: Me }) {
       (catalog.data?.products ?? [])
         .filter((p) => p.reports.ok)
         .map((p) => ({
-          label: p.name,
-          options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: r.title ?? r.name })),
+          label: t(`systems.${p.product}`, { defaultValue: p.name }),
+          options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.name }) : (r.title ?? r.name) })),
         })),
     [catalog.data],
   );
@@ -100,7 +104,6 @@ export function ReportsPage({ me }: { me: Me }) {
             .map((s) => (
               <SourceState key={s.product} result={s.values} systemName={s.name} onRetry={() => void active.refetch()} />
             ))}
-          {catalog.data && !catalog.data.signIns.ok && <SourceState result={catalog.data.signIns} systemName={t('systems.ID')} onRetry={() => void catalog.refetch()} />}
         </Space>
       </Card>
 
@@ -132,11 +135,11 @@ export function ReportsPage({ me }: { me: Me }) {
           {def?.kind === 'DAILY' && !asTable && report.data.data.columns.some((c) => c.chart) && (
             <Card className="ba-gap">
               <LineChart
-                title={def.title ?? def.name}
+                title={def.titleKey ? t(def.titleKey, { defaultValue: def.title ?? def.name }) : (def.title ?? def.name)}
                 x={[...report.data.data.rows].reverse().map((r) => String(r.date ?? ''))}
                 series={report.data.data.columns
                   .filter((c) => c.chart)
-                  .map((c) => ({ key: c.key, label: c.label ?? c.key, values: [...report.data!.data.rows].reverse().map((r) => (typeof r[c.key] === 'number' ? (r[c.key] as number) : null)) }))}
+                  .map((c) => ({ key: c.key, label: colLabel(c), values: [...report.data!.data.rows].reverse().map((r) => (typeof r[c.key] === 'number' ? (r[c.key] as number) : null)) }))}
                 locale={me.locale}
                 formatX={day}
               />
@@ -147,7 +150,7 @@ export function ReportsPage({ me }: { me: Me }) {
             loading={report.isFetching}
             rowKey={(_, i) => String(i)}
             dataSource={report.data.data.rows}
-            columns={report.data.data.columns.map((c) => ({ title: c.label ?? c.key, key: c.key, render: (_: unknown, r: Record<string, unknown>) => cell(c, r[c.key], me) }))}
+            columns={report.data.data.columns.map((c) => ({ title: colLabel(c), key: c.key, render: (_: unknown, r: Record<string, unknown>) => cell(c, r[c.key], me, t) }))}
           />
         </>
       )}

@@ -81,6 +81,25 @@ public sealed class FakeDirectoryData
     public ConcurrentDictionary<string, FakeUser> Users { get; } = new();
     public ConcurrentDictionary<string, FakeGroup> Groups { get; } = new();
 
+    /// <summary>BlueID's sign-in log and audit log (contract 1.23, B-13): (tenant, entry as the API answers it).</summary>
+    public ConcurrentQueue<(string TenantId, DateTimeOffset At, string? UserId, string Result, object Entry)> SignIns { get; } = new();
+    public ConcurrentQueue<(string TenantId, DateTimeOffset At, string Action, string? ActorId, object Entry)> AuditLog { get; } = new();
+    private long _logIds;
+
+    public void AddSignIn(FakeUser u, DateTimeOffset at, string result = "SUCCESS", string? failureCode = null) =>
+        SignIns.Enqueue((u.TenantId, at, u.Id, result, new
+        {
+            id = Interlocked.Increment(ref _logIds), occurredAt = at, userId = u.Id, userPrincipalName = u.Upn, displayName = u.DisplayName, result, failureCode,
+            clientId = "bluemail-web", application = "BlueMail", resource = "https://api.mail.blue.test", ip = "203.0.113.7", userAgent = "Firefox", country = "VN", mfaUsed = true,
+        }));
+
+    public void AddAudit(string tenantId, DateTimeOffset at, string action, FakeUser? actor, string? entity, string? entityId) =>
+        AuditLog.Enqueue((tenantId, at, action, actor?.Id, new
+        {
+            id = Interlocked.Increment(ref _logIds), occurredAt = at, actorId = actor?.Id, actorName = actor?.DisplayName, ip = "198.51.100.4", action, result = "SUCCESS",
+            entity, entityId, oldValue = (object?)null, newValue = (object?)null,
+        }));
+
     public FakeTenant AddTenant(string id, string name, string domain)
     {
         var t = new FakeTenant { Id = id, Name = name };

@@ -227,6 +227,10 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         billing.GetProperty("subscriptions").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/subscriptions (B-11)");
         var bought = billing.GetProperty("subscriptions").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("sku").GetString()!).ToList();
         (await Read("/api/users/deleted")).GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users/deleted");
+        foreach (var report in new[] { "signIns?period=D7", "failedSignIns?period=D7", "inactiveUsers?period=D30", "mfaCoverage?period=D30" })
+            (await Read("/api/reports/ID/" + report)).GetProperty("data").GetProperty("rows").ValueKind.Should().Be(JsonValueKind.Array, "BlueID report " + report + " (B-13)");
+        var audit = await Read("/api/audit/search?services=ID");
+        audit.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("service").GetString() == "ID").GetProperty("source").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/audit-logs (B-13)");
         var roles = await Read("/api/roles");
         roles.GetProperty("globalAdmins").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/admin-role-assignments (B-10)");
         roles.GetProperty("globalAdmins").GetProperty("value").GetArrayLength().Should().BeGreaterThan(0);

@@ -23,6 +23,10 @@ public sealed class Phase8AuditCentersTests(BlueAdminFixture fx)
         }
         // Two entries at exactly the same time across products: the cursor must not drop either.
         fx.Drive.AuditLog.Add(new FakeProduct.FakeAuditEntry($"d{tag}", now.AddMinutes(-10), "drive.settings.update", tag));
+        // BlueID's own log (contract 1.23, B-13), one entry at the same time again.
+        fx.BlueId.Data.AddAudit(BlueAdminFixture.TenantA, now.AddMinutes(-10), "user.password.reset", fx.GlobalAdmin, "user", tag);
+        fx.BlueId.Data.AddAudit(BlueAdminFixture.TenantA, now.AddMinutes(-30), "policy.tokens.update", fx.GlobalAdmin, "policy", tag);
+        fx.BlueId.Data.AddAudit(BlueAdminFixture.TenantB, now.AddMinutes(-12), "user.create", null, "user", tag);
 
         using var admin = await fx.SignInAsync(fx.GlobalAdmin);
         var from = now.AddHours(-1);
@@ -39,15 +43,16 @@ public sealed class Phase8AuditCentersTests(BlueAdminFixture fx)
             if (pages == 0)
             {
                 var sources = page.GetProperty("sources").EnumerateArray().ToDictionary(s => s.GetProperty("service").GetString()!);
-                sources["ID"].GetProperty("source").GetProperty("request").GetString().Should().Be("B-13");
+                sources["ID"].GetProperty("source").GetProperty("ok").GetBoolean().Should().BeTrue();
                 sources["MAIL"].GetProperty("source").GetProperty("ok").GetBoolean().Should().BeTrue();
             }
             cursor = page.GetProperty("nextCursor").GetString();
             pages++;
         }
         while (cursor is not null && pages < 10);
-        ids.Should().OnlyHaveUniqueItems().And.HaveCount(9);
+        ids.Should().OnlyHaveUniqueItems().And.HaveCount(11, "9 product entries and BlueID's 2 of this tenant");
         ids.Should().Contain("DRIVE:d" + tag).And.Contain("MAIL:m" + tag + "0");
+        ids.Count(i => i.StartsWith("ID:", StringComparison.Ordinal)).Should().Be(2);
 
         var csv = await (await admin.GetAsync($"/api/audit/search/export.csv?from={Iso(from)}&to={Iso(to)}&q={tag}&services=MAIL")).Content.ReadAsStringAsync();
         csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().HaveCount(5);

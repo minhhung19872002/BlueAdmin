@@ -40,7 +40,7 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
             Aliases: AdminApi(Permission.UsersWrite),
             Manager: Yes(Permission.UsersWrite),
             Roles: AdminApi(Permission.RolesWrite),
-            SignIns: Wait("B-13"),
+            SignIns: AdminApi(Permission.UsersRead),
             Seats: AdminApi(Permission.UsersRead),
             DeletedUsers: AdminApi(Permission.UsersDelete),
             Guests: AdminApi(Permission.GuestsWrite),
@@ -66,7 +66,8 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blue
         var groups = directory.MemberOfAsync(u.Id, ct);
         var licenses = directory.UserLicensesAsync(u.Id, ct);
         var roles = blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
-        await Task.WhenAll(manager, reports, groups, licenses, roles);
+        var signIns = blueIdAdmin.ListSignInsAsync(u.Id, null, null, null, 20, ct);
+        await Task.WhenAll(manager, reports, groups, licenses, roles, signIns);
 
         var managerDto = manager.Result is { } m
             ? SourceDto.From(Systems.BlueId, m)
@@ -80,7 +81,7 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blue
             SourceDto.From(Systems.BlueId, groups.Result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, licenses.Result.Map<IReadOnlyList<LicenseAssignment>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, roles.Result.Map<IReadOnlyList<AdminRoleAssignment>>(l => l.Where(a => a.UserId == u.Id).ToList())),
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-13"),
+            SourceDto.From(Systems.BlueId, signIns.Result),
             u.IsResource ? [] : products.Products.Select(p => new ProductTab(p.Key, p.Name, p.AdminCenterUrl)).ToList());
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Integrations.BlueId;
@@ -57,6 +58,31 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
                 ["generated"] = (password is null).ToString().ToLowerInvariant(), ["mustChange"] = mustChange.ToString().ToLowerInvariant(),
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
+
+    public async Task<SourceResult<IReadOnlyList<SignInEntry>>> ListSignInsAsync(string? userId, string? result, DateTimeOffset? from, DateTimeOffset? to, int top, CancellationToken ct, long? before = null) =>
+        (await Send(HttpMethod.Get, "/sign-in-logs" + Query(("userId", userId), ("result", result), ("from", Time(from)), ("to", Time(to)),
+            ("before", before?.ToString(CultureInfo.InvariantCulture)), ("top", top.ToString(CultureInfo.InvariantCulture))), null, null, ct)).AsItems<SignInEntry>();
+
+    public async Task<SourceResult<IReadOnlyList<FailedSignIns>>> FailedSignInsReportAsync(int days, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/reports/failed-sign-ins?days=" + days.ToString(CultureInfo.InvariantCulture) + "&minimum=1", null, null, ct)).AsItems<FailedSignIns>();
+
+    public async Task<SourceResult<IReadOnlyList<PersonRef>>> InactiveUsersReportAsync(int days, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/reports/inactive-users?days=" + days.ToString(CultureInfo.InvariantCulture), null, null, ct)).AsItems<PersonRef>();
+
+    public async Task<SourceResult<MfaCoverage>> MfaCoverageReportAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/reports/mfa-coverage", null, null, ct)).As<MfaCoverage>();
+
+    public async Task<SourceResult<IReadOnlyList<BlueIdAuditEntry>>> ListAuditLogsAsync(string? action, string? actorId, DateTimeOffset from, DateTimeOffset to, int top, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/audit-logs" + Query(("action", action), ("actorId", actorId), ("from", Time(from)), ("to", Time(to)), ("top", top.ToString(CultureInfo.InvariantCulture))), null, null, ct))
+            .AsItems<BlueIdAuditEntry>();
+
+    private static string? Time(DateTimeOffset? t) => t?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
+
+    private static string Query(params (string Key, string? Value)[] parts)
+    {
+        var given = parts.Where(p => !string.IsNullOrEmpty(p.Value)).Select(p => p.Key + "=" + Q(p.Value!)).ToList();
+        return given.Count == 0 ? "" : "?" + string.Join("&", given);
+    }
 
     public async Task<SourceResult<IReadOnlyList<AdminRoleDefinition>>> ListAdminRolesAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/admin-roles", null, null, ct)).AsItems<AdminRoleDefinition>();

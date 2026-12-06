@@ -12,6 +12,7 @@ export interface ReportColumn {
 
 export interface ReportDefinition {
   name: string;
+  titleKey?: string | null;
   title: string | null;
   description: string | null;
   kind: string;
@@ -21,7 +22,6 @@ export interface ReportDefinition {
 
 export interface ReportCatalog {
   products: { product: string; name: string; reports: Source<ReportDefinition[]>; reportsUrl: string | null }[];
-  signIns: Source<boolean>;
   concealNames: boolean;
 }
 

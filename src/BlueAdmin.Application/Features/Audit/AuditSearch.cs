@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
 using MediatR;
 
@@ -53,11 +54,18 @@ public static class AuditRules
     public static AuditEntryDto FromProduct(string service, ProductAuditItem i) => new(service + ":" + i.Id, service, i.OccurredAt, i.Actor?.Type ?? "system", i.Actor?.Id, i.Actor?.DisplayName,
         i.Action, i.ActionLabel, i.Target?.Type, i.Target?.Id, i.Target?.DisplayName, i.Result, i.Ip, i.Details ?? []);
 
+    public static AuditEntryDto FromBlueId(BlueIdAuditEntry e) => new(Systems.BlueId + ":" + e.Id.ToString(CultureInfo.InvariantCulture), Systems.BlueId, e.OccurredAt,
+        e.ActorId is null ? "system" : "user", e.ActorId, e.ActorName, e.Action, null, e.Entity, e.EntityId, null, e.Result == "SUCCESS" ? "SUCCESS" : "FAILURE", e.Ip,
+        new Dictionary<string, string>());
+
+    public static bool Matches(AuditEntryDto e, string? q) => string.IsNullOrWhiteSpace(q)
+        || new[] { e.Action, e.ActorName, e.TargetId, e.TargetName }.Any(v => v?.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) == true);
+
     public static AuditEntryDto FromAdmin(AdminActionDto a) => new(Admin + ":" + a.Id.ToString("N"), Admin, a.At, "user", a.ActorSub, a.ActorName, a.Action, null,
         a.TargetType, a.Target, a.TargetName, a.Result == "SUCCESS" ? "SUCCESS" : "FAILURE", a.Ip, a.Details);
 }
 
-public sealed class SearchAuditHandler(IProductAdmin products, ISender mediator, IClock clock) : IRequestHandler<SearchAudit, AuditSearchDto>
+public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, ISender mediator, IClock clock) : IRequestHandler<SearchAudit, AuditSearchDto>
 {
     public async Task<AuditSearchDto> Handle(SearchAudit r, CancellationToken ct)
     {
@@ -95,7 +103,17 @@ public sealed class SearchAuditHandler(IProductAdmin products, ISender mediator,
             if (x.Items.IsOk) all.AddRange(x.Items.Value!);
             sources.Add(new AuditSourceDto(x.Service, x.Name, SourceDto.From(x.Service, x.Items.Map(v => v.Count), x.AdminCenterUrl)));
         }
-        if (Wants(Systems.BlueId)) sources.Add(new AuditSourceDto(Systems.BlueId, "BlueID", SourceDto.Awaiting<int>(Systems.BlueId, "B-13")));
+        if (Wants(Systems.BlueId))
+        {
+            // BlueID's own log (contract 1.23, B-13): filtered there by action and actor id; the free text is matched here.
+            var actorId = Guid.TryParse(r.Actor, out _) ? r.Actor : null;
+            var res = r.Actor is not null && actorId is null
+                ? SourceResult<IReadOnlyList<BlueIdAuditEntry>>.Ok([])
+                : await blueIdAdmin.ListAuditLogsAsync(r.Action, actorId, from, upper, Math.Min(fetch, 500), ct);
+            var items = res.Map<IReadOnlyList<AuditEntryDto>>(l => l.Select(AuditRules.FromBlueId).Where(e => AuditRules.Matches(e, r.Q)).ToList());
+            if (items.IsOk) all.AddRange(items.Value!);
+            sources.Add(new AuditSourceDto(Systems.BlueId, "BlueID", SourceDto.From(Systems.BlueId, items.Map(v => v.Count))));
+        }
 
         var merged = all.Where(e => e.OccurredAt >= from && e.OccurredAt < upper && !seen.Contains(e.Id))
             .OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Id, StringComparer.Ordinal)

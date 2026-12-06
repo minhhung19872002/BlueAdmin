@@ -103,6 +103,68 @@ public sealed record AppRoleAssignment
     public string? PrincipalName { get; init; }
 }
 
+/// <summary>One sign-in BlueID recorded (GET /admin/v1/sign-in-logs, contract 1.23, B-13).</summary>
+public sealed record SignInEntry
+{
+    public long Id { get; init; }
+    public DateTimeOffset OccurredAt { get; init; }
+    public string? UserId { get; init; }
+    public string? UserPrincipalName { get; init; }
+    public string? DisplayName { get; init; }
+    public string Result { get; init; } = "";
+    public string? FailureCode { get; init; }
+    public string? ClientId { get; init; }
+    public string? Application { get; init; }
+    public string? Resource { get; init; }
+    public string? Ip { get; init; }
+    public string? UserAgent { get; init; }
+    public string? Country { get; init; }
+    public bool MfaUsed { get; init; }
+}
+
+/// <summary>One entry of BlueID's audit log (GET /admin/v1/audit-logs, contract 1.23, B-13).</summary>
+public sealed record BlueIdAuditEntry
+{
+    public long Id { get; init; }
+    public DateTimeOffset OccurredAt { get; init; }
+    public string? ActorId { get; init; }
+    public string? ActorName { get; init; }
+    public string? Ip { get; init; }
+    public string Action { get; init; } = "";
+    public string Result { get; init; } = "";
+    public string? Entity { get; init; }
+    public string? EntityId { get; init; }
+}
+
+/// <summary>Someone in a BlueID report (PersonRef, contract 1.23).</summary>
+public sealed record PersonRef
+{
+    public required string Id { get; init; }
+    public string? UserPrincipalName { get; init; }
+    public string? DisplayName { get; init; }
+    public DateTimeOffset? LastSignInAt { get; init; }
+}
+
+/// <summary>GET /admin/v1/reports/failed-sign-ins: people with failed sign-ins in the period.</summary>
+public sealed record FailedSignIns
+{
+    public string? UserId { get; init; }
+    public string? UserPrincipalName { get; init; }
+    public int Failures { get; init; }
+    public DateTimeOffset Last { get; init; }
+    public int DistinctIps { get; init; }
+}
+
+/// <summary>GET /admin/v1/reports/mfa-coverage: members with and without multifactor authentication.</summary>
+public sealed record MfaCoverage
+{
+    public int Members { get; init; }
+    public int WithMfa { get; init; }
+    public double Percent { get; init; }
+    public bool Required { get; init; }
+    public IReadOnlyList<PersonRef> Without { get; init; } = [];
+}
+
 /// <summary>A group to create (BlueID CreateGroup, contract 1.23).</summary>
 public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility);
 

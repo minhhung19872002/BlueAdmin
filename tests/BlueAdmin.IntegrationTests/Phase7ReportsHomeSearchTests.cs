@@ -23,7 +23,10 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
             var products = catalog.GetProperty("products").EnumerateArray().ToDictionary(p => p.GetProperty("product").GetString()!);
             products["MAIL"].GetProperty("reports").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("name").GetString()).Should().Contain("activeUsers");
             products["DRIVE"].GetProperty("reports").GetProperty("ok").GetBoolean().Should().BeFalse();
-            catalog.GetProperty("signIns").GetProperty("request").GetString().Should().Be("B-13");
+            // BlueID's sign-in activity is a report source first in the list (contract 1.23, B-13).
+            catalog.GetProperty("products")[0].GetProperty("product").GetString().Should().Be("ID");
+            products["ID"].GetProperty("reports").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("name").GetString())
+                .Should().Equal("signIns", "failedSignIns", "inactiveUsers", "mfaCoverage");
 
             var active = await admin.GetJsonAsync<JsonElement>("/api/reports/active-users?period=D7");
             active.GetProperty("dates").GetArrayLength().Should().Be(7);
@@ -37,6 +40,44 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
         }
         (await admin.GetAsync("/api/reports/active-users?period=D2")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await admin.GetAsync("/api/reports/NOPE/activeUsers")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task BlueID_sign_in_activity_reports_come_from_its_admin_api_and_conceal_names()
+    {
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, "signin" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Sign In Person");
+        var now = DateTimeOffset.UtcNow;
+        fx.BlueId.Data.AddSignIn(person, now.AddHours(-3));
+        fx.BlueId.Data.AddSignIn(person, now.AddHours(-2), "FAILURE", "invalid_password");
+        fx.BlueId.Data.AddSignIn(person, now.AddHours(-1), "FAILURE", "invalid_password");
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        await SetConcealAsync(admin, false);
+        try
+        {
+            var log = await admin.GetJsonAsync<JsonElement>("/api/reports/ID/signIns?period=D7");
+            var rows = log.GetProperty("data").GetProperty("rows").EnumerateArray().Where(r => r.GetProperty("user").GetProperty("userPrincipalName").GetString() == person.Upn).ToList();
+            rows.Should().HaveCount(3);
+            rows.Select(r => r.GetProperty("result").GetString()).Should().Equal("FAILURE", "FAILURE", "SUCCESS");
+            var failed = await admin.GetJsonAsync<JsonElement>("/api/reports/ID/failedSignIns?period=D7");
+            failed.GetProperty("data").GetProperty("rows").EnumerateArray()
+                .Single(r => r.GetProperty("user").GetProperty("userPrincipalName").GetString() == person.Upn).GetProperty("failures").GetInt32().Should().Be(2);
+            var mfa = await admin.GetJsonAsync<JsonElement>("/api/reports/ID/mfaCoverage?period=D30");
+            mfa.GetProperty("data").GetProperty("rows")[0].GetProperty("members").GetInt32().Should().BeGreaterThan(0);
+            (await admin.GetAsync("/api/reports/ID/signIns?period=D180")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "the sign-in log goes back 30 days");
+            var detail = await admin.GetJsonAsync<JsonElement>($"/api/users/{person.Id}");
+            detail.GetProperty("signIns").GetProperty("value").GetArrayLength().Should().Be(3, "the user panel lists the person's recent sign-ins");
+
+            await SetConcealAsync(admin, true);
+            var hidden = await admin.GetJsonAsync<JsonElement>("/api/reports/ID/failedSignIns?period=D7");
+            hidden.GetProperty("concealed").GetBoolean().Should().BeTrue();
+            hidden.GetProperty("data").GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("user").GetProperty("userPrincipalName").GetString()).Should().NotContain(person.Upn);
+            var csv = await (await admin.GetAsync("/api/reports/ID/signIns.csv?period=D7")).Content.ReadAsStringAsync();
+            csv.Should().Contain("FAILURE").And.NotContain(person.Upn);
+        }
+        finally
+        {
+            await SetConcealAsync(admin, true);
+        }
     }
 
     [Fact]

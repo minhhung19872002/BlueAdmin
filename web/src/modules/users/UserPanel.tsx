@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Descriptions, Drawer, Form, Input, List, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd';
+import { App, Button, Descriptions, Drawer, Form, Input, List, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
@@ -41,7 +41,31 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 label: p.name,
                 children: <ProductCardTab me={me} userId={d.user.id} product={p.key} name={p.name} adminCenterUrl={p.adminCenterUrl} />,
               })),
-              { key: 'signins', label: t('users.panel.signIns'), children: <SourceState result={d.signIns} systemName={t('systems.ID')} onRetry={() => void user.refetch()} /> },
+              {
+                key: 'signins',
+                label: t('users.panel.signIns'),
+                children: d.signIns.ok ? (
+                  <Table
+                    size="small"
+                    rowKey="id"
+                    pagination={false}
+                    dataSource={d.signIns.value ?? []}
+                    locale={{ emptyText: t('common.none') }}
+                    columns={[
+                      { title: t('reports.identity.col.occurredAt'), dataIndex: 'occurredAt', render: (v: string) => formatDateTime(v, me.locale, me.timeZone) },
+                      { title: t('reports.identity.col.application'), key: 'app', render: (_, s) => s.application ?? s.clientId },
+                      {
+                        title: t('reports.identity.col.result'),
+                        key: 'result',
+                        render: (_, s) => (s.result === 'SUCCESS' ? <Tag color="success">{t('users.signIn.SUCCESS')}</Tag> : <Tag color="error">{s.failureCode ?? s.result}</Tag>),
+                      },
+                      { title: t('reports.identity.col.ip'), dataIndex: 'ip' },
+                    ]}
+                  />
+                ) : (
+                  <SourceState result={d.signIns} systemName={t('systems.ID')} onRetry={() => void user.refetch()} />
+                ),
+              },
             ]}
           />
         </>

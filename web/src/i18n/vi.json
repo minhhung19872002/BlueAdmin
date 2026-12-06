@@ -454,6 +454,9 @@
       "once": "Mật khẩu chỉ hiện lần này. Sao chép và trao cho người dùng; BlueAdmin không giữ bản nào.",
       "close": "Tôi đã sao chép",
       "done": "Đã đổi mật khẩu"
+    },
+    "signIn": {
+      "SUCCESS": "Thành công"
     }
   },
   "operation": {
@@ -1071,7 +1074,31 @@
     "productReports": "Báo cáo theo dịch vụ",
     "choose": "Chọn báo cáo",
     "exportCsv": "Xuất CSV",
-    "latency": "Số liệu trễ tối đa {{hours}} giờ."
+    "latency": "Số liệu trễ tối đa {{hours}} giờ.",
+    "identity": {
+      "signIns": "Đăng nhập (BlueID)",
+      "failedSignIns": "Đăng nhập thất bại",
+      "inactiveUsers": "Người dùng không hoạt động",
+      "mfaCoverage": "Độ phủ xác thực đa yếu tố",
+      "col": {
+        "occurredAt": "Thời gian",
+        "user": "Người dùng",
+        "application": "Ứng dụng",
+        "result": "Kết quả",
+        "failureCode": "Lỗi",
+        "mfaUsed": "Đa yếu tố",
+        "ip": "Địa chỉ IP",
+        "country": "Quốc gia",
+        "failures": "Số lần lỗi",
+        "distinctIps": "Số địa chỉ IP",
+        "last": "Lần cuối",
+        "lastSignInAt": "Đăng nhập lần cuối",
+        "members": "Thành viên",
+        "withMfa": "Có đa yếu tố",
+        "percent": "Độ phủ",
+        "required": "Bắt buộc"
+      }
+    }
   },
   "recommended": {
     "severity": {

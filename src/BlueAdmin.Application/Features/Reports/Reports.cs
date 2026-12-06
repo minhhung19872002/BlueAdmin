@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Prefs;
 using MediatR;
@@ -13,7 +14,8 @@ namespace BlueAdmin.Application.Features.Reports;
 
 public sealed record ProductReportsDto(string Product, string Name, SourceDto<IReadOnlyList<ReportDefinition>> Reports, string? ReportsUrl);
 
-public sealed record ReportCatalogDto(IReadOnlyList<ProductReportsDto> Products, SourceDto<bool> SignIns, bool ConcealNames);
+/// <summary>Every product's reports, BlueID's first (sign-in activity, contract 1.23 B-13).</summary>
+public sealed record ReportCatalogDto(IReadOnlyList<ProductReportsDto> Products, bool ConcealNames);
 
 public sealed record ReportDto(string Product, ReportData Data, bool Concealed);
 
@@ -35,6 +37,12 @@ public static class ReportRules
     public static int Days(string period) => int.Parse(period[1..], CultureInfo.InvariantCulture);
 
     public static ProductInfo Product(IProductAdmin products, string key) => products.Find(key) ?? throw AppException.NotFound("product_not_found");
+
+    /// <summary>One page of a report: BlueID's own (<see cref="IdentityReports"/>) or a product's (contract 10.2).</summary>
+    public static async Task<SourceResult<ReportData>> FetchAsync(IProductAdmin products, IBlueIdAdmin blueId, IClock clock, string product, string name, string period, string? cursor, CancellationToken ct) =>
+        product == IdentityReports.Product
+            ? await IdentityReports.GetAsync(blueId, name, period, cursor, clock.UtcNow, ct)
+            : await products.GetReportAsync(Product(products, product).Key, name, period, cursor, ct);
 
     public static async Task<(bool Conceal, string Salt)> PrivacyAsync(IBlueAdminDb db, string tenantId, CancellationToken ct)
     {
@@ -82,40 +90,40 @@ public static class ReportRules
 /// <summary>Reports each product offers (contract 10.1) — one failing product only loses its own entry.</summary>
 public sealed record GetReportCatalog : IRequest<ReportCatalogDto>;
 
-public sealed class GetReportCatalogHandler(IProductAdmin products, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetReportCatalog, ReportCatalogDto>
+public sealed class GetReportCatalogHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetReportCatalog, ReportCatalogDto>
 {
     public async Task<ReportCatalogDto> Handle(GetReportCatalog request, CancellationToken ct)
     {
         var list = await Task.WhenAll(products.Products.Select(async p =>
             new ProductReportsDto(p.Key, p.Name, SourceDto.From(p.Key, await products.ListReportsAsync(p.Key, ct), p.AdminCenterUrl), p.AdminCenterUrl)));
         var (conceal, _) = await ReportRules.PrivacyAsync(db, admin.TenantId, ct);
-        // BlueID's sign-in activity is not in contract 1.21 (request B-13).
-        return new ReportCatalogDto(list, SourceDto.Awaiting<bool>(Systems.BlueId, "B-13"), conceal);
+        var identity = new ProductReportsDto(IdentityReports.Product, "BlueID", blueIdAdmin.AdminApiEnabled
+            ? SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<ReportDefinition>>.Ok(IdentityReports.Definitions))
+            : SourceDto.Awaiting<IReadOnlyList<ReportDefinition>>(Systems.BlueId, "B-02"), null);
+        return new ReportCatalogDto([identity, .. list], conceal);
     }
 }
 
 public sealed record GetReport(string Product, string Name, string Period, string? Cursor) : IRequest<ReportDto>;
 
-public sealed class GetReportHandler(IProductAdmin products, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetReport, ReportDto>
+public sealed class GetReportHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<GetReport, ReportDto>
 {
     public async Task<ReportDto> Handle(GetReport r, CancellationToken ct)
     {
-        var p = ReportRules.Product(products, r.Product);
         var period = ReportRules.Period(r.Period);
-        var data = (await products.GetReportAsync(p.Key, r.Name, period, r.Cursor, ct)).OrThrow();
+        var data = (await ReportRules.FetchAsync(products, blueIdAdmin, clock, r.Product, r.Name, period, r.Cursor, ct)).OrThrow();
         var (conceal, salt) = await ReportRules.PrivacyAsync(db, admin.TenantId, ct);
-        return new ReportDto(p.Key, conceal ? ReportRules.Conceal(data, salt) : data, conceal);
+        return new ReportDto(r.Product, conceal ? ReportRules.Conceal(data, salt) : data, conceal);
     }
 }
 
 /// <summary>Whole period as CSV, built by BlueAdmin from the JSON pages so that concealment applies (contract 10.2).</summary>
 public sealed record ExportReport(string Product, string Name, string Period) : IRequest<string>;
 
-public sealed class ExportReportHandler(IProductAdmin products, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<ExportReport, string>
+public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ExportReport, string>
 {
     public async Task<string> Handle(ExportReport r, CancellationToken ct)
     {
-        var p = ReportRules.Product(products, r.Product);
         var period = ReportRules.Period(r.Period);
         var (conceal, salt) = await ReportRules.PrivacyAsync(db, admin.TenantId, ct);
         var sb = new StringBuilder(Users.Csv.Bom);
@@ -124,7 +132,7 @@ public sealed class ExportReportHandler(IProductAdmin products, IBlueAdminDb db,
         var count = 0;
         do
         {
-            var page = (await products.GetReportAsync(p.Key, r.Name, period, cursor, ct)).OrThrow();
+            var page = (await ReportRules.FetchAsync(products, blueIdAdmin, clock, r.Product, r.Name, period, cursor, ct)).OrThrow();
             if (conceal) page = ReportRules.Conceal(page, salt);
             if (columns is null)
             {

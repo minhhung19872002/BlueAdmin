@@ -92,7 +92,7 @@ export interface UserDetail {
   groups: Source<DirectoryGroup[]>;
   licenses: Source<LicenseAssignment[]>;
   roles: Source<{ id: string; role: string; scope: string }[]>;
-  signIns: Source<unknown>;
+  signIns: Source<{ id: number; occurredAt: string; application: string | null; clientId: string | null; result: string; failureCode: string | null; ip: string | null }[]>;
   products: ProductTab[];
 }
 

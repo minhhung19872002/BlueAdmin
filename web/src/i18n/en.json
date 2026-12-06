@@ -454,6 +454,9 @@
       "once": "This password is shown only now. Copy it and give it to the person; BlueAdmin keeps no copy.",
       "close": "I have copied it",
       "done": "Password changed"
+    },
+    "signIn": {
+      "SUCCESS": "Succeeded"
     }
   },
   "operation": {
@@ -1071,7 +1074,31 @@
     "productReports": "Reports by service",
     "choose": "Choose a report",
     "exportCsv": "Export CSV",
-    "latency": "Data is up to {{hours}} hours behind."
+    "latency": "Data is up to {{hours}} hours behind.",
+    "identity": {
+      "signIns": "Sign-ins (BlueID)",
+      "failedSignIns": "Failed sign-ins",
+      "inactiveUsers": "Inactive users",
+      "mfaCoverage": "Multifactor authentication coverage",
+      "col": {
+        "occurredAt": "Time",
+        "user": "User",
+        "application": "Application",
+        "result": "Result",
+        "failureCode": "Failure",
+        "mfaUsed": "Multifactor",
+        "ip": "IP address",
+        "country": "Country",
+        "failures": "Failures",
+        "distinctIps": "IP addresses",
+        "last": "Last",
+        "lastSignInAt": "Last sign-in",
+        "members": "Members",
+        "withMfa": "With multifactor",
+        "percent": "Coverage",
+        "required": "Required"
+      }
+    }
   },
   "recommended": {
     "severity": {
