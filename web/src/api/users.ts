@@ -250,6 +250,14 @@ export function useUserMutations() {
     }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}`), onSuccess: () => refresh() }),
     block: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/block`), onSuccess: (_, id) => refresh(id) }),
+    unblock: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/unblock`), onSuccess: (_, id) => refresh(id) }),
+    revokeSessions: useMutation({ mutationFn: (id: string) => http.post<{ sessions: number }>(`/api/users/${encodeURIComponent(id)}/revoke-sessions`) }),
+    resetMfa: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/reset-mfa`) }),
+    /** The generated password is in the answer only; it is never put in the query cache. */
+    resetPassword: useMutation({
+      mutationFn: (v: { id: string; password?: string; mustChange: boolean }) =>
+        http.post<{ password: string | null }>(`/api/users/${encodeURIComponent(v.id)}/reset-password`, { password: v.password, mustChange: v.mustChange }),
+    }),
     license: useMutation({
       mutationFn: (v: { id: string; sku: string; assign: boolean }) =>
         v.assign

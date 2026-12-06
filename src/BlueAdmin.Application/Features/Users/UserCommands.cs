@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Features.Health;
+using BlueAdmin.Application.Features.Products;
 using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Application.Security;
@@ -29,11 +31,11 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
             Delete: Yes(Permission.UsersWrite),
             Licenses: Yes(Permission.LicensesWrite),
             SetPassword: Wait("B-15"),
-            ResetPassword: Wait("B-03"),
+            ResetPassword: AdminApi(Permission.UsersResetPassword),
             Block: AdminApi(Permission.UsersWrite),
-            Unblock: Wait("B-03"),
-            RevokeSessions: Wait("B-03"),
-            ResetMfa: Wait("B-03"),
+            Unblock: AdminApi(Permission.UsersWrite),
+            RevokeSessions: AdminApi(Permission.UsersResetPassword),
+            ResetMfa: AdminApi(Permission.UsersResetPassword),
             ChangeUpn: Wait("B-15"),
             Aliases: AdminApi(Permission.UsersWrite),
             Manager: Yes(Permission.UsersWrite),
@@ -243,6 +245,63 @@ public sealed class BlockUserHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin adm
         if (r.Id == admin.Sub) throw AppException.Invalid("cannot_block_self");
         (await blueIdAdmin.DisableUserAsync(r.Id, null, ct)).OrThrow();
         return Unit.Value;
+    }
+}
+
+public sealed record UnblockUser(string Id) : IRequest<Unit>;
+
+public sealed class UnblockUserHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<UnblockUser, Unit>
+{
+    public async Task<Unit> Handle(UnblockUser r, CancellationToken ct)
+    {
+        (await blueIdAdmin.EnableUserAsync(r.Id, null, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+public sealed record RevokeUserSessions(string Id) : IRequest<RevokeSessionsResult>;
+
+public sealed record RevokeSessionsResult(int Sessions);
+
+public sealed class RevokeUserSessionsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<RevokeUserSessions, RevokeSessionsResult>
+{
+    public async Task<RevokeSessionsResult> Handle(RevokeUserSessions r, CancellationToken ct)
+    {
+        if (r.Id == admin.Sub) throw AppException.Invalid("cannot_act_on_self");
+        return new RevokeSessionsResult((await blueIdAdmin.RevokeSessionsAsync(r.Id, null, ct)).OrThrow());
+    }
+}
+
+/// <summary>Resetting MFA lets anyone with the password enrol a new factor: a sensitive action (spec 8, recent sign-in).</summary>
+public sealed record ResetUserMfa(string Id) : IRequest<Unit>;
+
+public sealed class ResetUserMfaHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IClock clock, IAppSettings settings) : IRequestHandler<ResetUserMfa, Unit>
+{
+    public async Task<Unit> Handle(ResetUserMfa r, CancellationToken ct)
+    {
+        if (r.Id == admin.Sub) throw AppException.Invalid("cannot_act_on_self");
+        ProductAccess.RequireRecentSignIn(admin, clock, settings);
+        (await blueIdAdmin.ResetMfaAsync(r.Id, null, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+/// <summary>
+/// Password reset (spec 6.2, contract 1.23 8.7): the admin types one or BlueID makes one. A generated password comes back once, is shown
+/// once and kept nowhere — BlueID does not mail passwords (D56). Sensitive action: recent sign-in.
+/// </summary>
+public sealed record ResetUserPassword(string Id, string? Password, bool MustChange) : IRequest<ResetPasswordResult>;
+
+public sealed record ResetPasswordResult(string? Password);
+
+public sealed class ResetUserPasswordHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IClock clock, IAppSettings settings) : IRequestHandler<ResetUserPassword, ResetPasswordResult>
+{
+    public async Task<ResetPasswordResult> Handle(ResetUserPassword r, CancellationToken ct)
+    {
+        if (r.Id == admin.Sub) throw AppException.Invalid("cannot_act_on_self");
+        if (r.Password is { } p && (p.Length == 0 || p.Length > 256)) throw AppException.Invalid("password_invalid", "password");
+        ProductAccess.RequireRecentSignIn(admin, clock, settings);
+        return new ResetPasswordResult((await blueIdAdmin.ResetPasswordAsync(r.Id, r.Password, r.MustChange, null, ct)).OrThrow());
     }
 }
 

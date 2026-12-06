@@ -38,6 +38,26 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> DisableUserAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/disable", null, new AuditInfo("user.signin.block", "user", id, displayName), ct)).AsDone();
 
+    public async Task<SourceResult<bool>> EnableUserAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/enable", null, new AuditInfo("user.signin.unblock", "user", id, displayName), ct)).AsDone();
+
+    public async Task<SourceResult<int>> RevokeSessionsAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/revoke-sessions", null, new AuditInfo("user.sessions.revoke", "user", id, displayName), ct))
+            .Map(r => r.Data.ValueKind == JsonValueKind.Number ? r.Data.GetInt32() : 0);
+
+    public async Task<SourceResult<bool>> ResetMfaAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/reset-mfa", null, new AuditInfo("user.mfa.reset", "user", id, displayName), ct)).AsDone();
+
+    public async Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct) =>
+        // The audit row keeps who and whether it was generated, never the password (only metadata is audited).
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/reset-password",
+            password is null ? new Dictionary<string, object> { ["mustChange"] = mustChange } : new Dictionary<string, object> { ["password"] = password, ["mustChange"] = mustChange },
+            new AuditInfo("user.password.reset", "user", id, displayName, new Dictionary<string, string>
+            {
+                ["generated"] = (password is null).ToString().ToLowerInvariant(), ["mustChange"] = mustChange.ToString().ToLowerInvariant(),
+            }), ct))
+            .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
+
     public async Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/aliases", new { address },
             new AuditInfo("user.alias.add", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();

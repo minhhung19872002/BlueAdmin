@@ -428,6 +428,21 @@
     },
     "deleted": {
       "help": "Deleted users can be restored for 30 days, then they are removed for good."
+    },
+    "sessionsRevoked": "Signed out of {{count}} sessions",
+    "resetMfaTitle": "Reset multifactor authentication for {{name}}?",
+    "resetMfaBody": "Their sign-in methods are removed; they set up a new one at the next sign-in.",
+    "resetPw": {
+      "title": "Reset password for {{name}}",
+      "generate": "Let BlueID create a strong password",
+      "type": "Type a password",
+      "password": "New password",
+      "required": "Type the new password",
+      "mustChange": "Require a change at the next sign-in",
+      "noMail": "BlueID does not email passwords: give it to the person yourself.",
+      "once": "This password is shown only now. Copy it and give it to the person; BlueAdmin keeps no copy.",
+      "close": "I have copied it",
+      "done": "Password changed"
     }
   },
   "operation": {

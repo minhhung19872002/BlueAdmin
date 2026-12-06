@@ -114,15 +114,23 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
-    public async Task Reset_password_block_and_add_domain_show_what_waits_for_BlueID()
+    public async Task Resets_a_password_shown_once_and_add_domain_shows_what_waits_for_BlueID()
     {
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "pw." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Password Person");
         var page = await fx.SignInAsync(fx.GlobalAdmin);
-        await page.GotoAsync(fx.BaseUrl + "/users/" + fx.PlainUser.Id);
-        var panel = page.GetByRole(AriaRole.Dialog);
-        var reset = panel.GetByRole(AriaRole.Button, new() { Name = "Reset password" });
-        await reset.WaitForAsync();
-        (await reset.IsDisabledAsync()).Should().BeTrue("password reset is /admin/v1 (request B-03)");
-        await AssertAccessibleAsync(page, "user details");
+        await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+        var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Password Person" });
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Reset password" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Reset password for Password Person" });
+        await dialog.GetByText("Let BlueID create a strong password").WaitForAsync();
+        await AssertAccessibleAsync(page, "reset password");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Reset password" }).ClickAsync();
+        await dialog.GetByText("This password is shown only now").WaitForAsync(new() { Timeout = 20_000 });
+        person.AdminSetPassword.Should().NotBeNullOrEmpty();
+        (await dialog.InnerTextAsync()).Should().Contain(person.AdminSetPassword!, "BlueID's generated password is shown once (contract 1.23 8.7)");
+        person.MustChangePassword.Should().BeTrue();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "I have copied it" }).ClickAsync();
+        await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
 
         await page.GotoAsync(fx.BaseUrl + "/setup/domains");
         var add = page.GetByRole(AriaRole.Button, new() { Name = "Add domain" });

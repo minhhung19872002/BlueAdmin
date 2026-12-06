@@ -4,10 +4,9 @@ using BlueAdmin.Application.Abstractions;
 namespace BlueAdmin.Application.Integrations.BlueId;
 
 /// <summary>
-/// BlueID /admin/v1 — only operations whose request/response the contract 1.21 documents. Calling /admin/v1 with a bearer token of
-/// the admin is request B-02: until the operator enables the delegated scope (<c>BA_BLUEID__ADMINSCOPE</c>), every method answers
-/// <see cref="SourceState.AwaitingBlueId"/> with reason "B-02" without calling BlueID. Operations the contract does not document
-/// (password reset, MFA reset, roles, subscriptions, audit…) have no method here: see request B-03.
+/// BlueID /admin/v1 with the admin's own delegated token (contract 1.23, 3.5 and 8.7; shapes from BlueID docs/openapi/admin-v1.json).
+/// With the delegated scope turned off (<c>BA_BLUEID__ADMINSCOPE</c> empty) every method answers <see cref="SourceState.AwaitingBlueId"/>
+/// with reason "B-02" without calling BlueID.
 /// </summary>
 public interface IBlueIdAdmin
 {
@@ -24,6 +23,21 @@ public interface IBlueIdAdmin
 
     /// <summary>POST /admin/v1/users/{id}/disable (contract 13).</summary>
     Task<SourceResult<bool>> DisableUserAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/users/{id}/enable (contract 1.23, OpenAPI).</summary>
+    Task<SourceResult<bool>> EnableUserAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/users/{id}/revoke-sessions → number of sessions ended (contract 1.23, OpenAPI).</summary>
+    Task<SourceResult<int>> RevokeSessionsAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/users/{id}/reset-mfa (contract 1.23, OpenAPI).</summary>
+    Task<SourceResult<bool>> ResetMfaAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>
+    /// POST /admin/v1/users/{id}/reset-password (contract 1.23, 8.7): without <paramref name="password"/> BlueID makes one and answers it
+    /// once (<c>data.password</c>); BlueAdmin shows it to the admin and keeps it nowhere (BlueID does not mail passwords, D56).
+    /// </summary>
+    Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
     /// <summary>POST /admin/v1/users/{id}/aliases (contract 13).</summary>
     Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct);

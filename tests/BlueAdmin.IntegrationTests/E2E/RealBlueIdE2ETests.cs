@@ -164,7 +164,13 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var userUrl = page.Url;
         var reset = panel.GetByRole(AriaRole.Button, new() { Name = "Reset password" });
         await reset.WaitForAsync();
-        (await reset.IsDisabledAsync()).Should().BeTrue("password reset is BlueID /admin/v1, not in the contract yet (B-03)");
+        // Contract 1.23 (8.7): BlueID makes the password and answers it once; BlueAdmin shows it once.
+        await reset.ClickAsync();
+        var resetDialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Reset password for E2E " + local });
+        await resetDialog.GetByRole(AriaRole.Button, new() { Name = "Reset password" }).ClickAsync();
+        await resetDialog.GetByText("This password is shown only now").WaitForAsync(new() { Timeout = 20_000 });
+        (await resetDialog.Locator("code").InnerTextAsync()).Length.Should().BeGreaterThanOrEqualTo(20, "BlueID makes passwords of at least 20 characters");
+        await resetDialog.GetByRole(AriaRole.Button, new() { Name = "I have copied it" }).ClickAsync();
         var block = panel.GetByRole(AriaRole.Button, new() { Name = "Block sign-in" });
         // Contract 1.23: POST /admin/v1/users/{id}/disable with the admin's own token (admin.readwrite, B-02).
         (await block.IsEnabledAsync()).Should().BeTrue("BlueAdmin asks admin.readwrite at sign-in (B-02)");

@@ -10,6 +10,8 @@ import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
 import { OffboardingWizard } from './OffboardingWizard';
+import { ResetPasswordDialog } from './ResetPasswordDialog';
+import { ApiError, signInUrl } from '../../api/client';
 
 const profileFields = ['displayName', 'givenName', 'familyName', 'jobTitle', 'department', 'office', 'mobilePhone', 'businessPhone', 'employeeId', 'usageLocation'] as const;
 type ProfileField = (typeof profileFields)[number];
@@ -58,6 +60,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
   const writable = can(me, 'UsersWrite');
   const self = u.id === me.sub;
   const [offboarding, setOffboarding] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
     form.setFieldsValue(Object.fromEntries(profileFields.map((f) => [f, (u[f] as string | null) ?? ''])) as Record<ProfileField, string>);
@@ -93,6 +96,18 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
       },
     });
 
+  /** Runs a BlueID action; a stale sign-in for a sensitive one goes through BlueID again (spec 8). */
+  const run = (p: Promise<unknown>, saved = true) =>
+    p.then(
+      () => {
+        if (saved) void message.success(t('common.saved'));
+      },
+      (e: unknown) => {
+        if (e instanceof ApiError && e.code === 'reauth_required') window.location.assign(signInUrl(undefined, true));
+        else void message.error(errorText(t, e));
+      },
+    );
+
   const action = (key: 'resetPassword' | 'block' | 'unblock' | 'revokeSessions' | 'resetMfa', onClick?: () => void) => (
     <GatedButton key={key} capability={caps.data?.[key]} disabled={self} onClick={onClick}>
       {t(`users.${key}`)}
@@ -103,16 +118,20 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
     <Space direction="vertical" className="ba-full" size="large">
       {writable && (
         <Space wrap>
-          {action('resetPassword')}
-          {u.accountEnabled
-            ? action('block', () =>
-                void m.block.mutateAsync(u.id).then(
-                  () => message.success(t('common.saved')),
-                  (e: unknown) => message.error(errorText(t, e)),
-                ))
-            : action('unblock')}
-          {action('revokeSessions')}
-          {action('resetMfa')}
+          {action('resetPassword', () => setResetting(true))}
+          {u.accountEnabled ? action('block', () => run(m.block.mutateAsync(u.id))) : action('unblock', () => run(m.unblock.mutateAsync(u.id)))}
+          {action('revokeSessions', () =>
+            run(m.revokeSessions.mutateAsync(u.id).then((r) => void message.success(t('users.sessionsRevoked', { count: r.sessions }))), false),
+          )}
+          {action('resetMfa', () =>
+            modal.confirm({
+              title: t('users.resetMfaTitle', { name: u.displayName }),
+              content: t('users.resetMfaBody'),
+              okText: t('users.resetMfa'),
+              cancelText: t('home.cancel'),
+              onOk: () => run(m.resetMfa.mutateAsync(u.id)),
+            }),
+          )}
           {u.accountType !== 'RESOURCE' && (
             <Button disabled={self} onClick={() => setOffboarding(true)}>
               {t('offboarding.open')}
@@ -124,6 +143,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
         </Space>
       )}
       {offboarding && <OffboardingWizard me={me} userId={u.id} onClose={() => setOffboarding(false)} />}
+      {resetting && <ResetPasswordDialog userId={u.id} name={u.displayName} onClose={() => setResetting(false)} />}
       <Form form={form} layout="vertical" disabled={!writable} onFinish={(v) => void save(v)}>
         <div className="ba-form-grid">
           {profileFields.map((f) => (

@@ -293,6 +293,58 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Unblock_sign_out_MFA_and_password_reset_go_through_BlueID_admin_api()
+    {
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("helped") + "@acme.test", "Helped");
+        person.AccountEnabled = false;
+        using var b = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var caps = await b.GetJsonAsync<JsonElement>("/api/users/capabilities");
+        foreach (var c in new[] { "resetPassword", "revokeSessions", "resetMfa" }) caps.GetProperty(c).GetProperty("available").GetBoolean().Should().BeTrue(c);
+        caps.GetProperty("unblock").GetProperty("available").GetBoolean().Should().BeFalse("unblocking is users.write, not helpdesk");
+
+        using var admin = await fx.SignInAsync(fx.UserAdmin);
+        (await admin.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/unblock")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        person.AccountEnabled.Should().BeTrue();
+
+        var revoked = await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/revoke-sessions");
+        revoked.StatusCode.Should().Be(HttpStatusCode.OK, await revoked.Content.ReadAsStringAsync());
+        (await Json(revoked)).GetProperty("sessions").GetInt32().Should().BeGreaterThanOrEqualTo(0);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/reset-mfa")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        person.MfaResets.Should().Be(1);
+
+        // Generated: BlueID answers it once; BlueAdmin passes it on (no-store) and the audit row keeps only that it was generated.
+        var reset = await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/reset-password", new { mustChange = true });
+        reset.StatusCode.Should().Be(HttpStatusCode.OK, await reset.Content.ReadAsStringAsync());
+        reset.Headers.CacheControl!.NoStore.Should().BeTrue();
+        var generated = (await Json(reset)).GetProperty("password").GetString();
+        generated.Should().NotBeNullOrEmpty().And.Be(person.AdminSetPassword);
+        person.MustChangePassword.Should().BeTrue();
+        var typed = "Typed-" + Guid.NewGuid().ToString("N");
+        var own = await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/reset-password", new { password = typed, mustChange = false });
+        (await Json(own)).GetProperty("password").ValueKind.Should().Be(JsonValueKind.Null, "a typed password is not echoed");
+        person.AdminSetPassword.Should().Be(typed);
+        var rows = await fx.AuditRowsAsync("user.password.reset", person.Id);
+        rows.Should().Contain("\"generated\": \"true\"").And.NotContain(generated!).And.NotContain(typed);
+        (await fx.AuditCountAsync("user.mfa.reset", person.Id)).Should().Be(1);
+        (await fx.AuditCountAsync("user.signin.unblock", person.Id)).Should().Be(1);
+
+        // Sensitive actions need a recent sign-in (spec 8).
+        fx.BlueId.AuthAge = TimeSpan.FromHours(2);
+        try
+        {
+            using var stale = await fx.SignInAsync(fx.HelpdeskAdmin);
+            var refused = await stale.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/reset-password", new { mustChange = true });
+            refused.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await Json(refused)).GetProperty("code").GetString().Should().Be("reauth_required");
+        }
+        finally
+        {
+            fx.BlueId.AuthAge = TimeSpan.Zero;
+        }
+        person.AdminSetPassword.Should().Be(typed);
+    }
+
+    [Fact]
     public async Task One_broken_product_does_not_break_the_provisioning_view()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

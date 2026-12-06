@@ -132,6 +132,17 @@ public class BlueAdminFixture : IAsyncLifetime
 
     /// <summary>Runs a job class from the app's container in its own scope, as Hangfire would.</summary>
     /// <summary>Rows of <c>audit.admin_actions</c> with this action and target (every write is one row, D3).</summary>
+    /// <summary>Every audit row with this action and target, whole, as JSON text (to check what is and is not kept).</summary>
+    public async Task<string> AuditRowsAsync(string action, string target)
+    {
+        await using var conn = new Npgsql.NpgsqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand("SELECT coalesce(json_agg(a)::text, '[]') FROM audit.admin_actions a WHERE action = @a AND target = @t", conn);
+        cmd.Parameters.AddWithValue("a", action);
+        cmd.Parameters.AddWithValue("t", target);
+        return (string)(await cmd.ExecuteScalarAsync())!;
+    }
+
     public async Task<long> AuditCountAsync(string action, string target)
     {
         await using var conn = new Npgsql.NpgsqlConnection(ConnectionString);

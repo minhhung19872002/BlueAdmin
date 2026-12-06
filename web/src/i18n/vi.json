@@ -428,6 +428,21 @@
     },
     "deleted": {
       "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn."
+    },
+    "sessionsRevoked": "Đã đăng xuất {{count}} phiên",
+    "resetMfaTitle": "Đặt lại xác thực đa yếu tố cho {{name}}?",
+    "resetMfaBody": "Các phương thức đăng nhập của họ bị gỡ; họ thiết lập lại ở lần đăng nhập tới.",
+    "resetPw": {
+      "title": "Đặt lại mật khẩu cho {{name}}",
+      "generate": "Để BlueID tạo mật khẩu mạnh",
+      "type": "Tự nhập mật khẩu",
+      "password": "Mật khẩu mới",
+      "required": "Nhập mật khẩu mới",
+      "mustChange": "Buộc đổi ở lần đăng nhập tới",
+      "noMail": "BlueID không gửi mật khẩu qua thư: hãy tự trao cho người dùng.",
+      "once": "Mật khẩu chỉ hiện lần này. Sao chép và trao cho người dùng; BlueAdmin không giữ bản nào.",
+      "close": "Tôi đã sao chép",
+      "done": "Đã đổi mật khẩu"
     }
   },
   "operation": {

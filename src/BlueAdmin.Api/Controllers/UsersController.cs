@@ -78,6 +78,37 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("{id}/unblock")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> Unblock(string id, CancellationToken ct)
+    {
+        await mediator.Send(new UnblockUser(id), ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id}/revoke-sessions")]
+    [RequirePermission(Permission.UsersResetPassword)]
+    public Task<RevokeSessionsResult> RevokeSessions(string id, CancellationToken ct) => mediator.Send(new RevokeUserSessions(id), ct);
+
+    [HttpPost("{id}/reset-mfa")]
+    [RequirePermission(Permission.UsersResetPassword)]
+    public async Task<IActionResult> ResetMfa(string id, CancellationToken ct)
+    {
+        await mediator.Send(new ResetUserMfa(id), ct);
+        return NoContent();
+    }
+
+    public sealed record ResetPasswordBody(string? Password, bool MustChange = true);
+
+    /// <summary>The generated password is in this answer only (no-store); BlueAdmin keeps it nowhere.</summary>
+    [HttpPost("{id}/reset-password")]
+    [RequirePermission(Permission.UsersResetPassword)]
+    public async Task<ResetPasswordResult> ResetPassword(string id, [FromBody] ResetPasswordBody body, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return await mediator.Send(new ResetUserPassword(id, string.IsNullOrEmpty(body.Password) ? null : body.Password, body.MustChange), ct);
+    }
+
     public sealed record LicenseBody(string Sku);
 
     [HttpPost("{id}/licenses")]
