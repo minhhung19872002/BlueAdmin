@@ -47,7 +47,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Chờ BlueID: 0 dòng trọn vẹn; nút "Chờ BlueID (B-02)" chỉ hiện khi tắt `/admin/v1` trong cấu hình
 - Chờ sản phẩm: thẻ/tóm tắt/báo cáo của BlueMail, BlueChat, BlueDrive chạy theo hợp đồng 5.1 với sản phẩm giả; sản phẩm thật chưa cài (`docs/yeu-cau/P-*.md`)
 - Kiểm với BlueID dev (`RealBlueIdE2ETests`, 5 phép thử): đăng nhập, thêm người (mật khẩu hiện một lần, đổi tên), tên miền, chính sách, hồ sơ tổ chức,
-  các chế độ xem người dùng; phần khách (mời, gia hạn, gỡ) đã viết nhưng chưa chạy với BlueID dev; trang nhà vận hành chỉ kiểm với BlueID giả (tài khoản `admin@blue.test` phải đổi mật khẩu lần đầu)
+  các chế độ xem người dùng, khách (mời, gia hạn, gỡ — 5/5 đạt ngày 2026-12-07); trang nhà vận hành chỉ kiểm với BlueID giả (tài khoản `admin@blue.test` phải đổi mật khẩu lần đầu)
 
 ## Rà Phase 9 (2026-12-06)
 
