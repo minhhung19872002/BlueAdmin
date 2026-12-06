@@ -93,6 +93,12 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
             var users = await admin.GetJsonAsync<JsonElement>("/api/users?view=active&top=5");
             users.GetProperty("users").GetProperty("ok").GetBoolean().Should().BeFalse();
             users.GetProperty("users").GetProperty("state").GetString().Should().Be("Unavailable");
+
+            // A product token is asked for the first time here: refreshing at BlueID meets the proxy's HTML 502 page.
+            var card = await admin.GetAsync($"/api/users/{Uri.EscapeDataString(fx.PlainUser.Id)}/cards/MAIL");
+            var cardBody = await card.Content.ReadAsStringAsync();
+            card.StatusCode.Should().Be(HttpStatusCode.OK, cardBody);
+            cardBody.Should().Contain("blueid_unreachable");
         }
         finally
         {
