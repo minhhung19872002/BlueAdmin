@@ -1,6 +1,7 @@
 using BlueAdmin.Api.Auth;
 using BlueAdmin.Application.Features.Billing;
 using BlueAdmin.Application.Features.Domains;
+using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Security;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -33,6 +34,39 @@ public sealed class DomainsController(ISender mediator) : ControllerBase
     [HttpGet]
     [RequirePermission(Permission.DomainsRead)]
     public Task<DomainsDto> List(CancellationToken ct) => mediator.Send(new ListDomains(), ct);
+
+    public sealed record AddBody(string Domain, IReadOnlyList<string>? SupportedServices, bool ConfirmMixedScript = false);
+
+    [HttpPost]
+    [RequirePermission(Permission.DomainsWrite)]
+    public Task<AdminDomain> Add([FromBody] AddBody body, CancellationToken ct) => mediator.Send(new AddDomain(body.Domain, body.SupportedServices, body.ConfirmMixedScript), ct);
+
+    [HttpPost("{domain}/verify")]
+    [RequirePermission(Permission.DomainsWrite)]
+    public async Task<AdminDomain> Verify(string domain, CancellationToken ct) => (await mediator.Send(new ChangeDomain(domain, "verify", null), ct))!;
+
+    public sealed record ServicesBody(IReadOnlyList<string> SupportedServices);
+
+    [HttpPatch("{domain}")]
+    [RequirePermission(Permission.DomainsWrite)]
+    public async Task<AdminDomain> SetServices(string domain, [FromBody] ServicesBody body, CancellationToken ct) =>
+        (await mediator.Send(new ChangeDomain(domain, "services", body.SupportedServices), ct))!;
+
+    [HttpPost("{domain}/default")]
+    [RequirePermission(Permission.DomainsWrite)]
+    public async Task<AdminDomain> SetDefault(string domain, CancellationToken ct) => (await mediator.Send(new ChangeDomain(domain, "default", null), ct))!;
+
+    [HttpGet("{domain}/usage")]
+    [RequirePermission(Permission.DomainsRead)]
+    public Task<DomainUsage> Usage(string domain, CancellationToken ct) => mediator.Send(new GetDomainUsage(domain), ct);
+
+    [HttpDelete("{domain}")]
+    [RequirePermission(Permission.DomainsWrite)]
+    public async Task<IActionResult> Remove(string domain, CancellationToken ct)
+    {
+        await mediator.Send(new ChangeDomain(domain, "remove", null), ct);
+        return NoContent();
+    }
 
     [HttpGet("{domain}/records")]
     [RequirePermission(Permission.DomainsRead)]

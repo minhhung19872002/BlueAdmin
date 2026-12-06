@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, Button, Space, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Form, Input, Modal, Space, Switch, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useDnsRecords, useDomainList, type DnsRecords, type Domain } from '../../api/billing';
+import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain } from '../../api/billing';
 import { SourceState } from '../../components/SourceState';
-import { GatedButton } from '../../components/Gated';
+import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 
 const statusColor: Record<string, string> = { OK: 'success', MISSING: 'error', MISMATCH: 'warning', UNKNOWN: 'default' };
@@ -16,6 +16,7 @@ export function DomainsPage() {
   const navigate = useNavigate();
   const { domain } = useParams();
   const list = useDomainList();
+  const [adding, setAdding] = useState(false);
   if (domain) return <DomainRecords domain={domain} />;
   if (list.isError) return <ErrorView error={list.error} onRetry={() => void list.refetch()} />;
   const d = list.data;
@@ -26,10 +27,19 @@ export function DomainsPage() {
       </Typography.Title>
       {d && (
         <Space className="ba-toolbar">
-          <GatedButton type="primary" capability={d.capabilities.add}>
+          <GatedButton type="primary" capability={d.capabilities.add} onClick={() => setAdding(true)}>
             {t('domains.add')}
           </GatedButton>
         </Space>
+      )}
+      {adding && (
+        <AddDomainModal
+          onClose={() => setAdding(false)}
+          onAdded={(name) => {
+            setAdding(false);
+            navigate(`/setup/domains/${encodeURIComponent(name)}`);
+          }}
+        />
       )}
       {d && !d.domains.ok && <SourceState result={d.domains} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <Table<Domain>
@@ -56,13 +66,47 @@ export function DomainsPage() {
   );
 }
 
+function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (name: string) => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const admin = useDomainAdmin();
+  const [form] = Form.useForm<{ domain: string; email: boolean }>();
+  return (
+    <Modal open title={t('domains.add')} okText={t('domains.add')} cancelText={t('home.cancel')} confirmLoading={admin.add.isPending} onOk={() => form.submit()} onCancel={onClose}>
+      <Typography.Paragraph type="secondary">{t('domains.addHelp')}</Typography.Paragraph>
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{ email: true }}
+        onFinish={(v) =>
+          void admin.add.mutateAsync({ domain: v.domain, supportedServices: v.email ? ['email'] : [] }).then(
+            (d) => onAdded(d.name),
+            (e: unknown) => void message.error(errorText(t, e)),
+          )
+        }
+      >
+        <Form.Item name="domain" label={t('domains.col.name')} rules={[{ required: true, message: t('users.required') }]}>
+          <Input placeholder={t('domains.example')} maxLength={253} />
+        </Form.Item>
+        <Form.Item name="email" valuePropName="checked">
+          <Checkbox>{t('domains.useForEmail')}</Checkbox>
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 function DomainRecords({ domain }: { domain: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { message, modal } = App.useApp();
   const [check, setCheck] = useState(true);
   const dns = useDnsRecords(domain, check);
   const list = useDomainList();
+  const admin = useDomainAdmin();
   const caps = list.data?.capabilities;
+  const info = list.data?.domains.value?.find((x) => x.name === domain);
+  const fail = (e: unknown) => void message.error(errorText(t, e));
   if (dns.isError) return <ErrorView error={dns.error} onRetry={() => void dns.refetch()} />;
   const d: DnsRecords | undefined = dns.data;
   return (
@@ -82,17 +126,56 @@ function DomainRecords({ domain }: { domain: string }) {
         <Button icon={<DownloadOutlined />} href={`/api/domains/${encodeURIComponent(domain)}/records.txt`}>
           {t('domains.download')}
         </Button>
-        {caps && (
+        {caps && info && (
           <>
-            <GatedButton capability={caps.verify}>{t('domains.verify')}</GatedButton>
-            <GatedButton capability={caps.chooseServices}>{t('domains.chooseServices')}</GatedButton>
-            <GatedButton capability={caps.setDefault}>{t('domains.setDefault')}</GatedButton>
-            <GatedButton capability={caps.remove} danger>
-              {t('domains.remove')}
-            </GatedButton>
+            {!info.verified && (
+              <GatedButton
+                type="primary"
+                capability={caps.verify}
+                loading={admin.verify.isPending}
+                onClick={() => void admin.verify.mutateAsync(domain).then(() => void message.success(t('domains.nowVerified')), fail)}
+              >
+                {t('domains.verify')}
+              </GatedButton>
+            )}
+            {caps.chooseServices.available && (
+              <Space size="small">
+                <Switch
+                  aria-label={t('domains.useForEmail')}
+                  checked={(info.supportedServices ?? []).includes('email')}
+                  loading={admin.services.isPending}
+                  onChange={(on) => void admin.services.mutateAsync({ name: domain, services: on ? ['email'] : [] }).catch(fail)}
+                />
+                <Typography.Text>{t('domains.useForEmail')}</Typography.Text>
+              </Space>
+            )}
+            {info.verified && !info.isDefault && (
+              <GatedButton capability={caps.setDefault} onClick={() => void admin.setDefault.mutateAsync(domain).catch(fail)}>
+                {t('domains.setDefault')}
+              </GatedButton>
+            )}
+            {!info.isDefault && (
+              <GatedButton
+                capability={caps.remove}
+                danger
+                onClick={() =>
+                  modal.confirm({
+                    title: t('domains.removeTitle', { name: domain }),
+                    content: t('domains.removeBody'),
+                    okText: t('domains.remove'),
+                    okButtonProps: { danger: true },
+                    cancelText: t('home.cancel'),
+                    onOk: () => admin.remove.mutateAsync(domain).then(() => navigate('/setup/domains'), fail),
+                  })
+                }
+              >
+                {t('domains.remove')}
+              </GatedButton>
+            )}
           </>
         )}
       </Space>
+      {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon message={t('domains.verifyHelp')} />}
       {d && check && (
         <Alert
           className="ba-gap"

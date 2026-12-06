@@ -249,7 +249,11 @@
     "range_too_large": "Chọn tối đa 90 ngày.",
     "cursor_invalid": "Liên kết trang đã hết hạn. Hãy tìm lại.",
     "mail_invalid": "Tên thư không hợp lệ.",
-    "role_not_for_groups": "Vai trò này chỉ gán được cho người."
+    "role_not_for_groups": "Vai trò này chỉ gán được cho người.",
+    "domain_txt_not_found": "BlueID chưa thấy bản ghi TXT. Kiểm tra ở nơi quản lý DNS rồi thử lại sau.",
+    "domain_in_use": "Còn người hoặc địa chỉ dùng tên miền này. Chuyển họ sang tên miền khác trước.",
+    "domain_is_default": "Đặt một tên miền khác làm mặc định trước.",
+    "domain_invalid": "Nhập tên miền, ví dụ contoso.vn."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -721,7 +725,17 @@
       "ttl": "TTL",
       "purpose": "Mục đích",
       "required": "Mức cần"
-    }
+    },
+    "addHelp": "Thêm một tên miền bạn sở hữu. BlueID sẽ đưa một bản ghi TXT để thêm ở nơi quản lý DNS; khi tìm thấy, tên miền thuộc về tổ chức.",
+    "useForEmail": "Dùng cho thư",
+    "nowVerified": "Đã xác minh tên miền",
+    "verifyHelp": "Thêm bản ghi TXT của BlueID bên dưới ở nơi quản lý DNS rồi chọn Xác minh. Thay đổi DNS có thể mất một lúc mới thấy.",
+    "removeTitle": "Gỡ {{name}}?",
+    "removeBody": "Không ai dùng được tên miền này nữa. Tên miền còn người hoặc địa chỉ dùng thì không gỡ được.",
+    "purpose": {
+      "verify": "Chứng minh bạn sở hữu tên miền"
+    },
+    "example": "contoso.vn"
   },
   "setup": {
     "progress": "{{done}}/{{total}}",

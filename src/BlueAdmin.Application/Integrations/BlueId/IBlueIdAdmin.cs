@@ -39,6 +39,27 @@ public interface IBlueIdAdmin
     /// </summary>
     Task<SourceResult<string?>> ResetPasswordAsync(string id, string? password, bool mustChange, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/domains (contract 1.23, B-03).</summary>
+    Task<SourceResult<IReadOnlyList<AdminDomain>>> ListDomainsAsync(CancellationToken ct);
+
+    /// <summary>POST /admin/v1/domains: added unverified; the TXT record in <c>verificationRecord</c> proves ownership.</summary>
+    Task<SourceResult<AdminDomain>> AddDomainAsync(string domain, IReadOnlyList<string> services, bool confirmMixedScript, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/domains/{id}/verify: BlueID looks up the TXT record now.</summary>
+    Task<SourceResult<AdminDomain>> VerifyDomainAsync(AdminDomain domain, CancellationToken ct);
+
+    /// <summary>PATCH /admin/v1/domains/{id}: services the domain is used for (["email"] or none).</summary>
+    Task<SourceResult<AdminDomain>> SetDomainServicesAsync(AdminDomain domain, IReadOnlyList<string> services, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/domains/{id}/default: new user names get this domain.</summary>
+    Task<SourceResult<bool>> SetDefaultDomainAsync(AdminDomain domain, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/domains/{id}/usage.</summary>
+    Task<SourceResult<DomainUsage>> DomainUsageAsync(AdminDomain domain, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/domains/{id}.</summary>
+    Task<SourceResult<bool>> RemoveDomainAsync(AdminDomain domain, CancellationToken ct);
+
     /// <summary>GET /admin/v1/sign-in-logs, newest first (contract 1.23, B-13).</summary>
     Task<SourceResult<IReadOnlyList<SignInEntry>>> ListSignInsAsync(string? userId, string? result, DateTimeOffset? from, DateTimeOffset? to, int top, CancellationToken ct, long? before = null);
 

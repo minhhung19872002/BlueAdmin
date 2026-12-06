@@ -190,6 +190,23 @@ public sealed record DirectoryGroup
 
 public sealed record GroupMember(string Type, string Id, string? DisplayName, string? Mail);
 
+/// <summary>A domain as /admin/v1/domains gives it (contract 1.23, B-03): with its id and the TXT value that proves ownership.</summary>
+public sealed record AdminDomain
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public string? UnicodeName { get; init; }
+    public bool Verified { get; init; }
+    public DateTimeOffset? VerifiedAt { get; init; }
+    public bool IsDefault { get; init; }
+    public bool Federated { get; init; }
+    public string? VerificationRecord { get; init; }
+    public IReadOnlyList<string>? SupportedServices { get; init; }
+}
+
+/// <summary>GET /admin/v1/domains/{id}/usage: people and addresses on the domain (it cannot go while used).</summary>
+public sealed record DomainUsage(int Users, int Addresses);
+
 public sealed record DirectoryDomain
 {
     public required string Name { get; init; }

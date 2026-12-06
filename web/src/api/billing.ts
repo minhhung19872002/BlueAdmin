@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
 import type { Capability, Source } from './users';
 
@@ -45,6 +45,8 @@ export interface PurchaseRequestBody {
 }
 
 export interface Domain {
+  id?: string;
+  verificationRecord?: string | null;
   name: string;
   unicodeName: string | null;
   verified: boolean;
@@ -101,6 +103,24 @@ export const usePurchaseRequest = () =>
 
 export const useDomainList = () =>
   useQuery({ queryKey: ['domain-list'], queryFn: ({ signal }) => http.get<{ domains: Source<Domain[]>; capabilities: DomainCapabilities }>('/api/domains', signal) });
+
+/** Add, verify, services, default, remove through BlueID /admin/v1/domains (contract 1.23, B-03). */
+export function useDomainAdmin() {
+  const qc = useQueryClient();
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ['domain-list'] });
+    void qc.invalidateQueries({ queryKey: ['dns'] });
+    void qc.invalidateQueries({ queryKey: ['users', 'domains'] });
+  };
+  const d = (name: string) => `/api/domains/${encodeURIComponent(name)}`;
+  return {
+    add: useMutation({ mutationFn: (v: { domain: string; supportedServices: string[] }) => http.post<Domain>('/api/domains', v), onSuccess: done }),
+    verify: useMutation({ mutationFn: (name: string) => http.post<Domain>(`${d(name)}/verify`), onSuccess: done }),
+    services: useMutation({ mutationFn: (v: { name: string; services: string[] }) => http.patch<Domain>(d(v.name), { supportedServices: v.services }), onSuccess: done }),
+    setDefault: useMutation({ mutationFn: (name: string) => http.post<Domain>(`${d(name)}/default`), onSuccess: done }),
+    remove: useMutation({ mutationFn: (name: string) => http.del<void>(d(name)), onSuccess: done }),
+  };
+}
 
 export const useDnsRecords = (domain: string, check: boolean) =>
   useQuery({

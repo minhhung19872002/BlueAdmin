@@ -114,7 +114,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
-    public async Task Resets_a_password_shown_once_and_add_domain_shows_what_waits_for_BlueID()
+    public async Task Resets_a_password_shown_once_and_adds_and_verifies_a_domain()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "pw." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Password Person");
         var page = await fx.SignInAsync(fx.GlobalAdmin);
@@ -132,11 +132,21 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await dialog.GetByRole(AriaRole.Button, new() { Name = "I have copied it" }).ClickAsync();
         await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
 
+        var name = "e2e" + Guid.NewGuid().ToString("N")[..6] + ".test";
         await page.GotoAsync(fx.BaseUrl + "/setup/domains");
-        var add = page.GetByRole(AriaRole.Button, new() { Name = "Add domain" });
-        await add.WaitForAsync();
-        (await add.IsDisabledAsync()).Should().BeTrue("adding a domain is /admin/v1 (request B-03)");
-        await AssertAccessibleAsync(page, "domains");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add domain" }).ClickAsync();
+        var addDialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add domain" });
+        await addDialog.GetByLabel("Domain").FillAsync(name);
+        await AssertAccessibleAsync(page, "add domain");
+        await addDialog.GetByRole(AriaRole.Button, new() { Name = "Add domain" }).ClickAsync();
+        // The domain's page opens with BlueID's TXT record first and a warning until it is verified (contract 1.23, B-03).
+        await page.GetByRole(AriaRole.Heading, new() { Name = name }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByText("Proves you own the domain").WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "unverified domain");
+        fx.BlueId.Data.PublishedTxt.Add(name);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Verify" }).ClickAsync();
+        await page.GetByText("The domain is verified").WaitForAsync(new() { Timeout = 20_000 });
+        fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA].Domains.Should().Contain(d => d.Name == name);
         await page.Context.CloseAsync();
     }
 

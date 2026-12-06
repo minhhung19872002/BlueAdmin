@@ -9,7 +9,7 @@ namespace BlueAdmin.Application.Features.Domains;
 
 public sealed record DomainCapabilities(Capability Add, Capability Verify, Capability ChooseServices, Capability SetDefault, Capability Remove);
 
-public sealed record DomainsDto(SourceDto<IReadOnlyList<DirectoryDomain>> Domains, DomainCapabilities Capabilities);
+public sealed record DomainsDto(SourceDto<IReadOnlyList<AdminDomain>> Domains, DomainCapabilities Capabilities);
 
 /// <summary>A DNS record with the product that needs it (one merged table, spec 6.6).</summary>
 public sealed record MergedDnsRecord(string Product, string ProductName, DnsRecord Record);
@@ -21,31 +21,127 @@ public sealed record DnsRecordsDto(string Domain, IReadOnlyList<string> Services
 
 public static class DomainCaps
 {
-    /// <summary>Add, verify, services, default and removal are /admin/v1 operations not in contract 1.21 (request B-03, "Tên miền").</summary>
-    public static readonly DomainCapabilities Pending = new(new(false, "B-03"), new(false, "B-03"), new(false, "B-03"), new(false, "B-03"), new(false, "B-03"));
+    /// <summary>Add, verify, services, default and removal through /admin/v1/domains (contract 1.23, B-03).</summary>
+    public static DomainCapabilities For(ICurrentAdmin admin, bool adminApi)
+    {
+        var c = adminApi ? new Capability(admin.Has(Security.Permission.DomainsWrite), null) : new Capability(false, "B-02");
+        return new(c, c, c, c, c);
+    }
+
+    public static readonly IReadOnlySet<string> Services = new HashSet<string>(StringComparer.Ordinal) { "email" };
+
+    public static IReadOnlyList<string> CheckServices(IReadOnlyList<string>? services) =>
+        (services ?? []).Distinct(StringComparer.Ordinal).All(Services.Contains) ? (services ?? []).Distinct(StringComparer.Ordinal).ToList() : throw AppException.Invalid("domain_service_unknown", "supportedServices");
+
+    /// <summary>The domain by its name in BlueID's admin list (the id is needed to change it).</summary>
+    public static async Task<AdminDomain> FindAsync(IBlueIdAdmin blueId, string name, CancellationToken ct)
+    {
+        var n = name.Trim().TrimEnd('.').ToLowerInvariant();
+        return (await blueId.ListDomainsAsync(ct)).OrThrow().FirstOrDefault(d => d.Name == n || d.UnicodeName == n) ?? throw AppException.NotFound("domain_not_found");
+    }
 }
 
 public sealed record ListDomains : IRequest<DomainsDto>;
 
-public sealed class ListDomainsHandler(IBlueIdDirectory directory) : IRequestHandler<ListDomains, DomainsDto>
+public sealed class ListDomainsHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<ListDomains, DomainsDto>
 {
-    public async Task<DomainsDto> Handle(ListDomains request, CancellationToken ct) =>
-        new(SourceDto.From(Systems.BlueId, (await directory.ListDomainsAsync(ct)).Map<IReadOnlyList<DirectoryDomain>>(p => p.Items)), DomainCaps.Pending);
+    public async Task<DomainsDto> Handle(ListDomains request, CancellationToken ct)
+    {
+        // /admin/v1 has unverified domains and their TXT value; without it the directory's list is what there is.
+        var list = blueIdAdmin.AdminApiEnabled
+            ? await blueIdAdmin.ListDomainsAsync(ct)
+            : (await directory.ListDomainsAsync(ct)).Map<IReadOnlyList<AdminDomain>>(p => p.Items.Select(d => new AdminDomain
+            {
+                Id = d.Name, Name = d.Name, UnicodeName = d.UnicodeName, Verified = d.Verified, VerifiedAt = d.VerifiedAt, IsDefault = d.IsDefault,
+                Federated = d.Federated, SupportedServices = d.SupportedServices,
+            }).ToList());
+        return new(SourceDto.From(Systems.BlueId, list.Map<IReadOnlyList<AdminDomain>>(l => l.OrderByDescending(d => d.IsDefault).ThenBy(d => d.Name, StringComparer.Ordinal).ToList())),
+            DomainCaps.For(admin, blueIdAdmin.AdminApiEnabled));
+    }
+}
+
+/// <summary>Add a domain (spec 6.6): BlueID keeps it unverified until its TXT record is found.</summary>
+public sealed record AddDomain(string Domain, IReadOnlyList<string>? Services, bool ConfirmMixedScript) : IRequest<AdminDomain>;
+
+public sealed class AddDomainHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<AddDomain, AdminDomain>
+{
+    public async Task<AdminDomain> Handle(AddDomain r, CancellationToken ct)
+    {
+        var name = (r.Domain ?? "").Trim().TrimEnd('.').ToLowerInvariant();
+        if (name.Length is < 3 or > 253 || !name.Contains('.', StringComparison.Ordinal) || name.Any(c => char.IsWhiteSpace(c) || c is '/' or '@' or ':'))
+            throw AppException.Invalid("domain_invalid", "domain");
+        return (await blueIdAdmin.AddDomainAsync(name, DomainCaps.CheckServices(r.Services ?? ["email"]), r.ConfirmMixedScript, ct)).OrThrow();
+    }
+}
+
+/// <summary>A change to one domain: verify now, set its services, make it the default, or remove it.</summary>
+public sealed record ChangeDomain(string Domain, string Change, IReadOnlyList<string>? Services) : IRequest<AdminDomain?>;
+
+public sealed class ChangeDomainHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<ChangeDomain, AdminDomain?>
+{
+    public async Task<AdminDomain?> Handle(ChangeDomain r, CancellationToken ct)
+    {
+        var d = await DomainCaps.FindAsync(blueIdAdmin, r.Domain, ct);
+        switch (r.Change)
+        {
+            case "verify":
+                if (d.Verified) return d;
+                var verified = (await blueIdAdmin.VerifyDomainAsync(d, ct)).OrThrow();
+                return verified.Verified ? verified : throw new AppException(422, "domain_txt_not_found");
+            case "services":
+                return (await blueIdAdmin.SetDomainServicesAsync(d, DomainCaps.CheckServices(r.Services), ct)).OrThrow();
+            case "default":
+                if (!d.Verified) throw new AppException(422, "domain_not_verified");
+                (await blueIdAdmin.SetDefaultDomainAsync(d, ct)).OrThrow();
+                return d with { IsDefault = true };
+            case "remove":
+                if (d.IsDefault) throw new AppException(422, "domain_is_default");
+                var usage = (await blueIdAdmin.DomainUsageAsync(d, ct)).OrThrow();
+                if (usage.Users > 0 || usage.Addresses > 0) throw new AppException(409, "domain_in_use");
+                (await blueIdAdmin.RemoveDomainAsync(d, ct)).OrThrow();
+                return null;
+            default:
+                throw AppException.Invalid("change_unknown", "change");
+        }
+    }
+}
+
+public sealed record GetDomainUsage(string Domain) : IRequest<DomainUsage>;
+
+public sealed class GetDomainUsageHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetDomainUsage, DomainUsage>
+{
+    public async Task<DomainUsage> Handle(GetDomainUsage r, CancellationToken ct) =>
+        (await blueIdAdmin.DomainUsageAsync(await DomainCaps.FindAsync(blueIdAdmin, r.Domain, ct), ct)).OrThrow();
 }
 
 /// <summary>Records of every product for one domain in one table; <c>check</c> asks each product to look up DNS now (contract 7).</summary>
 public sealed record GetDnsRecords(string Domain, bool Check) : IRequest<DnsRecordsDto>;
 
-public sealed class GetDnsRecordsHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<GetDnsRecords, DnsRecordsDto>
+public sealed class GetDnsRecordsHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<GetDnsRecords, DnsRecordsDto>
 {
     public async Task<DnsRecordsDto> Handle(GetDnsRecords r, CancellationToken ct)
     {
         var name = r.Domain.Trim().ToLowerInvariant();
-        var domain = (await directory.ListDomainsAsync(ct)).OrThrow().Items.FirstOrDefault(d => d.Name == name) ?? throw AppException.NotFound("domain_not_found");
+        AdminDomain domain;
+        if (blueIdAdmin.AdminApiEnabled)
+        {
+            domain = await DomainCaps.FindAsync(blueIdAdmin, name, ct);
+        }
+        else
+        {
+            var d = (await directory.ListDomainsAsync(ct)).OrThrow().Items.FirstOrDefault(x => x.Name == name) ?? throw AppException.NotFound("domain_not_found");
+            domain = new AdminDomain { Id = d.Name, Name = d.Name, Verified = d.Verified, IsDefault = d.IsDefault, SupportedServices = d.SupportedServices };
+        }
         var results = await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await products.GetDomainRecordsAsync(p.Key, domain.Name, r.Check, ct))));
         var merged = results.Where(x => x.Result.IsOk)
             .SelectMany(x => x.Result.Value!.Select(rec => new MergedDnsRecord(x.Product.Key, x.Product.Name, rec)))
             .OrderBy(x => x.Record.Type, StringComparer.Ordinal).ThenBy(x => x.Record.Name, StringComparer.Ordinal).ToList();
+        // Until BlueID finds its TXT record the domain is not the tenant's: that record comes first (contract 1.23, B-03).
+        if (!domain.Verified && !string.IsNullOrEmpty(domain.VerificationRecord))
+            merged.Insert(0, new MergedDnsRecord(Systems.BlueId, "BlueID", new DnsRecord
+            {
+                Id = "verify", Type = "TXT", Name = domain.Name, Value = domain.VerificationRecord, Ttl = 3600, Required = true, PurposeKey = "domains.purpose.verify",
+            }));
         var sources = results.Select(x => new ProductDnsSource(x.Product.Key, x.Product.Name,
             SourceDto.From(x.Product.Key, x.Result.Map(v => v.Count), x.Product.AdminCenterUrl))).ToList();
         int Count(string s) => merged.Count(m => m.Record.Check?.Status == s);
@@ -70,7 +166,7 @@ public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IProductAdm
         var domains = await directory.ListDomainsAsync(ct);
         var custom = domains.Value?.Items.FirstOrDefault(d => d.Verified && d.IsDefault) ?? domains.Value?.Items.FirstOrDefault(d => d.Verified);
         steps.Add(domains.IsOk
-            ? new SetupStep("domain", custom is null ? "Todo" : "Done", custom is null ? "B-03" : null, "/setup/domains", custom?.Name)
+            ? new SetupStep("domain", custom is null ? "Todo" : "Done", null, "/setup/domains", custom?.Name)
             : new SetupStep("domain", domains.State.ToString(), domains.Reason, null, null));
 
         if (custom is not null)

@@ -200,11 +200,11 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Delete user" }).Last.ClickAsync();
         await page.WaitForURLAsync(u => u.TrimEnd('/').EndsWith("/users", StringComparison.Ordinal), new() { Timeout = 20_000 });
 
-        // Adding a domain is BlueID /admin/v1 (B-03): shown, locked, with the request code.
+        // Adding a domain is BlueID /admin/v1 (contract 1.23, B-03): open to a global admin.
         await page.GotoAsync(BaseUrl + "/setup/domains");
         var add = page.GetByRole(AriaRole.Button, new() { Name = "Add domain" });
         await add.WaitForAsync();
-        (await add.IsDisabledAsync()).Should().BeTrue();
+        (await add.IsEnabledAsync()).Should().BeTrue();
         (await page.Locator("body").InnerTextAsync()).Should().Contain("bluemail.test", "the tenant's verified domains come from BlueID");
         await page.Context.CloseAsync();
     }
@@ -239,6 +239,25 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         // Writes carry the CSRF cookie's value in X-BA-CSRF, as the web client does.
         var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
         await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var domainName = "e2e" + Guid.NewGuid().ToString("N")[..8] + ".test";
+        var addDomain = await api.PostAsync(BaseUrl + "/api/domains", new() { DataObject = new { domain = domainName, supportedServices = new[] { "email" } } });
+        var addText = await addDomain.TextAsync();
+        output.WriteLine($"POST /api/domains: {addDomain.Status} {addText}");
+        addDomain.Status.Should().Be(200, addText);
+        try
+        {
+            var records = await Read("/api/domains/" + domainName + "/records");
+            records.GetProperty("records")[0].GetProperty("record").GetProperty("type").GetString().Should().Be("TXT", "BlueID's verification record comes first (B-03)");
+            var early = await api.PostAsync(BaseUrl + "/api/domains/" + domainName + "/verify");
+            output.WriteLine($"verify before the TXT exists: {early.Status} {await early.TextAsync()}");
+            early.Status.Should().BeOneOf([422, 400, 409]);
+        }
+        finally
+        {
+            var removed = await api.DeleteAsync(BaseUrl + "/api/domains/" + domainName);
+            output.WriteLine($"DELETE domain: {removed.Status} {await removed.TextAsync()}");
+            removed.Status.Should().Be(204);
+        }
         var name = "E2E group " + Guid.NewGuid().ToString("N")[..6];
         var created = await api.PostAsync(BaseUrl + "/api/groups", new() { DataObject = new { displayName = name, type = "SECURITY", membership = "ASSIGNED", visibility = "PRIVATE" } });
         var createdText = await created.TextAsync();

@@ -249,7 +249,11 @@
     "range_too_large": "Choose at most 90 days.",
     "cursor_invalid": "The page link has expired. Search again.",
     "mail_invalid": "Enter a valid email name.",
-    "role_not_for_groups": "This role can only be given to people."
+    "role_not_for_groups": "This role can only be given to people.",
+    "domain_txt_not_found": "BlueID did not find the TXT record yet. Check it at your DNS host and try again later.",
+    "domain_in_use": "People or addresses still use this domain. Move them to another domain first.",
+    "domain_is_default": "Set another domain as the default first.",
+    "domain_invalid": "Enter a domain name such as contoso.vn."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -721,7 +725,17 @@
       "ttl": "TTL",
       "purpose": "Purpose",
       "required": "Need"
-    }
+    },
+    "addHelp": "Add a domain you own. BlueID then gives a TXT record to add at your DNS host; once it is found the domain is yours.",
+    "useForEmail": "Use for email",
+    "nowVerified": "The domain is verified",
+    "verifyHelp": "Add the BlueID TXT record below at your DNS host, then choose Verify. DNS changes can take a while to show.",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "Nobody can use it any more. A domain still used by people or addresses can't be removed.",
+    "purpose": {
+      "verify": "Proves you own the domain"
+    },
+    "example": "contoso.vn"
   },
   "setup": {
     "progress": "{{done}} of {{total}}",

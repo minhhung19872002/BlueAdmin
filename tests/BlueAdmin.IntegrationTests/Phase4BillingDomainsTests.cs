@@ -80,7 +80,7 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
         using var b = await fx.SignInAsync(fx.GlobalAdmin);
         var domains = await b.GetJsonAsync<JsonElement>("/api/domains");
         domains.GetProperty("domains").GetProperty("value").EnumerateArray().Select(d => d.GetProperty("name").GetString()).Should().Contain("acme.test");
-        domains.GetProperty("capabilities").GetProperty("add").GetProperty("awaitingRequest").GetString().Should().Be("B-03");
+        domains.GetProperty("capabilities").GetProperty("add").GetProperty("available").GetBoolean().Should().BeTrue("POST /admin/v1/domains (contract 1.23, B-03)");
 
         fx.Drive.Mode = FakeProductMode.Broken;
         try
@@ -102,6 +102,54 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
         text.Should().Contain("acme.test. 3600 IN MX 10 mx.mail.blue.test.").And.Contain("IN TXT \"v=spf1 include:spf.mail.blue.test -all\"");
 
         (await b.GetAsync("/api/domains/other.test/records")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_domain_is_added_verified_by_its_TXT_record_made_default_and_removed_when_unused()
+    {
+        var name = "d" + Guid.NewGuid().ToString("N")[..8] + ".test";
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        (await b.SendAsync(HttpMethod.Post, "/api/domains", new { domain = "not a domain" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var added = await b.SendAsync(HttpMethod.Post, "/api/domains", new { domain = name.ToUpperInvariant() + ".", supportedServices = new[] { "email" } });
+        added.StatusCode.Should().Be(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
+        var domain = await Json(added);
+        domain.GetProperty("name").GetString().Should().Be(name);
+        domain.GetProperty("verified").GetBoolean().Should().BeFalse();
+        var txt = domain.GetProperty("verificationRecord").GetString();
+
+        // The TXT record that proves ownership is the first line of the merged DNS table.
+        var dns = await b.GetJsonAsync<JsonElement>($"/api/domains/{name}/records");
+        var first = dns.GetProperty("records")[0];
+        first.GetProperty("product").GetString().Should().Be("ID");
+        first.GetProperty("record").GetProperty("type").GetString().Should().Be("TXT");
+        first.GetProperty("record").GetProperty("value").GetString().Should().Be(txt);
+
+        var early = await b.SendAsync(HttpMethod.Post, $"/api/domains/{name}/verify");
+        early.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Json(early)).GetProperty("code").GetString().Should().Be("domain_txt_not_found");
+        (await b.SendAsync(HttpMethod.Post, $"/api/domains/{name}/default")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, "an unverified domain cannot be the default");
+        fx.BlueId.Data.PublishedTxt.Add(name);
+        var verified = await b.SendAsync(HttpMethod.Post, $"/api/domains/{name}/verify");
+        verified.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Json(verified)).GetProperty("verified").GetBoolean().Should().BeTrue();
+
+        (await b.SendAsync(HttpMethod.Patch, $"/api/domains/{name}", new { supportedServices = Array.Empty<string>() })).StatusCode.Should().Be(HttpStatusCode.OK);
+        fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Domains.Single(d => d.Name == name).Services.Should().BeEmpty();
+        (await b.SendAsync(HttpMethod.Patch, $"/api/domains/{name}", new { supportedServices = new[] { "fax" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var user = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, "someone@" + name, "On New Domain");
+        var inUse = await b.SendAsync(HttpMethod.Delete, $"/api/domains/{name}");
+        inUse.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Json(inUse)).GetProperty("code").GetString().Should().Be("domain_in_use");
+        (await b.GetJsonAsync<JsonElement>($"/api/domains/{name}/usage")).GetProperty("users").GetInt32().Should().Be(1);
+        fx.BlueId.Data.Users.TryRemove(user.Id, out _);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/domains/{name}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Domains.Should().NotContain(d => d.Name == name);
+
+        foreach (var action in new[] { "domain.add", "domain.verify", "domain.services", "domain.remove" })
+            (await fx.AuditCountAsync(action, name)).Should().BeGreaterThan(0, action);
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.SendAsync(HttpMethod.Post, "/api/domains", new { domain = "x" + name })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

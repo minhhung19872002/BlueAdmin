@@ -59,6 +59,29 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             }), ct))
             .Map(r => r.Data.ValueKind == JsonValueKind.Object && r.Data.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null);
 
+    public async Task<SourceResult<IReadOnlyList<AdminDomain>>> ListDomainsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/domains", null, null, ct)).AsItems<AdminDomain>();
+
+    public async Task<SourceResult<AdminDomain>> AddDomainAsync(string domain, IReadOnlyList<string> services, bool confirmMixedScript, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/domains", new { domain, supportedServices = services, confirmMixedScript },
+            new AuditInfo("domain.add", "domain", domain, domain, new Dictionary<string, string> { ["services"] = string.Join(",", services) }), ct)).As<AdminDomain>();
+
+    public async Task<SourceResult<AdminDomain>> VerifyDomainAsync(AdminDomain domain, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/domains/" + Q(domain.Id) + "/verify", null, new AuditInfo("domain.verify", "domain", domain.Name, domain.Name), ct)).As<AdminDomain>();
+
+    public async Task<SourceResult<AdminDomain>> SetDomainServicesAsync(AdminDomain domain, IReadOnlyList<string> services, CancellationToken ct) =>
+        (await Send(HttpMethod.Patch, "/domains/" + Q(domain.Id), new { supportedServices = services },
+            new AuditInfo("domain.services", "domain", domain.Name, domain.Name, new Dictionary<string, string> { ["services"] = string.Join(",", services) }), ct)).As<AdminDomain>();
+
+    public async Task<SourceResult<bool>> SetDefaultDomainAsync(AdminDomain domain, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/domains/" + Q(domain.Id) + "/default", null, new AuditInfo("domain.default", "domain", domain.Name, domain.Name), ct)).AsDone();
+
+    public async Task<SourceResult<DomainUsage>> DomainUsageAsync(AdminDomain domain, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/domains/" + Q(domain.Id) + "/usage", null, null, ct)).As<DomainUsage>();
+
+    public async Task<SourceResult<bool>> RemoveDomainAsync(AdminDomain domain, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/domains/" + Q(domain.Id), null, new AuditInfo("domain.remove", "domain", domain.Name, domain.Name), ct)).AsDone();
+
     public async Task<SourceResult<IReadOnlyList<SignInEntry>>> ListSignInsAsync(string? userId, string? result, DateTimeOffset? from, DateTimeOffset? to, int top, CancellationToken ct, long? before = null) =>
         (await Send(HttpMethod.Get, "/sign-in-logs" + Query(("userId", userId), ("result", result), ("from", Time(from)), ("to", Time(to)),
             ("before", before?.ToString(CultureInfo.InvariantCulture)), ("top", top.ToString(CultureInfo.InvariantCulture))), null, null, ct)).AsItems<SignInEntry>();

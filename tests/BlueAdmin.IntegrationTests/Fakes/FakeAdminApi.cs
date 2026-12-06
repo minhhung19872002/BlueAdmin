@@ -141,6 +141,92 @@ internal static class FakeAdminApi
                 .OrderByDescending(e => e.At).Take(top).Select(e => e.Entry).ToList());
         });
 
+        var domainWriters = new[] { "GLOBAL_ADMIN", "DOMAIN_ADMIN" };
+        object DomainJson(string name, bool verified, bool isDefault, string[] services) => new
+        {
+            id = Uuid("domain/" + name), name, unicodeName = name, verified, verifiedAt = verified ? DateTimeOffset.UtcNow.AddDays(-1) : (DateTimeOffset?)null, isDefault, federated = false,
+            verificationRecord = "blueid-verification=" + Uuid("txt/" + name)[..8], supportedServices = services,
+        };
+        string? DomainName(FakeTenant t, string id) =>
+            t.Domains.Select(d => d.Name).Concat(t.UnverifiedDomains.Keys).FirstOrDefault(n => Uuid("domain/" + n) == id);
+        a.MapGet("/domains", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. domainWriters, "GLOBAL_READER", "USER_ADMIN"]);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            return Ok(t.Domains.Select(d => DomainJson(d.Name, true, d.IsDefault, d.Services))
+                .Concat(t.UnverifiedDomains.Select(d => DomainJson(d.Key, false, false, d.Value))).ToList());
+        });
+        a.MapPost("/domains", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, domainWriters);
+            if (c is null) return err!;
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var name = b.GetProperty("domain").GetString()!;
+            if (blueId.Data.Tenants.Values.Any(t => t.Domains.Any(d => d.Name == name) || t.UnverifiedDomains.ContainsKey(name))) return Fail(409, "domain_exists");
+            var services = b.TryGetProperty("supportedServices", out var s) && s.ValueKind == JsonValueKind.Array ? s.EnumerateArray().Select(x => x.GetString()!).ToArray() : [];
+            blueId.Data.Tenants[c.Tid].UnverifiedDomains[name] = services;
+            return Ok(DomainJson(name, false, false, services));
+        });
+        a.MapPost("/domains/{id}/verify", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, domainWriters);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            if (DomainName(t, id) is not { } name) return Fail(404, "domain_not_found");
+            if (t.UnverifiedDomains.TryGetValue(name, out var services))
+            {
+                if (!blueId.Data.PublishedTxt.Contains(name)) return Ok(DomainJson(name, false, false, services));
+                t.UnverifiedDomains.Remove(name);
+                t.Domains.Add((name, false, services));
+            }
+            var d = t.Domains.Single(x => x.Name == name);
+            return Ok(DomainJson(name, true, d.IsDefault, d.Services));
+        });
+        a.MapMethods("/domains/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, domainWriters);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            if (DomainName(t, id) is not { } name) return Fail(404, "domain_not_found");
+            var services = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("supportedServices").EnumerateArray().Select(x => x.GetString()!).ToArray();
+            if (t.UnverifiedDomains.ContainsKey(name))
+            {
+                t.UnverifiedDomains[name] = services;
+                return Ok(DomainJson(name, false, false, services));
+            }
+            var i = t.Domains.FindIndex(x => x.Name == name);
+            t.Domains[i] = (name, t.Domains[i].IsDefault, services);
+            return Ok(DomainJson(name, true, t.Domains[i].IsDefault, services));
+        });
+        a.MapPost("/domains/{id}/default", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, domainWriters);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            if (DomainName(t, id) is not { } name || !t.Domains.Any(d => d.Name == name)) return Fail(404, "domain_not_found");
+            for (var i = 0; i < t.Domains.Count; i++) t.Domains[i] = (t.Domains[i].Name, t.Domains[i].Name == name, t.Domains[i].Services);
+            return Ok(new { });
+        });
+        int Users(string tid, string name) => blueId.Data.Users.Values.Count(u => u.TenantId == tid && u.DeletedAt is null && u.Upn.EndsWith("@" + name, StringComparison.OrdinalIgnoreCase));
+        int Addresses(string tid, string name) => blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).Sum(u => u.Aliases.Count(x => x.EndsWith("@" + name, StringComparison.OrdinalIgnoreCase)));
+        a.MapGet("/domains/{id}/usage", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. domainWriters, "GLOBAL_READER"]);
+            if (c is null) return err!;
+            if (DomainName(blueId.Data.Tenants[c.Tid], id) is not { } name) return Fail(404, "domain_not_found");
+            return Ok(new { id, name, users = Users(c.Tid, name), addresses = Addresses(c.Tid, name) });
+        });
+        a.MapDelete("/domains/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, domainWriters);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            if (DomainName(t, id) is not { } name) return Fail(404, "domain_not_found");
+            if (Users(c.Tid, name) + Addresses(c.Tid, name) > 0) return Fail(409, "domain_in_use");
+            if (!t.UnverifiedDomains.Remove(name)) t.Domains.RemoveAll(d => d.Name == name);
+            return Ok(new { });
+        });
         var reportReaders = new[] { "GLOBAL_ADMIN", "GLOBAL_READER", "SECURITY_ADMIN", "REPORTS_READER" };
         a.MapGet("/reports/failed-sign-ins", async (HttpContext ctx) =>
         {

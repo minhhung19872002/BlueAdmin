@@ -46,7 +46,7 @@ cho Bearer) ghi kèm.
 | Tài khoản tài nguyên | Tạo, sửa, chủ sở hữu | `POST /admin/v1/resource-accounts` (có khuôn) |
 | Vai trò | B-10 | — |
 | Gói và giấy phép | B-11, B-12 | `PUT /admin/v1/platform/tenants/{id}/subscriptions/{sku}` (chỉ nền tảng) |
-| Tên miền | Thêm (trả bản ghi TXT xác minh), xác minh, `supportedServices`, đặt mặc định, gỡ (kèm số người/địa chỉ đang dùng) | `POST /admin/v1/domains` (nhận `supportedServices`), `PATCH /admin/v1/domains/{id}` |
+| Tên miền **(Đã có 1.23 — BlueAdmin đã nối, Phase 10)** | Thêm (trả bản ghi TXT xác minh), xác minh, `supportedServices`, đặt mặc định, gỡ (kèm số người/địa chỉ đang dùng) | `POST /admin/v1/domains` (nhận `supportedServices`), `PATCH /admin/v1/domains/{id}` |
 | Chính sách | Mật khẩu (hết hạn), MFA mặc định, tự đặt lại mật khẩu, thời hạn phiên/thẻ | `GET|PUT /admin/v1/policies/tokens` (có khuôn) |
 | Hồ sơ tổ chức | Tên, địa chỉ, liên hệ kỹ thuật, ngôn ngữ và múi giờ mặc định | `PATCH /admin/v1/tenant { usersMayConsent }` |
 | Thương hiệu | Logo, màu, nền | `PUT /admin/v1/branding` (`termsUrl`, `privacyUrl`), `PUT|DELETE /admin/v1/branding/background` |

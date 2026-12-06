@@ -70,6 +70,9 @@ public sealed class FakeTenant
     public string DefaultLocale { get; init; } = "en";
     public List<(string Name, bool IsDefault, string[] Services)> Domains { get; } = [];
 
+    /// <summary>Domains added but not verified yet (/admin/v1, contract 1.23): name → services.</summary>
+    public Dictionary<string, string[]> UnverifiedDomains { get; } = [];
+
     /// <summary>SKU → purchased seats.</summary>
     public Dictionary<string, int> Seats { get; } = [];
 }
@@ -80,6 +83,9 @@ public sealed class FakeDirectoryData
     public ConcurrentDictionary<string, FakeTenant> Tenants { get; } = new();
     public ConcurrentDictionary<string, FakeUser> Users { get; } = new();
     public ConcurrentDictionary<string, FakeGroup> Groups { get; } = new();
+
+    /// <summary>Domains whose TXT record "is published" — verifying them succeeds.</summary>
+    public ConcurrentBag<string> PublishedTxt { get; } = [];
 
     /// <summary>BlueID's sign-in log and audit log (contract 1.23, B-13): (tenant, entry as the API answers it).</summary>
     public ConcurrentQueue<(string TenantId, DateTimeOffset At, string? UserId, string Result, object Entry)> SignIns { get; } = new();
