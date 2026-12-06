@@ -1182,7 +1182,22 @@
     "titleEn": "Tiêu đề (tiếng Anh)",
     "titleVi": "Tiêu đề (tiếng Việt)",
     "updateEn": "Cập nhật (tiếng Anh)",
-    "updateVi": "Cập nhật (tiếng Việt)"
+    "updateVi": "Cập nhật (tiếng Việt)",
+    "noTenants": "Chưa có tổ chức",
+    "tenantCol": {
+      "name": "Tên",
+      "slug": "Tên ngắn",
+      "status": "Trạng thái",
+      "domains": "Tên miền",
+      "users": "Người dùng",
+      "region": "Vùng dữ liệu"
+    },
+    "tenantStatus": {
+      "ACTIVE": "Đang hoạt động",
+      "SUSPENDED": "Tạm ngưng",
+      "TRIAL": "Dùng thử",
+      "DELETED": "Đã xoá"
+    }
   },
   "search": {
     "prefix": {

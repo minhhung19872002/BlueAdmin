@@ -14,6 +14,7 @@ import {
   useSupportList,
   type Incident,
   type OperatorPost,
+  type PlatformTenant,
 } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
@@ -76,7 +77,25 @@ export function OperatorOverviewPage() {
           )}
         </Typography.Paragraph>
       )}
-      {d?.tenants.ok && <Typography.Paragraph className="ba-pre">{JSON.stringify(d.tenants.value, null, 2)}</Typography.Paragraph>}
+      {d?.tenants.ok && (
+        <div className="ba-table-scroll">
+          <Table<PlatformTenant>
+            rowKey="id"
+            size="small"
+            dataSource={d.tenants.value ?? []}
+            locale={{ emptyText: t('operator.noTenants') }}
+            pagination={{ pageSize: 50, hideOnSinglePage: true }}
+            columns={[
+              { title: t('operator.tenantCol.name'), dataIndex: 'name' },
+              { title: t('operator.tenantCol.slug'), dataIndex: 'slug' },
+              { title: t('operator.tenantCol.status'), dataIndex: 'status', render: (v?: string) => (v ? <Tag>{t(`operator.tenantStatus.${v}`, { defaultValue: v })}</Tag> : '') },
+              { title: t('operator.tenantCol.domains'), dataIndex: 'domains', render: (v?: string[]) => (v ?? []).join(', ') },
+              { title: t('operator.tenantCol.users'), dataIndex: 'users', align: 'right' },
+              { title: t('operator.tenantCol.region'), dataIndex: 'dataRegion' },
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 }

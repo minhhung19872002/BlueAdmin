@@ -243,6 +243,18 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Operator_sees_organizations_from_BlueIDs_platform_api()
+    {
+        var page = await fx.SignInAsync(fx.Operator);
+        await page.GotoAsync(fx.BaseUrl + "/operator");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Organizations" }).WaitForAsync();
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Acme", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        (await page.Locator("main").InnerTextAsync()).Should().NotContain("\"id\":", "organizations are a table, not raw JSON");
+        await AssertAccessibleAsync(page, "operator overview");
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Invites_a_guest_and_keeps_them_longer()
     {
         var email = "guest" + Guid.NewGuid().ToString("N")[..6] + "@partner.example";

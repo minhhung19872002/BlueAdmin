@@ -103,8 +103,20 @@ export interface Overview {
   openSupport: number;
   overdueSupport: number;
   openPurchaseRequests: number;
-  tenants: Source<unknown>;
+  tenants: Source<PlatformTenant[]>;
   platformAdminUrl: string | null;
+}
+
+/** GET /admin/v1/platform/tenants (BlueID contract 1.23, TenantDto). */
+export interface PlatformTenant {
+  id: string;
+  name: string;
+  slug?: string;
+  status?: string;
+  type?: string;
+  domains?: string[];
+  users?: number;
+  dataRegion?: string;
 }
 
 export interface OperatorPost {

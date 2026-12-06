@@ -1182,7 +1182,22 @@
     "titleEn": "Title (English)",
     "titleVi": "Title (Vietnamese)",
     "updateEn": "Update (English)",
-    "updateVi": "Update (Vietnamese)"
+    "updateVi": "Update (Vietnamese)",
+    "noTenants": "No organizations",
+    "tenantCol": {
+      "name": "Name",
+      "slug": "Short name",
+      "status": "Status",
+      "domains": "Domains",
+      "users": "Users",
+      "region": "Data region"
+    },
+    "tenantStatus": {
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "TRIAL": "Trial",
+      "DELETED": "Deleted"
+    }
   },
   "search": {
     "prefix": {
