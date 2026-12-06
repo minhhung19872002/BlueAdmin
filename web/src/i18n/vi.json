@@ -796,7 +796,11 @@
     "open": "Vấn đề đang diễn ra",
     "overview": "Tổng quan",
     "unreachable": "Không kết nối được",
-    "updates": "Cập nhật"
+    "updates": "Cập nhật",
+    "component": {
+      "sign-in": "Đăng nhập",
+      "database": "Cơ sở dữ liệu"
+    }
   },
   "email": {
     "incident": {

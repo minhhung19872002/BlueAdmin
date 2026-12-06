@@ -796,7 +796,11 @@
     "open": "Active issues",
     "overview": "Overview",
     "unreachable": "Not reachable",
-    "updates": "Updates"
+    "updates": "Updates",
+    "component": {
+      "sign-in": "Sign-in",
+      "database": "Database"
+    }
   },
   "email": {
     "incident": {

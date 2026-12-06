@@ -52,8 +52,21 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Request B-05: emit bid_admin_roles in tokens?</summary>
     public bool EmitAdminRoles { get; set; } = true;
 
-    /// <summary>Simulates request B-06 granted: client-credentials tokens for products' admin contract (off = contract 1.21).</summary>
-    public bool AppTokensForProducts { get; set; }
+    /// <summary>Request B-06 (contract 1.23, 3.5): client-credentials tokens of blueadmin for products' resources; off = contract 1.21.</summary>
+    public bool AppTokensForProducts { get; set; } = true;
+
+    /// <summary>Request B-09 (contract 1.23, section 2): what <c>GET /health/status</c> answers.</summary>
+    public string HealthStatus { get; set; } = "healthy";
+
+    /// <summary>The tenant of blueadmin's own client: an app token without <c>tenant</c> is of this tenant and has no roles (seen on BlueID dev 1.23).</summary>
+    public const string PlatformTenantId = "00000000-0000-0000-0000-0000000000f0";
+
+    public List<string> AppTokenRequests { get; } = [];
+
+    /// <summary>Reads of <c>/internal/v1/tenants</c> (incremented with <see cref="Interlocked"/>).</summary>
+#pragma warning disable CA1051 // a counter the fake API increments atomically
+    public int TenantListReads;
+#pragma warning restore CA1051
 
     /// <summary>BlueID stopped behind its proxy: every request gets the proxy's 502 page (HTML, not JSON), as Caddy answers.</summary>
     public bool Down { get; set; }
@@ -146,6 +159,9 @@ public sealed class FakeBlueId : IAsyncDisposable
             var jwk = JsonWebKeyConverter.ConvertFromECDsaSecurityKey(Key);
             return Results.Json(new { keys = new[] { new { kty = jwk.Kty, crv = jwk.Crv, x = jwk.X, y = jwk.Y, kid = jwk.Kid, use = "sig", alg = "ES256" } } });
         });
+        app.MapGet("/health/status", () => Results.Json(
+            new { status = HealthStatus, components = new[] { new { name = "sign-in", status = HealthStatus }, new { name = "database", status = "healthy" } } },
+            statusCode: HealthStatus == "unhealthy" ? 503 : 200));
         app.MapGet("/connect/authorize", Authorize);
         app.MapPost("/connect/token", (Delegate)TokenAsync);
         app.MapPost("/connect/par", (Delegate)PushAsync);
@@ -261,15 +277,36 @@ public sealed class FakeBlueId : IAsyncDisposable
                 refresh_token = refresh,
             });
         }
-        if (grant == "client_credentials" && AppTokensForProducts && ProductResources.ContainsKey(resource))
+        if (grant == "client_credentials")
         {
-            // Request B-06 (not in contract 1.21): BlueAdmin's app token for a product's admin contract, role AdminCenter.Read.
-            return Results.Json(new
+            var scope = form["scope"].ToString();
+            var tenant = form["tenant"].ToString();
+            lock (AppTokenRequests) AppTokenRequests.Add($"{resource}|{scope}|{tenant}");
+            var claims = new Dictionary<string, object> { ["sub"] = ClientId, ["idtyp"] = "app", ["client_id"] = ClientId, ["ver"] = "1.0", ["tid"] = PlatformTenantId };
+            if (!string.IsNullOrEmpty(tenant))
             {
-                access_token = Sign(new Dictionary<string, object> { ["sub"] = ClientId, ["idtyp"] = "app", ["client_id"] = ClientId, ["roles"] = new[] { "AdminCenter.Read" }, ["ver"] = "1.0" }, resource, "at+jwt"),
-                token_type = "Bearer",
-                expires_in = 900,
-            });
+                if (!Data.Tenants.ContainsKey(tenant)) return TokenError("unauthorized_client");
+                claims["tid"] = tenant;
+            }
+            if (resource == DirectoryResource)
+            {
+                // Contract 3.3/3.5: directory.read.all / directory.delta with a tenant, internal.tenants.read without.
+                var allowed = string.IsNullOrEmpty(tenant) ? new[] { "internal.tenants.read" } : new[] { "directory.read.all", "directory.delta" };
+                var asked = scope.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (asked.Length == 0 || asked.Any(s => !allowed.Contains(s))) return TokenError(string.IsNullOrEmpty(tenant) ? "invalid_scope" : "invalid_request");
+                claims["scp"] = scope;
+            }
+            else if (AppTokensForProducts && ProductResources.ContainsKey(resource))
+            {
+                // Contract 3.5: no scope at all; the role comes only with a tenant.
+                if (!string.IsNullOrEmpty(scope)) return TokenError("invalid_request");
+                if (!string.IsNullOrEmpty(tenant)) claims["roles"] = new[] { "AdminCenter.Read" };
+            }
+            else
+            {
+                return TokenError("invalid_target");
+            }
+            return Results.Json(new { access_token = Sign(claims, resource, "at+jwt"), token_type = "Bearer", expires_in = 900 });
         }
         return TokenError("unsupported_grant_type");
     }

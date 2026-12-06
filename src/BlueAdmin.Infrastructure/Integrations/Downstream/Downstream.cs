@@ -84,7 +84,8 @@ public sealed class Downstream(
         string? token = null;
         if (request.Identity != CallIdentity.Anonymous)
         {
-            var scope = request.Scope ?? target.Scope;
+            // An app token for a product's resource carries no scope at all, only the role AdminCenter.Read (BlueID contract 1.23, 3.5).
+            var scope = request.Scope ?? (request.Identity == CallIdentity.App && request.System != Systems.BlueId ? "" : target.Scope);
             var outcome = request.Identity == CallIdentity.Admin
                 ? await delegated.GetAsync(target.Resource, scope, ct)
                 : await appTokens.GetAsync(target.Resource, scope, request.AppTenant, ct);

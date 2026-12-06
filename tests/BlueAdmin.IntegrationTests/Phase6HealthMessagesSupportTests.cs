@@ -24,20 +24,18 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         var prefs = await admin.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true });
         prefs.StatusCode.Should().Be(HttpStatusCode.OK, await prefs.Content.ReadAsStringAsync());
 
-        // Contract 1.21: no app token for products yet (B-06) — the probe records nothing and the page still works.
-        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
-        var health = await admin.GetJsonAsync<JsonElement>("/api/health");
-        Service(health, "MAIL").GetProperty("components").GetArrayLength().Should().Be(0);
-
-        fx.BlueId.AppTokensForProducts = true;
-        try
+        // Contract 1.23 (3.5, B-06): the app token for a product has no scope and names a tenant BlueID serves (/internal/v1/tenants);
+        // without the tenant BlueID gives no role and the product refuses. BlueID's row comes from /health/status (B-09).
+        lock (fx.Mail.AppCalls) fx.Mail.AppCalls.Clear();
+        var reads = fx.BlueId.TenantListReads;
+        await ProbeScenarioAsync(admin);
+        fx.BlueId.TenantListReads.Should().BeGreaterThan(reads);
+        lock (fx.Mail.AppCalls)
         {
-            await ProbeScenarioAsync(admin);
+            fx.Mail.AppCalls.Should().NotBeEmpty().And.OnlyContain(c => c.Scope == null && fx.BlueId.Data.Tenants.ContainsKey(c.Tid));
         }
-        finally
-        {
-            fx.BlueId.AppTokensForProducts = false;
-        }
+        var id = Service(await admin.GetJsonAsync<JsonElement>("/api/health"), "ID").GetProperty("components").EnumerateArray().ToList();
+        id.Should().Contain(c => c.GetProperty("key").GetString() == "sign-in" && c.GetProperty("status").GetString() == "Operational");
         await admin.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = false });
     }
 
@@ -71,6 +69,33 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         health = await admin.GetJsonAsync<JsonElement>("/api/health");
         health.GetProperty("open").EnumerateArray().Should().NotContain(i => i.GetProperty("service").GetString() == "CHAT" && i.GetProperty("autoDetected").GetBoolean());
         health.GetProperty("history").EnumerateArray().Should().Contain(i => i.GetProperty("id").GetString() == auto.GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task BlueID_health_status_states_show_on_its_row()
+    {
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            // Contract 1.23 section 2: 200 healthy/degraded, 503 unhealthy; components carry only a name and a state.
+            fx.BlueId.HealthStatus = "degraded";
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+            var row = Service(await admin.GetJsonAsync<JsonElement>("/api/health"), "ID");
+            row.GetProperty("components").EnumerateArray().Should().Contain(c => c.GetProperty("key").GetString() == "sign-in" && c.GetProperty("status").GetString() == "Degraded");
+            row.GetProperty("components").EnumerateArray().Should().Contain(c => c.GetProperty("key").GetString() == "_reachability" && c.GetProperty("status").GetString() == "Operational");
+
+            fx.BlueId.HealthStatus = "unhealthy";
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+            row = Service(await admin.GetJsonAsync<JsonElement>("/api/health"), "ID");
+            row.GetProperty("components").EnumerateArray().Should().Contain(c => c.GetProperty("key").GetString() == "_reachability" && c.GetProperty("status").GetString() == "Interrupted");
+            row.GetProperty("status").GetString().Should().Be("Interrupted");
+        }
+        finally
+        {
+            fx.BlueId.HealthStatus = "healthy";
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        }
     }
 
     [Fact]

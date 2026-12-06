@@ -92,6 +92,22 @@ internal static class FakeDirectoryApi
         var data = blueId.Data;
         var d = app.MapGroup("/directory/v1");
 
+        // Contract 10 (1.23 for BlueAdmin, 3.5): every active tenant, sorted by id, with an app token of scope internal.tenants.read.
+        app.MapGet("/internal/v1/tenants", async (HttpContext ctx) =>
+        {
+            Interlocked.Increment(ref blueId.TenantListReads);
+            var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, blueId.DirectoryResource);
+            if (jwt is null || !jwt.TryGetClaim("idtyp", out var t) || t.Value != "app") return Fail(401, "unauthorized");
+            if (!jwt.GetClaim("scp").Value.Split(' ').Contains("internal.tenants.read")) return Fail(403, "insufficient_scope");
+            var items = data.Tenants.Values.OrderBy(x => x.Id, StringComparer.Ordinal).Select(x => new
+            {
+                id = x.Id, name = x.Name, status = "ACTIVE", defaultLocale = x.DefaultLocale, defaultTimeZone = "Asia/Ho_Chi_Minh", dataRegion = "vn",
+                subscriptions = x.Seats.Select(kv => new { sku = kv.Key, seats = kv.Value, validFrom = (DateTimeOffset?)null, validTo = (DateTimeOffset?)null, trial = false }),
+            });
+            var top = int.TryParse(ctx.Request.Query["top"], out var n) ? n : 200;
+            return Ok(new { items = items.Take(top), nextCursor = (string?)null });
+        });
+
         d.MapGet("/users", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);

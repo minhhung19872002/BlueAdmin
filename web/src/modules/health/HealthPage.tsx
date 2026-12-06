@@ -80,7 +80,7 @@ export function HealthPage({ me }: { me: Me }) {
                                 .filter((c) => !c.key.startsWith('_'))
                                 .map((c) => (
                                   <Tag key={c.key} color={statusColor[c.status] ?? 'default'}>
-                                    {c.label ?? c.key}
+                                    {c.label ?? t(`health.component.${c.key}`, { defaultValue: c.key })}
                                   </Tag>
                                 ))}
                               {r.components.some((c) => c.key === '_reachability' && c.status !== 'Operational') && <Tag color="error">{t('health.unreachable')}</Tag>}

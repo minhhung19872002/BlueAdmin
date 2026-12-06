@@ -20,7 +20,7 @@ public interface IProductAdmin
     ProductInfo? Find(string key);
 
     Task<SourceResult<ProductSummary>> GetSummaryAsync(string product, CallIdentity identity, string? appTenant, CancellationToken ct);
-    Task<SourceResult<ProductHealth>> GetHealthAsync(string product, CallIdentity identity, CancellationToken ct);
+    Task<SourceResult<ProductHealth>> GetHealthAsync(string product, CallIdentity identity, string? appTenant, CancellationToken ct);
     Task<SourceResult<JsonElement>> GetUserCardAsync(string product, string sub, CancellationToken ct);
     Task<SourceResult<JsonElement>> PatchUserCardAsync(string product, string sub, string etag, IReadOnlyDictionary<string, JsonElement> values, string? userName, CancellationToken ct);
     Task<SourceResult<ProvisioningState>> GetProvisioningAsync(string product, string sub, CancellationToken ct);

@@ -36,8 +36,8 @@ public sealed class ProductAdmin(IDownstream downstream, IOptions<BlueAdminOptio
     public async Task<SourceResult<ProductSummary>> GetSummaryAsync(string product, CallIdentity identity, string? appTenant, CancellationToken ct) =>
         (await Get(product, "/summary", ct, TimeSpan.FromSeconds(60), identity, appTenant)).As<ProductSummary>();
 
-    public async Task<SourceResult<ProductHealth>> GetHealthAsync(string product, CallIdentity identity, CancellationToken ct) =>
-        (await Get(product, "/health", ct, TimeSpan.FromSeconds(30), identity)).As<ProductHealth>();
+    public async Task<SourceResult<ProductHealth>> GetHealthAsync(string product, CallIdentity identity, string? appTenant, CancellationToken ct) =>
+        (await Get(product, "/health", ct, TimeSpan.FromSeconds(30), identity, appTenant)).As<ProductHealth>();
 
     public async Task<SourceResult<JsonElement>> GetUserCardAsync(string product, string sub, CancellationToken ct) =>
         (await Get(product, "/users/" + Q(sub) + "/card", ct)).AsJson();

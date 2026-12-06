@@ -111,6 +111,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     private static IResult Fail(int status, string code, string? field = null) =>
         Results.Json(new { success = false, data = (object?)null, message = code, errors = new[] { new { code, field } } }, statusCode: status);
 
+    /// <summary>Tenant and scope of every app token presented (BlueID contract 1.23, 3.5: a tenant, no scope).</summary>
+    public List<(string Tid, string? Scope)> AppCalls { get; } = [];
+
     private async Task<(string? Sub, string? Tid, IResult? Error)> AuthAsync(HttpContext ctx, bool allowApp = false)
     {
         var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, Resource);
@@ -118,6 +121,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         if (jwt.TryGetClaim("idtyp", out var idtyp) && idtyp.Value == "app")
         {
             // App token (contract 13): only where the endpoint allows it, with role AdminCenter.Read.
+            lock (AppCalls) AppCalls.Add((jwt.GetClaim("tid").Value, jwt.TryGetClaim("scp", out var scp) ? scp.Value : null));
             return allowApp && FakeBlueId.Values(jwt, "roles").Contains("AdminCenter.Read") ? (jwt.Subject, null, null) : (null, null, Fail(403, "forbidden"));
         }
         if (!jwt.GetClaim("scp").Value.Split(' ').Contains(Scope)) return (null, null, Fail(403, "insufficient_scope"));

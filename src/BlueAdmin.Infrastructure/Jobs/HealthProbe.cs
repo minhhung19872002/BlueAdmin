@@ -12,8 +12,8 @@ namespace BlueAdmin.Infrastructure.Jobs;
 /// <summary>
 /// Automatic probing (spec 6.8): asks every product's <c>/blueadmin/v1/health</c> with BlueAdmin's app token (contract 13), stores the
 /// component results, and opens/closes an auto-detected incident after <see cref="IAppSettings.AutoIncidentAfter"/> bad/good rounds in a row.
-/// BlueID's own health endpoint waits for request B-09; until then BlueID is "up" when its discovery document (contract section 2)
-/// answers within 3 s, as that request says.
+/// BlueID's row comes from its public <c>GET /health/status</c> (contract 1.23 section 2, request B-09). BlueID gives the app token the role
+/// AdminCenter.Read only for a tenant (contract 3.5), so each product is asked for one tenant it serves (<c>/internal/v1/tenants</c>).
 /// </summary>
 public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownstream downstream, IClock clock, IAppSettings settings, IEmailSender email, ITextResources text, IPublicUrl publicUrl)
 {
@@ -23,10 +23,12 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
     {
         var now = clock.UtcNow;
         await ProbeBlueIdAsync(now, ct);
+        var tenants = await ServedTenantsAsync(ct);
         foreach (var p in products.Products)
         {
             var sw = Stopwatch.StartNew();
-            var health = await products.GetHealthAsync(p.Key, CallIdentity.App, ct);
+            var tenant = tenants.FirstOrDefault(t => t.Skus.Any(p.Skus.Contains))?.Id ?? tenants.FirstOrDefault()?.Id;
+            var health = await products.GetHealthAsync(p.Key, CallIdentity.App, tenant, ct);
             var latency = (int)sw.ElapsedMilliseconds;
             if (health.IsOk)
             {
@@ -58,17 +60,73 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
     {
         if (!downstream.IsConfigured(Systems.BlueId)) return;
         var sw = Stopwatch.StartNew();
-        var discovery = await downstream.SendAsync(new DownstreamRequest
+        var health = await downstream.SendAsync(new DownstreamRequest
         {
-            System = Systems.BlueId, Method = HttpMethod.Get, Path = "/.well-known/openid-configuration",
+            System = Systems.BlueId, Method = HttpMethod.Get, Path = "/health/status",
             Identity = CallIdentity.Anonymous, Timeout = TimeSpan.FromSeconds(3),
         }, ct);
+        var latency = (int)sw.ElapsedMilliseconds;
+        // 200 = healthy or degraded, 503 = unhealthy (contract section 2); anything else is no answer at all.
+        var status = health.IsOk ? ReadBlueIdStatus(health.Value!.Data) : null;
+        if (status is not null)
+        {
+            foreach (var (name, state) in status.Value.Components)
+            {
+                db.ProbeResults.Add(new ProbeResult { Service = ServiceKeys.Id, Component = name, CheckedAt = now, LatencyMs = latency, Status = MapBlueId(state) });
+            }
+        }
         db.ProbeResults.Add(new ProbeResult
         {
-            Service = ServiceKeys.Id, Component = Reachability, CheckedAt = now, LatencyMs = (int)sw.ElapsedMilliseconds,
-            Status = discovery.IsOk ? ComponentStatus.Operational : ComponentStatus.Interrupted,
-            Message = discovery.IsOk ? null : discovery.ErrorCode ?? discovery.Reason ?? discovery.HttpStatus?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Service = ServiceKeys.Id, Component = Reachability, CheckedAt = now, LatencyMs = latency,
+            Status = status is { Overall: var overall } && overall != "unhealthy" ? ComponentStatus.Operational : ComponentStatus.Interrupted,
+            Message = status is not null ? (status.Value.Overall == "unhealthy" ? "unhealthy" : null)
+                : health.HttpStatus == 503 ? "unhealthy" : health.ErrorCode ?? health.Reason ?? health.HttpStatus?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
+    }
+
+    private static (string Overall, List<(string Name, string Status)> Components)? ReadBlueIdStatus(System.Text.Json.JsonElement root)
+    {
+        if (root.ValueKind != System.Text.Json.JsonValueKind.Object || !root.TryGetProperty("status", out var s) || s.ValueKind != System.Text.Json.JsonValueKind.String) return null;
+        var components = new List<(string, string)>();
+        if (root.TryGetProperty("components", out var cs) && cs.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            foreach (var c in cs.EnumerateArray())
+            {
+                if (c.TryGetProperty("name", out var n) && n.GetString() is { Length: > 0 } name && c.TryGetProperty("status", out var cst)) components.Add((name, cst.GetString() ?? ""));
+            }
+        }
+        return (s.GetString()!, components);
+    }
+
+    /// <summary>BlueID's states (contract section 2); an unknown one counts as degraded, as for products.</summary>
+    public static ComponentStatus MapBlueId(string? status) => status switch
+    {
+        "healthy" => ComponentStatus.Operational,
+        "unhealthy" => ComponentStatus.Interrupted,
+        _ => ComponentStatus.Degraded,
+    };
+
+    private sealed record ServedTenant(string Id, IReadOnlyList<string> Skus);
+
+    /// <summary>Tenants BlueID serves BlueAdmin (contract 10; 1.23: every active or trial tenant); empty when BlueID does not answer.</summary>
+    private async Task<IReadOnlyList<ServedTenant>> ServedTenantsAsync(CancellationToken ct)
+    {
+        if (!downstream.IsConfigured(Systems.BlueId)) return [];
+        var page = await downstream.SendAsync(new DownstreamRequest
+        {
+            System = Systems.BlueId, Method = HttpMethod.Get, Path = "/internal/v1/tenants?top=200",
+            Identity = CallIdentity.App, Scope = "internal.tenants.read", Timeout = TimeSpan.FromSeconds(3),
+        }, ct);
+        if (!page.IsOk) return [];
+        var data = page.Value!.Data;
+        if (data.ValueKind != System.Text.Json.JsonValueKind.Object || !data.TryGetProperty("items", out var items) || items.ValueKind != System.Text.Json.JsonValueKind.Array) return [];
+        return items.EnumerateArray()
+            .Where(t => t.TryGetProperty("id", out _))
+            .Select(t => new ServedTenant(t.GetProperty("id").GetString()!,
+                t.TryGetProperty("subscriptions", out var subs) && subs.ValueKind == System.Text.Json.JsonValueKind.Array
+                    ? subs.EnumerateArray().Select(s => s.TryGetProperty("sku", out var k) ? k.GetString() ?? "" : "").ToList()
+                    : []))
+            .ToList();
     }
 
     public static ComponentStatus Map(string? status) => status switch

@@ -1,6 +1,6 @@
 <Project>
   <ItemGroup>
-    <PackageVersion Include="BlueID.AspNetCore" Version="1.21.0" />
+    <PackageVersion Include="BlueID.AspNetCore" Version="1.23.0" />
     <PackageVersion Include="MediatR" Version="12.5.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
