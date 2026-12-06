@@ -298,7 +298,8 @@
     "name_invalid": "Nhập tên dài tối đa 128 ký tự.",
     "password_invalid": "Nhập mật khẩu dài tối đa 256 ký tự.",
     "guest_exists": "Người này đã là khách hoặc thành viên.",
-    "days_invalid": "Chọn từ 1 đến 365 ngày."
+    "days_invalid": "Chọn từ 1 đến 365 ngày.",
+    "password_awaiting": "Chỉ đặt được mật khẩu khi API quản trị của BlueID đang bật."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -447,7 +448,7 @@
       "title": "Thêm nhiều người dùng",
       "template": "Tải mẫu CSV",
       "choose": "Chọn tệp CSV",
-      "help": "Tối đa {{max}} dòng. Sửa tại chỗ, kiểm lại rồi thêm.",
+      "help": "Tối đa {{max}} dòng. Cột mật khẩu không bắt buộc: mỗi người đổi ở lần đăng nhập đầu; BlueAdmin không giữ mật khẩu nào. Sửa dòng ở đây, kiểm lại rồi thêm.",
       "issues": "{{count}} lỗi cần sửa",
       "ready": "{{count}} dòng sẵn sàng",
       "row": "Dòng",
@@ -464,8 +465,11 @@
         "displayName": "Tên hiển thị",
         "jobTitle": "Chức danh",
         "department": "Phòng ban",
-        "licenses": "Giấy phép"
-      }
+        "licenses": "Giấy phép",
+        "password": "Mật khẩu ban đầu"
+      },
+      "passwordSet": "Có, đổi ở lần đăng nhập đầu",
+      "passwordNone": "Không"
     },
     "panel": {
       "account": "Tài khoản",

@@ -158,7 +158,7 @@ public sealed class GetOperationResultsCsvHandler(ISender mediator) : IRequestHa
 // ---------- CSV import (spec 6.2.3) ----------
 
 public sealed record ImportRow(int Row, string UserPrincipalName, string DisplayName, string? GivenName, string? FamilyName, string? JobTitle,
-    string? Department, string? Office, string? MobilePhone, string? UsageLocation, IReadOnlyList<string> Licenses);
+    string? Department, string? Office, string? MobilePhone, string? UsageLocation, IReadOnlyList<string> Licenses, string? Password = null);
 
 public sealed record ImportIssue(int Row, string Field, string Code);
 
@@ -167,18 +167,18 @@ public sealed record ImportValidation(IReadOnlyList<ImportRow> Rows, IReadOnlyLi
 public static class ImportTemplate
 {
     public static readonly IReadOnlyList<string> Columns =
-        ["userPrincipalName", "displayName", "givenName", "familyName", "jobTitle", "department", "office", "mobilePhone", "usageLocation", "licenses"];
+        ["userPrincipalName", "displayName", "givenName", "familyName", "jobTitle", "department", "office", "mobilePhone", "usageLocation", "licenses", "password"];
 
     public const int MaxRows = 1000;
 
     public static string Csv() => Users.Csv.Bom + string.Join(',', Columns) + "\r\n" +
-        "lan.nguyen@example.test,Nguyễn Thị Lan,Lan,Nguyễn,Accountant,Finance,HN-3,,VN,mail.standard;chat.standard\r\n";
+        "lan.nguyen@example.test,Nguyễn Thị Lan,Lan,Nguyễn,Accountant,Finance,HN-3,,VN,mail.standard;chat.standard,\r\n";
 }
 
 /// <summary>Checks every row (spec 6.2.3 "kiểm từng dòng"); the UI fixes rows in place and validates again.</summary>
 public sealed record ValidateImport(string? Csv, IReadOnlyList<ImportRow>? Rows) : IRequest<ImportValidation>;
 
-public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<ValidateImport, ImportValidation>
+public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAdmin products, IBlueIdAdmin blueIdAdmin) : IRequestHandler<ValidateImport, ImportValidation>
 {
     public async Task<ImportValidation> Handle(ValidateImport r, CancellationToken ct)
     {
@@ -198,6 +198,8 @@ public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAd
             if (!seen.Add(upn)) issues.Add(new(row.Row, "userPrincipalName", "duplicate_in_file"));
             if (string.IsNullOrWhiteSpace(row.DisplayName)) issues.Add(new(row.Row, "displayName", "display_name_invalid"));
             foreach (var sku in row.Licenses.Where(s => !skus.Contains(s))) issues.Add(new(row.Row, "licenses", "license_sku_unknown"));
+            if (row.Password is { } pw && (pw.Length > 256 || string.IsNullOrWhiteSpace(pw))) issues.Add(new(row.Row, "password", "password_invalid"));
+            else if (row.Password is not null && !blueIdAdmin.AdminApiEnabled) issues.Add(new(row.Row, "password", "password_awaiting"));
             foreach (var (field, value) in new[] { ("givenName", row.GivenName), ("familyName", row.FamilyName), ("jobTitle", row.JobTitle), ("department", row.Department), ("office", row.Office) })
             {
                 if (value is { Length: > 128 }) issues.Add(new(row.Row, field, "too_long"));
@@ -219,7 +221,15 @@ public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAd
         }
         return table.Skip(1).Select((row, i) => new ImportRow(i + 2, Cell(row, "userPrincipalName") ?? "", Cell(row, "displayName") ?? "",
             Cell(row, "givenName"), Cell(row, "familyName"), Cell(row, "jobTitle"), Cell(row, "department"), Cell(row, "office"), Cell(row, "mobilePhone"),
-            Cell(row, "usageLocation"), (Cell(row, "licenses") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))).ToList();
+            Cell(row, "usageLocation"), (Cell(row, "licenses") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            PasswordCell(row))).ToList();
+
+        // A password keeps its spaces; it is only held in memory for the run and never stored (spec 6.2.3, BlueID D56).
+        string? PasswordCell(List<string> row)
+        {
+            var i = header.IndexOf("password");
+            return i < 0 || i >= row.Count || row[i].Length == 0 ? null : row[i];
+        }
     }
 }
 
@@ -254,13 +264,19 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                 }
                 item.ResultId = created.Value!.Id;
                 var failed = new List<string>();
+                if (row.Password is not null)
+                {
+                    // The typed first password, changed at first sign-in (POST /admin/v1/users/{id}/reset-password, B-15).
+                    var set = await sp.GetRequiredService<IBlueIdAdmin>().ResetPasswordAsync(created.Value.Id, row.Password, true, created.Value.DisplayName, token);
+                    if (!set.IsOk) failed.Add("password:" + (set.ErrorCode ?? set.State.ToString()));
+                }
                 foreach (var sku in row.Licenses)
                 {
                     var assigned = await directory.AssignLicenseAsync(created.Value.Id, sku, created.Value.DisplayName, token);
                     if (!assigned.IsOk) failed.Add(sku + ":" + (assigned.ErrorCode ?? assigned.State.ToString()));
                 }
                 item.State = failed.Count == 0 ? "Succeeded" : "Failed";
-                item.Code = failed.Count == 0 ? null : "license_failed " + string.Join(' ', failed);
+                item.Code = failed.Count == 0 ? null : (failed[0].StartsWith("password:", StringComparison.Ordinal) ? "password_failed " : "license_failed ") + string.Join(' ', failed);
             }, ct);
         return OperationDto.From(op);
     }

@@ -298,7 +298,8 @@
     "name_invalid": "Enter a name of at most 128 characters.",
     "password_invalid": "Type a password of at most 256 characters.",
     "guest_exists": "This person is already a guest or a member.",
-    "days_invalid": "Choose between 1 and 365 days."
+    "days_invalid": "Choose between 1 and 365 days.",
+    "password_awaiting": "Passwords can be set once BlueID's admin API is on."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -447,7 +448,7 @@
       "title": "Add multiple users",
       "template": "Download the CSV template",
       "choose": "Choose a CSV file",
-      "help": "Up to {{max}} rows. Fix rows here, check again, then add.",
+      "help": "Up to {{max}} rows. A password column is optional: each person changes it at first sign-in; BlueAdmin keeps none. Fix rows here, check again, then add.",
       "issues": "{{count}} problems to fix",
       "ready": "{{count}} rows ready",
       "row": "Row",
@@ -464,8 +465,11 @@
         "displayName": "Display name",
         "jobTitle": "Job title",
         "department": "Department",
-        "licenses": "Licenses"
-      }
+        "licenses": "Licenses",
+        "password": "First password"
+      },
+      "passwordSet": "Set, changed at first sign-in",
+      "passwordNone": "None"
     },
     "panel": {
       "account": "Account",

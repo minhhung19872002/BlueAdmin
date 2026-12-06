@@ -241,10 +241,10 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         System.Text.Encoding.UTF8.GetString(template, 3, template.Length - 3).Should().StartWith("userPrincipalName,displayName");
 
         var a = Unique("imp") + "@acme.test";
-        var csv = "userPrincipalName,displayName,licenses\r\n" + a + ",Imported A,mail.standard\r\nbad@other.test,Bad,\r\n" + a + ",Dup,\r\nz@acme.test,,nope\r\n";
+        var csv = "userPrincipalName,displayName,licenses,password\r\n" + a + ",Imported A,mail.standard, Spaced first pass\r\nbad@other.test,Bad,,\r\n" + a + ",Dup,,\r\nz@acme.test,,nope,   \r\n";
         var v = await Json(await b.SendAsync(HttpMethod.Post, "/api/users/import/validate", new { csv }));
         var issues = v.GetProperty("issues").EnumerateArray().Select(i => (i.GetProperty("row").GetInt32(), i.GetProperty("code").GetString())).ToList();
-        issues.Should().Contain([(3, "domain_not_verified"), (4, "duplicate_in_file"), (5, "display_name_invalid"), (5, "license_sku_unknown")]);
+        issues.Should().Contain([(3, "domain_not_verified"), (4, "duplicate_in_file"), (5, "display_name_invalid"), (5, "license_sku_unknown"), (5, "password_invalid")]);
 
         var refused = await b.SendAsync(HttpMethod.Post, "/api/users/import", new { rows = v.GetProperty("rows") });
         (await Json(refused)).GetProperty("code").GetString().Should().Be("import_has_issues");
@@ -254,7 +254,14 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         started.StatusCode.Should().Be(HttpStatusCode.Accepted, await started.Content.ReadAsStringAsync());
         var op = await WaitOperationAsync(b, (await Json(started)).GetProperty("id").GetString()!);
         op.GetProperty("state").GetString().Should().Be("Succeeded");
-        fx.BlueId.Data.ByUpn(a).Licenses.Should().Contain("mail.standard");
+        var created = fx.BlueId.Data.ByUpn(a);
+        created.Licenses.Should().Contain("mail.standard");
+        created.AdminSetPassword.Should().Be(" Spaced first pass", "the typed password is set as is through BlueID (B-15)");
+        created.MustChangePassword.Should().BeTrue();
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM ops.operations o WHERE o::text LIKE '%Spaced first pass%'", conn);
+        ((long)(await cmd.ExecuteScalarAsync())!).Should().Be(0, "BlueAdmin keeps no password");
     }
 
     [Fact]

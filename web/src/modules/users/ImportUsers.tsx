@@ -116,6 +116,20 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
                 ),
               },
               {
+                title: t('users.import.col.password'),
+                key: 'password',
+                render: (_: unknown, r: ImportRow) => (
+                  <Space direction="vertical" size={0}>
+                    <span>{r.password ? t('users.import.passwordSet') : t('users.import.passwordNone')}</span>
+                    {issuesOf(r.row, 'password').map((i) => (
+                      <Typography.Text key={i.code} type="danger">
+                        {t(`error.${i.code}`, { defaultValue: i.code })}
+                      </Typography.Text>
+                    ))}
+                  </Space>
+                ),
+              },
+              {
                 title: '',
                 key: 'remove',
                 render: (_: unknown, r: ImportRow) => (

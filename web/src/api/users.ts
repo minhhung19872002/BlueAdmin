@@ -166,6 +166,8 @@ export interface ImportRow {
   mobilePhone: string | null;
   usageLocation: string | null;
   licenses: string[];
+  /** Typed first password from the CSV, set through BlueID with a forced change; never shown back. */
+  password?: string | null;
 }
 
 export interface ImportIssue {
