@@ -62,6 +62,18 @@ public sealed class FakeBlueId : IAsyncDisposable
     public event Action<FakeUser, string, bool>? LicenseChanged;
 
     public List<string> AuthorizeRequests { get; } = [];
+
+    private int _unavailableDomainReads;
+
+    /// <summary>Answer the next <paramref name="count"/> <c>GET /directory/v1/domains</c> with 503, as a BlueID that is still starting up.</summary>
+    public void FailNextDomainReads(int count) => Interlocked.Exchange(ref _unavailableDomainReads, count);
+
+    internal bool TakeDomainReadFailure()
+    {
+        if (Interlocked.Decrement(ref _unavailableDomainReads) >= 0) return true;
+        Interlocked.Exchange(ref _unavailableDomainReads, 0);
+        return false;
+    }
     private int _tokenRequests;
 
     public int TokenRequests => _tokenRequests;

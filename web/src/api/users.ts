@@ -203,7 +203,7 @@ export function useLicenseOptions() {
 }
 
 export function useDomains() {
-  return useQuery({ queryKey: ['users', 'domains'], queryFn: ({ signal }) => http.get<Source<Domain[]>>('/api/users/domains', signal), staleTime: 60_000 });
+  return useQuery({ queryKey: ['users', 'domains'], queryFn: ({ signal }) => http.get<Source<Domain[]>>('/api/users/domains', signal), staleTime: (q) => (q.state.data?.ok === false ? 0 : 60_000) });
 }
 
 export function useUser(id: string | null) {

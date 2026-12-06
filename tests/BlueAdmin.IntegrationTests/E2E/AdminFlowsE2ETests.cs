@@ -63,6 +63,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Add_user_recovers_when_BlueID_could_not_list_domains_without_reloading()
+    {
+        // A fresh admin, so no earlier answer is cached for them; BlueID keeps failing until it "finishes starting".
+        var admin = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "starting" + Guid.NewGuid().ToString("N")[..4] + "@acme.test", "Starting Admin", "GLOBAL_ADMIN");
+        admin.Locale = "en";
+        fx.BlueId.FailNextDomainReads(int.MaxValue);
+        var page = await fx.SignInAsync(admin);
+        await page.GotoAsync(fx.BaseUrl + "/users?add=1");
+        var wizard = page.GetByRole(AriaRole.Dialog);
+        var local = "retry" + Guid.NewGuid().ToString("N")[..6];
+        await wizard.GetByLabel("Display name").FillAsync("Retry " + local);
+        await wizard.GetByLabel("User name", new() { Exact = true }).FillAsync(local);
+        var warning = wizard.GetByRole(AriaRole.Status).Filter(new() { HasText = "not responding" });
+        await warning.WaitForAsync();
+        await AssertAccessibleAsync(page, "add user wizard, BlueID unavailable");
+        fx.BlueId.FailNextDomainReads(0);
+        await warning.GetByRole(AriaRole.Button, new() { Name = "Try again" }).ClickAsync();
+        await warning.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        (await wizard.GetByLabel("User name", new() { Exact = true }).InputValueAsync()).Should().Be(local, "what the admin typed stays");
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByText(new Regex(@"\(mail\.standard\)")).WaitForAsync();
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
     public async Task Reset_password_block_and_add_domain_show_what_waits_for_BlueID()
     {
         var page = await fx.SignInAsync(fx.GlobalAdmin);

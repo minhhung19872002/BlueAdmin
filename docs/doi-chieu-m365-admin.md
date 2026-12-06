@@ -62,6 +62,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   mẫu, giao diện theo ngôn ngữ người dùng (VI/EN, 1366×768 và 375×812), danh sách người dùng; thêm người có giấy phép
   `mail.standard` → BlueID tạo người và gán giấy phép; đặt lại mật khẩu / chặn đăng nhập khoá chờ B-03/B-02; nghỉ việc (gỡ giấy
   phép) xem trước rồi chạy; xoá người; tên miền đọc từ BlueID, thêm tên miền khoá chờ B-03. Kết quả: 2/2 đạt.
+  Lần chạy đầu (BlueID vừa khởi động) trượt ở bước chọn giấy phép: bước 1 cần danh sách tên miền từ BlueID, mà khi BlueID chưa trả lời thì trình hướng dẫn chỉ báo lỗi, không có cách nào ngoài tải lại trang (mất những gì đã nhập). Đã thêm nút **Thử lại** cho nguồn tạm lỗi (`Unavailable`, `TokenUnavailable`) ở `SourceState`, dùng ở trình hướng dẫn thêm người, và kết quả lỗi của danh sách tên miền không còn được giữ 60 s ở trình duyệt; phép thử E2E `Add_user_recovers_when_BlueID_could_not_list_domains_without_reloading` (BlueID giả trả 503) — trượt khi chưa sửa, đạt sau khi sửa.
+  Rà lại theo hợp đồng 1.22: chưa có phạm vi `admin.read`/`admin.readwrite` (B-02) nên `/admin/v1` chưa gọi được bằng thẻ uỷ quyền (B-03); chưa có `mail.admin`/`chat.admin`/`drive.admin` (B-04 — BlueID dev trả `invalid_scope`); `/internal/v1/tenants` chỉ trả tenant theo SKU của tài nguyên gọi, BlueAdmin không có SKU (B-06). Gói 1.22.0 chưa có trên feed (B-17).
 - E2E trình duyệt thật (đặc tả mục 9; `tests/BlueAdmin.IntegrationTests/E2E`, Playwright + Chrome, `--filter Category=E2E`):
   BlueAdmin chạy trên cổng HTTP thật với giao diện đã build, đăng nhập qua BlueID giả bằng chuyển hướng OIDC như production.
   Kịch bản: đăng nhập + trang chủ + báo cáo (EN/VI, sáng/tối, 1366×768 và 375×812); thêm người có giấy phép → sản phẩm cấp tài

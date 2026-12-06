@@ -86,7 +86,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
             setStep(1);
           }}
         >
-          {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} />}
+          {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
           <Space.Compact block>
             <Form.Item name="familyName" label={t('users.field.familyName')} className="ba-grow">
               <Input maxLength={128} />
