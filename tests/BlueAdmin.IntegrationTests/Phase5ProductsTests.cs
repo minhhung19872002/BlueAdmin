@@ -186,21 +186,21 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
     }
 
     [Fact]
-    public async Task A_refused_product_token_waits_for_BlueID_and_never_signs_the_admin_out()
+    public async Task A_refused_product_token_never_signs_the_admin_out()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);
         fx.BlueId.ProductTokenRefusal = "invalid_grant";
         try
         {
             var drive = await b.GetJsonAsync<JsonElement>("/api/settings/services/DRIVE");
-            drive.GetProperty("settings").GetProperty("state").GetString().Should().Be("AwaitingBlueId");
-            drive.GetProperty("settings").GetProperty("request").GetString().Should().Be("B-18");
+            drive.GetProperty("settings").GetProperty("state").GetString().Should().Be("Unavailable");
+            drive.GetProperty("settings").GetProperty("code").GetString().Should().Be("product_token_refused");
 
             // A write: before, this answered 401 "unauthenticated" and the browser went to sign-in, where the same refusal waited.
             var r = await b.SendAsync(HttpMethod.Patch, "/api/settings/services/DRIVE", new { values = new { quotaGb = 100 } }, "\"x\"");
             var body = await r.Content.ReadAsStringAsync();
             r.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized, body);
-            body.Should().Contain("B-18");
+            r.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, body);
         }
         finally
         {
@@ -218,8 +218,8 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         try
         {
             var chat = await b.GetJsonAsync<JsonElement>("/api/settings/services/CHAT");
-            chat.GetProperty("settings").GetProperty("state").GetString().Should().Be("AwaitingBlueId");
-            chat.GetProperty("settings").GetProperty("request").GetString().Should().Be("B-18");
+            chat.GetProperty("settings").GetProperty("state").GetString().Should().Be("Unavailable");
+            chat.GetProperty("settings").GetProperty("code").GetString().Should().Be("token_audience");
         }
         finally
         {

@@ -208,9 +208,30 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Context.CloseAsync();
     }
 
+    [BlueIdDevFact]
+    public async Task Product_admin_tokens_come_from_the_sessions_refresh()
+    {
+        // Contract 1.23 3.5 after BUG-126 (B-18): refresh with resource=<product>, scope=<product>.admin gives a token for the product.
+        var page = await SignInAsync("admin@bluemail.test");
+        var users = await (await page.APIRequest.GetAsync(BaseUrl + "/api/users?top=1")).JsonAsync();
+        var id = users!.Value.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+        foreach (var product in new[] { "MAIL", "CHAT", "DRIVE" })
+        {
+            var r = await page.APIRequest.GetAsync(BaseUrl + "/api/users/" + Uri.EscapeDataString(id) + "/cards/" + product);
+            var text = await r.TextAsync();
+            output.WriteLine($"{product} card: {r.Status} {text[..Math.Min(400, text.Length)]}");
+            r.Status.Should().Be(200, text);
+            var card = (await r.JsonAsync())!.Value.GetProperty("card");
+            card.GetProperty("state").GetString().Should().NotBe("AwaitingBlueId", text);
+            new[] { "product_token_refused", "token_audience", "invalid_target" }.Should().NotContain(card.TryGetProperty("code", out var c) ? c.GetString() : null, text);
+        }
+        (await page.APIRequest.GetAsync(BaseUrl + "/api/users?top=1")).Status.Should().Be(200, "the rotated refresh token still serves /admin/v1 and the directory");
+        await page.Context.CloseAsync();
+    }
+
     /// <summary>
-    /// Long run (about 15 minutes; set <c>BA_E2E_LONG=1</c>): BlueID dev refuses product tokens to <c>blueadmin</c> (B-04). That refusal
-    /// must not cost the admin the session: once the directory token needs refreshing (15-minute tokens), BlueAdmin still reads BlueID.
+    /// Long run (about 15 minutes; set <c>BA_E2E_LONG=1</c>): product tokens rotate the session's refresh token; once the directory
+    /// token needs refreshing (15-minute tokens), BlueAdmin still reads BlueID with the latest one.
     /// </summary>
     [BlueIdDevFact]
     [Trait("Category", "E2E-BlueID-Long")]
@@ -224,7 +245,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var id = users!.Value.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
         var card = await page.APIRequest.GetAsync(BaseUrl + "/api/users/" + Uri.EscapeDataString(id) + "/cards/MAIL");
         output.WriteLine($"MAIL card: {card.Status} {await card.TextAsync()}");
-        (await card.JsonAsync())!.Value.GetProperty("card").GetProperty("state").GetString().Should().Be("AwaitingBlueId", "a refused product token waits for B-04; it is not an expired session");
+        card.Status.Should().NotBe(401, "a product token never ends the session");
 
         await Task.Delay(TimeSpan.FromMinutes(14.5)); // past the directory token's refresh point (900 s less a 60 s margin)
         var later = await page.APIRequest.GetAsync(BaseUrl + "/api/users?top=1");

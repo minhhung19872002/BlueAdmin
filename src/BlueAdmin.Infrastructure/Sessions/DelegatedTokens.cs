@@ -108,13 +108,15 @@ public sealed class DelegatedTokens(
             return error switch
             {
                 // For BlueID's own resource the refresh token is dead (revoked, expired, reused): the admin must sign in again.
-                "invalid_grant" when directory => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
-                // For a product resource BlueID dev 1.23 answers "The specified 'scope' is invalid": the product's admin scope was not
-                // in the sign-in grant, and contract 3.2 forbids asking it there (request B-18). Signing in again would meet the same
-                // refusal, so this never ends the session; a dead session shows on the next directory call, which does sign out.
-                "invalid_grant" => new TokenOutcome(null, SourceState.AwaitingBlueId, "B-18"),
-                // BlueAdmin may not ask for this resource or scope yet (requests B-02, B-04).
-                "invalid_target" or "invalid_scope" or "unauthorized_client" => new TokenOutcome(null, SourceState.AwaitingBlueId, directory ? "B-02" : "B-04"),
+                // For a product resource (contract 1.23, 3.5) BlueID refuses a scope the product does not grant the admin center; the
+                // refresh token is kept. Signing in again would meet the same refusal, so this never ends the session; a dead session
+                // shows on the next directory call, which does sign out.
+                "invalid_grant" or "invalid_request" when !directory => new TokenOutcome(null, SourceState.Unavailable, "product_token_refused"),
+                "invalid_grant" => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
+                // A product: the sign-in has no admin.* scope or the resource is not a Blue product (3.5) — the operator's settings.
+                "invalid_target" or "invalid_scope" or "unauthorized_client" when !directory => new TokenOutcome(null, SourceState.NotConfigured, error),
+                // BlueAdmin may not ask for /admin/v1 (request B-02).
+                "invalid_target" or "invalid_scope" or "unauthorized_client" => new TokenOutcome(null, SourceState.AwaitingBlueId, "B-02"),
                 _ => new TokenOutcome(null, SourceState.Unavailable, error ?? ((int)response.StatusCode).ToString()),
             };
         }
@@ -124,11 +126,11 @@ public sealed class DelegatedTokens(
         if (body.TryGetProperty("refresh_token", out var rt) && rt.GetString() is { } newRefresh) session.RefreshToken = newRefresh;
         if (!IsFor(access, resource))
         {
-            // A token for another audience is never sent on: BlueID dev 1.23 answers a refresh for a product without a scope with a
-            // token of its own directory (seen on the wire), which would hand the admin's /admin/v1 rights to the product.
+            // A token for another audience is never sent on (contract 3.2): it would hand the admin's /admin/v1 rights to the
+            // product. BlueID before BUG-126 answered so (request B-18, fixed); kept as a guard.
             await sessions.SaveAsync(session, ct);
             log.LogWarning("BlueID answered a token for {Resource} with another audience; it is not used", resource);
-            return new TokenOutcome(null, SourceState.AwaitingBlueId, "B-18");
+            return new TokenOutcome(null, SourceState.Unavailable, "token_audience");
         }
         session.Tokens[key] = new CachedToken { AccessToken = access, ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn) };
         await sessions.SaveAsync(session, ct);
