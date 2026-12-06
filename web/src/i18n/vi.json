@@ -295,7 +295,8 @@
     "image_invalid": "Tệp này không phải ảnh BlueID nhận.",
     "locale_invalid": "Chọn tiếng Anh hoặc tiếng Việt.",
     "time_zone_invalid": "Chọn múi giờ trong danh sách.",
-    "name_invalid": "Nhập tên dài tối đa 128 ký tự."
+    "name_invalid": "Nhập tên dài tối đa 128 ký tự.",
+    "password_invalid": "Nhập mật khẩu dài tối đa 256 ký tự."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -418,8 +419,7 @@
       "passwordManual": "Tôi tự đặt mật khẩu",
       "passwordValue": "Mật khẩu",
       "forceChange": "Buộc người dùng đổi mật khẩu khi đăng nhập lần đầu",
-      "sendTo": "Gửi mật khẩu qua thư tới",
-      "passwordAwaiting": "Đặt mật khẩu từ đây đang chờ BlueID ({{request}}); người dùng tự đặt qua luồng của BlueID.",
+      "passwordAwaiting": "Đặt mật khẩu ban đầu đang chờ BlueID ({{request}}).",
       "licensesHelp": "Chọn các sản phẩm người này được dùng. Mỗi sản phẩm tự khởi tạo tài khoản sau khi gán giấy phép.",
       "rolesAwaiting": "Vai trò quản trị đang chờ BlueID ({{request}}).",
       "finish": "Hoàn tất",
@@ -503,6 +503,12 @@
     },
     "signIn": {
       "SUCCESS": "Thành công"
+    },
+    "rename": {
+      "open": "Đổi tên đăng nhập",
+      "title": "Đổi tên đăng nhập của {{name}}",
+      "ok": "Đổi",
+      "help": "{{upn}} trở thành địa chỉ phụ nên thư gửi tới vẫn đến. Người này đăng nhập bằng tên mới."
     }
   },
   "operation": {

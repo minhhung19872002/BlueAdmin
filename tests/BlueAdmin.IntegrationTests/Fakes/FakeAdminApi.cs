@@ -81,6 +81,18 @@ internal static class FakeAdminApi
                 return new { password = password is null ? set : null };
             });
         });
+        a.MapPost("/users/{id}/rename", async (HttpContext ctx, string id) =>
+        {
+            var upn = (await ReadAsync(ctx)).TryGetProperty("userPrincipalName", out var v) ? v.GetString() : null;
+            if (string.IsNullOrWhiteSpace(upn) || !upn.Contains('@', StringComparison.Ordinal)) return Fail(400, "validation_failed", "userPrincipalName");
+            if (blueId.Data.Users.Values.Any(u => string.Equals(u.Upn, upn, StringComparison.OrdinalIgnoreCase) && u.Id != id)) return Fail(409, "upn_taken", "userPrincipalName");
+            return await UserAction(ctx, blueId, id, ["GLOBAL_ADMIN", "USER_ADMIN"], u =>
+            {
+                u.Aliases.Add(u.Upn); // the old name keeps receiving mail as an alias
+                u.Upn = upn;
+                return FakeDirectoryApi.UserJson(u);
+            });
+        });
         a.MapPost("/users/{id}/aliases", async (HttpContext ctx, string id) =>
         {
             var body = await ReadAsync(ctx);

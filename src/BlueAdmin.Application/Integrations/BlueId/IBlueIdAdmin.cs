@@ -42,6 +42,9 @@ public interface IBlueIdAdmin
     /// <summary>GET /admin/v1/users: the directory query plus <c>isAdmin</c> and <c>licensed</c> (contract 1.23, B-03).</summary>
     Task<SourceResult<Page<DirectoryUser>>> ListUsersAsync(UserQuery query, bool? isAdmin, bool? licensed, CancellationToken ct);
 
+    /// <summary>POST /admin/v1/users/{id}/rename: a new user principal name (contract 1.23, B-15).</summary>
+    Task<SourceResult<DirectoryUser>> RenameUserAsync(string id, string userPrincipalName, string oldUserPrincipalName, string? displayName, CancellationToken ct);
+
     /// <summary>GET /admin/v1/overview (contract 1.23, B-03).</summary>
     Task<SourceResult<TenantOverview>> GetOverviewAsync(CancellationToken ct);
 

@@ -67,6 +67,10 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         return (await Send(HttpMethod.Get, "/users" + q, null, null, ct)).As<Page<DirectoryUser>>();
     }
 
+    public async Task<SourceResult<DirectoryUser>> RenameUserAsync(string id, string userPrincipalName, string oldUserPrincipalName, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/rename", new { userPrincipalName },
+            new AuditInfo("user.rename", "user", id, displayName, new Dictionary<string, string> { ["from"] = oldUserPrincipalName, ["to"] = userPrincipalName }), ct)).As<DirectoryUser>();
+
     public async Task<SourceResult<TenantOverview>> GetOverviewAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/overview", null, null, ct)).As<TenantOverview>();
 

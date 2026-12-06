@@ -59,6 +59,20 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var created = fx.BlueId.Data.Users.Values.Single(u => u.Upn.StartsWith(local + "@", StringComparison.Ordinal));
         created.Licenses.Should().Contain("mail.standard");
         fx.Mail.Provisioning.Should().ContainKey(created.Id);
+        // BlueID's generated first password is shown once on the last step (contract 1.23 8.7).
+        await wizard.GetByText("This password is shown only now").WaitForAsync();
+        (await wizard.InnerTextAsync()).Should().Contain(created.AdminSetPassword!);
+        await AssertAccessibleAsync(page, "user added");
+
+        await page.GotoAsync(fx.BaseUrl + "/users/" + created.Id);
+        var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "E2E " + local });
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Change user name" }).ClickAsync();
+        var rename = page.GetByRole(AriaRole.Dialog, new() { Name = "Change the user name of E2E " + local });
+        await rename.GetByLabel("User name", new() { Exact = true }).FillAsync(local + "new");
+        await AssertAccessibleAsync(page, "rename user");
+        await rename.GetByRole(AriaRole.Button, new() { Name = "Change" }).ClickAsync();
+        await rename.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+        created.Upn.Should().StartWith(local + "new@");
         await page.Context.CloseAsync();
     }
 

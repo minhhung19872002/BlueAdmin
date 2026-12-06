@@ -23,20 +23,19 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
     public static UserCapabilities For(ICurrentAdmin admin, bool adminApi)
     {
         Capability Yes(Permission p) => new(admin.Has(p), null);
-        Capability Wait(string request) => new(false, request);
         Capability AdminApi(Permission p) => adminApi ? new(admin.Has(p), null) : new(false, "B-02");
         return new UserCapabilities(
             Create: Yes(Permission.UsersWrite),
             Edit: Yes(Permission.UsersWrite),
             Delete: Yes(Permission.UsersWrite),
             Licenses: Yes(Permission.LicensesWrite),
-            SetPassword: Wait("B-15"),
+            SetPassword: AdminApi(Permission.UsersWrite),
             ResetPassword: AdminApi(Permission.UsersResetPassword),
             Block: AdminApi(Permission.UsersWrite),
             Unblock: AdminApi(Permission.UsersWrite),
             RevokeSessions: AdminApi(Permission.UsersResetPassword),
             ResetMfa: AdminApi(Permission.UsersResetPassword),
-            ChangeUpn: Wait("B-15"),
+            ChangeUpn: AdminApi(Permission.UsersWrite),
             Aliases: AdminApi(Permission.UsersWrite),
             Manager: Yes(Permission.UsersWrite),
             Roles: AdminApi(Permission.RolesWrite),
@@ -90,7 +89,8 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blue
 
 // ---------- create (wizard, spec 6.2.2) ----------
 
-public sealed record NewUserPassword(string Mode, string? Value, bool ForceChange, string? SendTo);
+/// <summary>First password: BlueID makes one (<c>auto</c>) or the admin types it (<c>manual</c>). BlueID does not mail passwords (D56).</summary>
+public sealed record NewUserPassword(string Mode, string? Value, bool ForceChange);
 
 public sealed record CreateUser(
     string UserNameLocalPart,
@@ -110,9 +110,10 @@ public sealed record CreateUser(
 
 public sealed record StepResult(string Step, string State, string? Code, string? Request);
 
-public sealed record CreateUserResult(DirectoryUser User, IReadOnlyList<StepResult> Steps, IReadOnlyList<string> ProvisioningProducts);
+/// <summary><c>Password</c> is BlueID's generated one, in this answer only (shown once, kept nowhere).</summary>
+public sealed record CreateUserResult(DirectoryUser User, IReadOnlyList<StepResult> Steps, IReadOnlyList<string> ProvisioningProducts, string? Password = null);
 
-public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<CreateUser, CreateUserResult>
+public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<CreateUser, CreateUserResult>
 {
     [GeneratedRegex(@"^[A-Za-z0-9](?:[A-Za-z0-9._%+'-]{0,62}[A-Za-z0-9])?$")]
     private static partial Regex LocalPart();
@@ -130,7 +131,10 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IProdu
             if (value is { Length: > 128 }) throw AppException.Invalid("too_long", field);
         }
         if (r.Password is { Mode: not ("auto" or "manual") }) throw AppException.Invalid("password_mode_invalid", "password.mode");
+        if (r.Password is { Mode: "manual" } p && (string.IsNullOrEmpty(p.Value) || p.Value.Length > 256)) throw AppException.Invalid("password_invalid", "password.value");
     }
+
+    public static bool ValidLocalPart(string? v) => !string.IsNullOrWhiteSpace(v) && LocalPart().IsMatch(v) && !v.Contains("..", StringComparison.Ordinal);
 
     public async Task<CreateUserResult> Handle(CreateUser r, CancellationToken ct)
     {
@@ -159,15 +163,25 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IProdu
         }, ct)).OrThrow();
 
         var steps = new List<StepResult> { new("account", "Ok", null, null) };
-        // Password, forced change and sending it by mail are not in contract 1.21 (request B-15): the step says so instead of guessing.
-        steps.Add(r.Password is null ? new("password", "Skipped", null, null) : new("password", nameof(SourceState.AwaitingBlueId), null, "B-15"));
+        // The first password goes through BlueID's reset (contract 1.23 8.7): a generated one comes back once, for this answer only.
+        string? generated = null;
+        if (r.Password is null)
+        {
+            steps.Add(new("password", "Skipped", null, null));
+        }
+        else
+        {
+            var set = await blueIdAdmin.ResetPasswordAsync(created.Id, r.Password.Mode == "manual" ? r.Password.Value : null, r.Password.ForceChange, created.DisplayName, ct);
+            generated = set.IsOk ? set.Value : null;
+            steps.Add(new("password", set.State.ToString(), set.ErrorCode, set.State == SourceState.AwaitingBlueId ? set.Reason : null));
+        }
         foreach (var sku in skus)
         {
             var assigned = await directory.AssignLicenseAsync(created.Id, sku, created.DisplayName, ct);
             steps.Add(new("license:" + sku, assigned.State.ToString(), assigned.ErrorCode, assigned.State == SourceState.AwaitingBlueId ? assigned.Reason : null));
         }
         var provisioning = products.Products.Where(p => p.Skus.Any(s => skus.Contains(s) && steps.Any(x => x.Step == "license:" + s && x.State == "Ok"))).Select(p => p.Key).ToList();
-        return new CreateUserResult(created, steps, provisioning);
+        return new CreateUserResult(created, steps, provisioning, generated);
     }
 
     private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
@@ -285,6 +299,23 @@ public sealed class ResetUserMfaHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin 
         ProductAccess.RequireRecentSignIn(admin, clock, settings);
         (await blueIdAdmin.ResetMfaAsync(r.Id, null, ct)).OrThrow();
         return Unit.Value;
+    }
+}
+
+/// <summary>New user name (UPN) on a verified domain: POST /admin/v1/users/{id}/rename (contract 1.23, B-15).</summary>
+public sealed record RenameUser(string Id, string UserNameLocalPart, string Domain) : IRequest<DirectoryUser>;
+
+public sealed class RenameUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin) : IRequestHandler<RenameUser, DirectoryUser>
+{
+    public async Task<DirectoryUser> Handle(RenameUser r, CancellationToken ct)
+    {
+        if (!CreateUserHandler.ValidLocalPart(r.UserNameLocalPart)) throw AppException.Invalid("user_name_invalid", "userNameLocalPart");
+        var domain = (await directory.ListDomainsAsync(ct)).OrThrow().Items.FirstOrDefault(d => string.Equals(d.Name, r.Domain?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (domain is null || !domain.Verified) throw AppException.Invalid("domain_not_verified", "domain");
+        var user = (await directory.GetUserAsync(r.Id, ct)).OrThrow();
+        var upn = r.UserNameLocalPart.Trim() + "@" + domain.Name;
+        if (string.Equals(upn, user.UserPrincipalName, StringComparison.OrdinalIgnoreCase)) return user;
+        return (await blueIdAdmin.RenameUserAsync(r.Id, upn, user.UserPrincipalName, user.DisplayName, ct)).OrThrow();
     }
 }
 

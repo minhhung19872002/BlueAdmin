@@ -103,8 +103,11 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         var steps = created.GetProperty("steps").EnumerateArray().ToDictionary(s => s.GetProperty("step").GetString()!, s => s);
         steps["account"].GetProperty("state").GetString().Should().Be("Ok");
         steps["license:mail.standard"].GetProperty("state").GetString().Should().Be("Ok");
-        steps["password"].GetProperty("state").GetString().Should().Be("AwaitingBlueId");
-        steps["password"].GetProperty("request").GetString().Should().Be("B-15");
+        // The first password goes through BlueID (contract 1.23 8.7): generated, shown once in this answer, changed at first sign-in.
+        steps["password"].GetProperty("state").GetString().Should().Be("Ok");
+        var generated = created.GetProperty("password").GetString();
+        generated.Should().NotBeNullOrEmpty().And.Be(fx.BlueId.Data.Users[created.GetProperty("user").GetProperty("id").GetString()!].AdminSetPassword);
+        fx.BlueId.Data.Users[created.GetProperty("user").GetProperty("id").GetString()!].MustChangePassword.Should().BeTrue();
         created.GetProperty("provisioningProducts").EnumerateArray().Select(x => x.GetString()).Should().Equal("MAIL");
 
         fx.BlueId.Data.Users[id].Licenses.Should().Contain("mail.standard");
@@ -399,5 +402,34 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
             fx.Chat.Mode = FakeProductMode.Normal;
             fx.Drive.Mode = FakeProductMode.Normal;
         }
+    }
+    [Fact]
+    public async Task A_typed_first_password_is_set_and_a_user_is_renamed_on_a_verified_domain()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var local = Unique("pw");
+        (await b.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = local, domain = "acme.test", displayName = "Typed", password = new { mode = "manual", forceChange = false } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest, "a typed password must be given");
+        var r = await b.SendAsync(HttpMethod.Post, "/api/users", new
+        {
+            userNameLocalPart = local, domain = "acme.test", displayName = "Typed Password", password = new { mode = "manual", value = "Correct-Horse-9", forceChange = false },
+        });
+        r.StatusCode.Should().Be(HttpStatusCode.Created, await r.Content.ReadAsStringAsync());
+        var created = await Json(r);
+        created.GetProperty("password").ValueKind.Should().Be(JsonValueKind.Null, "a typed password is never sent back");
+        var id = created.GetProperty("user").GetProperty("id").GetString()!;
+        fx.BlueId.Data.Users[id].AdminSetPassword.Should().Be("Correct-Horse-9");
+        fx.BlueId.Data.Users[id].MustChangePassword.Should().BeFalse();
+
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{id}/rename", new { userNameLocalPart = "x..y", domain = "acme.test" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{id}/rename", new { userNameLocalPart = local + "2", domain = "other.test" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var renamed = await b.SendAsync(HttpMethod.Post, $"/api/users/{id}/rename", new { userNameLocalPart = local + "2", domain = "ACME.test" });
+        renamed.StatusCode.Should().Be(HttpStatusCode.OK, await renamed.Content.ReadAsStringAsync());
+        (await Json(renamed)).GetProperty("userPrincipalName").GetString().Should().Be(local + "2@acme.test");
+        fx.BlueId.Data.Users[id].Aliases.Should().Contain(local + "@acme.test");
+        (await fx.AuditCountAsync("user.rename", id)).Should().Be(1);
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.SendAsync(HttpMethod.Post, $"/api/users/{id}/rename", new { userNameLocalPart = local + "3", domain = "acme.test" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }

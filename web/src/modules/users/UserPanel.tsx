@@ -11,6 +11,7 @@ import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
 import { OffboardingWizard } from './OffboardingWizard';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
+import { RenameDialog } from './RenameDialog';
 import { ApiError, signInUrl } from '../../api/client';
 
 const profileFields = ['displayName', 'givenName', 'familyName', 'jobTitle', 'department', 'office', 'mobilePhone', 'businessPhone', 'employeeId', 'usageLocation'] as const;
@@ -85,6 +86,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
   const self = u.id === me.sub;
   const [offboarding, setOffboarding] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [renaming, setRenaming] = useState(false);
 
   useEffect(() => {
     form.setFieldsValue(Object.fromEntries(profileFields.map((f) => [f, (u[f] as string | null) ?? ''])) as Record<ProfileField, string>);
@@ -143,6 +145,9 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
       {writable && (
         <Space wrap>
           {action('resetPassword', () => setResetting(true))}
+          <GatedButton capability={caps.data?.changeUpn} onClick={() => setRenaming(true)}>
+            {t('users.rename.open')}
+          </GatedButton>
           {u.accountEnabled ? action('block', () => run(m.block.mutateAsync(u.id))) : action('unblock', () => run(m.unblock.mutateAsync(u.id)))}
           {action('revokeSessions', () =>
             run(m.revokeSessions.mutateAsync(u.id).then((r) => void message.success(t('users.sessionsRevoked', { count: r.sessions }))), false),
@@ -168,6 +173,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
       )}
       {offboarding && <OffboardingWizard me={me} userId={u.id} onClose={() => setOffboarding(false)} />}
       {resetting && <ResetPasswordDialog userId={u.id} name={u.displayName} onClose={() => setResetting(false)} />}
+      {renaming && <RenameDialog userId={u.id} name={u.displayName} upn={u.userPrincipalName} onClose={() => setRenaming(false)} />}
       <Form form={form} layout="vertical" disabled={!writable} onFinish={(v) => void save(v)}>
         <div className="ba-form-grid">
           {profileFields.map((f) => (

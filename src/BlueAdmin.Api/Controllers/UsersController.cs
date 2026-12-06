@@ -117,6 +117,12 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     public sealed record ResetPasswordBody(string? Password, bool MustChange = true);
 
     /// <summary>The generated password is in this answer only (no-store); BlueAdmin keeps it nowhere.</summary>
+    public sealed record RenameBody(string UserNameLocalPart, string Domain);
+
+    [HttpPost("{id}/rename")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<DirectoryUser> Rename(string id, [FromBody] RenameBody body, CancellationToken ct) => mediator.Send(new RenameUser(id, body.UserNameLocalPart, body.Domain), ct);
+
     [HttpPost("{id}/reset-password")]
     [RequirePermission(Permission.UsersResetPassword)]
     public async Task<ResetPasswordResult> ResetPassword(string id, [FromBody] ResetPasswordBody body, CancellationToken ct)

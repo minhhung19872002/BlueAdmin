@@ -295,7 +295,8 @@
     "image_invalid": "This file is not an image BlueID accepts.",
     "locale_invalid": "Choose English or Vietnamese.",
     "time_zone_invalid": "Choose a time zone from the list.",
-    "name_invalid": "Enter a name of at most 128 characters."
+    "name_invalid": "Enter a name of at most 128 characters.",
+    "password_invalid": "Type a password of at most 256 characters."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -418,8 +419,7 @@
       "passwordManual": "Let me create the password",
       "passwordValue": "Password",
       "forceChange": "Require the user to change the password at first sign-in",
-      "sendTo": "Send the password in email to",
-      "passwordAwaiting": "Setting the password from here waits for BlueID ({{request}}); the user sets it with BlueID's own sign-up flow.",
+      "passwordAwaiting": "Setting the first password waits for BlueID ({{request}}).",
       "licensesHelp": "Choose the products this user can use. Each product sets up the account itself after the license is assigned.",
       "rolesAwaiting": "Admin roles wait for BlueID ({{request}}).",
       "finish": "Finish adding",
@@ -503,6 +503,12 @@
     },
     "signIn": {
       "SUCCESS": "Succeeded"
+    },
+    "rename": {
+      "open": "Change user name",
+      "title": "Change the user name of {{name}}",
+      "ok": "Change",
+      "help": "{{upn}} becomes an extra address, so mail sent to it still arrives. The person signs in with the new name."
     }
   },
   "operation": {

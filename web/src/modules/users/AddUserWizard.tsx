@@ -16,7 +16,6 @@ interface Basics {
   passwordMode: 'auto' | 'manual';
   password?: string;
   forceChange: boolean;
-  sendTo?: string;
 }
 
 interface Profile {
@@ -61,7 +60,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
       familyName: basics.familyName,
       ...profile,
       licenses,
-      password: { mode: basics.passwordMode, value: basics.password, forceChange: basics.forceChange, sendTo: basics.sendTo },
+      password: { mode: basics.passwordMode, value: basics.password, forceChange: basics.forceChange },
     });
     setResult(r);
     setStep(4);
@@ -124,7 +123,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
           <Form.Item noStyle shouldUpdate={(a, b) => a.passwordMode !== b.passwordMode}>
             {({ getFieldValue }) =>
               getFieldValue('passwordMode') === 'manual' && (
-                <Form.Item name="password" label={t('users.wizard.passwordValue')}>
+                <Form.Item name="password" label={t('users.wizard.passwordValue')} rules={[{ required: true, message: t('users.resetPw.required') }]}>
                   <Input.Password disabled={!!passwordAwaiting} autoComplete="new-password" />
                 </Form.Item>
               )
@@ -133,9 +132,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
           <Form.Item name="forceChange" valuePropName="checked">
             <Checkbox disabled={!!passwordAwaiting}>{t('users.wizard.forceChange')}</Checkbox>
           </Form.Item>
-          <Form.Item name="sendTo" label={t('users.wizard.sendTo')} rules={[{ type: 'email', message: t('error.validation_failed') }]}>
-            <Input type="email" disabled={!!passwordAwaiting} />
-          </Form.Item>
+          <Typography.Paragraph type="secondary">{t('users.resetPw.noMail')}</Typography.Paragraph>
           {/* Wait for the domains: a click before they arrive fails on the empty domain, then filling the default hides that error. */}
           <Button type="primary" htmlType="submit" loading={domains.isPending} disabled={domains.isPending}>
             {t('common.next')}
@@ -225,6 +222,14 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
           subTitle={result.user.userPrincipalName}
           extra={
             <Space direction="vertical" className="ba-full">
+              {result.password && (
+                <>
+                  <Alert type="warning" showIcon message={t('users.resetPw.once')} />
+                  <Typography.Paragraph copyable={{ text: result.password }} code>
+                    {result.password}
+                  </Typography.Paragraph>
+                </>
+              )}
               {result.steps.map((s) => (
                 <Typography.Text key={s.step}>
                   {t(`users.wizard.result.${s.step.split(':')[0]}`, { sku: s.step.split(':')[1] ?? '' })}:{' '}

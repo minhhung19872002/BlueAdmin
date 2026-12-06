@@ -158,6 +158,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await wizard.GetByText($"E2E {local} was added").WaitForAsync(new() { Timeout = 30_000 });
         var result = await wizard.InnerTextAsync();
         result.Should().Contain("Account: Done").And.Contain("License mail.standard: Done", "BlueID created the person and assigned the licence");
+        result.Should().Contain("Password: Done").And.Contain("This password is shown only now", "the first password is BlueID's generated one, shown once (B-15)");
         await wizard.GetByRole(AriaRole.Button, new() { Name = "Open user" }).ClickAsync();
 
         var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "E2E " + local });
@@ -172,6 +173,15 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await resetDialog.GetByText("This password is shown only now").WaitForAsync(new() { Timeout = 20_000 });
         (await resetDialog.Locator("code").InnerTextAsync()).Length.Should().BeGreaterThanOrEqualTo(20, "BlueID makes passwords of at least 20 characters");
         await resetDialog.GetByRole(AriaRole.Button, new() { Name = "I have copied it" }).ClickAsync();
+
+        // A new user name through POST /admin/v1/users/{id}/rename (B-15); it keeps the e2e.<8 hex> shape so leftovers are still found.
+        var renamedLocal = "e2e." + Guid.NewGuid().ToString("N")[..8];
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Change user name" }).ClickAsync();
+        var renameDialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Change the user name of E2E " + local });
+        await renameDialog.GetByLabel("User name", new() { Exact = true }).FillAsync(renamedLocal);
+        await renameDialog.GetByRole(AriaRole.Button, new() { Name = "Change" }).ClickAsync();
+        await renameDialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+        await panel.GetByText(renamedLocal + "@").First.WaitForAsync(new() { Timeout = 20_000 });
         var block = panel.GetByRole(AriaRole.Button, new() { Name = "Block sign-in" });
         // Contract 1.23: POST /admin/v1/users/{id}/disable with the admin's own token (admin.readwrite, B-02).
         (await block.IsEnabledAsync()).Should().BeTrue("BlueAdmin asks admin.readwrite at sign-in (B-02)");

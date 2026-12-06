@@ -131,6 +131,8 @@ export interface CreateUserResult {
   user: DirectoryUser;
   steps: StepResult[];
   provisioningProducts: string[];
+  /** BlueID's generated first password: in this answer only, never cached. */
+  password?: string | null;
 }
 
 export interface OperationItem {
@@ -268,6 +270,11 @@ export function useUserMutations() {
     unblock: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/unblock`), onSuccess: (_, id) => refresh(id) }),
     revokeSessions: useMutation({ mutationFn: (id: string) => http.post<{ sessions: number }>(`/api/users/${encodeURIComponent(id)}/revoke-sessions`) }),
     resetMfa: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/reset-mfa`) }),
+    rename: useMutation({
+      mutationFn: (v: { id: string; userNameLocalPart: string; domain: string }) =>
+        http.post<DirectoryUser>(`/api/users/${encodeURIComponent(v.id)}/rename`, { userNameLocalPart: v.userNameLocalPart, domain: v.domain }),
+      onSuccess: (_d, v) => refresh(v.id),
+    }),
     /** The generated password is in the answer only; it is never put in the query cache. */
     resetPassword: useMutation({
       mutationFn: (v: { id: string; password?: string; mustChange: boolean }) =>
