@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Playwright;
 
@@ -205,6 +206,65 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await add.WaitForAsync();
         (await add.IsDisabledAsync()).Should().BeTrue();
         (await page.Locator("body").InnerTextAsync()).Should().Contain("bluemail.test", "the tenant's verified domains come from BlueID");
+        await page.Context.CloseAsync();
+    }
+
+    [BlueIdDevFact]
+    public async Task Groups_seats_and_deleted_users_come_from_BlueID_admin_api()
+    {
+        var page = await SignInAsync("admin@bluemail.test");
+        var api = page.APIRequest;
+        async Task<JsonElement> Read(string path)
+        {
+            var r = await api.GetAsync(BaseUrl + path);
+            var text = await r.TextAsync();
+            output.WriteLine($"GET {path}: {r.Status} {text[..Math.Min(400, text.Length)]}");
+            r.Status.Should().Be(200, text);
+            return (await r.JsonAsync())!.Value;
+        }
+
+        var billing = await Read("/api/billing");
+        billing.GetProperty("subscriptions").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/subscriptions (B-11)");
+        var bought = billing.GetProperty("subscriptions").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("sku").GetString()!).ToList();
+        (await Read("/api/users/deleted")).GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users/deleted");
+
+        // Writes carry the CSRF cookie's value in X-BA-CSRF, as the web client does.
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var name = "E2E group " + Guid.NewGuid().ToString("N")[..6];
+        var created = await api.PostAsync(BaseUrl + "/api/groups", new() { DataObject = new { displayName = name, type = "SECURITY", membership = "ASSIGNED", visibility = "PRIVATE" } });
+        var createdText = await created.TextAsync();
+        output.WriteLine($"POST /api/groups: {created.Status} {createdText}");
+        created.Status.Should().Be(200, createdText);
+        var id = (await created.JsonAsync())!.Value.GetProperty("id").GetString()!;
+        try
+        {
+            var patched = await api.PatchAsync(BaseUrl + "/api/groups/" + id, new() { DataObject = new { description = "Made by the BlueAdmin E2E" } });
+            patched.Status.Should().Be(200, await patched.TextAsync());
+            var users = await Read("/api/users?top=1");
+            var owner = users.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+            var addOwner = await api.PostAsync(BaseUrl + "/api/groups/" + id + "/owners", new() { DataObject = new { userId = owner } });
+            addOwner.Status.Should().Be(204, await addOwner.TextAsync());
+            var configured = (await Read("/api/users/license-options")).GetProperty("options").EnumerateArray().Select(o => o.GetProperty("sku").GetString()!);
+            if (configured.Intersect(bought).FirstOrDefault() is { } sku)
+            {
+                var lic = await api.PostAsync(BaseUrl + "/api/groups/" + id + "/licenses", new() { DataObject = new { sku } });
+                var licText = await lic.TextAsync();
+                output.WriteLine($"POST licenses {sku}: {lic.Status} {licText}");
+                lic.Status.Should().Be(200, licText);
+                (await lic.JsonAsync())!.Value.EnumerateArray().Select(x => x.GetString()).Should().Contain(sku);
+                (await api.DeleteAsync(BaseUrl + "/api/groups/" + id + "/licenses/" + Uri.EscapeDataString(sku))).Status.Should().Be(200);
+            }
+            var detail = await Read("/api/groups/" + id);
+            detail.GetProperty("owners").GetProperty("value").EnumerateArray().Select(o => o.GetProperty("id").GetString()).Should().Contain(owner);
+            detail.GetProperty("licenses").GetProperty("state").GetString().Should().Be("Ok");
+        }
+        finally
+        {
+            var deleted = await api.DeleteAsync(BaseUrl + "/api/groups/" + id);
+            output.WriteLine($"DELETE group: {deleted.Status} {await deleted.TextAsync()}");
+            deleted.Status.Should().Be(204);
+        }
         await page.Context.CloseAsync();
     }
 
