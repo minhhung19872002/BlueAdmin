@@ -115,6 +115,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     {
         var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, Resource);
         if (jwt is null) return (null, null, Fail(401, "unauthorized"));
+        if (jwt.TryGetClaim("idtyp", out var idtyp) && idtyp.Value == "app")
+        {
+            // App token (contract 13): only where the endpoint allows it, with role AdminCenter.Read.
+            return allowApp && FakeBlueId.Values(jwt, "roles").Contains("AdminCenter.Read") ? (jwt.Subject, null, null) : (null, null, Fail(403, "forbidden"));
+        }
         if (!jwt.GetClaim("scp").Value.Split(' ').Contains(Scope)) return (null, null, Fail(403, "insufficient_scope"));
         // The product decides itself (contract 2.3): its admin role, or global admin when BlueID emits it (B-05).
         var roles = FakeBlueId.Values(jwt, "roles");

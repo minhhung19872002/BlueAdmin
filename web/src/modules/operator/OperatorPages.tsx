@@ -1,0 +1,435 @@
+import { useState } from 'react';
+import { App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import dayjs, { type Dayjs } from 'dayjs';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
+import type { Me } from '../../api/me';
+import {
+  useOperatorIncidentActions,
+  useOperatorIncidents,
+  useOperatorPostActions,
+  useOperatorPosts,
+  useOverview,
+  useSupportList,
+  type Incident,
+  type OperatorPost,
+} from '../../api/service';
+import { ErrorView } from '../../components/Pages';
+import { errorText } from '../../components/Gated';
+import { formatDate, formatDateTime } from '../../lib/format';
+import { serviceName, statusColor } from '../health/HealthPage';
+import { SupportTable } from '../support/SupportPage';
+import { SupportThread } from '../support/SupportThread';
+
+const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'SITE', 'ADMIN'];
+const incidentStatuses = ['Investigating', 'ServiceDegraded', 'ServiceInterrupted', 'Restoring', 'Resolved', 'PostIncidentReport'];
+const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
+const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'FEATURE_UPDATE', 'RETIREMENT'];
+
+/** Platform overview for operators (spec 7). */
+export function OperatorOverviewPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const o = useOverview();
+  if (o.isError) return <ErrorView error={o.error} onRetry={() => void o.refetch()} />;
+  const d = o.data;
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.operator.overview')}
+      </Typography.Title>
+      <Row gutter={[16, 16]}>
+        {[
+          ['openIncidents', '/operator/incidents'],
+          ['openSupport', '/operator/support'],
+          ['overdueSupport', '/operator/support?overdue=true'],
+          ['openPurchaseRequests', '/operator/support?kind=Commercial'],
+        ].map(([k, to]) => (
+          <Col key={k} xs={24} sm={12} lg={6}>
+            <Card hoverable onClick={() => navigate(to)} loading={o.isPending}>
+              <Statistic title={t(`operator.stat.${k}`)} value={d ? (d[k as keyof typeof d] as number) : 0} />
+            </Card>
+          </Col>
+        ))}
+      </Row>
+      <Typography.Title level={2} className="ba-h3">
+        {t('operator.services')}
+      </Typography.Title>
+      <Space wrap>
+        {d?.services.map((s) => (
+          <Tag key={s.service} color={statusColor[s.status] ?? 'default'}>
+            {`${serviceName(t, s)}: ${t(`health.status.${s.status}`)}`}
+          </Tag>
+        ))}
+      </Space>
+      <Typography.Title level={2} className="ba-h3">
+        {t('operator.tenants')}
+      </Typography.Title>
+      {d && !d.tenants.ok && (
+        <Typography.Paragraph type="secondary">
+          {t('operator.tenantsAwaiting', { request: d.tenants.request ?? '' })}{' '}
+          {d.platformAdminUrl && (
+            <Typography.Link href={d.platformAdminUrl} target="_blank" rel="noopener noreferrer">
+              {t('operator.platformAdmin')}
+            </Typography.Link>
+          )}
+        </Typography.Paragraph>
+      )}
+      {d?.tenants.ok && <Typography.Paragraph className="ba-pre">{JSON.stringify(d.tenants.value, null, 2)}</Typography.Paragraph>}
+    </div>
+  );
+}
+
+/** Support desk (spec 7). */
+export function OperatorSupportPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { id } = useParams();
+  const initial = new URLSearchParams(window.location.search);
+  const [f, setF] = useState<Record<string, string>>({
+    status: 'open',
+    ...(initial.get('overdue') ? { overdue: 'true' } : {}),
+    ...(initial.get('kind') ? { kind: initial.get('kind')! } : {}),
+  });
+  const list = useSupportList(true, f);
+  const set = (k: string, v?: string) => {
+    const next = { ...f };
+    if (v) next[k] = v;
+    else delete next[k];
+    setF(next);
+  };
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.operator.support')}
+      </Typography.Title>
+      <Space wrap className="ba-toolbar">
+        <Input.Search allowClear className="ba-search-inline" placeholder={t('operator.searchDesk')} aria-label={t('operator.searchDesk')} onSearch={(v) => set('q', v.trim())} />
+        <Select aria-label={t('support.statusLabel')} className="ba-domain-select" value={f.status} onChange={(v: string) => set('status', v)}
+          options={['open', 'closed', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
+        <Select allowClear aria-label={t('support.severity')} placeholder={t('support.severity')} className="ba-domain-select" value={f.severity} onChange={(v?: string) => set('severity', v)}
+          options={['A', 'B', 'C'].map((s) => ({ value: s, label: t(`support.severities.${s}`) }))} />
+        <Select allowClear aria-label={t('support.assignedTo')} placeholder={t('support.assignedTo')} className="ba-domain-select" value={f.assigned} onChange={(v?: string) => set('assigned', v)}
+          options={['me', 'none'].map((s) => ({ value: s, label: t(`operator.assigned.${s}`) }))} />
+        <Select allowClear aria-label={t('operator.kind')} placeholder={t('operator.kind')} className="ba-domain-select" value={f.kind} onChange={(v?: string) => set('kind', v)}
+          options={['Technical', 'Commercial'].map((s) => ({ value: s, label: t(`support.kind.${s}`) }))} />
+        <Space>
+          <Switch checked={f.overdue === 'true'} onChange={(v) => set('overdue', v ? 'true' : undefined)} aria-label={t('support.overdue')} />
+          <Typography.Text>{t('support.overdue')}</Typography.Text>
+        </Space>
+      </Space>
+      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <SupportTable me={me} operator rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />
+      {id && <SupportThread me={me} id={id} operator onClose={() => navigate('/operator/support')} />}
+    </div>
+  );
+}
+
+interface IncidentForm {
+  service: string;
+  classification: string;
+  status: string;
+  titleEn: string;
+  titleVi?: string;
+  impactEn: string;
+  impactVi?: string;
+  affectedTenants?: string[];
+  publishAt?: Dayjs;
+}
+
+/** Incidents and advisories authored by operators (spec 7). */
+export function OperatorIncidentsPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const list = useOperatorIncidents();
+  const actions = useOperatorIncidentActions();
+  const [creating, setCreating] = useState(false);
+  const [updating, setUpdating] = useState<Incident | null>(null);
+  const [form] = Form.useForm<IncidentForm>();
+  const [upd] = Form.useForm<{ status: string; en: string; vi?: string }>();
+  const fail = (e: unknown) => void message.error(errorText(t, e));
+  const text = (en: string, vi?: string): Record<string, string> => (vi ? { en, vi } : { en });
+  const rows = [...(list.data?.open ?? []), ...(list.data?.history ?? [])];
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.operator.incidents')}
+      </Typography.Title>
+      <Space className="ba-toolbar">
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+          {t('operator.newIncident')}
+        </Button>
+      </Space>
+      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <Table<Incident>
+        rowKey="id"
+        loading={list.isFetching}
+        dataSource={rows}
+        columns={[
+          { title: t('health.col.service'), dataIndex: 'service', render: (v: string) => t(`systems.${v}`) },
+          { title: t('operator.col.title'), dataIndex: 'title' },
+          { title: t('health.col.status'), dataIndex: 'status', render: (v: string) => <Tag>{t(`health.incidentStatus.${v}`)}</Tag> },
+          { title: t('operator.col.tenants'), dataIndex: 'affectedTenants', render: (v: string[] | null) => (v && v.length ? v.join(', ') : t('operator.allTenants')) },
+          { title: t('operator.col.updated'), dataIndex: 'lastUpdatedAt', render: (v: string) => formatDateTime(v, me.locale, me.timeZone) },
+          {
+            title: t('users.col.actions'),
+            key: 'act',
+            render: (_, r) =>
+              r.isOpen && (
+                <Button
+                  onClick={() => {
+                    upd.setFieldsValue({ status: r.status, en: '', vi: '' });
+                    setUpdating(r);
+                  }}
+                >
+                  {t('operator.addUpdate')}
+                </Button>
+              ),
+          },
+        ]}
+      />
+      <Drawer open={creating} width={640} title={t('operator.newIncident')} onClose={() => setCreating(false)} destroyOnClose>
+        <Form<IncidentForm>
+          form={form}
+          layout="vertical"
+          initialValues={{ service: 'MAIL', classification: 'Incident', status: 'Investigating' }}
+          onFinish={(v) =>
+            void actions.create
+              .mutateAsync({
+                service: v.service,
+                classification: v.classification,
+                status: v.status,
+                title: text(v.titleEn, v.titleVi),
+                impact: text(v.impactEn, v.impactVi),
+                affectedTenants: v.affectedTenants?.length ? v.affectedTenants : null,
+                publishAt: v.publishAt ? v.publishAt.toISOString() : null,
+              })
+              .then(() => {
+                setCreating(false);
+                form.resetFields();
+              }, fail)
+          }
+        >
+          <Form.Item name="service" label={t('health.col.service')}>
+            <Select options={services.map((s) => ({ value: s, label: t(`systems.${s}`) }))} />
+          </Form.Item>
+          <Form.Item name="classification" label={t('operator.classification')}>
+            <Select options={['Incident', 'Advisory'].map((s) => ({ value: s, label: t(`health.classification.${s}`) }))} />
+          </Form.Item>
+          <Form.Item name="status" label={t('health.col.status')}>
+            <Select options={incidentStatuses.map((s) => ({ value: s, label: t(`health.incidentStatus.${s}`) }))} />
+          </Form.Item>
+          <Form.Item name="titleEn" label={t('operator.titleEn')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input maxLength={300} />
+          </Form.Item>
+          <Form.Item name="titleVi" label={t('operator.titleVi')}>
+            <Input maxLength={300} />
+          </Form.Item>
+          <Form.Item name="impactEn" label={t('operator.impactEn')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input.TextArea rows={4} maxLength={5000} />
+          </Form.Item>
+          <Form.Item name="impactVi" label={t('operator.impactVi')}>
+            <Input.TextArea rows={4} maxLength={5000} />
+          </Form.Item>
+          <Form.Item name="affectedTenants" label={t('operator.col.tenants')} extra={t('operator.tenantsHelp')}>
+            <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
+          </Form.Item>
+          <Form.Item name="publishAt" label={t('operator.publishAt')}>
+            <DatePicker showTime />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={actions.create.isPending}>
+            {t('operator.publish')}
+          </Button>
+        </Form>
+      </Drawer>
+      <Modal
+        open={!!updating}
+        title={updating?.title}
+        okText={t('operator.publish')}
+        cancelText={t('home.cancel')}
+        confirmLoading={actions.update.isPending}
+        onCancel={() => setUpdating(null)}
+        onOk={() =>
+          upd.validateFields().then((v) =>
+            actions.update.mutateAsync({ id: updating!.id, status: v.status, text: text(v.en, v.vi) }).then(() => setUpdating(null), fail),
+          )
+        }
+      >
+        <Form form={upd} layout="vertical">
+          <Form.Item name="status" label={t('health.col.status')}>
+            <Select options={incidentStatuses.map((s) => ({ value: s, label: t(`health.incidentStatus.${s}`) }))} />
+          </Form.Item>
+          <Form.Item name="en" label={t('operator.updateEn')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input.TextArea rows={3} maxLength={5000} />
+          </Form.Item>
+          <Form.Item name="vi" label={t('operator.updateVi')}>
+            <Input.TextArea rows={3} maxLength={5000} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}
+
+interface PostForm {
+  titleEn: string;
+  titleVi?: string;
+  bodyEn: string;
+  bodyVi?: string;
+  category: string;
+  services?: string[];
+  tags?: string[];
+  audience?: string[];
+  actBy?: Dayjs;
+  publishedAt?: Dayjs;
+}
+
+/** Message center posts authored by operators (spec 7). */
+export function OperatorPostsPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const { message, modal } = App.useApp();
+  const list = useOperatorPosts();
+  const actions = useOperatorPostActions();
+  const [editing, setEditing] = useState<OperatorPost | 'new' | null>(null);
+  const [form] = Form.useForm<PostForm>();
+  const fail = (e: unknown) => void message.error(errorText(t, e));
+  const open = (p: OperatorPost | 'new') => {
+    form.setFieldsValue(
+      p === 'new'
+        ? { titleEn: '', titleVi: '', bodyEn: '', bodyVi: '', category: 'StayInformed', services: [], tags: [], audience: [], actBy: undefined, publishedAt: undefined }
+        : {
+            titleEn: p.title.en ?? '',
+            titleVi: p.title.vi,
+            bodyEn: p.body.en ?? '',
+            bodyVi: p.body.vi,
+            category: p.category,
+            services: p.services,
+            tags: p.tags,
+            audience: p.audience ?? [],
+            actBy: p.actBy ? dayjs(p.actBy) : undefined,
+            publishedAt: dayjs(p.publishedAt),
+          },
+    );
+    setEditing(p);
+  };
+  const pair = (en: string, vi?: string): Record<string, string> => (vi ? { en, vi } : { en });
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t('nav.operator.posts')}
+      </Typography.Title>
+      <Space className="ba-toolbar">
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => open('new')}>
+          {t('operator.newPost')}
+        </Button>
+      </Space>
+      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <Table<OperatorPost>
+        rowKey="id"
+        loading={list.isFetching}
+        dataSource={list.data ?? []}
+        columns={[
+          {
+            title: t('operator.col.title'),
+            key: 'title',
+            render: (_, r) => (
+              <Button type="link" className="ba-link-cell" onClick={() => open(r)}>
+                {r.title[me.locale.startsWith('vi') ? 'vi' : 'en'] ?? r.title.en}
+              </Button>
+            ),
+          },
+          { title: t('messages.col.category'), dataIndex: 'category', render: (v: string) => t(`messages.categories.${v}`) },
+          { title: t('operator.col.tenants'), dataIndex: 'audience', render: (v: string[] | null) => (v && v.length ? v.join(', ') : t('operator.allTenants')) },
+          {
+            title: t('messages.col.published'),
+            dataIndex: 'publishedAt',
+            render: (v: string, r) => (
+              <Space>
+                {formatDate(v, me.locale, me.timeZone)}
+                {r.scheduled && <Tag>{t('operator.scheduled')}</Tag>}
+              </Space>
+            ),
+          },
+          {
+            title: t('users.col.actions'),
+            key: 'del',
+            render: (_, r) => (
+              <Button
+                danger
+                onClick={() =>
+                  modal.confirm({
+                    title: t('operator.deletePost'),
+                    okText: t('operator.delete'),
+                    cancelText: t('home.cancel'),
+                    okButtonProps: { danger: true },
+                    onOk: () => actions.remove.mutateAsync(r.id).catch(fail),
+                  })
+                }
+              >
+                {t('operator.delete')}
+              </Button>
+            ),
+          },
+        ]}
+      />
+      <Drawer open={editing !== null} width={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
+        <Form<PostForm>
+          form={form}
+          layout="vertical"
+          onFinish={(v) =>
+            void actions.save
+              .mutateAsync({
+                id: editing === 'new' || editing === null ? undefined : editing.id,
+                body: {
+                  title: pair(v.titleEn, v.titleVi),
+                  body: pair(v.bodyEn, v.bodyVi),
+                  category: v.category,
+                  services: v.services ?? [],
+                  tags: v.tags ?? [],
+                  audience: v.audience?.length ? v.audience : null,
+                  actBy: v.actBy ? v.actBy.toISOString() : null,
+                  publishedAt: v.publishedAt ? v.publishedAt.toISOString() : null,
+                },
+              })
+              .then(() => setEditing(null), fail)
+          }
+        >
+          <Form.Item name="titleEn" label={t('operator.titleEn')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input maxLength={300} />
+          </Form.Item>
+          <Form.Item name="titleVi" label={t('operator.titleVi')}>
+            <Input maxLength={300} />
+          </Form.Item>
+          <Form.Item name="bodyEn" label={t('operator.bodyEn')} rules={[{ required: true, message: t('users.required') }]}>
+            <Input.TextArea rows={8} maxLength={20000} />
+          </Form.Item>
+          <Form.Item name="bodyVi" label={t('operator.bodyVi')}>
+            <Input.TextArea rows={8} maxLength={20000} />
+          </Form.Item>
+          <Form.Item name="category" label={t('messages.col.category')}>
+            <Select options={categories.map((c) => ({ value: c, label: t(`messages.categories.${c}`) }))} />
+          </Form.Item>
+          <Form.Item name="services" label={t('messages.col.services')}>
+            <Select mode="multiple" options={services.map((s) => ({ value: s, label: t(`systems.${s}`) }))} />
+          </Form.Item>
+          <Form.Item name="tags" label={t('messages.tag')}>
+            <Select mode="multiple" options={tags.map((c) => ({ value: c, label: t(`messages.tags.${c}`) }))} />
+          </Form.Item>
+          <Form.Item name="audience" label={t('operator.col.tenants')} extra={t('operator.tenantsHelp')}>
+            <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
+          </Form.Item>
+          <Form.Item name="actBy" label={t('messages.col.actBy')}>
+            <DatePicker />
+          </Form.Item>
+          <Form.Item name="publishedAt" label={t('operator.publishAt')}>
+            <DatePicker showTime />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={actions.save.isPending}>
+            {t('common.save')}
+          </Button>
+        </Form>
+      </Drawer>
+    </div>
+  );
+}

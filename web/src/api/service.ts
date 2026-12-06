@@ -1,0 +1,232 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { http } from './client';
+import type { Source } from './users';
+
+export interface Component {
+  key: string;
+  label: string | null;
+  status: string;
+  latencyMs: number | null;
+  checkedAt: string;
+}
+
+export interface ServiceHealth {
+  service: string;
+  name: string | null;
+  status: string;
+  openIncidents: number;
+  components: Component[];
+  checkedAt: string | null;
+}
+
+export interface Incident {
+  id: string;
+  service: string;
+  title: string;
+  status: string;
+  classification: string;
+  impact: string;
+  startAt: string;
+  endAt: string | null;
+  autoDetected: boolean;
+  isOpen: boolean;
+  lastUpdatedAt: string;
+  updates: { at: string; text: string; status: string }[];
+  affectedTenants: string[] | null;
+}
+
+export interface Health {
+  services: ServiceHealth[];
+  open: Incident[];
+  history: Incident[];
+  generatedAt: string;
+}
+
+export interface Post {
+  id: string;
+  title: string;
+  body: string;
+  category: string;
+  services: string[];
+  tags: string[];
+  actBy: string | null;
+  publishedAt: string;
+  read: boolean;
+  archived: boolean;
+  favorite: boolean;
+}
+
+export interface DigestPrefs {
+  frequency: string;
+  services: string[];
+  extraEmails: string[];
+  incidentEmails: boolean;
+  email: string | null;
+  emailEnabled: boolean;
+}
+
+export interface SupportContact {
+  name: string;
+  email: string;
+  phone?: string | null;
+  preferredLanguage?: string | null;
+}
+
+export interface SupportRequest {
+  id: string;
+  number: string;
+  title: string;
+  description: string;
+  service: string;
+  kind: string;
+  severity: string;
+  status: string;
+  contact: SupportContact;
+  assignedToName: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  responseDueAt: string | null;
+  firstResponseAt: string | null;
+  overdue: boolean;
+  sku: string | null;
+  seats: number | null;
+  attachments: { id: string; fileName: string; contentType: string; size: number }[];
+  messages: { id: string; authorSide: string; authorName: string | null; body: string; createdAt: string }[] | null;
+  tenantId: string | null;
+  tenantName: string | null;
+  assignedTo: string | null;
+}
+
+export interface Overview {
+  services: ServiceHealth[];
+  openIncidents: number;
+  openSupport: number;
+  overdueSupport: number;
+  openPurchaseRequests: number;
+  tenants: Source<unknown>;
+  platformAdminUrl: string | null;
+}
+
+export interface OperatorPost {
+  id: string;
+  title: Record<string, string>;
+  body: Record<string, string>;
+  category: string;
+  services: string[];
+  tags: string[];
+  actBy: string | null;
+  publishedAt: string;
+  audience: string[] | null;
+  scheduled: boolean;
+}
+
+const enc = encodeURIComponent;
+
+export const useHealth = () => useQuery({ queryKey: ['health'], queryFn: ({ signal }) => http.get<Health>('/api/health', signal), refetchInterval: 60_000 });
+
+export const useIncident = (id: string | undefined) =>
+  useQuery({ queryKey: ['incident', id], queryFn: ({ signal }) => http.get<Incident>(`/api/health/incidents/${enc(id!)}`, signal), enabled: !!id });
+
+export function usePosts(f: { view: string; service: string; category: string; tag: string; q: string; skip: number }) {
+  const p = new URLSearchParams({ view: f.view, top: '50', skip: String(f.skip) });
+  if (f.service) p.set('service', f.service);
+  if (f.category) p.set('category', f.category);
+  if (f.tag) p.set('tag', f.tag);
+  if (f.q) p.set('q', f.q);
+  return useQuery({
+    queryKey: ['posts', f],
+    queryFn: ({ signal }) => http.get<{ items: Post[]; total: number; unread: number }>(`/api/messages?${p.toString()}`, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const usePost = (id: string | undefined) =>
+  useQuery({ queryKey: ['post', id], queryFn: ({ signal }) => http.get<Post>(`/api/messages/${enc(id!)}`, signal), enabled: !!id });
+
+export function usePostActions() {
+  const qc = useQueryClient();
+  return {
+    state: useMutation({
+      mutationFn: (b: { ids: string[]; read?: boolean; archived?: boolean; favorite?: boolean }) => http.post<void>('/api/messages/state', b),
+      onSuccess: () => void qc.invalidateQueries({ queryKey: ['posts'] }),
+    }),
+    share: useMutation({ mutationFn: (b: { id: string; emails: string[]; note?: string }) => http.post<void>(`/api/messages/${enc(b.id)}/share`, { emails: b.emails, note: b.note }) }),
+  };
+}
+
+export const useDigestPrefs = () => useQuery({ queryKey: ['digest'], queryFn: ({ signal }) => http.get<DigestPrefs>('/api/messages/prefs', signal) });
+
+export function useSaveDigestPrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: { frequency: string; services: string[]; extraEmails: string[]; incidentEmails: boolean }) => http.put<DigestPrefs>('/api/messages/prefs', b),
+    onSuccess: (d) => qc.setQueryData(['digest'], d),
+  });
+}
+
+/** Support requests: the tenant's own (base /api/support/requests) or the operator desk (base /api/operator/support). */
+export function supportBase(operator: boolean) {
+  return operator ? '/api/operator/support' : '/api/support/requests';
+}
+
+export const useSupportList = (operator: boolean, filter: Record<string, string>) =>
+  useQuery({
+    queryKey: ['support', operator, filter],
+    queryFn: ({ signal }) => http.get<SupportRequest[]>(`${supportBase(operator)}?${new URLSearchParams(filter).toString()}`, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const useSupportRequest = (operator: boolean, id: string | undefined) =>
+  useQuery({ queryKey: ['support-request', operator, id], queryFn: ({ signal }) => http.get<SupportRequest>(`${supportBase(operator)}/${enc(id!)}`, signal), enabled: !!id });
+
+export function useSupportActions(operator: boolean) {
+  const qc = useQueryClient();
+  const refresh = (r: SupportRequest) => {
+    qc.setQueryData(['support-request', operator, r.id], r);
+    void qc.invalidateQueries({ queryKey: ['support', operator] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (b: { title: string; description: string; service: string; severity: string; contact: SupportContact }) => http.post<SupportRequest>('/api/support/requests', b),
+      onSuccess: () => void qc.invalidateQueries({ queryKey: ['support', false] }),
+    }),
+    reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.post<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),
+    close: useMutation({ mutationFn: (id: string) => http.post<SupportRequest>(`/api/support/requests/${enc(id)}/close`), onSuccess: refresh }),
+    update: useMutation({
+      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string }) => http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b),
+      onSuccess: refresh,
+    }),
+    attach: useMutation({
+      mutationFn: (b: { id: string; file: File }) => http.upload<{ id: string }>(`${supportBase(operator)}/${enc(b.id)}/attachments`, b.file),
+      onSuccess: (_, b) => void qc.invalidateQueries({ queryKey: ['support-request', operator, b.id] }),
+    }),
+    session: useMutation({ mutationFn: (b: { id: string; userId: string; reason: string; minutes: number }) => http.post<unknown>(`/api/operator/support/${enc(b.id)}/support-session`, b) }),
+  };
+}
+
+export const useSuggestions = (q: string) =>
+  useQuery({ queryKey: ['suggest', q], queryFn: ({ signal }) => http.get<Post[]>(`/api/support/suggestions?q=${enc(q)}`, signal), enabled: q.trim().length >= 3 });
+
+export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: ({ signal }) => http.get<Overview>('/api/operator/overview', signal), refetchInterval: 60_000 });
+
+export const useOperatorIncidents = () => useQuery({ queryKey: ['op-incidents'], queryFn: ({ signal }) => http.get<Health>('/api/operator/incidents', signal) });
+
+export function useOperatorIncidentActions() {
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: ['op-incidents'] });
+  return {
+    create: useMutation({ mutationFn: (b: unknown) => http.post<Incident>('/api/operator/incidents', b), onSuccess: done }),
+    update: useMutation({ mutationFn: (b: { id: string; status: string; text: Record<string, string> }) => http.post<Incident>(`/api/operator/incidents/${enc(b.id)}/updates`, b), onSuccess: done }),
+  };
+}
+
+export const useOperatorPosts = () => useQuery({ queryKey: ['op-posts'], queryFn: ({ signal }) => http.get<OperatorPost[]>('/api/operator/posts', signal) });
+
+export function useOperatorPostActions() {
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: ['op-posts'] });
+  return {
+    save: useMutation({ mutationFn: (b: { id?: string; body: unknown }) => (b.id ? http.put<OperatorPost>(`/api/operator/posts/${enc(b.id)}`, b.body) : http.post<OperatorPost>('/api/operator/posts', b.body)), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/operator/posts/${enc(id)}`), onSuccess: done }),
+  };
+}

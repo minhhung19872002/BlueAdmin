@@ -23,6 +23,10 @@ import { SetupGuidePage } from '../modules/setup/SetupGuidePage';
 import { ServicesPage } from '../modules/settings/ServicesPage';
 import { SecurityPage } from '../modules/settings/SecurityPage';
 import { OrgProfilePage } from '../modules/settings/OrgProfilePage';
+import { HealthPage } from '../modules/health/HealthPage';
+import { MessagesPage } from '../modules/messages/MessagesPage';
+import { SupportPage } from '../modules/support/SupportPage';
+import { OperatorIncidentsPage, OperatorOverviewPage, OperatorPostsPage, OperatorSupportPage } from '../modules/operator/OperatorPages';
 import { UiPrefsContext } from './prefs';
 
 const queryClient = new QueryClient({
@@ -87,6 +91,33 @@ function SignedInApp() {
             <Route path="/settings/services/:product" element={<ServicesPage me={data} />} />
             <Route path="/settings/security" element={<SecurityPage me={data} />} />
             <Route path="/settings/profile" element={<OrgProfilePage />} />
+          </>
+        )}
+        {data.permissions.includes('HealthRead') && (
+          <>
+            <Route path="/health" element={<HealthPage me={data} />} />
+            <Route path="/health/incidents/:id" element={<HealthPage me={data} />} />
+          </>
+        )}
+        {data.permissions.includes('MessagesRead') && (
+          <>
+            <Route path="/messages" element={<MessagesPage me={data} />} />
+            <Route path="/messages/:id" element={<MessagesPage me={data} />} />
+          </>
+        )}
+        {data.permissions.includes('SupportRead') && (
+          <>
+            <Route path="/support" element={<SupportPage me={data} />} />
+            <Route path="/support/:id" element={<SupportPage me={data} />} />
+          </>
+        )}
+        {data.permissions.includes('Operator') && (
+          <>
+            <Route path="/operator" element={<OperatorOverviewPage />} />
+            <Route path="/operator/support" element={<OperatorSupportPage me={data} />} />
+            <Route path="/operator/support/:id" element={<OperatorSupportPage me={data} />} />
+            <Route path="/operator/incidents" element={<OperatorIncidentsPage me={data} />} />
+            <Route path="/operator/posts" element={<OperatorPostsPage me={data} />} />
           </>
         )}
         <Route path="*" element={<NotFoundPage />} />

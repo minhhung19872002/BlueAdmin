@@ -1,0 +1,228 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using BlueAdmin.Infrastructure.Jobs;
+using BlueAdmin.IntegrationTests.Fakes;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueAdmin.IntegrationTests;
+
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
+{
+    private static string Unique(string p) => p + Guid.NewGuid().ToString("N")[..8];
+
+    private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    private static JsonElement Service(JsonElement health, string key) => health.GetProperty("services").EnumerateArray().Single(s => s.GetProperty("service").GetString() == key);
+
+    [Fact]
+    public async Task Probes_show_component_state_and_open_then_close_an_auto_incident_with_emails()
+    {
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var prefs = await admin.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true });
+        prefs.StatusCode.Should().Be(HttpStatusCode.OK, await prefs.Content.ReadAsStringAsync());
+
+        // Contract 1.21: no app token for products yet (B-06) — the probe records nothing and the page still works.
+        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        var health = await admin.GetJsonAsync<JsonElement>("/api/health");
+        Service(health, "MAIL").GetProperty("components").GetArrayLength().Should().Be(0);
+
+        fx.BlueId.AppTokensForProducts = true;
+        try
+        {
+            await ProbeScenarioAsync(admin);
+        }
+        finally
+        {
+            fx.BlueId.AppTokensForProducts = false;
+        }
+        await admin.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = false });
+    }
+
+    private async Task ProbeScenarioAsync(AdminBrowser admin)
+    {
+        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        var health = await admin.GetJsonAsync<JsonElement>("/api/health");
+        Service(health, "MAIL").GetProperty("components").EnumerateArray().Should().OnlyContain(c => c.GetProperty("status").GetString() == "Operational");
+        Service(health, "MAIL").GetProperty("components").EnumerateArray().Select(c => c.GetProperty("key").GetString()).Should().Contain("api");
+
+        fx.Chat.Mode = FakeProductMode.Broken;
+        try
+        {
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+            await Task.Delay(20);
+            await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        }
+        finally
+        {
+            fx.Chat.Mode = FakeProductMode.Normal;
+        }
+        health = await admin.GetJsonAsync<JsonElement>("/api/health");
+        Service(health, "CHAT").GetProperty("status").GetString().Should().Be("Interrupted");
+        var auto = health.GetProperty("open").EnumerateArray().Single(i => i.GetProperty("service").GetString() == "CHAT" && i.GetProperty("autoDetected").GetBoolean());
+        auto.GetProperty("title").GetString().Should().Contain("BlueChat");
+        fx.Emails.To(fx.GlobalAdmin.Upn).Should().Contain(m => m.Body.Contains("BlueChat", StringComparison.Ordinal));
+
+        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        await Task.Delay(20);
+        await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));
+        health = await admin.GetJsonAsync<JsonElement>("/api/health");
+        health.GetProperty("open").EnumerateArray().Should().NotContain(i => i.GetProperty("service").GetString() == "CHAT" && i.GetProperty("autoDetected").GetBoolean());
+        health.GetProperty("history").EnumerateArray().Should().Contain(i => i.GetProperty("id").GetString() == auto.GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task Operator_incident_reaches_only_affected_tenants_and_scheduled_ones_wait()
+    {
+        using var op = await fx.SignInAsync(fx.Operator);
+        var title = Unique("Mail delays ");
+        var created = await op.SendAsync(HttpMethod.Post, "/api/operator/incidents", new
+        {
+            service = "ID", classification = "Incident", status = "ServiceDegraded",
+            title = new Dictionary<string, string> { ["en"] = title, ["vi"] = "Thư chậm " + title },
+            impact = new Dictionary<string, string> { ["en"] = "Mail arrives late." },
+            affectedTenants = new[] { BlueAdminFixture.TenantA },
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+        var id = (await Json(created)).GetProperty("id").GetString();
+        var scheduled = await op.SendAsync(HttpMethod.Post, "/api/operator/incidents", new
+        {
+            service = "MAIL", classification = "Advisory", status = "Investigating", title = new Dictionary<string, string> { ["en"] = title + " later" },
+            impact = new Dictionary<string, string> { ["en"] = "x" }, publishAt = DateTimeOffset.UtcNow.AddDays(1),
+        });
+        scheduled.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        var health = await a.GetJsonAsync<JsonElement>("/api/health");
+        health.GetProperty("open").EnumerateArray().Select(i => i.GetProperty("title").GetString()).Should().Contain(title).And.NotContain(title + " later");
+        Service(health, "ID").GetProperty("status").GetString().Should().Be("Degraded");
+        (await a.GetAsync($"/api/health/incidents/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var b = await fx.SignInAsync(fx.OtherTenantAdmin);
+        (await b.GetJsonAsync<JsonElement>("/api/health")).GetProperty("open").EnumerateArray().Select(i => i.GetProperty("title").GetString()).Should().NotContain(title);
+        (await b.GetAsync($"/api/health/incidents/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var resolved = await op.SendAsync(HttpMethod.Post, $"/api/operator/incidents/{id}/updates", new { status = "Resolved", text = new Dictionary<string, string> { ["en"] = "Fixed." } });
+        resolved.StatusCode.Should().Be(HttpStatusCode.OK);
+        var after = await a.GetJsonAsync<JsonElement>("/api/health");
+        after.GetProperty("history").EnumerateArray().Should().Contain(i => i.GetProperty("id").GetString() == id);
+
+        (await a.SendAsync(HttpMethod.Post, "/api/operator/incidents", new { service = "MAIL" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Message_center_keeps_each_admins_state_and_respects_audience_and_schedule()
+    {
+        using var op = await fx.SignInAsync(fx.Operator);
+        var tag = Unique("Retire ");
+        async Task<string> Post(object body) => (await Json(await op.SendAsync(HttpMethod.Post, "/api/operator/posts", body))).GetProperty("id").GetString()!;
+        var all = await Post(new { title = new Dictionary<string, string> { ["en"] = tag + "all", ["vi"] = tag + "tất cả" }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PlanForChange", services = new[] { "MAIL" }, tags = new[] { "RETIREMENT" }, actBy = DateTimeOffset.UtcNow.AddDays(30) });
+        var onlyB = await Post(new { title = new Dictionary<string, string> { ["en"] = tag + "b" }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "StayInformed", audience = new[] { BlueAdminFixture.TenantB } });
+        var later = await Post(new { title = new Dictionary<string, string> { ["en"] = tag + "later" }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "StayInformed", publishedAt = DateTimeOffset.UtcNow.AddDays(2) });
+
+        using var a = await fx.SignInAsync(fx.UserAdmin);
+        var list = await a.GetJsonAsync<JsonElement>($"/api/messages?view=all&q={Uri.EscapeDataString(tag)}");
+        list.GetProperty("items").EnumerateArray().Select(p => p.GetProperty("id").GetString()).Should().Equal(all);
+        var post = await a.GetJsonAsync<JsonElement>($"/api/messages/{all}");
+        post.GetProperty("read").GetBoolean().Should().BeTrue();
+        (await a.GetAsync($"/api/messages/{onlyB}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await a.GetAsync($"/api/messages/{later}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await a.SendAsync(HttpMethod.Post, "/api/messages/state", new { ids = new[] { all }, archived = true, favorite = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await a.GetJsonAsync<JsonElement>($"/api/messages?view=inbox&q={Uri.EscapeDataString(tag)}")).GetProperty("items").GetArrayLength().Should().Be(0);
+        (await a.GetJsonAsync<JsonElement>($"/api/messages?view=archived&q={Uri.EscapeDataString(tag)}")).GetProperty("items").GetArrayLength().Should().Be(1);
+        (await a.GetJsonAsync<JsonElement>($"/api/messages?view=favorites&tag=RETIREMENT&q={Uri.EscapeDataString(tag)}")).GetProperty("items").GetArrayLength().Should().Be(1);
+
+        using var other = await fx.SignInAsync(fx.GlobalAdmin);
+        var theirs = await other.GetJsonAsync<JsonElement>($"/api/messages?view=all&q={Uri.EscapeDataString(tag)}");
+        theirs.GetProperty("items")[0].GetProperty("read").GetBoolean().Should().BeFalse();
+
+        var share = await a.SendAsync(HttpMethod.Post, $"/api/messages/{all}/share", new { emails = new[] { "colleague@acme.test" }, note = "FYI" });
+        share.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        fx.Emails.To("colleague@acme.test").Should().Contain(m => m.Body.Contains(tag + "all", StringComparison.Ordinal) && m.Body.Contains("FYI", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Digest_job_sends_new_posts_to_subscribers()
+    {
+        using var a = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "Daily", services = Array.Empty<string>(), extraEmails = new[] { "team@acme.test" }, incidentEmails = false }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        using var op = await fx.SignInAsync(fx.Operator);
+        var title = Unique("Digest ");
+        await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new { title = new Dictionary<string, string> { ["en"] = title }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PreventOrFix" });
+        await fx.RunJobAsync<DigestJob>(j => j.RunAsync(default));
+        fx.Emails.To("team@acme.test").Should().Contain(m => m.Body.Contains(title, StringComparison.Ordinal));
+        var before = fx.Emails.To("team@acme.test").Count();
+        await fx.RunJobAsync<DigestJob>(j => j.RunAsync(default));
+        fx.Emails.To("team@acme.test").Count().Should().Be(before);
+        (await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "Hourly" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Support_request_flows_between_tenant_and_operator_desk()
+    {
+        using var a = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var title = Unique("Cannot receive mail ");
+        var r = await a.SendAsync(HttpMethod.Post, "/api/support/requests", new
+        {
+            title, description = "Since this morning.", service = "MAIL", severity = "B",
+            contact = new { name = "Helpdesk", email = "helpdesk-contact@acme.test", preferredLanguage = "vi" },
+        });
+        r.StatusCode.Should().Be(HttpStatusCode.Created, await r.Content.ReadAsStringAsync());
+        var req = await Json(r);
+        var id = req.GetProperty("id").GetString();
+        req.GetProperty("number").GetString().Should().StartWith("BA-");
+        req.GetProperty("responseDueAt").GetDateTimeOffset().Should().BeCloseTo(DateTimeOffset.UtcNow.AddHours(4), TimeSpan.FromMinutes(2));
+
+        using (var file = new MultipartFormDataContent())
+        {
+            var content = new ByteArrayContent("log line"u8.ToArray());
+            content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+            file.Add(content, "file", "..\\log.txt");
+            var up = await a.SendRawAsync(HttpMethod.Post, $"/api/support/requests/{id}/attachments", file);
+            up.StatusCode.Should().Be(HttpStatusCode.Created, await up.Content.ReadAsStringAsync());
+            (await Json(up)).GetProperty("fileName").GetString().Should().Be("log.txt");
+        }
+        using (var bad = new MultipartFormDataContent())
+        {
+            var exe = new ByteArrayContent([0x4D, 0x5A]);
+            exe.Headers.ContentType = new MediaTypeHeaderValue("application/x-msdownload");
+            bad.Add(exe, "file", "tool.exe");
+            (await Json(await a.SendRawAsync(HttpMethod.Post, $"/api/support/requests/{id}/attachments", bad))).GetProperty("code").GetString().Should().Be("file_type_not_allowed");
+        }
+
+        using var other = await fx.SignInAsync(fx.OtherTenantAdmin);
+        (await other.GetAsync($"/api/support/requests/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        using var op = await fx.SignInAsync(fx.Operator);
+        var desk = await op.GetJsonAsync<JsonElement>("/api/operator/support?status=open");
+        desk.EnumerateArray().Should().Contain(x => x.GetProperty("id").GetString() == id && x.GetProperty("tenantId").GetString() == BlueAdminFixture.TenantA);
+        var assigned = await op.SendAsync(HttpMethod.Patch, $"/api/operator/support/{id}", new { assignToMe = true, severity = "A" });
+        (await Json(assigned)).GetProperty("assignedToName").GetString().Should().Be("Operator");
+        var reply = await op.SendAsync(HttpMethod.Post, $"/api/operator/support/{id}/messages", new { body = "Please send the headers." });
+        (await Json(reply)).GetProperty("status").GetString().Should().Be("WaitingCustomer");
+        fx.Emails.To("helpdesk-contact@acme.test").Should().Contain(m => m.Body.Contains("Please send the headers.", StringComparison.Ordinal));
+
+        var answer = await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/messages", new { body = "Attached." });
+        var thread = await Json(answer);
+        thread.GetProperty("status").GetString().Should().Be("InProgress");
+        thread.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("authorSide").GetString()).Should().Equal("Operator", "Customer");
+        thread.TryGetProperty("tenantId", out var tid).Should().BeTrue();
+        tid.ValueKind.Should().Be(JsonValueKind.Null);
+
+        var session = await op.SendAsync(HttpMethod.Post, $"/api/operator/support/{id}/support-session", new { userId = fx.HelpdeskAdmin.Id, reason = "Check mailbox", minutes = 30 });
+        session.StatusCode.Should().Be(HttpStatusCode.NotImplemented);
+        (await Json(session)).GetProperty("field").GetString().Should().Be("B-07");
+
+        (await a.GetAsync("/api/operator/support")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var suggestions = await a.GetJsonAsync<JsonElement>("/api/support/suggestions?q=" + Uri.EscapeDataString("receive mail"));
+        suggestions.ValueKind.Should().Be(JsonValueKind.Array);
+
+        var overview = await op.GetJsonAsync<JsonElement>("/api/operator/overview");
+        overview.GetProperty("openSupport").GetInt32().Should().BeGreaterThan(0);
+        overview.GetProperty("tenants").GetProperty("request").GetString().Should().Be("B-07");
+    }
+}

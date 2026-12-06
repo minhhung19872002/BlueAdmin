@@ -23,6 +23,7 @@ thay mặt quản trị viên và dẫn sâu sang trang quản trị riêng củ
 | 3 — Nhóm, tài nguyên, vai trò | Xong (tạo/sửa nhóm chờ B-14, tài nguyên chờ B-02, gán vai trò chờ B-10) |
 | 4 — Sản phẩm/giấy phép, yêu cầu mua, tên miền + DNS gộp, hướng dẫn cài đặt | Xong (ghế chờ B-11, nhóm giấy phép B-12, thao tác tên miền B-03) |
 | 5 — Thẻ sản phẩm trong chi tiết người, trình nghỉ việc, cài đặt dịch vụ/bảo mật/hồ sơ tổ chức | Xong (chính sách BlueID chờ B-02/B-03) |
+| 6 — Tình trạng dịch vụ (dò nền, sự cố tự động), trung tâm thông báo + thư tóm tắt, hỗ trợ, vùng người điều hành | Xong (dò sản phẩm chờ B-06, phiên hỗ trợ/danh sách tổ chức chờ B-07) |
 
 ## Chạy ở máy dev
 
@@ -37,6 +38,9 @@ dotnet run --project src/BlueAdmin.Api                                 # https:/
 
 Khoá riêng của client `blueadmin` (yêu cầu B-01): `deploy/dev/blueadmin-client.key.pem` (không commit, xem `deploy/dev/README.md`).
 Cấu hình bằng biến môi trường tiền tố `BA_` (vd. `BA_BLUEID__ISSUER`, `BA_CONNECTIONSTRINGS__DB`, `BA_VALKEY`).
+Thư (tóm tắt, sự cố, trả lời hỗ trợ): `BA_SMTPHOST`, `BA_SMTPPORT`, `BA_MAILFROM`, `BA_PUBLICURL` (liên kết trong thư) — để trống
+`SmtpHost` thì không gửi thư, giao diện báo rõ. Việc nền (Hangfire, lược đồ `jobs`): dò tình trạng mỗi phút (`ProbeIntervalSeconds`,
+`AutoIncidentAfter`), thư tóm tắt mỗi 15 phút; tắt bằng `BA_JOBSENABLED=false`.
 
 Phát triển giao diện: `cd web && npm run dev` (cổng 5302, chuyển `/api` và `/signin` sang 5301).
 

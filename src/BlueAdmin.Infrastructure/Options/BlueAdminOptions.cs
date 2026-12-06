@@ -73,4 +73,13 @@ public sealed class BlueAdminOptions
 
     /// <summary>Probe interval of service health (seconds, D11).</summary>
     public int ProbeIntervalSeconds { get; set; } = 60;
+
+    /// <summary>Consecutive failed (or, to close, successful) probes before an incident opens (or closes) automatically.</summary>
+    public int AutoIncidentAfter { get; set; } = 3;
+
+    /// <summary>BlueID's platform administration page, linked from the operator overview (spec 7).</summary>
+    public string? PlatformAdminUrl { get; set; }
+
+    /// <summary>Runs the Hangfire server (probes, digests). Tests turn it off and call the jobs directly.</summary>
+    public bool JobsEnabled { get; set; } = true;
 }

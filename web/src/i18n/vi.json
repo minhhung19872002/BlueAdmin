@@ -195,7 +195,37 @@
     "step_failed": "Bước bị lỗi.",
     "step_result_missing": "Sản phẩm không báo kết quả bước này.",
     "operation_timeout": "Sản phẩm không xong kịp.",
-    "step_conflict": "Hai bước đã chọn loại trừ nhau."
+    "step_conflict": "Hai bước đã chọn loại trừ nhau.",
+    "no_email_address": "Tài khoản của bạn không có địa chỉ email.",
+    "assigned_invalid": "Chọn cách giao việc hợp lệ.",
+    "attachment_not_found": "Không tìm thấy tệp.",
+    "body_invalid": "Viết nội dung (tối đa 10.000 ký tự).",
+    "description_invalid": "Viết mô tả (tối đa 10.000 ký tự).",
+    "emails_invalid": "Nhập từ 1 đến 10 địa chỉ email hợp lệ.",
+    "english_required": "Bắt buộc có nội dung tiếng Anh.",
+    "file_name_invalid": "Tên tệp không hợp lệ.",
+    "file_size_invalid": "Tệp phải từ 1 byte đến 10 MB.",
+    "file_type_not_allowed": "Không được đính kèm loại tệp này.",
+    "frequency_invalid": "Chọn tần suất hợp lệ.",
+    "incident_not_found": "Không tìm thấy sự cố.",
+    "kind_invalid": "Chọn loại hợp lệ.",
+    "language_unknown": "Chọn tiếng Anh hoặc tiếng Việt.",
+    "minutes_invalid": "Chọn từ 5 đến 480 phút.",
+    "post_not_found": "Không tìm thấy bài.",
+    "reason_invalid": "Nhập lý do.",
+    "selection_invalid": "Chọn từ 1 đến 100 mục.",
+    "service_unknown": "Chọn dịch vụ hợp lệ.",
+    "severity_invalid": "Chọn mức A, B hoặc C.",
+    "status_invalid": "Chọn trạng thái hợp lệ.",
+    "support_request_not_found": "Không tìm thấy yêu cầu hỗ trợ.",
+    "tag_unknown": "Chọn nhãn hợp lệ.",
+    "tenants_invalid": "Mã tổ chức không hợp lệ.",
+    "title_invalid": "Nhập tiêu đề (tối đa 200 ký tự).",
+    "too_many_attachments": "Mỗi yêu cầu có tối đa 10 tệp.",
+    "user_required": "Nhập người dùng.",
+    "email_failed": "Không gửi được thư. Hãy thử lại sau.",
+    "email_not_configured": "BlueAdmin chưa được cấu hình gửi thư.",
+    "support_request_closed": "Yêu cầu này đã đóng."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -227,7 +257,10 @@
     "ID": "BlueID",
     "MAIL": "BlueMail",
     "CHAT": "BlueChat",
-    "DRIVE": "BlueDrive"
+    "DRIVE": "BlueDrive",
+    "SITE": "BlueSite",
+    "ADMIN": "BlueAdmin",
+    "OTHER": "Khác"
   },
   "users": {
     "add": "Thêm người dùng",
@@ -276,7 +309,8 @@
       "office": "Văn phòng",
       "accountType": "Loại tài khoản",
       "createdAt": "Ngày tạo",
-      "lastSignInAt": "Đăng nhập gần nhất"
+      "lastSignInAt": "Đăng nhập gần nhất",
+      "actions": "Thao tác"
     },
     "field": {
       "displayName": "Tên hiển thị",
@@ -693,5 +727,228 @@
       "reportPrivacy": "Quyền riêng tư của báo cáo",
       "concealNames": "Hiện bí danh thay cho tên trong báo cáo sử dụng"
     }
+  },
+  "health": {
+    "incidentStatus": {
+      "Investigating": "Đang điều tra",
+      "ServiceDegraded": "Dịch vụ suy giảm",
+      "ServiceInterrupted": "Dịch vụ gián đoạn",
+      "Restoring": "Đang khôi phục",
+      "Resolved": "Đã khắc phục",
+      "PostIncidentReport": "Đã có báo cáo sau sự cố"
+    },
+    "auto": {
+      "title": "{{service}} không phản hồi",
+      "impact": "Kiểm tra tự động không tới được {{service}}. Người dùng có thể không dùng được.",
+      "opened": "Phát hiện bởi kiểm tra tự động.",
+      "resolved": "Kiểm tra tự động đã tới được {{service}} trở lại."
+    },
+    "status": {
+      "Operational": "Bình thường",
+      "Advisory": "Lưu ý",
+      "Degraded": "Suy giảm",
+      "Interrupted": "Gián đoạn"
+    },
+    "classification": {
+      "Incident": "Sự cố",
+      "Advisory": "Lưu ý"
+    },
+    "col": {
+      "service": "Dịch vụ",
+      "status": "Trạng thái",
+      "incidents": "Vấn đề đang mở",
+      "checks": "Kiểm tra"
+    },
+    "autoDetected": "Phát hiện tự động",
+    "emailMe": "Gửi thư cho tôi khi có sự cố",
+    "emailMeAt": "Gửi thư cho tôi khi có sự cố tới {{email}}",
+    "started": "Bắt đầu {{at}}",
+    "ended": "Kết thúc {{at}}",
+    "history": "Lịch sử (30 ngày)",
+    "impact": "Ảnh hưởng tới người dùng",
+    "noChecks": "Chưa có kiểm tra gần đây",
+    "noIncidents": "Không có vấn đề",
+    "open": "Vấn đề đang diễn ra",
+    "overview": "Tổng quan",
+    "unreachable": "Không kết nối được",
+    "updates": "Cập nhật"
+  },
+  "email": {
+    "incident": {
+      "subject": "[BlueAdmin] {{status}}: {{title}}",
+      "body": "{{title}}\n\nTrạng thái: {{status}}\n\n{{impact}}\n\n{{update}}\n\nChi tiết: {{link}}\n\nBạn nhận thư này vì đã đăng ký nhận tin sự cố trong BlueAdmin."
+    },
+    "share": {
+      "subject": "[BlueAdmin] {{title}}",
+      "body": "{{from}} chia sẻ với bạn một bài ở trung tâm thông báo.\n\n{{note}}\n\n{{title}}\n\n{{body}}\n\n{{link}}"
+    },
+    "digest": {
+      "subject": "[BlueAdmin] {{count}} bài mới ở trung tâm thông báo",
+      "body": "Các bài mới từ lần tóm tắt trước:\n\n{{posts}}\n\nMở trung tâm thông báo: {{link}}",
+      "actBy": "cần làm trước {{date}}"
+    },
+    "supportReply": {
+      "subject": "[BlueAdmin] {{number}}: có trả lời mới",
+      "body": "Yêu cầu hỗ trợ {{number}} \"{{title}}\" có trả lời mới:\n\n{{body}}\n\nTrả lời trong BlueAdmin: {{link}}"
+    }
+  },
+  "messages": {
+    "view": {
+      "inbox": "Hộp đến",
+      "unread": "Chưa đọc",
+      "favorites": "Yêu thích",
+      "archived": "Lưu trữ",
+      "all": "Tất cả"
+    },
+    "categories": {
+      "PlanForChange": "Chuẩn bị cho thay đổi",
+      "StayInformed": "Để nắm thông tin",
+      "PreventOrFix": "Phòng ngừa hoặc khắc phục"
+    },
+    "tags": {
+      "MAJOR_UPDATE": "Cập nhật lớn",
+      "ADMIN_IMPACT": "Ảnh hưởng quản trị",
+      "USER_IMPACT": "Ảnh hưởng người dùng",
+      "DATA_PRIVACY": "Quyền riêng tư dữ liệu",
+      "FEATURE_UPDATE": "Cập nhật tính năng",
+      "RETIREMENT": "Ngừng hỗ trợ"
+    },
+    "frequencies": {
+      "None": "Không gửi",
+      "Daily": "Hằng ngày",
+      "Weekly": "Hằng tuần"
+    },
+    "col": {
+      "title": "Tiêu đề",
+      "services": "Dịch vụ",
+      "category": "Loại",
+      "actBy": "Cần làm trước",
+      "published": "Ngày đăng"
+    },
+    "actByDate": "Cần làm trước {{date}}",
+    "archive": "Lưu trữ",
+    "unarchive": "Chuyển về hộp đến",
+    "category": "Loại",
+    "digestServices": "Chỉ các dịch vụ này (để trống = tất cả)",
+    "emailOff": "BlueAdmin chưa được cấu hình gửi thư nên sẽ không có thư nào được gửi.",
+    "extraEmails": "Gửi thêm tới",
+    "favorite": "Yêu thích",
+    "frequency": "Thư tóm tắt",
+    "markRead": "Đánh dấu đã đọc",
+    "markUnread": "Đánh dấu chưa đọc",
+    "prefs": "Tuỳ chọn",
+    "search": "Tìm thông báo",
+    "send": "Gửi",
+    "sendTo": "Thư tóm tắt gửi tới {{email}}.",
+    "service": "Dịch vụ",
+    "share": "Chia sẻ",
+    "shareTo": "Địa chỉ email",
+    "shared": "Đã chia sẻ bài",
+    "tag": "Nhãn"
+  },
+  "support": {
+    "status": {
+      "New": "Mới",
+      "InProgress": "Đang xử lý",
+      "WaitingCustomer": "Chờ bạn phản hồi",
+      "Resolved": "Đã giải quyết",
+      "Closed": "Đã đóng"
+    },
+    "kind": {
+      "Technical": "Kỹ thuật",
+      "Commercial": "Mua hàng"
+    },
+    "severities": {
+      "A": "A — nghiêm trọng, dịch vụ ngừng",
+      "B": "B — ảnh hưởng đáng kể",
+      "C": "C — ảnh hưởng nhỏ"
+    },
+    "side": {
+      "Customer": "Tổ chức của bạn",
+      "Operator": "Bộ phận hỗ trợ"
+    },
+    "filter": {
+      "open": "Đang mở",
+      "closed": "Đã đóng",
+      "all": "Tất cả"
+    },
+    "col": {
+      "number": "Số",
+      "title": "Tiêu đề"
+    },
+    "assignToMe": "Nhận xử lý",
+    "assignedTo": "Người xử lý",
+    "attach": "Đính kèm tệp",
+    "attachLater": "Bạn có thể đính kèm tệp (tối đa 10 MB mỗi tệp) sau khi gửi.",
+    "attachments": "Tệp đính kèm",
+    "close": "Đóng yêu cầu",
+    "contact": "Liên hệ",
+    "created": "Ngày tạo",
+    "created_number": "Đã tạo yêu cầu {{number}}",
+    "description": "Mô tả",
+    "language": "Ngôn ngữ ưu tiên",
+    "new": "Yêu cầu mới",
+    "openSession": "Mở phiên hỗ trợ",
+    "overdue": "Quá hạn",
+    "reply": "Viết trả lời",
+    "responseDue": "Hạn phản hồi",
+    "send": "Gửi",
+    "service": "Dịch vụ",
+    "session": "Phiên hỗ trợ",
+    "sessionHelp": "Đăng nhập thay người dùng trong thời gian giới hạn qua BlueID. Tổ chức của người dùng thấy việc này trong nhật ký.",
+    "sessionOpened": "Đã mở phiên hỗ trợ",
+    "sessionReason": "Lý do",
+    "sessionUser": "Mã người dùng",
+    "severity": "Mức độ",
+    "severityHelp": "Mức độ quyết định thời gian phản hồi: A trong 1 giờ, B trong 4 giờ, C trong 1 ngày làm việc.",
+    "severityLabel": "Mức {{severity}}",
+    "statusLabel": "Trạng thái",
+    "submit": "Gửi yêu cầu",
+    "suggestions": "Các bài này có thể giúp bạn",
+    "tenant": "Tổ chức",
+    "thread": "Trao đổi"
+  },
+  "operator": {
+    "stat": {
+      "openIncidents": "Sự cố đang diễn ra",
+      "openSupport": "Yêu cầu hỗ trợ đang mở",
+      "overdueSupport": "Yêu cầu quá hạn",
+      "openPurchaseRequests": "Yêu cầu mua"
+    },
+    "assigned": {
+      "me": "Tôi",
+      "none": "Chưa ai"
+    },
+    "col": {
+      "title": "Tiêu đề",
+      "tenants": "Tổ chức",
+      "updated": "Cập nhật lần cuối"
+    },
+    "addUpdate": "Thêm cập nhật",
+    "allTenants": "Mọi tổ chức",
+    "bodyEn": "Nội dung (tiếng Anh)",
+    "bodyVi": "Nội dung (tiếng Việt)",
+    "classification": "Loại",
+    "delete": "Xoá",
+    "deletePost": "Xoá bài này?",
+    "editPost": "Sửa bài",
+    "impactEn": "Ảnh hưởng (tiếng Anh)",
+    "impactVi": "Ảnh hưởng (tiếng Việt)",
+    "kind": "Loại yêu cầu",
+    "newIncident": "Sự cố mới",
+    "newPost": "Bài mới",
+    "platformAdmin": "Mở trang quản trị nền tảng BlueID",
+    "publish": "Đăng",
+    "publishAt": "Đăng lúc (để trống = ngay)",
+    "scheduled": "Đã hẹn giờ",
+    "searchDesk": "Tìm số, tiêu đề hoặc tổ chức",
+    "services": "Dịch vụ",
+    "tenants": "Tổ chức",
+    "tenantsAwaiting": "Danh sách tổ chức cần yêu cầu BlueID {{request}}.",
+    "tenantsHelp": "Mã tổ chức. Để trống cho tất cả.",
+    "titleEn": "Tiêu đề (tiếng Anh)",
+    "titleVi": "Tiêu đề (tiếng Việt)",
+    "updateEn": "Cập nhật (tiếng Anh)",
+    "updateVi": "Cập nhật (tiếng Việt)"
   }
 }

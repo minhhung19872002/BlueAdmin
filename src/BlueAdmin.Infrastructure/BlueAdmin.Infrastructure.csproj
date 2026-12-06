@@ -14,4 +14,8 @@
     <PackageReference Include="DnsClient" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- One source of display strings (spec 11): server-written text reads the web's translation files. -->
+    <EmbeddedResource Include="..\..\web\src\i18n\*.json" LogicalName="i18n.%(Filename).json" />
+  </ItemGroup>
 </Project>

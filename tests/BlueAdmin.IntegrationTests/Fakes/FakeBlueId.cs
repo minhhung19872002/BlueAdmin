@@ -48,6 +48,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Request B-05: emit bid_admin_roles in tokens?</summary>
     public bool EmitAdminRoles { get; set; } = true;
 
+    /// <summary>Simulates request B-06 granted: client-credentials tokens for products' admin contract (off = contract 1.21).</summary>
+    public bool AppTokensForProducts { get; set; }
+
     /// <summary>Age of <c>auth_time</c> in issued sign-ins, to test sensitive actions (tests set it, then reset to zero).</summary>
     public TimeSpan AuthAge { get; set; } = TimeSpan.Zero;
 
@@ -199,6 +202,16 @@ public sealed class FakeBlueId : IAsyncDisposable
                 refresh_token = refresh,
             });
         }
+        if (grant == "client_credentials" && AppTokensForProducts && ProductResources.ContainsKey(resource))
+        {
+            // Request B-06 (not in contract 1.21): BlueAdmin's app token for a product's admin contract, role AdminCenter.Read.
+            return Results.Json(new
+            {
+                access_token = Sign(new Dictionary<string, object> { ["sub"] = ClientId, ["idtyp"] = "app", ["client_id"] = ClientId, ["roles"] = new[] { "AdminCenter.Read" }, ["ver"] = "1.0" }, resource, "at+jwt"),
+                token_type = "Bearer",
+                expires_in = 900,
+            });
+        }
         return TokenError("unsupported_grant_type");
     }
 
@@ -294,7 +307,7 @@ public sealed class FakeBlueId : IAsyncDisposable
         });
         if (!result.IsValid) return null;
         var jwt = (JsonWebToken)result.SecurityToken;
-        return _revokedSessions.ContainsKey(jwt.GetClaim("sid").Value) ? null : jwt;
+        return jwt.TryGetClaim("sid", out var sid) && _revokedSessions.ContainsKey(sid.Value) ? null : jwt;
     }
 
     internal void RaiseLicenseChanged(FakeUser user, string sku, bool added) => LicenseChanged?.Invoke(user, sku, added);

@@ -1,0 +1,313 @@
+using System.Text.Json;
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Features.Health;
+using BlueAdmin.Application.Features.Support;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
+using BlueAdmin.Domain.Common;
+using BlueAdmin.Domain.Health;
+using BlueAdmin.Domain.Messages;
+using BlueAdmin.Domain.Support;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlueAdmin.Application.Features.Operator;
+
+// Platform operator area (spec 7). Every handler here is reached only through endpoints that require Permission.Operator.
+
+public sealed record DeskQuery(string? Status, string? Severity, string? Assigned, bool OverdueOnly, string? Kind, string? Q) : IRequest<IReadOnlyList<SupportRequestDto>>;
+
+public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<DeskQuery, IReadOnlyList<SupportRequestDto>>
+{
+    public async Task<IReadOnlyList<SupportRequestDto>> Handle(DeskQuery r, CancellationToken ct)
+    {
+        var q = db.SupportRequests.AsNoTracking().Where(x => x.DeletedAt == null);
+        q = r.Status switch
+        {
+            null or "" or "open" => q.Where(x => x.Status != SupportStatus.Closed && x.Status != SupportStatus.Resolved),
+            "all" => q,
+            _ => q.Where(x => x.Status == ReplySupportRequestHandler.ParseStatus(r.Status)),
+        };
+        if (!string.IsNullOrEmpty(r.Severity))
+        {
+            if (!Enum.TryParse<SupportSeverity>(r.Severity, false, out var sev) || !Enum.IsDefined(sev)) throw AppException.Invalid("severity_invalid", "severity");
+            q = q.Where(x => x.Severity == sev);
+        }
+        if (!string.IsNullOrEmpty(r.Kind))
+        {
+            if (!Enum.TryParse<SupportKind>(r.Kind, false, out var kind) || !Enum.IsDefined(kind)) throw AppException.Invalid("kind_invalid", "kind");
+            q = q.Where(x => x.Kind == kind);
+        }
+        q = r.Assigned switch
+        {
+            null or "" => q,
+            "me" => q.Where(x => x.AssignedTo == admin.Sub),
+            "none" => q.Where(x => x.AssignedTo == null),
+            _ => throw AppException.Invalid("assigned_invalid", "assigned"),
+        };
+        if (!string.IsNullOrWhiteSpace(r.Q))
+        {
+            var term = r.Q.Trim();
+            q = q.Where(x => x.Number == term || EF.Functions.ILike(x.Title, "%" + term.Replace("%", "\\%", StringComparison.Ordinal) + "%"));
+        }
+        var now = clock.UtcNow;
+        var list = (await q.OrderBy(x => x.ResponseDueAt).ThenBy(x => x.CreatedAt).Take(500).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, true));
+        return (r.OverdueOnly ? list.Where(x => x.Overdue) : list).ToList();
+    }
+}
+
+/// <summary>Assign, change status or severity of a request (operator); severity change moves the response target.</summary>
+public sealed record UpdateDeskRequest(Guid Id, bool? AssignToMe, bool? Unassign, string? Status, string? Severity) : IRequest<SupportRequestDto>;
+
+public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<UpdateDeskRequest, SupportRequestDto>
+{
+    public async Task<SupportRequestDto> Handle(UpdateDeskRequest r, CancellationToken ct)
+    {
+        var req = await SupportAccess.FindAsync(db, admin, r.Id, true, ct);
+        var changes = new Dictionary<string, string>();
+        if (r.AssignToMe == true)
+        {
+            req.AssignedTo = admin.Sub;
+            req.AssignedToName = admin.DisplayName;
+            changes["assignedTo"] = admin.Sub;
+        }
+        if (r.Unassign == true)
+        {
+            req.AssignedTo = null;
+            req.AssignedToName = null;
+            changes["assignedTo"] = "";
+        }
+        if (r.Status is not null)
+        {
+            req.Status = ReplySupportRequestHandler.ParseStatus(r.Status);
+            changes["status"] = req.Status.ToString();
+        }
+        if (r.Severity is not null)
+        {
+            if (!Enum.TryParse<SupportSeverity>(r.Severity, false, out var sev) || !Enum.IsDefined(sev)) throw AppException.Invalid("severity_invalid", "severity");
+            req.Severity = sev;
+            req.ResponseDueAt = req.CreatedAt + SupportRequest.ResponseTarget(sev);
+            changes["severity"] = sev.ToString();
+        }
+        if (changes.Count == 0) throw AppException.Invalid("no_changes", null);
+        req.UpdatedAt = clock.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync("support.operator.update", "support", req.Number, req.Title, true, details: changes, ct: ct);
+        return await mediator.Send(new GetSupportRequest(req.Id, true), ct);
+    }
+}
+
+/// <summary>Opens a BlueID support session in the customer's tenant from a request (BlueID contract 9: reason and duration).</summary>
+public sealed record OpenSupportSession(Guid RequestId, string UserId, string Reason, int Minutes) : IRequest<JsonElement>;
+
+public sealed class OpenSupportSessionHandler(IBlueAdminDb db, ICurrentAdmin admin, IBlueIdAdmin blueIdAdmin) : IRequestHandler<OpenSupportSession, JsonElement>
+{
+    public async Task<JsonElement> Handle(OpenSupportSession r, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(r.Reason) || r.Reason.Length > 500) throw AppException.Invalid("reason_invalid", "reason");
+        if (r.Minutes is < 5 or > 480) throw AppException.Invalid("minutes_invalid", "minutes");
+        if (string.IsNullOrWhiteSpace(r.UserId)) throw AppException.Invalid("user_required", "userId");
+        var req = await SupportAccess.FindAsync(db, admin, r.RequestId, true, ct);
+        if (!blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-07");
+        return (await blueIdAdmin.OpenSupportSessionAsync(req.TenantId!, r.UserId, req.Number + ": " + r.Reason.Trim(), r.Minutes, ct)).OrThrow();
+    }
+}
+
+// ---------- incidents (spec 7: compose, many languages, affected tenants or all, schedule) ----------
+
+public sealed record IncidentInput(string Service, Dictionary<string, string> Title, Dictionary<string, string> Impact, string Classification, string Status,
+    DateTimeOffset? StartAt, IReadOnlyList<string>? AffectedTenants, DateTimeOffset? PublishAt);
+
+public static class ComposeRules
+{
+    public static LocalizedText Text(Dictionary<string, string>? value, string field, int max, bool required = true)
+    {
+        var t = new LocalizedText((value ?? []).Where(kv => !string.IsNullOrWhiteSpace(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value.Trim()));
+        if (t.Keys.Any(k => k is not ("en" or "vi"))) throw AppException.Invalid("language_unknown", field);
+        if (required && !t.ContainsKey("en")) throw AppException.Invalid("english_required", field);
+        if (t.Values.Any(v => v.Length > max)) throw AppException.Invalid("too_long", field);
+        return t;
+    }
+
+    public static List<string>? Tenants(IReadOnlyList<string>? tenants)
+    {
+        if (tenants is null) return null;
+        var list = tenants.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (list.Count is 0 or > 10_000 || list.Any(t => t.Length > 128)) throw AppException.Invalid("tenants_invalid", "affectedTenants");
+        return list;
+    }
+
+    public static T Enum<T>(string value, string field) where T : struct, System.Enum =>
+        System.Enum.TryParse<T>(value, false, out var v) && System.Enum.IsDefined(v) ? v : throw AppException.Invalid(field + "_invalid", field);
+}
+
+public sealed record ListIncidentsForOperator : IRequest<HealthDto>;
+
+public sealed class ListIncidentsForOperatorHandler(IBlueAdminDb db, IProductAdmin products, IClock clock, ICurrentAdmin admin, IAppSettings settings)
+    : IRequestHandler<ListIncidentsForOperator, HealthDto>
+{
+    public async Task<HealthDto> Handle(ListIncidentsForOperator request, CancellationToken ct)
+    {
+        var view = await HealthRules.BuildAsync(db, products, clock, null, admin.Locale, settings.ProbeIntervalSeconds, true, ct);
+        var scheduled = await db.Incidents.AsNoTracking().Where(i => i.DeletedAt == null && i.PublishAt > clock.UtcNow).ToListAsync(ct);
+        return view with { Open = [.. scheduled.Select(i => HealthRules.ToDto(i, admin.Locale, true)), .. view.Open] };
+    }
+}
+
+public sealed record CreateIncident(IncidentInput Input) : IRequest<IncidentDto>;
+
+public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, Messages.IPublicUrl publicUrl)
+    : IRequestHandler<CreateIncident, IncidentDto>
+{
+    public async Task<IncidentDto> Handle(CreateIncident r, CancellationToken ct)
+    {
+        var i = r.Input;
+        if (!ServiceKeys.IsKnown(i.Service)) throw AppException.Invalid("service_unknown", "service");
+        var now = clock.UtcNow;
+        var status = ComposeRules.Enum<IncidentStatus>(i.Status, "status");
+        var incident = new Incident
+        {
+            CreatedBy = admin.Sub,
+            Service = i.Service,
+            Title = ComposeRules.Text(i.Title, "title", 300),
+            Impact = ComposeRules.Text(i.Impact, "impact", 4000),
+            Classification = ComposeRules.Enum<IncidentClassification>(i.Classification, "classification"),
+            Status = status,
+            StartAt = i.StartAt ?? now,
+            EndAt = status is IncidentStatus.Resolved or IncidentStatus.PostIncidentReport ? now : null,
+            AffectedTenants = ComposeRules.Tenants(i.AffectedTenants),
+            PublishAt = i.PublishAt,
+        };
+        db.Incidents.Add(incident);
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync("health.incident.create", "incident", incident.Id.ToString("D"), incident.Title.Resolve("en"), true,
+            details: new Dictionary<string, string> { ["service"] = incident.Service, ["status"] = status.ToString(), ["tenants"] = incident.AffectedTenants is null ? "all" : incident.AffectedTenants.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
+        if (incident.PublishAt is null || incident.PublishAt <= now) await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, ct);
+        return HealthRules.ToDto(incident, admin.Locale, true);
+    }
+}
+
+public sealed record AddIncidentUpdate(Guid Id, string Status, Dictionary<string, string> Text) : IRequest<IncidentDto>;
+
+public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, Messages.IPublicUrl publicUrl)
+    : IRequestHandler<AddIncidentUpdate, IncidentDto>
+{
+    public async Task<IncidentDto> Handle(AddIncidentUpdate r, CancellationToken ct)
+    {
+        var incident = await db.Incidents.FirstOrDefaultAsync(i => i.Id == r.Id && i.DeletedAt == null, ct) ?? throw AppException.NotFound("incident_not_found");
+        var now = clock.UtcNow;
+        var status = ComposeRules.Enum<IncidentStatus>(r.Status, "status");
+        incident.Updates = [.. incident.Updates, new IncidentUpdate { At = now, Status = status, Text = ComposeRules.Text(r.Text, "text", 4000), Author = admin.DisplayName }];
+        incident.Status = status;
+        incident.EndAt = status is IncidentStatus.Resolved or IncidentStatus.PostIncidentReport ? incident.EndAt ?? now : null;
+        incident.UpdatedAt = now;
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync("health.incident.update", "incident", incident.Id.ToString("D"), incident.Title.Resolve("en"), true,
+            details: new Dictionary<string, string> { ["status"] = status.ToString() }, ct: ct);
+        if (incident.PublishAt is null || incident.PublishAt <= now) await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, ct);
+        return HealthRules.ToDto(incident, admin.Locale, true);
+    }
+}
+
+// ---------- message center posts ----------
+
+public sealed record PostInput(Dictionary<string, string> Title, Dictionary<string, string> Body, string Category, IReadOnlyList<string>? Services,
+    IReadOnlyList<string>? Tags, DateTimeOffset? ActBy, DateTimeOffset? PublishedAt, IReadOnlyList<string>? Audience);
+
+public sealed record OperatorPostDto(Guid Id, Dictionary<string, string> Title, Dictionary<string, string> Body, string Category, IReadOnlyList<string> Services,
+    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled);
+
+public static class PostCompose
+{
+    public static void Apply(Post p, PostInput i, DateTimeOffset now)
+    {
+        p.Title = ComposeRules.Text(i.Title, "title", 300);
+        p.Body = ComposeRules.Text(i.Body, "body", 20_000);
+        p.Category = ComposeRules.Enum<PostCategory>(i.Category, "category");
+        var services = (i.Services ?? []).Distinct(StringComparer.Ordinal).ToList();
+        if (services.Any(s => !ServiceKeys.IsKnown(s))) throw AppException.Invalid("service_unknown", "services");
+        var tags = (i.Tags ?? []).Distinct(StringComparer.Ordinal).ToList();
+        if (tags.Any(t => !PostTags.All.Contains(t))) throw AppException.Invalid("tag_unknown", "tags");
+        p.Services = services;
+        p.Tags = tags;
+        p.ActBy = i.ActBy;
+        p.PublishedAt = i.PublishedAt ?? now;
+        p.Audience = ComposeRules.Tenants(i.Audience);
+    }
+
+    public static OperatorPostDto ToDto(Post p, DateTimeOffset now) =>
+        new(p.Id, p.Title, p.Body, p.Category.ToString(), p.Services, p.Tags, p.ActBy, p.PublishedAt, p.Audience, p.PublishedAt > now);
+}
+
+public sealed record ListOperatorPosts : IRequest<IReadOnlyList<OperatorPostDto>>;
+
+public sealed class ListOperatorPostsHandler(IBlueAdminDb db, IClock clock) : IRequestHandler<ListOperatorPosts, IReadOnlyList<OperatorPostDto>>
+{
+    public async Task<IReadOnlyList<OperatorPostDto>> Handle(ListOperatorPosts request, CancellationToken ct) =>
+        (await db.Posts.AsNoTracking().Where(p => p.DeletedAt == null).OrderByDescending(p => p.PublishedAt).Take(500).ToListAsync(ct))
+            .Select(p => PostCompose.ToDto(p, clock.UtcNow)).ToList();
+}
+
+public sealed record SavePost(Guid? Id, PostInput Input) : IRequest<OperatorPostDto>;
+
+public sealed class SavePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<SavePost, OperatorPostDto>
+{
+    public async Task<OperatorPostDto> Handle(SavePost r, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        Post post;
+        if (r.Id is { } id)
+        {
+            post = await db.Posts.FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null, ct) ?? throw AppException.NotFound("post_not_found");
+            post.UpdatedAt = now;
+        }
+        else
+        {
+            post = new Post { CreatedBy = admin.Sub };
+            db.Posts.Add(post);
+        }
+        PostCompose.Apply(post, r.Input, now);
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync(r.Id is null ? "messages.post.create" : "messages.post.update", "post", post.Id.ToString("D"), post.Title.Resolve("en"), true,
+            details: new Dictionary<string, string> { ["category"] = post.Category.ToString(), ["audience"] = post.Audience is null ? "all" : post.Audience.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
+        return PostCompose.ToDto(post, now);
+    }
+}
+
+public sealed record DeletePost(Guid Id) : IRequest<Unit>;
+
+public sealed class DeletePostHandler(IBlueAdminDb db, IClock clock, IActionRecorder recorder) : IRequestHandler<DeletePost, Unit>
+{
+    public async Task<Unit> Handle(DeletePost r, CancellationToken ct)
+    {
+        var post = await db.Posts.FirstOrDefaultAsync(p => p.Id == r.Id && p.DeletedAt == null, ct) ?? throw AppException.NotFound("post_not_found");
+        post.DeletedAt = clock.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync("messages.post.delete", "post", post.Id.ToString("D"), post.Title.Resolve("en"), true, ct: ct);
+        return Unit.Value;
+    }
+}
+
+// ---------- overview ----------
+
+public sealed record PlatformOverviewDto(IReadOnlyList<ServiceHealthDto> Services, int OpenIncidents, int OpenSupport, int OverdueSupport, int OpenPurchaseRequests,
+    SourceDto<JsonElement> Tenants, string? PlatformAdminUrl);
+
+public sealed record GetPlatformOverview : IRequest<PlatformOverviewDto>;
+
+public sealed class GetPlatformOverviewHandler(IBlueAdminDb db, IProductAdmin products, IClock clock, ICurrentAdmin admin, IAppSettings settings, IBlueIdAdmin blueIdAdmin)
+    : IRequestHandler<GetPlatformOverview, PlatformOverviewDto>
+{
+    public async Task<PlatformOverviewDto> Handle(GetPlatformOverview request, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var health = await HealthRules.BuildAsync(db, products, clock, null, admin.Locale, settings.ProbeIntervalSeconds, true, ct);
+        var open = await db.SupportRequests.AsNoTracking().Where(x => x.DeletedAt == null && x.Status != SupportStatus.Closed && x.Status != SupportStatus.Resolved).ToListAsync(ct);
+        var tenants = blueIdAdmin.AdminApiEnabled
+            ? SourceDto.From(Systems.BlueId, await blueIdAdmin.ListPlatformTenantsAsync(ct))
+            : SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-07");
+        return new PlatformOverviewDto(health.Services, health.Open.Count, open.Count(x => x.Kind == SupportKind.Technical), open.Count(x => SupportRules.IsOverdue(x, now)),
+            open.Count(x => x.Kind == SupportKind.Commercial), tenants, settings.PlatformAdminUrl);
+    }
+}

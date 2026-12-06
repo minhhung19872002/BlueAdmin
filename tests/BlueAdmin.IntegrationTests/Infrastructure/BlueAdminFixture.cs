@@ -53,6 +53,8 @@ public sealed class BlueAdminFixture : IAsyncLifetime
             ["BlueId:RequireHttpsMetadata"] = "false",
             ["PublicUrl"] = "https://localhost",
             ["Serilog:MinimumLevel:Default"] = "Warning",
+            ["JobsEnabled"] = "false",
+            ["AutoIncidentAfter"] = "2",
         };
         var i = 0;
         foreach (var p in new[] { Mail, Chat, Drive })
@@ -72,6 +74,7 @@ public sealed class BlueAdminFixture : IAsyncLifetime
             b.Configuration.AddInMemoryCollection(settings);
             b.WebHost.UseTestServer();
             b.Environment.EnvironmentName = "Testing";
+            b.Services.AddSingleton<BlueAdmin.Application.Abstractions.IEmailSender>(Emails);
         });
         await BlueAdminHost.MigrateAsync(App);
         await App.StartAsync();
@@ -87,6 +90,15 @@ public sealed class BlueAdminFixture : IAsyncLifetime
         await BlueId.DisposeAsync();
         await _postgres.DisposeAsync();
         await _valkey.DisposeAsync();
+    }
+
+    public RecordingEmailSender Emails { get; } = new();
+
+    /// <summary>Runs a job class from the app's container in its own scope, as Hangfire would.</summary>
+    public async Task RunJobAsync<T>(Func<T, Task> run) where T : notnull
+    {
+        using var scope = App.Services.CreateScope();
+        await run(scope.ServiceProvider.GetRequiredService<T>());
     }
 
     public FakeUser GlobalAdmin { get; private set; } = null!;
@@ -179,6 +191,13 @@ public sealed class AdminBrowser : IDisposable
         if (body is not null) req.Content = JsonContent.Create(body);
         if (csrf && Csrf is { } token) req.Headers.Add("X-BA-CSRF", token);
         if (ifMatch is not null) req.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        return _client.SendAsync(req);
+    }
+
+    public Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string url, HttpContent content)
+    {
+        var req = new HttpRequestMessage(method, url) { Content = content };
+        if (Csrf is { } token) req.Headers.Add("X-BA-CSRF", token);
         return _client.SendAsync(req);
     }
 

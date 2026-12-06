@@ -34,7 +34,8 @@ export interface RequestOptions {
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+  if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') {
     const token = csrfToken();
     if (token) headers['X-BA-CSRF'] = token;
@@ -44,7 +45,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     method,
     headers,
     credentials: 'same-origin',
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
     signal: opts.signal,
   });
   if (res.status === 204) return undefined as T;
@@ -65,6 +66,11 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
 export const http = {
   get: <T>(path: string, signal?: AbortSignal) => api<T>(path, { signal }),
   post: <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body }),
+  upload: <T>(path: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api<T>(path, { method: 'POST', body: form });
+  },
   put: <T>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body: unknown, ifMatch?: string) => api<T>(path, { method: 'PATCH', body, ifMatch }),
   del: <T>(path: string) => api<T>(path, { method: 'DELETE' }),

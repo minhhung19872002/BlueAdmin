@@ -1,0 +1,217 @@
+using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Health;
+using BlueAdmin.Application.Features.Messages;
+using BlueAdmin.Application.Features.Operator;
+using BlueAdmin.Application.Features.Support;
+using BlueAdmin.Application.Security;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BlueAdmin.Api.Controllers;
+
+/// <summary>Service health (spec 6.8).</summary>
+[ApiController]
+[Route("api/health")]
+public sealed class HealthController(ISender mediator) : ControllerBase
+{
+    [HttpGet]
+    [RequirePermission(Permission.HealthRead)]
+    public Task<HealthDto> Get(CancellationToken ct) => mediator.Send(new GetServiceHealth(), ct);
+
+    [HttpGet("incidents/{id:guid}")]
+    [RequirePermission(Permission.HealthRead)]
+    public Task<IncidentDto> Incident(Guid id, CancellationToken ct) => mediator.Send(new GetIncident(id), ct);
+}
+
+/// <summary>Message center (spec 6.8).</summary>
+[ApiController]
+[Route("api/messages")]
+public sealed class MessagesController(ISender mediator) : ControllerBase
+{
+    [HttpGet]
+    [RequirePermission(Permission.MessagesRead)]
+    public Task<PostListDto> List([FromQuery] string view = "inbox", [FromQuery] string? service = null, [FromQuery] string? category = null, [FromQuery] string? tag = null,
+        [FromQuery] string? q = null, [FromQuery] int top = 50, [FromQuery] int skip = 0, CancellationToken ct = default) =>
+        mediator.Send(new ListPosts(view, service, category, tag, q, top, skip), ct);
+
+    [HttpGet("{id:guid}")]
+    [RequirePermission(Permission.MessagesRead)]
+    public Task<PostDto> Get(Guid id, CancellationToken ct) => mediator.Send(new GetPost(id), ct);
+
+    [HttpPost("state")]
+    [RequirePermission(Permission.MessagesRead)]
+    public async Task<IActionResult> State([FromBody] UpdatePostStates body, CancellationToken ct)
+    {
+        await mediator.Send(body, ct);
+        return NoContent();
+    }
+
+    public sealed record ShareBody(IReadOnlyList<string> Emails, string? Note);
+
+    [HttpPost("{id:guid}/share")]
+    [RequirePermission(Permission.MessagesRead)]
+    public async Task<IActionResult> Share(Guid id, [FromBody] ShareBody body, CancellationToken ct)
+    {
+        await mediator.Send(new SharePost(id, body.Emails, body.Note), ct);
+        return NoContent();
+    }
+
+    [HttpGet("prefs")]
+    [RequirePermission(Permission.MessagesRead)]
+    public Task<DigestPrefsDto> Prefs(CancellationToken ct) => mediator.Send(new GetDigestPrefs(), ct);
+
+    [HttpPut("prefs")]
+    [RequirePermission(Permission.MessagesRead)]
+    public Task<DigestPrefsDto> SavePrefs([FromBody] SaveDigestPrefs body, CancellationToken ct) => mediator.Send(body, ct);
+}
+
+/// <summary>Support requests of the tenant (spec 6.10).</summary>
+[ApiController]
+[Route("api/support")]
+public sealed class SupportController(ISender mediator) : ControllerBase
+{
+    [HttpGet("requests")]
+    [RequirePermission(Permission.SupportRead)]
+    public Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, CancellationToken ct = default) => mediator.Send(new ListSupportRequests(status), ct);
+
+    [HttpPost("requests")]
+    [RequirePermission(Permission.SupportWrite)]
+    public async Task<IActionResult> Create([FromBody] CreateSupportRequest body, CancellationToken ct)
+    {
+        var created = await mediator.Send(body, ct);
+        return Created($"/api/support/requests/{created.Id}", created);
+    }
+
+    [HttpGet("requests/{id:guid}")]
+    [RequirePermission(Permission.SupportRead)]
+    public Task<SupportRequestDto> Get(Guid id, CancellationToken ct) => mediator.Send(new GetSupportRequest(id), ct);
+
+    public sealed record MessageBody(string Body, string? Status);
+
+    [HttpPost("requests/{id:guid}/messages")]
+    [RequirePermission(Permission.SupportWrite)]
+    public Task<SupportRequestDto> Reply(Guid id, [FromBody] MessageBody body, CancellationToken ct) => mediator.Send(new ReplySupportRequest(id, body.Body), ct);
+
+    [HttpPost("requests/{id:guid}/close")]
+    [RequirePermission(Permission.SupportWrite)]
+    public Task<SupportRequestDto> Close(Guid id, CancellationToken ct) => mediator.Send(new CloseSupportRequest(id), ct);
+
+    [HttpPost("requests/{id:guid}/attachments")]
+    [RequirePermission(Permission.SupportWrite)]
+    [RequestSizeLimit(SupportRules.MaxAttachmentBytes + 64 * 1024)]
+    public async Task<IActionResult> Attach(Guid id, IFormFile file, CancellationToken ct)
+    {
+        var dto = await mediator.Send(new AddSupportAttachment(id, file.FileName, file.ContentType, await Files.ReadAsync(file, ct)), ct);
+        return Created($"/api/support/requests/{id}/attachments/{dto.Id}", dto);
+    }
+
+    [HttpGet("requests/{id:guid}/attachments/{attachmentId:guid}")]
+    [RequirePermission(Permission.SupportRead)]
+    public async Task<IActionResult> Download(Guid id, Guid attachmentId, CancellationToken ct) =>
+        Files.Download(await mediator.Send(new GetSupportAttachment(id, attachmentId), ct));
+
+    [HttpGet("suggestions")]
+    [RequirePermission(Permission.SupportRead)]
+    public Task<IReadOnlyList<PostDto>> Suggestions([FromQuery] string q, CancellationToken ct) => mediator.Send(new SuggestArticles(q), ct);
+}
+
+/// <summary>Platform operator area (spec 7): support desk, incidents, posts, overview.</summary>
+[ApiController]
+[Route("api/operator")]
+public sealed class OperatorController(ISender mediator) : ControllerBase
+{
+    [HttpGet("overview")]
+    [RequirePermission(Permission.Operator)]
+    public Task<PlatformOverviewDto> Overview(CancellationToken ct) => mediator.Send(new GetPlatformOverview(), ct);
+
+    [HttpGet("support")]
+    [RequirePermission(Permission.Operator)]
+    public Task<IReadOnlyList<SupportRequestDto>> Desk([FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] string? assigned = null,
+        [FromQuery] bool overdue = false, [FromQuery] string? kind = null, [FromQuery] string? q = null, CancellationToken ct = default) =>
+        mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q), ct);
+
+    [HttpGet("support/{id:guid}")]
+    [RequirePermission(Permission.Operator)]
+    public Task<SupportRequestDto> DeskGet(Guid id, CancellationToken ct) => mediator.Send(new GetSupportRequest(id, true), ct);
+
+    public sealed record DeskUpdateBody(bool? AssignToMe, bool? Unassign, string? Status, string? Severity);
+
+    [HttpPatch("support/{id:guid}")]
+    [RequirePermission(Permission.Operator)]
+    public Task<SupportRequestDto> DeskUpdate(Guid id, [FromBody] DeskUpdateBody body, CancellationToken ct) =>
+        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity), ct);
+
+    [HttpPost("support/{id:guid}/messages")]
+    [RequirePermission(Permission.Operator)]
+    public Task<SupportRequestDto> DeskReply(Guid id, [FromBody] SupportController.MessageBody body, CancellationToken ct) =>
+        mediator.Send(new ReplySupportRequest(id, body.Body, true, body.Status), ct);
+
+    [HttpPost("support/{id:guid}/attachments")]
+    [RequirePermission(Permission.Operator)]
+    [RequestSizeLimit(SupportRules.MaxAttachmentBytes + 64 * 1024)]
+    public async Task<IActionResult> DeskAttach(Guid id, IFormFile file, CancellationToken ct)
+    {
+        var dto = await mediator.Send(new AddSupportAttachment(id, file.FileName, file.ContentType, await Files.ReadAsync(file, ct), true), ct);
+        return Created($"/api/operator/support/{id}/attachments/{dto.Id}", dto);
+    }
+
+    [HttpGet("support/{id:guid}/attachments/{attachmentId:guid}")]
+    [RequirePermission(Permission.Operator)]
+    public async Task<IActionResult> DeskDownload(Guid id, Guid attachmentId, CancellationToken ct) =>
+        Files.Download(await mediator.Send(new GetSupportAttachment(id, attachmentId, true), ct));
+
+    public sealed record SessionBody(string UserId, string Reason, int Minutes);
+
+    [HttpPost("support/{id:guid}/support-session")]
+    [RequirePermission(Permission.Operator)]
+    public Task<System.Text.Json.JsonElement> Session(Guid id, [FromBody] SessionBody body, CancellationToken ct) =>
+        mediator.Send(new OpenSupportSession(id, body.UserId, body.Reason, body.Minutes), ct);
+
+    [HttpGet("incidents")]
+    [RequirePermission(Permission.Operator)]
+    public Task<HealthDto> Incidents(CancellationToken ct) => mediator.Send(new ListIncidentsForOperator(), ct);
+
+    [HttpPost("incidents")]
+    [RequirePermission(Permission.Operator)]
+    public Task<IncidentDto> CreateIncident([FromBody] IncidentInput body, CancellationToken ct) => mediator.Send(new CreateIncident(body), ct);
+
+    public sealed record UpdateBody(string Status, Dictionary<string, string> Text);
+
+    [HttpPost("incidents/{id:guid}/updates")]
+    [RequirePermission(Permission.Operator)]
+    public Task<IncidentDto> AddUpdate(Guid id, [FromBody] UpdateBody body, CancellationToken ct) => mediator.Send(new AddIncidentUpdate(id, body.Status, body.Text), ct);
+
+    [HttpGet("posts")]
+    [RequirePermission(Permission.Operator)]
+    public Task<IReadOnlyList<OperatorPostDto>> Posts(CancellationToken ct) => mediator.Send(new ListOperatorPosts(), ct);
+
+    [HttpPost("posts")]
+    [RequirePermission(Permission.Operator)]
+    public Task<OperatorPostDto> CreatePost([FromBody] PostInput body, CancellationToken ct) => mediator.Send(new SavePost(null, body), ct);
+
+    [HttpPut("posts/{id:guid}")]
+    [RequirePermission(Permission.Operator)]
+    public Task<OperatorPostDto> UpdatePost(Guid id, [FromBody] PostInput body, CancellationToken ct) => mediator.Send(new SavePost(id, body), ct);
+
+    [HttpDelete("posts/{id:guid}")]
+    [RequirePermission(Permission.Operator)]
+    public async Task<IActionResult> DeletePost(Guid id, CancellationToken ct)
+    {
+        await mediator.Send(new DeletePost(id), ct);
+        return NoContent();
+    }
+}
+
+internal static class Files
+{
+    public static async Task<byte[]> ReadAsync(IFormFile file, CancellationToken ct)
+    {
+        if (file.Length > SupportRules.MaxAttachmentBytes) throw BlueAdmin.Application.Abstractions.AppException.Invalid("file_size_invalid", "file");
+        using var ms = new MemoryStream((int)file.Length);
+        await file.CopyToAsync(ms, ct);
+        return ms.ToArray();
+    }
+
+    /// <summary>Always a download (never rendered inline) with the stored type; nosniff comes from the security headers.</summary>
+    public static FileContentResult Download(AttachmentFile f) => new(f.Content, f.ContentType) { FileDownloadName = f.FileName };
+}

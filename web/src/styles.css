@@ -162,3 +162,26 @@ body,
 .ba-gap-inline {
   margin-inline-start: 8px;
 }
+
+.ba-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ba-clickable {
+  cursor: pointer;
+}
+
+.ba-unread {
+  font-weight: 600;
+}
+
+.ba-message {
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--ba-border);
+  margin-block-end: 8px;
+}
+
+.ba-message-operator {
+  border-inline-start-color: var(--ba-primary);
+}

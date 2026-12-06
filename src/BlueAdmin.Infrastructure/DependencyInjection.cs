@@ -13,6 +13,7 @@ using BlueAdmin.Infrastructure.Sessions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using StackExchange.Redis;
 
 namespace BlueAdmin.Infrastructure;
@@ -44,6 +45,13 @@ public static class DependencyInjection
         services.AddSingleton<Operations.OperationQueue>();
         services.AddSingleton<IOperationQueue>(sp => sp.GetRequiredService<Operations.OperationQueue>());
         services.AddHostedService(sp => sp.GetRequiredService<Operations.OperationQueue>());
+        services.TryAddSingleton<IEmailSender, Notifications.SmtpEmailSender>();
+        services.AddSingleton<ITextResources, Notifications.TextResources>();
+        services.AddSingleton<Notifications.AppSettings>();
+        services.AddSingleton<BlueAdmin.Application.Features.Health.IAppSettings>(sp => sp.GetRequiredService<Notifications.AppSettings>());
+        services.AddSingleton<BlueAdmin.Application.Features.Messages.IPublicUrl>(sp => sp.GetRequiredService<Notifications.AppSettings>());
+        services.AddScoped<Jobs.HealthProbe>();
+        services.AddScoped<Jobs.DigestJob>();
 
         services.AddHttpClient(Downstream.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => CreateHandler(options.BlueId.CaFile));

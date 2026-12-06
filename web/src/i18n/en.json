@@ -195,7 +195,37 @@
     "step_failed": "The step failed.",
     "step_result_missing": "The product didn't report this step.",
     "operation_timeout": "The product didn't finish in time.",
-    "step_conflict": "Two chosen steps exclude each other."
+    "step_conflict": "Two chosen steps exclude each other.",
+    "no_email_address": "Your account has no email address.",
+    "assigned_invalid": "Choose a valid assignment.",
+    "attachment_not_found": "The file wasn't found.",
+    "body_invalid": "Write a message (up to 10,000 characters).",
+    "description_invalid": "Write a description (up to 10,000 characters).",
+    "emails_invalid": "Enter 1 to 10 valid email addresses.",
+    "english_required": "English text is required.",
+    "file_name_invalid": "The file name isn't valid.",
+    "file_size_invalid": "Files must be 1 byte to 10 MB.",
+    "file_type_not_allowed": "This type of file can't be attached.",
+    "frequency_invalid": "Choose a valid frequency.",
+    "incident_not_found": "The incident wasn't found.",
+    "kind_invalid": "Choose a valid kind.",
+    "language_unknown": "Choose English or Vietnamese.",
+    "minutes_invalid": "Choose 5 to 480 minutes.",
+    "post_not_found": "The post wasn't found.",
+    "reason_invalid": "Enter a reason.",
+    "selection_invalid": "Select 1 to 100 items.",
+    "service_unknown": "Choose a valid service.",
+    "severity_invalid": "Choose severity A, B or C.",
+    "status_invalid": "Choose a valid status.",
+    "support_request_not_found": "The support request wasn't found.",
+    "tag_unknown": "Choose a valid tag.",
+    "tenants_invalid": "Organization IDs aren't valid.",
+    "title_invalid": "Enter a title (up to 200 characters).",
+    "too_many_attachments": "A request can have at most 10 files.",
+    "user_required": "Enter a user.",
+    "email_failed": "The email couldn't be sent. Try again later.",
+    "email_not_configured": "Email isn't set up for BlueAdmin.",
+    "support_request_closed": "This request is closed."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -227,7 +257,10 @@
     "ID": "BlueID",
     "MAIL": "BlueMail",
     "CHAT": "BlueChat",
-    "DRIVE": "BlueDrive"
+    "DRIVE": "BlueDrive",
+    "SITE": "BlueSite",
+    "ADMIN": "BlueAdmin",
+    "OTHER": "Other"
   },
   "users": {
     "add": "Add a user",
@@ -276,7 +309,8 @@
       "office": "Office",
       "accountType": "Account type",
       "createdAt": "Created",
-      "lastSignInAt": "Last sign-in"
+      "lastSignInAt": "Last sign-in",
+      "actions": "Actions"
     },
     "field": {
       "displayName": "Display name",
@@ -693,5 +727,228 @@
       "reportPrivacy": "Report privacy",
       "concealNames": "Show pseudonyms instead of names in usage reports"
     }
+  },
+  "health": {
+    "incidentStatus": {
+      "Investigating": "Investigating",
+      "ServiceDegraded": "Service degraded",
+      "ServiceInterrupted": "Service interrupted",
+      "Restoring": "Restoring service",
+      "Resolved": "Resolved",
+      "PostIncidentReport": "Post-incident report published"
+    },
+    "auto": {
+      "title": "{{service}} is not responding",
+      "impact": "Automatic checks can't reach {{service}}. Users may not be able to use it.",
+      "opened": "Detected by automatic checks.",
+      "resolved": "Automatic checks reach {{service}} again."
+    },
+    "status": {
+      "Operational": "Healthy",
+      "Advisory": "Advisory",
+      "Degraded": "Degraded",
+      "Interrupted": "Interrupted"
+    },
+    "classification": {
+      "Incident": "Incident",
+      "Advisory": "Advisory"
+    },
+    "col": {
+      "service": "Service",
+      "status": "Status",
+      "incidents": "Open issues",
+      "checks": "Checks"
+    },
+    "autoDetected": "Detected automatically",
+    "emailMe": "Email me about incidents",
+    "emailMeAt": "Email me about incidents at {{email}}",
+    "started": "Started {{at}}",
+    "ended": "Ended {{at}}",
+    "history": "History (30 days)",
+    "impact": "User impact",
+    "noChecks": "No recent checks",
+    "noIncidents": "No issues",
+    "open": "Active issues",
+    "overview": "Overview",
+    "unreachable": "Not reachable",
+    "updates": "Updates"
+  },
+  "email": {
+    "incident": {
+      "subject": "[BlueAdmin] {{status}}: {{title}}",
+      "body": "{{title}}\n\nStatus: {{status}}\n\n{{impact}}\n\n{{update}}\n\nDetails: {{link}}\n\nYou get this email because you asked for incident notices in BlueAdmin."
+    },
+    "share": {
+      "subject": "[BlueAdmin] {{title}}",
+      "body": "{{from}} shared a message center post with you.\n\n{{note}}\n\n{{title}}\n\n{{body}}\n\n{{link}}"
+    },
+    "digest": {
+      "subject": "[BlueAdmin] {{count}} new message center posts",
+      "body": "New posts since your last digest:\n\n{{posts}}\n\nOpen the message center: {{link}}",
+      "actBy": "act by {{date}}"
+    },
+    "supportReply": {
+      "subject": "[BlueAdmin] {{number}}: new answer",
+      "body": "There is a new answer to your support request {{number}} \"{{title}}\":\n\n{{body}}\n\nReply in BlueAdmin: {{link}}"
+    }
+  },
+  "messages": {
+    "view": {
+      "inbox": "Inbox",
+      "unread": "Unread",
+      "favorites": "Favorites",
+      "archived": "Archived",
+      "all": "All"
+    },
+    "categories": {
+      "PlanForChange": "Plan for change",
+      "StayInformed": "Stay informed",
+      "PreventOrFix": "Prevent or fix issues"
+    },
+    "tags": {
+      "MAJOR_UPDATE": "Major update",
+      "ADMIN_IMPACT": "Admin impact",
+      "USER_IMPACT": "User impact",
+      "DATA_PRIVACY": "Data privacy",
+      "FEATURE_UPDATE": "Feature update",
+      "RETIREMENT": "Retirement"
+    },
+    "frequencies": {
+      "None": "Never",
+      "Daily": "Daily",
+      "Weekly": "Weekly"
+    },
+    "col": {
+      "title": "Title",
+      "services": "Services",
+      "category": "Category",
+      "actBy": "Act by",
+      "published": "Published"
+    },
+    "actByDate": "Act by {{date}}",
+    "archive": "Archive",
+    "unarchive": "Move to inbox",
+    "category": "Category",
+    "digestServices": "Only these services (empty = all)",
+    "emailOff": "Email isn't set up for BlueAdmin yet, so nothing will be sent.",
+    "extraEmails": "Also send to",
+    "favorite": "Favorite",
+    "frequency": "Digest email",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "prefs": "Preferences",
+    "search": "Search messages",
+    "send": "Send",
+    "sendTo": "Digests go to {{email}}.",
+    "service": "Service",
+    "share": "Share",
+    "shareTo": "Email addresses",
+    "shared": "Post shared",
+    "tag": "Tag"
+  },
+  "support": {
+    "status": {
+      "New": "New",
+      "InProgress": "In progress",
+      "WaitingCustomer": "Waiting for you",
+      "Resolved": "Resolved",
+      "Closed": "Closed"
+    },
+    "kind": {
+      "Technical": "Technical",
+      "Commercial": "Purchase"
+    },
+    "severities": {
+      "A": "A — critical, service down",
+      "B": "B — significant impact",
+      "C": "C — minimal impact"
+    },
+    "side": {
+      "Customer": "Your organization",
+      "Operator": "Support"
+    },
+    "filter": {
+      "open": "Open",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "col": {
+      "number": "Number",
+      "title": "Title"
+    },
+    "assignToMe": "Assign to me",
+    "assignedTo": "Assigned to",
+    "attach": "Attach a file",
+    "attachLater": "You can attach files (up to 10 MB each) after you submit.",
+    "attachments": "Attachments",
+    "close": "Close request",
+    "contact": "Contact",
+    "created": "Created",
+    "created_number": "Request {{number}} created",
+    "description": "Description",
+    "language": "Preferred language",
+    "new": "New request",
+    "openSession": "Open support session",
+    "overdue": "Overdue",
+    "reply": "Write a reply",
+    "responseDue": "Response due",
+    "send": "Send",
+    "service": "Service",
+    "session": "Support session",
+    "sessionHelp": "Sign in as the user for a limited time through BlueID. The user's organization sees it in the audit log.",
+    "sessionOpened": "Support session opened",
+    "sessionReason": "Reason",
+    "sessionUser": "User ID",
+    "severity": "Severity",
+    "severityHelp": "Severity sets how soon support answers: A within 1 hour, B within 4 hours, C within 1 business day.",
+    "severityLabel": "Severity {{severity}}",
+    "statusLabel": "Status",
+    "submit": "Submit",
+    "suggestions": "These posts may help",
+    "tenant": "Organization",
+    "thread": "Conversation"
+  },
+  "operator": {
+    "stat": {
+      "openIncidents": "Active incidents",
+      "openSupport": "Open support requests",
+      "overdueSupport": "Overdue requests",
+      "openPurchaseRequests": "Purchase requests"
+    },
+    "assigned": {
+      "me": "Me",
+      "none": "Nobody"
+    },
+    "col": {
+      "title": "Title",
+      "tenants": "Organizations",
+      "updated": "Last update"
+    },
+    "addUpdate": "Add update",
+    "allTenants": "All organizations",
+    "bodyEn": "Body (English)",
+    "bodyVi": "Body (Vietnamese)",
+    "classification": "Type",
+    "delete": "Delete",
+    "deletePost": "Delete this post?",
+    "editPost": "Edit post",
+    "impactEn": "User impact (English)",
+    "impactVi": "User impact (Vietnamese)",
+    "kind": "Kind",
+    "newIncident": "New incident",
+    "newPost": "New post",
+    "platformAdmin": "Open the BlueID platform admin",
+    "publish": "Publish",
+    "publishAt": "Publish at (empty = now)",
+    "scheduled": "Scheduled",
+    "searchDesk": "Search number, title or organization",
+    "services": "Services",
+    "tenants": "Organizations",
+    "tenantsAwaiting": "The organization list needs BlueID request {{request}}.",
+    "tenantsHelp": "Organization IDs. Leave empty for all.",
+    "titleEn": "Title (English)",
+    "titleVi": "Title (Vietnamese)",
+    "updateEn": "Update (English)",
+    "updateVi": "Update (Vietnamese)"
   }
 }

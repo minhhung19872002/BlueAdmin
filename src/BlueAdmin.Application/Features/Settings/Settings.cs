@@ -42,7 +42,7 @@ public sealed class GetProductSettingsHandler(IProductAdmin products, ICurrentAd
 
 public sealed record PatchProductSettings(string Product, string? Etag, IReadOnlyDictionary<string, JsonElement>? Values) : IRequest<JsonElement>;
 
-public sealed class PatchProductSettingsHandler(IProductAdmin products, ICurrentAdmin admin, IClock clock) : IRequestHandler<PatchProductSettings, JsonElement>
+public sealed class PatchProductSettingsHandler(IProductAdmin products, ICurrentAdmin admin, IClock clock, Health.IAppSettings settings) : IRequestHandler<PatchProductSettings, JsonElement>
 {
     public async Task<JsonElement> Handle(PatchProductSettings r, CancellationToken ct)
     {
@@ -53,7 +53,7 @@ public sealed class PatchProductSettingsHandler(IProductAdmin products, ICurrent
         var full = admin.Has(Permission.SettingsWrite) || admin.Has(ProductAccess.For(p.Key));
         // A security admin may change only the fields the product tags "security" (contract 9).
         if (!full && !(admin.Has(Permission.SecuritySettingsWrite) && r.Values!.Keys.All(SecuritySettings.TaggedKeys(current).Contains))) throw new AppException(403, "forbidden");
-        if (ProductAccess.SensitiveKeys(current).Overlaps(r.Values!.Keys)) ProductAccess.RequireRecentSignIn(admin, clock);
+        if (ProductAccess.SensitiveKeys(current).Overlaps(r.Values!.Keys)) ProductAccess.RequireRecentSignIn(admin, clock, settings);
         return (await products.PatchSettingsAsync(p.Key, r.Etag, r.Values!, ct)).OrThrow();
     }
 }

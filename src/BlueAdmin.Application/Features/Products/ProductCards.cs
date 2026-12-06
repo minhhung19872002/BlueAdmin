@@ -39,10 +39,10 @@ public static class ProductAccess
     public static string? Etag(JsonElement doc) =>
         doc.ValueKind == JsonValueKind.Object && doc.TryGetProperty("etag", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 
-    /// <summary>A sensitive change needs a sign-in no older than five minutes (contract 3.3 <c>sensitive</c>, request B-08).</summary>
-    public static void RequireRecentSignIn(ICurrentAdmin admin, IClock clock)
+    /// <summary>A sensitive change needs a recent sign-in (contract 3.3 <c>sensitive</c>, spec 8, request B-08).</summary>
+    public static void RequireRecentSignIn(ICurrentAdmin admin, IClock clock, Health.IAppSettings settings)
     {
-        if (admin.AuthTime is not { } at || clock.UtcNow - at > TimeSpan.FromMinutes(5)) throw new AppException(401, "reauth_required");
+        if (admin.AuthTime is not { } at || clock.UtcNow - at > TimeSpan.FromSeconds(settings.SensitiveMaxAgeSeconds)) throw new AppException(401, "reauth_required");
     }
 
     public static void ValidateValues(IReadOnlyDictionary<string, JsonElement>? values)
@@ -75,7 +75,7 @@ public sealed class GetUserCardHandler(IProductAdmin products, ICurrentAdmin adm
 
 public sealed record PatchUserCard(string UserId, string Product, string? Etag, IReadOnlyDictionary<string, JsonElement>? Values) : IRequest<JsonElement>;
 
-public sealed class PatchUserCardHandler(IProductAdmin products, IBlueIdDirectory directory, ICurrentAdmin admin, IClock clock) : IRequestHandler<PatchUserCard, JsonElement>
+public sealed class PatchUserCardHandler(IProductAdmin products, IBlueIdDirectory directory, ICurrentAdmin admin, IClock clock, Health.IAppSettings settings) : IRequestHandler<PatchUserCard, JsonElement>
 {
     public async Task<JsonElement> Handle(PatchUserCard r, CancellationToken ct)
     {
@@ -84,7 +84,7 @@ public sealed class PatchUserCardHandler(IProductAdmin products, IBlueIdDirector
         if (string.IsNullOrEmpty(r.Etag)) throw new AppException(428, "if_match_required");
         ProductAccess.ValidateValues(r.Values);
         var current = (await products.GetUserCardAsync(p.Key, r.UserId, ct)).OrThrow();
-        if (ProductAccess.SensitiveKeys(current).Overlaps(r.Values!.Keys)) ProductAccess.RequireRecentSignIn(admin, clock);
+        if (ProductAccess.SensitiveKeys(current).Overlaps(r.Values!.Keys)) ProductAccess.RequireRecentSignIn(admin, clock, settings);
         var user = await directory.GetUserAsync(r.UserId, ct);
         return (await products.PatchUserCardAsync(p.Key, r.UserId, r.Etag, r.Values!, user.Value?.DisplayName, ct)).OrThrow();
     }
