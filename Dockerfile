@@ -26,7 +26,7 @@ RUN dotnet publish src/BlueAdmin.Api/BlueAdmin.Api.csproj -c Release -o /app --n
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
-ENV ASPNETCORE_URLS=http://+:8080 \
+ENV ASPNETCORE_HTTP_PORTS=8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_gcServer=1
 # Npgsql loads GSSAPI at start-up; without the library it logs an error on every start.
