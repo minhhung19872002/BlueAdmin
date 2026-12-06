@@ -46,6 +46,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Request B-04: may blueadmin obtain tokens for product resources?</summary>
     public bool ProductTokensAllowed { get; set; } = true;
 
+    /// <summary>OAuth error for a refresh asking for a product resource, as BlueID dev answers <c>blueadmin</c> today (seen on the wire: invalid_grant).</summary>
+    public string? ProductTokenRefusal { get; set; }
+
     /// <summary>Request B-05: emit bid_admin_roles in tokens?</summary>
     public bool EmitAdminRoles { get; set; } = true;
 
@@ -231,6 +234,12 @@ public sealed class FakeBlueId : IAsyncDisposable
             var user = Data.Users[old.UserId];
             if (!user.AccountEnabled || user.DeletedAt is not null) return TokenError("invalid_grant");
             var scope = form["scope"].ToString();
+            if (resource != DirectoryResource && ProductTokenRefusal is { } refusal)
+            {
+                _refresh[presented] = old; // refused, not consumed: the session's refresh token still works
+                _used.TryRemove(presented, out _);
+                return TokenError(refusal);
+            }
             if (resource != DirectoryResource)
             {
                 if (!ProductTokensAllowed || !ProductResources.TryGetValue(resource, out var productScope)) return TokenError("invalid_target");

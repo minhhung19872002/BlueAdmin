@@ -102,12 +102,17 @@ public sealed class DelegatedTokens(
         {
             var error = body.TryGetProperty("error", out var e) ? e.GetString() : null;
             log.LogWarning("BlueID refused a token for {Resource}: {Error}", resource, error);
+            var directory = resource.EndsWith("/directory", StringComparison.Ordinal);
             return error switch
             {
-                // The refresh token is dead (revoked, expired, reused): the admin must sign in again.
-                "invalid_grant" => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
+                // For BlueID's own resource the refresh token is dead (revoked, expired, reused): the admin must sign in again.
+                "invalid_grant" when directory => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
+                // For a product resource BlueID refuses this resource to blueadmin (BlueID dev answers so today; request B-04).
+                // Signing in again would meet the same refusal, so this never ends the session; a dead session shows on the
+                // next directory call, which does send the admin to sign in.
+                "invalid_grant" => new TokenOutcome(null, SourceState.AwaitingBlueId, "B-04"),
                 // BlueAdmin may not ask for this resource or scope yet (requests B-02, B-04).
-                "invalid_target" or "invalid_scope" or "unauthorized_client" => new TokenOutcome(null, SourceState.AwaitingBlueId, resource.EndsWith("/directory", StringComparison.Ordinal) ? "B-02" : "B-04"),
+                "invalid_target" or "invalid_scope" or "unauthorized_client" => new TokenOutcome(null, SourceState.AwaitingBlueId, directory ? "B-02" : "B-04"),
                 _ => new TokenOutcome(null, SourceState.Unavailable, error ?? ((int)response.StatusCode).ToString()),
             };
         }

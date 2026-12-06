@@ -181,6 +181,30 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_refused_product_token_waits_for_BlueID_and_never_signs_the_admin_out()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        fx.BlueId.ProductTokenRefusal = "invalid_grant";
+        try
+        {
+            var drive = await b.GetJsonAsync<JsonElement>("/api/settings/services/DRIVE");
+            drive.GetProperty("settings").GetProperty("state").GetString().Should().Be("AwaitingBlueId");
+            drive.GetProperty("settings").GetProperty("request").GetString().Should().Be("B-04");
+
+            // A write: before, this answered 401 "unauthenticated" and the browser went to sign-in, where the same refusal waited.
+            var r = await b.SendAsync(HttpMethod.Patch, "/api/settings/services/DRIVE", new { values = new { quotaGb = 100 } }, "\"x\"");
+            var body = await r.Content.ReadAsStringAsync();
+            r.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized, body);
+            body.Should().Contain("B-04");
+        }
+        finally
+        {
+            fx.BlueId.ProductTokenRefusal = null;
+        }
+        (await b.GetAsync("/api/me")).StatusCode.Should().Be(HttpStatusCode.OK, "the admin's session is untouched");
+    }
+
+    [Fact]
     public async Task Org_profile_tiles_and_report_privacy_are_saved_and_audited()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

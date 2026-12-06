@@ -198,4 +198,31 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         (await page.Locator("body").InnerTextAsync()).Should().Contain("bluemail.test", "the tenant's verified domains come from BlueID");
         await page.Context.CloseAsync();
     }
+
+    /// <summary>
+    /// Long run (about 15 minutes; set <c>BA_E2E_LONG=1</c>): BlueID dev refuses product tokens to <c>blueadmin</c> (B-04). That refusal
+    /// must not cost the admin the session: once the directory token needs refreshing (15-minute tokens), BlueAdmin still reads BlueID.
+    /// </summary>
+    [BlueIdDevFact]
+    [Trait("Category", "E2E-BlueID-Long")]
+    public async Task A_refused_product_token_does_not_end_the_session()
+    {
+        if (Environment.GetEnvironmentVariable("BA_E2E_LONG") != "1") return;
+        var page = await SignInAsync("admin@bluemail.test");
+        var me = await page.APIRequest.GetAsync(BaseUrl + "/api/me");
+        me.Ok.Should().BeTrue();
+        var users = await (await page.APIRequest.GetAsync(BaseUrl + "/api/users?top=1")).JsonAsync();
+        var id = users!.Value.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+        var card = await page.APIRequest.GetAsync(BaseUrl + "/api/users/" + Uri.EscapeDataString(id) + "/cards/MAIL");
+        output.WriteLine($"MAIL card: {card.Status} {await card.TextAsync()}");
+        (await card.JsonAsync())!.Value.GetProperty("card").GetProperty("state").GetString().Should().Be("AwaitingBlueId", "a refused product token waits for B-04; it is not an expired session");
+
+        await Task.Delay(TimeSpan.FromMinutes(14.5)); // past the directory token's refresh point (900 s less a 60 s margin)
+        var later = await page.APIRequest.GetAsync(BaseUrl + "/api/users?top=1");
+        var body = await later.TextAsync();
+        output.WriteLine($"Users after 14.5 min: {later.Status} {body[..Math.Min(300, body.Length)]}");
+        later.Status.Should().Be(200, body);
+        (await later.JsonAsync())!.Value.GetProperty("users").GetProperty("ok").GetBoolean().Should().BeTrue("the directory token was refreshed with the same session");
+        await page.Context.CloseAsync();
+    }
 }
