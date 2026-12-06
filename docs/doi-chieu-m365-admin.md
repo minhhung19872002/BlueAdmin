@@ -41,7 +41,15 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 | A-101 | Người điều hành — soạn sự cố, bài thông báo | (phía Microsoft) | — | Xong (Phase 6) | Khác có chủ ý; song ngữ (bắt buộc tiếng Anh), hẹn giờ, chọn tổ chức; cập nhật sự cố gửi thư người đăng ký | `Phase6HealthMessagesSupportTests.Operator_incident_…`, `…Message_center_…` |
 | A-102 | Người điều hành — tổng quan nền tảng | (phía Microsoft) | — | Xong (Phase 10) | Khác có chủ ý; số sự cố, yêu cầu mở/quá hạn, yêu cầu mua, tình trạng dịch vụ; danh sách tổ chức từ `/admin/v1/platform/tenants` (B-07, 1.23) với liên kết trang quản trị nền tảng | `Phase6HealthMessagesSupportTests.Support_request_flows_…` (overview) |
 
-## Rà lần cuối (Phase 9, 2026-12-06)
+## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.23)
+
+- Xong: 32 dòng (2 dòng còn một phần chờ BlueID: khôi phục nhóm đã xoá — B-19; tự đặt lại mật khẩu — B-20)
+- Chờ BlueID: 0 dòng trọn vẹn; nút "Chờ BlueID (B-02)" chỉ hiện khi tắt `/admin/v1` trong cấu hình
+- Chờ sản phẩm: thẻ/tóm tắt/báo cáo của BlueMail, BlueChat, BlueDrive chạy theo hợp đồng 5.1 với sản phẩm giả; sản phẩm thật chưa cài (`docs/yeu-cau/P-*.md`)
+- Kiểm với BlueID dev (`RealBlueIdE2ETests`, 5 phép thử): đăng nhập, thêm người (mật khẩu hiện một lần, đổi tên), tên miền, chính sách, hồ sơ tổ chức,
+  các chế độ xem người dùng; phần khách (mời, gia hạn, gỡ) đã viết nhưng chưa chạy với BlueID dev; trang nhà vận hành chỉ kiểm với BlueID giả (tài khoản `admin@blue.test` phải đổi mật khẩu lần đầu)
+
+## Rà Phase 9 (2026-12-06)
 
 - Chờ BlueID: 12 dòng
 - Xong: 20 dòng
