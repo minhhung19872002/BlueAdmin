@@ -55,7 +55,7 @@ export function ResourcesPage({ me }: { me: Me }) {
           </GatedButton>
         </Space>
       )}
-      {list.data && !list.data.users.ok && <SourceState result={list.data.users} systemName={t('systems.ID')} />}
+      {list.data && !list.data.users.ok && <SourceState result={list.data.users} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <Table<UserRow>
         rowKey="id"
         loading={list.isFetching}

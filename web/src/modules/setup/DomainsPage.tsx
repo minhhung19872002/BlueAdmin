@@ -31,7 +31,7 @@ export function DomainsPage() {
           </GatedButton>
         </Space>
       )}
-      {d && !d.domains.ok && <SourceState result={d.domains} systemName={t('systems.ID')} />}
+      {d && !d.domains.ok && <SourceState result={d.domains} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <Table<Domain>
         rowKey="name"
         loading={list.isFetching}

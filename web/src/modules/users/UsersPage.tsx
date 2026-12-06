@@ -208,8 +208,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           ]}
         />
       </Space>
-      {data && !data.ok && <SourceState result={data} systemName={t('systems.ID')} />}
-      {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} />}
+      {data && !data.ok && <SourceState result={data} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <Table<UserRow>
         rowKey="id"
         size="middle"

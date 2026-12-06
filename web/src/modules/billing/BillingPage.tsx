@@ -40,7 +40,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
           <GatedButton capability={d.groupLicensing}>{t('billing.groupLicensing')}</GatedButton>
         </Space>
       )}
-      {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} />}
+      {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} />}
       <Table
         rowKey="key"
         loading={billing.isFetching}

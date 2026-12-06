@@ -50,7 +50,7 @@ export function GroupsPage() {
           }}
         />
       </Space>
-      {data && !data.groups.ok && <SourceState result={data.groups} systemName={t('systems.ID')} />}
+      {data && !data.groups.ok && <SourceState result={data.groups} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <Table<Group>
         rowKey="id"
         loading={list.isFetching}
