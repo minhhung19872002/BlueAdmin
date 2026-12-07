@@ -44,6 +44,16 @@ public sealed class BlueMailDevFactAttribute : FactAttribute
     }
 }
 
+/// <summary>Needs BlueDrive's dev API on the host too (products.env BASEURL host.docker.internal:5132; BlueDrive docs/chuyen-sang-blueid.md).</summary>
+public sealed class BlueDriveDevFactAttribute : FactAttribute
+{
+    public BlueDriveDevFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")) || Environment.GetEnvironmentVariable("BA_E2E_DRIVE") != "1")
+            Skip = "Set BA_E2E_BLUEID_URL and BA_E2E_DRIVE=1 with BlueDrive's dev API running (docs/06-van-hanh.md).";
+    }
+}
+
 public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper output) : IAsyncLifetime
 {
     private static string BaseUrl => Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")!.TrimEnd('/');
@@ -494,6 +504,36 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var plan = await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding");
         var text = plan.GetRawText();
         text.Should().Contain("forwardTo").And.Contain("autoReply").And.Contain("signOutEverywhere", "offboarding steps (P-MAIL-05)");
+        await page.Context.CloseAsync();
+    }
+
+    [BlueDriveDevFact]
+    public async Task BlueDrives_admin_contract_answers_for_real()
+    {
+        // P-DRIVE-01…11 (BlueDrive, 2026-12-07): read-only checks against BlueDrive's dev /blueadmin/v1 (tenant acme.test).
+        var page = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_DRIVE_ADMIN") ?? "admin@acme.test");
+        async Task<System.Text.Json.JsonElement> Get(string path)
+        {
+            var r = await page.APIRequest.GetAsync(BaseUrl + path);
+            var text = await r.TextAsync();
+            output.WriteLine($"GET {path}: {r.Status} {text[..Math.Min(700, text.Length)]}");
+            r.Status.Should().Be(200, text);
+            return (await r.JsonAsync())!.Value;
+        }
+
+        var home = await Get("/api/home");
+        home.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "DRIVE")
+            .GetProperty("metrics").GetProperty("state").GetString().Should().Be("Ok", "summary (P-DRIVE-02)");
+        var health = await Get("/api/health");
+        health.GetProperty("services").EnumerateArray().Should().Contain(s => s.GetProperty("service").GetString() == "DRIVE", "health (P-DRIVE-03)");
+
+        var users = await Get("/api/users?top=1");
+        var id = users.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+        var card = await Get("/api/users/" + Uri.EscapeDataString(id) + "/cards/DRIVE");
+        card.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok", "card (P-DRIVE-04)");
+
+        var plan = (await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding")).GetRawText();
+        plan.Should().Contain("transferFiles").And.Contain("grantDriveAccess").And.Contain("revokeSharingLinks", "offboarding steps (P-DRIVE-05)");
         await page.Context.CloseAsync();
     }
 

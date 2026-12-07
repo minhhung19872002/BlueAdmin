@@ -52,6 +52,7 @@ BA_E2E_BLUEID_URL=https://localhost:55443 dotnet test tests/BlueAdmin.Integratio
 # BA_E2E_BLUEID_PASSWORD nếu mật khẩu mẫu khác mặc định
 # BA_E2E_OPERATOR_USER=e2e-operator@blue.test: người điều hành chỉ có ở BlueID dev (B-21, mật khẩu mẫu) — thiếu thì bài trang người điều hành bỏ qua
 # BA_E2E_MAIL=1: thêm bài BlueMail thật (P-MAIL) — cần API dev của BlueMail ở cổng 5080 (`cd ../BlueMail && sh scripts/dev-run.sh api`, đặt BM_BLUEID_KEY_FILE và BM_BLUEID_CA_FILE theo CLAUDE.md của BlueMail)
+# BA_E2E_DRIVE=1: thêm bài BlueDrive thật (P-DRIVE) — cần API dev của BlueDrive ở cổng 5132 (products.env BASEURL host.docker.internal:5132; BlueDrive docs/chuyen-sang-blueid.md "Chạy dev với BlueID"); đăng nhập admin@acme.test (BA_E2E_DRIVE_ADMIN để đổi)
 ```
 
 Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFILE`); kiểm chứng chỉ không bao giờ bị tắt.
