@@ -2,6 +2,8 @@
 export const palette = {
   light: {
     primary: '#0f5fbf',
+    // Text on solid primary/danger fills (buttons, badges): >= 4.5:1 on them and on their hover shades.
+    onPrimary: '#ffffff',
     bg: '#f5f7fa',
     surface: '#ffffff',
     text: '#1b1f24',
@@ -29,6 +31,8 @@ export const palette = {
   },
   dark: {
     primary: '#5ea3f0',
+    // Dark text: Ant Design's dark fills are light blues and reds, on which white falls below 4.5:1.
+    onPrimary: '#0b1f3a',
     bg: '#14171c',
     surface: '#1d2128',
     text: '#e7ebf0',

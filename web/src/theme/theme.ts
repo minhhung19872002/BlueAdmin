@@ -11,6 +11,7 @@ export function themeFor(mode: Mode): ThemeConfig {
     token: {
       motion: !reducedMotion,
       colorPrimary: p.primary,
+      colorTextLightSolid: p.onPrimary,
       colorBgLayout: p.bg,
       colorBgContainer: p.surface,
       colorText: p.text,
