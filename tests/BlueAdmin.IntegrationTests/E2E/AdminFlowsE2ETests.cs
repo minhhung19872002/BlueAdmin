@@ -429,6 +429,45 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_edits_and_deletes_a_mail_contact(int width, int height)
+    {
+        var tag = "ct" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/users/contacts");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Contacts", Level = 1 }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a contact" }).ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a contact" });
+        await drawer.GetByLabel("Display name").FillAsync("Partner " + tag);
+        await drawer.GetByLabel("Email address").FillAsync(tag + "@partner.example");
+        await drawer.GetByLabel("Company").FillAsync("Partner Co");
+        await AssertAccessibleAsync(page, $"add contact {width}x{height}");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await drawer.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+        var contact = fx.Mail.Contacts.Values.Single(c => c.Fields["email"].GetString() == tag + "@partner.example");
+
+        await page.GetByRole(AriaRole.Searchbox, new() { Name = "Search contacts" }).FillAsync(tag);
+        await page.Keyboard.PressAsync("Enter");
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Partner " + tag, Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, $"contacts {width}x{height}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Edit Partner " + tag }).ClickAsync();
+        var edit = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit Partner " + tag });
+        await edit.GetByLabel("Job title").FillAsync("Buyer");
+        await edit.GetByLabel("Company").FillAsync("");
+        await edit.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await edit.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+        contact.Fields["jobTitle"].GetString().Should().Be("Buyer");
+        contact.Fields.Should().NotContainKey("company");
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete Partner " + tag }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Partner " + tag, Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        fx.Mail.Contacts.Should().NotContainKey(contact.Id);
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Restores_a_deleted_user_from_the_deleted_users_page()
     {

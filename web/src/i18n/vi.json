@@ -30,6 +30,7 @@
     "users": "Người dùng",
     "users.active": "Người dùng đang hoạt động",
     "users.guests": "Người dùng khách",
+    "users.contacts": "Liên hệ",
     "users.deleted": "Người dùng đã xoá",
     "teams": "Nhóm",
     "groups.active": "Nhóm đang hoạt động",
@@ -317,7 +318,10 @@
     "template_name_invalid": "Nhập tên mẫu (tối đa 64 ký tự).",
     "template_not_found": "Mẫu này không còn nữa.",
     "too_many_templates": "Chỉ giữ được tối đa 50 mẫu.",
-    "location_invalid": "Dùng mã quốc gia hai chữ, ví dụ VN."
+    "location_invalid": "Dùng mã quốc gia hai chữ, ví dụ VN.",
+    "contact_email_taken": "Địa chỉ này đã thuộc về một người hoặc mục khác trong tổ chức.",
+    "email_internal_domain": "Địa chỉ thuộc tên miền của chính tổ chức: hãy thêm người dùng hoặc hộp thư dùng chung.",
+    "contact_not_found": "Liên hệ này không còn nữa."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1393,5 +1397,29 @@
       "security": "Bảo mật",
       "reports": "Báo cáo"
     }
+  },
+  "contacts": {
+    "help": "Liên hệ là người ngoài tổ chức. Họ có trong sổ địa chỉ và trong gợi ý người nhận khi soạn thư. BlueMail lưu giữ họ.",
+    "add": "Thêm liên hệ",
+    "search": "Tìm liên hệ",
+    "empty": "Chưa có liên hệ",
+    "email": "Địa chỉ email",
+    "company": "Công ty",
+    "givenName": "Tên",
+    "familyName": "Họ",
+    "jobTitle": "Chức danh",
+    "phone": "Điện thoại",
+    "directory": "Sổ địa chỉ",
+    "hidden": "Ẩn",
+    "shown": "Hiện",
+    "actions": "Thao tác",
+    "hideLabel": "Ẩn khỏi sổ địa chỉ",
+    "editName": "Sửa {{name}}",
+    "deleteName": "Xoá {{name}}",
+    "deleteTitle": "Xoá liên hệ {{name}}?",
+    "deleteBody": "Địa chỉ sẽ rời sổ địa chỉ và gợi ý người nhận.",
+    "saved": "Đã lưu liên hệ {{name}}",
+    "previous": "Trước",
+    "next": "Sau"
   }
 }

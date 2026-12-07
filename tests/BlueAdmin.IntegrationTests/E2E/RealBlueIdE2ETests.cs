@@ -525,6 +525,38 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var plan = await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding");
         var text = plan.GetRawText();
         text.Should().Contain("forwardTo").And.Contain("autoReply").And.Contain("signOutEverywhere", "offboarding steps (P-MAIL-05)");
+
+        // Organisation contacts (P-MAIL-12): add, find, change with If-Match, delete; the dev contact is removed again.
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var tag = "ba" + Guid.NewGuid().ToString("N")[..6];
+        var created = await page.APIRequest.PostAsync(BaseUrl + "/api/contacts", new() { DataObject = new { displayName = "BlueAdmin " + tag, email = tag + "@Partner.example" } });
+        output.WriteLine($"POST /api/contacts: {created.Status} {await created.TextAsync()}");
+        created.Status.Should().Be(200, "create contact (P-MAIL-12)");
+        var contact = (await created.JsonAsync())!.Value;
+        var contactId = contact.GetProperty("id").GetString()!;
+        try
+        {
+            contact.GetProperty("email").GetString().Should().Be(tag + "@partner.example");
+            var found = await Get("/api/contacts?search=" + tag);
+            var row = found.GetProperty("contacts").GetProperty("value").EnumerateArray().Single();
+            var patched = await page.APIRequest.PatchAsync(BaseUrl + "/api/contacts/" + contactId, new()
+            {
+                DataObject = new { jobTitle = "Buyer" },
+                Headers = new Dictionary<string, string> { ["If-Match"] = row.GetProperty("etag").GetString()! },
+            });
+            output.WriteLine($"PATCH contact: {patched.Status} {await patched.TextAsync()}");
+            patched.Status.Should().Be(200, "update contact with If-Match (P-MAIL-12)");
+            (await patched.JsonAsync())!.Value.GetProperty("jobTitle").GetString().Should().Be("Buyer");
+            var taken = await page.APIRequest.PostAsync(BaseUrl + "/api/contacts", new() { DataObject = new { displayName = "Again", email = tag + "@partner.example" } });
+            taken.Status.Should().Be(409, "contact_email_taken");
+        }
+        finally
+        {
+            var deleted = await page.APIRequest.DeleteAsync(BaseUrl + "/api/contacts/" + contactId);
+            output.WriteLine($"DELETE contact: {deleted.Status}");
+            deleted.Status.Should().Be(204, "delete contact (P-MAIL-12)");
+        }
         await page.Context.CloseAsync();
     }
 

@@ -15,6 +15,7 @@ public static class Navigation
         [
             Leaf("users.active", "users", "/users", Permission.UsersRead),
             Leaf("users.guests", "users", "/users/guests", Permission.UsersRead, false),
+            Leaf("users.contacts", "users", "/users/contacts", Permission.UsersRead, false),
             Leaf("users.deleted", "users", "/users/deleted", Permission.UsersRead),
         ]),
         new("teams", "groups", "/groups", Permission.GroupsRead, true,

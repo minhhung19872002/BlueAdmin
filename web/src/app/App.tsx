@@ -29,6 +29,11 @@ const DeletedUsersPage = lazy(() =>
     default: m.DeletedUsersPage,
   })),
 );
+const ContactsPage = lazy(() =>
+  import("../modules/users/ContactsPage").then((m) => ({
+    default: m.ContactsPage,
+  })),
+);
 const GuestsPage = lazy(() =>
   import("../modules/users/GuestsPage").then((m) => ({
     default: m.GuestsPage,
@@ -187,6 +192,7 @@ function SignedInApp() {
               <Route path="/users" element={<UsersPage me={data} />} />
               <Route path="/users/deleted" element={<DeletedUsersPage me={data} />} />
               <Route path="/users/guests" element={<GuestsPage me={data} />} />
+              <Route path="/users/contacts" element={<ContactsPage />} />
               <Route path="/users/:id" element={<UsersPage me={data} />} />
             </>
           )}

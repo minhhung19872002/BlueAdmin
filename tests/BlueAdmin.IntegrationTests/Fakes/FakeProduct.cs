@@ -50,6 +50,64 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     public Dictionary<string, JsonElement> Settings { get; } = new() { ["externalSharing"] = JsonSerializer.SerializeToElement("ONLY_ORG"), ["quotaGb"] = JsonSerializer.SerializeToElement(50) };
     public int SettingsVersion { get; private set; } = 1;
     public ConcurrentDictionary<string, string> OffboardingRuns { get; } = new();
+
+    public sealed class FakeContact
+    {
+        public string Id { get; init; } = Guid.NewGuid().ToString("N");
+        public string TenantId { get; init; } = "";
+        public Dictionary<string, JsonElement> Fields { get; } = new(StringComparer.Ordinal);
+        public int Version { get; set; } = 1;
+        public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+        public string Etag => "\"c" + Version + "\"";
+    }
+
+    /// <summary>Organisation mail contacts (BlueMail P-MAIL-12).</summary>
+    public ConcurrentDictionary<string, FakeContact> Contacts { get; } = new();
+
+    private static readonly Dictionary<string, int> ContactLimits = new(StringComparer.Ordinal)
+    {
+        ["displayName"] = 256, ["email"] = 320, ["givenName"] = 128, ["familyName"] = 128, ["company"] = 256, ["jobTitle"] = 256, ["phone"] = 64, ["hiddenFromDirectory"] = 0,
+    };
+
+    private static object ContactDto(FakeContact c)
+    {
+        string? S(string k) => c.Fields.TryGetValue(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        return new
+        {
+            id = c.Id, displayName = S("displayName"), email = S("email"), givenName = S("givenName"), familyName = S("familyName"),
+            company = S("company"), jobTitle = S("jobTitle"), phone = S("phone"),
+            hiddenFromDirectory = c.Fields.TryGetValue("hiddenFromDirectory", out var h) && h.ValueKind == JsonValueKind.True,
+            createdAt = c.CreatedAt, etag = c.Etag,
+        };
+    }
+
+    /// <summary>Checks fields as BlueMail does; null when fine, else the error to answer.</summary>
+    private IResult? CheckContact(JsonElement body, string tid, string? selfId, bool create)
+    {
+        if (body.ValueKind != JsonValueKind.Object) return Fail(400, "validation_failed");
+        foreach (var p in body.EnumerateObject())
+        {
+            if (!ContactLimits.TryGetValue(p.Name, out var max)) return Fail(400, "validation_failed", p.Name);
+            var ok = p.Name == "hiddenFromDirectory"
+                ? p.Value.ValueKind is JsonValueKind.True or JsonValueKind.False
+                : p.Value.ValueKind == JsonValueKind.Null && p.Name is not ("displayName" or "email") || p.Value.ValueKind == JsonValueKind.String && p.Value.GetString()!.Length <= max;
+            if (!ok) return Fail(400, "validation_failed", p.Name);
+        }
+        foreach (var required in create ? new[] { "displayName", "email" } : [])
+        {
+            if (!body.TryGetProperty(required, out _)) return Fail(400, "validation_failed", required);
+        }
+        if (body.TryGetProperty("email", out var e))
+        {
+            var email = e.GetString()!.Trim().ToLowerInvariant();
+            var at = email.IndexOf('@');
+            if (at < 1 || at == email.Length - 1 || email.Count(ch => ch == '@') != 1) return Fail(400, "email_invalid", "email");
+            var domain = email[(at + 1)..];
+            if (blueId.Data.Tenants.TryGetValue(tid, out var tenant) && tenant.Domains.Any(d => string.Equals(d.Name, domain, StringComparison.OrdinalIgnoreCase))) return Fail(400, "email_internal_domain", "email");
+            if (Contacts.Values.Any(c => c.TenantId == tid && c.Id != selfId && c.Fields.TryGetValue("email", out var x) && x.GetString() == email)) return Fail(409, "contact_email_taken", "email");
+        }
+        return null;
+    }
     public List<(string Sub, string Step, JsonElement Parameters)> ExecutedSteps { get; } = [];
     /// <summary>Called as a step runs, so a test can see what BlueID held at that moment.</summary>
     public Action<string, string>? OnStepExecuted { get; set; }
@@ -348,6 +406,68 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "bytes", type = "bytes", label = "Storage" } }, rows, nextCursor = (string?)null }, ctx);
             }
             return Fail(404, "report_not_found");
+        });
+
+        g.MapGet("/contacts", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            var search = ctx.Request.Query["search"].ToString();
+            var top = int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100;
+            if (top is < 1 or > 500) return Fail(400, "validation_failed", "top");
+            var skip = int.TryParse(ctx.Request.Query["cursor"], out var c) ? c : 0;
+            var all = Contacts.Values.Where(x => x.TenantId == tid)
+                .Where(x => search.Length == 0 || x.Fields.Values.Any(v => v.ValueKind == JsonValueKind.String && v.GetString()!.Contains(search, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(x => x.Fields["displayName"].GetString(), StringComparer.Ordinal).ToList();
+            var page = all.Skip(skip).Take(top).Select(ContactDto).ToList();
+            return Ok(new { items = page, nextCursor = skip + top < all.Count ? (skip + top).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
+        });
+
+        g.MapGet("/contacts/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return Contacts.TryGetValue(id, out var x) && x.TenantId == tid ? Ok(ContactDto(x), ctx, x.Etag) : Fail(404, "contact_not_found");
+        });
+
+        g.MapPost("/contacts", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            if (CheckContact(body, tid!, null, true) is { } bad) return bad;
+            var x = new FakeContact { TenantId = tid! };
+            foreach (var p in body.EnumerateObject()) x.Fields[p.Name] = p.Name == "email" ? JsonSerializer.SerializeToElement(p.Value.GetString()!.Trim().ToLowerInvariant()) : p.Value.Clone();
+            Contacts[x.Id] = x;
+            return Ok(ContactDto(x), ctx, x.Etag, 201);
+        });
+
+        g.MapMethods("/contacts/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!Contacts.TryGetValue(id, out var x) || x.TenantId != tid) return Fail(404, "contact_not_found");
+            var ifMatch = ctx.Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
+            if (ifMatch != x.Etag) return Fail(412, "etag_mismatch");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            if (CheckContact(body, tid!, id, false) is { } bad) return bad;
+            foreach (var p in body.EnumerateObject())
+            {
+                if (p.Value.ValueKind == JsonValueKind.Null) x.Fields.Remove(p.Name);
+                else x.Fields[p.Name] = p.Name == "email" ? JsonSerializer.SerializeToElement(p.Value.GetString()!.Trim().ToLowerInvariant()) : p.Value.Clone();
+            }
+            x.Version++;
+            return Ok(ContactDto(x), ctx, x.Etag);
+        });
+
+        g.MapDelete("/contacts/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!Contacts.TryGetValue(id, out var x) || x.TenantId != tid) return Fail(404, "contact_not_found");
+            Contacts.TryRemove(id, out _);
+            return Results.NoContent();
         });
 
         g.MapGet("/settings", async ctx =>

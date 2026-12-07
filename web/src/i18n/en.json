@@ -30,6 +30,7 @@
     "users": "Users",
     "users.active": "Active users",
     "users.guests": "Guest users",
+    "users.contacts": "Contacts",
     "users.deleted": "Deleted users",
     "teams": "Teams & groups",
     "groups.active": "Active teams & groups",
@@ -317,7 +318,10 @@
     "template_name_invalid": "Enter a template name (up to 64 characters).",
     "template_not_found": "This template no longer exists.",
     "too_many_templates": "You can keep up to 50 templates.",
-    "location_invalid": "Use a two-letter country code, such as VN."
+    "location_invalid": "Use a two-letter country code, such as VN.",
+    "contact_email_taken": "This address already belongs to someone or something in your organisation.",
+    "email_internal_domain": "This address is on one of your own domains: add a user or a shared mailbox instead.",
+    "contact_not_found": "This contact no longer exists."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1393,5 +1397,29 @@
       "security": "Security",
       "reports": "Reports"
     }
+  },
+  "contacts": {
+    "help": "Contacts are people outside your organisation. They appear in the address book and in recipient suggestions when writing mail. BlueMail keeps them.",
+    "add": "Add a contact",
+    "search": "Search contacts",
+    "empty": "No contacts",
+    "email": "Email address",
+    "company": "Company",
+    "givenName": "First name",
+    "familyName": "Last name",
+    "jobTitle": "Job title",
+    "phone": "Phone",
+    "directory": "Address book",
+    "hidden": "Hidden",
+    "shown": "Shown",
+    "actions": "Actions",
+    "hideLabel": "Hide from the address book",
+    "editName": "Edit {{name}}",
+    "deleteName": "Delete {{name}}",
+    "deleteTitle": "Delete the contact {{name}}?",
+    "deleteBody": "The address leaves the address book and recipient suggestions.",
+    "saved": "Contact {{name}} saved",
+    "previous": "Previous",
+    "next": "Next"
   }
 }
