@@ -34,6 +34,16 @@ public sealed class BlueIdDevOperatorFactAttribute : FactAttribute
 /// Dev certificates come from Caddy's local CA, so this browser ignores certificate errors (dev only).
 /// </summary>
 [Trait("Category", "E2E-BlueID")]
+/// <summary>Needs BlueMail's dev API on the host too (BlueMail scripts/dev-run.sh api; products.env BASEURL host.docker.internal:5080).</summary>
+public sealed class BlueMailDevFactAttribute : FactAttribute
+{
+    public BlueMailDevFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")) || Environment.GetEnvironmentVariable("BA_E2E_MAIL") != "1")
+            Skip = "Set BA_E2E_BLUEID_URL and BA_E2E_MAIL=1 with BlueMail's dev API running (docs/06-van-hanh.md).";
+    }
+}
+
 public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper output) : IAsyncLifetime
 {
     private static string BaseUrl => Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")!.TrimEnd('/');
@@ -451,6 +461,39 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             new[] { "product_token_refused", "token_audience", "invalid_target" }.Should().NotContain(card.TryGetProperty("code", out var c) ? c.GetString() : null, text);
         }
         (await page.APIRequest.GetAsync(BaseUrl + "/api/users?top=1")).Status.Should().Be(200, "the rotated refresh token still serves /admin/v1 and the directory");
+        await page.Context.CloseAsync();
+    }
+
+    [BlueMailDevFact]
+    public async Task BlueMails_admin_contract_answers_for_real()
+    {
+        // P-MAIL-01…11 (BlueMail, 2026-12-07): read-only checks against BlueMail's dev /blueadmin/v1.
+        var page = await SignInAsync("admin@bluemail.test");
+        async Task<System.Text.Json.JsonElement> Get(string path)
+        {
+            var r = await page.APIRequest.GetAsync(BaseUrl + path);
+            var text = await r.TextAsync();
+            output.WriteLine($"GET {path}: {r.Status} {text[..Math.Min(500, text.Length)]}");
+            r.Status.Should().Be(200, text);
+            return (await r.JsonAsync())!.Value;
+        }
+        static System.Text.Json.JsonElement Mail(System.Text.Json.JsonElement list) =>
+            list.EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL" || (p.TryGetProperty("system", out var s) && s.GetString() == "MAIL"));
+
+        var home = await Get("/api/home");
+        Mail(home.GetProperty("products")).GetProperty("metrics").GetProperty("state").GetString().Should().Be("Ok", "summary (P-MAIL-02)");
+
+        var health = await Get("/api/health");
+        health.GetProperty("services").EnumerateArray().Should().Contain(s => s.GetProperty("service").GetString() == "MAIL", "health (P-MAIL-03)");
+
+        var users = await Get("/api/users?top=1");
+        var id = users.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+        var card = await Get("/api/users/" + Uri.EscapeDataString(id) + "/cards/MAIL");
+        card.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok", "card (P-MAIL-04)");
+
+        var plan = await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding");
+        var text = plan.GetRawText();
+        text.Should().Contain("forwardTo").And.Contain("autoReply").And.Contain("signOutEverywhere", "offboarding steps (P-MAIL-05)");
         await page.Context.CloseAsync();
     }
 
