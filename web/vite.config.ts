@@ -11,12 +11,15 @@ export default defineConfig({
     outDir: '../src/BlueAdmin.Api/wwwroot',
     emptyOutDir: true,
     sourcemap: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          antd: ['antd', '@ant-design/icons'],
-          query: ['@tanstack/react-query', 'i18next', 'react-i18next'],
+        // Vendor code split by package, as before (Rolldown's chunk groups; higher priority wins).
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /[\/]node_modules[\/](react|react-dom|react-router|react-router-dom|scheduler)[\/]/, priority: 30 },
+            { name: 'query', test: /[\/]node_modules[\/](@tanstack|i18next|react-i18next)[\/]/, priority: 20 },
+            { name: 'antd', test: /[\/]node_modules[\/](antd|@ant-design|@rc-component|rc-[^\/]+)[\/]/, priority: 10 },
+          ],
         },
       },
     },
