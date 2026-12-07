@@ -30,6 +30,14 @@ public sealed class Phase11ApiAccessTests(BlueAdminFixture fx)
         paths.Should().Contain("/api/users").And.Contain("/api/groups").And.Contain("/api/support/requests");
         paths.Should().OnlyContain(p => p.StartsWith("/api/"), "sign-in, events and jobs are not part of the admin API");
         paths.Should().NotContain("/api/openapi.json");
+
+        // The "Admin API" page: what a script signs in with (BlueID 1.31).
+        var access = await a.GetJsonAsync<JsonElement>("/api/api-access");
+        access.GetProperty("enabled").GetBoolean().Should().BeTrue();
+        access.GetProperty("clientId").GetString().Should().Be("blueadmin-cli");
+        access.GetProperty("scope").GetString().Should().Be("openid offline_access admin.center");
+        access.GetProperty("resource").GetString().Should().Be("https://api.admin.blue.test");
+        access.GetProperty("deviceEndpoint").GetString().Should().EndWith("/connect/device");
     }
 
     private HttpClient Script(string token)

@@ -169,6 +169,9 @@ const ReportsPage = lazy(() =>
     default: m.ReportsPage,
   })),
 );
+const ApiAccessPage = lazy(() =>
+  import("../modules/settings/ApiAccessPage").then((m) => ({ default: m.ApiAccessPage })),
+);
 const AdoptionPage = lazy(() =>
   import("../modules/reports/AdoptionPage").then((m) => ({ default: m.AdoptionPage })),
 );
@@ -225,6 +228,7 @@ function SignedInApp() {
       <Suspense fallback={<Spin className="ba-page" />}>
         <Routes>
           <Route path="/" element={<HomePage me={data} />} />
+          <Route path="/api-access" element={<ApiAccessPage />} />
           {data.permissions.includes("AdminCenter") && (
             <>
               <Route

@@ -20,7 +20,7 @@
     "collapse": "Collapse navigation",
     "expand": "Expand navigation",
     "accountOf": "{{name}}, my account",
-    "api": "Admin API (OpenAPI)"
+    "api": "Admin API"
   },
   "nav": {
     "label": "Navigation",
@@ -2198,5 +2198,23 @@
       "teamwork": "Create teams for working groups and move their conversations into team channels.",
       "mobility": "Share the Blue mobile app links and check that sign-in from phones is allowed."
     }
+  },
+  "apiAccess": {
+    "title": "Admin API",
+    "intro": "Scripts and tools can do what you do here, with your own rights: sign in once by device code, then call the API with the token. The same permissions, checks and audit log apply.",
+    "disabled": "Scripts are turned off for this deployment (no command-line client is set).",
+    "signIn": "Sign in a script",
+    "issuer": "BlueID",
+    "clientId": "Client ID",
+    "scope": "Scope",
+    "resource": "Resource",
+    "apiBase": "API address",
+    "steps": "1. Ask BlueID for a device code. 2. Open the address it returns and enter the code (with MFA as usual). 3. Poll for the token and keep the refresh token. 4. Send the token as Authorization: Bearer.",
+    "sample": "Sample commands",
+    "sampleOpen": "open verification_uri_complete in a browser, sign in, confirm",
+    "rules": "Sensitive actions need a sign-in within the last 10 minutes: sign in the script again when the API answers reauth_required. No cookie or CSRF header is needed.",
+    "reference": "Reference",
+    "referenceHelp": "Every endpoint, its parameters and answers, as OpenAPI 3.1.",
+    "openApi": "Open the OpenAPI description"
   }
 }

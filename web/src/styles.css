@@ -348,4 +348,43 @@ body,
   .ba-hide-narrow {
     display: none;
   }
+
+  /* The top bar fits a phone: tighter gaps, and the search shrinks before anything spills over. */
+  .ba-header {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+
+  .ba-header-actions.ant-space {
+    gap: 4px !important;
+  }
+
+  .ba-search,
+  .ba-search-top {
+    min-width: 0;
+  }
+}
+
+/* Command samples (Admin API page): scroll inside, never widen the page. */
+.ba-code {
+  background: var(--ba-bg);
+  border: 1px solid var(--ba-border);
+  border-radius: 6px;
+  padding: 12px;
+  overflow-x: auto;
+  white-space: pre;
+  font-size: 13px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ba-api-access .ant-card,
+.ba-api-access .ant-space-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ba-api-access code {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

@@ -113,7 +113,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     onClick: ({ key }) => {
       if (key === 'signout') void signOut();
       else if (key === 'shortcuts') setShortcutsOpen(true);
-      else if (key === 'api') window.open('/api/openapi.json', '_blank', 'noopener');
+      else if (key === 'api') navigate('/api-access');
       else if (key.startsWith('lang:')) savePrefs.mutate({ ...prefs, locale: key.slice(5) });
     },
   };
@@ -128,10 +128,10 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           <Typography.Text strong className="ba-brand">
             {t('app.name')}
           </Typography.Text>
-          <Typography.Text className="ba-header-text">{t('app.title')}</Typography.Text>
+          <Typography.Text className="ba-header-text ba-hide-narrow">{t('app.title')}</Typography.Text>
         </Space>
         <AdminSearch me={me} />
-        <Space size="middle">
+        <Space size="middle" className="ba-header-actions">
           <label className="ba-header-text">
             <Switch
               size="small"
@@ -139,11 +139,11 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
               onChange={(v) => savePrefs.mutate({ ...prefs, simplifiedView: v })}
               aria-label={t('top.simplified')}
             />{' '}
-            {simplified ? t('top.simplified') : t('top.dashboard')}
+            <span className="ba-hide-narrow">{simplified ? t('top.simplified') : t('top.dashboard')}</span>
           </label>
           <label className="ba-header-text">
             <Switch size="small" checked={mode === 'dark'} onChange={(v) => setMode(v ? 'dark' : 'light')} aria-label={t('top.theme')} />{' '}
-            {mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}
+            <span className="ba-hide-narrow">{mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}</span>
           </label>
           <InstallAppButton />
           <NotificationBell />

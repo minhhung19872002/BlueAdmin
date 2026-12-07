@@ -285,6 +285,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Shows_how_a_script_signs_in_to_the_admin_api(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.UserAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/");
+            await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            (await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth")).Should().BeTrue("the top bar fits the screen");
+            await page.GetByRole(AriaRole.Button, new() { NameRegex = new System.Text.RegularExpressions.Regex(", my account$") }).ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Admin API" }).ClickAsync();
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Admin API", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("blueadmin-cli").First.WaitForAsync();
+            await page.GetByRole(AriaRole.Link, new() { Name = "Open the OpenAPI description" }).WaitForAsync();
+            (await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth")).Should().BeTrue("the command samples scroll inside their box");
+            await AssertAccessibleAsync(page, $"admin api {width}x{height}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Edits_the_organization_and_its_branding_in_BlueID()
     {

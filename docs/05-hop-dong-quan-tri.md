@@ -366,11 +366,11 @@ dụng** của BlueAdmin cho tenant (mục 2; việc nền không có người �
   "subject": "…", "text": "…" }
 ```
 
-- `from.address`: tên miền của nó **đã xác minh** ở BlueID cho tenant này **và** BlueMail ký DKIM được cho tên miền đó; không cần là hộp thư
+- `from.address`: tên miền của nó **đã xác minh** ở BlueID cho tenant này, không phải bí danh, **và** đã qua kiểm DKIM của BlueMail; không cần là hộp thư
   có thật (thư trả lời không tới đâu thì BlueMail ghi `Auto-Submitted: auto-generated`). Khác → `422 sender_domain_not_allowed`
   (`field: from.address`). `from.name` ≤ 64 ký tự, tuỳ chọn.
 - `to`: 1–100 địa chỉ (BlueAdmin gửi Bcc từng lô); `subject` ≤ 200 ký tự, không xuống dòng; `text` thuần, ≤ 100 000 ký tự. Sai →
-  `400 field_invalid` với `field`.
+  `400 validation_failed` với `errors[].field` (`from.name`, `to`, `to[i]`, `subject`, `text`; BlueMail c5bb6c7).
 - Trả `202 { "id": "…" }` khi đã nhận vào hàng đợi gửi; BlueMail tự thử lại việc giao. Giới hạn gửi của tenant → `429 rate_limited`.
 - BlueMail ghi nhật ký của nó (mục 11) với người gửi là ứng dụng BlueAdmin.
 - Chưa có → `404`: BlueAdmin gửi bằng địa chỉ chung của nền tảng như trước và trang ghi "BlueMail chưa nhận gửi thay".
