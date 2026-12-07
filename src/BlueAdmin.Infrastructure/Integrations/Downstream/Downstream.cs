@@ -39,6 +39,10 @@ public sealed class Downstream(
             return string.IsNullOrEmpty(o.BlueId.Issuer) ? null
                 : new SystemTarget(system, o.BlueId.Issuer.TrimEnd('/'), o.BlueId.DirectoryResource, o.BlueId.DirectoryScopes, false);
         }
+        if (system == Systems.Billing)
+        {
+            return new SystemTarget(system, string.IsNullOrWhiteSpace(o.Billing.BaseUrl) ? null : o.Billing.BaseUrl.TrimEnd('/'), o.Billing.Resource, o.Billing.Scope, true);
+        }
         var p = o.Products.FirstOrDefault(x => string.Equals(x.Key, system, StringComparison.OrdinalIgnoreCase));
         return p is null ? null : new SystemTarget(p.Key, string.IsNullOrWhiteSpace(p.BaseUrl) ? null : p.BaseUrl.TrimEnd('/'), p.Resource, p.Scope, true);
     }

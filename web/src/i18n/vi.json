@@ -72,7 +72,9 @@
     "customizeHelp": "Mục đã ghim nằm đầu thanh điều hướng, theo thứ tự bên dưới (tối đa {{max}}).",
     "pinOrder": "Thứ tự mục đã ghim",
     "moveUp": "Lên trên",
-    "moveDown": "Xuống dưới"
+    "moveDown": "Xuống dưới",
+    "billing.bills": "Hoá đơn và thanh toán",
+    "billing.accounts": "Tài khoản thanh toán"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -431,7 +433,8 @@
     "OFFICE": "BlueOffice",
     "SITE": "BlueSite",
     "ADMIN": "BlueAdmin",
-    "OTHER": "Khác"
+    "OTHER": "Khác",
+    "BILLING": "Nhà cung cấp thanh toán"
   },
   "users": {
     "add": "Thêm người dùng",
@@ -1714,5 +1717,51 @@
     "operations": "Việc chạy nền của bạn",
     "posts": "Chưa đọc ở trung tâm thông báo ({{count}})",
     "allPosts": "Mở trung tâm thông báo"
+  },
+  "bills": {
+    "help": "Hoá đơn từ nhà cung cấp thanh toán. Thẻ và thanh toán xử lý ở trang của nhà cung cấp; BlueAdmin không giữ dữ liệu thẻ.",
+    "accountHelp": "Tài khoản thanh toán của tổ chức ở nhà cung cấp thanh toán. Đổi các thông tin này ở trang của nhà cung cấp.",
+    "tab": {
+      "invoices": "Hoá đơn",
+      "methods": "Phương thức thanh toán"
+    },
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "status": "Trạng thái",
+    "anyStatus": "Mọi trạng thái",
+    "export": "Xuất CSV",
+    "state": {
+      "DRAFT": "Nháp",
+      "OPEN": "Chưa trả",
+      "PAID": "Đã trả",
+      "VOID": "Đã huỷ",
+      "UNCOLLECTIBLE": "Không thu được"
+    },
+    "col": {
+      "number": "Hoá đơn",
+      "issued": "Ngày lập",
+      "period": "Kỳ thanh toán",
+      "total": "Tổng",
+      "due": "Còn phải trả"
+    },
+    "dueBy": "{{amount}} trước {{date}}",
+    "pdf": "PDF hoá đơn {{number}}",
+    "pdfShort": "PDF",
+    "method": "Phương thức thanh toán",
+    "card": "{{brand}} đuôi {{last4}}",
+    "noMethod": "Chưa có phương thức thanh toán",
+    "expires": "Hết hạn",
+    "noCards": "Thông tin thẻ chỉ nhập và lưu ở nhà cung cấp thanh toán.",
+    "manageAt": "Quản lý phương thức thanh toán ở {{name}}",
+    "editAt": "Sửa thông tin ở {{name}}",
+    "account": {
+      "name": "Tên",
+      "email": "Thư nhận hoá đơn",
+      "address": "Địa chỉ",
+      "taxId": "Mã số thuế",
+      "currency": "Tiền tệ",
+      "balance": "Số dư",
+      "nextInvoice": "Hoá đơn kế tiếp"
+    }
   }
 }

@@ -29,6 +29,7 @@ public class BlueAdminFixture : IAsyncLifetime
     public FakeProduct Mail { get; private set; } = null!;
     public FakeProduct Chat { get; private set; } = null!;
     public FakeProduct Drive { get; private set; } = null!;
+    public FakeBillingGateway Billing { get; private set; } = null!;
     public WebApplication App { get; private set; } = null!;
     public TestServer Server { get; private set; } = null!;
     public string ConnectionString => _postgres.GetConnectionString();
@@ -45,7 +46,8 @@ public class BlueAdminFixture : IAsyncLifetime
         Mail = new FakeProduct(BlueId, "MAIL", "https://api.mail.blue.test", "mail.admin", "Mail.Admin");
         Chat = new FakeProduct(BlueId, "CHAT", "https://api.chat.blue.test", "chat.admin", "Chat.Admin");
         Drive = new FakeProduct(BlueId, "DRIVE", "https://api.drive.blue.test", "drive.admin", "Drive.Admin");
-        await Task.WhenAll(Mail.StartAsync(), Chat.StartAsync(), Drive.StartAsync());
+        Billing = new FakeBillingGateway(BlueId);
+        await Task.WhenAll(Mail.StartAsync(), Chat.StartAsync(), Drive.StartAsync(), Billing.StartAsync());
         Seed();
 
         var settings = new Dictionary<string, string?>
@@ -61,6 +63,9 @@ public class BlueAdminFixture : IAsyncLifetime
             ["Serilog:MinimumLevel:Default"] = "Warning",
             ["JobsEnabled"] = "false",
             ["AutoIncidentAfter"] = "2",
+            ["Billing:BaseUrl"] = Billing.BaseUrl,
+            ["Billing:Resource"] = FakeBillingGateway.ResourceId,
+            ["Billing:PortalName"] = "Test provider",
         };
         var i = 0;
         foreach (var p in new[] { Mail, Chat, Drive })
@@ -123,6 +128,7 @@ public class BlueAdminFixture : IAsyncLifetime
         await Mail.DisposeAsync();
         await Chat.DisposeAsync();
         await Drive.DisposeAsync();
+        await Billing.DisposeAsync();
         await BlueId.DisposeAsync();
         await _postgres.DisposeAsync();
         await _valkey.DisposeAsync();

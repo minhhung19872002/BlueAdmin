@@ -54,6 +54,16 @@ public sealed class ProductSettings
     public List<string> Skus { get; set; } = [];
 }
 
+public sealed class BillingSettings
+{
+    public string? BaseUrl { get; set; }
+    public string Resource { get; set; } = "";
+    public string Scope { get; set; } = "billing.admin";
+
+    /// <summary>The provider's name as shown to admins (e.g. on "Manage payment methods").</summary>
+    public string? PortalName { get; set; }
+}
+
 public sealed class DownstreamSettings
 {
     public int ReadTimeoutMs { get; set; } = 3000;
@@ -66,6 +76,9 @@ public sealed class BlueAdminOptions
     public BlueIdSettings BlueId { get; set; } = new();
     public List<ProductSettings> Products { get; set; } = [];
     public DownstreamSettings Downstream { get; set; } = new();
+
+    /// <summary>The billing gateway (D17, docs/07): a BlueID resource like a product. Empty BaseUrl = not set up.</summary>
+    public BillingSettings Billing { get; set; } = new();
 
     /// <summary>Public URL of BlueAdmin (links in emails).</summary>
     public string PublicUrl { get; set; } = "https://localhost:5301";

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
 import type { Capability, Source } from './users';
 
@@ -130,3 +130,89 @@ export const useDnsRecords = (domain: string, check: boolean) =>
 
 export const useSetupGuide = () =>
   useQuery({ queryKey: ['setup'], queryFn: ({ signal }) => http.get<{ steps: SetupStep[]; done: number; total: number }>('/api/setup', signal) });
+
+/** Billing account at the external payment provider (D17, docs/07): a summary only, never card numbers. */
+export interface BillingAccount {
+  name: string | null;
+  email: string | null;
+  address: {
+    line1: string | null;
+    line2: string | null;
+    city: string | null;
+    postalCode: string | null;
+    country: string | null;
+  } | null;
+  taxId: string | null;
+  currency: string;
+  paymentMethod: {
+    type: string;
+    brand: string | null;
+    last4: string | null;
+    expMonth: number | null;
+    expYear: number | null;
+  } | null;
+  balance: number;
+  nextInvoiceAt: string | null;
+}
+
+export interface Invoice {
+  id: string;
+  number: string;
+  issuedAt: string;
+  dueAt: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  status: string;
+  currency: string;
+  subtotal: number;
+  tax: number;
+  total: number;
+  amountDue: number;
+}
+
+export const invoiceStatuses = ["DRAFT", "OPEN", "PAID", "VOID", "UNCOLLECTIBLE"] as const;
+
+export interface InvoiceFilter {
+  from: string | null;
+  to: string | null;
+  status: string;
+}
+
+const invoiceQuery = (f: InvoiceFilter, cursor?: string | null) =>
+  new URLSearchParams(
+    Object.entries({ from: f.from, to: f.to, status: f.status, cursor }).filter(
+      (e): e is [string, string] => !!e[1],
+    ),
+  ).toString();
+
+export const invoiceExportUrl = (f: InvoiceFilter) =>
+  `/api/billing/invoices/export?${invoiceQuery(f)}`;
+
+export const useBillingAccount = () =>
+  useQuery({
+    queryKey: ["billing-account"],
+    queryFn: ({ signal }) =>
+      http.get<{
+        account: Source<BillingAccount>;
+        portalName: string | null;
+        manage: Capability;
+      }>("/api/billing/account", signal),
+  });
+
+export const useInvoices = (f: InvoiceFilter, cursor: string | null) =>
+  useQuery({
+    queryKey: ["invoices", f, cursor],
+    queryFn: ({ signal }) =>
+      http.get<{ invoices: Source<Invoice[]>; nextCursor: string | null }>(
+        `/api/billing/invoices?${invoiceQuery(f, cursor)}`,
+        signal,
+      ),
+    placeholderData: keepPreviousData,
+  });
+
+/** Opens the provider's own page; the link is short-lived, so it is asked for on click. */
+export const openBillingPortal = (flow: "PAYMENT_METHODS" | "ACCOUNT") =>
+  http.post<{ url: string }>("/api/billing/portal", { flow });
+
+export const invoiceDocument = (id: string) =>
+  http.get<{ url: string }>(`/api/billing/invoices/${encodeURIComponent(id)}/document`);

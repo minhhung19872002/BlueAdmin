@@ -63,6 +63,16 @@ const OrgUnitsPage = lazy(() =>
 const RolesPage = lazy(() =>
   import("../modules/roles/RolesPage").then((m) => ({ default: m.RolesPage })),
 );
+const BillsPage = lazy(() =>
+  import("../modules/billing/BillsPage").then((m) => ({
+    default: m.BillsPage,
+  })),
+);
+const BillingAccountsPage = lazy(() =>
+  import("../modules/billing/BillsPage").then((m) => ({
+    default: m.BillingAccountsPage,
+  })),
+);
 const BillingPage = lazy(() =>
   import("../modules/billing/BillingPage").then((m) => ({
     default: m.BillingPage,
@@ -235,6 +245,12 @@ function SignedInApp() {
                 path="/billing/licenses"
                 element={<BillingPage me={data} licenses key="licenses" />}
               />
+            </>
+          )}
+          {data.permissions.includes("InvoicesRead") && (
+            <>
+              <Route path="/billing/bills" element={<BillsPage />} />
+              <Route path="/billing/accounts" element={<BillingAccountsPage />} />
             </>
           )}
           {data.permissions.includes("DomainsRead") && (

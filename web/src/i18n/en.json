@@ -72,7 +72,9 @@
     "customizeHelp": "Pinned entries appear at the top of the navigation, in the order below (at most {{max}}).",
     "pinOrder": "Order of pinned entries",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "billing.bills": "Bills & payments",
+    "billing.accounts": "Billing accounts"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -431,7 +433,8 @@
     "OFFICE": "BlueOffice",
     "SITE": "BlueSite",
     "ADMIN": "BlueAdmin",
-    "OTHER": "Other"
+    "OTHER": "Other",
+    "BILLING": "Payment provider"
   },
   "users": {
     "add": "Add a user",
@@ -1714,5 +1717,51 @@
     "operations": "Your background tasks",
     "posts": "Unread in the message center ({{count}})",
     "allPosts": "Open the message center"
+  },
+  "bills": {
+    "help": "Invoices from the payment provider. Cards and payments are handled on the provider's own page; BlueAdmin keeps no card data.",
+    "accountHelp": "Your organization's billing account at the payment provider. Change these details on the provider's page.",
+    "tab": {
+      "invoices": "Invoices",
+      "methods": "Payment methods"
+    },
+    "from": "From",
+    "to": "To",
+    "status": "Status",
+    "anyStatus": "Any status",
+    "export": "Export to CSV",
+    "state": {
+      "DRAFT": "Draft",
+      "OPEN": "Due",
+      "PAID": "Paid",
+      "VOID": "Void",
+      "UNCOLLECTIBLE": "Uncollectible"
+    },
+    "col": {
+      "number": "Invoice",
+      "issued": "Issued",
+      "period": "Billing period",
+      "total": "Total",
+      "due": "Amount due"
+    },
+    "dueBy": "{{amount}} by {{date}}",
+    "pdf": "PDF of invoice {{number}}",
+    "pdfShort": "PDF",
+    "method": "Payment method",
+    "card": "{{brand}} ending in {{last4}}",
+    "noMethod": "No payment method",
+    "expires": "Expires",
+    "noCards": "Card details are entered and kept only at the payment provider.",
+    "manageAt": "Manage payment methods at {{name}}",
+    "editAt": "Edit details at {{name}}",
+    "account": {
+      "name": "Name",
+      "email": "Billing email",
+      "address": "Address",
+      "taxId": "Tax ID",
+      "currency": "Currency",
+      "balance": "Balance",
+      "nextInvoice": "Next invoice"
+    }
   }
 }

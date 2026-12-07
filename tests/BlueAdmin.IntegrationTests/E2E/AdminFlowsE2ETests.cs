@@ -567,6 +567,42 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Reads_invoices_and_goes_to_the_providers_page_for_payment_methods(int width, int height)
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var id = "in_e2e_" + tag;
+        fx.Billing.Invoices[id] = new BlueAdmin.IntegrationTests.Fakes.FakeBillingGateway.FakeInvoice(id, BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, "E2E-" + tag, DateTimeOffset.UtcNow.AddDays(-3), "OPEN", 2_200_000);
+        var page = await fx.SignInAsync(fx.BillingAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/billing/bills");
+        var table = page.GetByRole(AriaRole.Region, new() { Name = "Invoices" });
+        await table.GetByText("E2E-" + tag).WaitForAsync(new() { Timeout = 20_000 });
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"bills {width}x{height}");
+
+        var status = page.GetByRole(AriaRole.Combobox, new() { Name = "Status" });
+        await status.ClickAsync();
+        await status.PressSequentiallyAsync("Paid");
+        await page.GetByRole(AriaRole.Option, new() { Name = "Paid", Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Attached });
+        await status.PressAsync("Enter");
+        await status.PressAsync("Escape");
+        await table.GetByText("E2E-" + tag).WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+
+        await page.GetByText("Payment methods", new() { Exact = true }).ClickAsync();
+        await page.GetByText("visa ending in 4242").WaitForAsync(new() { Timeout = 20_000 });
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"payment methods {width}x{height}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Manage payment methods at Test provider" }).ClickAsync();
+        await page.WaitForURLAsync(new Regex("/portal/payment_methods"), new() { Timeout = 20_000 });
+
+        await page.GotoAsync(fx.BaseUrl + "/billing/accounts");
+        await page.GetByText("0100000000").WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, $"billing accounts {width}x{height}");
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Simplified_view_shows_everyday_tabs_on_home(int width, int height)
     {
         var tag = "simple" + Guid.NewGuid().ToString("N")[..6];

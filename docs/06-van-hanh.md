@@ -69,6 +69,7 @@ Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFI
 | `BA_PLATFORMADMINURL` | Trang quản trị nền tảng BlueID, hiện ở tổng quan người điều hành |
 | `BA_SMTPHOST`, `BA_SMTPPORT`, `BA_MAILFROM` | Thư sự cố, tóm tắt, trả lời hỗ trợ; trống = không gửi (giao diện báo rõ) |
 | Sản phẩm | `BA_PRODUCTS__0__KEY`, `__NAME`, `__RESOURCE`, `__SCOPE`, `__BASEURL`, `__ADMINCENTERURL`, `__SKUS__0` … trong `deploy/products.env` (chép từ `products.env.example`, không đưa vào git; compose nạp nếu có) |
+| Cổng thanh toán (D17) | `BA_BILLING__BASEURL`, `__RESOURCE`, `__SCOPE` (mặc định `billing.admin`), `__PORTALNAME` — hợp đồng `docs/07-hop-dong-thanh-toan.md`; đặt trong `deploy/products.env`. Trống = trang hoá đơn báo "Chưa cấu hình" |
 | `BA_JOBSENABLED` | `false` tắt việc nền ở một bản `api` |
 
 ## 5. Sao lưu, khôi phục

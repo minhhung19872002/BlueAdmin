@@ -37,3 +37,10 @@ export function formatBytes(value: number, locale: string): string {
   }
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v)} ${units[i]}`;
 }
+
+/** An amount in the currency's smallest unit (as payment providers give it), e.g. 1100000 VND or 1999 USD cents. */
+export function formatMoney(minor: number, currency: string, locale: string): string {
+  const f = new Intl.NumberFormat(locale, { style: 'currency', currency });
+  const digits = f.resolvedOptions().maximumFractionDigits ?? 0;
+  return f.format(minor / 10 ** digits);
+}

@@ -12,6 +12,9 @@ public static class Systems
     public const string Drive = "DRIVE";
     public const string Office = "OFFICE";
 
+    /// <summary>The billing gateway in front of the external payment provider (D17, docs/07).</summary>
+    public const string Billing = "BILLING";
+
     public static readonly IReadOnlyList<string> Products = [Mail, Chat, Drive, Office];
 }
 

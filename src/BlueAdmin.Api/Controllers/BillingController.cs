@@ -1,6 +1,7 @@
 using BlueAdmin.Api.Auth;
 using BlueAdmin.Application.Features.Billing;
 using BlueAdmin.Application.Features.Domains;
+using BlueAdmin.Application.Integrations.Billing;
 using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Security;
 using MediatR;
@@ -24,6 +25,37 @@ public sealed class BillingController(ISender mediator) : ControllerBase
         var created = await mediator.Send(body, ct);
         return Created($"/api/support/requests/{created.Id}", created);
     }
+}
+
+/// <summary>Bills & payments and billing accounts from the billing gateway (A-044…A-046, D17, docs/07).</summary>
+[ApiController]
+[Route("api/billing")]
+public sealed class InvoicesController(ISender mediator) : ControllerBase
+{
+    [HttpGet("account")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<BillingAccountDto> Account(CancellationToken ct) => mediator.Send(new GetBillingAccount(), ct);
+
+    [HttpGet("invoices")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<InvoiceListDto> Invoices([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? status, [FromQuery] string? cursor, CancellationToken ct) =>
+        mediator.Send(new ListInvoices(from, to, status, cursor), ct);
+
+    [HttpGet("invoices/export")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public async Task<IActionResult> Export([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? status, CancellationToken ct)
+    {
+        var csv = await mediator.Send(new ExportInvoices(from, to, status), ct);
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"invoices-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpGet("invoices/{id}/document")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<BillingLink> Document(string id, CancellationToken ct) => mediator.Send(new GetInvoiceDocument(id), ct);
+
+    [HttpPost("portal")]
+    [RequirePermission(Permission.BillingManage)]
+    public Task<BillingLink> Portal([FromBody] OpenBillingPortal body, CancellationToken ct) => mediator.Send(body, ct);
 }
 
 /// <summary>Domains with merged DNS records, setup guide (spec 6.6).</summary>
