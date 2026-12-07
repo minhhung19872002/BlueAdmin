@@ -399,7 +399,8 @@
       "accountType": "Account type",
       "createdAt": "Created",
       "lastSignInAt": "Last sign-in",
-      "actions": "Actions"
+      "actions": "Actions",
+      "usageLocation": "Usage location"
     },
     "field": {
       "displayName": "Display name",
@@ -504,7 +505,8 @@
       "restored": "{{name}} is back",
       "colDeleted": "Deleted",
       "colRestoreUntil": "Can be restored until",
-      "empty": "No deleted users"
+      "empty": "No deleted users",
+      "export": "Export deleted users"
     },
     "sessionsRevoked": "Signed out of {{count}} sessions",
     "resetMfaTitle": "Reset multifactor authentication for {{name}}?",
@@ -552,7 +554,12 @@
         "ACCEPTED": "Accepted",
         "EXPIRED": "Expired"
       }
-    }
+    },
+    "filter": {
+      "domain": "Domain",
+      "location": "Country (code)"
+    },
+    "viewLabel": "View"
   },
   "operation": {
     "download": "Download results",

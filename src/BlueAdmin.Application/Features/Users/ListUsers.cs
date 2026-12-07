@@ -8,9 +8,10 @@ using MediatR;
 namespace BlueAdmin.Application.Features.Users;
 
 /// <summary>Active users list (spec 6.2.1): view, search, sort, cursor paging; licenses and sign-in state come with each row.</summary>
-public sealed record ListUsers(string View, string? Search, string? OrderBy, int Top, string? Cursor, bool Count) : IRequest<UserListDto>
+public sealed record ListUsers(string View, string? Search, string? OrderBy, int Top, string? Cursor, bool Count, string? Domain = null, string? Location = null) : IRequest<UserListDto>
 {
-    public static string BuildFilter(string view, string? search)
+    /// <summary>View, search, and the Domain and Location filters of the admin center (sign-in name on a domain; usage location, ISO 3166 alpha-2).</summary>
+    public static string BuildFilter(string view, string? search, string? domain = null, string? location = null)
     {
         var parts = new List<string>();
         var viewFilter = UserViews.Filter(view) ?? throw AppException.Invalid("view_unknown", "view");
@@ -20,8 +21,22 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
             var q = DirectoryFilter.Quote(search.Trim());
             parts.Add($"(displayName sw {q} or userPrincipalName sw {q} or mail sw {q} or givenName sw {q} or familyName sw {q})");
         }
+        if (!string.IsNullOrWhiteSpace(domain))
+        {
+            var d = domain.Trim().ToLowerInvariant();
+            if (d.Length > 253 || !DomainName.IsMatch(d)) throw AppException.Invalid("domain_invalid", "domain");
+            parts.Add($"userPrincipalName co {DirectoryFilter.Quote("@" + d)}");
+        }
+        if (!string.IsNullOrWhiteSpace(location))
+        {
+            var l = location.Trim().ToUpperInvariant();
+            if (l.Length != 2 || !l.All(char.IsAsciiLetterUpper)) throw AppException.Invalid("location_invalid", "location");
+            parts.Add($"usageLocation eq {DirectoryFilter.Quote(l)}");
+        }
         return string.Join(" and ", parts);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex DomainName = new(@"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     public static string? Order(string? orderBy) => orderBy switch
     {
@@ -47,7 +62,7 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         var result = await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
         {
-            Filter = ListUsers.BuildFilter(r.View, r.Search),
+            Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location),
             OrderBy = ListUsers.Order(r.OrderBy),
             Top = Math.Clamp(r.Top, 1, 200),
             Cursor = r.Cursor,
@@ -61,10 +76,10 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
 }
 
 /// <summary>CSV export of a whole view (spec 6.2.1), all pages, UTF-8 with BOM so spreadsheet tools read Vietnamese.</summary>
-public sealed record ExportUsers(string View, string? Search, IReadOnlyList<string> Columns) : IRequest<string>
+public sealed record ExportUsers(string View, string? Search, IReadOnlyList<string> Columns, string? Domain = null, string? Location = null) : IRequest<string>
 {
     public static readonly IReadOnlyList<string> AllColumns =
-        ["displayName", "userPrincipalName", "mail", "accountType", "accountEnabled", "licenses", "jobTitle", "department", "office", "createdAt", "lastSignInAt", "id"];
+        ["displayName", "userPrincipalName", "mail", "accountType", "accountEnabled", "licenses", "jobTitle", "department", "office", "usageLocation", "createdAt", "lastSignInAt", "id"];
 
     /// <summary>Cap of one export (100 pages of 999); larger tenants export by view or search.</summary>
     public const int MaxRows = 99_900;
@@ -84,7 +99,7 @@ public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin 
         {
             var page = (await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
             {
-                Filter = ListUsers.BuildFilter(r.View, r.Search), OrderBy = "displayName", Top = 999, Cursor = cursor,
+                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).OrThrow();
             foreach (var u in page.Items)
             {
@@ -109,10 +124,34 @@ public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin 
         "jobTitle" => u.JobTitle ?? "",
         "department" => u.Department ?? "",
         "office" => u.Office ?? "",
+        "usageLocation" => u.UsageLocation ?? "",
         "createdAt" => u.CreatedAt?.ToString("O", CultureInfo.InvariantCulture) ?? "",
         "lastSignInAt" => u.LastSignInAt?.ToString("O", CultureInfo.InvariantCulture) ?? "",
         _ => u.Id,
     };
+}
+
+/// <summary>CSV of the deleted users (admin center "Export deleted users"): who, when deleted, restorable until.</summary>
+public sealed record ExportDeletedUsers : IRequest<string>;
+
+public sealed class ExportDeletedUsersHandler(IBlueIdAdmin blueIdAdmin, IActionRecorder recorder) : IRequestHandler<ExportDeletedUsers, string>
+{
+    public async Task<string> Handle(ExportDeletedUsers r, CancellationToken ct)
+    {
+        var users = (await blueIdAdmin.ListDeletedUsersAsync(ct)).OrThrow().OrderByDescending(u => u.DeletedAt).ToList();
+        var sb = new StringBuilder(Csv.Bom);
+        sb.Append("displayName,userPrincipalName,accountType,licenses,deletedAt,restoreUntil,id\r\n");
+        foreach (var u in users)
+        {
+            sb.AppendJoin(',', new[]
+            {
+                u.DisplayName, u.UserPrincipalName, u.AccountType, string.Join(';', u.Licenses ?? []),
+                u.DeletedAt?.ToString("O", CultureInfo.InvariantCulture), u.RestoreUntil?.ToString("O", CultureInfo.InvariantCulture), u.Id,
+            }.Select(Csv.Escape)).Append("\r\n");
+        }
+        await recorder.RecordAsync("user.export", "users", "deleted", null, true, details: new Dictionary<string, string> { ["rows"] = users.Count.ToString(CultureInfo.InvariantCulture) }, ct: ct);
+        return sb.ToString();
+    }
 }
 
 public static class Csv

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd';
+import { App, Button, Checkbox, Dropdown, Grid, Input, Modal, Popover, Select, Space, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd';
 import { DownloadOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
-import { useCapabilities, useLicenseOptions, useUserMutations, useUsers, type UserRow } from '../../api/users';
+import { useCapabilities, useDomains, useLicenseOptions, useUserMutations, useUsers, type UserRow } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
@@ -14,8 +14,9 @@ import { UserPanel } from './UserPanel';
 import { OperationProgress } from './OperationProgress';
 import { useLabelledSelection } from '../../components/labelledSelection';
 
-const optionalColumns = ['jobTitle', 'department', 'office', 'accountType', 'createdAt', 'lastSignInAt'] as const;
+const optionalColumns = ['jobTitle', 'department', 'office', 'usageLocation', 'accountType', 'createdAt', 'lastSignInAt'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
+const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'];
 
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
 export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {
@@ -25,6 +26,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const { id: openId } = useParams();
   const [view, setView] = useState(initialView);
   const [search, setSearch] = useState('');
+  const [domain, setDomain] = useState<string>();
+  const [location, setLocation] = useState('');
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -40,7 +43,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [sku, setSku] = useState<string>();
 
   const cursor = cursors[cursors.length - 1];
-  const list = useUsers({ view, search, orderBy, top: 50, cursor });
+  const list = useUsers({ view, search, orderBy, top: 50, cursor, domain, location: location || undefined });
+  const domains = useDomains();
   const caps = useCapabilities();
   const licenseOptions = useLicenseOptions();
   const m = useUserMutations();
@@ -50,6 +54,11 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     setCursors([null]);
     setSelected([]);
   };
+  const changeView = (v: string) => {
+    setView(v);
+    resetPaging();
+  };
+  const screens = Grid.useBreakpoint();
 
   const cols: TableColumnsType<UserRow> = useMemo(() => {
     const base: TableColumnsType<UserRow> = [
@@ -78,6 +87,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       jobTitle: { title: t('users.col.jobTitle'), dataIndex: 'jobTitle' },
       department: { title: t('users.col.department'), dataIndex: 'department' },
       office: { title: t('users.col.office'), dataIndex: 'office' },
+      usageLocation: { title: t('users.col.usageLocation'), dataIndex: 'usageLocation' },
       accountType: { title: t('users.col.accountType'), dataIndex: 'accountType', render: (v: string) => t(`users.type.${v}`, { defaultValue: v }) },
       createdAt: { title: t('users.col.createdAt'), dataIndex: 'createdAt', render: (v: string | null) => formatDateTime(v, me.locale, me.timeZone) },
       lastSignInAt: { title: t('users.col.lastSignInAt'), dataIndex: 'lastSignInAt', render: (v: string | null) => formatDateTime(v, me.locale, me.timeZone) },
@@ -116,17 +126,18 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           {t(view === 'guests' ? 'nav.users.guests' : 'nav.users.active')}
         </Typography.Title>
       </Space>
-      <Tabs
-        activeKey={view}
-        onChange={(v) => {
-          setView(v);
-          resetPaging();
-        }}
-        items={['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'].map((v) => ({
-          key: v,
-          label: t(`users.view.${v}`),
-        }))}
-      />
+      {/* Narrow screens: Ant Design would fold the tabs into a "more" button inside the tablist (axe aria-required-children). */}
+      {screens.md === false ? (
+        <Select
+          className="ba-view-select"
+          aria-label={t('users.viewLabel')}
+          value={view}
+          onChange={changeView}
+          options={userViews.map((v) => ({ value: v, label: t(`users.view.${v}`) }))}
+        />
+      ) : (
+        <Tabs activeKey={view} onChange={changeView} items={userViews.map((v) => ({ key: v, label: t(`users.view.${v}`) }))} />
+      )}
       <Space wrap className="ba-toolbar">
         {writable && (
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.create} onClick={() => setAdding(true)}>
@@ -138,7 +149,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             {t('users.import.title')}
           </Button>
         )}
-        <Button icon={<DownloadOutlined />} href={`/api/users/export?view=${view}&search=${encodeURIComponent(search)}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
+        <Button icon={<DownloadOutlined />} href={`/api/users/export?view=${view}&search=${encodeURIComponent(search)}&domain=${encodeURIComponent(domain ?? '')}&location=${encodeURIComponent(location)}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
           {t('users.export')}
         </Button>
         <Button icon={<ReloadOutlined />} onClick={() => void list.refetch()} aria-label={t('users.refresh')} />
@@ -195,6 +206,31 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           onSearch={(v) => {
             setSearch(v.trim());
             resetPaging();
+          }}
+        />
+        <Select
+          allowClear
+          className="ba-filter-select"
+          aria-label={t('users.filter.domain')}
+          placeholder={t('users.filter.domain')}
+          value={domain}
+          onChange={(v?: string) => {
+            setDomain(v);
+            resetPaging();
+          }}
+          options={(domains.data?.ok ? (domains.data.value ?? []) : []).map((d) => ({ value: d.name, label: d.name }))}
+        />
+        <Input
+          allowClear
+          className="ba-filter-code"
+          maxLength={2}
+          aria-label={t('users.filter.location')}
+          placeholder={t('users.filter.location')}
+          value={location}
+          onChange={(e) => {
+            const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
+            setLocation(v);
+            if (v.length !== 1) resetPaging();
           }}
         />
         <Select

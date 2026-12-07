@@ -1,4 +1,5 @@
 import { App, Button, Space, Table, Typography } from 'antd';
+import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { ApiError, signInUrl } from '../../api/client';
@@ -37,6 +38,13 @@ export function DeletedUsersPage({ me }: { me: Me }) {
         {t('nav.users.deleted')}
       </Typography.Title>
       <Typography.Paragraph>{t('users.deleted.help')}</Typography.Paragraph>
+      {cap?.available && (
+        <Space className="ba-toolbar">
+          <Button icon={<DownloadOutlined />} href="/api/users/deleted/export">
+            {t('users.deleted.export')}
+          </Button>
+        </Space>
+      )}
       {cap?.awaitingRequest && <SourceState result={{ state: 'AwaitingBlueId', system: 'ID', request: cap.awaitingRequest }} systemName={t('systems.ID')} />}
       {d.list.data && d.list.data.state !== 'Ok' && <SourceState result={d.list.data} systemName={t('systems.ID')} onRetry={() => void d.list.refetch()} />}
       {cap?.available && (

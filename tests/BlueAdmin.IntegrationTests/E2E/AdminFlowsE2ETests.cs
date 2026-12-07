@@ -360,6 +360,34 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData("en", 1366, 768)]
+    [InlineData("vi", 375, 812)]
+    public async Task Filters_users_by_domain_and_country_like_the_admin_center(string lang, int width, int height)
+    {
+        var tag = "flt" + Guid.NewGuid().ToString("N")[..6];
+        var abroad = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "a@acme.test", "Abroad " + tag);
+        abroad.UsageLocation = "SG";
+        fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "h@acme.test", "Home " + tag);
+        var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/users");
+        await page.GetByRole(AriaRole.Searchbox).FillAsync(tag);
+        await page.GetByRole(AriaRole.Searchbox).PressAsync("Enter");
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Home " + tag, Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Textbox, new() { Name = lang == "vi" ? "Quốc gia (mã)" : "Country (code)" }).FillAsync("sg");
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Home " + tag, Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Abroad " + tag, Exact = true }).WaitForAsync();
+        await page.GetByRole(AriaRole.Combobox, new() { Name = lang == "vi" ? "Tên miền" : "Domain" }).ClickAsync();
+        await page.Keyboard.TypeAsync("acme");
+        await page.GetByRole(AriaRole.Option, new() { Name = "acme.test" }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await page.Locator(".ba-filter-select").GetByText("acme.test").WaitForAsync();
+        await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).ClickAsync();
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Abroad " + tag, Exact = true }).WaitForAsync();
+        await AssertAccessibleAsync(page, $"users filtered {lang} {width}x{height}");
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Restores_a_deleted_user_from_the_deleted_users_page()
     {
@@ -370,6 +398,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var row = page.GetByRole(AriaRole.Row).Filter(new() { HasText = "Deleted Person" });
         await row.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "deleted users");
+        (await page.GetByRole(AriaRole.Link, new() { Name = "Export deleted users" }).GetAttributeAsync("href")).Should().Be("/api/users/deleted/export");
         await row.GetByRole(AriaRole.Button, new() { Name = "Restore" }).ClickAsync();
         await page.GetByText("Deleted Person is back").WaitForAsync(new() { Timeout = 20_000 });
         person.DeletedAt.Should().BeNull();

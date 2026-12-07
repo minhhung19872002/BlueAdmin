@@ -21,6 +21,7 @@ public sealed class FakeUser
     public bool AccountEnabled { get; set; } = true;
     public string Locale { get; set; } = "en";
     public string TimeZone { get; set; } = "UTC";
+    public string UsageLocation { get; set; } = "VN";
     public List<string> Licenses { get; } = [];
 
     /// <summary>BlueID admin role codes (claim bid_admin_roles, request B-05).</summary>

@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import './i18n';
 import './styles.css';
 import { App } from './app/App';
+import { watchListboxNames } from './lib/listboxNames';
+
+watchListboxNames();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

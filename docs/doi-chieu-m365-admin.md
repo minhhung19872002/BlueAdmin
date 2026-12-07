@@ -113,27 +113,27 @@ Windows release health, Network connectivity, Product feedback, Agents › Agent
 | A-031 | Vai trò theo dịch vụ, xuất danh sách quản trị | Role assignments: tab Microsoft Entra ID / Exchange / Billing; Export admin list; lọc vai trò; Show all roles | trang thật | Chưa làm | BlueAdmin gộp vai trò BlueID và vai trò sản phẩm một danh sách; chia tab theo nguồn, thêm xuất danh sách quản trị | — |
 | A-032 | Đơn vị quản trị | Roles › Administrative units: danh sách, tìm | trang thật | Chưa làm | BlueID có phạm vi `ORG_UNIT` cho vai trò; cần API đọc/sửa đơn vị tổ chức — mở yêu cầu B | — |
 | A-043 | Marketplace | Danh mục sản phẩm theo nhóm, tìm, "Products you own", sắp xếp, xem chi tiết, mua | trang thật | Chưa làm | Danh mục sản phẩm Blue + SKU (từ cấu hình); mua = yêu cầu mua (A-042) | — |
-| A-044 | Hoá đơn và thanh toán | Bills & payments: tab Invoices / Payment methods; tải hoá đơn, xuất CSV, lọc trạng thái/hồ sơ thanh toán/khoảng thời gian | trang thật | Chưa làm | Mục 10 xét lại: đưa vào. Chưa có chủ dữ liệu hoá đơn trong bộ Blue — hỏi chủ sản phẩm (xem dưới) | — |
+| A-044 | Hoá đơn và thanh toán | Bills & payments: tab Invoices / Payment methods; tải hoá đơn, xuất CSV, lọc trạng thái/hồ sơ thanh toán/khoảng thời gian | trang thật | Chưa làm | D17: nhà cung cấp thanh toán bên ngoài là chủ dữ liệu hoá đơn; BlueAdmin hiển thị danh sách và dẫn sang trang của nhà cung cấp | — |
 | A-045 | Tài khoản thanh toán | Billing accounts: tab Overview / Proposals | trang thật | Chưa làm | Như A-044 | — |
-| A-046 | Phương thức thanh toán | Payment methods: thêm thẻ/tài khoản, lọc theo hồ sơ thanh toán | trang thật | Khác có chủ ý (đề xuất) | BlueAdmin không giữ thẻ thanh toán (PCI DSS); hiện thông tin chuyển khoản của nhà cung cấp | — |
+| A-046 | Phương thức thanh toán | Payment methods: thêm thẻ/tài khoản, lọc theo hồ sơ thanh toán | trang thật | Khác có chủ ý (D16) | BlueAdmin không giữ thẻ thanh toán (PCI DSS); đổi thẻ ở trang của nhà cung cấp thanh toán (D17) | — |
 | A-047 | Thông báo thanh toán | Billing notifications: ai nhận thư thanh toán (liên hệ tổ chức, quản trị viên) | trang thật | Chưa làm | Cấu hình riêng của BlueAdmin; thư nhắc hết hạn gói/hết ghế | — |
 | A-048 | Giấy phép — tự nhận và mua vĩnh viễn | Licenses: tab Subscriptions / Auto-claim policy / Perpetual software; Export to CSV | trang thật | Chưa làm | Tự nhận giấy phép cần BlueID (gán khi người dùng mở sản phẩm) — mở yêu cầu B; xuất CSV làm ngay | — |
-| A-052 | Mua tên miền | Domains: Buy domain | trang thật | Khác có chủ ý (đề xuất) | BlueAdmin không bán tên miền; hướng dẫn mua ở nhà đăng ký rồi "Thêm tên miền" | — |
+| A-052 | Mua tên miền | Domains: Buy domain | trang thật | Khác có chủ ý (D16) | BlueAdmin không bán tên miền; hướng dẫn mua ở nhà đăng ký rồi "Thêm tên miền" | — |
 | A-063 | Hết phiên khi không hoạt động | Security & privacy › Idle session timeout | trang thật | Chưa làm | Áp cho phiên của BlueAdmin (cấu hình theo tổ chức); ứng dụng Blue khác dùng thời hạn thẻ của BlueID (`policies/tokens`) | — |
 | A-064 | Chia sẻ với người ngoài | Security & privacy › Sharing (cho người dùng mời khách) | trang thật | Chưa làm | BlueID 1.26: `GET/PUT /admin/v1/policies/guest-invitations` (ai được mời, luật tên miền) | — |
 | A-065 | Đại từ, phát âm tên, hồ sơ quyền riêng tư | Security & privacy › Pronouns, Name pronunciation, Privacy profile | trang thật | Chưa làm | Hồ sơ quyền riêng tư đã có ở A-062; đại từ và phát âm tên cần trường hồ sơ ở BlueID — mở yêu cầu B | — |
 | A-066 | Ứng dụng tích hợp | Settings › Integrated apps: tab Deployed / Available / Blocked / Requested apps, Get apps, Upload custom apps | trang thật | Chưa làm | BlueID có ứng dụng doanh nghiệp (`/admin/v1/enterprise-apps`: SAML/OIDC, chỉ người được gán, gán) và đăng ký ứng dụng (`/admin/v1/applications`) | — |
-| A-067 | Quan hệ đối tác liên tổ chức | Settings › Partner relationships (GDAP) | tài liệu (trang chưa tải) | Chưa làm | Mục 10 xét lại: BlueID có chính sách liên tổ chức (`/admin/v1/policies/cross-tenant`, đối tác theo tên miền, tin MFA); quản trị thay mặt (đại lý) — chờ chủ sản phẩm (danh sách dưới) | — |
+| A-067 | Quan hệ đối tác liên tổ chức | Settings › Partner relationships (GDAP) | tài liệu (trang chưa tải) | Chưa làm | BlueID có chính sách liên tổ chức (`/admin/v1/policies/cross-tenant`, đối tác theo tên miền, tin MFA) — làm; quản trị thay mặt cho đại lý (GDAP): Ngoài phạm vi đợt này (D16) | — |
 | A-068 | Hồ sơ tổ chức — các mục còn lại | Organization profile: Custom themes, Custom tiles, Data location, Help desk information, Keyboard shortcuts, Organization information, Release preferences, Send email notifications from your domain, Support integration | trang thật | Chưa làm | Đã có: Organization information, Custom tiles (A-062). Thiếu: thông tin bộ phận hỗ trợ nội bộ, phím tắt, gửi thư từ tên miền của tổ chức, vùng dữ liệu (đọc từ BlueID), chủ đề tuỳ chỉnh | — |
 | A-069 | Liên kết danh tính và đồng bộ thư mục | Health › Directory sync status (Entra Connect / Cloud Sync) | trang thật | Chưa làm | BlueID có `GET /admin/v1/federation` (IdP SAML/OIDC theo tên miền) và `GET /admin/v1/provisioning` (máy khách SCIM, tác tử đồng bộ) | — |
 | A-072 | Sự cố do quản trị viên báo | Service health: tab Overview / Issue history / Reported issues; Customize (thư báo) | trang thật | Chưa làm | BlueAdmin có lịch sử sự cố và đăng ký thư (A-070); thiếu "báo sự cố" của quản trị viên khách | — |
 | A-082 | Điểm áp dụng | Reports › Adoption Score: tab Overview / Actions; các mục Meetings, Content collaboration, Teamwork | trang thật | Chưa làm | Tính từ số liệu hoạt động sản phẩm gửi (hợp đồng 10); cần sản phẩm khai chỉ số — mở yêu cầu P | — |
 | A-091 | Lịch sử yêu cầu hỗ trợ | Service request history: xuất, lọc người tạo, trạng thái | trang thật | Chưa làm | BlueAdmin có danh sách yêu cầu (A-090); thiếu xuất CSV và lọc người tạo | — |
 | A-094 | Ứng dụng di động quản trị | Nút "Microsoft 365 Admin app" trên thanh trên cùng | trang thật | Chưa làm | Mục 10 xét lại: đưa vào dạng PWA cài được (giao diện đã chạy ở 375×812) | — |
-| A-096 | Copilot | Overview / Connectors / Prompts / Settings / Cost management | trang thật | Khác có chủ ý (đề xuất) | Bộ Blue chưa có sản phẩm AI | — |
-| A-097 | Agents | Overview, All agents (sổ đăng ký), Agent map, Tools (plugin, MCP), Settings | trang thật | Khác có chủ ý (đề xuất) | Như A-096 | — |
-| A-098 | Microsoft Search, Viva, Edge | Settings › Search & intelligence, Viva, Microsoft Edge | trang thật | Khác có chủ ý (đề xuất) | Sản phẩm riêng của Microsoft | — |
-| A-099 | Cập nhật phần mềm, thiết bị | Health › Software updates, Windows release health; Intune | trang thật | Khác có chủ ý (đề xuất) | Bộ Blue không quản lý máy Windows; chính sách thiết bị truy cập (chặn đăng nhập từ thiết bị không đạt) cần BlueID — mở yêu cầu B nếu chủ sản phẩm muốn | — |
+| A-096 | Copilot | Overview / Connectors / Prompts / Settings / Cost management | trang thật | Khác có chủ ý (D16) | Để cho một sản phẩm AI sau này, không phải bỏ vĩnh viễn | — |
+| A-097 | Agents | Overview, All agents (sổ đăng ký), Agent map, Tools (plugin, MCP), Settings | trang thật | Khác có chủ ý (D16) | Như A-096 | — |
+| A-098 | Microsoft Search, Viva, Edge | Settings › Search & intelligence, Viva, Microsoft Edge | trang thật | Khác có chủ ý (D16) | Sản phẩm riêng của Microsoft | — |
+| A-099 | Cập nhật phần mềm, thiết bị | Health › Software updates, Windows release health; Intune | trang thật | Khác có chủ ý (D16) | Bộ Blue không quản lý máy Windows; chính sách thiết bị truy cập (chặn đăng nhập từ thiết bị không đạt) cần BlueID — mở yêu cầu B nếu chủ sản phẩm muốn | — |
 
 ### Bổ sung Khác biệt cho các dòng đã có (theo trang thật)
 
@@ -141,8 +141,8 @@ Windows release health, Network connectivity, Product feedback, Agents › Agent
 |---|---|---|
 | A-001 | Điều hướng: Home, Users, Copilot, Agents, Apps, Teams & groups, Roles, Resources, Marketplace, Billing, Support, Settings, Setup, Reports, Health, các admin center | A-007 |
 | A-002 | Thẻ có "More actions", thẻ gợi ý theo tổ chức | — |
-| A-010 | Add a user, User templates, Add multiple users, Multi-factor authentication, Delete a user, tìm; lọc Commonly used, Licenses, Sign-in status, Domain, Location; Choose columns | Lọc theo tên miền và vị trí, chọn cột, mẫu (A-018) |
-| A-015 | Refresh, Export deleted users, tìm | Xuất CSV người dùng đã xoá |
+| A-010 | Add a user, User templates, Add multiple users, Multi-factor authentication, Delete a user, tìm; lọc Commonly used, Licenses, Sign-in status, Domain, Location; Choose columns | Lọc theo tên miền (`userPrincipalName co "@…"`) và quốc gia (`usageLocation`) tại BlueID, áp cả cho xuất CSV, cột "Quốc gia sử dụng" — **xong**: `Phase2UsersTests.Domain_and_location_filters_narrow_the_list_and_the_export_at_BlueID`, E2E `Filters_users_by_domain_and_country_like_the_admin_center` (1366×768, 375×812); chọn cột đã có; mẫu (A-018) còn |
+| A-015 | Refresh, Export deleted users, tìm | Xuất CSV người dùng đã xoá (`/api/users/deleted/export`, có hạn khôi phục, một dòng nhật ký) — **xong**: `Phase2UsersTests.Deleted_users_are_listed_…`, E2E `Restores_a_deleted_user_…` |
 | A-016 | Add a guest user, liên kết sang trang thư mục | — |
 | A-020 | Xem A-022 | A-022 |
 | A-021 | Hai trang riêng: Shared mailboxes, Rooms & equipment | A-025, A-026 |
@@ -160,18 +160,18 @@ Windows release health, Network connectivity, Product feedback, Agents › Agent
 | A-090 | Xem A-006, A-091 | A-006, A-091 |
 | A-003, A-004, A-011…A-014, A-017, A-042, A-081, A-095, A-100…A-102 | Không có điểm khác mới so với tài liệu | — |
 
-### Mục 10 của đặc tả — xét lại (chờ chủ sản phẩm duyệt)
+### Mục 10 của đặc tả — xét lại (chủ sản phẩm đã duyệt, D16, D17)
 
 | Mục | Đề xuất | Lý do |
 |---|---|---|
-| Hoá đơn, gói đăng ký | Đưa vào (A-043…A-045, A-047, A-048) | Có nghĩa với bộ Blue; cần chủ dữ liệu hoá đơn |
+| Hoá đơn, gói đăng ký | Đưa vào (A-043…A-045, A-047, A-048) | Nhà cung cấp thanh toán bên ngoài giữ thẻ, hoá đơn, thuế; BlueID giữ gói và ghế; BlueAdmin hiển thị (D17) |
 | Thanh toán trực tuyến (lưu thẻ) | Khác có chủ ý (A-046) | Không giữ dữ liệu thẻ |
 | Dòng lệnh / API | Đưa vào (A-009) | OpenAPI + thẻ truy cập cá nhân |
 | Ứng dụng di động quản trị | Đưa vào dạng PWA (A-094) | Giao diện đã chạy trên điện thoại |
 | Chính sách thiết bị truy cập | Đưa vào nếu BlueID làm (A-099) | Cần BlueID đánh giá thiết bị khi đăng nhập |
-| Quan hệ đối tác (GDAP) | Chính sách liên tổ chức: đưa vào (A-067); quản trị thay mặt cho đại lý: chờ chủ sản phẩm | Chỉ có nghĩa khi Blue bán qua đại lý |
+| Quan hệ đối tác (GDAP) | Chính sách liên tổ chức: đưa vào (A-067); quản trị thay mặt cho đại lý: **Ngoài phạm vi đợt này** | Chỉ có nghĩa khi Blue bán qua đại lý; để đợt sau |
 | Intune, Windows Update, Windows release health | Khác có chủ ý (A-099) | Chỉ có nghĩa với Microsoft |
-| Copilot, Agents | Khác có chủ ý (A-096, A-097) | Bộ Blue chưa có sản phẩm AI |
+| Copilot, Agents | Khác có chủ ý (A-096, A-097) | Để cho một sản phẩm AI sau này, không phải bỏ vĩnh viễn |
 | Viva, Microsoft Search, Edge, Microsoft Store, Mua tên miền | Khác có chủ ý (A-098, A-052) | Chỉ có nghĩa với Microsoft |
 
 ## Ngoài phạm vi (đặc tả mục 10) — bản 2026-12-06, xét lại ở mục "Mục 10 của đặc tả — xét lại"

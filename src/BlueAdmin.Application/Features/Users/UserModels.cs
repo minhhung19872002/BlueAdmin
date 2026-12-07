@@ -50,10 +50,11 @@ public sealed record UserRow(
     string? Department,
     string? Office,
     DateTimeOffset? CreatedAt,
-    DateTimeOffset? LastSignInAt)
+    DateTimeOffset? LastSignInAt,
+    string? UsageLocation = null)
 {
     public static UserRow From(DirectoryUser u) => new(u.Id, u.DisplayName, u.UserPrincipalName, u.Mail, u.AccountType, u.Resource?.Kind,
-        u.AccountEnabled, u.Status, u.Licenses ?? [], u.JobTitle, u.Department, u.Office, u.CreatedAt, u.LastSignInAt);
+        u.AccountEnabled, u.Status, u.Licenses ?? [], u.JobTitle, u.Department, u.Office, u.CreatedAt, u.LastSignInAt, u.UsageLocation);
 }
 
 public sealed record UserListDto(SourceDto<IReadOnlyList<UserRow>> Users, string? NextCursor, long? Count);

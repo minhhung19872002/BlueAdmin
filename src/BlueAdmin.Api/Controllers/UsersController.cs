@@ -18,14 +18,16 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [HttpGet]
     [RequirePermission(Permission.UsersRead)]
     public Task<UserListDto> List([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? orderBy = null,
-        [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool count = false, CancellationToken ct = default) =>
-        mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count), ct);
+        [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool count = false, [FromQuery] string? domain = null,
+        [FromQuery] string? location = null, CancellationToken ct = default) =>
+        mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count, domain, location), ct);
 
     [HttpGet("export")]
     [RequirePermission(Permission.UsersRead)]
-    public async Task<IActionResult> Export([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? columns = null, CancellationToken ct = default)
+    public async Task<IActionResult> Export([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? columns = null,
+        [FromQuery] string? domain = null, [FromQuery] string? location = null, CancellationToken ct = default)
     {
-        var csv = await mediator.Send(new ExportUsers(view, search, (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)), ct);
+        var csv = await mediator.Send(new ExportUsers(view, search, (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), domain, location), ct);
         return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{view}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
@@ -46,6 +48,14 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [HttpGet("deleted")]
     [RequirePermission(Permission.UsersDelete)]
     public Task<SourceDto<IReadOnlyList<DirectoryUser>>> Deleted(CancellationToken ct) => mediator.Send(new GetDeletedUsers(), ct);
+
+    [HttpGet("deleted/export")]
+    [RequirePermission(Permission.UsersDelete)]
+    public async Task<IActionResult> ExportDeleted(CancellationToken ct)
+    {
+        var csv = await mediator.Send(new ExportDeletedUsers(), ct);
+        return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"deleted-users-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
 
     [HttpPost("{id}/restore")]
     [RequirePermission(Permission.UsersDelete)]

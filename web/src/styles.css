@@ -97,6 +97,19 @@ body,
   margin-block: 12px;
 }
 
+.ba-view-select {
+  width: 100%;
+  margin-block-end: 12px;
+}
+
+.ba-filter-select {
+  min-width: 160px;
+}
+
+.ba-filter-code {
+  width: 140px;
+}
+
 .ba-search-inline {
   width: 280px;
 }

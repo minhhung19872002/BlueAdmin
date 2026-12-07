@@ -399,7 +399,8 @@
       "accountType": "Loại tài khoản",
       "createdAt": "Ngày tạo",
       "lastSignInAt": "Đăng nhập gần nhất",
-      "actions": "Thao tác"
+      "actions": "Thao tác",
+      "usageLocation": "Quốc gia sử dụng"
     },
     "field": {
       "displayName": "Tên hiển thị",
@@ -504,7 +505,8 @@
       "restored": "Đã khôi phục {{name}}",
       "colDeleted": "Đã xoá lúc",
       "colRestoreUntil": "Khôi phục được đến",
-      "empty": "Không có người dùng đã xoá"
+      "empty": "Không có người dùng đã xoá",
+      "export": "Xuất người dùng đã xoá"
     },
     "sessionsRevoked": "Đã đăng xuất {{count}} phiên",
     "resetMfaTitle": "Đặt lại xác thực đa yếu tố cho {{name}}?",
@@ -552,7 +554,12 @@
         "ACCEPTED": "Đã nhận lời",
         "EXPIRED": "Hết hạn"
       }
-    }
+    },
+    "filter": {
+      "domain": "Tên miền",
+      "location": "Quốc gia (mã)"
+    },
+    "viewLabel": "Chế độ xem"
   },
   "operation": {
     "download": "Tải kết quả",

@@ -87,6 +87,30 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Domain_and_location_filters_narrow_the_list_and_the_export_at_BlueID()
+    {
+        var tag = Unique("Loc");
+        var here = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag.ToLowerInvariant() + "a@acme.test", tag + " Here");
+        var abroad = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag.ToLowerInvariant() + "b@acme.test", tag + " Abroad");
+        abroad.UsageLocation = "SG";
+        var otherDomain = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag.ToLowerInvariant() + "c@other.test", tag + " Other");
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+
+        async Task<List<string>> Ids(string query) => (await b.GetJsonAsync<JsonElement>($"/api/users?search={tag}&top=200&{query}"))
+            .GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();
+        (await Ids("domain=acme.test")).Should().BeEquivalentTo([here.Id, abroad.Id]);
+        (await Ids("location=sg")).Should().BeEquivalentTo([abroad.Id]);
+        (await Ids("domain=ACME.test&location=VN")).Should().BeEquivalentTo([here.Id]);
+        (await Ids("domain=other.test")).Should().BeEquivalentTo([otherDomain.Id]);
+
+        var csv = await (await b.GetAsync($"/api/users/export?search={tag}&location=SG&columns=userPrincipalName,usageLocation")).Content.ReadAsStringAsync();
+        csv.Should().Contain(abroad.Upn + ",SG").And.NotContain(here.Upn);
+
+        (await b.GetAsync("/api/users?domain=not a domain")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.GetAsync("/api/users?location=VNM")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Add_user_with_license_end_to_end_and_products_provision()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);
@@ -385,8 +409,17 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         (await fx.AuditCountAsync("user.restore", back.Id)).Should().Be(1);
         (await fx.AuditCountAsync("user.delete.permanent", gone.Id)).Should().Be(1);
 
+        // Admin center "Export deleted users": one CSV row per deleted person, with the restore deadline.
+        var exported = await (await b.GetAsync("/api/users/deleted/export")).Content.ReadAsStringAsync();
+        exported.Should().StartWith("displayName,userPrincipalName,accountType,licenses,deletedAt,restoreUntil,id\r\n");
+        var deletedNow = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("csv") + "@acme.test", "Deleted For Csv");
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{deletedNow.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        exported = await (await b.GetAsync("/api/users/deleted/export")).Content.ReadAsStringAsync();
+        exported.Should().Contain(deletedNow.Upn).And.NotContain(back.Upn);
+
         using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
         (await helpdesk.GetAsync("/api/users/deleted")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await helpdesk.GetAsync("/api/users/deleted/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

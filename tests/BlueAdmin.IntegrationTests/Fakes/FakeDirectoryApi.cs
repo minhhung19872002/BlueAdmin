@@ -47,7 +47,7 @@ internal static class FakeDirectoryApi
         office = (string?)null, mobilePhone = (string?)null, businessPhone = (string?)null, employeeId = (string?)null, managerId = u.ManagerId,
         orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = "LOCAL", externalId = (string?)null,
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
-        locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = "VN",
+        locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = u.UsageLocation,
         licenses = u.Licenses.ToArray(), resource = u.ResourceKind is null ? null : new { kind = u.ResourceKind, capacity = (int?)null, location = (string?)null },
         createdAt = u.CreatedAt, updatedAt = u.UpdatedAt, lastSignInAt = u.LastSignInAt, deletedAt = u.DeletedAt,
         restoreUntil = u.DeletedAt?.AddDays(30), futureField = "ignored-by-consumers",
@@ -76,6 +76,7 @@ internal static class FakeDirectoryApi
         "status" => u => u.AccountEnabled ? "ACTIVE" : "DISABLED",
         "resourceKind" => u => u.ResourceKind,
         "locale" => u => u.Locale,
+        "usageLocation" => u => u.UsageLocation,
         _ => null,
     });
 
