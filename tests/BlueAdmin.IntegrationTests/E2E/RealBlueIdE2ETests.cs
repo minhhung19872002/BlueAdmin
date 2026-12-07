@@ -384,10 +384,11 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
                 var del = await api.DeleteAsync(BaseUrl + "/api/groups/" + groupId, new() { Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
                 output.WriteLine($"DELETE group: {del.Status}");
             }
-            // The ETag is read again: the one the PUT answered with is logged to compare (contract 1.28 ETag on GET and PUT).
+            // The ETag a PUT answers with equals the one GET gives for that version (BlueID BUG-127, 1cae978).
             var again = (await (await api.GetAsync(BaseUrl + "/api/groups/policy")).JsonAsync())!.Value;
             var fresh = again.GetProperty("eTag").GetString()!;
             output.WriteLine($"ETag after PUT: {newTag}, on GET: {fresh}");
+            fresh.Should().Be(newTag);
             // Every test word goes, also one a failed earlier run left behind.
             var kept = again.GetProperty("policy").GetProperty("value").GetProperty("naming").GetProperty("blockedWords").EnumerateArray()
                 .Select(w => w.GetString()!).Where(w => !System.Text.RegularExpressions.Regex.IsMatch(w, "^blk[0-9a-f]{8}$")).ToArray();

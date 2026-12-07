@@ -82,10 +82,7 @@ public sealed class SaveGroupPolicyHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdm
         var changed = GroupPolicyRules.Changed(current.Policy, policy);
         if (changed.Count == 0) return new GroupPolicyDto(SourceDto.From(Systems.BlueId, SourceResult<GroupPolicy>.Ok(current.Policy)), current.ETag, true);
         var saved = (await blueIdAdmin.PutGroupPolicyAsync(policy, r.IfMatch, changed, ct)).OrThrow();
-        // BlueID 1.28 answers the PUT with an ETag finer than the one its GET gives (seen on dev): the version for the next save is read again.
-        var again = await blueIdAdmin.GetGroupPolicyAsync(ct);
-        var etag = again.IsOk ? again.Value!.ETag : saved.ETag;
-        return new GroupPolicyDto(SourceDto.From(Systems.BlueId, SourceResult<GroupPolicy>.Ok(saved.Policy)), etag, admin.Has(Permission.GroupPoliciesWrite));
+        return new GroupPolicyDto(SourceDto.From(Systems.BlueId, SourceResult<GroupPolicy>.Ok(saved.Policy)), saved.ETag, admin.Has(Permission.GroupPoliciesWrite));
     }
 }
 
