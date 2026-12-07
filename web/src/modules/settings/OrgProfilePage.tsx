@@ -7,6 +7,7 @@ import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { BrandingForm, EditOrgModal } from './OrgForms';
+import { NotificationSenderCard } from './NotificationSender';
 
 /** Organization profile (spec 6.7): BlueID tenant data, custom launcher tiles and report privacy (BlueAdmin's own data). */
 export function OrgProfilePage() {
@@ -134,6 +135,7 @@ export function OrgProfilePage() {
             <Typography.Text>{t('settings.profile.concealNames')}</Typography.Text>
           </Space>
         </Card>
+        <NotificationSenderCard />
       </Space>
     </div>
   );

@@ -71,12 +71,27 @@ public sealed class BillingNotifications
     public List<string> Sent { get; set; } = [];
 }
 
+/// <summary>The organization's sender of notification mails and how the last send through BlueMail went.</summary>
+public sealed class NotificationSender
+{
+    public string? Address { get; set; }
+    public string? DisplayName { get; set; }
+    public DateTimeOffset? LastAttemptAt { get; set; }
+    public bool? LastOk { get; set; }
+
+    /// <summary>BlueMail's error code of the last failed send (the mail then went from the platform's address).</summary>
+    public string? LastError { get; set; }
+}
+
 public sealed class OrgPrefs : Entity
 {
     /// <summary>Sign admins out of BlueAdmin after this many idle minutes (A-063); null = the platform limit (60).</summary>
     public int? IdleTimeoutMinutes { get; set; }
 
     public BillingNotifications BillingNotifications { get; set; } = new();
+
+    /// <summary>Address the organization's notification mails come from (A-068, admin contract 9.1); empty = the platform's.</summary>
+    public NotificationSender NotificationSender { get; set; } = new();
 
     public List<LauncherTile> LauncherTiles { get; set; } = [];
     public ReportPrivacy ReportPrivacy { get; set; } = new();

@@ -27,6 +27,16 @@ public sealed class ProductAdmin(IDownstream downstream, IOptions<BlueAdminOptio
             AppTenant = appTenant, Accept = accept, Timeout = timeout,
         }, ct);
 
+    public async Task<SourceResult<bool>> SendNotificationMailAsync(string product, string tenantId, string fromAddress, string? fromName, IReadOnlyList<string> to,
+        string subject, string text, CancellationToken ct) =>
+        (await downstream.SendAsync(new DownstreamRequest
+        {
+            System = product.ToUpperInvariant(), Method = HttpMethod.Post, Path = Base + "/notifications/mail", Identity = CallIdentity.App, AppTenant = tenantId,
+            Body = new { from = new { address = fromAddress, name = fromName }, to, subject, text },
+            Audit = new AuditInfo("notification.mail.send", "notification", fromAddress, subject,
+                new Dictionary<string, string> { ["product"] = product, ["recipients"] = to.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }),
+        }, ct)).AsDone();
+
     private Task<SourceResult<DownstreamResponse>> Write(string product, HttpMethod method, string path, object body, AuditInfo audit, CancellationToken ct, string? ifMatch = null) =>
         downstream.SendAsync(new DownstreamRequest
         {

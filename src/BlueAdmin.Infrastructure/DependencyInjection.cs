@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddSingleton<IOperationQueue>(sp => sp.GetRequiredService<Operations.OperationQueue>());
         services.AddHostedService(sp => sp.GetRequiredService<Operations.OperationQueue>());
         services.TryAddSingleton<IEmailSender, Notifications.SmtpEmailSender>();
+        services.AddScoped<IOrgMailer, Notifications.OrgMailer>();
         services.AddSingleton<ITextResources, Notifications.TextResources>();
         services.AddSingleton<Notifications.AppSettings>();
         services.AddSingleton<BlueAdmin.Application.Features.Health.IAppSettings>(sp => sp.GetRequiredService<Notifications.AppSettings>());

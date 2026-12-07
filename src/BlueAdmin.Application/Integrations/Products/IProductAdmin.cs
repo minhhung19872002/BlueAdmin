@@ -34,6 +34,9 @@ public interface IProductAdmin
     Task<SourceResult<JsonElement>> PatchSettingsAsync(string product, string etag, IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct);
     Task<SourceResult<JsonElement>> GetAuditAsync(string product, AuditQuery query, CancellationToken ct);
     Task<SourceResult<IReadOnlyList<LinkItem>>> GetLinksAsync(string product, CancellationToken ct);
+
+    /// <summary>Admin contract 9.1 (MAIL only): a notification mail from the organization's address, with BlueAdmin's app token for the tenant.</summary>
+    Task<SourceResult<bool>> SendNotificationMailAsync(string product, string tenantId, string fromAddress, string? fromName, IReadOnlyList<string> to, string subject, string text, CancellationToken ct);
 }
 
 public sealed record AuditQuery(DateTimeOffset From, DateTimeOffset To, string? Actor, string? Action, string? Target, string? Q, int Top, string? Cursor);

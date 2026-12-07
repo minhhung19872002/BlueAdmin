@@ -255,6 +255,36 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Sends_notifications_from_an_address_of_the_organizations_domain(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            await page.GetByText("Sent from the platform's address").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Change sender" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email notifications from your domain" });
+            await dialog.GetByRole(AriaRole.Switch, new() { Name = "Use an address of your domain" }).ClickAsync();
+            await dialog.GetByLabel("Address", new() { Exact = true }).FillAsync("alerts");
+            await dialog.GetByLabel("Display name").FillAsync("Acme IT");
+            await AssertAccessibleAsync(page, $"notification sender {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            await page.GetByText("Sent from Acme IT <alerts@acme.test>").WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"organization profile sender {width}x{height}");
+        }
+        finally
+        {
+            var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/settings/notification-sender",
+                new() { DataObject = new { address = (string?)null }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Edits_the_organization_and_its_branding_in_BlueID()
     {

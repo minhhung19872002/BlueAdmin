@@ -62,6 +62,14 @@ public sealed class SettingsController(ISender mediator) : ControllerBase
     public Task<CrossTenantDto> DeleteCrossTenantPartner(string partnerTenantId, [FromQuery] string? name, CancellationToken ct) =>
         mediator.Send(new DeleteCrossTenantPartner(partnerTenantId, name), ct);
 
+    [HttpGet("notification-sender")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<NotificationSenderDto> NotificationSender(CancellationToken ct) => mediator.Send(new GetNotificationSender(), ct);
+
+    [HttpPut("notification-sender")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<NotificationSenderDto> SetNotificationSender([FromBody] SetNotificationSender body, CancellationToken ct) => mediator.Send(body, ct);
+
     [HttpGet("idle-timeout")]
     [RequirePermission(Permission.SettingsRead)]
     public Task<IdleTimeoutDto> IdleTimeout(CancellationToken ct) => mediator.Send(new GetIdleTimeout(), ct);

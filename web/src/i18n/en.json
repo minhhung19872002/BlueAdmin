@@ -405,7 +405,8 @@
     "group_name_blocked": "The group name has a word the naming policy blocks.",
     "group_name_policy": "The name is too long once the naming policy adds its prefix and suffix.",
     "profile_field_disabled": "This profile field is turned off for your organization (Settings › Security & privacy).",
-    "profile_field_too_long": "This value is too long."
+    "profile_field_too_long": "This value is too long.",
+    "sender_domain_unverified": "Only an address on a verified domain of your organization can send its notifications"
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1190,6 +1191,25 @@
       "helpdeskHelp": "Every Blue app shows this contact instead of the provider’s support. Leave all fields empty to remove it.",
       "helpdeskNone": "Not set: people see the provider’s support",
       "httpsRule": "Use an https:// address"
+    },
+    "sender": {
+      "title": "Email notifications from your domain",
+      "help": "Digests of the message center, license reminders and shared posts can come from an address of your organization instead of the platform's. BlueMail sends them.",
+      "noMail": "BlueMail is not connected: notifications come from the platform's address.",
+      "from": "Sent from {{address}}",
+      "platform": "Sent from the platform's address",
+      "notProvided": "BlueMail does not send for organizations yet, so the last notification came from the platform's address.",
+      "failed": "The last notification could not be sent from your address ({{code}}); it came from the platform's address.",
+      "lastSent": "Last sent from your address on {{date}}",
+      "edit": "Change sender",
+      "useOwn": "Use an address of your domain",
+      "local": "Address",
+      "localRule": "Enter the part before @",
+      "domain": "Domain",
+      "domainRule": "Choose a verified domain",
+      "name": "Display name",
+      "editHelp": "Only verified domains are listed. The address does not need a mailbox; replies to it are not delivered.",
+      "saved": "Sender saved"
     }
   },
   "health": {

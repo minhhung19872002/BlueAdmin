@@ -51,6 +51,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// </summary>
     public ConcurrentDictionary<string, (string[] Categories, Dictionary<string, Dictionary<string, int>> Users)> Adoption { get; } = new();
 
+    /// <summary>Notification mails taken (admin contract 9.1, MAIL only): tenant, from, name, recipients, subject.</summary>
+    public ConcurrentQueue<(string Tid, string From, string? Name, string[] To, string Subject)> NotificationMails { get; } = new();
+
+    /// <summary>Off = the product has no /notifications/mail yet (404, as before P-MAIL-16).</summary>
+    public bool TakesNotifications { get; set; } = true;
+
     /// <summary>sub → (state, since).</summary>
     public ConcurrentDictionary<string, (string State, DateTimeOffset Since)> Provisioning { get; } = new();
     public ConcurrentDictionary<string, Dictionary<string, JsonElement>> Cards { get; } = new();
@@ -580,6 +586,21 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             return Contacts.TryGetValue(id, out var x) && x.TenantId == tid ? Ok(ContactDto(x), ctx, x.Etag) : Fail(404, "contact_not_found");
         });
 
+        g.MapPost("/notifications/mail", async (HttpContext ctx) =>
+        {
+            if (Key != "MAIL" || !TakesNotifications) return Results.NotFound();
+            var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, Resource);
+            if (jwt is null || !jwt.TryGetClaim("idtyp", out var idtyp) || idtyp.Value != "app" || !FakeBlueId.Values(jwt, "roles").Contains("AdminCenter.Read")) return Fail(403, "forbidden");
+            var body = await ctx.Request.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            var from = body.GetProperty("from").GetProperty("address").GetString()!;
+            var name = body.GetProperty("from").TryGetProperty("name", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.String ? n.GetString() : null;
+            var to = body.GetProperty("to").EnumerateArray().Select(x => x.GetString()!).ToArray();
+            if (to.Length is 0 or > 100) return Fail(400, "field_invalid", "to");
+            var domain = from[(from.IndexOf('@', StringComparison.Ordinal) + 1)..];
+            if (!blueId.Data.Tenants.TryGetValue(jwt.GetClaim("tid").Value, out var tenant) || !tenant.Domains.Any(d => string.Equals(d.Name, domain, StringComparison.OrdinalIgnoreCase))) return Fail(422, "sender_domain_not_allowed", "from.address");
+            NotificationMails.Enqueue((jwt.GetClaim("tid").Value, from, name, to, body.GetProperty("subject").GetString()!));
+            return Ok(new { id = Guid.NewGuid().ToString() }, ctx, status: 202);
+        });
         g.MapPost("/contacts", async (HttpContext ctx) =>
         {
             var (caller, tid, err) = await AuthAsync(ctx);

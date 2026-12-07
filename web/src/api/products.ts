@@ -247,3 +247,26 @@ export function useCrossTenant() {
     }),
   };
 }
+
+/** Email notifications from the organization's domain (A-068, admin contract 9.1): sent by BlueMail, else from the platform's address. */
+export interface NotificationSender {
+  address: string | null;
+  displayName: string | null;
+  domains: Source<string[]>;
+  mailConfigured: boolean;
+  lastAttemptAt: string | null;
+  lastOk: boolean | null;
+  lastError: string | null;
+  canEdit: boolean;
+}
+
+export function useNotificationSender() {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({ queryKey: ['notification-sender'], queryFn: ({ signal }) => http.get<NotificationSender>('/api/settings/notification-sender', signal) }),
+    save: useMutation({
+      mutationFn: (b: { address: string | null; displayName: string | null }) => http.put<NotificationSender>('/api/settings/notification-sender', b),
+      onSuccess: (d) => qc.setQueryData(['notification-sender'], d),
+    }),
+  };
+}

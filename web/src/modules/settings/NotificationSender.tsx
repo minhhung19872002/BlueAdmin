@@ -1,0 +1,197 @@
+import { useState } from "react";
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Switch,
+  Typography,
+} from "antd";
+import { useTranslation } from "react-i18next";
+import {
+  useNotificationSender,
+  type NotificationSender,
+} from "../../api/products";
+import { errorText } from "../../components/Gated";
+import { SourceState } from "../../components/SourceState";
+
+/** Organization profile › email notifications from your domain (A-068, like the M365 setting of the same name). */
+export function NotificationSenderCard() {
+  const { t, i18n } = useTranslation();
+  const { get } = useNotificationSender();
+  const [editing, setEditing] = useState(false);
+  const d = get.data;
+  if (!d) return null;
+  return (
+    <Card title={t("settings.sender.title")}>
+      <Space orientation="vertical" className="ba-full">
+        <Typography.Paragraph type="secondary">
+          {t("settings.sender.help")}
+        </Typography.Paragraph>
+        {!d.mailConfigured && (
+          <Alert
+            role="status"
+            type="info"
+            showIcon
+            title={t("settings.sender.noMail")}
+          />
+        )}
+        <Typography.Text>
+          {d.address
+            ? t("settings.sender.from", {
+                address: d.displayName
+                  ? `${d.displayName} <${d.address}>`
+                  : d.address,
+              })
+            : t("settings.sender.platform")}
+        </Typography.Text>
+        {d.address && d.lastOk === false && (
+          <Alert
+            role="status"
+            type="warning"
+            showIcon
+            title={
+              d.lastError === "not_provided"
+                ? t("settings.sender.notProvided")
+                : t("settings.sender.failed", { code: d.lastError ?? "" })
+            }
+          />
+        )}
+        {d.address && d.lastOk && d.lastAttemptAt && (
+          <Typography.Text type="secondary">
+            {t("settings.sender.lastSent", {
+              date: new Date(d.lastAttemptAt).toLocaleString(i18n.language),
+            })}
+          </Typography.Text>
+        )}
+        {d.canEdit && (
+          <div>
+            <Button onClick={() => setEditing(true)}>
+              {t("settings.sender.edit")}
+            </Button>
+          </div>
+        )}
+      </Space>
+      {editing && <EditSender d={d} onClose={() => setEditing(false)} />}
+    </Card>
+  );
+}
+
+function EditSender({
+  d,
+  onClose,
+}: {
+  d: NotificationSender;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const { save, get } = useNotificationSender();
+  const domains = d.domains.value ?? [];
+  const at = d.address?.indexOf("@") ?? -1;
+  const [own, setOwn] = useState(d.address !== null);
+  const [form] = Form.useForm<{
+    local: string;
+    domain: string;
+    displayName?: string;
+  }>();
+  const submit = async () => {
+    const v = own ? await form.validateFields() : null;
+    save
+      .mutateAsync(
+        v
+          ? {
+              address: `${v.local.trim()}@${v.domain}`,
+              displayName: v.displayName?.trim() || null,
+            }
+          : { address: null, displayName: null },
+      )
+      .then(
+        () => {
+          void message.success(t("settings.sender.saved"));
+          onClose();
+        },
+        (e: unknown) => void message.error(errorText(t, e)),
+      );
+  };
+  return (
+    <Modal
+      open
+      title={t("settings.sender.title")}
+      onCancel={onClose}
+      onOk={() => void submit()}
+      okText={t("common.save")}
+      confirmLoading={save.isPending}
+    >
+      <Space orientation="vertical" className="ba-full">
+        <Space>
+          <Switch
+            checked={own}
+            onChange={setOwn}
+            aria-label={t("settings.sender.useOwn")}
+          />
+          <Typography.Text>{t("settings.sender.useOwn")}</Typography.Text>
+        </Space>
+        {own &&
+          (d.domains.ok ? (
+            <Form
+              form={form}
+              layout="vertical"
+              initialValues={{
+                local: at > 0 ? d.address!.slice(0, at) : "",
+                domain: at > 0 ? d.address!.slice(at + 1) : domains[0],
+                displayName: d.displayName ?? "",
+              }}
+            >
+              <Form.Item
+                name="local"
+                label={t("settings.sender.local")}
+                rules={[
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: t("settings.sender.localRule"),
+                  },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+              <Form.Item
+                name="domain"
+                label={t("settings.sender.domain")}
+                rules={[
+                  { required: true, message: t("settings.sender.domainRule") },
+                ]}
+              >
+                <Select
+                  aria-label={t("settings.sender.domain")}
+                  options={domains.map((x) => ({ value: x, label: x }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="displayName"
+                label={t("settings.sender.name")}
+                rules={[{ max: 64 }]}
+              >
+                <Input />
+              </Form.Item>
+              <Typography.Paragraph type="secondary">
+                {t("settings.sender.editHelp")}
+              </Typography.Paragraph>
+            </Form>
+          ) : (
+            <SourceState
+              result={d.domains}
+              systemName="BlueID"
+              onRetry={() => void get.refetch()}
+            />
+          ))}
+      </Space>
+    </Modal>
+  );
+}

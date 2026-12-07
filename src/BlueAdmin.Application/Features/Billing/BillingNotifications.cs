@@ -74,7 +74,7 @@ public sealed record TenantSubscriptions(string TenantId, IReadOnlyList<TenantSu
 /// <summary>Sends the reminder before a subscription ends, once per subscription period, to the tenant's billing recipients.</summary>
 public static class BillingReminders
 {
-    public static async Task<int> SendDueAsync(IBlueAdminDb db, IEmailSender email, ITextResources text, string publicUrl, DateTimeOffset now,
+    public static async Task<int> SendDueAsync(IBlueAdminDb db, IOrgMailer email, ITextResources text, string publicUrl, DateTimeOffset now,
         IReadOnlyList<TenantSubscriptions> tenants, CancellationToken ct)
     {
         if (!email.Enabled || tenants.Count == 0) return 0;
@@ -100,7 +100,7 @@ public static class BillingReminders
                     ["url"] = publicUrl.TrimEnd('/') + "/billing/licenses",
                 };
                 var kind = s.Trial ? "trial" : "renewal";
-                if (await email.SendAsync(n.Recipients, text.Get(n.Locale, $"email.billing.{kind}.subject", args), text.Get(n.Locale, $"email.billing.{kind}.body", args), ct))
+                if (await email.SendAsync(p.TenantId!, n.Recipients, text.Get(n.Locale, $"email.billing.{kind}.subject", args), text.Get(n.Locale, $"email.billing.{kind}.body", args), ct))
                 {
                     marks.Add(mark);
                     sent++;

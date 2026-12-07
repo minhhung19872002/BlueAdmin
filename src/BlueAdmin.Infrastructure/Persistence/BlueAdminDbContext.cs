@@ -121,6 +121,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.ReportPrivacy));
             Json(e.Property(x => x.UserTemplates));
             Json(e.Property(x => x.BillingNotifications));
+            Json(e.Property(x => x.NotificationSender));
             e.HasIndex(x => x.TenantId).IsUnique();
         });
         b.Entity<AdminAction>(e =>

@@ -405,7 +405,8 @@
     "group_name_blocked": "Tên nhóm có từ bị chính sách đặt tên chặn.",
     "group_name_policy": "Tên quá dài sau khi chính sách đặt tên thêm tiền tố và hậu tố.",
     "profile_field_disabled": "Trường hồ sơ này đang tắt cho tổ chức (Cài đặt › Bảo mật và quyền riêng tư).",
-    "profile_field_too_long": "Giá trị quá dài."
+    "profile_field_too_long": "Giá trị quá dài.",
+    "sender_domain_unverified": "Chỉ địa chỉ thuộc tên miền đã xác minh của tổ chức mới gửi được thư thông báo"
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1190,6 +1191,25 @@
       "helpdeskHelp": "Mọi ứng dụng Blue hiện liên hệ này thay cho hỗ trợ của nhà cung cấp. Để trống mọi ô để gỡ.",
       "helpdeskNone": "Chưa đặt: người dùng thấy hỗ trợ của nhà cung cấp",
       "httpsRule": "Dùng địa chỉ https://"
+    },
+    "sender": {
+      "title": "Thư thông báo từ tên miền của bạn",
+      "help": "Tóm tắt trung tâm thông báo, nhắc gia hạn giấy phép và bài được chia sẻ có thể gửi từ một địa chỉ của tổ chức thay cho địa chỉ của nền tảng. BlueMail gửi các thư này.",
+      "noMail": "Chưa kết nối BlueMail: thư thông báo đi từ địa chỉ của nền tảng.",
+      "from": "Gửi từ {{address}}",
+      "platform": "Gửi từ địa chỉ của nền tảng",
+      "notProvided": "BlueMail chưa nhận gửi thay tổ chức, nên thư thông báo gần nhất đi từ địa chỉ của nền tảng.",
+      "failed": "Thư thông báo gần nhất không gửi được từ địa chỉ của bạn ({{code}}); thư đã đi từ địa chỉ của nền tảng.",
+      "lastSent": "Lần gửi gần nhất từ địa chỉ của bạn: {{date}}",
+      "edit": "Đổi người gửi",
+      "useOwn": "Dùng địa chỉ thuộc tên miền của bạn",
+      "local": "Địa chỉ",
+      "localRule": "Nhập phần trước @",
+      "domain": "Tên miền",
+      "domainRule": "Chọn một tên miền đã xác minh",
+      "name": "Tên hiển thị",
+      "editHelp": "Chỉ liệt kê tên miền đã xác minh. Địa chỉ không cần là hộp thư; thư trả lời gửi tới đó sẽ không được nhận.",
+      "saved": "Đã lưu người gửi"
     }
   },
   "health": {

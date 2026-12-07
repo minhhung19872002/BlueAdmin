@@ -626,6 +626,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("launcher_tiles");
 
+                    b.Property<string>("NotificationSender")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("notification_sender");
+
                     b.Property<string>("ReportPrivacy")
                         .IsRequired()
                         .HasColumnType("jsonb")

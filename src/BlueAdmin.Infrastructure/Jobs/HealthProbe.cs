@@ -175,7 +175,7 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
 }
 
 /// <summary>Daily/weekly message-center digests (spec 6.8).</summary>
-public sealed class DigestJob(IBlueAdminDb db, IEmailSender email, ITextResources text, IPublicUrl publicUrl, IClock clock)
+public sealed class DigestJob(IBlueAdminDb db, IOrgMailer email, ITextResources text, IPublicUrl publicUrl, IClock clock)
 {
     public Task<int> RunAsync(CancellationToken ct) => Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
 }
@@ -184,7 +184,7 @@ public sealed class DigestJob(IBlueAdminDb db, IEmailSender email, ITextResource
 /// Billing reminders (A-047), once a day: subscriptions of every tenant from BlueID's <c>/internal/v1/tenants</c> (contract 10, app token
 /// <c>internal.tenants.read</c>), and an email to the tenant's billing recipients before one ends.
 /// </summary>
-public sealed class BillingReminderJob(IBlueAdminDb db, IDownstream downstream, IEmailSender email, ITextResources text, IPublicUrl publicUrl, IClock clock)
+public sealed class BillingReminderJob(IBlueAdminDb db, IDownstream downstream, IOrgMailer email, ITextResources text, IPublicUrl publicUrl, IClock clock)
 {
     public async Task<int> RunAsync(CancellationToken ct)
     {

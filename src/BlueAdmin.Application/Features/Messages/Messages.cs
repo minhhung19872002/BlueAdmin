@@ -113,7 +113,7 @@ public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin
 /// <summary>Shares a post by email with colleagues (spec 6.8); audited.</summary>
 public sealed record SharePost(Guid Id, IReadOnlyList<string> Emails, string? Note) : IRequest<Unit>;
 
-public sealed class SharePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IEmailSender email, ITextResources text, IActionRecorder recorder, IPublicUrl publicUrl)
+public sealed class SharePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IOrgMailer email, ITextResources text, IActionRecorder recorder, IPublicUrl publicUrl)
     : IRequestHandler<SharePost, Unit>
 {
     public async Task<Unit> Handle(SharePost r, CancellationToken ct)
@@ -132,7 +132,7 @@ public sealed class SharePostHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
             ["note"] = r.Note?.Trim() ?? "",
             ["link"] = publicUrl.Value.TrimEnd('/') + "/messages/" + post.Id,
         };
-        var sent = await email.SendAsync(to, text.Get(admin.Locale, "email.share.subject", args), text.Get(admin.Locale, "email.share.body", args), ct);
+        var sent = await email.SendAsync(admin.TenantId, to, text.Get(admin.Locale, "email.share.subject", args), text.Get(admin.Locale, "email.share.body", args), ct);
         await recorder.RecordAsync("messages.share", "post", post.Id.ToString("D"), post.Title.Resolve("en"), sent, sent ? null : "email_failed",
             new Dictionary<string, string> { ["recipients"] = to.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct);
         if (!sent) throw new AppException(502, "email_failed");
@@ -204,7 +204,7 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
 /// <summary>Builds and sends due digests (Hangfire job, every 15 minutes).</summary>
 public static class Digests
 {
-    public static async Task<int> SendDueAsync(IBlueAdminDb db, IEmailSender email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
+    public static async Task<int> SendDueAsync(IBlueAdminDb db, IOrgMailer email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
     {
         if (!email.Enabled) return 0;
         var sent = 0;
@@ -221,7 +221,7 @@ public static class Digests
             var lines = string.Join("\n", posts.Select(x => "• " + x.Title.Resolve(p.Locale) + (x.ActBy is { } a ? " (" + text.Get(p.Locale, "email.digest.actBy", new Dictionary<string, string> { ["date"] = a.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }) + ")" : "")
                 + "\n  " + publicUrl.TrimEnd('/') + "/messages/" + x.Id));
             var args = new Dictionary<string, string> { ["count"] = posts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["posts"] = lines, ["link"] = publicUrl.TrimEnd('/') + "/messages" };
-            if (await email.SendAsync([p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.digest.subject", args), text.Get(p.Locale, "email.digest.body", args), ct)) sent++;
+            if (await email.SendAsync(p.TenantId!, [p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.digest.subject", args), text.Get(p.Locale, "email.digest.body", args), ct)) sent++;
         }
         await db.SaveChangesAsync(ct);
         return sent;

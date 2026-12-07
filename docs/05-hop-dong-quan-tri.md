@@ -354,6 +354,27 @@ GET /blueadmin/v1/domains/acme.vn/records?check=true
 mang `"tags": ["security"]` (vd. chia sẻ ra ngoài, chuyển tiếp thư ra ngoài); thương hiệu sản phẩm nhận được mang `"tags": ["branding"]`
 (vd. `logoUrl`, `accentColor`) — BlueAdmin ghi cả vào đây khi quản trị viên đổi thương hiệu tổ chức.
 
+### 9.1. `POST /blueadmin/v1/notifications/mail` — thư thông báo từ tên miền của tổ chức (thêm 2026-12-07, tuỳ chọn, chỉ MAIL)
+
+Cho mục "Gửi thư thông báo từ tên miền của bạn" của Hồ sơ tổ chức (A-068): thư BlueAdmin gửi **cho người của tổ chức** (tóm tắt trung tâm
+thông báo, nhắc gia hạn giấy phép, bài được chia sẻ) đi từ địa chỉ tổ chức chọn thay cho địa chỉ chung của nền tảng. Gọi bằng **thẻ ứng
+dụng** của BlueAdmin cho tenant (mục 2; việc nền không có người đăng nhập).
+
+```json
+{ "from": { "address": "thongbao@contoso.vn", "name": "Contoso IT" },
+  "to": ["a@contoso.vn", "b@ngoai.example"],
+  "subject": "…", "text": "…" }
+```
+
+- `from.address`: tên miền của nó **đã xác minh** ở BlueID cho tenant này **và** BlueMail ký DKIM được cho tên miền đó; không cần là hộp thư
+  có thật (thư trả lời không tới đâu thì BlueMail ghi `Auto-Submitted: auto-generated`). Khác → `422 sender_domain_not_allowed`
+  (`field: from.address`). `from.name` ≤ 64 ký tự, tuỳ chọn.
+- `to`: 1–100 địa chỉ (BlueAdmin gửi Bcc từng lô); `subject` ≤ 200 ký tự, không xuống dòng; `text` thuần, ≤ 100 000 ký tự. Sai →
+  `400 field_invalid` với `field`.
+- Trả `202 { "id": "…" }` khi đã nhận vào hàng đợi gửi; BlueMail tự thử lại việc giao. Giới hạn gửi của tenant → `429 rate_limited`.
+- BlueMail ghi nhật ký của nó (mục 11) với người gửi là ứng dụng BlueAdmin.
+- Chưa có → `404`: BlueAdmin gửi bằng địa chỉ chung của nền tảng như trước và trang ghi "BlueMail chưa nhận gửi thay".
+
 ## 10. Báo cáo sử dụng
 
 ### 10.1. `GET /blueadmin/v1/reports`
@@ -509,3 +530,4 @@ GET /blueadmin/v1/audit?from=2026-12-01T00:00:00Z&to=2026-12-06T00:00:00Z&actor=
 |---|---|---|
 | 1.0 | 2026-12-06 | Bản đầu (Phase 0). Chờ chủ sản phẩm duyệt; yêu cầu tới từng sản phẩm: `docs/yeu-cau/` |
 | 1.0 (mở rộng) | 2026-12-07 | Thêm 10.3 báo cáo `adoption` (tuỳ chọn, thiếu → `404 report_not_found`). Không đổi nghĩa gì sẵn có |
+| 1.0 (mở rộng) | 2026-12-07 | Thêm 9.1 `POST /notifications/mail` (tuỳ chọn, chỉ MAIL, thiếu → `404`): thư thông báo từ tên miền của tổ chức. Không đổi nghĩa gì sẵn có |
