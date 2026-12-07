@@ -78,7 +78,7 @@ export function OperatorOverviewPage() {
         </Typography.Paragraph>
       )}
       {d?.tenants.ok && (
-        <div className="ba-table-scroll">
+        <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table<PlatformTenant>
             rowKey="id"
             size="small"

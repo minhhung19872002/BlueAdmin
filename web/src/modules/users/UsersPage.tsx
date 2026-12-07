@@ -280,7 +280,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       {data && !data.ok && <SourceState result={data} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       {/* Scrolls in a wrapper, not with scroll.x: Ant Design would copy "select all" into a hidden measuring row (axe aria-hidden-focus). */}
-      <div className="ba-table-scroll">
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<UserRow> rowKey="id" size="middle" loading={list.isFetching} columns={cols} dataSource={rows} pagination={false} rowSelection={selection} />
       </div>
       <Space className="ba-pager">

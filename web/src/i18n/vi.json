@@ -721,6 +721,7 @@
     "progress": "Tiến độ"
   },
   "groups": {
+    "typeLabel": "Loại nhóm",
     "deleted": {
       "help": "BlueID giữ nhóm đã xoá 30 ngày. Khôi phục trả lại địa chỉ thư, thành viên, chủ sở hữu, chỗ lồng nhau, giấy phép và vai trò sản phẩm như lúc xoá.",
       "empty": "Không có nhóm đã xoá.",

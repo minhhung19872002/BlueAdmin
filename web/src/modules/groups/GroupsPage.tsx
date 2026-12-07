@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Input, List, Popconfirm, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -32,13 +32,16 @@ export function GroupsPage() {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.groups.active')}
       </Typography.Title>
-      <Tabs
-        activeKey={type}
+      {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a phone, which screen readers cannot use (axe). */}
+      <Segmented
+        className="ba-gap"
+        aria-label={t('groups.typeLabel')}
+        value={type}
         onChange={(v) => {
           setType(v);
           setCursors([null]);
         }}
-        items={types.map((k) => ({ key: k, label: t(`groups.type.${k || 'ALL'}`) }))}
+        options={types.map((k) => ({ value: k, label: t(`groups.type.${k || 'ALL'}`) }))}
       />
       <Space wrap className="ba-toolbar">
         <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>

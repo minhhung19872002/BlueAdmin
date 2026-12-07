@@ -721,6 +721,7 @@
     "progress": "Progress"
   },
   "groups": {
+    "typeLabel": "Group type",
     "deleted": {
       "help": "BlueID keeps a deleted group for 30 days. Restoring brings back its email address, members, owners, nesting, licenses and product roles as they were when it was deleted.",
       "empty": "No deleted groups.",

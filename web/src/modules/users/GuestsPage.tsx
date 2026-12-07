@@ -41,7 +41,7 @@ export function GuestsPage({ me }: { me: Me }) {
         </GatedButton>
       </Space>
       {g.list.data && g.list.data.state !== 'Ok' && <SourceState result={g.list.data} systemName={t('systems.ID')} onRetry={() => void g.list.refetch()} />}
-      <div className="ba-table-scroll">
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<Guest>
           rowKey="id"
           loading={g.list.isPending}

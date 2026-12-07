@@ -10,14 +10,17 @@ namespace BlueAdmin.IntegrationTests.E2E;
 [Trait("Category", "E2E")]
 public sealed class AdminFlowsE2ETests(E2EFixture fx)
 {
-    private static async Task AssertAccessibleAsync(IPage page, string where)
+    private static async Task AssertAccessibleAsync(IPage page, string where) =>
+        (await SeriousAxeViolationsAsync(page)).Should().BeEmpty($"WCAG 2.1 AA on {where}");
+
+    /// <summary>Serious and critical WCAG 2.1 AA violations axe finds on the page once it has settled.</summary>
+    private static async Task<List<string>> SeriousAxeViolationsAsync(IPage page)
     {
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.WaitForTimeoutAsync(400); // let entry animations settle so colours are final
         var result = await page.RunAxe(new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
-        var serious = result.Violations.Where(v => v.Impact is "serious" or "critical")
+        return result.Violations.Where(v => v.Impact is "serious" or "critical")
             .Select(v => $"{v.Id}: {v.Help} -> {string.Join(" | ", v.Nodes.Take(3).Select(n => n.Html + " :: " + string.Join(";", n.Any.Select(a => a.Message))))}").ToList();
-        serious.Should().BeEmpty($"WCAG 2.1 AA on {where}");
     }
 
     [Theory]
@@ -336,13 +339,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
     /// <summary>No page of the admin center makes a phone scroll sideways (spec: 375×812); wide content scrolls inside its own box.</summary>
     [Fact]
-    public async Task No_page_scrolls_sideways_on_a_phone()
+    public async Task No_page_scrolls_sideways_or_fails_axe_on_a_phone()
     {
         string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(fx.GlobalAdmin, 375, 812);
         try
         {
             var wide = new List<string>();
+            var inaccessible = new List<string>();
             foreach (var path in paths)
             {
                 await page.GotoAsync(fx.BaseUrl + path);
@@ -350,8 +354,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
                 await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
                 var widths = await page.EvaluateAsync<int[]>("[document.documentElement.scrollWidth, window.innerWidth]");
                 if (widths[0] > widths[1]) wide.Add($"{path} {widths[0]}px");
+                // Every page, not only the ones a flow visits, is checked by axe on a phone.
+                foreach (var v in await SeriousAxeViolationsAsync(page)) inaccessible.Add($"{path}: {v}");
             }
             wide.Should().BeEmpty("every page fits 375 px wide");
+            inaccessible.Should().BeEmpty("WCAG 2.1 AA on every page at 375 px");
         }
         finally
         {
@@ -534,7 +541,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var name = "E2E Group " + Guid.NewGuid().ToString("N")[..6];
         var page = await fx.SignInAsync(fx.GlobalAdmin);
         await page.GotoAsync(fx.BaseUrl + "/groups");
-        await page.GetByRole(AriaRole.Tab, new() { Name = "Distribution" }).ClickAsync();
+        await page.Locator(".ant-segmented-item-label", new() { HasText = "Distribution" }).ClickAsync();
         (await page.GetByRole(AriaRole.Link, new() { Name = "Export" }).GetAttributeAsync("href")).Should().Be("/api/groups/export?type=DISTRIBUTION&search=");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add a group" }).First.ClickAsync();
         var drawer = page.GetByRole(AriaRole.Dialog);
