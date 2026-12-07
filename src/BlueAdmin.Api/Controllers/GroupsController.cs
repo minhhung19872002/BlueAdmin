@@ -19,6 +19,14 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     public Task<GroupListDto> List([FromQuery] string? type = null, [FromQuery] string? search = null, [FromQuery] int top = 50, [FromQuery] string? cursor = null, CancellationToken ct = default) =>
         mediator.Send(new ListGroups(type, search, top, cursor), ct);
 
+    [HttpGet("export")]
+    [RequirePermission(Permission.GroupsRead)]
+    public async Task<IActionResult> Export([FromQuery] string? type = null, [FromQuery] string? search = null, CancellationToken ct = default)
+    {
+        var csv = await mediator.Send(new ExportGroups(type, search), ct);
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"groups-{(string.IsNullOrEmpty(type) ? "all" : type.ToLowerInvariant())}-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     [HttpGet("{id}")]
     [RequirePermission(Permission.GroupsRead)]
     public Task<GroupDetailDto> Get(string id, [FromQuery] string? membersCursor = null, CancellationToken ct = default) => mediator.Send(new GetGroup(id, membersCursor), ct);

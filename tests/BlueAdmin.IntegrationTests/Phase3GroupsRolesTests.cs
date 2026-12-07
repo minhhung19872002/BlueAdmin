@@ -31,6 +31,17 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         all.GetProperty("capabilities").GetProperty("create").GetProperty("available").GetBoolean().Should().BeTrue("POST /admin/v1/groups (contract 1.23, B-14)");
         all.GetProperty("capabilities").GetProperty("restore").GetProperty("available").GetBoolean().Should().BeTrue("POST /admin/v1/groups/{id}/restore (contract 1.25, B-19)");
         all.GetProperty("capabilities").GetProperty("members").GetProperty("available").GetBoolean().Should().BeTrue();
+
+        // Export (A-022): the same type and search, as CSV, paged through BlueID; one audit row.
+        var csv = await b.GetAsync($"/api/groups/export?search={tag}&type=DISTRIBUTION");
+        csv.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        csv.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        var text = await csv.Content.ReadAsStringAsync();
+        var lines = text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        lines[0].Should().Be("displayName,mail,type,membership,visibility,description,createdAt,id");
+        lines.Skip(1).Should().ContainSingle().Which.Should().Contain(dist.Id).And.Contain("DISTRIBUTION");
+        text.Should().NotContain(sec.Id);
+        (await fx.AuditCountAsync("group.export", "DISTRIBUTION")).Should().BeGreaterThanOrEqualTo(1);
     }
 
     [Fact]

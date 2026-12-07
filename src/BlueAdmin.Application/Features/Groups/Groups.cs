@@ -64,6 +64,42 @@ public sealed class ListGroupsHandler(IBlueIdDirectory directory, IBlueIdAdmin b
     }
 }
 
+/// <summary>Groups of a type and search as CSV (admin center "Export", inventory A-022): BlueAdmin pages through BlueID's list.</summary>
+public sealed record ExportGroups(string? Type, string? Search) : IRequest<string>
+{
+    public const int MaxRows = 99_900;
+}
+
+public sealed class ExportGroupsHandler(IBlueIdDirectory directory, IActionRecorder recorder) : IRequestHandler<ExportGroups, string>
+{
+    public async Task<string> Handle(ExportGroups r, CancellationToken ct)
+    {
+        if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
+        var sb = new System.Text.StringBuilder(Csv.Bom);
+        sb.Append("displayName,mail,type,membership,visibility,description,createdAt,id\r\n");
+        string? cursor = null;
+        var rows = 0;
+        do
+        {
+            var page = (await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(r.Type, r.Search), Top = 999, Cursor = cursor }, ct)).OrThrow();
+            foreach (var g in page.Items)
+            {
+                sb.AppendJoin(',', new[]
+                {
+                    g.DisplayName, g.Mail ?? "", g.Type, g.Membership, g.Visibility ?? "", g.Description ?? "",
+                    g.CreatedAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "", g.Id,
+                }.Select(Csv.Escape)).Append("\r\n");
+                rows++;
+            }
+            cursor = page.NextCursor;
+        }
+        while (cursor is not null && rows < ExportGroups.MaxRows);
+        await recorder.RecordAsync("group.export", "groups", string.IsNullOrEmpty(r.Type) ? "all" : r.Type, null, true,
+            details: new Dictionary<string, string> { ["rows"] = rows.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
+        return sb.ToString();
+    }
+}
+
 public sealed record GetGroup(string Id, string? MembersCursor) : IRequest<GroupDetailDto>;
 
 public sealed class GetGroupHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetGroup, GroupDetailDto>

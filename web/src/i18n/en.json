@@ -698,7 +698,8 @@
     "membership": {
       "ASSIGNED": "Assigned",
       "DYNAMIC": "Dynamic"
-    }
+    },
+    "export": "Export"
   },
   "resources": {
     "help": "Rooms, equipment and shared mailboxes are accounts that never sign in and use no license.",

@@ -698,7 +698,8 @@
     "membership": {
       "ASSIGNED": "Chỉ định",
       "DYNAMIC": "Động"
-    }
+    },
+    "export": "Xuất CSV"
   },
   "resources": {
     "help": "Phòng, thiết bị và hộp thư dùng chung là tài khoản không bao giờ đăng nhập và không dùng giấy phép.",

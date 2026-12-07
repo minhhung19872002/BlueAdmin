@@ -328,6 +328,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var name = "E2E Group " + Guid.NewGuid().ToString("N")[..6];
         var page = await fx.SignInAsync(fx.GlobalAdmin);
         await page.GotoAsync(fx.BaseUrl + "/groups");
+        await page.GetByRole(AriaRole.Tab, new() { Name = "Distribution" }).ClickAsync();
+        (await page.GetByRole(AriaRole.Link, new() { Name = "Export" }).GetAttributeAsync("href")).Should().Be("/api/groups/export?type=DISTRIBUTION&search=");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add a group" }).First.ClickAsync();
         var drawer = page.GetByRole(AriaRole.Dialog);
         await drawer.GetByLabel("Group name").FillAsync(name);

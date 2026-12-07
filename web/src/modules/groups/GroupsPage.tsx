@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { App, Button, Drawer, Input, List, Popconfirm, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupMembers, useGroups, type Group } from '../../api/groups';
@@ -44,6 +44,9 @@ export function GroupsPage() {
         <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>
           {t('groups.add')}
         </GatedButton>
+        <Button icon={<DownloadOutlined />} href={`/api/groups/export?${new URLSearchParams({ type, search }).toString()}`}>
+          {t('groups.export')}
+        </Button>
         <Input.Search
           allowClear
           className="ba-search-inline"
