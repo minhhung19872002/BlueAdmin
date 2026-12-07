@@ -50,7 +50,7 @@ E2E với BlueID thật (tài khoản mẫu BlueID docs/12 §5):
 ```bash
 BA_E2E_BLUEID_URL=https://localhost:55443 dotnet test tests/BlueAdmin.IntegrationTests --filter Category=E2E-BlueID
 # BA_E2E_BLUEID_PASSWORD nếu mật khẩu mẫu khác mặc định
-# BA_E2E_OPERATOR_USER (+ BA_E2E_OPERATOR_PASSWORD): tài khoản người điều hành chỉ để thử (B-21) — thiếu thì bài trang người điều hành bỏ qua
+# BA_E2E_OPERATOR_USER=e2e-operator@blue.test: người điều hành chỉ có ở BlueID dev (B-21, mật khẩu mẫu) — thiếu thì bài trang người điều hành bỏ qua
 ```
 
 Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFILE`); kiểm chứng chỉ không bao giờ bị tắt.
