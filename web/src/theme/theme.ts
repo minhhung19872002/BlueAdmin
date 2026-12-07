@@ -14,6 +14,7 @@ export function themeFor(mode: Mode): ThemeConfig {
       // Secondary/description text keeps 4.5:1 (WCAG 2.1 AA); the Ant Design defaults are lighter.
       colorTextDescription: p.textMuted,
       colorTextTertiary: p.textMuted,
+      colorTextPlaceholder: p.textMuted,
       colorBorder: p.border,
       colorSuccess: p.success,
       colorWarning: p.warning,
