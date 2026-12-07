@@ -245,6 +245,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var steps = body.GetProperty("steps").EnumerateArray().ToList();
             var ids = steps.Select(s => s.GetProperty("id").GetString()!).ToList();
             if (ids.Contains("keepData") && ids.Contains("wipeData")) return Fail(409, "step_conflict");
+            // Parameter errors reject the whole request with "<step>.<parameter>" (BlueMail P-MAIL-05).
+            if (steps.Any(s => s.GetProperty("id").GetString() == "keepData" && s.TryGetProperty("parameters", out var kp) && kp.ValueKind == JsonValueKind.Object
+                && kp.TryGetProperty("grantTo", out var gt) && gt.ValueKind == JsonValueKind.String && gt.GetString() == sub)) return Fail(400, "validation_failed", "keepData.grantTo");
             if (!dryRun && OffboardingRuns.ContainsKey(requestId))
             {
                 return Ok(new { results = ids.Select(i => new { id = i, status = "SUCCEEDED", messageKey = (string?)null, message = (string?)null }), operation = (object?)null }, ctx);

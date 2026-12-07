@@ -854,6 +854,7 @@
     "title": "Offboard {{name}}",
     "preview": "Preview",
     "run": "Run",
+    "fieldError": "{{error}} — {{field}}",
     "previewHelp": "Nothing has changed yet. Check what each step would do, then run.",
     "destructive": "Deletes data",
     "destructiveTitle": "These steps delete data for good",

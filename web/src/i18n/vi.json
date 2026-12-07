@@ -854,6 +854,7 @@
     "title": "Cho {{name}} nghỉ việc",
     "preview": "Xem trước",
     "run": "Chạy",
+    "fieldError": "{{error}} — {{field}}",
     "previewHelp": "Chưa có gì thay đổi. Xem từng bước sẽ làm gì rồi chạy.",
     "destructive": "Xoá dữ liệu",
     "destructiveTitle": "Các bước này xoá dữ liệu vĩnh viễn",

@@ -133,6 +133,11 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         pv["ID:blockSignIn"].Should().Be("WOULD_SUCCEED");
         pv["ID:revokeSessions"].Should().Be("WOULD_SUCCEED");
         fx.Mail.ExecutedSteps.Should().NotContain(x => x.Sub == leaver.Id);
+        var toSelf = new { input.directory, products = new object[] { new { product = "MAIL", steps = new[] { new { id = "keepData", parameters = new Dictionary<string, object> { ["grantTo"] = leaver.Id } } } } } };
+        var refused = (await Json(await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding/preview", toSelf))).EnumerateArray().Single(x => x.GetProperty("key").GetString() == "MAIL:keepData");
+        refused.GetProperty("status").GetString().Should().Be("WOULD_FAIL");
+        refused.GetProperty("code").GetString().Should().Be("validation_failed");
+        refused.GetProperty("field").GetString().Should().Be("keepData.grantTo");
         g.Members.Should().Contain(("user", leaver.Id));
 
         // Product steps run while the user still holds the license and can sign in (removing the mail license locks the mailbox).

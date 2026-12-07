@@ -46,6 +46,16 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
     return ps ? `${ps.name}: ${ps.step.title ?? ps.step.id}` : key;
   };
 
+  // A rejected parameter ("<step>.<parameter>") is named by its label from the step's descriptor.
+  const reasonOf = (r: PreviewItem): string => {
+    if (!r.code) return '';
+    const error = t(`error.${r.code}`, { defaultValue: r.code });
+    if (!r.field) return error;
+    const paramKey = r.field.slice(r.field.indexOf('.') + 1);
+    const f = productSteps.find((x) => x.key === r.key)?.step.parameters?.find((p) => p.key === paramKey);
+    return t('offboarding.fieldError', { error, field: f?.label ?? paramKey });
+  };
+
   const toggle = (key: string, on: boolean, s?: OffboardingStep, product?: string) => {
     const next = new Set(selected);
     if (on) {
@@ -186,7 +196,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                   },
                   {
                     title: t('operation.reason'),
-                    render: (_, r) => (r.request ? t('state.AwaitingBlueId', { request: r.request }) : (r.message ?? (r.code ? t(`error.${r.code}`, { defaultValue: r.code }) : ''))),
+                    render: (_, r) => (r.request ? t('state.AwaitingBlueId', { request: r.request }) : (r.message ?? reasonOf(r))),
                   },
                 ]}
               />

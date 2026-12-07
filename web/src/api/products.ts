@@ -44,6 +44,7 @@ export interface PreviewItem {
   code: string | null;
   request: string | null;
   message: string | null;
+  field?: string | null;
 }
 
 export interface ServiceEntry {

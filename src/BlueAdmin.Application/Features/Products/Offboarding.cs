@@ -22,7 +22,8 @@ public sealed record ProductStepsInput(string Product, IReadOnlyList<Offboarding
 
 public sealed record OffboardingInput(IReadOnlyList<string>? Directory, IReadOnlyList<ProductStepsInput>? Products);
 
-public sealed record PreviewItem(string Key, string Status, string? Code, string? Request, string? Message);
+/// <summary><c>Field</c>: the product's rejected parameter as "&lt;step&gt;.&lt;parameter&gt;", on the step it names.</summary>
+public sealed record PreviewItem(string Key, string Status, string? Code, string? Request, string? Message, string? Field = null);
 
 public static class Offboard
 {
@@ -110,7 +111,9 @@ public sealed class PreviewOffboardingHandler(IBlueIdDirectory directory, IBlueI
         {
             if (!res.IsOk)
             {
-                items.AddRange(p.Steps.Select(s => new PreviewItem(p.Product + ":" + s.Id, "WOULD_FAIL", res.ErrorCode ?? res.State.ToString(), null, null)));
+                var field = res.Errors.Count > 0 ? res.Errors[0].Field : null;
+                items.AddRange(p.Steps.Select(s => new PreviewItem(p.Product + ":" + s.Id, "WOULD_FAIL", res.ErrorCode ?? res.State.ToString(), null, null,
+                    field is not null && field.StartsWith(s.Id + ".", StringComparison.Ordinal) ? field : null)));
                 continue;
             }
             items.AddRange(res.Value!.Results.Select(x => new PreviewItem(p.Product + ":" + x.Id, x.Status, x.MessageKey, null, x.Message)));
