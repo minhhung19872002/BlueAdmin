@@ -51,6 +51,7 @@ public sealed class DelegatedTokens(
     ILogger<DelegatedTokens> log) : IDelegatedTokens
 {
     private static readonly TimeSpan Margin = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(20);
 
     public async Task<TokenOutcome> GetAsync(string resource, string scope, CancellationToken ct)
     {
@@ -71,11 +72,15 @@ public sealed class DelegatedTokens(
         if (Fresh(session, key) is { } again) return TokenOutcome.Ok(again);
         if (session.RefreshToken is null) return new TokenOutcome(null, SourceState.TokenUnavailable, "no_refresh_token");
 
+        // Once BlueID is asked it rotates the refresh token: the answer must be stored even if the browser has left (the request is
+        // cancelled), or the next refresh presents the old token and BlueID revokes the whole chain (contract 4). So the request's
+        // cancellation does not reach the refresh; a bounded time of its own does.
+        using var refreshTime = new CancellationTokenSource(RefreshTimeout);
         try
         {
-            return await RefreshAsync(session, session.RefreshToken, key, resource, scope, ct);
+            return await RefreshAsync(session, session.RefreshToken, key, resource, scope, refreshTime.Token);
         }
-        catch (Exception ex) when (TokenOutcome.IsTransport(ex, ct))
+        catch (Exception ex) when (TokenOutcome.IsTransport(ex, CancellationToken.None))
         {
             log.LogWarning(ex, "BlueID could not be reached for a token for {Resource}", resource);
             return TokenOutcome.Unreachable();

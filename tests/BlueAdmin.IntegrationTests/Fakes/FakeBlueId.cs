@@ -87,6 +87,9 @@ public sealed class FakeBlueId : IAsyncDisposable
 
     private int _unavailableDomainReads;
 
+    /// <summary>How long a product token takes to come back after the presented refresh token was already used up (rotated).</summary>
+    public TimeSpan ProductTokenDelay { get; set; }
+
     /// <summary>How long <c>GET /directory/v1/domains</c> takes, as a BlueID that has just started (first requests are slow).</summary>
     public TimeSpan DomainReadDelay { get; set; }
 
@@ -278,6 +281,7 @@ public sealed class FakeBlueId : IAsyncDisposable
                 if (string.IsNullOrEmpty(scope)) scope = "directory.read directory.readwrite";
             }
             var refresh = NewRefresh(old);
+            if (resource != DirectoryResource && ProductTokenDelay > TimeSpan.Zero) await Task.Delay(ProductTokenDelay);
             return Results.Json(new
             {
                 access_token = AccessToken(user, resource, scope, old.Sid, old.AuthTime),

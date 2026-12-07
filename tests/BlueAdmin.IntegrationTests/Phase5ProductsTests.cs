@@ -114,6 +114,30 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_request_the_browser_drops_mid_refresh_does_not_end_the_session()
+    {
+        // The browser leaves a page while BlueAdmin refreshes a product token: BlueID has already rotated the refresh token, so the
+        // new one must still be kept, or the next refresh reuses the old one and BlueID revokes the whole chain (contract 4).
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("drop") + "@acme.test", "Dropped Call");
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        fx.BlueId.ProductTokenDelay = TimeSpan.FromSeconds(1);
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+            var dropped = async () => await b.Client.GetAsync($"/api/users/{person.Id}/cards/MAIL", cts.Token);
+            await dropped.Should().ThrowAsync<OperationCanceledException>();
+            await Task.Delay(TimeSpan.FromSeconds(1.5));
+        }
+        finally
+        {
+            fx.BlueId.ProductTokenDelay = TimeSpan.Zero;
+        }
+        var card = await b.GetJsonAsync<JsonElement>($"/api/users/{person.Id}/cards/CHAT");
+        card.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok", card.GetRawText());
+        (await b.GetAsync("/api/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task A_skipped_product_step_keeps_the_products_own_sentence()
     {
         // BlueChat answers SKIPPED with its own code (admin_center.off.no_teams) and sentence: the operation shows the sentence.

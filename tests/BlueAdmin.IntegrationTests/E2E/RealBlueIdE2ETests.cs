@@ -235,7 +235,9 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await panel.GetByRole(AriaRole.Button, new() { Name = "Offboard user" }).ClickAsync();
         var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Offboard E2E " + local });
         await drawer.GetByRole(AriaRole.Checkbox).First.WaitForAsync(new() { Timeout = 20_000 });
-        var ticked = drawer.Locator("input[type=checkbox]:checked");
+        // Products' plans arrive on their own; a ticked box can also be locked (a conflict or a required step): leave those.
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        var ticked = drawer.Locator("input[type=checkbox]:checked:not(:disabled)");
         while (await ticked.CountAsync() > 0) await ticked.First.UncheckAsync();
         var removeLicenses = drawer.GetByRole(AriaRole.Checkbox, new() { Name = "Remove licenses" });
         (await removeLicenses.IsEnabledAsync()).Should().BeTrue("licences are removed through /directory/v1 (contract 8.4)");
