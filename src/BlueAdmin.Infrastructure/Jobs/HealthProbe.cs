@@ -179,3 +179,43 @@ public sealed class DigestJob(IBlueAdminDb db, IEmailSender email, ITextResource
 {
     public Task<int> RunAsync(CancellationToken ct) => Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
 }
+
+/// <summary>
+/// Billing reminders (A-047), once a day: subscriptions of every tenant from BlueID's <c>/internal/v1/tenants</c> (contract 10, app token
+/// <c>internal.tenants.read</c>), and an email to the tenant's billing recipients before one ends.
+/// </summary>
+public sealed class BillingReminderJob(IBlueAdminDb db, IDownstream downstream, IEmailSender email, ITextResources text, IPublicUrl publicUrl, IClock clock)
+{
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        if (!email.Enabled || !downstream.IsConfigured(Systems.BlueId)) return 0;
+        var tenants = new List<BlueAdmin.Application.Features.Billing.TenantSubscriptions>();
+        string? cursor = null;
+        do
+        {
+            var page = await downstream.SendAsync(new DownstreamRequest
+            {
+                System = Systems.BlueId, Method = HttpMethod.Get, Path = "/internal/v1/tenants?top=200" + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)),
+                Identity = CallIdentity.App, Scope = "internal.tenants.read",
+            }, ct);
+            if (!page.IsOk) return 0;
+            var data = page.Value!.Data;
+            if (data.ValueKind != System.Text.Json.JsonValueKind.Object || !data.TryGetProperty("items", out var items) || items.ValueKind != System.Text.Json.JsonValueKind.Array) break;
+            foreach (var t in items.EnumerateArray())
+            {
+                if (!t.TryGetProperty("id", out var id) || id.GetString() is not { } tid) continue;
+                var subs = t.TryGetProperty("subscriptions", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Array
+                    ? s.EnumerateArray().Select(x => new BlueAdmin.Application.Features.Billing.TenantSubscription(
+                        x.TryGetProperty("sku", out var k) ? k.GetString() ?? "" : "",
+                        x.TryGetProperty("seats", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.Number ? n.GetInt32() : 0,
+                        x.TryGetProperty("validTo", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String && v.TryGetDateTimeOffset(out var end) ? end : null,
+                        x.TryGetProperty("trial", out var tr) && tr.ValueKind == System.Text.Json.JsonValueKind.True)).ToList()
+                    : [];
+                tenants.Add(new(tid, subs));
+            }
+            cursor = data.TryGetProperty("nextCursor", out var nc) && nc.ValueKind == System.Text.Json.JsonValueKind.String ? nc.GetString() : null;
+        }
+        while (cursor is not null);
+        return await BlueAdmin.Application.Features.Billing.BillingReminders.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, tenants, ct);
+    }
+}

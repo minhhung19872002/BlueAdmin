@@ -216,3 +216,27 @@ export const openBillingPortal = (flow: "PAYMENT_METHODS" | "ACCOUNT") =>
 
 export const invoiceDocument = (id: string) =>
   http.get<{ url: string }>(`/api/billing/invoices/${encodeURIComponent(id)}/document`);
+
+/** Who gets billing emails (A-047): BlueAdmin's own setting; reminders go out before a subscription ends. */
+export interface BillingNotifications {
+  recipients: string[];
+  expiryReminders: boolean;
+  daysBefore: number;
+  locale: string | null;
+  emailEnabled: boolean;
+}
+
+export function useBillingNotifications() {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({
+      queryKey: ["billing-notifications"],
+      queryFn: ({ signal }) => http.get<BillingNotifications>("/api/billing/notifications", signal),
+    }),
+    save: useMutation({
+      mutationFn: (v: Omit<BillingNotifications, "emailEnabled">) =>
+        http.put<BillingNotifications>("/api/billing/notifications", v),
+      onSuccess: (d) => qc.setQueryData(["billing-notifications"], d),
+    }),
+  };
+}

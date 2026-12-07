@@ -29,6 +29,7 @@ public static class JobsSetup
         var jobs = app.ServiceProvider.GetRequiredService<IRecurringJobManager>();
         jobs.AddOrUpdate<HealthProbe>("health-probe", p => p.RunAsync(CancellationToken.None), Cron.Minutely());
         jobs.AddOrUpdate<DigestJob>("message-digests", d => d.RunAsync(CancellationToken.None), "*/15 * * * *");
+        jobs.AddOrUpdate<BillingReminderJob>("billing-reminders", j => j.RunAsync(CancellationToken.None), "0 1 * * *");
         return app;
     }
 }

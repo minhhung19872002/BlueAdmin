@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using BlueAdmin.Infrastructure.Jobs;
 using BlueAdmin.IntegrationTests.Fakes;
 using BlueAdmin.IntegrationTests.Infrastructure;
 using FluentAssertions;
@@ -58,6 +59,39 @@ public sealed class Phase11BillingTests(BlueAdminFixture fx)
         using var users = await fx.SignInAsync(fx.UserAdmin);
         (await users.GetAsync("/api/billing/invoices")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await users.SendAsync(HttpMethod.Post, "/api/billing/portal", new { flow = "ACCOUNT" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Billing_recipients_get_one_reminder_before_a_subscription_ends()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var to = $"billing-{tag}@acme.test";
+        using (var users = await fx.SignInAsync(fx.UserAdmin))
+        {
+            (await users.SendAsync(HttpMethod.Put, "/api/billing/notifications", new { recipients = new[] { to }, expiryReminders = true, daysBefore = 30 })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        using var b = await fx.SignInAsync(fx.BillingAdmin);
+        (await b.SendAsync(HttpMethod.Put, "/api/billing/notifications", new { recipients = new[] { "not-an-address" }, expiryReminders = true, daysBefore = 30 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Put, "/api/billing/notifications", new { recipients = new[] { to }, expiryReminders = true, daysBefore = 5 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // 7 days before: the chat trial ends in 10 days, so nothing yet.
+        (await b.SendAsync(HttpMethod.Put, "/api/billing/notifications", new { recipients = new[] { to }, expiryReminders = true, daysBefore = 7, locale = "en" })).EnsureSuccessStatusCode();
+        await fx.RunJobAsync<BillingReminderJob>(j => j.RunAsync(default));
+        fx.Emails.To(to).Should().BeEmpty();
+
+        var saved = await b.SendAsync(HttpMethod.Put, "/api/billing/notifications", new { recipients = new[] { to }, expiryReminders = true, daysBefore = 14, locale = "en" });
+        (await Json(saved)).GetProperty("daysBefore").GetInt32().Should().Be(14);
+        await fx.RunJobAsync<BillingReminderJob>(j => j.RunAsync(default));
+        await fx.RunJobAsync<BillingReminderJob>(j => j.RunAsync(default));
+        var mails = fx.Emails.To(to).ToList();
+        mails.Should().ContainSingle("one reminder per subscription period");
+        mails[0].Subject.Should().Be("[BlueAdmin] The chat.standard trial ends in 10 days");
+        mails[0].Body.Should().Contain("https://localhost/billing/licenses");
+        (await b.GetJsonAsync<JsonElement>("/api/billing/notifications")).GetProperty("recipients")[0].GetString().Should().Be(to);
+        (await fx.AuditCountAsync("billing.notifications.update", BlueAdminFixture.TenantA)).Should().BeGreaterThanOrEqualTo(2);
+
+        // Off: no more reminders for this tenant.
+        (await b.SendAsync(HttpMethod.Put, "/api/billing/notifications", new { recipients = Array.Empty<string>(), expiryReminders = false, daysBefore = 30 })).EnsureSuccessStatusCode();
     }
 
     [Fact]

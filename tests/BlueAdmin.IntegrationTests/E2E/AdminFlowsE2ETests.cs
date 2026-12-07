@@ -597,6 +597,16 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GotoAsync(fx.BaseUrl + "/billing/accounts");
         await page.GetByText("0100000000").WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, $"billing accounts {width}x{height}");
+
+        await page.GotoAsync(fx.BaseUrl + "/billing/notifications");
+        var to = page.GetByRole(AriaRole.Combobox, new() { Name = "Send billing emails to" });
+        await to.FillAsync($"finance-{tag}-{width}@acme.test");
+        await to.PressAsync("Enter");
+        await page.GetByText("14 days before").ClickAsync();
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"billing notifications {width}x{height}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
         await page.Context.CloseAsync();
     }
 

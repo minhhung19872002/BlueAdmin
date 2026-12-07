@@ -595,6 +595,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("BillingNotifications")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("billing_notifications");
+
                     b.Property<string>("ConcealSalt")
                         .IsRequired()
                         .HasColumnType("text")

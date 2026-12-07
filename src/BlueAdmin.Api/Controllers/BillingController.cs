@@ -53,6 +53,14 @@ public sealed class InvoicesController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.InvoicesRead)]
     public Task<BillingLink> Document(string id, CancellationToken ct) => mediator.Send(new GetInvoiceDocument(id), ct);
 
+    [HttpGet("notifications")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<BillingNotificationsDto> Notifications(CancellationToken ct) => mediator.Send(new GetBillingNotifications(), ct);
+
+    [HttpPut("notifications")]
+    [RequirePermission(Permission.BillingManage)]
+    public Task<BillingNotificationsDto> SaveNotifications([FromBody] SaveBillingNotifications body, CancellationToken ct) => mediator.Send(body, ct);
+
     [HttpPost("portal")]
     [RequirePermission(Permission.BillingManage)]
     public Task<BillingLink> Portal([FromBody] OpenBillingPortal body, CancellationToken ct) => mediator.Send(body, ct);

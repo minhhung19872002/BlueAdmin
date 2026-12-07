@@ -52,8 +52,29 @@ public sealed class ReportPrivacy
     public bool ConcealNames { get; set; } = true;
 }
 
+/// <summary>Who gets billing emails and when (A-047). BlueAdmin's own setting: the provider and BlueID send none to admins.</summary>
+public sealed class BillingNotifications
+{
+    /// <summary>Addresses that get billing emails (at most 10).</summary>
+    public List<string> Recipients { get; set; } = [];
+
+    /// <summary>Remind before a subscription ends (from BlueID's validTo).</summary>
+    public bool ExpiryReminders { get; set; } = true;
+
+    /// <summary>How many days before the end the reminder goes out (7, 14 or 30).</summary>
+    public int DaysBefore { get; set; } = 30;
+
+    /// <summary>Language of the emails.</summary>
+    public string? Locale { get; set; }
+
+    /// <summary>Reminders already sent, as "sku|validTo" (one per subscription period).</summary>
+    public List<string> Sent { get; set; } = [];
+}
+
 public sealed class OrgPrefs : Entity
 {
+    public BillingNotifications BillingNotifications { get; set; } = new();
+
     public List<LauncherTile> LauncherTiles { get; set; } = [];
     public ReportPrivacy ReportPrivacy { get; set; } = new();
     public List<UserTemplate> UserTemplates { get; set; } = [];

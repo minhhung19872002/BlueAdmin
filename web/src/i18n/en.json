@@ -74,7 +74,8 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "billing.bills": "Bills & payments",
-    "billing.accounts": "Billing accounts"
+    "billing.accounts": "Billing accounts",
+    "billing.notifications": "Billing notifications"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -1197,6 +1198,16 @@
     "supportReply": {
       "subject": "[BlueAdmin] {{number}}: new answer",
       "body": "There is a new answer to your support request {{number}} \"{{title}}\":\n\n{{body}}\n\nReply in BlueAdmin: {{link}}"
+    },
+    "billing": {
+      "renewal": {
+        "subject": "[BlueAdmin] {{sku}} ends in {{days}} days",
+        "body": "Your subscription to {{sku}} ({{seats}} seats) ends on {{date}}. Renew it so people keep their licenses.\n\nLicenses: {{url}}"
+      },
+      "trial": {
+        "subject": "[BlueAdmin] The {{sku}} trial ends in {{days}} days",
+        "body": "Your trial of {{sku}} ({{seats}} seats) ends on {{date}}. Buy it so people keep their licenses.\n\nLicenses: {{url}}"
+      }
     }
   },
   "messages": {
@@ -1763,5 +1774,15 @@
       "balance": "Balance",
       "nextInvoice": "Next invoice"
     }
+  },
+  "billingNotify": {
+    "help": "Choose who gets billing emails from BlueAdmin, such as the reminder before a subscription or trial ends.",
+    "recipients": "Send billing emails to",
+    "recipientsHelp": "Up to 10 addresses, for example your finance team.",
+    "expiry": "Remind before a subscription or trial ends",
+    "daysBefore": "When",
+    "days": "{{count}} days before",
+    "language": "Email language",
+    "languageDefault": "English (default)"
   }
 }

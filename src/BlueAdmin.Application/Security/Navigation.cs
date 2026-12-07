@@ -37,6 +37,7 @@ public static class Navigation
             Leaf("billing.licenses", "billing", "/billing/licenses", Permission.BillingRead),
             Leaf("billing.bills", "billing", "/billing/bills", Permission.InvoicesRead, false),
             Leaf("billing.accounts", "billing", "/billing/accounts", Permission.InvoicesRead, false),
+            Leaf("billing.notifications", "billing", "/billing/notifications", Permission.InvoicesRead, false),
         ]),
         new("setup", "setup", "/setup", Permission.DomainsRead, true,
         [

@@ -103,7 +103,8 @@ internal static class FakeDirectoryApi
             var items = data.Tenants.Values.OrderBy(x => x.Id, StringComparer.Ordinal).Select(x => new
             {
                 id = x.Id, name = x.Name, status = "ACTIVE", defaultLocale = x.DefaultLocale, defaultTimeZone = "Asia/Ho_Chi_Minh", dataRegion = "vn",
-                subscriptions = x.Seats.Select(kv => new { sku = kv.Key, seats = kv.Value, validFrom = (DateTimeOffset?)null, validTo = (DateTimeOffset?)null, trial = false }),
+                // The same chat trial ending in 10 days as /admin/v1/subscriptions.
+                subscriptions = x.Seats.Select(kv => new { sku = kv.Key, seats = kv.Value, validFrom = (DateTimeOffset?)null, validTo = kv.Key.StartsWith("chat", StringComparison.Ordinal) ? DateTimeOffset.UtcNow.Date.AddDays(10) : (DateTimeOffset?)null, trial = kv.Key.StartsWith("chat", StringComparison.Ordinal) }),
             });
             var top = int.TryParse(ctx.Request.Query["top"], out var n) ? n : 200;
             return Ok(new { items = items.Take(top), nextCursor = (string?)null });

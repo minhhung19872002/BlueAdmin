@@ -74,7 +74,8 @@
     "moveUp": "Lên trên",
     "moveDown": "Xuống dưới",
     "billing.bills": "Hoá đơn và thanh toán",
-    "billing.accounts": "Tài khoản thanh toán"
+    "billing.accounts": "Tài khoản thanh toán",
+    "billing.notifications": "Thông báo thanh toán"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -1197,6 +1198,16 @@
     "supportReply": {
       "subject": "[BlueAdmin] {{number}}: có trả lời mới",
       "body": "Yêu cầu hỗ trợ {{number}} \"{{title}}\" có trả lời mới:\n\n{{body}}\n\nTrả lời trong BlueAdmin: {{link}}"
+    },
+    "billing": {
+      "renewal": {
+        "subject": "[BlueAdmin] {{sku}} hết hạn sau {{days}} ngày",
+        "body": "Gói {{sku}} ({{seats}} ghế) hết hạn ngày {{date}}. Gia hạn để mọi người giữ giấy phép.\n\nGiấy phép: {{url}}"
+      },
+      "trial": {
+        "subject": "[BlueAdmin] Dùng thử {{sku}} kết thúc sau {{days}} ngày",
+        "body": "Bản dùng thử {{sku}} ({{seats}} ghế) kết thúc ngày {{date}}. Mua gói để mọi người giữ giấy phép.\n\nGiấy phép: {{url}}"
+      }
     }
   },
   "messages": {
@@ -1763,5 +1774,15 @@
       "balance": "Số dư",
       "nextInvoice": "Hoá đơn kế tiếp"
     }
+  },
+  "billingNotify": {
+    "help": "Chọn ai nhận thư thanh toán từ BlueAdmin, như thư nhắc trước khi gói hoặc bản dùng thử hết hạn.",
+    "recipients": "Gửi thư thanh toán tới",
+    "recipientsHelp": "Tối đa 10 địa chỉ, ví dụ phòng tài chính.",
+    "expiry": "Nhắc trước khi gói hoặc bản dùng thử hết hạn",
+    "daysBefore": "Khi nào",
+    "days": "Trước {{count}} ngày",
+    "language": "Ngôn ngữ của thư",
+    "languageDefault": "Tiếng Anh (mặc định)"
   }
 }

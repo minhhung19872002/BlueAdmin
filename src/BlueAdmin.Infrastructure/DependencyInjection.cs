@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddSingleton<BlueAdmin.Application.Features.Messages.IPublicUrl>(sp => sp.GetRequiredService<Notifications.AppSettings>());
         services.AddScoped<Jobs.HealthProbe>();
         services.AddScoped<Jobs.DigestJob>();
+        services.AddScoped<Jobs.BillingReminderJob>();
 
         services.AddHttpClient(Downstream.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => CreateHandler(options.BlueId.CaFile));
