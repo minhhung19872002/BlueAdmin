@@ -159,6 +159,30 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
         await admin.SendAsync(HttpMethod.Put, "/api/me/prefs", new { dismissedActions = prefs.GetProperty("dismissedActions") });
     }
 
+    /// <summary>A-051: favorite setup steps are the admin's own, kept without duplicates, and bounded.</summary>
+    [Fact]
+    public async Task Favorite_setup_steps_are_saved_per_admin()
+    {
+        using var admin = await fx.SignInAsync(fx.UserAdmin);
+        try
+        {
+            var saved = await admin.SendAsync(HttpMethod.Put, "/api/me/prefs", new { favoriteSetupSteps = new[] { "domain", "users", "domain" } });
+            saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+            var me = await admin.GetJsonAsync<JsonElement>("/api/me");
+            me.GetProperty("prefs").GetProperty("favoriteSetupSteps").EnumerateArray().Select(e => e.GetString()).Should().Equal("domain", "users");
+            using var other = await fx.SignInAsync(fx.GlobalAdmin);
+            (await other.GetJsonAsync<JsonElement>("/api/me")).GetProperty("prefs").GetProperty("favoriteSetupSteps").EnumerateArray()
+                .Select(e => e.GetString()).Should().NotContain("users", "favorites belong to the admin who chose them");
+            var tooMany = await admin.SendAsync(HttpMethod.Put, "/api/me/prefs", new { favoriteSetupSteps = Enumerable.Range(0, 51).Select(i => "s" + i).ToArray() });
+            tooMany.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await tooMany.Content.ReadAsStringAsync()).Should().Contain("favorites_invalid");
+        }
+        finally
+        {
+            await admin.SendAsync(HttpMethod.Put, "/api/me/prefs", new { favoriteSetupSteps = Array.Empty<string>() });
+        }
+    }
+
     [Fact]
     public async Task Search_finds_users_and_groups_only_where_the_admin_may_read()
     {

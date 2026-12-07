@@ -407,7 +407,8 @@
     "profile_field_disabled": "Trường hồ sơ này đang tắt cho tổ chức (Cài đặt › Bảo mật và quyền riêng tư).",
     "profile_field_too_long": "Giá trị quá dài.",
     "sender_domain_unverified": "Chỉ địa chỉ thuộc tên miền đã xác minh của tổ chức mới gửi được thư thông báo",
-    "email_missing": "Tài khoản của bạn không có địa chỉ email để gửi tới."
+    "email_missing": "Tài khoản của bạn không có địa chỉ email để gửi tới.",
+    "favorites_invalid": "Mục yêu thích phải là tên một bước, và giữ tối đa 50 mục."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1037,7 +1038,18 @@
         "title": "Chuyển thư cũ sang",
         "help": "Nhập thư bằng công cụ của {{detail}}."
       }
-    }
+    },
+    "filter": {
+      "label": "Hiện các bước",
+      "all": "Tất cả",
+      "todo": "Chưa xong",
+      "done": "Đã xong",
+      "favorites": "Yêu thích",
+      "search": "Tìm bước thiết lập",
+      "none": "Không có bước nào khớp.",
+      "noFavorites": "Chưa có bước yêu thích. Chọn ngôi sao cạnh một bước để giữ nó ở đây."
+    },
+    "favorite": "Yêu thích: {{step}}"
   },
   "fields": {
     "sensitive": "Cần đăng nhập lại",

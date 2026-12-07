@@ -683,6 +683,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("dismissed_actions");
 
+                    b.Property<string>("FavoriteSetupSteps")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("favorite_setup_steps");
+
                     b.Property<string>("HomeLayout")
                         .IsRequired()
                         .HasColumnType("jsonb")

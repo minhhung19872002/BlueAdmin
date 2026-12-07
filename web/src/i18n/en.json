@@ -407,7 +407,8 @@
     "profile_field_disabled": "This profile field is turned off for your organization (Settings › Security & privacy).",
     "profile_field_too_long": "This value is too long.",
     "sender_domain_unverified": "Only an address on a verified domain of your organization can send its notifications",
-    "email_missing": "Your account has no email address to send to."
+    "email_missing": "Your account has no email address to send to.",
+    "favorites_invalid": "A favorite must be a step name, and you can keep at most 50."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1037,7 +1038,18 @@
         "title": "Move existing email",
         "help": "Import mail with {{detail}}'s own tool."
       }
-    }
+    },
+    "filter": {
+      "label": "Show steps",
+      "all": "All",
+      "todo": "To do",
+      "done": "Done",
+      "favorites": "Favorites",
+      "search": "Search setup steps",
+      "none": "No step matches.",
+      "noFavorites": "No favorites yet. Select the star next to a step to keep it here."
+    },
+    "favorite": "Favorite: {{step}}"
   },
   "fields": {
     "sensitive": "Needs a fresh sign-in",

@@ -20,6 +20,8 @@ public sealed class UserPrefs : Entity
     public string? Locale { get; set; }
     public string? TimeZone { get; set; }
     public List<string> DismissedActions { get; set; } = [];
+    /// <summary>Setup guide steps this admin marked as favorites (A-051).</summary>
+    public List<string> FavoriteSetupSteps { get; set; } = [];
 }
 
 public sealed class LauncherTile

@@ -849,6 +849,53 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A-051: the setup guide filters by progress, searches, and keeps the admin's favorite steps across sign-ins.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Marks_a_setup_step_as_favorite_and_filters_the_guide(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/setup");
+            var stars = page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Favorite: ") });
+            await stars.First.WaitForAsync(new() { Timeout = 20_000 });
+            var steps = await stars.CountAsync();
+            var name = (await stars.Nth(1).GetAttributeAsync("aria-label"))!;
+            await page.Locator(".ant-segmented-item-label").GetByText("Favorites", new() { Exact = true }).ClickAsync();
+            await page.GetByText("No favorites yet.", new() { Exact = false }).WaitForAsync();
+            await page.Locator(".ant-segmented-item-label").GetByText("All", new() { Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = name }).ClickAsync();
+            await page.Locator($"[aria-label='{name}'][aria-pressed='true']").WaitForAsync(new() { Timeout = 20_000 });
+            await page.ReloadAsync();
+            await page.Locator($"[aria-label='{name}'][aria-pressed='true']").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Locator(".ant-segmented-item-label").GetByText("Favorites", new() { Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = name }).WaitForAsync();
+            (await stars.CountAsync()).Should().Be(1, "only the favorite step is shown");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"setup favorites {width}x{height}");
+            await page.Locator(".ant-segmented-item-label").GetByText("All", new() { Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Searchbox, new() { Name = "Search setup steps" }).FillAsync("zzz no such step");
+            await page.GetByText("No step matches.").WaitForAsync();
+            await page.GetByRole(AriaRole.Searchbox, new() { Name = "Search setup steps" }).FillAsync("");
+            var todo = 0;
+            await page.Locator(".ant-segmented-item-label").GetByText("To do", new() { Exact = true }).ClickAsync();
+            todo = await stars.CountAsync();
+            await page.Locator(".ant-segmented-item-label").GetByText("Done", new() { Exact = true }).ClickAsync();
+            (todo + await stars.CountAsync()).Should().Be(steps, "each step is either to do or done");
+        }
+        finally
+        {
+            var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var me = (await (await page.APIRequest.GetAsync(fx.BaseUrl + "/api/me")).JsonAsync())!.Value.GetProperty("prefs");
+            var prefs = System.Text.Json.Nodes.JsonNode.Parse(me.GetRawText())!.AsObject();
+            prefs["favoriteSetupSteps"] = new System.Text.Json.Nodes.JsonArray();
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/me/prefs", new() { DataObject = prefs, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>A-040: Your products filters by status (each SKU under exactly one) and exports to CSV.</summary>
     [Theory]
     [InlineData(1366, 768)]

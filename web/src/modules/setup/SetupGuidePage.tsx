@@ -1,8 +1,15 @@
-import { Alert, Button, List, Progress, Tag, Typography } from 'antd';
+import { Alert, App, Button, Input, List, Progress, Segmented, Space, Tag, Typography } from 'antd';
+import { StarFilled, StarOutlined } from '@ant-design/icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useSetupGuide } from '../../api/billing';
+import { useMe, useSavePrefs } from '../../api/me';
+import { errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
+import { fold } from '../../lib/settingsSearch';
+
+type Show = 'all' | 'todo' | 'done' | 'favorites';
 
 const stateColor: Record<string, string> = { Done: 'success', Todo: 'processing', Blocked: 'default', Optional: 'default' };
 
@@ -11,26 +18,75 @@ export function SetupGuidePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const guide = useSetupGuide();
+  const me = useMe();
+  const save = useSavePrefs();
+  const { message } = App.useApp();
+  const [show, setShow] = useState<Show>('all');
+  const [search, setSearch] = useState('');
   if (guide.isError) return <ErrorView error={guide.error} onRetry={() => void guide.refetch()} />;
   const d = guide.data;
+  const favorites = me.data?.prefs.favoriteSetupSteps ?? [];
+  const toggleFavorite = (key: string) => {
+    if (!me.data) return;
+    const next = favorites.includes(key) ? favorites.filter((f) => f !== key) : [...favorites, key];
+    save.mutateAsync({ ...me.data.prefs, favoriteSetupSteps: next }).catch((e: unknown) => void message.error(errorText(t, e)));
+  };
+  const words = fold(search).split(/\s+/).filter(Boolean);
+  const steps = (d?.steps ?? []).filter((s) => {
+    if (show === 'todo' && s.state === 'Done') return false;
+    if (show === 'done' && s.state !== 'Done') return false;
+    if (show === 'favorites' && !favorites.includes(s.key)) return false;
+    const text = fold(`${t(`setup.step.${s.key}.title`)} ${t(`setup.step.${s.key}.help`, { detail: s.detail ?? '' })}`);
+    return words.every((w) => text.includes(w));
+  });
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
         {t('nav.setup.guide')}
       </Typography.Title>
       {d && <Progress aria-label={t('setup.progress', { done: d.done, total: d.total })} percent={Math.round((d.done / Math.max(d.total, 1)) * 100)} format={() => t('setup.progress', { done: d.done, total: d.total })} />}
+      <Space className="ba-toolbar ba-gap" wrap>
+        <Segmented<Show>
+          aria-label={t('setup.filter.label')}
+          value={show}
+          onChange={setShow}
+          options={(['all', 'todo', 'done', 'favorites'] as const).map((v) => ({ value: v, label: t(`setup.filter.${v}`) }))}
+        />
+        <Input.Search
+          className="ba-search-inline"
+          allowClear
+          placeholder={t('setup.filter.search')}
+          aria-label={t('setup.filter.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onSearch={setSearch}
+        />
+      </Space>
       <List
         loading={guide.isFetching}
         className="ba-gap"
         bordered
-        dataSource={d?.steps ?? []}
+        locale={{ emptyText: t(show === 'favorites' && favorites.length === 0 ? 'setup.filter.noFavorites' : 'setup.filter.none') }}
+        dataSource={steps}
         renderItem={(s) => {
           const external = !!s.url && /^https?:/.test(s.url);
+          const favorite = favorites.includes(s.key);
+          const star = (
+            <Button
+              key="favorite"
+              type="text"
+              aria-pressed={favorite}
+              aria-label={t('setup.favorite', { step: t(`setup.step.${s.key}.title`) })}
+              icon={favorite ? <StarFilled /> : <StarOutlined />}
+              onClick={() => toggleFavorite(s.key)}
+            />
+          );
           return (
             <List.Item
               actions={
                 s.url && s.state !== 'Done'
                   ? [
+                      star,
                       external ? (
                         <Typography.Link key="go" href={s.url} target="_blank" rel="noopener noreferrer">
                           {t('setup.open')}
@@ -41,7 +97,7 @@ export function SetupGuidePage() {
                         </Button>
                       ),
                     ]
-                  : []
+                  : [star]
               }
             >
               <List.Item.Meta

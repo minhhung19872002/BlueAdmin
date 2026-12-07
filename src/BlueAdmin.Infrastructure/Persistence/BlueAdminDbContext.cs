@@ -112,6 +112,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.HomeLayout));
             Json(e.Property(x => x.PinnedNav));
             Json(e.Property(x => x.DismissedActions));
+            Json(e.Property(x => x.FavoriteSetupSteps));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
         });
         b.Entity<OrgPrefs>(e =>

@@ -22,6 +22,7 @@ export interface Prefs {
   timeZone: string | null;
   dismissedActions: string[];
   navPinnedOnly: boolean;
+  favoriteSetupSteps: string[];
 }
 
 export interface Me {
