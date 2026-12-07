@@ -15,6 +15,55 @@ public sealed class Phase11ContactsTests(BlueAdminFixture fx)
         return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
     }
 
+    /// <summary>A-019 "Add multiple contacts" and "Export": rows are created one by one at BlueMail, a refused row does not stop the others, and the export reads back.</summary>
+    [Fact]
+    public async Task Adds_multiple_contacts_from_a_CSV_and_exports_them()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var tag = "imp" + Guid.NewGuid().ToString("N")[..6];
+        var csv = "\uFEFFdisplayName,email,company,phone,hiddenFromDirectory\r\n"
+            + $"Ann {tag},ann.{tag}@partner.example,\"Partner, Inc\",'+84123456,false\r\n"
+            + $"Ann again {tag},ann.{tag}@partner.example,,,\r\n"
+            + $"No address {tag},,,,\r\n"
+            + $"Hidden {tag},hidden.{tag}@partner.example,,,true\r\n";
+        var before = await fx.AuditCountAsync("contact.import", "csv");
+        var imported = await b.SendAsync(HttpMethod.Post, "/api/contacts/import", new { csv });
+        imported.StatusCode.Should().Be(HttpStatusCode.OK, await imported.Content.ReadAsStringAsync());
+        var result = await Json(imported);
+        result.GetProperty("added").GetInt32().Should().Be(2);
+        result.GetProperty("failed").GetInt32().Should().Be(2);
+        var rows = result.GetProperty("rows").EnumerateArray().ToList();
+        rows[1].GetProperty("code").GetString().Should().Be("contact_email_taken", "BlueMail's own rule comes back per row");
+        rows[2].GetProperty("code").GetString().Should().Be("field_required");
+        rows[2].GetProperty("field").GetString().Should().Be("email");
+        (await fx.AuditCountAsync("contact.import", "csv")).Should().Be(before + 1);
+
+        var ann = fx.Mail.Contacts.Values.Single(c => c.Fields["email"].GetString() == $"ann.{tag}@partner.example");
+        ann.Fields["phone"].GetString().Should().Be("+84123456", "the export's guard against formulas is undone on import");
+        ann.Fields["company"].GetString().Should().Be("Partner, Inc");
+        fx.Mail.Contacts.Values.Single(c => c.Fields["email"].GetString() == $"hidden.{tag}@partner.example").Fields["hiddenFromDirectory"].GetBoolean().Should().BeTrue();
+
+        var export = await b.GetAsync("/api/contacts/export?search=" + tag);
+        export.StatusCode.Should().Be(HttpStatusCode.OK);
+        var bytes = await export.Content.ReadAsByteArrayAsync();
+        bytes.Take(3).Should().Equal(new byte[] { 0xEF, 0xBB, 0xBF }, "a BOM so spreadsheet tools read Vietnamese text");
+        var text = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        text.Should().StartWith("displayName,email,");
+        text.Should().Contain($"Ann {tag},ann.{tag}@partner.example,,,\"Partner, Inc\",,'+84123456,false,");
+        text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().HaveCount(3, "a header and the two contacts added");
+
+        // The export imports as it was: the same addresses are now taken.
+        var again = await Json(await b.SendAsync(HttpMethod.Post, "/api/contacts/import", new { csv = text }));
+        again.GetProperty("added").GetInt32().Should().Be(0);
+        again.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("code").GetString()).Should().AllBe("contact_email_taken");
+
+        (await Json(await b.SendAsync(HttpMethod.Post, "/api/contacts/import", new { csv = "name,email\r\nX,x@y.example" }))).GetProperty("code").GetString().Should().Be("csv_column_unknown");
+        (await b.SendAsync(HttpMethod.Post, "/api/contacts/import", new { csv = "displayName,email\r\n" + string.Concat(Enumerable.Range(0, 201).Select(i => $"P{i},p{i}@x.example\r\n")) }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var reader = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await reader.SendAsync(HttpMethod.Post, "/api/contacts/import", new { csv })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     [Fact]
     public async Task Contacts_are_listed_added_edited_and_deleted_at_BlueMail_with_audit()
     {

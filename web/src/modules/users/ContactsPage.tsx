@@ -11,7 +11,7 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { DownloadOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import {
   useContacts,
@@ -20,6 +20,7 @@ import {
 } from "../../api/contacts";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
+import { ContactImport } from "./ContactImport";
 
 const textFields = [
   "givenName",
@@ -46,6 +47,7 @@ export function ContactsPage() {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const c = useContacts(search, cursors[cursors.length - 1]);
   const [editing, setEditing] = useState<MailContact | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [form] = Form.useForm<ContactValues>();
   const data = c.list.data;
   const canEdit = data?.canEdit === true;
@@ -114,6 +116,17 @@ export function ContactsPage() {
             {t("contacts.add")}
           </Button>
         )}
+        {canEdit && (
+          <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>
+            {t("contacts.import.title")}
+          </Button>
+        )}
+        <Button
+          icon={<DownloadOutlined />}
+          href={`/api/contacts/export${search ? `?search=${encodeURIComponent(search)}` : ""}`}
+        >
+          {t("contacts.export")}
+        </Button>
         <Input.Search
           allowClear
           aria-label={t("contacts.search")}
@@ -125,6 +138,11 @@ export function ContactsPage() {
           }}
         />
       </Space>
+      <ContactImport
+        open={importing}
+        onClose={() => setImporting(false)}
+        run={(csv) => c.importCsv.mutateAsync(csv)}
+      />
       {data && !data.contacts.ok && (
         <SourceState
           result={data.contacts}

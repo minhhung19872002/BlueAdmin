@@ -410,7 +410,9 @@
     "email_missing": "Tài khoản của bạn không có địa chỉ email để gửi tới.",
     "favorites_invalid": "Mục yêu thích phải là tên một bước, và giữ tối đa 50 mục.",
     "relevance_unknown": "Mức liên quan này không có trong danh sách.",
-    "timing_unknown": "Thời điểm này không có trong danh sách."
+    "timing_unknown": "Thời điểm này không có trong danh sách.",
+    "csv_column_unknown": "Tệp có cột mà liên hệ không có.",
+    "csv_columns_missing": "Tệp cần có cột displayName và email."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1674,7 +1676,23 @@
     "deleteBody": "Địa chỉ sẽ rời sổ địa chỉ và gợi ý người nhận.",
     "saved": "Đã lưu liên hệ {{name}}",
     "previous": "Trước",
-    "next": "Sau"
+    "next": "Sau",
+    "import": {
+      "title": "Thêm nhiều liên hệ",
+      "help": "Tải lên tệp CSV có các cột như tệp mẫu: bắt buộc displayName và email; tuỳ chọn givenName, familyName, company, jobTitle, phone và hiddenFromDirectory (true hoặc false). Tối đa 200 liên hệ mỗi lần; tệp xuất từ trang này tải lên lại được nguyên trạng.",
+      "template": "Tải tệp CSV mẫu",
+      "file": "Tệp CSV",
+      "run": "Thêm liên hệ",
+      "summary": "Đã thêm: {{added}}. Không thêm được: {{failed}}.",
+      "results": "Kết quả từng dòng",
+      "added": "Đã thêm",
+      "col": {
+        "row": "Dòng",
+        "email": "Email",
+        "result": "Kết quả"
+      }
+    },
+    "export": "Xuất danh sách liên hệ"
   },
   "orgUnits": {
     "help": "Đơn vị quản trị gom người lại, ví dụ theo chi nhánh hoặc phòng ban. Vai trò quản trị giao cho một đơn vị chỉ áp cho người trong đơn vị đó.",

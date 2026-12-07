@@ -410,7 +410,9 @@
     "email_missing": "Your account has no email address to send to.",
     "favorites_invalid": "A favorite must be a step name, and you can keep at most 50.",
     "relevance_unknown": "That relevance isn't one of the choices.",
-    "timing_unknown": "That timing isn't one of the choices."
+    "timing_unknown": "That timing isn't one of the choices.",
+    "csv_column_unknown": "The file has a column that contacts don't have.",
+    "csv_columns_missing": "The file needs the displayName and email columns."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1674,7 +1676,23 @@
     "deleteBody": "The address leaves the address book and recipient suggestions.",
     "saved": "Contact {{name}} saved",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "import": {
+      "title": "Add multiple contacts",
+      "help": "Upload a CSV with the columns of the template: displayName and email are required; givenName, familyName, company, jobTitle, phone and hiddenFromDirectory (true or false) are optional. Up to 200 contacts at a time; a file exported from this page can be uploaded as it is.",
+      "template": "Download a CSV template",
+      "file": "CSV file",
+      "run": "Add contacts",
+      "summary": "Added: {{added}}. Not added: {{failed}}.",
+      "results": "Result of each row",
+      "added": "Added",
+      "col": {
+        "row": "Row",
+        "email": "Email",
+        "result": "Result"
+      }
+    },
+    "export": "Export contacts"
   },
   "orgUnits": {
     "help": "An administrative unit groups people, for example by branch or department. An admin role given for a unit covers only its people.",

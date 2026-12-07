@@ -26,6 +26,21 @@ export type ContactValues = Partial<
   Omit<MailContact, "id" | "createdAt" | "etag">
 >;
 
+/** One CSV row of "Add multiple contacts" (A-019): created at BlueMail, or BlueMail's refusal code. */
+export interface ContactImportRow {
+  row: number;
+  email: string | null;
+  ok: boolean;
+  code: string | null;
+  field: string | null;
+}
+
+export interface ContactImportResult {
+  added: number;
+  failed: number;
+  rows: ContactImportRow[];
+}
+
 export interface ContactList {
   contacts: Source<MailContact[]>;
   nextCursor: string | null;
@@ -58,6 +73,11 @@ export function useContacts(search: string, cursor: string | null) {
           v.changes,
           v.etag,
         ),
+      onSuccess: refresh,
+    }),
+    importCsv: useMutation({
+      mutationFn: (csv: string) =>
+        http.post<ContactImportResult>("/api/contacts/import", { csv }),
       onSuccess: refresh,
     }),
     remove: useMutation({

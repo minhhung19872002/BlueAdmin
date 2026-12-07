@@ -668,6 +668,19 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
         await page.GetByRole(AriaRole.Cell, new() { Name = "Partner " + tag, Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
         fx.Mail.Contacts.Should().NotContainKey(contact.Id);
+
+        // Add multiple contacts from a CSV, then export (A-019).
+        (await page.GetByRole(AriaRole.Link, new() { Name = "Export contacts" }).GetAttributeAsync("href")).Should().StartWith("/api/contacts/export");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add multiple contacts" }).ClickAsync();
+        var bulk = page.GetByRole(AriaRole.Dialog, new() { Name = "Add multiple contacts" });
+        var csv = $"displayName,email\r\nBulk {tag},bulk.{tag}@partner.example\r\nNo address {tag},\r\n";
+        await bulk.GetByLabel("CSV file").SetInputFilesAsync(new FilePayload { Name = "contacts.csv", MimeType = "text/csv", Buffer = System.Text.Encoding.UTF8.GetBytes(csv) });
+        await bulk.GetByRole(AriaRole.Button, new() { Name = "Add contacts" }).ClickAsync();
+        await bulk.GetByText("Added: 1. Not added: 1.").WaitForAsync(new() { Timeout = 20_000 });
+        await bulk.GetByText("This field is required. (email)").WaitForAsync();
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"add multiple contacts {width}x{height}");
+        fx.Mail.Contacts.Values.Should().Contain(c => c.Fields["email"].GetString() == $"bulk.{tag}@partner.example");
         await page.Context.CloseAsync();
     }
 
