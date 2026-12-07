@@ -2014,6 +2014,38 @@
       "stopConfirm": "Stop provisioning to {{name}}?",
       "stopHelp": "The endpoint and token are removed. People already in the app stay there.",
       "stopped": "Provisioning stopped"
+    },
+    "external": {
+      "title": "Apps from other publishers",
+      "help": "Apps another organization registered in BlueID for many organizations. Add one to let your people sign in to it.",
+      "none": "No app from another publisher is added",
+      "publisher": "Publisher",
+      "added": "Added",
+      "add": "Add an app by client ID",
+      "addHelp": "Ask the publisher for the app’s client ID. Only apps they made available to other organizations can be added.",
+      "clientIdRule": "Enter the client ID",
+      "added_one": "{{name}} added",
+      "removeOf": "Remove {{name}}",
+      "removeConfirm": "Remove {{name}}?",
+      "removeHelp": "People can no longer sign in to it with BlueID, and its sessions stop at the next token refresh."
+    },
+    "consent": {
+      "title": "Permissions granted to apps",
+      "help": "What apps may read or do for your people. \"Organization\" means an admin agreed for everyone; otherwise one person agreed for themselves.",
+      "none": "No app has been granted permissions",
+      "grantedTo": "Granted for",
+      "organization": "Organization",
+      "scopes": "Permissions (scopes)",
+      "granted": "Granted",
+      "grant": "Grant for the organization",
+      "grantFor": "Grant permissions to {{name}}",
+      "grantHelp": "Everyone in the organization will use the app without being asked. Grant only what the app needs.",
+      "scopesRule": "Choose at least one permission",
+      "granted_one": "Permissions granted",
+      "revoke": "Revoke",
+      "revokeOf": "Revoke permissions of {{name}}",
+      "revokeConfirm": "Revoke the permissions of {{name}}?",
+      "grantButton": "Grant for the organization: {{name}}"
     }
   },
   "crossTenant": {

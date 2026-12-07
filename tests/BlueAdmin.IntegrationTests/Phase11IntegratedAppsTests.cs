@@ -123,6 +123,56 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Adds_an_app_of_another_publisher_and_grants_then_revokes_organization_consent()
+    {
+        var tid = BlueAdminFixture.TenantA;
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/external", new { clientId = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var single = await a.SendAsync(HttpMethod.Post, "/api/apps/external", new { clientId = "single-tenant-tool" });
+            single.StatusCode.Should().Be((HttpStatusCode)422);
+            (await single.Content.ReadAsStringAsync()).Should().Contain("application_not_multi_tenant");
+            var added = await a.SendAsync(HttpMethod.Post, "/api/apps/external", new { clientId = "partner-crm" });
+            added.StatusCode.Should().Be(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
+            var appId = JsonDocument.Parse(await added.Content.ReadAsStringAsync()).RootElement.GetProperty("applicationId").GetString()!;
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/external", new { clientId = "partner-crm" })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/consents", new { applicationId = appId, scopes = new[] { "has space" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/consents", new { applicationId = appId, scopes = new[] { "openid", "profile", "openid" }, name = "Partner CRM" }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            var p = await a.GetJsonAsync<JsonElement>("/api/apps/permissions");
+            p.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+            p.GetProperty("external").GetProperty("value").EnumerateArray().Should().Contain(x => x.GetProperty("clientId").GetString() == "partner-crm");
+            var consent = p.GetProperty("consents").GetProperty("value").EnumerateArray().Single(x => x.GetProperty("applicationId").GetString() == appId);
+            consent.GetProperty("userId").ValueKind.Should().Be(JsonValueKind.Null, "an admin consent is for the whole organization");
+            consent.GetProperty("scopes").EnumerateArray().Select(x => x.GetString()).Should().Equal("openid", "profile");
+            (await fx.AuditCountAsync("app.consent.grant", appId)).Should().Be(1);
+
+            var id = consent.GetProperty("id").GetString()!;
+            (await a.SendAsync(HttpMethod.Delete, $"/api/apps/consents/{id}?name=Partner%20CRM")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await a.SendAsync(HttpMethod.Delete, $"/api/apps/external/{appId}?name=Partner%20CRM")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await a.GetJsonAsync<JsonElement>("/api/apps/permissions")).GetProperty("external").GetProperty("value").GetArrayLength().Should().Be(0);
+
+            fx.BlueId.AuthAge = TimeSpan.FromMinutes(30);
+            try
+            {
+                using var old = await fx.SignInAsync(fx.GlobalAdmin);
+                (await old.SendAsync(HttpMethod.Post, "/api/apps/consents", new { applicationId = appId, scopes = new[] { "openid" } })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            }
+            finally
+            {
+                fx.BlueId.AuthAge = TimeSpan.Zero;
+            }
+        }
+        finally
+        {
+            fx.BlueId.ExternalApps.TryRemove(tid, out _);
+            foreach (var k in fx.BlueId.Consents.Where(x => x.Value.TenantId == tid).Select(x => x.Key).ToList()) fx.BlueId.Consents.TryRemove(k, out _);
+        }
+    }
+
+    [Fact]
     public async Task Readers_see_apps_but_cannot_change_them_and_helpdesk_cannot_see_them()
     {
         var tag = Guid.NewGuid().ToString("N")[..6];

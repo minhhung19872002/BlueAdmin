@@ -249,6 +249,24 @@ public interface IBlueIdAdmin
     /// <summary><c>POST /admin/v1/enterprise-apps/saml-certificate/rotate</c> — new IdP signing certificate; the old one stays in metadata 30 days.</summary>
     Task<SourceResult<bool>> RotateSamlCertificateAsync(CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/consents</c>.</summary>
+    Task<SourceResult<IReadOnlyList<AppConsent>>> ListConsentsAsync(CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/consents</c> — admin consent for the whole organization.</summary>
+    Task<SourceResult<AppConsent>> GrantConsentAsync(string applicationId, IReadOnlyList<string> scopes, string? name, CancellationToken ct);
+
+    /// <summary><c>DELETE /admin/v1/consents/{id}</c>.</summary>
+    Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct);
+
+    /// <summary><c>GET /admin/v1/applications/external</c>.</summary>
+    Task<SourceResult<IReadOnlyList<ExternalApp>>> ListExternalAppsAsync(CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/applications/external</c> <c>{ clientId }</c>.</summary>
+    Task<SourceResult<ExternalApp>> AddExternalAppAsync(string clientId, CancellationToken ct);
+
+    /// <summary><c>DELETE /admin/v1/applications/external/{id}</c>.</summary>
+    Task<SourceResult<bool>> RemoveExternalAppAsync(string applicationId, string? name, CancellationToken ct);
+
     /// <summary><c>DELETE /admin/v1/enterprise-apps/assignments/{id}</c>.</summary>
     Task<SourceResult<bool>> UnassignAppAsync(string assignmentId, string? name, CancellationToken ct);
 

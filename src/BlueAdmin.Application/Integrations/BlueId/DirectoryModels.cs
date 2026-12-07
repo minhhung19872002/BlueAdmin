@@ -414,6 +414,12 @@ public sealed record SamlApp(
 
 public sealed record OidcApp(string Id, string Name, string ClientId, bool AssignmentRequired, int Assignments, OutboundProvisioning? Provisioning);
 
+/// <summary>A grant of scopes to an app: by one person (<c>UserId</c>) or for the whole organization (null — admin consent).</summary>
+public sealed record AppConsent(string Id, string ApplicationId, string Application, string? UserId, string? UserPrincipalName, IReadOnlyList<string> Scopes, DateTimeOffset GrantedAt);
+
+/// <summary>A multi-tenant app of another publisher the organization added (contract 1.18, BUG-063).</summary>
+public sealed record ExternalApp(string ApplicationId, string ClientId, string Name, string? Publisher, DateTimeOffset AddedAt);
+
 public sealed record AppAssignment(string Id, string? UserId, string? UserPrincipalName, string? GroupId, string? GroupName);
 
 /// <summary>Body of <c>POST|PUT /admin/v1/enterprise-apps/saml</c>; certificates: null keeps, "" removes.</summary>

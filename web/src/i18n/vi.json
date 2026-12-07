@@ -2014,6 +2014,38 @@
       "stopConfirm": "Ngừng cấp tài khoản tới {{name}}?",
       "stopHelp": "Địa chỉ và thẻ bị gỡ. Người đã có trong ứng dụng vẫn ở đó.",
       "stopped": "Đã ngừng cấp tài khoản"
+    },
+    "external": {
+      "title": "Ứng dụng của nhà phát hành khác",
+      "help": "Ứng dụng do tổ chức khác đăng ký trong BlueID cho nhiều tổ chức. Thêm để người trong tổ chức đăng nhập được.",
+      "none": "Chưa thêm ứng dụng nào của nhà phát hành khác",
+      "publisher": "Nhà phát hành",
+      "added": "Ngày thêm",
+      "add": "Thêm ứng dụng bằng client ID",
+      "addHelp": "Hỏi nhà phát hành client ID của ứng dụng. Chỉ thêm được ứng dụng họ cho phép tổ chức khác dùng.",
+      "clientIdRule": "Nhập client ID",
+      "added_one": "Đã thêm {{name}}",
+      "removeOf": "Gỡ {{name}}",
+      "removeConfirm": "Gỡ {{name}}?",
+      "removeHelp": "Mọi người không đăng nhập vào ứng dụng bằng BlueID được nữa; phiên của nó dừng ở lần làm mới thẻ tiếp theo."
+    },
+    "consent": {
+      "title": "Quyền đã cấp cho ứng dụng",
+      "help": "Những gì ứng dụng được đọc hoặc làm thay người dùng. \"Tổ chức\" là quản trị viên đã đồng ý cho mọi người; còn lại là một người tự đồng ý.",
+      "none": "Chưa ứng dụng nào được cấp quyền",
+      "grantedTo": "Cấp cho",
+      "organization": "Tổ chức",
+      "scopes": "Quyền (scope)",
+      "granted": "Ngày cấp",
+      "grant": "Cấp cho cả tổ chức",
+      "grantFor": "Cấp quyền cho {{name}}",
+      "grantHelp": "Mọi người trong tổ chức sẽ dùng ứng dụng mà không bị hỏi. Chỉ cấp những gì ứng dụng cần.",
+      "scopesRule": "Chọn ít nhất một quyền",
+      "granted_one": "Đã cấp quyền",
+      "revoke": "Thu hồi",
+      "revokeOf": "Thu hồi quyền của {{name}}",
+      "revokeConfirm": "Thu hồi quyền của {{name}}?",
+      "grantButton": "Cấp cho cả tổ chức: {{name}}"
     }
   },
   "crossTenant": {

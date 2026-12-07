@@ -90,6 +90,25 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> RotateSamlCertificateAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/enterprise-apps/saml-certificate/rotate", new { }, new AuditInfo("app.saml.certificate.rotate", "setting", "saml-idp", "SAML IdP"), ct)).AsDone();
 
+    public async Task<SourceResult<IReadOnlyList<AppConsent>>> ListConsentsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/consents", null, null, ct)).As<IReadOnlyList<AppConsent>>();
+
+    public async Task<SourceResult<AppConsent>> GrantConsentAsync(string applicationId, IReadOnlyList<string> scopes, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/consents", new { applicationId, scopes },
+            new AuditInfo("app.consent.grant", "application", applicationId, name, new Dictionary<string, string> { ["scopes"] = string.Join(' ', scopes) }), ct)).As<AppConsent>();
+
+    public async Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/consents/" + Q(id), null, new AuditInfo("app.consent.revoke", "application", id, name), ct)).AsDone();
+
+    public async Task<SourceResult<IReadOnlyList<ExternalApp>>> ListExternalAppsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/applications/external", null, null, ct)).As<IReadOnlyList<ExternalApp>>();
+
+    public async Task<SourceResult<ExternalApp>> AddExternalAppAsync(string clientId, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/applications/external", new { clientId }, new AuditInfo("app.external.add", "application", clientId, clientId), ct)).As<ExternalApp>();
+
+    public async Task<SourceResult<bool>> RemoveExternalAppAsync(string applicationId, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/applications/external/" + Q(applicationId), null, new AuditInfo("app.external.remove", "application", applicationId, name), ct)).AsDone();
+
     public async Task<SourceResult<bool>> UnassignAppAsync(string assignmentId, string? name, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/enterprise-apps/assignments/" + Q(assignmentId), null, new AuditInfo("app.unassign", "application", assignmentId, name), ct)).AsDone();
 

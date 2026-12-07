@@ -922,6 +922,42 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Adds_an_app_of_another_publisher_and_grants_it_permissions(int width, int height)
+    {
+        var tid = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA;
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add an app by client ID" }).ClickAsync(new() { Timeout = 20_000 });
+            var add = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an app by client ID" });
+            await add.GetByLabel("Client ID").FillAsync("partner-crm");
+            await AssertAccessibleAsync(page, $"add external app {width}x{height}");
+            await add.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+            await add.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Grant for the organization: Partner CRM" }).ClickAsync(new() { Timeout = 20_000 });
+            var grant = page.GetByRole(AriaRole.Dialog, new() { Name = "Grant permissions to Partner CRM" });
+            await grant.GetByText("Everyone in the organization").WaitForAsync();
+            await AssertAccessibleAsync(page, $"grant consent {width}x{height}");
+            await grant.GetByRole(AriaRole.Button, new() { Name = "Grant for the organization" }).ClickAsync();
+            await grant.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Revoke permissions of Partner CRM" }).WaitForAsync(new() { Timeout = 20_000 });
+            fx.BlueId.Consents.Values.Should().Contain(c => c.TenantId == tid && c.UserId == null && c.Scopes.Contains("openid"));
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"app permissions {width}x{height}");
+        }
+        finally
+        {
+            fx.BlueId.ExternalApps.TryRemove(tid, out _);
+            foreach (var k in fx.BlueId.Consents.Where(x => x.Value.TenantId == tid).Select(x => x.Key).ToList()) fx.BlueId.Consents.TryRemove(k, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Adds_a_SAML_app_and_assigns_it_to_a_user(int width, int height)
     {
         var tag = Guid.NewGuid().ToString("N")[..6];

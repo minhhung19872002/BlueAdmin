@@ -54,6 +54,40 @@ public sealed class AppsController(ISender mediator) : ControllerBase
     public Task<AppAssignment> Assign(string appId, [FromBody] AssignBody body, CancellationToken ct) =>
         mediator.Send(new AssignApp(appId, body.UserId, body.GroupId, body.Name), ct);
 
+    [HttpGet("permissions")]
+    [RequirePermission(Permission.AppsRead)]
+    public Task<AppPermissionsDto> Permissions(CancellationToken ct) => mediator.Send(new GetAppPermissions(), ct);
+
+    public sealed record ConsentBody(string? ApplicationId, IReadOnlyList<string>? Scopes, string? Name);
+
+    /// <summary>Organization-wide consent: every person's data the scopes reach, so a recent sign-in.</summary>
+    [HttpPost("consents")]
+    [RequirePermission(Permission.AppsWrite)]
+    [RequireRecentSignIn]
+    public Task<AppConsent> GrantConsent([FromBody] ConsentBody body, CancellationToken ct) => mediator.Send(new GrantAppConsent(body.ApplicationId, body.Scopes, body.Name), ct);
+
+    [HttpDelete("consents/{id}")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> RevokeConsent(string id, [FromQuery] string? name, CancellationToken ct)
+    {
+        await mediator.Send(new RevokeAppConsent(id, name), ct);
+        return NoContent();
+    }
+
+    public sealed record ExternalBody(string? ClientId);
+
+    [HttpPost("external")]
+    [RequirePermission(Permission.AppsWrite)]
+    public Task<ExternalApp> AddExternal([FromBody] ExternalBody body, CancellationToken ct) => mediator.Send(new AddExternalApp(body.ClientId), ct);
+
+    [HttpDelete("external/{id}")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> RemoveExternal(string id, [FromQuery] string? name, CancellationToken ct)
+    {
+        await mediator.Send(new RemoveExternalApp(id, name), ct);
+        return NoContent();
+    }
+
     public sealed record ProvisioningBody(string? TargetUrl, string? Token, bool Enabled, string? Name);
 
     [HttpPut("{appId}/provisioning")]

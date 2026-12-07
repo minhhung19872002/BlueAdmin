@@ -368,6 +368,19 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Enterprise apps (contract 4.5): SAML apps and OIDC apps of each tenant, by id.</summary>
     public ConcurrentDictionary<string, FakeEnterpriseApp> EnterpriseApps { get; } = new();
 
+    /// <summary>Apps other publishers registered: clientId → (application id, name, publisher, multi-tenant).</summary>
+    public ConcurrentDictionary<string, (string Id, string Name, string Publisher, bool MultiTenant)> PublisherApps { get; } = new(StringComparer.Ordinal)
+    {
+        ["partner-crm"] = ("6f1c0000-0000-4000-8000-000000000001", "Partner CRM", "Partner Co", true),
+        ["single-tenant-tool"] = ("6f1c0000-0000-4000-8000-000000000002", "Their tool", "Other Co", false),
+    };
+
+    /// <summary>Tenant → application id → added at.</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, DateTimeOffset>> ExternalApps { get; } = new();
+
+    /// <summary>Consent id → (tenant, application id, user id or null for the organization, scopes, granted at).</summary>
+    public ConcurrentDictionary<string, (string TenantId, string ApplicationId, string? UserId, string[] Scopes, DateTimeOffset GrantedAt)> Consents { get; } = new();
+
     /// <summary>Tenant → SAML IdP signing certificates (thumbprint, notAfter, active); rotation adds an active one (contract 4.5).</summary>
     public ConcurrentDictionary<string, List<(string Thumbprint, DateTimeOffset NotAfter, bool Active)>> SamlCertificates { get; } = new();
 

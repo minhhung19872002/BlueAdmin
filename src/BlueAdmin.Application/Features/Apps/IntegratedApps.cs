@@ -135,3 +135,58 @@ public sealed class RotateSamlCertificateHandler(IBlueIdAdmin blueIdAdmin) : IRe
 {
     public async Task<bool> Handle(RotateSamlCertificate r, CancellationToken ct) => (await blueIdAdmin.RotateSamlCertificateAsync(ct)).OrThrow();
 }
+
+/// <summary>Permissions granted to apps and the other publishers' apps the organization added (contract 1.18).</summary>
+public sealed record AppPermissionsDto(SourceDto<IReadOnlyList<AppConsent>> Consents, SourceDto<IReadOnlyList<ExternalApp>> External, bool CanEdit);
+
+public sealed record GetAppPermissions : IRequest<AppPermissionsDto>;
+
+public sealed class GetAppPermissionsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetAppPermissions, AppPermissionsDto>
+{
+    public async Task<AppPermissionsDto> Handle(GetAppPermissions r, CancellationToken ct)
+    {
+        var consents = blueIdAdmin.ListConsentsAsync(ct);
+        var external = blueIdAdmin.ListExternalAppsAsync(ct);
+        return new AppPermissionsDto(SourceDto.From(Systems.BlueId, await consents), SourceDto.From(Systems.BlueId, await external), admin.Has(Permission.AppsWrite));
+    }
+}
+
+/// <summary>Admin consent: scopes are OAuth scope names (no spaces), 1–50 of them.</summary>
+public sealed record GrantAppConsent(string? ApplicationId, IReadOnlyList<string>? Scopes, string? Name) : IRequest<AppConsent>;
+
+public sealed class GrantAppConsentHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<GrantAppConsent, AppConsent>
+{
+    public async Task<AppConsent> Handle(GrantAppConsent r, CancellationToken ct)
+    {
+        if (!Guid.TryParse(r.ApplicationId, out _)) throw AppException.Invalid("field_invalid", "applicationId");
+        var scopes = (r.Scopes ?? []).Select(s => s?.Trim() ?? "").Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        if (scopes.Count is 0 or > 50 || scopes.Any(s => s.Length > 200 || s.Any(char.IsWhiteSpace))) throw AppException.Invalid("field_invalid", "scopes");
+        return (await blueIdAdmin.GrantConsentAsync(r.ApplicationId!, scopes, r.Name, ct)).OrThrow();
+    }
+}
+
+public sealed record RevokeAppConsent(string Id, string? Name) : IRequest<bool>;
+
+public sealed class RevokeAppConsentHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RevokeAppConsent, bool>
+{
+    public async Task<bool> Handle(RevokeAppConsent r, CancellationToken ct) => (await blueIdAdmin.RevokeConsentAsync(r.Id, r.Name, ct)).OrThrow();
+}
+
+public sealed record AddExternalApp(string? ClientId) : IRequest<ExternalApp>;
+
+public sealed class AddExternalAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<AddExternalApp, ExternalApp>
+{
+    public async Task<ExternalApp> Handle(AddExternalApp r, CancellationToken ct)
+    {
+        var clientId = r.ClientId?.Trim();
+        if (string.IsNullOrEmpty(clientId) || clientId.Length > 200) throw AppException.Invalid("field_invalid", "clientId");
+        return (await blueIdAdmin.AddExternalAppAsync(clientId, ct)).OrThrow();
+    }
+}
+
+public sealed record RemoveExternalApp(string ApplicationId, string? Name) : IRequest<bool>;
+
+public sealed class RemoveExternalAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RemoveExternalApp, bool>
+{
+    public async Task<bool> Handle(RemoveExternalApp r, CancellationToken ct) => (await blueIdAdmin.RemoveExternalAppAsync(r.ApplicationId, r.Name, ct)).OrThrow();
+}

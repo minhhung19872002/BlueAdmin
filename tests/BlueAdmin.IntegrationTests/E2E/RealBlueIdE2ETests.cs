@@ -430,6 +430,9 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var apps = await Read("/api/apps");
         apps.GetProperty("apps").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/enterprise-apps (contract 4.5, A-066)");
         apps.GetProperty("apps").GetProperty("value").GetProperty("idp").GetProperty("metadataUrl").GetString().Should().Contain("/saml/");
+        var appPermissions = await Read("/api/apps/permissions");
+        appPermissions.GetProperty("consents").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/consents");
+        appPermissions.GetProperty("external").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/applications/external (1.18)");
         (await Read("/api/billing/auto-claim")).GetProperty("policy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/license-auto-claim (1.29, B-23)");
         (await Read("/api/settings/cross-tenant")).GetProperty("policy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/cross-tenant (4.1, 4.6)");
         var sync = await Read("/api/health/directory-sync");

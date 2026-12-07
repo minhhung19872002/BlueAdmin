@@ -1120,6 +1120,63 @@ internal static class FakeAdminApi
             }
             return Ok(new { });
         });
+        string AppName(string applicationId) => blueId.PublisherApps.Values.FirstOrDefault(x => x.Id == applicationId).Name ?? applicationId;
+        a.MapGet("/consents", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            return Ok(blueId.Consents.Where(x => x.Value.TenantId == c.Tid).OrderBy(x => x.Value.GrantedAt).Select(x => new
+            {
+                id = x.Key, applicationId = x.Value.ApplicationId, application = AppName(x.Value.ApplicationId), userId = x.Value.UserId,
+                userPrincipalName = x.Value.UserId is { } uid && blueId.Data.Users.TryGetValue(uid, out var u) ? u.Upn : null, scopes = x.Value.Scopes, grantedAt = x.Value.GrantedAt,
+            }).ToList());
+        });
+        a.MapPost("/consents", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            var appId = body.GetProperty("applicationId").GetString()!;
+            if (!blueId.PublisherApps.Values.Any(x => x.Id == appId)) return Fail(404, "application_not_found", "applicationId");
+            var scopes = body.GetProperty("scopes").EnumerateArray().Select(x => x.GetString()!).ToArray();
+            var id = Guid.NewGuid().ToString();
+            blueId.Consents[id] = (c.Tid, appId, null, scopes, DateTimeOffset.UtcNow);
+            return Ok(new { id, applicationId = appId, application = AppName(appId), userId = (string?)null, userPrincipalName = (string?)null, scopes, grantedAt = DateTimeOffset.UtcNow });
+        });
+        a.MapDelete("/consents/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (!blueId.Consents.TryGetValue(id, out var x) || x.TenantId != c.Tid) return Fail(404, "consent_not_found");
+            blueId.Consents.TryRemove(id, out _);
+            return Ok(new { });
+        });
+        a.MapGet("/applications/external", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            var added = blueId.ExternalApps.GetOrAdd(c.Tid, _ => new());
+            return Ok(blueId.PublisherApps.Where(p => added.ContainsKey(p.Value.Id))
+                .Select(p => new { applicationId = p.Value.Id, clientId = p.Key, name = p.Value.Name, publisher = p.Value.Publisher, addedAt = added[p.Value.Id] }).ToList());
+        });
+        a.MapPost("/applications/external", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            var clientId = (await ReadAsync(ctx)).GetProperty("clientId").GetString()!;
+            if (!blueId.PublisherApps.TryGetValue(clientId, out var app)) return Fail(404, "application_not_found", "clientId");
+            if (!app.MultiTenant) return Fail(422, "application_not_multi_tenant", "clientId");
+            var added = blueId.ExternalApps.GetOrAdd(c.Tid, _ => new());
+            if (!added.TryAdd(app.Id, DateTimeOffset.UtcNow)) return Fail(409, "application_already_added", "clientId");
+            return Ok(new { applicationId = app.Id, clientId, name = app.Name, publisher = app.Publisher, addedAt = added[app.Id] });
+        });
+        a.MapDelete("/applications/external/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (!blueId.ExternalApps.GetOrAdd(c.Tid, _ => new()).TryRemove(id, out _)) return Fail(404, "application_not_found");
+            return Ok(new { });
+        });
         a.MapGet("/enterprise-apps/{appId}/assignments", async (HttpContext ctx, string appId) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, appReaders);

@@ -179,3 +179,49 @@ export function useAppMutations() {
     }),
   };
 }
+
+/** Permissions granted to apps (userId null = for the whole organization) and other publishers' apps added (BlueID 1.18). */
+export interface AppConsent {
+  id: string;
+  applicationId: string;
+  application: string;
+  userId: string | null;
+  userPrincipalName: string | null;
+  scopes: string[];
+  grantedAt: string;
+}
+
+export interface ExternalApp {
+  applicationId: string;
+  clientId: string;
+  name: string;
+  publisher: string | null;
+  addedAt: string;
+}
+
+export interface AppPermissions {
+  consents: Source<AppConsent[]>;
+  external: Source<ExternalApp[]>;
+  canEdit: boolean;
+}
+
+const permissionsKey = ["apps", "permissions"] as const;
+
+export function useAppPermissions() {
+  return useQuery({ queryKey: permissionsKey, queryFn: ({ signal }) => http.get<AppPermissions>("/api/apps/permissions", signal) });
+}
+
+export function useAppPermissionMutations() {
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: permissionsKey });
+  const q = encodeURIComponent;
+  return {
+    addExternal: useMutation({ mutationFn: (clientId: string) => http.post<ExternalApp>("/api/apps/external", { clientId }), onSuccess: done }),
+    removeExternal: useMutation({ mutationFn: ({ id, name }: { id: string; name: string }) => http.del(`/api/apps/external/${q(id)}?name=${q(name)}`), onSuccess: done }),
+    grant: useMutation({
+      mutationFn: (b: { applicationId: string; scopes: string[]; name: string }) => http.post<AppConsent>("/api/apps/consents", b),
+      onSuccess: done,
+    }),
+    revoke: useMutation({ mutationFn: ({ id, name }: { id: string; name: string }) => http.del(`/api/apps/consents/${q(id)}?name=${q(name)}`), onSuccess: done }),
+  };
+}
