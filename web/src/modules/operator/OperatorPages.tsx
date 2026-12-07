@@ -132,7 +132,7 @@ export function OperatorSupportPage({ me }: { me: Me }) {
         <Select allowClear aria-label={t('support.assignedTo')} placeholder={t('support.assignedTo')} className="ba-domain-select" value={f.assigned} onChange={(v?: string) => set('assigned', v)}
           options={['me', 'none'].map((s) => ({ value: s, label: t(`operator.assigned.${s}`) }))} />
         <Select allowClear aria-label={t('operator.kind')} placeholder={t('operator.kind')} className="ba-domain-select" value={f.kind} onChange={(v?: string) => set('kind', v)}
-          options={['Technical', 'Commercial'].map((s) => ({ value: s, label: t(`support.kind.${s}`) }))} />
+          options={['Technical', 'ServiceIssue', 'Commercial'].map((s) => ({ value: s, label: t(`support.kind.${s}`) }))} />
         <Space>
           <Switch checked={f.overdue === 'true'} onChange={(v) => set('overdue', v ? 'true' : undefined)} aria-label={t('support.overdue')} />
           <Typography.Text>{t('support.overdue')}</Typography.Text>

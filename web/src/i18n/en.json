@@ -1216,6 +1216,20 @@
     "component": {
       "sign-in": "Sign-in",
       "database": "Database"
+    },
+    "report": {
+      "button": "Report an issue",
+      "send": "Send",
+      "sent": "Issue {{number}} sent to the service operator",
+      "title": "Title",
+      "titleRule": "Describe the issue in a few words",
+      "description": "What happens",
+      "descriptionHelp": "Who is affected, since when, what they see. The service operator answers in the request.",
+      "descriptionRule": "Describe what happens",
+      "serviceRule": "Choose a service",
+      "tab": "Reported issues",
+      "none": "Your organization has not reported any issue",
+      "reported": "Reported"
     }
   },
   "email": {
@@ -1311,7 +1325,8 @@
     },
     "kind": {
       "Technical": "Technical",
-      "Commercial": "Purchase"
+      "Commercial": "Purchase",
+      "ServiceIssue": "Service issue"
     },
     "severities": {
       "A": "A — critical, service down",

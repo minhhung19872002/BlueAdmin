@@ -199,7 +199,7 @@ export function useSupportActions(operator: boolean) {
   };
   return {
     create: useMutation({
-      mutationFn: (b: { title: string; description: string; service: string; severity: string; contact: SupportContact }) => http.post<SupportRequest>('/api/support/requests', b),
+      mutationFn: (b: { title: string; description: string; service: string; severity: string; contact: SupportContact; kind?: string }) => http.post<SupportRequest>('/api/support/requests', b),
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['support', false] }),
     }),
     reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.post<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),

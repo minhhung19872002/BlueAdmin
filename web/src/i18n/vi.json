@@ -1216,6 +1216,20 @@
     "component": {
       "sign-in": "Đăng nhập",
       "database": "Cơ sở dữ liệu"
+    },
+    "report": {
+      "button": "Báo sự cố",
+      "send": "Gửi",
+      "sent": "Đã gửi sự cố {{number}} tới đơn vị vận hành",
+      "title": "Tiêu đề",
+      "titleRule": "Mô tả sự cố trong vài chữ",
+      "description": "Điều gì xảy ra",
+      "descriptionHelp": "Ai bị ảnh hưởng, từ khi nào, họ thấy gì. Đơn vị vận hành trả lời trong yêu cầu.",
+      "descriptionRule": "Mô tả điều xảy ra",
+      "serviceRule": "Chọn dịch vụ",
+      "tab": "Sự cố đã báo",
+      "none": "Tổ chức chưa báo sự cố nào",
+      "reported": "Ngày báo"
     }
   },
   "email": {
@@ -1311,7 +1325,8 @@
     },
     "kind": {
       "Technical": "Kỹ thuật",
-      "Commercial": "Mua hàng"
+      "Commercial": "Mua hàng",
+      "ServiceIssue": "Sự cố dịch vụ"
     },
     "severities": {
       "A": "A — nghiêm trọng, dịch vụ ngừng",

@@ -1,7 +1,9 @@
-import { App, Drawer, List, Space, Spin, Switch, Table, Tabs, Tag, Timeline, Typography } from 'antd';
+import { App, Drawer, List, Segmented, Space, Spin, Switch, Table, Tag, Timeline, Typography } from 'antd';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { Me } from '../../api/me';
+import { can, type Me } from '../../api/me';
+import { ReportIssueButton, ReportedIssues } from './ReportIssue';
 import { useDigestPrefs, useHealth, useIncident, useSaveDigestPrefs, type Incident, type ServiceHealth } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
@@ -50,10 +52,13 @@ export function HealthPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.health.service')}
       </Typography.Title>
-      <IncidentEmailSwitch />
+      <Space wrap className="ba-toolbar">
+        <IncidentEmailSwitch />
+        {can(me, 'SupportWrite') && <ReportIssueButton me={me} />}
+      </Space>
       {health.isPending && <Spin />}
       {d && (
-        <Tabs
+        <HealthTabs
           items={[
             {
               key: 'overview',
@@ -97,6 +102,7 @@ export function HealthPage({ me }: { me: Me }) {
               ),
             },
             { key: 'history', label: t('health.history'), children: incidentList(d.history) },
+            ...(can(me, 'SupportRead') ? [{ key: 'reported', label: t('health.report.tab'), children: <ReportedIssues me={me} /> }] : []),
           ]}
         />
       )}
@@ -168,6 +174,18 @@ function IncidentEmailSwitch() {
         }
       />
       <Typography.Text>{p.email ? t('health.emailMeAt', { email: p.email }) : t('health.emailMe')}</Typography.Text>
+    </Space>
+  );
+}
+
+/** Tabs as a segmented control: antd Tabs add an overflow button at 375 px that breaks the tab list's ARIA (axe). */
+function HealthTabs({ items }: { items: { key: string; label: string; children: ReactNode }[] }) {
+  const [active, setActive] = useState(items[0]?.key ?? '');
+  const current = items.find((i) => i.key === active) ?? items[0];
+  return (
+    <Space orientation="vertical" className="ba-full" size="middle">
+      <Segmented value={current?.key} onChange={(v) => setActive(String(v))} options={items.map((i) => ({ value: i.key, label: i.label }))} />
+      {current?.children}
     </Space>
   );
 }

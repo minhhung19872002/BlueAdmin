@@ -24,6 +24,9 @@ public enum SupportKind
 
     /// <summary>Buy more seats / renewal request (spec 6.5).</summary>
     Commercial,
+
+    /// <summary>A service problem the tenant's admin reports from Service health (A-072, "Report an issue").</summary>
+    ServiceIssue,
 }
 
 public sealed class SupportContact

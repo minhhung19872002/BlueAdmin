@@ -307,7 +307,7 @@ public sealed class GetPlatformOverviewHandler(IBlueAdminDb db, IProductAdmin pr
         var tenants = blueIdAdmin.AdminApiEnabled
             ? SourceDto.From(Systems.BlueId, await blueIdAdmin.ListPlatformTenantsAsync(ct))
             : SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-02");
-        return new PlatformOverviewDto(health.Services, health.Open.Count, open.Count(x => x.Kind == SupportKind.Technical), open.Count(x => SupportRules.IsOverdue(x, now)),
+        return new PlatformOverviewDto(health.Services, health.Open.Count, open.Count(x => x.Kind != SupportKind.Commercial), open.Count(x => SupportRules.IsOverdue(x, now)),
             open.Count(x => x.Kind == SupportKind.Commercial), tenants, settings.PlatformAdminUrl);
     }
 }

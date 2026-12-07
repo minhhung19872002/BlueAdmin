@@ -248,6 +248,31 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task An_admin_reports_a_service_issue_and_sees_it_under_reported_issues()
+    {
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        var title = Unique("Calls drop ");
+        (await a.SendAsync(HttpMethod.Post, "/api/support/requests", new
+        {
+            title, description = "x", service = "CHAT", severity = "B", kind = "Outage",
+            contact = new { name = "Admin", email = "admin@acme.test" },
+        })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var r = await a.SendAsync(HttpMethod.Post, "/api/support/requests", new
+        {
+            title, description = "Calls drop after a minute.", service = "CHAT", severity = "B", kind = "ServiceIssue",
+            contact = new { name = "Admin", email = "admin@acme.test" },
+        });
+        r.StatusCode.Should().Be(HttpStatusCode.Created, await r.Content.ReadAsStringAsync());
+        (await Json(r)).GetProperty("kind").GetString().Should().Be("ServiceIssue");
+        var issues = await a.GetJsonAsync<JsonElement>("/api/support/requests?status=all&kind=ServiceIssue");
+        issues.EnumerateArray().Should().OnlyContain(x => x.GetProperty("kind").GetString() == "ServiceIssue");
+        issues.EnumerateArray().Select(x => x.GetProperty("title").GetString()).Should().Contain(title);
+        using var op = await fx.SignInAsync(fx.Operator);
+        var desk = await op.GetJsonAsync<JsonElement>("/api/operator/support?kind=ServiceIssue");
+        desk.ToString().Should().Contain(title, "the operator's desk handles reported issues");
+    }
+
+    [Fact]
     public async Task Request_history_filters_on_who_opened_it_and_exports_CSV()
     {
         using var mine = await fx.SignInAsync(fx.HelpdeskAdmin);

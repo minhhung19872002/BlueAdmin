@@ -570,6 +570,41 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Reports_a_service_issue_from_service_health(int width, int height)
+    {
+        var tag = "issue" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/health");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Report an issue" }).ClickAsync(new() { Timeout = 20_000 });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Report an issue" });
+            var service = dialog.GetByRole(AriaRole.Combobox, new() { Name = "Service" });
+            await service.ClickAsync();
+            await service.PressSequentiallyAsync("BlueChat");
+            await page.GetByRole(AriaRole.Option, new() { Name = "BlueChat" }).WaitForAsync(new() { State = WaitForSelectorState.Attached });
+            await service.PressAsync("Enter");
+            await dialog.GetByLabel("Title").FillAsync("Calls drop " + tag);
+            await dialog.GetByLabel("What happens").FillAsync("After one minute, for everyone.");
+            await AssertAccessibleAsync(page, $"report issue {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+            await page.WaitForURLAsync(new Regex("/support/[^/]+$"), new() { Timeout = 20_000 });
+
+            await page.GotoAsync(fx.BaseUrl + "/health");
+            await page.GetByText("Reported issues", new() { Exact = true }).ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Calls drop " + tag }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"reported issues {width}x{height}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Sends_a_support_request_from_the_help_panel_on_any_page(int width, int height)
     {
         var tag = "help" + Guid.NewGuid().ToString("N")[..6];

@@ -61,7 +61,8 @@ public static class SupportRules
 
 // ---------- tenant side (spec 6.10) ----------
 
-public sealed record CreateSupportRequest(string Title, string Description, string Service, string Severity, SupportContact Contact) : IRequest<SupportRequestDto>;
+/// <summary><paramref name="Kind"/>: Technical (default) or ServiceIssue (reported from Service health, A-072).</summary>
+public sealed record CreateSupportRequest(string Title, string Description, string Service, string Severity, SupportContact Contact, string? Kind = null) : IRequest<SupportRequestDto>;
 
 public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IBlueIdDirectory directory)
     : IRequestHandler<CreateSupportRequest, SupportRequestDto>
@@ -73,6 +74,12 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
         if (!SupportRules.Services.Contains(r.Service)) throw AppException.Invalid("service_unknown", "service");
         if (!Enum.TryParse<SupportSeverity>(r.Severity, false, out var severity) || !Enum.IsDefined(severity)) throw AppException.Invalid("severity_invalid", "severity");
         SupportRules.ValidateContact(r.Contact);
+        var kind = r.Kind switch
+        {
+            null or "" or nameof(SupportKind.Technical) => SupportKind.Technical,
+            nameof(SupportKind.ServiceIssue) => SupportKind.ServiceIssue,
+            _ => throw AppException.Invalid("kind_invalid", "kind"),
+        };
         var now = clock.UtcNow;
         var tenant = await directory.GetTenantAsync(ct);
         var request = new SupportRequest
@@ -80,7 +87,7 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
             TenantId = admin.TenantId,
             CreatedBy = admin.Sub,
             Number = "BA-" + (await db.NextSupportNumberAsync(ct)).ToString("D6", CultureInfo.InvariantCulture),
-            Kind = SupportKind.Technical,
+            Kind = kind,
             Title = r.Title.Trim(),
             Description = r.Description.Trim(),
             Service = r.Service,
@@ -92,13 +99,13 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
         db.SupportRequests.Add(request);
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("support.create", "support", request.Number, request.Title, true,
-            details: new Dictionary<string, string> { ["severity"] = severity.ToString(), ["service"] = r.Service }, ct: ct);
+            details: new Dictionary<string, string> { ["severity"] = severity.ToString(), ["service"] = r.Service, ["kind"] = kind.ToString() }, ct: ct);
         return SupportRules.ToDto(request, now, [], false);
     }
 }
 
 /// <summary><paramref name="Mine"/>: only the requests the signed-in admin opened (A-091, "Created by: me").</summary>
-public sealed record ListSupportRequests(string? Status, bool Mine = false) : IRequest<IReadOnlyList<SupportRequestDto>>;
+public sealed record ListSupportRequests(string? Status, bool Mine = false, string? Kind = null) : IRequest<IReadOnlyList<SupportRequestDto>>;
 
 public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ListSupportRequests, IReadOnlyList<SupportRequestDto>>
 {
@@ -106,6 +113,11 @@ public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin ad
     {
         var q = db.SupportRequests.AsNoTracking().Where(x => x.TenantId == admin.TenantId && x.DeletedAt == null);
         if (r.Mine) q = q.Where(x => x.CreatedBy == admin.Sub);
+        if (!string.IsNullOrEmpty(r.Kind))
+        {
+            if (!Enum.TryParse<SupportKind>(r.Kind, false, out var kind) || !Enum.IsDefined(kind)) throw AppException.Invalid("kind_invalid", "kind");
+            q = q.Where(x => x.Kind == kind);
+        }
         q = r.Status switch
         {
             null or "" or "all" => q,

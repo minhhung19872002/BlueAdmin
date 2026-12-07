@@ -78,8 +78,8 @@ public sealed class SupportController(ISender mediator) : ControllerBase
 {
     [HttpGet("requests")]
     [RequirePermission(Permission.SupportRead)]
-    public Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, [FromQuery] bool mine = false, CancellationToken ct = default) =>
-        mediator.Send(new ListSupportRequests(status, mine), ct);
+    public Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, [FromQuery] bool mine = false, [FromQuery] string? kind = null, CancellationToken ct = default) =>
+        mediator.Send(new ListSupportRequests(status, mine, kind), ct);
 
     [HttpGet("requests/export")]
     [RequirePermission(Permission.SupportRead)]
