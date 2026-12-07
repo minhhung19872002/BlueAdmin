@@ -48,6 +48,8 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     public int SettingsVersion { get; private set; } = 1;
     public ConcurrentDictionary<string, string> OffboardingRuns { get; } = new();
     public List<(string Sub, string Step, JsonElement Parameters)> ExecutedSteps { get; } = [];
+    /// <summary>Called as a step runs, so a test can see what BlueID held at that moment.</summary>
+    public Action<string, string>? OnStepExecuted { get; set; }
     private int _calls;
 
     public int Calls => _calls;
@@ -257,7 +259,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                     results.Add(new { id, status = dryRun ? "WOULD_FAIL" : "FAILED", messageKey = Key + ".off.grantToRequired", message = L(ctx, "Choose who gets access", "Chọn người được truy cập") });
                     continue;
                 }
-                if (!dryRun) ExecutedSteps.Add((sub, id, parameters));
+                if (!dryRun)
+                {
+                    ExecutedSteps.Add((sub, id, parameters));
+                    OnStepExecuted?.Invoke(sub, id);
+                }
                 results.Add(new { id, status = dryRun ? "WOULD_SUCCEED" : "SUCCEEDED", messageKey = (string?)null, message = (string?)null });
             }
             if (!dryRun) OffboardingRuns[requestId] = sub;

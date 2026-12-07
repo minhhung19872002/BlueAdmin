@@ -135,6 +135,9 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         fx.Mail.ExecutedSteps.Should().NotContain(x => x.Sub == leaver.Id);
         g.Members.Should().Contain(("user", leaver.Id));
 
+        // Product steps run while the user still holds the license and can sign in (removing the mail license locks the mailbox).
+        var heldAtStep = new List<(bool Licensed, bool Enabled)>();
+        fx.Mail.OnStepExecuted = (sub, _) => { if (sub == leaver.Id) heldAtStep.Add((leaver.Licenses.Contains("mail.standard"), leaver.AccountEnabled)); };
         var run = await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding", input);
         run.StatusCode.Should().Be(HttpStatusCode.Accepted);
         var opId = (await Json(run)).GetProperty("id").GetString();
@@ -156,6 +159,8 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         (await fx.AuditCountAsync("user.sessions.revoke", leaver.Id)).Should().Be(1);
         leaver.AccountEnabled.Should().BeFalse();
         fx.Mail.ExecutedSteps.Should().ContainSingle(x => x.Sub == leaver.Id && x.Step == "keepData");
+        fx.Mail.OnStepExecuted = null;
+        heldAtStep.Should().Equal((true, true));
         g.Members.Should().NotContain(("user", leaver.Id));
         leaver.Licenses.Should().BeEmpty();
 
