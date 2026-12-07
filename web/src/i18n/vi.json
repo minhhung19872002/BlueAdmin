@@ -77,7 +77,8 @@
     "billing.accounts": "Tài khoản thanh toán",
     "billing.notifications": "Thông báo thanh toán",
     "groups.policies": "Chính sách",
-    "billing.marketplace": "Cửa hàng"
+    "billing.marketplace": "Cửa hàng",
+    "settings.apps": "Ứng dụng tích hợp"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -818,7 +819,8 @@
       "CHAT_ADMIN": "Quản trị BlueChat",
       "DRIVE_ADMIN": "Quản trị BlueDrive",
       "OFFICE_ADMIN": "Quản trị BlueOffice",
-      "SITE_ADMIN": "Quản trị BlueSite"
+      "SITE_ADMIN": "Quản trị BlueSite",
+      "APP_ADMIN": "Quản trị ứng dụng"
     },
     "description": {
       "GLOBAL_ADMIN": "Toàn quyền mọi chức năng quản trị và trang quản trị của mọi sản phẩm.",
@@ -839,7 +841,8 @@
       "CHAT_ADMIN": "Quản lý cài đặt BlueChat.",
       "DRIVE_ADMIN": "Quản lý cài đặt và dung lượng BlueDrive.",
       "OFFICE_ADMIN": "Quản lý cài đặt, phần bổ trợ và macro của BlueOffice.",
-      "SITE_ADMIN": "Quản lý các site BlueSite."
+      "SITE_ADMIN": "Quản lý các site BlueSite.",
+      "APP_ADMIN": "Quản lý ứng dụng tích hợp: đăng nhập một lần (SAML), người được gán, đẩy tài khoản."
     },
     "permission": {
       "UsersRead": "Xem người dùng",
@@ -1866,5 +1869,64 @@
     "body_one": "Bạn sẽ bị đăng xuất sau {{count}} giây vì không hoạt động.",
     "body_other": "Bạn sẽ bị đăng xuất sau {{count}} giây vì không hoạt động.",
     "stay": "Tiếp tục đăng nhập"
+  },
+  "apps": {
+    "intro": "Phần mềm của tổ chức đăng nhập bằng BlueID: ứng dụng dùng đăng nhập một lần SAML và ứng dụng đăng ký OpenID Connect. Chọn ai được dùng từng ứng dụng.",
+    "kind": {
+      "ALL": "Mọi ứng dụng",
+      "SAML": "SAML",
+      "OIDC": "OpenID Connect"
+    },
+    "addSaml": "Thêm ứng dụng SAML",
+    "add": "Thêm",
+    "added": "Đã thêm ứng dụng",
+    "empty": "Chưa có ứng dụng tích hợp",
+    "col": {
+      "name": "Tên",
+      "kind": "Loại",
+      "assignments": "Đã gán",
+      "required": "Chỉ người được gán",
+      "status": "Trạng thái"
+    },
+    "on": "Bật",
+    "off": "Tắt",
+    "idp": {
+      "title": "BlueID là nhà cung cấp danh tính",
+      "help": "Đưa các giá trị này cho ứng dụng bạn thêm: ứng dụng tin BlueID là nhà cung cấp danh tính SAML.",
+      "entityId": "Entity ID",
+      "ssoUrl": "Địa chỉ đăng nhập một lần",
+      "metadataUrl": "Địa chỉ metadata"
+    },
+    "source": "Thông tin ứng dụng",
+    "sourceMETADATA": "Dán metadata",
+    "sourceMANUAL": "Nhập tay",
+    "metadataXml": "Metadata của nhà cung cấp dịch vụ (XML)",
+    "metadataRule": "Dán metadata của ứng dụng",
+    "entityId": "Entity ID",
+    "entityRule": "Nhập entity ID của ứng dụng",
+    "acsUrl": "Địa chỉ trả lời (ACS)",
+    "acsRule": "Nhập địa chỉ https://",
+    "nameRule": "Nhập tên (tối đa 100 ký tự)",
+    "clientId": "Client ID",
+    "launchUrl": "Địa chỉ mở ứng dụng",
+    "required": "Chỉ người dùng và nhóm được gán mới đăng nhập được",
+    "assignments": "Người dùng và nhóm",
+    "noAssignments": "Chưa gán ai",
+    "assignee": "Gán cho",
+    "group": "nhóm",
+    "actions": "Thao tác",
+    "remove": "Gỡ",
+    "removeOf": "Gỡ {{name}}",
+    "removeConfirm": "Gỡ {{name}} khỏi ứng dụng này?",
+    "targetUSER": "Người dùng",
+    "targetGROUP": "Nhóm",
+    "pickUser": "Người dùng cần gán",
+    "pickGroup": "Nhóm cần gán",
+    "assign": "Gán",
+    "assigned": "Đã gán",
+    "deleteApp": "Xoá ứng dụng",
+    "deleteConfirm": "Xoá {{name}}?",
+    "deleteHelp": "Mọi người không còn đăng nhập vào ứng dụng này bằng BlueID được nữa.",
+    "deleted": "Đã xoá ứng dụng"
   }
 }

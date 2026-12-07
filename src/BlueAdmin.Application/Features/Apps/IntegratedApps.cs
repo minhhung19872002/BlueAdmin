@@ -1,0 +1,102 @@
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Security;
+using MediatR;
+
+namespace BlueAdmin.Application.Features.Apps;
+
+/// <summary>
+/// Integrated apps (A-066): the software of the organization that signs in with BlueID — SAML apps BlueID is the IdP of, and OIDC apps —
+/// who may use them and whether only assigned people may (contract 4.5). BlueID keeps the apps; BlueAdmin reads and changes them.
+/// </summary>
+public sealed record IntegratedAppsDto(SourceDto<EnterpriseApps> Apps, bool CanEdit);
+
+public sealed record GetIntegratedApps : IRequest<IntegratedAppsDto>;
+
+public sealed class GetIntegratedAppsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetIntegratedApps, IntegratedAppsDto>
+{
+    public async Task<IntegratedAppsDto> Handle(GetIntegratedApps r, CancellationToken ct) =>
+        new(blueIdAdmin.AdminApiEnabled
+                ? SourceDto.From(Systems.BlueId, await blueIdAdmin.ListEnterpriseAppsAsync(ct))
+                : SourceDto.Awaiting<EnterpriseApps>(Systems.BlueId, "B-02"),
+            admin.Has(Permission.AppsWrite));
+}
+
+public static class SamlAppRules
+{
+    public const int MaxName = 100;
+    public static readonly string[] EncryptionMethods = ["aes256-gcm", "aes256-cbc"];
+
+    /// <summary>What the admin must give: a name, and either the SP's metadata or its entity ID and ACS (contract 1.21: sent fields win).</summary>
+    public static SamlAppChange Clean(SamlAppChange? c, bool creating)
+    {
+        if (c is null || string.IsNullOrWhiteSpace(c.Name) || c.Name.Trim().Length > MaxName) throw AppException.Invalid("field_invalid", "name");
+        var metadata = string.IsNullOrWhiteSpace(c.MetadataXml) ? null : c.MetadataXml;
+        var entityId = Blank(c.EntityId);
+        var acs = Blank(c.AcsUrl);
+        if (creating && metadata is null && (entityId is null || acs is null)) throw AppException.Invalid("field_required", entityId is null ? "entityId" : "acsUrl");
+        if (acs is not null && !IsHttps(acs)) throw AppException.Invalid("field_invalid", "acsUrl");
+        var slo = Blank(c.SloUrl);
+        if (slo is not null && !IsHttps(slo)) throw AppException.Invalid("field_invalid", "sloUrl");
+        if (c.EncryptionMethod is not null && !EncryptionMethods.Contains(c.EncryptionMethod, StringComparer.Ordinal)) throw AppException.Invalid("field_invalid", "encryptionMethod");
+        var attributes = (c.Attributes ?? []).Where(a => !string.IsNullOrWhiteSpace(a.Name)).Select(a => new SamlAttribute(a.Name.Trim(), a.Value?.Trim() ?? "")).ToList();
+        return c with { Name = c.Name.Trim(), EntityId = entityId, AcsUrl = acs, MetadataXml = metadata, SloUrl = slo, Attributes = attributes };
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static bool IsHttps(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
+}
+
+public sealed record SaveSamlApp(string? Id, SamlAppChange? App) : IRequest<SamlApp>;
+
+public sealed class SaveSamlAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SaveSamlApp, SamlApp>
+{
+    public async Task<SamlApp> Handle(SaveSamlApp r, CancellationToken ct) =>
+        (await blueIdAdmin.SaveSamlAppAsync(r.Id, SamlAppRules.Clean(r.App, r.Id is null), ct)).OrThrow();
+}
+
+public sealed record DeleteSamlApp(string Id, string? Name) : IRequest<bool>;
+
+public sealed class DeleteSamlAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<DeleteSamlApp, bool>
+{
+    public async Task<bool> Handle(DeleteSamlApp r, CancellationToken ct) => (await blueIdAdmin.DeleteSamlAppAsync(r.Id, r.Name, ct)).OrThrow();
+}
+
+public sealed record SetOidcAssignmentRequired(string Id, bool Required, string? Name) : IRequest<bool>;
+
+public sealed class SetOidcAssignmentRequiredHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SetOidcAssignmentRequired, bool>
+{
+    public async Task<bool> Handle(SetOidcAssignmentRequired r, CancellationToken ct) =>
+        (await blueIdAdmin.SetOidcAssignmentRequiredAsync(r.Id, r.Required, r.Name, ct)).OrThrow();
+}
+
+public sealed record ListAppAssignments(string AppId) : IRequest<SourceDto<IReadOnlyList<AppAssignment>>>;
+
+public sealed class ListAppAssignmentsHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<ListAppAssignments, SourceDto<IReadOnlyList<AppAssignment>>>
+{
+    public async Task<SourceDto<IReadOnlyList<AppAssignment>>> Handle(ListAppAssignments r, CancellationToken ct) =>
+        SourceDto.From(Systems.BlueId, await blueIdAdmin.ListAppAssignmentsAsync(r.AppId, ct));
+}
+
+/// <summary>Assigns a user or a group (exactly one).</summary>
+public sealed record AssignApp(string AppId, string? UserId, string? GroupId, string? Name) : IRequest<AppAssignment>;
+
+public sealed class AssignAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<AssignApp, AppAssignment>
+{
+    public async Task<AppAssignment> Handle(AssignApp r, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(r.UserId) == string.IsNullOrWhiteSpace(r.GroupId)) throw AppException.Invalid("field_invalid", "userId");
+        return (await blueIdAdmin.AssignAppAsync(r.AppId, Blank(r.UserId), Blank(r.GroupId), r.Name, ct)).OrThrow();
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
+}
+
+public sealed record UnassignApp(string AssignmentId, string? Name) : IRequest<bool>;
+
+public sealed class UnassignAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<UnassignApp, bool>
+{
+    public async Task<bool> Handle(UnassignApp r, CancellationToken ct) => (await blueIdAdmin.UnassignAppAsync(r.AssignmentId, r.Name, ct)).OrThrow();
+}

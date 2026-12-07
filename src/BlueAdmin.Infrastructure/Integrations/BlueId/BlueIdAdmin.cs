@@ -39,6 +39,30 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             expiration = new { enabled = policy.Expiration.Enabled, days = policy.Expiration.Days, appliesTo = policy.Expiration.AppliesTo, groupIds = policy.Expiration.GroupIds ?? [] },
         }, new AuditInfo("policy.groups.update", "setting", "groups", null, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct, ifMatch));
 
+    public async Task<SourceResult<EnterpriseApps>> ListEnterpriseAppsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/enterprise-apps", null, null, ct)).As<EnterpriseApps>();
+
+    public async Task<SourceResult<SamlApp>> SaveSamlAppAsync(string? id, SamlAppChange change, CancellationToken ct) =>
+        (await Send(id is null ? HttpMethod.Post : HttpMethod.Put, "/enterprise-apps/saml" + (id is null ? "" : "/" + Q(id)), change,
+            new AuditInfo(id is null ? "app.saml.create" : "app.saml.update", "application", id ?? change.EntityId ?? change.Name, change.Name), ct)).As<SamlApp>();
+
+    public async Task<SourceResult<bool>> DeleteSamlAppAsync(string id, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/enterprise-apps/saml/" + Q(id), null, new AuditInfo("app.saml.delete", "application", id, name), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> SetOidcAssignmentRequiredAsync(string id, bool required, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/enterprise-apps/oidc/" + Q(id) + "/assignment-required", new { required },
+            new AuditInfo("app.assignmentRequired.update", "application", id, name, new Dictionary<string, string> { ["required"] = required ? "true" : "false" }), ct)).AsDone();
+
+    public async Task<SourceResult<IReadOnlyList<AppAssignment>>> ListAppAssignmentsAsync(string appId, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/enterprise-apps/" + Q(appId) + "/assignments", null, null, ct)).As<IReadOnlyList<AppAssignment>>();
+
+    public async Task<SourceResult<AppAssignment>> AssignAppAsync(string appId, string? userId, string? groupId, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/enterprise-apps/" + Q(appId) + "/assignments", new { userId, groupId },
+            new AuditInfo("app.assign", "application", appId, name, new Dictionary<string, string> { [userId is null ? "groupId" : "userId"] = userId ?? groupId ?? "" }), ct)).As<AppAssignment>();
+
+    public async Task<SourceResult<bool>> UnassignAppAsync(string assignmentId, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/enterprise-apps/assignments/" + Q(assignmentId), null, new AuditInfo("app.unassign", "application", assignmentId, name), ct)).AsDone();
+
     public async Task<SourceResult<GroupExpiration>> GetGroupExpirationAsync(string id, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/groups/" + Q(id) + "/expiration", null, null, ct)).As<GroupExpiration>();
 

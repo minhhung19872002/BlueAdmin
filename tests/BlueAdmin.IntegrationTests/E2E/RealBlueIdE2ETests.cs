@@ -427,6 +427,9 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             (await Read("/api/reports/ID/" + report)).GetProperty("data").GetProperty("rows").ValueKind.Should().Be(JsonValueKind.Array, "BlueID report " + report + " (B-13)");
         var audit = await Read("/api/audit/search?services=ID");
         audit.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("service").GetString() == "ID").GetProperty("source").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/audit-logs (B-13)");
+        var apps = await Read("/api/apps");
+        apps.GetProperty("apps").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/enterprise-apps (contract 4.5, A-066)");
+        apps.GetProperty("apps").GetProperty("value").GetProperty("idp").GetProperty("metadataUrl").GetString().Should().Contain("/saml/");
         var roles = await Read("/api/roles");
         roles.GetProperty("globalAdmins").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/admin-role-assignments (B-10)");
         roles.GetProperty("globalAdmins").GetProperty("value").GetArrayLength().Should().BeGreaterThan(0);

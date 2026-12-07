@@ -361,6 +361,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Last renewal of each group (contract 1.28).</summary>
     public ConcurrentDictionary<string, DateTimeOffset> GroupRenewals { get; } = new();
 
+    /// <summary>Enterprise apps (contract 4.5): SAML apps and OIDC apps of each tenant, by id.</summary>
+    public ConcurrentDictionary<string, FakeEnterpriseApp> EnterpriseApps { get; } = new();
+
     public int RefreshTokenReuseCount => _used.Count;
 
     private static string ResourceScopes(string scope, string resource) =>
@@ -448,4 +451,21 @@ public sealed class FakeBlueId : IAsyncDisposable
         jwt.TryGetPayloadValue<JsonElement>(claim, out var e) && e.ValueKind == JsonValueKind.Array
             ? e.EnumerateArray().Select(x => x.GetString()!).ToArray()
             : jwt.TryGetPayloadValue<string>(claim, out var s) ? [s] : [];
+}
+
+/// <summary>An enterprise app of the fake BlueID (contract 4.5).</summary>
+public sealed class FakeEnterpriseApp
+{
+    public string Id { get; init; } = Guid.NewGuid().ToString();
+    public required string TenantId { get; init; }
+    public required string Kind { get; init; }
+    public string Name { get; set; } = "";
+    public string EntityId { get; set; } = "";
+    public string AcsUrl { get; set; } = "";
+    public string ClientId { get; set; } = "";
+    public bool AssignmentRequired { get; set; }
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Assignment id → (userId, groupId).</summary>
+    public ConcurrentDictionary<string, (string? UserId, string? GroupId)> Assignments { get; } = new();
 }

@@ -642,6 +642,53 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Adds_a_SAML_app_and_assigns_it_to_a_user(int width, int height)
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var name = "Payroll " + tag;
+        var person = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, "pay" + tag + "@acme.test", "Pay " + tag);
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "BlueID as identity provider" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"integrated apps {width}x{height}");
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add a SAML app" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a SAML app" });
+            await dialog.GetByLabel("Name").FillAsync(name);
+            await dialog.GetByText("Enter by hand").ClickAsync();
+            await dialog.GetByLabel("Entity ID").FillAsync($"https://pay{tag}.example/sp");
+            await dialog.GetByLabel("Reply URL (ACS)").FillAsync($"https://pay{tag}.example/acs");
+            await AssertAccessibleAsync(page, $"add SAML app {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+
+            await page.GetByRole(AriaRole.Button, new() { Name = name }).ClickAsync();
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = name });
+            await drawer.GetByText("Nobody is assigned").WaitForAsync(new() { Timeout = 20_000 });
+            var picker = drawer.GetByRole(AriaRole.Combobox, new() { Name = "User to assign" });
+            await picker.ClickAsync();
+            await picker.PressSequentiallyAsync("Pay " + tag);
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex("pay" + tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached });
+            await picker.PressAsync("Enter");
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Assign", Exact = true }).ClickAsync();
+            await drawer.GetByRole(AriaRole.Cell, new() { Name = person.Upn, Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"SAML app drawer {width}x{height}");
+            fx.BlueId.EnterpriseApps.Values.Single(x => x.Name == name).Assignments.Values.Should().ContainSingle(x => x.UserId == person.Id);
+        }
+        finally
+        {
+            foreach (var app in fx.BlueId.EnterpriseApps.Values.Where(x => x.Name == name).ToList()) fx.BlueId.EnterpriseApps.TryRemove(app.Id, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Sets_the_idle_timeout_and_is_warned_before_being_signed_out(int width, int height)
     {
         var tag = "idle" + Guid.NewGuid().ToString("N")[..6];

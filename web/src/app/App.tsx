@@ -81,6 +81,9 @@ const BillingNotificationsPage = lazy(() =>
     default: m.BillingNotificationsPage,
   })),
 );
+const IntegratedAppsPage = lazy(() =>
+  import("../modules/settings/IntegratedAppsPage").then((m) => ({ default: m.IntegratedAppsPage })),
+);
 const MarketplacePage = lazy(() =>
   import("../modules/billing/MarketplacePage").then((m) => ({ default: m.MarketplacePage })),
 );
@@ -294,6 +297,7 @@ function SignedInApp() {
                 element={<SecurityPage me={data} />}
               />
               <Route path="/settings/profile" element={<OrgProfilePage />} />
+              <Route path="/settings/apps" element={<IntegratedAppsPage />} />
             </>
           )}
           {data.permissions.includes("HealthRead") && (

@@ -372,3 +372,30 @@ public static class DirectoryFilter
 {
     public static string Quote(string value) => "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 }
+
+/// <summary><c>GET /admin/v1/enterprise-apps</c> (contract 4.5, 1.10/1.21): BlueID as SAML IdP, SAML apps and the tenant's OIDC apps.</summary>
+public sealed record EnterpriseApps(SamlIdp Idp, IReadOnlyList<SamlApp> Saml, IReadOnlyList<OidcApp> Oidc);
+
+public sealed record SamlIdp(string EntityId, string SsoUrl, string MetadataUrl, string? SloUrl, IReadOnlyList<SamlCertificate>? Certificates);
+
+public sealed record SamlCertificate(string Thumbprint, DateTimeOffset NotAfter, bool Active);
+
+public sealed record AppCertificate(string Thumbprint, string? Subject, DateTimeOffset NotAfter);
+
+public sealed record SamlAttribute(string Name, string Value);
+
+public sealed record OutboundProvisioning(string? TargetUrl, bool Enabled, DateTimeOffset? LastRunAt);
+
+public sealed record SamlApp(
+    string Id, string Name, string EntityId, string AcsUrl, string? NameIdFormat, IReadOnlyList<SamlAttribute>? Attributes,
+    bool AssignmentRequired, bool Enabled, int Assignments, OutboundProvisioning? Provisioning, string? LaunchUrl, string? SloUrl,
+    AppCertificate? SigningCertificate, AppCertificate? EncryptionCertificate, string? EncryptionMethod);
+
+public sealed record OidcApp(string Id, string Name, string ClientId, bool AssignmentRequired, int Assignments, OutboundProvisioning? Provisioning);
+
+public sealed record AppAssignment(string Id, string? UserId, string? UserPrincipalName, string? GroupId, string? GroupName);
+
+/// <summary>Body of <c>POST|PUT /admin/v1/enterprise-apps/saml</c>; certificates: null keeps, "" removes.</summary>
+public sealed record SamlAppChange(
+    string Name, string? EntityId, string? AcsUrl, string? NameIdFormat, IReadOnlyList<SamlAttribute>? Attributes, bool AssignmentRequired, bool Enabled,
+    string? MetadataXml, string? SloUrl, string? SigningCertificate, string? EncryptionCertificate, string? EncryptionMethod);

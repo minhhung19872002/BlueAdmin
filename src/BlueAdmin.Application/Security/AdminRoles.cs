@@ -26,6 +26,8 @@ public static class AdminRoles
     public const string DriveAdmin = "DRIVE_ADMIN";
     public const string OfficeAdmin = "OFFICE_ADMIN";
     public const string SiteAdmin = "SITE_ADMIN";
+    /// <summary>BlueID's application administrator (apps.read/apps.write: enterprise apps, app registrations).</summary>
+    public const string AppAdmin = "APP_ADMIN";
     /// <summary>BlueID's platform operator role (contract 1.22 lists the codes as BlueID's portal does).</summary>
     public const string PlatformOperator = "PLATFORM_ADMIN";
 
@@ -33,7 +35,7 @@ public static class AdminRoles
     [
         GlobalAdmin, GlobalReader, UserAdmin, HelpdeskAdmin, GroupsAdmin, LicenseAdmin, BillingAdmin, DomainAdmin, PrivilegedRoleAdmin,
         SecurityAdmin, ComplianceAdmin, ReportsReader, ServiceSupportAdmin, MessageCenterReader, MailAdmin, ChatAdmin, DriveAdmin,
-        OfficeAdmin, SiteAdmin, PlatformOperator,
+        OfficeAdmin, SiteAdmin, AppAdmin, PlatformOperator,
     ];
 
     /// <summary>Roles that make someone a tenant admin at all (may enter BlueAdmin).</summary>
@@ -65,6 +67,8 @@ public enum Permission
     BillingManage,
     InvoicesRead,
     GroupPoliciesWrite,
+    AppsRead,
+    AppsWrite,
     DomainsRead,
     DomainsWrite,
     SettingsRead,
@@ -111,11 +115,14 @@ public static class PermissionMap
         [Permission.InvoicesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.BillingAdmin],
         [Permission.DomainsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.DomainAdmin],
         [Permission.DomainsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.DomainAdmin],
-        [Permission.SettingsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.SecurityAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin],
+        [Permission.SettingsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.AppAdmin, AdminRoles.SecurityAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin],
         [Permission.SettingsWrite] = [AdminRoles.GlobalAdmin],
         [Permission.SecuritySettingsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.SecurityAdmin],
         // BlueID policies.write (contract 1.28 policies/groups), as for the other tenant policies.
         [Permission.GroupPoliciesWrite] = [AdminRoles.GlobalAdmin, AdminRoles.SecurityAdmin],
+        // BlueID apps.read/apps.write (docs/00 of BlueID): integrated apps (A-066).
+        [Permission.AppsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.AppAdmin, AdminRoles.SecurityAdmin],
+        [Permission.AppsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.AppAdmin],
         [Permission.OrgProfileWrite] = [AdminRoles.GlobalAdmin],
         [Permission.HealthRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.MessageCenterReader],
         [Permission.MessagesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.MessageCenterReader, AdminRoles.ServiceSupportAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin],

@@ -880,6 +880,118 @@ internal static class FakeAdminApi
             return Ok(Expiration(g));
         });
 
+        // Enterprise apps (contract 4.5): apps.read for admins, security and app admins; apps.write for global and app admins.
+        string[] appReaders = ["GLOBAL_ADMIN", "GLOBAL_READER", "APP_ADMIN", "SECURITY_ADMIN"];
+        string[] appWriters = ["GLOBAL_ADMIN", "APP_ADMIN"];
+        object AppAssignment(string id, (string? UserId, string? GroupId) x) => new
+        {
+            id, userId = x.UserId, userPrincipalName = x.UserId is null ? null : blueId.Data.Users.GetValueOrDefault(x.UserId)?.Upn,
+            groupId = x.GroupId, groupName = x.GroupId is null ? null : blueId.Data.Groups.GetValueOrDefault(x.GroupId)?.DisplayName,
+        };
+        object SamlDto(FakeEnterpriseApp x) => new
+        {
+            id = x.Id, name = x.Name, entityId = x.EntityId, acsUrl = x.AcsUrl, nameIdFormat = "emailAddress", attributes = Array.Empty<object>(),
+            assignmentRequired = x.AssignmentRequired, enabled = x.Enabled, assignments = x.Assignments.Count, provisioning = (object?)null,
+            launchUrl = "https://id.blue.test/saml/" + x.TenantId + "/apps/" + x.Id + "/start", sloUrl = (string?)null,
+            signingCertificate = (object?)null, encryptionCertificate = (object?)null, encryptionMethod = "aes256-gcm",
+        };
+        FakeEnterpriseApp? AppOf(Caller c, string id) => blueId.EnterpriseApps.TryGetValue(id, out var x) && x.TenantId == c.Tid ? x : null;
+        a.MapGet("/enterprise-apps", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            var apps = blueId.EnterpriseApps.Values.Where(x => x.TenantId == c.Tid).OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
+            return Ok(new
+            {
+                idp = new
+                {
+                    entityId = "https://id.blue.test/saml/" + c.Tid, ssoUrl = "https://id.blue.test/saml/" + c.Tid + "/sso",
+                    metadataUrl = "https://id.blue.test/saml/" + c.Tid + "/metadata", sloUrl = "https://id.blue.test/saml/" + c.Tid + "/slo",
+                    certificates = new[] { new { thumbprint = "AB12CD34", notAfter = DateTimeOffset.UtcNow.AddYears(3), active = true } },
+                },
+                saml = apps.Where(x => x.Kind == "SAML").Select(SamlDto),
+                oidc = apps.Where(x => x.Kind == "OIDC").Select(x => new { id = x.Id, name = x.Name, clientId = x.ClientId, assignmentRequired = x.AssignmentRequired, assignments = x.Assignments.Count, provisioning = (object?)null }),
+            });
+        });
+        async Task<IResult> SaveSaml(HttpContext ctx, string? id)
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            string? Str(string name) => body.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+            var app = id is null ? new FakeEnterpriseApp { TenantId = c.Tid, Kind = "SAML" } : AppOf(c, id);
+            if (app is null || app.Kind != "SAML") return Fail(404, "app_not_found");
+            var entityId = Str("entityId");
+            var acs = Str("acsUrl");
+            if (Str("metadataXml") is { } xml)
+            {
+                // The SP's metadata: entityID and the HTTP-POST ACS (contract 1.21); fields sent alongside win.
+                var doc = System.Xml.Linq.XDocument.Parse(xml);
+                entityId ??= doc.Root?.Attribute("entityID")?.Value;
+                acs ??= doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "AssertionConsumerService")?.Attribute("Location")?.Value;
+            }
+            if (string.IsNullOrEmpty(entityId)) return Fail(400, "validation_failed", "entityId");
+            if (string.IsNullOrEmpty(acs)) return Fail(400, "validation_failed", "acsUrl");
+            if (blueId.EnterpriseApps.Values.Any(x => x.TenantId == c.Tid && x.Kind == "SAML" && x.EntityId == entityId && x.Id != app.Id)) return Fail(409, "entity_id_taken", "entityId");
+            app.Name = Str("name") ?? app.Name;
+            app.EntityId = entityId;
+            app.AcsUrl = acs;
+            app.AssignmentRequired = body.TryGetProperty("assignmentRequired", out var req) && req.GetBoolean();
+            app.Enabled = !body.TryGetProperty("enabled", out var en) || en.GetBoolean();
+            blueId.EnterpriseApps[app.Id] = app;
+            return Ok(SamlDto(app));
+        }
+        // A block that returns: an expression lambda over HttpContext alone binds as a RequestDelegate and drops the result.
+        a.MapPost("/enterprise-apps/saml", async (HttpContext ctx) => { return await SaveSaml(ctx, null); });
+        a.MapPut("/enterprise-apps/saml/{id}", async (HttpContext ctx, string id) => await SaveSaml(ctx, id));
+        a.MapDelete("/enterprise-apps/saml/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (AppOf(c, id) is not { Kind: "SAML" }) return Fail(404, "app_not_found");
+            blueId.EnterpriseApps.TryRemove(id, out _);
+            return Ok(new { });
+        });
+        a.MapPut("/enterprise-apps/oidc/{id}/assignment-required", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (AppOf(c, id) is not { Kind: "OIDC" } app) return Fail(404, "app_not_found");
+            app.AssignmentRequired = (await ReadAsync(ctx)).GetProperty("required").GetBoolean();
+            return Ok(new { });
+        });
+        a.MapGet("/enterprise-apps/{appId}/assignments", async (HttpContext ctx, string appId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            return Ok(app.Assignments.Select(kv => AppAssignment(kv.Key, kv.Value)).ToList());
+        });
+        a.MapPost("/enterprise-apps/{appId}/assignments", async (HttpContext ctx, string appId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            var body = await ReadAsync(ctx);
+            var userId = body.TryGetProperty("userId", out var u) && u.ValueKind == System.Text.Json.JsonValueKind.String ? u.GetString() : null;
+            var groupId = body.TryGetProperty("groupId", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.String ? g.GetString() : null;
+            if (userId is not null && Target(blueId, c, userId) is null) return Fail(404, "user_not_found", "userId");
+            if (groupId is not null && (!blueId.Data.Groups.TryGetValue(groupId, out var grp) || grp.TenantId != c.Tid)) return Fail(404, "group_not_found", "groupId");
+            if (app.Assignments.Values.Any(x => x.UserId == userId && x.GroupId == groupId)) return Fail(409, "already_assigned");
+            var id = Guid.NewGuid().ToString();
+            app.Assignments[id] = (userId, groupId);
+            return Ok(AppAssignment(id, app.Assignments[id]));
+        });
+        a.MapDelete("/enterprise-apps/assignments/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            var app = blueId.EnterpriseApps.Values.FirstOrDefault(x => x.TenantId == c.Tid && x.Assignments.ContainsKey(id));
+            if (app is null) return Fail(404, "assignment_not_found");
+            app.Assignments.TryRemove(id, out _);
+            return Ok(new { });
+        });
+
         a.MapGet("/policies/tokens", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, Security);

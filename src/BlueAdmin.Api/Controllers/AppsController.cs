@@ -1,0 +1,64 @@
+using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Apps;
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Security;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BlueAdmin.Api.Controllers;
+
+/// <summary>Integrated apps (A-066): BlueID's enterprise apps (contract 4.5).</summary>
+[ApiController]
+[Route("api/apps")]
+public sealed class AppsController(ISender mediator) : ControllerBase
+{
+    [HttpGet]
+    [RequirePermission(Permission.AppsRead)]
+    public Task<IntegratedAppsDto> List(CancellationToken ct) => mediator.Send(new GetIntegratedApps(), ct);
+
+    [HttpPost("saml")]
+    [RequirePermission(Permission.AppsWrite)]
+    public Task<SamlApp> CreateSaml([FromBody] SamlAppChange body, CancellationToken ct) => mediator.Send(new SaveSamlApp(null, body), ct);
+
+    [HttpPut("saml/{id}")]
+    [RequirePermission(Permission.AppsWrite)]
+    public Task<SamlApp> UpdateSaml(string id, [FromBody] SamlAppChange body, CancellationToken ct) => mediator.Send(new SaveSamlApp(id, body), ct);
+
+    [HttpDelete("saml/{id}")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> DeleteSaml(string id, [FromQuery] string? name, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteSamlApp(id, name), ct);
+        return NoContent();
+    }
+
+    public sealed record RequiredBody(bool Required, string? Name);
+
+    [HttpPut("oidc/{id}/assignment-required")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> SetRequired(string id, [FromBody] RequiredBody body, CancellationToken ct)
+    {
+        await mediator.Send(new SetOidcAssignmentRequired(id, body.Required, body.Name), ct);
+        return NoContent();
+    }
+
+    [HttpGet("{appId}/assignments")]
+    [RequirePermission(Permission.AppsRead)]
+    public Task<SourceDto<IReadOnlyList<AppAssignment>>> Assignments(string appId, CancellationToken ct) => mediator.Send(new ListAppAssignments(appId), ct);
+
+    public sealed record AssignBody(string? UserId, string? GroupId, string? Name);
+
+    [HttpPost("{appId}/assignments")]
+    [RequirePermission(Permission.AppsWrite)]
+    public Task<AppAssignment> Assign(string appId, [FromBody] AssignBody body, CancellationToken ct) =>
+        mediator.Send(new AssignApp(appId, body.UserId, body.GroupId, body.Name), ct);
+
+    [HttpDelete("assignments/{id}")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> Unassign(string id, [FromQuery] string? name, CancellationToken ct)
+    {
+        await mediator.Send(new UnassignApp(id, name), ct);
+        return NoContent();
+    }
+}

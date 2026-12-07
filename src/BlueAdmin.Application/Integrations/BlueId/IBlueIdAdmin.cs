@@ -207,6 +207,27 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/platform/tenants/{id}/support-sessions (contract 9, platform operators).</summary>
     Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/enterprise-apps</c> (contract 4.5).</summary>
+    Task<SourceResult<EnterpriseApps>> ListEnterpriseAppsAsync(CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/enterprise-apps/saml</c>, or <c>PUT …/saml/{id}</c> when <paramref name="id"/> is given.</summary>
+    Task<SourceResult<SamlApp>> SaveSamlAppAsync(string? id, SamlAppChange change, CancellationToken ct);
+
+    /// <summary><c>DELETE /admin/v1/enterprise-apps/saml/{id}</c>.</summary>
+    Task<SourceResult<bool>> DeleteSamlAppAsync(string id, string? name, CancellationToken ct);
+
+    /// <summary><c>PUT /admin/v1/enterprise-apps/oidc/{id}/assignment-required</c>.</summary>
+    Task<SourceResult<bool>> SetOidcAssignmentRequiredAsync(string id, bool required, string? name, CancellationToken ct);
+
+    /// <summary><c>GET /admin/v1/enterprise-apps/{appId}/assignments</c>.</summary>
+    Task<SourceResult<IReadOnlyList<AppAssignment>>> ListAppAssignmentsAsync(string appId, CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/enterprise-apps/{appId}/assignments</c> — a user or a group (members transitively).</summary>
+    Task<SourceResult<AppAssignment>> AssignAppAsync(string appId, string? userId, string? groupId, string? name, CancellationToken ct);
+
+    /// <summary><c>DELETE /admin/v1/enterprise-apps/assignments/{id}</c>.</summary>
+    Task<SourceResult<bool>> UnassignAppAsync(string assignmentId, string? name, CancellationToken ct);
+
     /// <summary>GET /admin/v1/platform/tenants (contract 9, platform operators).</summary>
     Task<SourceResult<JsonElement>> ListPlatformTenantsAsync(CancellationToken ct);
 }

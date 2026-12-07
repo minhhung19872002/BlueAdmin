@@ -77,7 +77,8 @@
     "billing.accounts": "Billing accounts",
     "billing.notifications": "Billing notifications",
     "groups.policies": "Policies",
-    "billing.marketplace": "Marketplace"
+    "billing.marketplace": "Marketplace",
+    "settings.apps": "Integrated apps"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -818,7 +819,8 @@
       "CHAT_ADMIN": "BlueChat administrator",
       "DRIVE_ADMIN": "BlueDrive administrator",
       "OFFICE_ADMIN": "BlueOffice administrator",
-      "SITE_ADMIN": "BlueSite administrator"
+      "SITE_ADMIN": "BlueSite administrator",
+      "APP_ADMIN": "Application administrator"
     },
     "description": {
       "GLOBAL_ADMIN": "Full access to every admin feature and every product admin center.",
@@ -839,7 +841,8 @@
       "CHAT_ADMIN": "Manages BlueChat settings.",
       "DRIVE_ADMIN": "Manages BlueDrive settings and storage.",
       "OFFICE_ADMIN": "Manages BlueOffice settings, add-ins and macros.",
-      "SITE_ADMIN": "Manages BlueSite sites."
+      "SITE_ADMIN": "Manages BlueSite sites.",
+      "APP_ADMIN": "Manages integrated apps: single sign-on (SAML), who is assigned, provisioning."
     },
     "permission": {
       "UsersRead": "Read users",
@@ -1866,5 +1869,64 @@
     "body_one": "You will be signed out in {{count}} second for inactivity.",
     "body_other": "You will be signed out in {{count}} seconds for inactivity.",
     "stay": "Stay signed in"
+  },
+  "apps": {
+    "intro": "Software of your organization that signs in with BlueID: apps that use SAML single sign-on, and apps registered with OpenID Connect. Choose who may use each one.",
+    "kind": {
+      "ALL": "All apps",
+      "SAML": "SAML",
+      "OIDC": "OpenID Connect"
+    },
+    "addSaml": "Add a SAML app",
+    "add": "Add",
+    "added": "App added",
+    "empty": "No integrated apps yet",
+    "col": {
+      "name": "Name",
+      "kind": "Type",
+      "assignments": "Assigned",
+      "required": "Only assigned people",
+      "status": "Status"
+    },
+    "on": "On",
+    "off": "Off",
+    "idp": {
+      "title": "BlueID as identity provider",
+      "help": "Give these to the app you add: it trusts BlueID as its SAML identity provider.",
+      "entityId": "Entity ID",
+      "ssoUrl": "Single sign-on URL",
+      "metadataUrl": "Metadata URL"
+    },
+    "source": "App details",
+    "sourceMETADATA": "Paste metadata",
+    "sourceMANUAL": "Enter by hand",
+    "metadataXml": "Service provider metadata (XML)",
+    "metadataRule": "Paste the app's metadata",
+    "entityId": "Entity ID",
+    "entityRule": "Enter the app's entity ID",
+    "acsUrl": "Reply URL (ACS)",
+    "acsRule": "Enter an https:// address",
+    "nameRule": "Enter a name (up to 100 characters)",
+    "clientId": "Client ID",
+    "launchUrl": "Launch URL",
+    "required": "Only assigned users and groups can sign in",
+    "assignments": "Users and groups",
+    "noAssignments": "Nobody is assigned",
+    "assignee": "Assigned to",
+    "group": "group",
+    "actions": "Actions",
+    "remove": "Remove",
+    "removeOf": "Remove {{name}}",
+    "removeConfirm": "Remove {{name}} from this app?",
+    "targetUSER": "User",
+    "targetGROUP": "Group",
+    "pickUser": "User to assign",
+    "pickGroup": "Group to assign",
+    "assign": "Assign",
+    "assigned": "Assigned",
+    "deleteApp": "Delete app",
+    "deleteConfirm": "Delete {{name}}?",
+    "deleteHelp": "People can no longer sign in to it with BlueID.",
+    "deleted": "App deleted"
   }
 }

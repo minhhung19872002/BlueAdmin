@@ -52,6 +52,7 @@ public static class Navigation
             Leaf("settings.services", "settings", "/settings/services", Permission.SettingsRead),
             Leaf("settings.security", "settings", "/settings/security", Permission.SettingsRead, false),
             Leaf("settings.profile", "settings", "/settings/profile", Permission.SettingsRead),
+            Leaf("settings.apps", "settings", "/settings/apps", Permission.AppsRead, false),
         ]),
         new("health", "health", "/health", Permission.HealthRead, true,
         [
