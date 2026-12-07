@@ -674,6 +674,50 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Shows_directory_sync_status(int width, int height)
+    {
+        var tid = Infrastructure.BlueAdminFixture.TenantA;
+        fx.BlueId.ProvisioningClients[tid] =
+        [
+            new System.Text.Json.Nodes.JsonObject
+            {
+                ["id"] = "a1", ["name"] = "Office LDAP", ["kind"] = "agent", ["enabled"] = true, ["passThrough"] = false, ["online"] = false,
+                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddHours(-3).ToString("O"), ["lastSyncReport"] = new System.Text.Json.Nodes.JsonObject { ["updated"] = 4 },
+                ["createdAt"] = DateTimeOffset.UtcNow.AddDays(-3).ToString("O"),
+            },
+        ];
+        fx.BlueId.IdentityProviders[tid] =
+        [
+            new System.Text.Json.Nodes.JsonObject
+            {
+                ["id"] = "p1", ["name"] = "Partner IdP", ["type"] = "oidc", ["enabled"] = true, ["jitProvisioning"] = true, ["trustMfa"] = false,
+                ["domains"] = new System.Text.Json.Nodes.JsonArray("fed.acme.test"),
+                ["certificates"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["thumbprint"] = "AB", ["subject"] = "CN=idp", ["notAfter"] = DateTimeOffset.UtcNow.AddDays(10).ToString("O") }),
+            },
+        ];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/health/directory-sync");
+            await page.GetByRole(AriaRole.Cell, new() { Name = "Office LDAP" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("Offline").WaitForAsync();
+            await page.GetByText("updated: 4").WaitForAsync();
+            await page.GetByRole(AriaRole.Cell, new() { Name = "fed.acme.test" }).WaitForAsync();
+            await page.GetByText(new Regex("^Expires ")).WaitForAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"directory sync {width}x{height}");
+        }
+        finally
+        {
+            fx.BlueId.ProvisioningClients.TryRemove(tid, out _);
+            fx.BlueId.IdentityProviders.TryRemove(tid, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Allows_external_access_with_one_partner_organization(int width, int height)
     {
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);

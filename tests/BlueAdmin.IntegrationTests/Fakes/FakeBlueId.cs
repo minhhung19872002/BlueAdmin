@@ -361,6 +361,10 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Last renewal of each group (contract 1.28).</summary>
     public ConcurrentDictionary<string, DateTimeOffset> GroupRenewals { get; } = new();
 
+    /// <summary>SCIM clients and sync agents (contract 4.4) and federated identity providers (4.3) per tenant, as BlueID returns them.</summary>
+    public ConcurrentDictionary<string, System.Text.Json.Nodes.JsonArray> ProvisioningClients { get; } = new();
+    public ConcurrentDictionary<string, System.Text.Json.Nodes.JsonArray> IdentityProviders { get; } = new();
+
     /// <summary>Enterprise apps (contract 4.5): SAML apps and OIDC apps of each tenant, by id.</summary>
     public ConcurrentDictionary<string, FakeEnterpriseApp> EnterpriseApps { get; } = new();
 

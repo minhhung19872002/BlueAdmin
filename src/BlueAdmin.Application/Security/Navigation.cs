@@ -58,6 +58,7 @@ public static class Navigation
         new("health", "health", "/health", Permission.HealthRead, true,
         [
             Leaf("health.service", "health", "/health", Permission.HealthRead),
+            Leaf("health.directorySync", "health", "/health/directory-sync", Permission.DirectorySyncRead, false),
             Leaf("health.messages", "messages", "/messages", Permission.MessagesRead),
         ]),
         new("reports", "reports", "/reports", Permission.ReportsRead, false,

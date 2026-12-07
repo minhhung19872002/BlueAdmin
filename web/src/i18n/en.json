@@ -79,7 +79,8 @@
     "groups.policies": "Policies",
     "billing.marketplace": "Marketplace",
     "settings.apps": "Integrated apps",
-    "settings.crossTenant": "Cross-tenant access"
+    "settings.crossTenant": "Cross-tenant access",
+    "health.directorySync": "Directory sync status"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -1969,5 +1970,33 @@
     "partnerDomain": "Domain of the organization",
     "partnerDomainHelp": "A domain the organization has verified in BlueID.",
     "partnerDomainRule": "Enter a domain such as partner.example"
+  },
+  "sync": {
+    "intro": "Systems that bring people into your organization from outside — HR or directory systems through SCIM, and sync agents for your own directory — and identity providers people of some domains sign in with. They are set up in BlueID.",
+    "clientsTitle": "Provisioning and directory sync",
+    "idpTitle": "Federated identity providers",
+    "noClients": "Nothing syncs people into the organization",
+    "noIdp": "No federated identity providers",
+    "col": {
+      "name": "Name",
+      "kind": "Type",
+      "status": "Status",
+      "lastActivity": "Last activity",
+      "lastReport": "Last sync",
+      "protocol": "Protocol",
+      "domains": "Domains",
+      "jit": "Creates accounts at first sign-in",
+      "certificate": "Certificate expires"
+    },
+    "kindScim": "SCIM client",
+    "kindAgent": "Sync agent",
+    "online": "Online",
+    "offline": "Offline",
+    "enabled": "On",
+    "disabled": "Off",
+    "never": "Never",
+    "noReport": "No report yet",
+    "noCertificate": "No certificate",
+    "certExpires": "Expires {{date}}"
   }
 }

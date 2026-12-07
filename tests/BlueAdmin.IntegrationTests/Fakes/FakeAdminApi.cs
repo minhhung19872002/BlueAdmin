@@ -898,6 +898,28 @@ internal static class FakeAdminApi
             return Ok(Expiration(g));
         });
 
+        // Provisioning and federation (contract 4.3, 4.4): policies.read.
+        a.MapGet("/provisioning", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            if (c is null) return err!;
+            return Ok(new
+            {
+                clients = blueId.ProvisioningClients.GetOrAdd(c.Tid, _ => []).DeepClone(), scimBaseUrl = "https://id.blue.test/scim/v2/" + c.Tid,
+                agentBaseUrl = "https://id.blue.test/agent/v1/" + c.Tid, tenantId = c.Tid,
+            });
+        });
+        a.MapGet("/federation", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            if (c is null) return err!;
+            return Ok(new
+            {
+                providers = blueId.IdentityProviders.GetOrAdd(c.Tid, _ => []).DeepClone(),
+                serviceProvider = new { oidcRedirectUri = "https://id.blue.test/federation/oidc/callback", samlEntityId = "https://id.blue.test/federation/saml", samlAcsUrl = "https://id.blue.test/federation/saml/acs", samlMetadataUrl = "https://id.blue.test/federation/saml/metadata", samlSloUrl = (string?)null, samlCertificates = Array.Empty<object>() },
+            });
+        });
+
         // Cross-tenant settings (contract 4.1, 4.6): unset = guests in/out, no MFA trust, external access and direct connect off.
         System.Text.Json.Nodes.JsonObject CrossOf(string tid) => blueId.Policies.GetOrAdd(tid + "/cross-tenant", _ => new()
         {

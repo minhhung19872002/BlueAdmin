@@ -79,7 +79,8 @@
     "groups.policies": "Chính sách",
     "billing.marketplace": "Cửa hàng",
     "settings.apps": "Ứng dụng tích hợp",
-    "settings.crossTenant": "Truy cập liên tổ chức"
+    "settings.crossTenant": "Truy cập liên tổ chức",
+    "health.directorySync": "Trạng thái đồng bộ thư mục"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -1969,5 +1970,33 @@
     "partnerDomain": "Tên miền của tổ chức",
     "partnerDomainHelp": "Tên miền tổ chức đó đã xác minh ở BlueID.",
     "partnerDomainRule": "Nhập tên miền, ví dụ doitac.vn"
+  },
+  "sync": {
+    "intro": "Hệ thống đưa người vào tổ chức từ bên ngoài — hệ thống nhân sự hay thư mục qua SCIM, và tác tử đồng bộ thư mục của bạn — cùng các nhà cung cấp danh tính mà người của một số tên miền đăng nhập. Chúng được cài ở BlueID.",
+    "clientsTitle": "Cấp tài khoản và đồng bộ thư mục",
+    "idpTitle": "Nhà cung cấp danh tính liên kết",
+    "noClients": "Không có hệ thống nào đồng bộ người vào tổ chức",
+    "noIdp": "Chưa có nhà cung cấp danh tính liên kết",
+    "col": {
+      "name": "Tên",
+      "kind": "Loại",
+      "status": "Trạng thái",
+      "lastActivity": "Hoạt động gần nhất",
+      "lastReport": "Lần đồng bộ gần nhất",
+      "protocol": "Giao thức",
+      "domains": "Tên miền",
+      "jit": "Tạo tài khoản khi đăng nhập lần đầu",
+      "certificate": "Chứng chỉ hết hạn"
+    },
+    "kindScim": "Máy khách SCIM",
+    "kindAgent": "Tác tử đồng bộ",
+    "online": "Trực tuyến",
+    "offline": "Ngoại tuyến",
+    "enabled": "Bật",
+    "disabled": "Tắt",
+    "never": "Chưa bao giờ",
+    "noReport": "Chưa có báo cáo",
+    "noCertificate": "Không có chứng chỉ",
+    "certExpires": "Hết hạn {{date}}"
   }
 }

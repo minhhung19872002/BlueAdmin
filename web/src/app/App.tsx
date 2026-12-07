@@ -81,6 +81,9 @@ const BillingNotificationsPage = lazy(() =>
     default: m.BillingNotificationsPage,
   })),
 );
+const DirectorySyncPage = lazy(() =>
+  import("../modules/health/DirectorySyncPage").then((m) => ({ default: m.DirectorySyncPage })),
+);
 const CrossTenantPage = lazy(() =>
   import("../modules/settings/CrossTenantPage").then((m) => ({ default: m.CrossTenantPage })),
 );
@@ -307,6 +310,7 @@ function SignedInApp() {
           {data.permissions.includes("HealthRead") && (
             <>
               <Route path="/health" element={<HealthPage me={data} />} />
+              <Route path="/health/directory-sync" element={<DirectorySyncPage me={data} />} />
               <Route
                 path="/health/incidents/:id"
                 element={<HealthPage me={data} />}

@@ -416,3 +416,16 @@ public sealed record CrossTenantPolicy(CrossTenantSettings Default, IReadOnlyLis
 public sealed record CrossTenantChange(
     string? PartnerTenantId, string? PartnerDomain, bool InboundAllowed, bool InboundTrustMfa, bool OutboundAllowed,
     bool? ExternalAccessInbound, bool? ExternalAccessOutbound, bool? DirectConnectInbound, bool? DirectConnectOutbound);
+
+/// <summary><c>GET /admin/v1/federation</c> (contract 4.3): identity providers people of some domains sign in with.</summary>
+public sealed record FederationSetup(IReadOnlyList<IdentityProvider> Providers);
+
+public sealed record IdentityProvider(
+    string Id, string Name, string Type, bool Enabled, bool JitProvisioning, bool TrustMfa, IReadOnlyList<string>? Domains,
+    IReadOnlyList<AppCertificate>? Certificates);
+
+/// <summary><c>GET /admin/v1/provisioning</c> (contract 4.4): SCIM clients and sync agents that push people into the tenant.</summary>
+public sealed record ProvisioningSetup(IReadOnlyList<ProvisioningClient> Clients, string? ScimBaseUrl);
+
+public sealed record ProvisioningClient(
+    string Id, string Name, string Kind, bool Enabled, bool Online, DateTimeOffset? LastUsedAt, DateTimeOffset CreatedAt, System.Text.Json.JsonElement? LastSyncReport);

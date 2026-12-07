@@ -39,6 +39,12 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             expiration = new { enabled = policy.Expiration.Enabled, days = policy.Expiration.Days, appliesTo = policy.Expiration.AppliesTo, groupIds = policy.Expiration.GroupIds ?? [] },
         }, new AuditInfo("policy.groups.update", "setting", "groups", null, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct, ifMatch));
 
+    public async Task<SourceResult<FederationSetup>> GetFederationAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/federation", null, null, ct)).As<FederationSetup>();
+
+    public async Task<SourceResult<ProvisioningSetup>> GetProvisioningAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/provisioning", null, null, ct)).As<ProvisioningSetup>();
+
     public async Task<SourceResult<CrossTenantPolicy>> GetCrossTenantAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/policies/cross-tenant", null, null, ct)).As<CrossTenantPolicy>();
 

@@ -207,6 +207,12 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/platform/tenants/{id}/support-sessions (contract 9, platform operators).</summary>
     Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/federation</c> (contract 4.3).</summary>
+    Task<SourceResult<FederationSetup>> GetFederationAsync(CancellationToken ct);
+
+    /// <summary><c>GET /admin/v1/provisioning</c> (contract 4.4).</summary>
+    Task<SourceResult<ProvisioningSetup>> GetProvisioningAsync(CancellationToken ct);
+
     /// <summary><c>GET /admin/v1/policies/cross-tenant</c> (contract 4.1, 4.6).</summary>
     Task<SourceResult<CrossTenantPolicy>> GetCrossTenantAsync(CancellationToken ct);
 

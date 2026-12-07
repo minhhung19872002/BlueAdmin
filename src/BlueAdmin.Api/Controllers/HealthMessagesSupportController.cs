@@ -14,6 +14,12 @@ namespace BlueAdmin.Api.Controllers;
 [Route("api/health")]
 public sealed class HealthController(ISender mediator) : ControllerBase
 {
+    /// <summary>Directory sync status (A-069): SCIM clients, sync agents and federated identity providers at BlueID.</summary>
+    [HttpGet("directory-sync")]
+    [RequirePermission(Permission.DirectorySyncRead)]
+    public Task<BlueAdmin.Application.Features.Health.DirectorySyncDto> DirectorySync(CancellationToken ct) =>
+        mediator.Send(new BlueAdmin.Application.Features.Health.GetDirectorySync(), ct);
+
     [HttpGet]
     [RequirePermission(Permission.HealthRead)]
     public Task<HealthDto> Get(CancellationToken ct) => mediator.Send(new GetServiceHealth(), ct);

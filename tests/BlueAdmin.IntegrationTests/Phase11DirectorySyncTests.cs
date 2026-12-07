@@ -1,0 +1,58 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueAdmin.IntegrationTests;
+
+/// <summary>Directory sync status (inventory A-069): BlueID's provisioning clients and federated identity providers.</summary>
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase11DirectorySyncTests(BlueAdminFixture fx)
+{
+    [Fact]
+    public async Task Shows_sync_clients_and_identity_providers_to_readers_only()
+    {
+        fx.BlueId.ProvisioningClients[BlueAdminFixture.TenantA] =
+        [
+            new JsonObject
+            {
+                ["id"] = "c1", ["name"] = "HR system", ["kind"] = "token", ["enabled"] = true, ["passThrough"] = false, ["online"] = false,
+                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddMinutes(-7).ToString("O"), ["lastSyncReport"] = null, ["createdAt"] = DateTimeOffset.UtcNow.AddDays(-30).ToString("O"),
+            },
+            new JsonObject
+            {
+                ["id"] = "a1", ["name"] = "Office LDAP", ["kind"] = "agent", ["enabled"] = true, ["passThrough"] = true, ["online"] = true,
+                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"), ["lastSyncReport"] = new JsonObject { ["created"] = 2, ["updated"] = 5, ["errors"] = 0 },
+                ["createdAt"] = DateTimeOffset.UtcNow.AddDays(-3).ToString("O"),
+            },
+        ];
+        fx.BlueId.IdentityProviders[BlueAdminFixture.TenantA] =
+        [
+            new JsonObject
+            {
+                ["id"] = "p1", ["name"] = "Partner IdP", ["type"] = "saml", ["enabled"] = true, ["jitProvisioning"] = true, ["trustMfa"] = false,
+                ["domains"] = new JsonArray("fed.acme.test"), ["certificates"] = new JsonArray(new JsonObject { ["thumbprint"] = "AB", ["subject"] = "CN=idp", ["notAfter"] = DateTimeOffset.UtcNow.AddDays(20).ToString("O") }),
+            },
+        ];
+        try
+        {
+            using var reader = await fx.SignInAsync(fx.GlobalAdmin);
+            var d = await reader.GetJsonAsync<JsonElement>("/api/health/directory-sync");
+            var clients = d.GetProperty("provisioning").GetProperty("value").GetProperty("clients");
+            clients.GetArrayLength().Should().Be(2);
+            clients[1].GetProperty("lastSyncReport").GetProperty("updated").GetInt32().Should().Be(5);
+            var idp = d.GetProperty("federation").GetProperty("value").GetProperty("providers")[0];
+            idp.GetProperty("domains")[0].GetString().Should().Be("fed.acme.test");
+            idp.GetProperty("certificates")[0].GetProperty("notAfter").GetDateTimeOffset().Should().BeAfter(DateTimeOffset.UtcNow);
+
+            using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+            (await helpdesk.GetAsync("/api/health/directory-sync")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            fx.BlueId.ProvisioningClients.TryRemove(BlueAdminFixture.TenantA, out _);
+            fx.BlueId.IdentityProviders.TryRemove(BlueAdminFixture.TenantA, out _);
+        }
+    }
+}
