@@ -991,7 +991,12 @@
     "purpose": {
       "verify": "Proves you own the domain"
     },
-    "example": "contoso.vn"
+    "example": "contoso.vn",
+    "filter": {
+      "label": "Filter by status",
+      "all": "All statuses",
+      "search": "Search domains"
+    }
   },
   "setup": {
     "progress": "{{done}} of {{total}}",

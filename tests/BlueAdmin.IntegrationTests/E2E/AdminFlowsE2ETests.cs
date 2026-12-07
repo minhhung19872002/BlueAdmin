@@ -161,6 +161,19 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Button, new() { Name = "Verify" }).ClickAsync();
         await page.GetByText("The domain is verified").WaitForAsync(new() { Timeout = 20_000 });
         fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA].Domains.Should().Contain(d => d.Name == name);
+        // Filter by status and search, like the admin center's Domains page (A-050).
+        await page.GotoAsync(fx.BaseUrl + "/setup/domains");
+        var row = page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+        await row.WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Combobox, new() { Name = "Filter by status" }).ClickAsync();
+        await page.Locator(".ant-select-item-option-content").GetByText("Not verified", new() { Exact = true }).ClickAsync();
+        await row.WaitForAsync(new() { State = WaitForSelectorState.Detached });
+        await page.GetByRole(AriaRole.Combobox, new() { Name = "Filter by status" }).ClickAsync();
+        await page.Locator(".ant-select-item-option-content").GetByText("All statuses", new() { Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Searchbox, new() { Name = "Search domains" }).FillAsync(name[..8]);
+        await row.WaitForAsync();
+        (await page.Locator(".ant-table-row").CountAsync()).Should().Be(1, "only the domain searched for is listed");
+        await AssertAccessibleAsync(page, "domains filtered");
         await page.Context.CloseAsync();
     }
 

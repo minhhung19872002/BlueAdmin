@@ -991,7 +991,12 @@
     "purpose": {
       "verify": "Chứng minh bạn sở hữu tên miền"
     },
-    "example": "contoso.vn"
+    "example": "contoso.vn",
+    "filter": {
+      "label": "Lọc theo trạng thái",
+      "all": "Mọi trạng thái",
+      "search": "Tìm tên miền"
+    }
   },
   "setup": {
     "progress": "{{done}}/{{total}}",

@@ -151,7 +151,7 @@ Windows release health, Network connectivity, Product feedback, Agents › Agent
 | A-030 | Xem A-031, A-032 | A-031, A-032 |
 | A-040 | Tab Products / Software products / Benefits / Hardware; Add more products, Export to CSV; lọc trạng thái, hồ sơ thanh toán, giấy phép đã gán | Xuất CSV, lọc trạng thái gói |
 | A-041 | Xem A-048 | A-048 |
-| A-050 | Add domain, Buy domain, Refresh, Filter, Search | Lọc trạng thái; A-052 |
+| A-050 | Add domain, Buy domain, Refresh, Filter, Search | Lọc trạng thái (mọi / đã xác minh / chưa xác minh) và tìm theo tên (cả tên Unicode) — **xong** (2026-12-07, E2E `Resets_a_password_shown_once_and_adds_and_verifies_a_domain`); mua tên miền: A-052 |
 | A-051 | Setup: thẻ hướng dẫn triển khai, tìm, lọc tiến độ, yêu thích | Lọc tiến độ, đánh dấu yêu thích |
 | A-060 | 42 mục, tìm trong cài đặt, đổi chế độ xem | Ô **Tìm trong mọi cài đặt** ở Cài đặt tổ chức — **xong** (2026-12-07): tìm theo mọi từ, không phân biệt hoa thường và dấu, trên tên sản phẩm và các mục của Bảo mật & quyền riêng tư, Hồ sơ tổ chức, Ứng dụng tích hợp, Truy cập liên tenant, API quản trị; bấm kết quả mở đúng trang (`settingsSearch.test.ts`, E2E `Searches_all_settings_and_opens_the_one_found` 1366×768, 375×812). Đổi chế độ xem (lưới/danh sách): không làm, trang chỉ có một kiểu thẻ |
 | A-061 | 10 mục: Baseline security mode, Idle session timeout, Graph Data Connect applications, Name pronunciation, Password expiration policy, Privacy profile, Pronouns, Self-service password reset, Sharing | A-063, A-064, A-065 |

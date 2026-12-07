@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Checkbox, Form, Input, Modal, Space, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -17,19 +17,47 @@ export function DomainsPage() {
   const { domain } = useParams();
   const list = useDomainList();
   const [adding, setAdding] = useState(false);
+  const [status, setStatus] = useState<'all' | 'verified' | 'unverified'>('all');
+  const [search, setSearch] = useState('');
   if (domain) return <DomainRecords domain={domain} />;
   if (list.isError) return <ErrorView error={list.error} onRetry={() => void list.refetch()} />;
   const d = list.data;
+  const words = search.trim().toLowerCase();
+  const shown = (d?.domains.value ?? []).filter(
+    (x) =>
+      (status === 'all' || x.verified === (status === 'verified')) &&
+      (!words || x.name.toLowerCase().includes(words) || (x.unicodeName ?? '').toLowerCase().includes(words)),
+  );
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
         {t('nav.setup.domains')}
       </Typography.Title>
       {d && (
-        <Space className="ba-toolbar">
+        <Space className="ba-toolbar" wrap>
           <GatedButton type="primary" capability={d.capabilities.add} onClick={() => setAdding(true)}>
             {t('domains.add')}
           </GatedButton>
+          <Select
+            className="ba-filter-select"
+            aria-label={t('domains.filter.label')}
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: 'all', label: t('domains.filter.all') },
+              { value: 'verified', label: t('domains.verified') },
+              { value: 'unverified', label: t('domains.unverified') },
+            ]}
+          />
+          <Input.Search
+            className="ba-search-inline"
+            allowClear
+            placeholder={t('domains.filter.search')}
+            aria-label={t('domains.filter.search')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onSearch={setSearch}
+          />
         </Space>
       )}
       {adding && (
@@ -47,7 +75,7 @@ export function DomainsPage() {
         rowKey="name"
         loading={list.isFetching}
         pagination={false}
-        dataSource={d?.domains.value ?? []}
+        dataSource={shown}
         columns={[
           {
             title: t('domains.col.name'),
