@@ -19,7 +19,8 @@
     "supportSession": "Support session — actions are recorded under the support engineer",
     "collapse": "Collapse navigation",
     "expand": "Expand navigation",
-    "accountOf": "{{name}}, my account"
+    "accountOf": "{{name}}, my account",
+    "api": "Admin API (OpenAPI)"
   },
   "nav": {
     "label": "Navigation",

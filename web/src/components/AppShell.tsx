@@ -106,12 +106,14 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     items: [
       ...supportedLocales.map((l) => ({ key: `lang:${l}`, label: `${t('top.language')}: ${l.toUpperCase()}` })),
       { key: 'shortcuts', label: t('shortcuts.title') },
+      { key: 'api', label: t('top.api') },
       { type: 'divider' },
       { key: 'signout', label: t('top.signOut') },
     ],
     onClick: ({ key }) => {
       if (key === 'signout') void signOut();
       else if (key === 'shortcuts') setShortcutsOpen(true);
+      else if (key === 'api') window.open('/api/openapi.json', '_blank', 'noopener');
       else if (key.startsWith('lang:')) savePrefs.mutate({ ...prefs, locale: key.slice(5) });
     },
   };

@@ -19,7 +19,8 @@
     "supportSession": "Phiên hỗ trợ — thao tác được ghi dưới tên kỹ sư hỗ trợ",
     "collapse": "Thu gọn thanh điều hướng",
     "expand": "Mở rộng thanh điều hướng",
-    "accountOf": "{{name}}, tài khoản của tôi"
+    "accountOf": "{{name}}, tài khoản của tôi",
+    "api": "API quản trị (OpenAPI)"
   },
   "nav": {
     "label": "Điều hướng",

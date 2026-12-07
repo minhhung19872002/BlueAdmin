@@ -69,6 +69,18 @@ public static class BlueAdminHost
             j.JsonSerializerOptions.Converters.Add(new BlueAdmin.Api.Http.UndefinedJsonElementAsNull());
             j.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
         });
+        // The admin API described for scripts and tools (A-009): only /api, served to signed-in admins at /api/openapi.json.
+        builder.Services.AddOpenApi("v1", o =>
+        {
+            o.ShouldInclude = d => d.RelativePath?.StartsWith("api/", StringComparison.Ordinal) == true;
+            o.AddDocumentTransformer((doc, _, _) =>
+            {
+                doc.Info.Title = "BlueAdmin API";
+                doc.Info.Version = "v1";
+                doc.Info.Description = "Admin center API. Same permissions, validation and audit as the web pages; writes need the X-BA-CSRF header.";
+                return Task.CompletedTask;
+            });
+        });
         builder.Services.Configure<ForwardedHeadersOptions>(o =>
         {
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
