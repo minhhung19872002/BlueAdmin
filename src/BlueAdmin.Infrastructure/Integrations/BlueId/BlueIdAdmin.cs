@@ -39,6 +39,17 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             expiration = new { enabled = policy.Expiration.Enabled, days = policy.Expiration.Days, appliesTo = policy.Expiration.AppliesTo, groupIds = policy.Expiration.GroupIds ?? [] },
         }, new AuditInfo("policy.groups.update", "setting", "groups", null, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct, ifMatch));
 
+    public async Task<SourceResult<CrossTenantPolicy>> GetCrossTenantAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/policies/cross-tenant", null, null, ct)).As<CrossTenantPolicy>();
+
+    public async Task<SourceResult<CrossTenantPolicy>> PutCrossTenantAsync(CrossTenantChange change, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/policies/cross-tenant", change,
+            new AuditInfo("policy.cross-tenant.update", "setting", change.PartnerTenantId ?? change.PartnerDomain ?? "default", change.PartnerDomain), ct)).As<CrossTenantPolicy>();
+
+    public async Task<SourceResult<CrossTenantPolicy>> DeleteCrossTenantPartnerAsync(string partnerTenantId, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/policies/cross-tenant/partners/" + Q(partnerTenantId), null,
+            new AuditInfo("policy.cross-tenant.partner.delete", "setting", partnerTenantId, name), ct)).As<CrossTenantPolicy>();
+
     public async Task<SourceResult<EnterpriseApps>> ListEnterpriseAppsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/enterprise-apps", null, null, ct)).As<EnterpriseApps>();
 

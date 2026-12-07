@@ -207,6 +207,15 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/platform/tenants/{id}/support-sessions (contract 9, platform operators).</summary>
     Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/policies/cross-tenant</c> (contract 4.1, 4.6).</summary>
+    Task<SourceResult<CrossTenantPolicy>> GetCrossTenantAsync(CancellationToken ct);
+
+    /// <summary><c>PUT /admin/v1/policies/cross-tenant</c>: the default settings, or one partner's.</summary>
+    Task<SourceResult<CrossTenantPolicy>> PutCrossTenantAsync(CrossTenantChange change, CancellationToken ct);
+
+    /// <summary><c>DELETE /admin/v1/policies/cross-tenant/partners/{id}</c>: the partner follows the default again.</summary>
+    Task<SourceResult<CrossTenantPolicy>> DeleteCrossTenantPartnerAsync(string partnerTenantId, string? name, CancellationToken ct);
+
     /// <summary><c>GET /admin/v1/enterprise-apps</c> (contract 4.5).</summary>
     Task<SourceResult<EnterpriseApps>> ListEnterpriseAppsAsync(CancellationToken ct);
 

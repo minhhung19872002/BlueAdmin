@@ -48,6 +48,20 @@ public sealed class UserProductsController(ISender mediator) : ControllerBase
 [Route("api/settings")]
 public sealed class SettingsController(ISender mediator) : ControllerBase
 {
+    [HttpGet("cross-tenant")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<CrossTenantDto> CrossTenant(CancellationToken ct) => mediator.Send(new GetCrossTenant(), ct);
+
+    [HttpPut("cross-tenant")]
+    [RequirePermission(Permission.SecuritySettingsWrite)]
+    public Task<CrossTenantDto> SaveCrossTenant([FromBody] BlueAdmin.Application.Integrations.BlueId.CrossTenantChange body, CancellationToken ct) =>
+        mediator.Send(new SaveCrossTenant(body), ct);
+
+    [HttpDelete("cross-tenant/partners/{partnerTenantId}")]
+    [RequirePermission(Permission.SecuritySettingsWrite)]
+    public Task<CrossTenantDto> DeleteCrossTenantPartner(string partnerTenantId, [FromQuery] string? name, CancellationToken ct) =>
+        mediator.Send(new DeleteCrossTenantPartner(partnerTenantId, name), ct);
+
     [HttpGet("idle-timeout")]
     [RequirePermission(Permission.SettingsRead)]
     public Task<IdleTimeoutDto> IdleTimeout(CancellationToken ct) => mediator.Send(new GetIdleTimeout(), ct);

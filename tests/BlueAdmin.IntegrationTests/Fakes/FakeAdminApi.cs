@@ -898,6 +898,67 @@ internal static class FakeAdminApi
             return Ok(Expiration(g));
         });
 
+        // Cross-tenant settings (contract 4.1, 4.6): unset = guests in/out, no MFA trust, external access and direct connect off.
+        System.Text.Json.Nodes.JsonObject CrossOf(string tid) => blueId.Policies.GetOrAdd(tid + "/cross-tenant", _ => new()
+        {
+            ["default"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["inboundAllowed"] = true, ["inboundTrustMfa"] = false, ["outboundAllowed"] = true, ["externalAccessInbound"] = false,
+                ["externalAccessOutbound"] = false, ["directConnectInbound"] = false, ["directConnectOutbound"] = false,
+            },
+            ["partners"] = new System.Text.Json.Nodes.JsonArray(),
+        });
+        string[] product4 = ["externalAccessInbound", "externalAccessOutbound", "directConnectInbound", "directConnectOutbound"];
+        a.MapGet("/policies/cross-tenant", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            if (c is null) return err!;
+            return Ok(CrossOf(c.Tid).DeepClone());
+        });
+        a.MapPut("/policies/cross-tenant", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Security);
+            if (c is null) return err!;
+            var body = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(ctx)).GetRawText())!.AsObject();
+            var policy = CrossOf(c.Tid);
+            var partnerId = body["partnerTenantId"]?.GetValue<string>();
+            if (body["partnerDomain"]?.GetValue<string>() is { } domain)
+            {
+                partnerId = blueId.Data.Tenants.Values.FirstOrDefault(t => t.Domains.Any(d => string.Equals(d.Name, domain, StringComparison.OrdinalIgnoreCase)))?.Id;
+                if (partnerId is null) return Fail(404, "partner_not_found", "partnerDomain");
+            }
+            if (partnerId == c.Tid) return Fail(400, "partner_is_self", "partnerDomain");
+            System.Text.Json.Nodes.JsonObject target;
+            if (partnerId is null) target = policy["default"]!.AsObject();
+            else
+            {
+                if (!blueId.Data.Tenants.TryGetValue(partnerId, out var pt)) return Fail(404, "partner_not_found", "partnerTenantId");
+                var partners = policy["partners"]!.AsArray();
+                var row = partners.FirstOrDefault(p => p!["tenantId"]!.GetValue<string>() == partnerId)?.AsObject();
+                if (row is null)
+                {
+                    row = new System.Text.Json.Nodes.JsonObject { ["tenantId"] = partnerId, ["name"] = pt.Name, ["settings"] = new System.Text.Json.Nodes.JsonObject() };
+                    foreach (var k in product4) row["settings"]![k] = null;
+                    partners.Add(row);
+                }
+                target = row["settings"]!.AsObject();
+            }
+            foreach (var k in new[] { "inboundAllowed", "inboundTrustMfa", "outboundAllowed" }) target[k] = body[k]?.DeepClone();
+            // Product values: not sent = unchanged (contract 4.6).
+            foreach (var k in product4) if (body.ContainsKey(k) && (partnerId is not null || body[k] is not null)) target[k] = body[k]?.DeepClone();
+            return Ok(policy.DeepClone());
+        });
+        a.MapDelete("/policies/cross-tenant/partners/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Security);
+            if (c is null) return err!;
+            var partners = CrossOf(c.Tid)["partners"]!.AsArray();
+            var row = partners.FirstOrDefault(p => p!["tenantId"]!.GetValue<string>() == id);
+            if (row is null) return Fail(404, "cross_tenant_policy_not_found");
+            partners.Remove(row);
+            return Ok(CrossOf(c.Tid).DeepClone());
+        });
+
         // Enterprise apps (contract 4.5): apps.read for admins, security and app admins; apps.write for global and app admins.
         string[] appReaders = ["GLOBAL_ADMIN", "GLOBAL_READER", "APP_ADMIN", "SECURITY_ADMIN"];
         string[] appWriters = ["GLOBAL_ADMIN", "APP_ADMIN"];

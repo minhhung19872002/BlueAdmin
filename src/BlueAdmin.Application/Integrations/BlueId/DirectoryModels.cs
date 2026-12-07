@@ -399,3 +399,20 @@ public sealed record AppAssignment(string Id, string? UserId, string? UserPrinci
 public sealed record SamlAppChange(
     string Name, string? EntityId, string? AcsUrl, string? NameIdFormat, IReadOnlyList<SamlAttribute>? Attributes, bool AssignmentRequired, bool Enabled,
     string? MetadataXml, string? SloUrl, string? SigningCertificate, string? EncryptionCertificate, string? EncryptionMethod);
+
+/// <summary>
+/// Cross-tenant settings (contract 4.1, 4.6): guests in/out, trust of the other organization's MFA, external access and direct connect.
+/// In <c>default</c> every value is set; for a partner a null product value follows the default.
+/// </summary>
+public sealed record CrossTenantSettings(
+    bool InboundAllowed, bool InboundTrustMfa, bool OutboundAllowed,
+    bool? ExternalAccessInbound, bool? ExternalAccessOutbound, bool? DirectConnectInbound, bool? DirectConnectOutbound);
+
+public sealed record CrossTenantPartner(string TenantId, string Name, CrossTenantSettings Settings);
+
+public sealed record CrossTenantPolicy(CrossTenantSettings Default, IReadOnlyList<CrossTenantPartner> Partners);
+
+/// <summary>Body of <c>PUT /admin/v1/policies/cross-tenant</c>: the default (no partner) or one partner by id or domain.</summary>
+public sealed record CrossTenantChange(
+    string? PartnerTenantId, string? PartnerDomain, bool InboundAllowed, bool InboundTrustMfa, bool OutboundAllowed,
+    bool? ExternalAccessInbound, bool? ExternalAccessOutbound, bool? DirectConnectInbound, bool? DirectConnectOutbound);

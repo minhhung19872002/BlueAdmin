@@ -78,7 +78,8 @@
     "billing.notifications": "Thông báo thanh toán",
     "groups.policies": "Chính sách",
     "billing.marketplace": "Cửa hàng",
-    "settings.apps": "Ứng dụng tích hợp"
+    "settings.apps": "Ứng dụng tích hợp",
+    "settings.crossTenant": "Truy cập liên tổ chức"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -1933,5 +1934,40 @@
     "deleteConfirm": "Xoá {{name}}?",
     "deleteHelp": "Mọi người không còn đăng nhập vào ứng dụng này bằng BlueID được nữa.",
     "deleted": "Đã xoá ứng dụng"
+  },
+  "crossTenant": {
+    "intro": "Cách người của tổ chức bạn và của tổ chức Blue khác làm việc với nhau: làm khách, trò chuyện và gọi (truy cập bên ngoài), và kênh chia sẻ (kết nối trực tiếp). Cả hai tổ chức phải cho phép.",
+    "defaultTitle": "Cài đặt mặc định",
+    "defaultHelp": "Áp cho mọi tổ chức không có trong danh sách đối tác.",
+    "inboundAllowed": "Người tổ chức khác được vào làm khách",
+    "outboundAllowed": "Người của bạn được làm khách ở tổ chức khác",
+    "inboundTrustMfa": "Tin xác thực nhiều yếu tố đã làm ở tổ chức của họ",
+    "externalAccessInbound": "Truy cập bên ngoài chiều vào (họ trò chuyện, gọi người của bạn)",
+    "externalAccessOutbound": "Truy cập bên ngoài chiều ra (người của bạn trò chuyện, gọi họ)",
+    "directConnectInbound": "Kết nối trực tiếp chiều vào (kênh chia sẻ với nhóm của bạn)",
+    "directConnectOutbound": "Kết nối trực tiếp chiều ra (người của bạn vào kênh chia sẻ của họ)",
+    "partnersTitle": "Tổ chức đối tác",
+    "partnersHelp": "Cài đặt cho một tổ chức thay cho cài đặt mặc định. Giá trị \"Mặc định\" theo cài đặt mặc định.",
+    "addPartner": "Thêm tổ chức",
+    "noPartners": "Chưa có tổ chức đối tác",
+    "organization": "Tổ chức",
+    "guests": "Khách",
+    "in": "Vào",
+    "out": "Ra",
+    "externalAccess": "Truy cập bên ngoài (vào / ra)",
+    "directConnect": "Kết nối trực tiếp (vào / ra)",
+    "actions": "Thao tác",
+    "editOf": "Sửa {{name}}",
+    "editTitle": "Cài đặt cho {{name}}",
+    "removeOf": "Gỡ {{name}}",
+    "remove": "Gỡ",
+    "removeConfirm": "Gỡ {{name}} khỏi danh sách đối tác?",
+    "removeHelp": "Tổ chức này lại theo cài đặt mặc định.",
+    "choiceDEFAULT": "Mặc định",
+    "choiceALLOW": "Cho phép",
+    "choiceBLOCK": "Chặn",
+    "partnerDomain": "Tên miền của tổ chức",
+    "partnerDomainHelp": "Tên miền tổ chức đó đã xác minh ở BlueID.",
+    "partnerDomainRule": "Nhập tên miền, ví dụ doitac.vn"
   }
 }

@@ -78,7 +78,8 @@
     "billing.notifications": "Billing notifications",
     "groups.policies": "Policies",
     "billing.marketplace": "Marketplace",
-    "settings.apps": "Integrated apps"
+    "settings.apps": "Integrated apps",
+    "settings.crossTenant": "Cross-tenant access"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -1933,5 +1934,40 @@
     "deleteConfirm": "Delete {{name}}?",
     "deleteHelp": "People can no longer sign in to it with BlueID.",
     "deleted": "App deleted"
+  },
+  "crossTenant": {
+    "intro": "How people of your organization and of other Blue organizations work together: as guests, by chat and calls (external access) and in shared channels (direct connect). Both organizations must allow it.",
+    "defaultTitle": "Default settings",
+    "defaultHelp": "Apply to every organization not listed under partner organizations.",
+    "inboundAllowed": "People of other organizations can join as guests",
+    "outboundAllowed": "Your people can be guests in other organizations",
+    "inboundTrustMfa": "Trust multifactor authentication done in their organization",
+    "externalAccessInbound": "External access in (they chat and call your people)",
+    "externalAccessOutbound": "External access out (your people chat and call them)",
+    "directConnectInbound": "Direct connect in (shared channels with your teams)",
+    "directConnectOutbound": "Direct connect out (your people join their shared channels)",
+    "partnersTitle": "Partner organizations",
+    "partnersHelp": "Settings for one organization override the defaults. A value set to \"Default\" follows the default settings.",
+    "addPartner": "Add an organization",
+    "noPartners": "No partner organizations",
+    "organization": "Organization",
+    "guests": "Guests",
+    "in": "In",
+    "out": "Out",
+    "externalAccess": "External access (in / out)",
+    "directConnect": "Direct connect (in / out)",
+    "actions": "Actions",
+    "editOf": "Edit {{name}}",
+    "editTitle": "Settings for {{name}}",
+    "removeOf": "Remove {{name}}",
+    "remove": "Remove",
+    "removeConfirm": "Remove {{name}} from partner organizations?",
+    "removeHelp": "The default settings apply to it again.",
+    "choiceDEFAULT": "Default",
+    "choiceALLOW": "Allow",
+    "choiceBLOCK": "Block",
+    "partnerDomain": "Domain of the organization",
+    "partnerDomainHelp": "A domain the organization has verified in BlueID.",
+    "partnerDomainRule": "Enter a domain such as partner.example"
   }
 }

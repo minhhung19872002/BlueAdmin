@@ -204,3 +204,35 @@ export function useIdleTimeout() {
     }),
   };
 }
+
+/** Cross-tenant access (A-067): BlueID's cross-tenant settings (contract 4.1, 4.6). */
+export interface CrossTenantSettings {
+  inboundAllowed: boolean;
+  inboundTrustMfa: boolean;
+  outboundAllowed: boolean;
+  externalAccessInbound: boolean | null;
+  externalAccessOutbound: boolean | null;
+  directConnectInbound: boolean | null;
+  directConnectOutbound: boolean | null;
+}
+
+export interface CrossTenant {
+  policy: Source<{ default: CrossTenantSettings; partners: { tenantId: string; name: string; settings: CrossTenantSettings }[] }>;
+  canEdit: boolean;
+}
+
+export type CrossTenantChange = CrossTenantSettings & { partnerTenantId?: string | null; partnerDomain?: string | null };
+
+export function useCrossTenant() {
+  const qc = useQueryClient();
+  const set = (d: CrossTenant) => qc.setQueryData(['cross-tenant'], d);
+  return {
+    get: useQuery({ queryKey: ['cross-tenant'], queryFn: ({ signal }) => http.get<CrossTenant>('/api/settings/cross-tenant', signal) }),
+    save: useMutation({ mutationFn: (c: CrossTenantChange) => http.put<CrossTenant>('/api/settings/cross-tenant', c), onSuccess: set }),
+    remove: useMutation({
+      mutationFn: ({ id, name }: { id: string; name: string }) =>
+        http.del<CrossTenant>(`/api/settings/cross-tenant/partners/${encodeURIComponent(id)}?name=${encodeURIComponent(name)}`),
+      onSuccess: set,
+    }),
+  };
+}

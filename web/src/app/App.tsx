@@ -81,6 +81,9 @@ const BillingNotificationsPage = lazy(() =>
     default: m.BillingNotificationsPage,
   })),
 );
+const CrossTenantPage = lazy(() =>
+  import("../modules/settings/CrossTenantPage").then((m) => ({ default: m.CrossTenantPage })),
+);
 const IntegratedAppsPage = lazy(() =>
   import("../modules/settings/IntegratedAppsPage").then((m) => ({ default: m.IntegratedAppsPage })),
 );
@@ -298,6 +301,7 @@ function SignedInApp() {
               />
               <Route path="/settings/profile" element={<OrgProfilePage />} />
               <Route path="/settings/apps" element={<IntegratedAppsPage />} />
+              <Route path="/settings/cross-tenant" element={<CrossTenantPage />} />
             </>
           )}
           {data.permissions.includes("HealthRead") && (

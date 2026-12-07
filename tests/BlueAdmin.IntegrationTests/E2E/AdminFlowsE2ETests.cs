@@ -674,6 +674,43 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Allows_external_access_with_one_partner_organization(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/cross-tenant");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Partner organizations" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"cross-tenant {width}x{height}");
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add an organization" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an organization" });
+            await dialog.GetByLabel("Domain of the organization").FillAsync("other.test");
+            var ext = dialog.GetByRole(AriaRole.Combobox, new() { Name = "External access in (they chat and call your people)" });
+            await ext.ClickAsync();
+            await ext.PressSequentiallyAsync("Allow");
+            await page.GetByRole(AriaRole.Option, new() { Name = "Allow" }).WaitForAsync(new() { State = WaitForSelectorState.Attached });
+            await ext.PressAsync("Enter");
+            await AssertAccessibleAsync(page, $"add partner {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Cell, new() { Name = "Other", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            var row = fx.BlueId.Policies[Infrastructure.BlueAdminFixture.TenantA + "/cross-tenant"]["partners"]!.AsArray().Single()!;
+            row["tenantId"]!.GetValue<string>().Should().Be(Infrastructure.BlueAdminFixture.TenantB);
+            row["settings"]!["externalAccessInbound"]!.GetValue<bool>().Should().BeTrue();
+            row["settings"]!["directConnectInbound"].Should().BeNull("Default follows the default settings");
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(Infrastructure.BlueAdminFixture.TenantA + "/cross-tenant", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Adds_a_SAML_app_and_assigns_it_to_a_user(int width, int height)
     {
         var tag = Guid.NewGuid().ToString("N")[..6];
