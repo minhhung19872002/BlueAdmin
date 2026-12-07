@@ -77,7 +77,7 @@ public static class BlueAdminHost
             {
                 doc.Info.Title = "BlueAdmin API";
                 doc.Info.Version = "v1";
-                doc.Info.Description = "Admin center API. Same permissions, validation and audit as the web pages; writes need the X-BA-CSRF header.";
+                doc.Info.Description = "Admin center API. Same permissions, validation and audit as the web pages; scripts send a BlueID access token of the blueadmin-cli client (device code, BlueID 1.31) as Authorization: Bearer; the web's cookie session needs the X-BA-CSRF header on writes.";
                 return Task.CompletedTask;
             });
         });

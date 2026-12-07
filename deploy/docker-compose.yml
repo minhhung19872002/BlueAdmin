@@ -44,6 +44,7 @@ services:
       BA_BLUEID__ADMINURL: ${BA_BLUEID_ADMINURL:-}
       # Delegated scope that opens BlueID /admin/v1 for the signed-in admin (BlueID contract 1.23, 3.5 and 8.7; request B-02).
       BA_BLUEID__ADMINSCOPE: ${BA_BLUEID_ADMINSCOPE:-admin.readwrite}
+      BA_BLUEID__CLICLIENTID: ${BA_BLUEID_CLICLIENTID-blueadmin-cli}
       BA_PUBLICURL: https://${BA_SITE:-localhost}
       BA_SMTPHOST: ${BA_SMTPHOST:-}
       BA_SMTPPORT: ${BA_SMTPPORT:-25}

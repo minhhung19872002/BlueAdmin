@@ -399,6 +399,80 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Context.CloseAsync();
     }
 
+    /// <summary>A-009 with BlueID 1.31 (B-26): a script signs in by device code with <c>blueadmin-cli</c> and calls /api with the token. Reads only.</summary>
+    [BlueIdDevFact]
+    public Task A_script_signs_in_by_device_code_and_calls_the_admin_api() =>
+        WithEvidenceAsync(nameof(A_script_signs_in_by_device_code_and_calls_the_admin_api), ScriptScenarioAsync);
+
+    private async Task ScriptScenarioAsync()
+    {
+        var issuer = (Environment.GetEnvironmentVariable("BA_E2E_ISSUER") ?? "https://id.blue.test:54443/").TrimEnd('/');
+        var resource = Environment.GetEnvironmentVariable("BA_E2E_RESOURCE") ?? "https://api.admin.blue.test";
+        var page = await SignInAsync("admin@bluemail.test");
+        var http = page.APIRequest;
+        var device = await http.PostAsync(issuer + "/connect/device", new()
+        {
+            Form = FormOf(http, ("client_id", "blueadmin-cli"), ("scope", "openid offline_access admin.center"), ("resource", resource)),
+        });
+        device.Status.Should().Be(200, await device.TextAsync());
+        var d = (await device.JsonAsync())!.Value;
+        var deviceCode = d.GetProperty("device_code").GetString()!;
+
+        // The person enters the code at BlueID, in the browser where they are already signed in.
+        await page.GotoAsync(d.GetProperty("verification_uri_complete").GetString()!);
+        var confirm = page.GetByRole(AriaRole.Button, new() { NameRegex = new System.Text.RegularExpressions.Regex("continue|confirm|allow|approve|yes|accept|submit|tiếp tục|đồng ý|xác nhận|cho phép", System.Text.RegularExpressions.RegexOptions.IgnoreCase) });
+        for (var step = 0; step < 3 && await confirm.CountAsync() > 0; step++)
+        {
+            await confirm.First.ClickAsync();
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        }
+        var shown = await page.Locator("body").InnerTextAsync();
+        output.WriteLine("device page: " + shown[..Math.Min(300, shown.Length)]);
+
+        string? token = null;
+        for (var i = 0; i < 20 && token is null; i++)
+        {
+            var t = await http.PostAsync(issuer + "/connect/token", new()
+            {
+                Form = FormOf(http, ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("device_code", deviceCode), ("client_id", "blueadmin-cli")),
+            });
+            var body = (await t.JsonAsync())!.Value;
+            if (t.Status == 200) token = body.GetProperty("access_token").GetString();
+            else if (body.GetProperty("error").GetString() is not ("authorization_pending" or "slow_down")) throw new InvalidOperationException("device token: " + body);
+            else await Task.Delay(2000);
+        }
+        token.Should().NotBeNull("the device code was approved");
+
+        // A fresh request context: no BlueAdmin cookie, only the token.
+        var script = await _playwright!.APIRequest.NewContextAsync(new()
+        {
+            IgnoreHTTPSErrors = true,
+            ExtraHTTPHeaders = new Dictionary<string, string> { ["Authorization"] = "Bearer " + token },
+        });
+        async Task<JsonElement> Read(string path)
+        {
+            var r = await script.GetAsync(BaseUrl + path);
+            var text = await r.TextAsync();
+            output.WriteLine($"script GET {path}: {r.Status} {text[..Math.Min(300, text.Length)]}");
+            r.Status.Should().Be(200, text);
+            return (await r.JsonAsync())!.Value;
+        }
+        (await Read("/api/me")).GetProperty("sub").GetString().Should().NotBeNullOrEmpty();
+        (await Read("/api/apps/permissions")).GetProperty("consents").GetProperty("state").GetString().Should().Be("Ok", "/admin/v1 through the built-in exchange (1.31)");
+        (await Read("/api/users?view=admins&top=20")).GetProperty("users").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users through the exchange");
+        var active = (await Read("/api/users?view=active&top=20")).GetProperty("users");
+        active.GetProperty("state").GetString().Should().BeOneOf(["Ok", "AwaitingBlueId"], "/directory/v1 waits for B-27 (1.32) unless a platform rule allows it");
+        await script.DisposeAsync();
+        await page.Context.CloseAsync();
+    }
+
+    private static IFormData FormOf(IAPIRequestContext http, params (string Name, string Value)[] fields)
+    {
+        var form = http.CreateFormData();
+        foreach (var (name, value) in fields) form.Set(name, value);
+        return form;
+    }
+
     [BlueIdDevFact]
     public async Task Groups_seats_and_deleted_users_come_from_BlueID_admin_api()
     {

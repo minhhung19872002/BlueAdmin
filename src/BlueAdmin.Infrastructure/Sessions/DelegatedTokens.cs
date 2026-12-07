@@ -1,8 +1,11 @@
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Infrastructure.Options;
 using BlueID.AspNetCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -15,6 +18,9 @@ namespace BlueAdmin.Infrastructure.Sessions;
 public interface ICurrentSession
 {
     string? SessionId { get; }
+
+    /// <summary>A script's BlueID token for BlueAdmin (A-009); exchanged per resource instead of a session's refresh token.</summary>
+    string? BearerToken { get; }
 }
 
 public sealed record TokenOutcome(string? AccessToken, SourceState State, string? Reason)
@@ -48,6 +54,7 @@ public sealed class DelegatedTokens(
     IOptions<BlueAdminOptions> options,
     IOptions<BlueIdOptions> blueIdOptions,
     ConfigurationManager<OpenIdConnectConfiguration> metadata,
+    IMemoryCache cache,
     ILogger<DelegatedTokens> log) : IDelegatedTokens
 {
     private static readonly TimeSpan Margin = TimeSpan.FromSeconds(60);
@@ -56,6 +63,7 @@ public sealed class DelegatedTokens(
     public async Task<TokenOutcome> GetAsync(string resource, string scope, CancellationToken ct)
     {
         var sessionId = current.SessionId;
+        if (sessionId is null && current.BearerToken is { } bearer) return await ExchangeAsync(bearer, resource, scope, ct);
         if (sessionId is null) return new TokenOutcome(null, SourceState.TokenUnavailable, "no_session");
         var key = resource + " " + scope;
 
@@ -140,6 +148,67 @@ public sealed class DelegatedTokens(
         session.Tokens[key] = new CachedToken { AccessToken = access, ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn) };
         await sessions.SaveAsync(session, ct);
         return TokenOutcome.Ok(access);
+    }
+
+    /// <summary>
+    /// A script (A-009): BlueAdmin's confidential app exchanges the script's own token (client <c>blueadmin-cli</c>) for the resource
+    /// (contract 1.31, 3.5 and 9; no platform rule for the reserved scopes). The result lives at most 15 minutes and never beyond the
+    /// script's token; it is kept in memory under a hash of that token until a minute before it ends, and never refreshed.
+    /// </summary>
+    private async Task<TokenOutcome> ExchangeAsync(string subjectToken, string resource, string scope, CancellationToken ct)
+    {
+        var cacheKey = "xchg:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(subjectToken))) + " " + resource + " " + scope;
+        if (cache.TryGetValue<string>(cacheKey, out var cached) && cached is not null) return TokenOutcome.Ok(cached);
+        try
+        {
+            var config = await metadata.GetConfigurationAsync(ct);
+            var form = new Dictionary<string, string>
+            {
+                ["grant_type"] = "urn:ietf:params:oauth:grant-type:token-exchange",
+                ["subject_token"] = subjectToken,
+                ["subject_token_type"] = "urn:ietf:params:oauth:token-type:access_token",
+                ["client_id"] = blueIdOptions.Value.ClientId ?? options.Value.BlueId.ClientId,
+                ["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                ["client_assertion"] = BlueIdTokenClient.CreateAssertion(blueIdOptions.Value, options.Value.BlueId.Issuer),
+                ["resource"] = resource,
+            };
+            if (!string.IsNullOrWhiteSpace(scope)) form["scope"] = scope;
+            using var client = http.CreateClient(BlueIdDefaults.HttpClient);
+            using var response = await client.PostAsync(config.TokenEndpoint, new FormUrlEncodedContent(form), ct);
+            if ((int)response.StatusCode >= 500) return TokenOutcome.Unreachable();
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = body.TryGetProperty("error", out var e) ? e.GetString() : null;
+                log.LogWarning("BlueID refused to exchange a script's token for {Resource} ({Scope}): {Error}", resource, scope, error);
+                var directory = resource.EndsWith("/directory", StringComparison.Ordinal);
+                return error switch
+                {
+                    // The script's token ended or was revoked: the script signs in again (device code), as the web would.
+                    "invalid_grant" => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
+                    // BlueID 1.31 exchanges only admin.* for its directory: directory.* waits for request B-27 (contract 1.32).
+                    "invalid_scope" or "invalid_target" or "unauthorized_client" when directory && scope.Contains("directory.", StringComparison.Ordinal)
+                        => new TokenOutcome(null, SourceState.AwaitingBlueId, "B-27"),
+                    "invalid_scope" or "invalid_target" or "unauthorized_client" => new TokenOutcome(null, SourceState.NotConfigured, error),
+                    _ => new TokenOutcome(null, SourceState.Unavailable, error ?? ((int)response.StatusCode).ToString()),
+                };
+            }
+            var access = body.GetProperty("access_token").GetString()!;
+            if (!IsFor(access, resource))
+            {
+                log.LogWarning("BlueID exchanged a script's token for {Resource} with another audience; it is not used", resource);
+                return new TokenOutcome(null, SourceState.Unavailable, "token_audience");
+            }
+            var expiresIn = body.TryGetProperty("expires_in", out var exp) ? exp.GetInt32() : 300;
+            var keep = TimeSpan.FromSeconds(expiresIn) - Margin;
+            if (keep > TimeSpan.Zero) cache.Set(cacheKey, access, keep);
+            return TokenOutcome.Ok(access);
+        }
+        catch (Exception ex) when (TokenOutcome.IsTransport(ex, ct))
+        {
+            log.LogWarning(ex, "BlueID could not be reached to exchange a script's token for {Resource}", resource);
+            return TokenOutcome.Unreachable();
+        }
     }
 
     /// <summary>Contract 3.2: one token has exactly one <c>aud</c>, the resource asked for.</summary>

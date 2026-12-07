@@ -66,11 +66,27 @@ Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFI
 | `BA_SITE` | Tên máy công khai; cũng là `AllowedHosts` và gốc liên kết trong thư |
 | `BA_BLUEID_ISSUER`, `BA_BLUEID_RESOURCE`, `BA_BLUEID_CLIENTID`, `BA_BLUEID_KEYID` | Hợp đồng BlueID 1.22 |
 | `BA_BLUEID_ADMINURL` | Cổng quản trị BlueID, hiện ở "Trung tâm quản trị chuyên sâu" |
+| `BA_BLUEID_CLICLIENTID` | (BlueID 1.31) máy khách công khai cho script, mặc định `blueadmin-cli`; trống = tắt script. Người vận hành BlueID khai máy khách này trong `BID_PRODUCT_CLIENTS_FILE` (`{ "type": "public", "clientId": "blueadmin-cli", "resource": <BA_BLUEID_RESOURCE>, "deviceCode": true }`) |
 | `BA_PLATFORMADMINURL` | Trang quản trị nền tảng BlueID, hiện ở tổng quan người điều hành |
 | `BA_SMTPHOST`, `BA_SMTPPORT`, `BA_MAILFROM` | Thư sự cố, tóm tắt, trả lời hỗ trợ; trống = không gửi (giao diện báo rõ) |
 | Sản phẩm | `BA_PRODUCTS__0__KEY`, `__NAME`, `__RESOURCE`, `__SCOPE`, `__BASEURL`, `__ADMINCENTERURL`, `__SKUS__0` … trong `deploy/products.env` (chép từ `products.env.example`, không đưa vào git; compose nạp nếu có) |
 | Cổng thanh toán (D17) | `BA_BILLING__BASEURL`, `__RESOURCE`, `__SCOPE` (mặc định `billing.admin`), `__PORTALNAME` — hợp đồng `docs/07-hop-dong-thanh-toan.md`; đặt trong `deploy/products.env`. Trống = trang hoá đơn báo "Chưa cấu hình" |
 | `BA_JOBSENABLED` | `false` tắt việc nền ở một bản `api` |
+
+### Script gọi API quản trị (A-009)
+
+1. `POST {issuer}connect/device` với `client_id=blueadmin-cli`, `scope=openid offline_access admin.center`, `resource=<BA_BLUEID_RESOURCE>`.
+2. Người quản trị mở `verification_uri` và nhập mã (MFA, truy cập có điều kiện như trên web).
+3. Script hỏi `POST {issuer}connect/token` với `grant_type=urn:ietf:params:oauth:grant-type:device_code` tới khi có thẻ; giữ refresh token
+   (xoay vòng) để lấy thẻ mới.
+4. Gọi `https://<BA_SITE>/api/...` với `Authorization: Bearer <thẻ>`; mô tả ở `GET /api/openapi.json`. Không cần cookie hay `X-BA-CSRF`.
+   Cùng quyền (vai trò của chính người đó), kiểm tra và nhật ký như trang web; thao tác nhạy cảm cần đăng nhập trong 10 phút gần nhất
+   (`reauth_required` → làm lại bước 1).
+
+BlueAdmin đổi thẻ của script (Token Exchange) cho `/admin/v1` và các sản phẩm. Phần đọc/ghi qua `/directory/v1` (danh sách người dùng,
+nhóm, thành viên) báo "Chờ BlueID (B-27)" tới khi BlueID 1.32 cho đổi `directory.read`/`directory.readwrite`; tạm thời người vận hành
+nền tảng có thể đặt luật đổi thẻ `PUT /admin/v1/platform/exchange-rules` `{ "from": <BA_BLUEID_RESOURCE>, "to": "{issuer}directory",
+"scopes": ["directory.read", "directory.readwrite"] }`.
 
 ## 5. Sao lưu, khôi phục
 

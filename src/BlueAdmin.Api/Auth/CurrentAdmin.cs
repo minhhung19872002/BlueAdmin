@@ -1,12 +1,14 @@
 using System.Security.Claims;
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Infrastructure.Options;
 using BlueAdmin.Infrastructure.Sessions;
+using Microsoft.Extensions.Options;
 
 namespace BlueAdmin.Api.Auth;
 
 /// <summary>The admin of the request — or of the background operation (<see cref="AmbientAdmin"/>) when one is running.</summary>
-public sealed class CurrentAdmin(IHttpContextAccessor accessor) : ICurrentAdmin, ICurrentSession, ICurrentSessionId
+public sealed class CurrentAdmin(IHttpContextAccessor accessor, IOptions<BlueAdminOptions> options) : ICurrentAdmin, ICurrentSession, ICurrentSessionId
 {
     private static AdminSnapshot? Ambient => AmbientAdmin.Current;
 
@@ -14,13 +16,31 @@ public sealed class CurrentAdmin(IHttpContextAccessor accessor) : ICurrentAdmin,
 
     private string? Claim(string type) => User?.FindFirst(type)?.Value;
 
-    public bool IsAuthenticated => Ambient is not null || User?.Identity?.IsAuthenticated == true && Claim(BaClaims.Sub) is not null && Claim(BaClaims.Tid) is not null;
+    public bool IsAuthenticated => Ambient is not null
+        || User?.Identity?.IsAuthenticated == true && Claim(BaClaims.Sub) is not null && Claim(BaClaims.Tid) is not null && (RequestBearer is null || IsScriptToken);
+
+    /// <summary>The token of a request that came with <c>Authorization: Bearer</c> (then the BlueID scheme, never the cookie, authenticated it).</summary>
+    private string? RequestBearer => AuthSetup.BearerOf(accessor.HttpContext?.Request);
+
+    /// <summary>Contract 1.31, 3.5: a person's token (<c>idtyp</c> user) of BlueAdmin's command-line client with <c>admin.center</c>. Any
+    /// other token for BlueAdmin's resource (an app token, another client) opens nothing.</summary>
+    private bool IsScriptToken
+    {
+        get
+        {
+            var cli = options.Value.BlueId.CliClientId;
+            return !string.IsNullOrWhiteSpace(cli) && Claim("client_id") == cli && Claim("idtyp") == "user"
+                && (Claim("scp") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(options.Value.BlueId.CliScope, StringComparer.Ordinal);
+        }
+    }
+
+    public string? BearerToken => Ambient is { } a ? a.BearerToken : IsAuthenticated ? RequestBearer : null;
     public string Sub => Ambient?.Sub ?? Claim(BaClaims.Sub) ?? "";
     public string TenantId => Ambient?.TenantId ?? Claim(BaClaims.Tid) ?? "";
     public string? DisplayName => Ambient is { } a ? a.DisplayName : Claim(BaClaims.Name);
     public string? Email => Ambient is { } a ? a.Email : Claim(BaClaims.Email);
     public string? UserPrincipalName => Ambient is { } a ? a.UserPrincipalName : Claim(BaClaims.Upn);
-    public string? SessionId => Ambient is { } a ? a.SessionId : Claim(BaClaims.SessionId);
+    public string? SessionId => Ambient is { } a ? a.SessionId : RequestBearer is null ? Claim(BaClaims.SessionId) : null;
 
     public IReadOnlySet<string> Roles => Ambient?.Roles ?? ReadRoles(User);
 

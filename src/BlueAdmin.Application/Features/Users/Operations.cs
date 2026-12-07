@@ -41,7 +41,7 @@ public static class OperationRunner
         };
         db.Operations.Add(op);
         await db.SaveChangesAsync(ct);
-        queue.Enqueue(op.Id, AdminSnapshot.Of(admin, session.SessionId), async (sp, id, token) =>
+        queue.Enqueue(op.Id, AdminSnapshot.Of(admin, session), async (sp, id, token) =>
         {
             var scopedDb = sp.GetRequiredService<IBlueAdminDb>();
             var current = await scopedDb.Operations.FirstAsync(o => o.Id == id, token);

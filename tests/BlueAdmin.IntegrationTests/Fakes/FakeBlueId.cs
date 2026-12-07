@@ -293,6 +293,37 @@ public sealed class FakeBlueId : IAsyncDisposable
                 refresh_token = refresh,
             });
         }
+        if (grant == "urn:ietf:params:oauth:grant-type:token-exchange")
+        {
+            // Contract 1.31, 3.5 and 9: BlueAdmin's built-in exchange of a token of its own first-party apps, reserved scopes only.
+            Interlocked.Increment(ref _exchanges);
+            var subject = await ValidateAccessTokenAsync("Bearer " + form["subject_token"], AdminResource);
+            if (subject is null || form["subject_token_type"] != "urn:ietf:params:oauth:token-type:access_token") return TokenError("invalid_grant");
+            var subjectClient = subject.TryGetClaim("client_id", out var sc) ? sc.Value : "";
+            if (subjectClient != CliClientId && subjectClient != ClientId) return TokenError("invalid_grant");
+            var user = Data.Users[subject.Subject];
+            if (!user.AccountEnabled || user.DeletedAt is not null) return TokenError("invalid_grant");
+            var scope = form["scope"].ToString();
+            var asked = scope.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (resource == DirectoryResource)
+            {
+                var allowed = ExchangeDirectoryScopes ? new[] { "admin.read", "admin.readwrite", "directory.read", "directory.readwrite" } : new[] { "admin.read", "admin.readwrite" };
+                if (asked.Length == 0 || asked.Any(x => !allowed.Contains(x))) return TokenError("invalid_scope");
+            }
+            else
+            {
+                if (!ProductResources.TryGetValue(resource, out var productScope)) return TokenError("invalid_target");
+                if (asked.Any(x => x != productScope)) return TokenError("invalid_scope");
+                scope = productScope;
+            }
+            var authTime = subject.TryGetClaim("auth_time", out var at) ? long.Parse(at.Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
+            return Results.Json(new
+            {
+                access_token = AccessToken(user, resource, scope, subject.TryGetClaim("sid", out var sid) ? sid.Value : "", authTime),
+                token_type = "Bearer",
+                expires_in = 900,
+            });
+        }
         if (grant == "client_credentials")
         {
             var scope = form["scope"].ToString();
@@ -405,6 +436,29 @@ public sealed class FakeBlueId : IAsyncDisposable
         var jwt = (JsonWebToken)result.SecurityToken;
         if (jwt.Subject != ClientId) return false;
         return _assertionJtis.TryAdd(jwt.Id, true);
+    }
+
+    /// <summary>BlueAdmin's own resource (the fixture's <c>BlueId:Resource</c>) and its command-line client (contract 1.31).</summary>
+    public const string AdminResource = "https://api.admin.blue.test";
+    public const string CliClientId = "blueadmin-cli";
+
+    /// <summary>Off as in BlueID 1.31: the built-in exchange gives only admin.* for the directory (request B-27, 1.32).</summary>
+    public bool ExchangeDirectoryScopes { get; set; }
+
+    private int _exchanges;
+    public int ExchangeCount => _exchanges;
+
+    /// <summary>What the device grant gives a script: the person's token for BlueAdmin, from <paramref name="clientId"/>.</summary>
+    public string ScriptToken(FakeUser user, string clientId = CliClientId, string scope = "admin.center", string idtyp = "user")
+    {
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = user.Id, ["tid"] = user.TenantId, ["idtyp"] = idtyp, ["acct"] = "member", ["sid"] = "cli-" + user.Id,
+            ["auth_time"] = (DateTimeOffset.UtcNow - AuthAge).ToUnixTimeSeconds(), ["amr"] = new[] { "pwd", "mfa" }, ["client_id"] = clientId,
+            ["scp"] = scope, ["scope"] = "openid offline_access " + scope, ["ver"] = "1.0",
+        };
+        if (EmitAdminRoles) claims["bid_admin_roles"] = user.AdminRoles.ToArray();
+        return Sign(claims, AdminResource, "at+jwt");
     }
 
     public string AccessToken(FakeUser user, string resource, string scope, string sid, long authTime)

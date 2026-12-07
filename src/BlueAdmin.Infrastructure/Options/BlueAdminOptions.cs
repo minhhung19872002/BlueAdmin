@@ -23,6 +23,13 @@ public sealed class BlueIdSettings
     /// <c>admin.read</c> limits BlueAdmin to reads; empty turns the BlueID admin API off.</summary>
     public string? AdminScope { get; set; } = "admin.readwrite";
 
+    /// <summary>BlueAdmin's public command-line client (BlueID contract 1.31, 3.5 "Script gọi BlueAdmin", request B-26): /api accepts a
+    /// BlueID access token for BlueAdmin's resource only from this client, with scope <see cref="CliScope"/>. Empty = scripts are off.</summary>
+    public string? CliClientId { get; set; } = "blueadmin-cli";
+
+    /// <summary>The scope of BlueAdmin's resource a script's token must carry (contract 3.1).</summary>
+    public string CliScope { get; set; } = "admin.center";
+
     /// <summary>Extra CA certificate (PEM) trusted for BlueID and products in dev (BlueID docs/12 section 3).</summary>
     public string? CaFile { get; set; }
 

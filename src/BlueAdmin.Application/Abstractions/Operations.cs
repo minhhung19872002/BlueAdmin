@@ -15,13 +15,15 @@ public sealed record AdminSnapshot(
     string? Ip,
     DateTimeOffset? AuthTime,
     bool IsSupportSession,
-    string? SessionId) : ICurrentAdmin
+    string? SessionId,
+    string? BearerToken = null) : ICurrentAdmin
 {
     public bool IsAuthenticated => true;
 
-    public static AdminSnapshot Of(ICurrentAdmin a, string? sessionId) =>
+    /// <summary>A script's BlueID token (A-009) stays in memory with the work: the queue runs in this process and stores nothing.</summary>
+    public static AdminSnapshot Of(ICurrentAdmin a, ICurrentSessionId session) =>
         new(a.Sub, a.TenantId, a.DisplayName, a.Email, a.UserPrincipalName, new HashSet<string>(a.Roles, StringComparer.Ordinal), a.Locale,
-            a.TimeZone, a.Ip, a.AuthTime, a.IsSupportSession, sessionId);
+            a.TimeZone, a.Ip, a.AuthTime, a.IsSupportSession, session.SessionId, session.BearerToken);
 
     bool ICurrentAdmin.Has(Permission permission) => PermissionMap.Has(Roles, permission);
 }
@@ -48,4 +50,7 @@ public interface IOperationQueue
 public interface ICurrentSessionId
 {
     string? SessionId { get; }
+
+    /// <summary>The BlueID access token a script called /api with (A-009, contract 1.31); null for the web's cookie session.</summary>
+    string? BearerToken { get; }
 }

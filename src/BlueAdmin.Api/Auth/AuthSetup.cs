@@ -17,14 +17,27 @@ public static class AuthSetup
     public const string OidcScheme = "blueid-oidc";
     public const string ReauthParameter = "reauth";
 
+    /// <summary>Picks the cookie (the web) or BlueID's bearer scheme (scripts, A-009) per request.</summary>
+    public const string AutoScheme = "ba-auto";
+
+    /// <summary>The bearer token of an /api request, or null. Only /api takes one: pages and sign-in stay cookie-only.</summary>
+    public static string? BearerOf(HttpRequest? request)
+    {
+        if (request is null || !request.Path.StartsWithSegments("/api")) return null;
+        var header = request.Headers.Authorization.ToString();
+        return header.StartsWith("Bearer ", StringComparison.Ordinal) && header.Length > 7 ? header[7..].Trim() : null;
+    }
+
     public static IServiceCollection AddBlueAdminAuth(this IServiceCollection services, BlueAdminOptions options)
     {
         var bid = options.BlueId;
         services.AddAuthentication(o =>
             {
-                o.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                o.DefaultScheme = AutoScheme;
                 o.DefaultChallengeScheme = OidcScheme;
             })
+            .AddPolicyScheme(AutoScheme, "Cookie or BlueID bearer", o =>
+                o.ForwardDefaultSelector = ctx => BearerOf(ctx.Request) is null ? CookieAuthenticationDefaults.AuthenticationScheme : BlueIdDefaults.Scheme)
             .AddCookie(o =>
             {
                 o.Cookie.Name = CookieName;

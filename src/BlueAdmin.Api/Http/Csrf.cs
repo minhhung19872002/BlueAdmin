@@ -4,7 +4,7 @@ namespace BlueAdmin.Api.Http;
 
 /// <summary>
 /// Double-submit CSRF (D2): writes to /api need header <c>X-BA-CSRF</c> equal to cookie <c>__Host-ba-csrf</c>, and a same-origin
-/// <c>Origin</c> when the browser sends one.
+/// <c>Origin</c> when the browser sends one. Requests with a bearer token (scripts) authenticate without the cookie and need neither.
 /// </summary>
 public sealed class CsrfMiddleware(RequestDelegate next)
 {
@@ -26,7 +26,8 @@ public sealed class CsrfMiddleware(RequestDelegate next)
                 });
             }
 
-            if (!HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method))
+            // A script's bearer token (A-009) is not sent by the browser on its own, and with one the cookie is not read at all.
+            if (BlueAdmin.Api.Auth.AuthSetup.BearerOf(ctx.Request) is null && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method))
             {
                 var header = ctx.Request.Headers[HeaderName].ToString();
                 var origin = ctx.Request.Headers.Origin.ToString();
