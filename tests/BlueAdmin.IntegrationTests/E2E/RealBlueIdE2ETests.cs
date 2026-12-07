@@ -534,6 +534,63 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueMailDevFact]
+    public async Task BlueMails_migration_contract_answers_for_real()
+    {
+        // P-MAIL-13 with made-up credentials: no real Entra app exists, so the check fails at the source, which is expected.
+        var page = await SignInAsync("admin@bluemail.test");
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var api = page.APIRequest;
+        async Task<(int Status, JsonElement Json)> Call(string method, string path, object? body = null, string? ifMatch = null)
+        {
+            var options = new APIRequestContextOptions { Method = method, DataObject = body };
+            if (ifMatch is not null) options.Headers = new Dictionary<string, string> { ["If-Match"] = ifMatch };
+            var r = await api.FetchAsync(BaseUrl + path, options);
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(1500, text.Length)]}");
+            return (r.Status, text.TrimStart().StartsWith('{') ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        var overview = await Call("GET", "/api/migration");
+        overview.Status.Should().Be(200);
+        overview.Json.GetProperty("connections").GetProperty("state").GetString().Should().Be("Ok", "GET /blueadmin/v1/migration/connections");
+        overview.Json.GetProperty("batches").GetProperty("state").GetString().Should().Be("Ok", "GET /blueadmin/v1/migration/batches");
+        var name = "BlueAdmin test " + Guid.NewGuid().ToString("N")[..6];
+        var created = await Call("POST", "/api/migration/connections", new
+        {
+            kind = "M365", name, directoryId = Guid.NewGuid().ToString(), clientId = Guid.NewGuid().ToString(), secret = "not-a-real-secret-" + Guid.NewGuid().ToString("N"),
+        });
+        created.Status.Should().Be(200);
+        created.Json.TryGetProperty("secret", out _).Should().BeFalse("the secret never comes back");
+        var id = created.Json.GetProperty("id").GetString()!;
+        string? batchId = null;
+        try
+        {
+            var renamed = await Call("PATCH", "/api/migration/connections/" + id, new { name = name + " renamed" }, created.Json.GetProperty("etag").GetString());
+            renamed.Status.Should().Be(200);
+            var check = await Call("POST", "/api/migration/connections/" + id + "/check", new { });
+            check.Status.Should().Be(200, "the check answers with what failed");
+            var batch = await Call("POST", "/api/migration/batches", new
+            {
+                connectionId = id, name, workloads = new[] { "MAIL", "CONTACTS" }, users = new[] { new { source = "someone@example.invalid", target = "admin@bluemail.test" } }, start = false,
+            });
+            batch.Status.Should().Be(200);
+            batchId = batch.Json.GetProperty("batch").GetProperty("id").GetString()!;
+            batch.Json.GetProperty("users")[0].GetProperty("status").GetString().Should().Be("NOT_STARTED");
+            (await Call("GET", "/api/migration/batches/" + batchId)).Status.Should().Be(200);
+            (await Call("POST", "/api/migration/batches/" + batchId + "/cancel")).Status.Should().BeOneOf(200, 409);
+        }
+        finally
+        {
+            (await Call("DELETE", "/api/migration/connections/" + id + "/secret")).Status.Should().Be(200);
+            // P-MAIL-14: the batch goes first, then the connection is no longer in use.
+            if (batchId is not null) (await Call("DELETE", "/api/migration/batches/" + batchId)).Status.Should().Be(204);
+            (await Call("DELETE", "/api/migration/connections/" + id)).Status.Should().Be(204);
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueMailDevFact]
     public async Task BlueMails_admin_contract_answers_for_real()
     {
         // P-MAIL-01…11 (BlueMail, 2026-12-07): read-only checks against BlueMail's dev /blueadmin/v1.

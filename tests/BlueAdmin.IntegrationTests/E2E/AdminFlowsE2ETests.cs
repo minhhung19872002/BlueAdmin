@@ -540,6 +540,55 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Moves_mail_in_from_Microsoft_365_with_a_connection_and_a_batch(int width, int height)
+    {
+        var tag = "mg" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/setup/migration");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Data migration", Level = 1 }).WaitForAsync();
+        await page.GetByText("Connections", new() { Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add connection" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog);
+        await dialog.GetByLabel("Name").FillAsync("Source " + tag);
+        await dialog.GetByLabel("Directory (tenant) ID").FillAsync(Guid.NewGuid().ToString());
+        await dialog.GetByLabel("Application (client) ID").FillAsync(Guid.NewGuid().ToString());
+        await dialog.GetByLabel("Client secret").FillAsync("made-up-" + tag);
+        await AssertAccessibleAsync(page, $"add connection {width}x{height}");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Source " + tag }).WaitForAsync(new() { Timeout = 20_000 });
+        var connection = fx.Mail.MigrationConnections.Values.Single(c => c.Name == "Source " + tag);
+        connection.Secret.Should().Be("made-up-" + tag);
+        await AssertAccessibleAsync(page, $"connections {width}x{height}");
+
+        await page.GetByText("Batches", new() { Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add batch" }).ClickAsync();
+        dialog = page.GetByRole(AriaRole.Dialog);
+        await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Connection" }).ClickAsync();
+        await page.Keyboard.TypeAsync(tag);
+        await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("Escape");
+        await dialog.GetByLabel("Name").FillAsync("Wave " + tag);
+        await dialog.GetByLabel("People").FillAsync("source,target\n" + tag + "@source.example," + fx.GlobalAdmin.Upn);
+        await dialog.GetByLabel("Start now").UncheckAsync();
+        await AssertAccessibleAsync(page, $"add batch {width}x{height}");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Add batch" }).ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Wave " + tag });
+        await drawer.GetByText("Not started").First.WaitForAsync(new() { Timeout = 20_000 });
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Start" }).ClickAsync();
+        await drawer.GetByText("Done").First.WaitForAsync(new() { Timeout = 20_000 });
+        await page.Mouse.MoveAsync(0, 0); // off the button: its hover colour is not what people read
+        await AssertAccessibleAsync(page, $"batch {width}x{height}");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Delete batch" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "Delete batch Wave " + tag + "?" }).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
+        await page.GetByText("Batch Wave " + tag + " deleted").WaitForAsync(new() { Timeout = 20_000 });
+        fx.Mail.MigrationBatches.Values.Should().NotContain(b => b.Name == "Wave " + tag);
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Adds_an_administrative_unit_and_puts_a_person_in_it(int width, int height)
     {
         var tag = "au" + Guid.NewGuid().ToString("N")[..6];

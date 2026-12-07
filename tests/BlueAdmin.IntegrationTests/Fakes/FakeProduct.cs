@@ -64,6 +64,95 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>Organisation mail contacts (BlueMail P-MAIL-12).</summary>
     public ConcurrentDictionary<string, FakeContact> Contacts { get; } = new();
 
+    public sealed class FakeMigrationConnection
+    {
+        public string Id { get; init; } = Guid.NewGuid().ToString("N");
+        public string TenantId { get; init; } = "";
+        public string Kind { get; init; } = "M365";
+        public string Name { get; set; } = "";
+        public string? DirectoryId { get; set; }
+        public string? ClientId { get; set; }
+        public string? ClientEmail { get; init; }
+        public string? Secret { get; set; }
+        public string? SecretExpiresAt { get; set; }
+        public object? Check { get; set; }
+        public DateTimeOffset? CheckedAt { get; set; }
+        public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+        public int Version { get; set; } = 1;
+        public string Etag => "\"m" + Version + "\"";
+    }
+
+    public sealed class FakeMigrationPerson
+    {
+        public string Source { get; init; } = "";
+        public string Target { get; init; } = "";
+        public string Status { get; set; } = "NOT_STARTED";
+        public string? JobId { get; set; }
+    }
+
+    public sealed class FakeMigrationBatch
+    {
+        public string Id { get; init; } = Guid.NewGuid().ToString("N");
+        public string TenantId { get; init; } = "";
+        public string ConnectionId { get; init; } = "";
+        public string Name { get; init; } = "";
+        public List<string> Workloads { get; init; } = [];
+        public List<FakeMigrationPerson> People { get; init; } = [];
+        public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+        public int Runs { get; set; }
+        public DateTimeOffset? LastRunAt { get; set; }
+    }
+
+    /// <summary>BlueMail migration from Microsoft 365 / Google Workspace (P-MAIL-13). The fake keeps the secret only to know it is there.</summary>
+    public ConcurrentDictionary<string, FakeMigrationConnection> MigrationConnections { get; } = new();
+
+    public ConcurrentDictionary<string, FakeMigrationBatch> MigrationBatches { get; } = new();
+
+    private static object ConnectionDto(FakeMigrationConnection x) => new
+    {
+        id = x.Id, kind = x.Kind, name = x.Name, directoryId = x.DirectoryId, clientId = x.ClientId, clientEmail = x.ClientEmail, hasSecret = x.Secret is not null,
+        secretExpiresAt = x.SecretExpiresAt, createdAt = x.CreatedAt, checkedAt = x.CheckedAt, check = x.Check, etag = x.Etag,
+    };
+
+    private static string BatchStatus(FakeMigrationBatch b) =>
+        b.People.Any(p => p.Status is "RUNNING" or "QUEUED") ? "RUNNING"
+        : b.People.All(p => p.Status == "NOT_STARTED") ? "NOT_STARTED"
+        : b.People.All(p => p.Status == "DONE") ? "DONE"
+        : b.People.All(p => p.Status == "FAILED") ? "FAILED"
+        : b.People.All(p => p.Status == "CANCELLED") ? "CANCELLED" : "PARTIAL";
+
+    private object BatchItem(FakeMigrationBatch b) => new
+    {
+        id = b.Id, name = b.Name, connectionId = b.ConnectionId, kind = MigrationConnections.TryGetValue(b.ConnectionId, out var c) ? c.Kind : "M365", workloads = b.Workloads,
+        status = BatchStatus(b),
+        counts = new
+        {
+            users = b.People.Count, queued = b.People.Count(p => p.Status == "QUEUED"), running = b.People.Count(p => p.Status == "RUNNING"), done = b.People.Count(p => p.Status == "DONE"),
+            failed = b.People.Count(p => p.Status == "FAILED"), cancelled = b.People.Count(p => p.Status == "CANCELLED"), notStarted = b.People.Count(p => p.Status == "NOT_STARTED"),
+        },
+        runs = b.Runs, lastRunAt = b.LastRunAt, createdAt = b.CreatedAt,
+    };
+
+    // As BlueMail answers GET /migration/batches/{id} (P-MAIL-13): the batch, then one row per person with the report of the latest job.
+    private object BatchDetail(FakeMigrationBatch b) => new
+    {
+        batch = BatchItem(b),
+        users = b.People.Select(p => new
+        {
+            sourceAddress = p.Source, userId = blueId.Data.Users.Values.FirstOrDefault(u => string.Equals(u.Upn, p.Target, StringComparison.OrdinalIgnoreCase))?.Id,
+            targetEmail = p.Target, jobId = p.JobId, status = p.Status,
+            total = p.JobId is null ? 0 : 13, imported = p.JobId is null ? 0 : 12, skipped = 0, failed = p.JobId is null ? 0 : 1, error = (string?)null, current = (string?)null,
+            report = new
+            {
+                workloads = p.JobId is null ? [] : b.Workloads.ToDictionary(w => w, w => (object)new { imported = w == "MAIL" ? 12 : 3, updated = 0, skipped = 0, failed = w == "MAIL" ? 1 : 0, error = w == "SIGNATURES" ? "signatures_not_available" : null }),
+                unmapped = p.JobId is null || !b.Workloads.Contains("RULES") ? [] : new object[] { new { workload = "RULES", item = "Forward to partner", reason = "forward_not_verified" } },
+                unmappedTotal = p.JobId is null || !b.Workloads.Contains("RULES") ? 0 : 1,
+            },
+            startedAt = p.JobId is null ? (DateTimeOffset?)null : b.LastRunAt, finishedAt = p.JobId is null ? (DateTimeOffset?)null : b.LastRunAt,
+        }).ToList(),
+    };
+
+
     private static readonly Dictionary<string, int> ContactLimits = new(StringComparer.Ordinal)
     {
         ["displayName"] = 256, ["email"] = 320, ["givenName"] = 128, ["familyName"] = 128, ["company"] = 256, ["jobTitle"] = 256, ["phone"] = 64, ["hiddenFromDirectory"] = 0,
@@ -468,6 +557,187 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (!Contacts.TryGetValue(id, out var x) || x.TenantId != tid) return Fail(404, "contact_not_found");
             Contacts.TryRemove(id, out _);
             return Results.NoContent();
+        });
+
+        g.MapGet("/migration/connections", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return Ok(new { items = MigrationConnections.Values.Where(x => x.TenantId == tid).OrderBy(x => x.Name, StringComparer.Ordinal).Select(ConnectionDto).ToList(), nextCursor = (string?)null }, ctx);
+        });
+
+        g.MapGet("/migration/connections/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return MigrationConnections.TryGetValue(id, out var x) && x.TenantId == tid ? Ok(ConnectionDto(x), ctx, x.Etag) : Fail(404, "migration_connection_not_found");
+        });
+
+        g.MapPost("/migration/connections", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            string? S(string k) => body.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var name = S("name")!.Trim();
+            if (MigrationConnections.Values.Any(x => x.TenantId == tid && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))) return Fail(409, "migration_connection_name_taken", "name");
+            var kind = S("kind")!;
+            if (kind == "M365" && !Guid.TryParse(S("directoryId"), out _)) return Fail(400, "field_invalid", "directoryId");
+            var x = new FakeMigrationConnection
+            {
+                TenantId = tid!, Kind = kind, Name = name, DirectoryId = S("directoryId"), ClientId = S("clientId"),
+                Secret = S("secret") ?? S("serviceAccountKey"), SecretExpiresAt = S("secretExpiresAt"),
+                ClientEmail = kind == "GOOGLE" ? "importer@source.example" : null,
+            };
+            MigrationConnections[x.Id] = x;
+            return Ok(ConnectionDto(x), ctx, x.Etag, 201);
+        });
+
+        g.MapMethods("/migration/connections/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationConnections.TryGetValue(id, out var x) || x.TenantId != tid) return Fail(404, "migration_connection_not_found");
+            var ifMatch = ctx.Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
+            if (ifMatch != x.Etag) return Fail(412, "etag_mismatch");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            foreach (var p in body.EnumerateObject())
+            {
+                var v = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+                switch (p.Name)
+                {
+                    case "name": x.Name = v!.Trim(); break;
+                    case "directoryId": x.DirectoryId = v; break;
+                    case "clientId": x.ClientId = v; break;
+                    case "secret" or "serviceAccountKey": if (!string.IsNullOrEmpty(v)) x.Secret = v; break;
+                    case "secretExpiresAt": x.SecretExpiresAt = v; break;
+                }
+            }
+            x.Version++;
+            return Ok(ConnectionDto(x), ctx, x.Etag);
+        });
+
+        g.MapDelete("/migration/connections/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationConnections.TryGetValue(id, out var x) || x.TenantId != tid) return Fail(404, "migration_connection_not_found");
+            if (MigrationBatches.Values.Any(b => b.ConnectionId == id)) return Fail(409, "migration_connection_in_use");
+            MigrationConnections.TryRemove(id, out _);
+            return Results.NoContent();
+        });
+
+        g.MapDelete("/migration/connections/{id}/secret", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationConnections.TryGetValue(id, out var x) || x.TenantId != tid) return Fail(404, "migration_connection_not_found");
+            x.Secret = null;
+            x.Version++;
+            return Ok(ConnectionDto(x), ctx, x.Etag);
+        });
+
+        g.MapPost("/migration/connections/{id}/check", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationConnections.TryGetValue(id, out var x) || x.TenantId != tid) return Fail(404, "migration_connection_not_found");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            if (x.Secret is null) return Fail(409, "migration_secret_missing");
+            var test = body.TryGetProperty("testAddress", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+            // The fake source refuses every app: as the real check does without a real Entra app.
+            x.Check = new { signedIn = false, signInError = "migration_app_refused", canReadUsers = (bool?)null, canReadMail = (bool?)null, canReadCalendar = (bool?)null, canReadContacts = (bool?)null, canReadRules = (bool?)null, testedAddress = test, detail = (string?)null };
+            x.CheckedAt = DateTimeOffset.UtcNow;
+            return Ok(ConnectionDto(x), ctx, x.Etag);
+        });
+
+        g.MapGet("/migration/batches", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return Ok(new { items = MigrationBatches.Values.Where(x => x.TenantId == tid).OrderByDescending(x => x.CreatedAt).Select(BatchItem).ToList(), nextCursor = (string?)null }, ctx);
+        });
+
+        g.MapGet("/migration/batches/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return MigrationBatches.TryGetValue(id, out var b) && b.TenantId == tid ? Ok(BatchDetail(b), ctx) : Fail(404, "migration_batch_not_found");
+        });
+
+        g.MapPost("/migration/batches", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var connectionId = body.GetProperty("connectionId").GetString()!;
+            if (!MigrationConnections.TryGetValue(connectionId, out var c) || c.TenantId != tid) return Fail(400, "field_invalid", "connectionId");
+            var users = body.GetProperty("users").EnumerateArray().Select(u => (Source: u.GetProperty("source").GetString()!, Target: u.GetProperty("target").GetString()!)).ToList();
+            var addresses = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).Select(u => u.Upn).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < users.Count; i++)
+            {
+                if (!addresses.Contains(users[i].Target)) return Fail(400, "migration_target_not_found", $"users[{i}].target");
+                if (users.Take(i).Any(u => string.Equals(u.Source, users[i].Source, StringComparison.OrdinalIgnoreCase))) return Fail(400, "duplicate_in_batch", $"users[{i}].source");
+            }
+            var start = !body.TryGetProperty("start", out var s) || s.ValueKind != JsonValueKind.False;
+            var b = new FakeMigrationBatch
+            {
+                TenantId = tid!, ConnectionId = connectionId, Name = body.GetProperty("name").GetString()!.Trim(),
+                Workloads = body.GetProperty("workloads").EnumerateArray().Select(w => w.GetString()!).ToList(),
+                People = users.Select(u => new FakeMigrationPerson { Source = u.Source, Target = u.Target, Status = start ? "QUEUED" : "NOT_STARTED" }).ToList(),
+            };
+            MigrationBatches[b.Id] = b;
+            return Ok(BatchDetail(b), ctx, null, 201);
+        });
+
+        g.MapPost("/migration/batches/{id}/run", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationBatches.TryGetValue(id, out var b) || b.TenantId != tid) return Fail(404, "migration_batch_not_found");
+            if (!MigrationConnections.TryGetValue(b.ConnectionId, out var c)) return Fail(409, "migration_connection_missing");
+            if (c.Secret is null) return Fail(409, "migration_secret_missing");
+            var busy = b.People.Where(p => p.Status is "QUEUED" or "RUNNING").Select(p => p.Source).ToList();
+            var started = 0;
+            foreach (var p in b.People.Where(p => p.Status is not ("QUEUED" or "RUNNING")))
+            {
+                // The fake finishes at once: mail comes over, one rule has no BlueMail equivalent.
+                p.Status = "DONE";
+                p.JobId = Guid.NewGuid().ToString("N");
+                started++;
+            }
+            b.Runs++;
+            b.LastRunAt = DateTimeOffset.UtcNow;
+            return Ok(new { started, busy }, ctx);
+        });
+
+        g.MapPost("/migration/batches/{id}/cancel", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationBatches.TryGetValue(id, out var b) || b.TenantId != tid) return Fail(404, "migration_batch_not_found");
+            var running = b.People.Where(p => p.Status is "QUEUED" or "RUNNING").ToList();
+            foreach (var p in running) p.Status = "CANCELLED";
+            return Ok(running.Count, ctx);
+        });
+
+        g.MapDelete("/migration/batches/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationBatches.TryGetValue(id, out var b) || b.TenantId != tid) return Fail(404, "migration_batch_not_found");
+            if (b.People.Any(p => p.Status is "QUEUED" or "RUNNING")) return Fail(409, "migration_batch_running");
+            MigrationBatches.TryRemove(id, out _);
+            return Ok(true, ctx);
+        });
+
+        g.MapGet("/migration/batches/{id}/jobs/{jobId}/errors.csv", async (HttpContext ctx, string id, string jobId) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MigrationBatches.TryGetValue(id, out var b) || b.TenantId != tid || b.People.All(p => p.JobId != jobId)) return Fail(404, "migration_job_not_found");
+            return Results.Text("folder,subject,error\r\nInbox,Hello,message_too_large\r\n", "text/csv");
         });
 
         g.MapGet("/settings", async ctx =>

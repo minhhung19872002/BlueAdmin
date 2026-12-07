@@ -65,6 +65,11 @@ const BillingPage = lazy(() =>
     default: m.BillingPage,
   })),
 );
+const MigrationPage = lazy(() =>
+  import("../modules/setup/MigrationPage").then((m) => ({
+    default: m.MigrationPage,
+  })),
+);
 const DomainsPage = lazy(() =>
   import("../modules/setup/DomainsPage").then((m) => ({
     default: m.DomainsPage,
@@ -232,6 +237,7 @@ function SignedInApp() {
             <>
               <Route path="/setup" element={<SetupGuidePage />} />
               <Route path="/setup/domains" element={<DomainsPage />} />
+              <Route path="/setup/migration" element={<MigrationPage />} />
               <Route path="/setup/domains/:domain" element={<DomainsPage />} />
             </>
           )}

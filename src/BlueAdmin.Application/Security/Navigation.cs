@@ -39,6 +39,7 @@ public static class Navigation
         [
             Leaf("setup.guide", "setup", "/setup", Permission.DomainsRead),
             Leaf("setup.domains", "setup", "/setup/domains", Permission.DomainsRead),
+            Leaf("setup.migration", "setup", "/setup/migration", Permission.ProductMail, false),
         ]),
         new("settings", "settings", "/settings", Permission.SettingsRead, true,
         [
