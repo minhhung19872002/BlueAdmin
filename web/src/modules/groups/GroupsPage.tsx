@@ -3,7 +3,7 @@ import { App, Button, Drawer, Input, List, Popconfirm, Space, Spin, Switch, Tabl
 import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useGroup, useGroupAdmin, useGroupMembers, useGroups, type Group } from '../../api/groups';
+import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import { useLicenseOptions } from '../../api/users';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { SourceState } from '../../components/SourceState';
@@ -135,6 +135,7 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
             <Tag>{t(`groups.type.${d.group.membership === 'DYNAMIC' ? 'DYNAMIC' : d.group.type}`, { defaultValue: d.group.type })}</Tag>
             {d.group.mail && <Typography.Text copyable>{d.group.mail}</Typography.Text>}
           </Space>
+          <GroupExpiry id={id} name={d.group.displayName} canRenew={d.capabilities.edit.available} />
           <Space wrap>
             <GatedButton capability={d.capabilities.edit} onClick={() => setEditing(true)}>
               {t('groups.edit')}
@@ -270,5 +271,33 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
         </Space>
       )}
     </Drawer>
+  );
+}
+
+/** The group's expiry under the group policy (contract 1.28) and renewing it; nothing shows when the policy does not cover it. */
+function GroupExpiry({ id, name, canRenew }: { id: string; name: string; canRenew: boolean }) {
+  const { t, i18n } = useTranslation();
+  const { message } = App.useApp();
+  const e = useGroupExpiration(id);
+  const v = e.get.data?.value;
+  if (!v?.covered || !v.expiresAt) return null;
+  return (
+    <Space wrap>
+      <Typography.Text>{t('groupPolicy.expiresOn', { date: new Date(v.expiresAt).toLocaleDateString(i18n.language) })}</Typography.Text>
+      {canRenew && (
+        <Button
+          size="small"
+          loading={e.renew.isPending}
+          onClick={() =>
+            e.renew
+              .mutateAsync(name)
+              .then(() => void message.success(t('groupPolicy.renewed')))
+              .catch((err: unknown) => void message.error(errorText(t, err)))
+          }
+        >
+          {t('groupPolicy.renew')}
+        </Button>
+      )}
+    </Space>
   );
 }

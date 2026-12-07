@@ -4,7 +4,7 @@
 
 ## Quy tắc cứng
 - BlueAdmin là **lớp gộp**: không bảng người dùng/nhóm/giấy phép/tên miền/hộp thư. Đọc/ghi qua API của chủ dữ liệu.
-- Chỉ dựa vào hợp đồng: BlueID `D:\Source\BlueID\docs\05`, `11`, `12` (hợp đồng 1.25; BlueAdmin dùng `/admin/v1` từ 1.23) và `docs/05-hop-dong-quan-tri.md` của BlueAdmin.
+- Chỉ dựa vào hợp đồng: BlueID `D:\Source\BlueID\docs\05`, `11`, `12` (hợp đồng 1.28; BlueAdmin dùng `/admin/v1` từ 1.23) và `docs/05-hop-dong-quan-tri.md` của BlueAdmin.
   **Không** đọc mã/CSDL của BlueID, BlueMail, BlueChat, BlueDrive. Thiếu → thêm dòng ở `docs/yeu-cau/` (B-/P-), đánh dấu `Chờ …`.
 - Không stub/mock/TODO trong mã bàn giao. BlueID giả và sản phẩm giả **chỉ** trong `tests/`.
 - Mọi lời gọi ra ngoài qua `IDownstream` (D3); mọi thao tác ghi = một dòng `audit.admin_actions`.

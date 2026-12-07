@@ -64,6 +64,7 @@ public enum Permission
     PurchaseRequest,
     BillingManage,
     InvoicesRead,
+    GroupPoliciesWrite,
     DomainsRead,
     DomainsWrite,
     SettingsRead,
@@ -113,6 +114,8 @@ public static class PermissionMap
         [Permission.SettingsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.SecurityAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin],
         [Permission.SettingsWrite] = [AdminRoles.GlobalAdmin],
         [Permission.SecuritySettingsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.SecurityAdmin],
+        // BlueID policies.write (contract 1.28 policies/groups), as for the other tenant policies.
+        [Permission.GroupPoliciesWrite] = [AdminRoles.GlobalAdmin, AdminRoles.SecurityAdmin],
         [Permission.OrgProfileWrite] = [AdminRoles.GlobalAdmin],
         [Permission.HealthRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.MessageCenterReader],
         [Permission.MessagesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.MessageCenterReader, AdminRoles.ServiceSupportAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin],

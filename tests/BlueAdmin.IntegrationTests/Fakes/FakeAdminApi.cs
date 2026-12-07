@@ -478,7 +478,11 @@ internal static class FakeAdminApi
             string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var mail = S("mail");
             if (mail is not null && blueId.Data.Groups.Values.Any(g => string.Equals(g.Mail, mail, StringComparison.OrdinalIgnoreCase))) return Fail(409, "mail_taken");
-            var g = blueId.Data.AddGroup(c.Tid, S("displayName")!, S("type") ?? "SECURITY", S("membership") ?? "ASSIGNED");
+            // admin-v1 CreateGroup: visibility is a non-nullable enum (BlueID dev answers null with 400 bad_request).
+            if (b.TryGetProperty("visibility", out var vis) && vis.ValueKind == JsonValueKind.Null) return Fail(400, "bad_request");
+            var (name, nameError) = NameByPolicy(c.Tid, S("displayName")!);
+            if (nameError is not null) return nameError;
+            var g = blueId.Data.AddGroup(c.Tid, name, S("type") ?? "SECURITY", S("membership") ?? "ASSIGNED");
             g.Mail = mail;
             g.Description = S("description");
             g.DynamicRule = S("dynamicRule");
@@ -782,6 +786,91 @@ internal static class FakeAdminApi
                 return Ok(policy.DeepClone());
             });
         }
+        // Contract 1.28 (B-22): group naming and expiry, with ETag/If-Match.
+        string GroupPolicyEtag(string tid) => "\"gp" + blueId.GroupPolicyVersions.GetOrAdd(tid, 1) + "\"";
+        System.Text.Json.Nodes.JsonObject GroupPolicyOf(string tid) => blueId.Policies.GetOrAdd(tid + "/groups", _ => new()
+        {
+            ["naming"] = new System.Text.Json.Nodes.JsonObject { ["prefix"] = "", ["suffix"] = "", ["blockedWords"] = new System.Text.Json.Nodes.JsonArray() },
+            ["expiration"] = new System.Text.Json.Nodes.JsonObject { ["enabled"] = false, ["days"] = 365, ["appliesTo"] = "ALL", ["groupIds"] = new System.Text.Json.Nodes.JsonArray(), ["since"] = null },
+        });
+        (string Name, IResult? Error) NameByPolicy(string tid, string name)
+        {
+            var naming = GroupPolicyOf(tid)["naming"]!;
+            var words = naming["blockedWords"]!.AsArray().Select(w => w!.GetValue<string>()).ToList();
+            var tokens = System.Text.RegularExpressions.Regex.Split(name.ToLowerInvariant(), @"\W+").Where(t => t.Length > 0).ToList();
+            foreach (var w in words)
+            {
+                var parts = w.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                for (var i = 0; i + parts.Length <= tokens.Count; i++)
+                {
+                    if (tokens.Skip(i).Take(parts.Length).SequenceEqual(parts)) return (name, Fail(400, "group_name_blocked", "displayName"));
+                }
+            }
+            var prefix = naming["prefix"]!.GetValue<string>();
+            var suffix = naming["suffix"]!.GetValue<string>();
+            if (prefix.Length > 0 && !name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) name = prefix + name;
+            if (suffix.Length > 0 && !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name += suffix;
+            return name.Length > 256 ? (name, Fail(400, "group_name_policy", "displayName")) : (name, null);
+        }
+        a.MapGet("/policies/groups", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            if (c is null) return err!;
+            return FakeDirectoryApi.Ok(GroupPolicyOf(c.Tid).DeepClone(), GroupPolicyEtag(c.Tid), ctx: ctx);
+        });
+        a.MapPut("/policies/groups", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Security);
+            if (c is null) return err!;
+            var ifMatch = ctx.Request.Headers.IfMatch.ToString();
+            if (ifMatch.Length > 0 && ifMatch != GroupPolicyEtag(c.Tid)) return Fail(412, "etag_mismatch");
+            var body = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(ctx)).GetRawText())!.AsObject();
+            var naming = body["naming"]!.AsObject();
+            var exp = body["expiration"]!.AsObject();
+            if ((naming["prefix"]?.GetValue<string>() ?? "").Length > 50) return Fail(400, "policy_value_invalid", "naming.prefix");
+            if (exp["days"]!.GetValue<int>() is < 30 or > 3650) return Fail(400, "policy_value_invalid", "expiration.days");
+            var groups = exp["groupIds"]?.AsArray().Select(g => g!.GetValue<string>()).ToList() ?? [];
+            if (groups.Any(g => !blueId.Data.Groups.TryGetValue(g, out var grp) || grp.TenantId != c.Tid)) return Fail(400, "group_not_found", "expiration.groupIds");
+            var old = GroupPolicyOf(c.Tid)["expiration"]!;
+            var expiryChanged = old["enabled"]!.GetValue<bool>() != exp["enabled"]!.GetValue<bool>() || old["days"]!.GetValue<int>() != exp["days"]!.GetValue<int>()
+                || old["appliesTo"]!.GetValue<string>() != exp["appliesTo"]!.GetValue<string>();
+            exp["since"] = expiryChanged ? DateTimeOffset.UtcNow : old["since"]?.DeepClone();
+            var policy = new System.Text.Json.Nodes.JsonObject { ["naming"] = naming.DeepClone(), ["expiration"] = exp.DeepClone() };
+            blueId.Policies[c.Tid + "/groups"] = policy;
+            blueId.GroupPolicyVersions.AddOrUpdate(c.Tid, 2, (_, v) => v + 1);
+            return FakeDirectoryApi.Ok(policy.DeepClone(), GroupPolicyEtag(c.Tid), ctx: ctx);
+        });
+        object Expiration(FakeGroup g)
+        {
+            var exp = GroupPolicyOf(g.TenantId)["expiration"]!;
+            var ids = exp["groupIds"]!.AsArray().Select(x => x!.GetValue<string>()).ToList();
+            var covered = exp["enabled"]!.GetValue<bool>() && (exp["appliesTo"]!.GetValue<string>() == "ALL" || ids.Contains(g.Id));
+            DateTimeOffset? renewed = blueId.GroupRenewals.TryGetValue(g.Id, out var r) ? r : null;
+            DateTimeOffset? expires = null;
+            if (covered)
+            {
+                var since = exp["since"]?.GetValue<DateTimeOffset>() ?? DateTimeOffset.UtcNow;
+                var byDays = (renewed ?? since).AddDays(exp["days"]!.GetValue<int>());
+                expires = byDays < since.AddDays(30) ? since.AddDays(30) : byDays;
+            }
+            return new { groupId = g.Id, covered, expiresAt = expires, renewedAt = renewed };
+        }
+        a.MapGet("/groups/{id}/expiration", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. GroupWriters, "GLOBAL_READER", "HELPDESK_ADMIN"]);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            return Ok(Expiration(g));
+        });
+        a.MapPost("/groups/{id}/renew", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            blueId.GroupRenewals[g.Id] = DateTimeOffset.UtcNow;
+            return Ok(Expiration(g));
+        });
+
         a.MapGet("/policies/tokens", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, Security);

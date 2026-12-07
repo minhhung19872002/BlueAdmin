@@ -185,6 +185,20 @@ public sealed record DeletedGroup
 /// <summary>A restored group; nestings that would now loop or go too deep are left out (contract 1.25).</summary>
 public sealed record RestoredGroup(DirectoryGroup Group, IReadOnlyList<string> SkippedNestings);
 
+/// <summary>Group naming rules (contract 1.28, B-22): BlueID adds the prefix and suffix and refuses blocked words.</summary>
+public sealed record GroupNaming(string? Prefix, string? Suffix, IReadOnlyList<string>? BlockedWords);
+
+/// <summary>Group expiry (contract 1.28, B-22); <c>Since</c> is read-only (last change of this part).</summary>
+public sealed record GroupExpirationPolicy(bool Enabled, int Days, string AppliesTo, IReadOnlyList<string>? GroupIds, DateTimeOffset? Since = null);
+
+public sealed record GroupPolicy(GroupNaming Naming, GroupExpirationPolicy Expiration);
+
+/// <summary>The group policy with BlueID's version for If-Match.</summary>
+public sealed record GroupPolicyDoc(GroupPolicy Policy, string? ETag);
+
+/// <summary>A group's expiry (contract 1.28): <c>Covered</c> = false when the policy does not apply to it.</summary>
+public sealed record GroupExpiration(string GroupId, bool Covered, DateTimeOffset? ExpiresAt, DateTimeOffset? RenewedAt);
+
 public sealed record DirectoryGroup
 {
     public required string Id { get; init; }

@@ -75,7 +75,8 @@
     "moveDown": "Move down",
     "billing.bills": "Bills & payments",
     "billing.accounts": "Billing accounts",
-    "billing.notifications": "Billing notifications"
+    "billing.notifications": "Billing notifications",
+    "groups.policies": "Policies"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -394,7 +395,9 @@
     "too_many_users": "At most 2000 people in one batch",
     "migration_batch_running": "Stop the batch first",
     "migration_batch_not_found": "The batch no longer exists",
-    "site_not_found": "The site no longer exists"
+    "site_not_found": "The site no longer exists",
+    "group_name_blocked": "The group name has a word the naming policy blocks.",
+    "group_name_policy": "The name is too long once the naming policy adds its prefix and suffix."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1784,5 +1787,28 @@
     "days": "{{count}} days before",
     "language": "Email language",
     "languageDefault": "English (default)"
+  },
+  "groupPolicy": {
+    "help": "Naming rules and expiry for groups. BlueID applies them wherever a group is made or renamed — here, in the BlueID portal and in the products. Groups synced from another directory (SCIM or LDAP) follow their source instead.",
+    "naming": "Naming policy",
+    "prefix": "Prefix",
+    "suffix": "Suffix",
+    "sample": "Group name",
+    "preview": "New groups are named like: {{name}}",
+    "blockedWords": "Blocked words",
+    "blockedWordsHelp": "Group names with one of these whole words or phrases are refused. Separate with commas.",
+    "expiration": "Expiration policy",
+    "expiryOn": "Groups expire unless renewed",
+    "days": "Days a group lasts without renewal",
+    "appliesTo": "Applies to",
+    "all": "All groups",
+    "selected": "Selected groups",
+    "groups": "Groups",
+    "groupsRequired": "Choose at least one group",
+    "expiryNote": "Owners get a reminder 30, 15 and 1 day before (global admins when a group has no owner). An expired group is deleted and can be restored for 30 days. Groups holding product roles or used in conditional access never expire.",
+    "since": "Expiry settings last changed on {{date}}; no group expires sooner than 30 days after that.",
+    "expiresOn": "Expires on {{date}}",
+    "renew": "Renew",
+    "renewed": "Group renewed"
   }
 }

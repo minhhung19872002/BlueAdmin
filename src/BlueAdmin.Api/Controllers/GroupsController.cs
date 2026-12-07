@@ -27,6 +27,35 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
         return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"groups-{(string.IsNullOrEmpty(type) ? "all" : type.ToLowerInvariant())}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
+    /// <summary>Group naming and expiry (contract 1.28, B-22).</summary>
+    [HttpGet("policy")]
+    [RequirePermission(Permission.GroupsRead)]
+    public async Task<GroupPolicyDto> Policy(CancellationToken ct)
+    {
+        var dto = await mediator.Send(new GetGroupPolicy(), ct);
+        if (dto.ETag is not null) Response.Headers.ETag = dto.ETag;
+        return dto;
+    }
+
+    [HttpPut("policy")]
+    [RequirePermission(Permission.GroupPoliciesWrite)]
+    public async Task<GroupPolicyDto> SavePolicy([FromBody] GroupPolicy body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct)
+    {
+        var dto = await mediator.Send(new SaveGroupPolicy(body, ifMatch), ct);
+        if (dto.ETag is not null) Response.Headers.ETag = dto.ETag;
+        return dto;
+    }
+
+    [HttpGet("{id}/expiration")]
+    [RequirePermission(Permission.GroupsRead)]
+    public Task<SourceDto<GroupExpiration>> Expiration(string id, CancellationToken ct) => mediator.Send(new GetGroupExpiration(id), ct);
+
+    public sealed record RenewBody(string? DisplayName);
+
+    [HttpPost("{id}/renew")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<GroupExpiration> Renew(string id, [FromBody] RenewBody? b, CancellationToken ct) => mediator.Send(new RenewGroup(id, b?.DisplayName), ct);
+
     [HttpGet("{id}")]
     [RequirePermission(Permission.GroupsRead)]
     public Task<GroupDetailDto> Get(string id, [FromQuery] string? membersCursor = null, CancellationToken ct = default) => mediator.Send(new GetGroup(id, membersCursor), ct);

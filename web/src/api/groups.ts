@@ -206,3 +206,53 @@ export function useDeletedGroups() {
     purge: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/groups/${encodeURIComponent(id)}/permanent`), onSuccess: refresh }),
   };
 }
+
+/** Group naming and expiry kept by BlueID (contract 1.28, B-22). */
+export interface GroupPolicy {
+  naming: { prefix: string | null; suffix: string | null; blockedWords: string[] | null };
+  expiration: {
+    enabled: boolean;
+    days: number;
+    appliesTo: "ALL" | "GROUPS";
+    groupIds: string[] | null;
+    since?: string | null;
+  };
+}
+
+export interface GroupExpiration {
+  groupId: string;
+  covered: boolean;
+  expiresAt: string | null;
+  renewedAt: string | null;
+}
+
+export function useGroupPolicy() {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({
+      queryKey: ["group-policy"],
+      queryFn: ({ signal }) =>
+        http.get<{ policy: Source<GroupPolicy>; eTag: string | null; canEdit: boolean }>("/api/groups/policy", signal),
+    }),
+    save: useMutation({
+      mutationFn: (v: { policy: GroupPolicy; eTag: string }) =>
+        http.put<{ policy: Source<GroupPolicy>; eTag: string | null; canEdit: boolean }>("/api/groups/policy", v.policy, v.eTag),
+      onSuccess: (d) => qc.setQueryData(["group-policy"], d),
+    }),
+  };
+}
+
+export function useGroupExpiration(id: string) {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({
+      queryKey: ["group-expiration", id],
+      queryFn: ({ signal }) => http.get<Source<GroupExpiration>>(`/api/groups/${encodeURIComponent(id)}/expiration`, signal),
+    }),
+    renew: useMutation({
+      mutationFn: (displayName: string) =>
+        http.post<GroupExpiration>(`/api/groups/${encodeURIComponent(id)}/renew`, { displayName }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ["group-expiration", id] }),
+    }),
+  };
+}

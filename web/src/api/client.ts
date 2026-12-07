@@ -71,7 +71,7 @@ export const http = {
     form.append('file', file);
     return api<T>(path, { method: 'POST', body: form });
   },
-  put: <T>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body }),
+  put: <T>(path: string, body?: unknown, ifMatch?: string) => api<T>(path, { method: 'PUT', body, ifMatch }),
   patch: <T>(path: string, body: unknown, ifMatch?: string) => api<T>(path, { method: 'PATCH', body, ifMatch }),
   del: <T>(path: string) => api<T>(path, { method: 'DELETE' }),
 };

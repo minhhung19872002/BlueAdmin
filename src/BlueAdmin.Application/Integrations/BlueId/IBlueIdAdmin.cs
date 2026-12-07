@@ -189,6 +189,18 @@ public interface IBlueIdAdmin
     /// <summary>GET|PUT /admin/v1/policies/tokens (contract 5.4).</summary>
     Task<SourceResult<JsonElement>> GetPolicyAsync(string kind, CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/policies/groups</c> (contract 1.28, B-22), with its ETag.</summary>
+    Task<SourceResult<GroupPolicyDoc>> GetGroupPolicyAsync(CancellationToken ct);
+
+    /// <summary><c>PUT /admin/v1/policies/groups</c>; a stale <paramref name="ifMatch"/> gets 412 etag_mismatch.</summary>
+    Task<SourceResult<GroupPolicyDoc>> PutGroupPolicyAsync(GroupPolicy policy, string? ifMatch, IReadOnlyCollection<string> changed, CancellationToken ct);
+
+    /// <summary><c>GET /admin/v1/groups/{id}/expiration</c> (contract 1.28).</summary>
+    Task<SourceResult<GroupExpiration>> GetGroupExpirationAsync(string id, CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/groups/{id}/renew</c> (contract 1.28).</summary>
+    Task<SourceResult<GroupExpiration>> RenewGroupAsync(string id, string? displayName, CancellationToken ct);
+
     /// <summary>PUT /admin/v1/policies/{kind} (password, mfa, tokens — contract 1.23, B-03) with the whole policy.</summary>
     Task<SourceResult<JsonElement>> PutPolicyAsync(string kind, IReadOnlyDictionary<string, JsonElement> policy, IReadOnlyCollection<string> changed, CancellationToken ct);
 

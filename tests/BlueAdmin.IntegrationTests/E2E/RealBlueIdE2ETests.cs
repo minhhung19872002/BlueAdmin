@@ -325,6 +325,80 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueIdDevFact]
+    public async Task Group_policy_and_renewal_round_trip_at_BlueID()
+    {
+        // A-023: /admin/v1/policies/groups and groups/{id}/renew (contract 1.28). Only a random blocked word is added, so groups other
+        // teams make on the shared dev tenant are not renamed; the policy is put back as it was.
+        var page = await SignInAsync("admin@bluemail.test");
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        var api = page.APIRequest;
+        var read = await api.GetAsync(BaseUrl + "/api/groups/policy");
+        var readText = await read.TextAsync();
+        output.WriteLine($"GET /api/groups/policy: {read.Status} {readText}");
+        var dto = (await read.JsonAsync())!.Value;
+        dto.GetProperty("policy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/groups");
+        var original = dto.GetProperty("policy").GetProperty("value").Clone();
+        var etag = dto.GetProperty("eTag").GetString()!;
+        var word = "blk" + Guid.NewGuid().ToString("N")[..8];
+        var naming = original.GetProperty("naming");
+        var words = naming.GetProperty("blockedWords").EnumerateArray().Select(w => w.GetString()!).Append(word).ToArray();
+        object Body(string[] blocked) => new
+        {
+            naming = new { prefix = naming.GetProperty("prefix").GetString(), suffix = naming.GetProperty("suffix").GetString(), blockedWords = blocked },
+            expiration = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(original.GetProperty("expiration").GetRawText())!
+                .Where(kv => kv.Key != "since").ToDictionary(kv => kv.Key, kv => kv.Value),
+        };
+        var put = await api.PutAsync(BaseUrl + "/api/groups/policy", new() { DataObject = Body(words), Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf, ["If-Match"] = etag } });
+        var putText = await put.TextAsync();
+        output.WriteLine($"PUT /api/groups/policy: {put.Status} {putText}");
+        put.Status.Should().Be(200, putText);
+        var newTag = (await put.JsonAsync())!.Value.GetProperty("eTag").GetString()!;
+        string? groupId = null;
+        try
+        {
+            var stale = await api.PutAsync(BaseUrl + "/api/groups/policy", new() { DataObject = Body(words[..^1]), Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf, ["If-Match"] = etag } });
+            output.WriteLine($"PUT stale: {stale.Status} {await stale.TextAsync()}");
+            stale.Status.Should().Be(412);
+            var headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf };
+            var created = await api.PostAsync(BaseUrl + "/api/groups", new() { DataObject = new { displayName = "BlueAdmin renew " + word[3..], type = "SECURITY", membership = "ASSIGNED" }, Headers = headers });
+            var createdText = await created.TextAsync();
+            output.WriteLine($"POST group: {created.Status} {createdText}");
+            created.Status.Should().Be(200, createdText);
+            groupId = (await created.JsonAsync())!.Value.GetProperty("id").GetString()!;
+            var blocked = await api.PostAsync(BaseUrl + "/api/groups", new() { DataObject = new { displayName = "BlueAdmin " + word, type = "SECURITY", membership = "ASSIGNED" }, Headers = headers });
+            var blockedText = await blocked.TextAsync();
+            output.WriteLine($"POST blocked: {blocked.Status} {blockedText}");
+            blockedText.Should().Contain("group_name_blocked");
+            var exp = await api.GetAsync(BaseUrl + $"/api/groups/{groupId}/expiration");
+            output.WriteLine($"GET expiration: {exp.Status} {await exp.TextAsync()}");
+            (await exp.JsonAsync())!.Value.GetProperty("state").GetString().Should().Be("Ok");
+            var renew = await api.PostAsync(BaseUrl + $"/api/groups/{groupId}/renew", new() { DataObject = new { displayName = "BlueAdmin renew" }, Headers = headers });
+            var renewText = await renew.TextAsync();
+            output.WriteLine($"POST renew: {renew.Status} {renewText}");
+            renew.Status.Should().Be(200, renewText);
+        }
+        finally
+        {
+            if (groupId is not null)
+            {
+                var del = await api.DeleteAsync(BaseUrl + "/api/groups/" + groupId, new() { Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+                output.WriteLine($"DELETE group: {del.Status}");
+            }
+            // The ETag is read again: the one the PUT answered with is logged to compare (contract 1.28 ETag on GET and PUT).
+            var again = (await (await api.GetAsync(BaseUrl + "/api/groups/policy")).JsonAsync())!.Value;
+            var fresh = again.GetProperty("eTag").GetString()!;
+            output.WriteLine($"ETag after PUT: {newTag}, on GET: {fresh}");
+            // Every test word goes, also one a failed earlier run left behind.
+            var kept = again.GetProperty("policy").GetProperty("value").GetProperty("naming").GetProperty("blockedWords").EnumerateArray()
+                .Select(w => w.GetString()!).Where(w => !System.Text.RegularExpressions.Regex.IsMatch(w, "^blk[0-9a-f]{8}$")).ToArray();
+            var back = await api.PutAsync(BaseUrl + "/api/groups/policy", new() { DataObject = Body(kept), Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf, ["If-Match"] = fresh } });
+            output.WriteLine($"PUT back: {back.Status} {await back.TextAsync()}");
+            back.Status.Should().Be(200);
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueIdDevFact]
     public async Task Groups_seats_and_deleted_users_come_from_BlueID_admin_api()
     {
         var page = await SignInAsync("admin@bluemail.test");

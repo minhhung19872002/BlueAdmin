@@ -23,6 +23,7 @@ public static class Navigation
             Leaf("groups.active", "groups", "/groups", Permission.GroupsRead),
             Leaf("groups.sharedMailboxes", "groups", "/groups/shared-mailboxes", Permission.GroupsRead, false),
             Leaf("groups.resources", "groups", "/groups/resources", Permission.GroupsRead, false),
+            Leaf("groups.policies", "groups", "/groups/policies", Permission.GroupsRead, false),
             Leaf("groups.sites", "groups", "/groups/sites", Permission.GroupsRead, false),
             Leaf("groups.deleted", "groups", "/groups/deleted", Permission.GroupsWrite, false),
         ]),

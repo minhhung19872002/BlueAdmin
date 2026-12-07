@@ -16,15 +16,34 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
 
     public bool AdminApiEnabled => !string.IsNullOrWhiteSpace(options.Value.BlueId.AdminScope);
 
-    private async Task<SourceResult<DownstreamResponse>> Send(HttpMethod method, string path, object? body, AuditInfo? audit, CancellationToken ct)
+    private async Task<SourceResult<DownstreamResponse>> Send(HttpMethod method, string path, object? body, AuditInfo? audit, CancellationToken ct, string? ifMatch = null)
     {
         if (!AdminApiEnabled) return SourceResult<DownstreamResponse>.Fail(SourceState.AwaitingBlueId, "B-02");
         return await downstream.SendAsync(new DownstreamRequest
         {
             System = Systems.BlueId, Method = method, Path = Base + path, Body = body, Audit = audit,
-            Scope = options.Value.BlueId.AdminScope,
+            Scope = options.Value.BlueId.AdminScope, IfMatch = ifMatch,
         }, ct);
     }
+
+    private static SourceResult<GroupPolicyDoc> PolicyDoc(SourceResult<DownstreamResponse> r) =>
+        r.IsOk ? r.As<GroupPolicy>().Map(p => new GroupPolicyDoc(p, r.Value!.ETag)) : r.As<GroupPolicyDoc>();
+
+    public async Task<SourceResult<GroupPolicyDoc>> GetGroupPolicyAsync(CancellationToken ct) =>
+        PolicyDoc(await Send(HttpMethod.Get, "/policies/groups", null, null, ct));
+
+    public async Task<SourceResult<GroupPolicyDoc>> PutGroupPolicyAsync(GroupPolicy policy, string? ifMatch, IReadOnlyCollection<string> changed, CancellationToken ct) =>
+        PolicyDoc(await Send(HttpMethod.Put, "/policies/groups", new
+        {
+            naming = new { prefix = policy.Naming.Prefix ?? "", suffix = policy.Naming.Suffix ?? "", blockedWords = policy.Naming.BlockedWords ?? [] },
+            expiration = new { enabled = policy.Expiration.Enabled, days = policy.Expiration.Days, appliesTo = policy.Expiration.AppliesTo, groupIds = policy.Expiration.GroupIds ?? [] },
+        }, new AuditInfo("policy.groups.update", "setting", "groups", null, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct, ifMatch));
+
+    public async Task<SourceResult<GroupExpiration>> GetGroupExpirationAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups/" + Q(id) + "/expiration", null, null, ct)).As<GroupExpiration>();
+
+    public async Task<SourceResult<GroupExpiration>> RenewGroupAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/groups/" + Q(id) + "/renew", null, new AuditInfo("group.renew", "group", id, displayName), ct)).As<GroupExpiration>();
 
     public async Task<SourceResult<Guest>> InviteGuestAsync(string email, string? displayName, int expiresInDays, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/guests/invitations", new { email, displayName, expiresInDays }, new AuditInfo("guest.invite", "user", email, displayName), ct)).As<Guest>();
@@ -210,12 +229,20 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             new AuditInfo(assign ? "product_role.assign" : "product_role.remove", groupId is null ? "user" : "group", userId ?? groupId!, displayName,
                 new Dictionary<string, string> { ["role"] = role, ["resource"] = resourceId }), ct)).AsDone();
 
-    public async Task<SourceResult<DirectoryGroup>> CreateGroupAsync(NewGroup group, CancellationToken ct) =>
-        (await Send(HttpMethod.Post, "/groups", new
+    /// <summary>visibility is a non-nullable enum in admin-v1 (CreateGroup): left out when not chosen, so BlueID uses its default.</summary>
+    private static Dictionary<string, object?> CreateGroupBody(NewGroup group)
+    {
+        var body = new Dictionary<string, object?>
         {
-            displayName = group.DisplayName, type = group.Type, description = group.Description, mail = group.Mail,
-            membership = group.Membership, dynamicRule = group.DynamicRule, visibility = group.Visibility,
-        }, new AuditInfo("group.create", "group", group.Mail ?? group.DisplayName, group.DisplayName, new Dictionary<string, string> { ["type"] = group.Type, ["membership"] = group.Membership }), ct)).As<DirectoryGroup>();
+            ["displayName"] = group.DisplayName, ["type"] = group.Type, ["description"] = group.Description, ["mail"] = group.Mail,
+            ["membership"] = group.Membership, ["dynamicRule"] = group.DynamicRule,
+        };
+        if (group.Visibility is not null) body["visibility"] = group.Visibility;
+        return body;
+    }
+
+    public async Task<SourceResult<DirectoryGroup>> CreateGroupAsync(NewGroup group, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/groups", CreateGroupBody(group), new AuditInfo("group.create", "group", group.Mail ?? group.DisplayName, group.DisplayName, new Dictionary<string, string> { ["type"] = group.Type, ["membership"] = group.Membership }), ct)).As<DirectoryGroup>();
 
     public async Task<SourceResult<DirectoryGroup>> UpdateGroupAsync(string id, IReadOnlyDictionary<string, object?> changes, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Patch, "/groups/" + Q(id), changes,

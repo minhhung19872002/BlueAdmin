@@ -567,6 +567,51 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Sets_the_group_naming_and_expiry_policy_and_renews_a_group(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/groups/policies");
+        var prefix = page.GetByLabel("Prefix");
+        await prefix.WaitForAsync(new() { Timeout = 20_000 });
+        await prefix.FillAsync("E2E-");
+        await page.GetByRole(AriaRole.Switch, new() { Name = "Groups expire unless renewed" }).ClickAsync();
+        await page.GetByLabel("Days a group lasts without renewal").FillAsync("180");
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"group policies {width}x{height}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByText("New groups are named like: E2E-Group name").WaitForAsync();
+
+        var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        var headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf };
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        try
+        {
+            var created = await page.APIRequest.PostAsync(fx.BaseUrl + "/api/groups", new() { DataObject = new { displayName = "Policy " + tag, type = "SECURITY", membership = "ASSIGNED" }, Headers = headers });
+            var group = System.Text.Json.JsonDocument.Parse(await created.TextAsync()).RootElement;
+            group.GetProperty("displayName").GetString().Should().Be("E2E-Policy " + tag);
+            await page.GotoAsync(fx.BaseUrl + "/groups/" + group.GetProperty("id").GetString());
+            await page.GetByText(new Regex("^Expires on ")).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Renew" }).ClickAsync();
+            await page.GetByText("Group renewed").WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            // Back to the default so other tests name groups freely.
+            var current = await page.APIRequest.GetAsync(fx.BaseUrl + "/api/groups/policy");
+            var etag = current.Headers["etag"];
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/groups/policy", new()
+            {
+                DataObject = new { naming = new { prefix = "", suffix = "", blockedWords = Array.Empty<string>() }, expiration = new { enabled = false, days = 365, appliesTo = "ALL", groupIds = Array.Empty<string>() } },
+                Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf, ["If-Match"] = etag },
+            });
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Reads_invoices_and_goes_to_the_providers_page_for_payment_methods(int width, int height)
     {
         var tag = Guid.NewGuid().ToString("N")[..6];

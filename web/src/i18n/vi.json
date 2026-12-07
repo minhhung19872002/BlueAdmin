@@ -75,7 +75,8 @@
     "moveDown": "Xuống dưới",
     "billing.bills": "Hoá đơn và thanh toán",
     "billing.accounts": "Tài khoản thanh toán",
-    "billing.notifications": "Thông báo thanh toán"
+    "billing.notifications": "Thông báo thanh toán",
+    "groups.policies": "Chính sách"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -394,7 +395,9 @@
     "too_many_users": "Tối đa 2000 người một đợt",
     "migration_batch_running": "Hãy dừng đợt trước",
     "migration_batch_not_found": "Đợt chuyển không còn",
-    "site_not_found": "Site không còn"
+    "site_not_found": "Site không còn",
+    "group_name_blocked": "Tên nhóm có từ bị chính sách đặt tên chặn.",
+    "group_name_policy": "Tên quá dài sau khi chính sách đặt tên thêm tiền tố và hậu tố."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1784,5 +1787,28 @@
     "days": "Trước {{count}} ngày",
     "language": "Ngôn ngữ của thư",
     "languageDefault": "Tiếng Anh (mặc định)"
+  },
+  "groupPolicy": {
+    "help": "Quy tắc đặt tên và hạn dùng của nhóm. BlueID áp chúng ở mọi nơi tạo hoặc đổi tên nhóm — tại đây, ở cổng BlueID và trong các sản phẩm. Nhóm đồng bộ từ danh bạ khác (SCIM hoặc LDAP) theo nguồn của chúng.",
+    "naming": "Chính sách đặt tên",
+    "prefix": "Tiền tố",
+    "suffix": "Hậu tố",
+    "sample": "Tên nhóm",
+    "preview": "Nhóm mới sẽ có tên như: {{name}}",
+    "blockedWords": "Từ bị chặn",
+    "blockedWordsHelp": "Tên nhóm có trọn một từ hoặc cụm từ này sẽ bị từ chối. Ngăn cách bằng dấu phẩy.",
+    "expiration": "Chính sách hết hạn",
+    "expiryOn": "Nhóm hết hạn nếu không gia hạn",
+    "days": "Số ngày nhóm tồn tại khi không gia hạn",
+    "appliesTo": "Áp dụng cho",
+    "all": "Mọi nhóm",
+    "selected": "Các nhóm đã chọn",
+    "groups": "Nhóm",
+    "groupsRequired": "Chọn ít nhất một nhóm",
+    "expiryNote": "Chủ sở hữu nhận thư nhắc trước 30, 15 và 1 ngày (quản trị viên toàn cục nếu nhóm không có chủ sở hữu). Nhóm hết hạn bị xoá và khôi phục được trong 30 ngày. Nhóm giữ vai trò sản phẩm hoặc dùng trong truy cập có điều kiện không bao giờ hết hạn.",
+    "since": "Cài đặt hạn dùng đổi lần cuối ngày {{date}}; không nhóm nào hết hạn sớm hơn 30 ngày sau đó.",
+    "expiresOn": "Hết hạn ngày {{date}}",
+    "renew": "Gia hạn",
+    "renewed": "Đã gia hạn nhóm"
   }
 }

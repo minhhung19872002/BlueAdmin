@@ -54,6 +54,9 @@ const ResourcesPage = lazy(() =>
     default: m.ResourcesPage,
   })),
 );
+const GroupPoliciesPage = lazy(() =>
+  import("../modules/groups/GroupPoliciesPage").then((m) => ({ default: m.GroupPoliciesPage })),
+);
 const SitesPage = lazy(() =>
   import("../modules/groups/SitesPage").then((m) => ({ default: m.SitesPage })),
 );
@@ -230,6 +233,7 @@ function SignedInApp() {
                 element={<ResourcesPage me={data} />}
               />
               <Route path="/groups/shared-mailboxes" element={<ResourcesPage me={data} view="sharedMailboxes" />} />
+              <Route path="/groups/policies" element={<GroupPoliciesPage />} />
               <Route path="/groups/sites" element={<SitesPage />} />
               {data.permissions.includes("GroupsWrite") && (
                 <Route path="/groups/deleted" element={<DeletedGroupsPage me={data} />} />
