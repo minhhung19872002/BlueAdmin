@@ -10,6 +10,7 @@ import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
 import { AutoClaimCard } from './AutoClaimCard';
+import { skuStatus, type SkuStatus } from '../../lib/skuStatus';
 
 /** Your products and licenses (spec 6.5). Seat counts come only from BlueID (B-11); buying is a request to the operator. */
 export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
@@ -22,9 +23,11 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const [params] = useSearchParams();
   const [buySku, setBuySku] = useState<string | null>(params.get('buy'));
   const [form] = Form.useForm<PurchaseRequestBody>();
+  const [status, setStatus] = useState<'all' | SkuStatus>('all');
   if (billing.isError) return <ErrorView error={billing.error} onRetry={() => void billing.refetch()} />;
   const d = billing.data;
   const rows = (d?.products ?? []).flatMap((p) => p.skus.map((s) => ({ key: s.sku, product: p, sku: s })));
+  const shown = status === 'all' ? rows : rows.filter((r) => skuStatus(r.sku) === status);
 
   const submit = async (v: PurchaseRequestBody) => {
     try {
@@ -42,12 +45,19 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         {t(licenses ? 'nav.billing.licenses' : 'nav.billing.products')}
       </Typography.Title>
       <Typography.Paragraph>{t(licenses ? 'billing.licensesHelp' : 'billing.help')}</Typography.Paragraph>
-      {d && licenses && (
+      {d && (
         <Space className="ba-toolbar" wrap>
-          <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>
+          {licenses && <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>}
           <Button icon={<DownloadOutlined />} href="/api/billing/licenses/export">
-            {t('billing.exportLicenses')}
+            {t(licenses ? 'billing.exportLicenses' : 'billing.exportProducts')}
           </Button>
+          <Select
+            className="ba-filter-select"
+            aria-label={t('billing.filter.label')}
+            value={status}
+            onChange={setStatus}
+            options={(['all', 'active', 'trial', 'expiring', 'notBought', 'unknown'] as const).map((v) => ({ value: v, label: t(`billing.filter.${v}`) }))}
+          />
         </Space>
       )}
       {d && licenses && (
@@ -59,7 +69,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         rowKey="key"
         loading={billing.isFetching}
         pagination={false}
-        dataSource={rows}
+        dataSource={shown}
         columns={[
           { title: t('billing.col.product'), key: 'product', render: (_, r) => r.product.name },
           { title: t('billing.col.sku'), key: 'sku', render: (_, r) => <Typography.Text code>{r.sku.sku}</Typography.Text> },

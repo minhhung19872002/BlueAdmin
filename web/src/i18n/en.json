@@ -941,7 +941,17 @@
       "help": "When someone in your organization first opens a product without a license of it, BlueID gives them the license you choose here, while a seat is free. Once per person, never to guests; a license an admin removed is not claimed again.",
       "enabled": "Give licenses automatically",
       "skus": "Licenses to give (one per product)"
-    }
+    },
+    "filter": {
+      "label": "Filter by status",
+      "all": "All statuses",
+      "active": "Active",
+      "trial": "Trial",
+      "expiring": "Ending soon",
+      "notBought": "Not bought",
+      "unknown": "Status not available"
+    },
+    "exportProducts": "Export products"
   },
   "domains": {
     "add": "Add domain",

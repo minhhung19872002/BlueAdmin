@@ -849,6 +849,39 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A-040: Your products filters by status (each SKU under exactly one) and exports to CSV.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Filters_products_by_status_and_exports_them(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/billing");
+            var rows = page.Locator(".ant-table-row");
+            await rows.First.WaitForAsync(new() { Timeout = 20_000 });
+            var all = await rows.CountAsync();
+            (await page.GetByRole(AriaRole.Link, new() { Name = "Export products" }).GetAttributeAsync("href")).Should().Be("/api/billing/licenses/export");
+            var filter = page.GetByRole(AriaRole.Combobox, new() { Name = "Filter by status" });
+            var sum = 0;
+            foreach (var status in new[] { "Active", "Trial", "Ending soon", "Not bought", "Status not available" })
+            {
+                await filter.ClickAsync();
+                await page.Locator(".ant-select-item-option-content").GetByText(status, new() { Exact = true }).ClickAsync();
+                await page.Locator(".ant-select-dropdown").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+                sum += await rows.CountAsync();
+            }
+            sum.Should().Be(all, "every product line has exactly one status");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"products filtered {width}x{height}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Turns_on_license_auto_claim_for_a_product()
     {

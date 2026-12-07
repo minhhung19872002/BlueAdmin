@@ -149,7 +149,7 @@ Windows release health, Network connectivity, Product feedback, Agents › Agent
 | A-020 | Xem A-022 | A-022 |
 | A-021 | Hai trang riêng: Shared mailboxes, Rooms & equipment | A-025, A-026 |
 | A-030 | Xem A-031, A-032 | A-031, A-032 |
-| A-040 | Tab Products / Software products / Benefits / Hardware; Add more products, Export to CSV; lọc trạng thái, hồ sơ thanh toán, giấy phép đã gán | Xuất CSV, lọc trạng thái gói |
+| A-040 | Tab Products / Software products / Benefits / Hardware; Add more products, Export to CSV; lọc trạng thái, hồ sơ thanh toán, giấy phép đã gán | Xuất CSV (sản phẩm, gói, số ghế, hạn, trạng thái, dùng thử; một dòng nhật ký `license.export`) và lọc trạng thái gói (đang dùng / dùng thử / sắp hết hạn / chưa mua / chưa đọc được) ở cả Sản phẩm và Giấy phép — **xong** (2026-12-07, `skuStatus.test.ts`, E2E `Filters_products_by_status_and_exports_them` 1366×768, 375×812). Hồ sơ thanh toán: A-045; lọc theo "giấy phép đã gán" thay bằng cột số ghế đã dùng |
 | A-041 | Xem A-048 | A-048 |
 | A-050 | Add domain, Buy domain, Refresh, Filter, Search | Lọc trạng thái (mọi / đã xác minh / chưa xác minh) và tìm theo tên (cả tên Unicode) — **xong** (2026-12-07, E2E `Resets_a_password_shown_once_and_adds_and_verifies_a_domain`); mua tên miền: A-052 |
 | A-051 | Setup: thẻ hướng dẫn triển khai, tìm, lọc tiến độ, yêu thích | Lọc tiến độ, đánh dấu yêu thích |

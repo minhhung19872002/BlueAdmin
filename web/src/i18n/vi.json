@@ -941,7 +941,17 @@
       "help": "Khi một người trong tổ chức mở sản phẩm lần đầu mà chưa có giấy phép của sản phẩm ấy, BlueID cấp giấy phép bạn chọn ở đây nếu còn chỗ. Mỗi người một lần, không cấp cho khách; giấy phép quản trị viên đã gỡ thì không tự nhận lại.",
       "enabled": "Tự cấp giấy phép",
       "skus": "Giấy phép được cấp (mỗi sản phẩm một loại)"
-    }
+    },
+    "filter": {
+      "label": "Lọc theo trạng thái",
+      "all": "Mọi trạng thái",
+      "active": "Đang dùng",
+      "trial": "Dùng thử",
+      "expiring": "Sắp hết hạn",
+      "notBought": "Chưa mua",
+      "unknown": "Chưa đọc được trạng thái"
+    },
+    "exportProducts": "Xuất danh sách sản phẩm"
   },
   "domains": {
     "add": "Thêm tên miền",
