@@ -23,7 +23,7 @@ import { serviceName, statusColor } from '../health/HealthPage';
 import { SupportTable } from '../support/SupportPage';
 import { SupportThread } from '../support/SupportThread';
 
-const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'SITE', 'ADMIN'];
+const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN'];
 const incidentStatuses = ['Investigating', 'ServiceDegraded', 'ServiceInterrupted', 'Restoring', 'Resolved', 'PostIncidentReport'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
 const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'FEATURE_UPDATE', 'RETIREMENT'];

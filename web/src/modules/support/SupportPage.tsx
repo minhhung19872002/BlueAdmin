@@ -10,7 +10,7 @@ import { errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
 import { SupportThread, supportStatusColor } from './SupportThread';
 
-const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'SITE', 'ADMIN', 'OTHER'];
+const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN', 'OTHER'];
 
 interface NewRequest {
   title: string;

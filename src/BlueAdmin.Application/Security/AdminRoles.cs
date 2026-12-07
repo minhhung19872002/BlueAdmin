@@ -24,6 +24,7 @@ public static class AdminRoles
     public const string MailAdmin = "MAIL_ADMIN";
     public const string ChatAdmin = "CHAT_ADMIN";
     public const string DriveAdmin = "DRIVE_ADMIN";
+    public const string OfficeAdmin = "OFFICE_ADMIN";
     public const string SiteAdmin = "SITE_ADMIN";
     /// <summary>BlueID's platform operator role (contract 1.22 lists the codes as BlueID's portal does).</summary>
     public const string PlatformOperator = "PLATFORM_ADMIN";
@@ -32,7 +33,7 @@ public static class AdminRoles
     [
         GlobalAdmin, GlobalReader, UserAdmin, HelpdeskAdmin, GroupsAdmin, LicenseAdmin, BillingAdmin, DomainAdmin, PrivilegedRoleAdmin,
         SecurityAdmin, ComplianceAdmin, ReportsReader, ServiceSupportAdmin, MessageCenterReader, MailAdmin, ChatAdmin, DriveAdmin,
-        SiteAdmin, PlatformOperator,
+        OfficeAdmin, SiteAdmin, PlatformOperator,
     ];
 
     /// <summary>Roles that make someone a tenant admin at all (may enter BlueAdmin).</summary>
@@ -74,6 +75,7 @@ public enum Permission
     ProductMail,
     ProductChat,
     ProductDrive,
+    ProductOffice,
     ProductSite,
     Operator,
 }
@@ -98,13 +100,13 @@ public static class PermissionMap
         [Permission.PurchaseRequest] = [AdminRoles.GlobalAdmin, AdminRoles.BillingAdmin],
         [Permission.DomainsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.DomainAdmin],
         [Permission.DomainsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.DomainAdmin],
-        [Permission.SettingsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.SecurityAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin],
+        [Permission.SettingsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.SecurityAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin],
         [Permission.SettingsWrite] = [AdminRoles.GlobalAdmin],
         [Permission.SecuritySettingsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.SecurityAdmin],
         [Permission.OrgProfileWrite] = [AdminRoles.GlobalAdmin],
-        [Permission.HealthRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.MessageCenterReader],
-        [Permission.MessagesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.MessageCenterReader, AdminRoles.ServiceSupportAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin],
-        [Permission.ReportsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ReportsReader, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.SiteAdmin],
+        [Permission.HealthRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.MessageCenterReader],
+        [Permission.MessagesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.MessageCenterReader, AdminRoles.ServiceSupportAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin],
+        [Permission.ReportsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ReportsReader, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin],
         [Permission.ReportsPrivacyWrite] = [AdminRoles.GlobalAdmin],
         [Permission.AuditRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ComplianceAdmin, AdminRoles.SecurityAdmin],
         [Permission.SupportRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.BillingAdmin],
@@ -112,6 +114,7 @@ public static class PermissionMap
         [Permission.ProductMail] = [AdminRoles.GlobalAdmin, AdminRoles.MailAdmin],
         [Permission.ProductChat] = [AdminRoles.GlobalAdmin, AdminRoles.ChatAdmin],
         [Permission.ProductDrive] = [AdminRoles.GlobalAdmin, AdminRoles.DriveAdmin],
+        [Permission.ProductOffice] = [AdminRoles.GlobalAdmin, AdminRoles.OfficeAdmin],
         [Permission.ProductSite] = [AdminRoles.GlobalAdmin, AdminRoles.SiteAdmin],
         [Permission.Operator] = [AdminRoles.PlatformOperator],
     };

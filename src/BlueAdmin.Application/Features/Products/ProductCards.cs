@@ -16,6 +16,7 @@ public static class ProductAccess
         Systems.Mail => Permission.ProductMail,
         Systems.Chat => Permission.ProductChat,
         Systems.Drive => Permission.ProductDrive,
+        Systems.Office => Permission.ProductOffice,
         _ => Permission.SettingsWrite,
     };
 

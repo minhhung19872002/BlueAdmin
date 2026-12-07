@@ -10,8 +10,9 @@ public static class Systems
     public const string Mail = "MAIL";
     public const string Chat = "CHAT";
     public const string Drive = "DRIVE";
+    public const string Office = "OFFICE";
 
-    public static readonly IReadOnlyList<string> Products = [Mail, Chat, Drive];
+    public static readonly IReadOnlyList<string> Products = [Mail, Chat, Drive, Office];
 }
 
 /// <summary>How the call is authenticated (spec section 2).</summary>

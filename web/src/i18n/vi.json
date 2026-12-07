@@ -347,6 +347,7 @@
     "MAIL": "BlueMail",
     "CHAT": "BlueChat",
     "DRIVE": "BlueDrive",
+    "OFFICE": "BlueOffice",
     "SITE": "BlueSite",
     "ADMIN": "BlueAdmin",
     "OTHER": "Khác"
@@ -702,6 +703,7 @@
       "MAIL_ADMIN": "Quản trị BlueMail",
       "CHAT_ADMIN": "Quản trị BlueChat",
       "DRIVE_ADMIN": "Quản trị BlueDrive",
+      "OFFICE_ADMIN": "Quản trị BlueOffice",
       "SITE_ADMIN": "Quản trị BlueSite"
     },
     "description": {
@@ -722,6 +724,7 @@
       "MAIL_ADMIN": "Quản lý cài đặt BlueMail, hộp thư và tài nguyên.",
       "CHAT_ADMIN": "Quản lý cài đặt BlueChat.",
       "DRIVE_ADMIN": "Quản lý cài đặt và dung lượng BlueDrive.",
+      "OFFICE_ADMIN": "Quản lý cài đặt, phần bổ trợ và macro của BlueOffice.",
       "SITE_ADMIN": "Quản lý các site BlueSite."
     },
     "permission": {
@@ -754,6 +757,7 @@
       "ProductMail": "Quản trị BlueMail",
       "ProductChat": "Quản trị BlueChat",
       "ProductDrive": "Quản trị BlueDrive",
+      "ProductOffice": "Quản trị BlueOffice",
       "ProductSite": "Quản trị BlueSite"
     },
     "assignTitle": "Gán vai trò quản trị",

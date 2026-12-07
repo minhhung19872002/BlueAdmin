@@ -347,6 +347,7 @@
     "MAIL": "BlueMail",
     "CHAT": "BlueChat",
     "DRIVE": "BlueDrive",
+    "OFFICE": "BlueOffice",
     "SITE": "BlueSite",
     "ADMIN": "BlueAdmin",
     "OTHER": "Other"
@@ -702,6 +703,7 @@
       "MAIL_ADMIN": "BlueMail administrator",
       "CHAT_ADMIN": "BlueChat administrator",
       "DRIVE_ADMIN": "BlueDrive administrator",
+      "OFFICE_ADMIN": "BlueOffice administrator",
       "SITE_ADMIN": "BlueSite administrator"
     },
     "description": {
@@ -722,6 +724,7 @@
       "MAIL_ADMIN": "Manages BlueMail settings, mailboxes and resources.",
       "CHAT_ADMIN": "Manages BlueChat settings.",
       "DRIVE_ADMIN": "Manages BlueDrive settings and storage.",
+      "OFFICE_ADMIN": "Manages BlueOffice settings, add-ins and macros.",
       "SITE_ADMIN": "Manages BlueSite sites."
     },
     "permission": {
@@ -754,6 +757,7 @@
       "ProductMail": "BlueMail admin",
       "ProductChat": "BlueChat admin",
       "ProductDrive": "BlueDrive admin",
+      "ProductOffice": "BlueOffice admin",
       "ProductSite": "BlueSite admin"
     },
     "assignTitle": "Assign an admin role",

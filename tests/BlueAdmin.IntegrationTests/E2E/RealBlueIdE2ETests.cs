@@ -64,6 +64,15 @@ public sealed class BlueChatDevFactAttribute : FactAttribute
     }
 }
 
+public sealed class BlueOfficeDevFactAttribute : FactAttribute
+{
+    public BlueOfficeDevFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")) || Environment.GetEnvironmentVariable("BA_E2E_OFFICE") != "1")
+            Skip = "Set BA_E2E_BLUEID_URL and BA_E2E_OFFICE=1 with BlueOffice's dev API running (docs/06-van-hanh.md).";
+    }
+}
+
 public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper output) : IAsyncLifetime
 {
     private static string BaseUrl => Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")!.TrimEnd('/');
@@ -641,6 +650,35 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             output.WriteLine("operation: " + op.GetRawText());
             op.GetProperty("state").GetString().Should().Be("Succeeded", op.GetRawText());
         }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueOfficeDevFact]
+    public async Task BlueOffices_admin_contract_answers_for_real()
+    {
+        // P-OFFICE-01…11 (BlueOffice 7ca4c2fe, 2026-12-07): checks against BlueOffice's dev /blueadmin/v1.
+        var page = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_OFFICE_ADMIN") ?? "admin@acme.test");
+        async Task<System.Text.Json.JsonElement> Get(string path)
+        {
+            var r = await page.APIRequest.GetAsync(BaseUrl + path);
+            var text = await r.TextAsync();
+            output.WriteLine($"GET {path}: {r.Status} {text[..Math.Min(700, text.Length)]}");
+            r.Status.Should().Be(200, text);
+            return (await r.JsonAsync())!.Value;
+        }
+
+        var home = await Get("/api/home");
+        home.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "OFFICE")
+            .GetProperty("metrics").GetProperty("state").GetString().Should().Be("Ok", "summary (P-OFFICE-02)");
+        var health = await Get("/api/health");
+        health.GetProperty("services").EnumerateArray().Should().Contain(s => s.GetProperty("service").GetString() == "OFFICE", "health (P-OFFICE-03)");
+        var id = (await Get("/api/users?top=1")).GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+        var card = await Get("/api/users/" + Uri.EscapeDataString(id) + "/cards/OFFICE");
+        card.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok", "card (P-OFFICE-04)");
+        var settings = (await Get("/api/settings/services/OFFICE")).GetRawText();
+        settings.Should().Contain("vbaMacros", "settings (P-OFFICE-08)");
+        var plan = (await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding")).GetRawText();
+        plan.Should().Contain("transferDocuments").And.Contain("revokeSharingLinks", "offboarding steps (P-OFFICE-05)");
         await page.Context.CloseAsync();
     }
 

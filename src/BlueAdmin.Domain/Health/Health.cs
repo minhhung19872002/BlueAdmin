@@ -8,11 +8,12 @@ public static class ServiceKeys
     public const string Mail = "MAIL";
     public const string Chat = "CHAT";
     public const string Drive = "DRIVE";
+    public const string Office = "OFFICE";
     public const string Site = "SITE";
     public const string Id = "ID";
     public const string Admin = "ADMIN";
 
-    public static readonly IReadOnlyList<string> All = [Id, Mail, Chat, Drive, Site, Admin];
+    public static readonly IReadOnlyList<string> All = [Id, Mail, Chat, Drive, Office, Site, Admin];
 
     public static bool IsKnown(string? value) => value is not null && All.Contains(value);
 }

@@ -13,7 +13,7 @@ import { formatDate, formatDateTime } from '../../lib/format';
 const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
 const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'FEATURE_UPDATE', 'RETIREMENT'];
-const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'SITE', 'ADMIN'];
+const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN'];
 
 /** Message center (spec 6.8). */
 export function MessagesPage({ me }: { me: Me }) {
