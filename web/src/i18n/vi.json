@@ -408,7 +408,9 @@
     "profile_field_too_long": "Giá trị quá dài.",
     "sender_domain_unverified": "Chỉ địa chỉ thuộc tên miền đã xác minh của tổ chức mới gửi được thư thông báo",
     "email_missing": "Tài khoản của bạn không có địa chỉ email để gửi tới.",
-    "favorites_invalid": "Mục yêu thích phải là tên một bước, và giữ tối đa 50 mục."
+    "favorites_invalid": "Mục yêu thích phải là tên một bước, và giữ tối đa 50 mục.",
+    "relevance_unknown": "Mức liên quan này không có trong danh sách.",
+    "timing_unknown": "Thời điểm này không có trong danh sách."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1396,7 +1398,21 @@
     "share": "Chia sẻ",
     "shareTo": "Địa chỉ email",
     "shared": "Đã chia sẻ bài",
-    "tag": "Nhãn"
+    "tag": "Nhãn",
+    "relevance": {
+      "label": "Mức liên quan",
+      "high": "Cao: dịch vụ bạn đang dùng, cần làm",
+      "medium": "Trung bình: dịch vụ bạn đang dùng",
+      "low": "Thấp: dịch vụ bạn không dùng"
+    },
+    "timing": {
+      "label": "Thời điểm thay đổi",
+      "overdue": "Đã quá hạn cần làm",
+      "soon": "Cần làm trong 30 ngày",
+      "later": "Làm sau",
+      "none": "Không có hạn"
+    },
+    "viewLabel": "Hiện bài"
   },
   "support": {
     "status": {
@@ -1861,7 +1877,7 @@
     "stillNeed": "Vẫn cần giúp?"
   },
   "notifications": {
-    "open": "Thông báo ({{count}} mới)",
+    "open": "Thông báo: {{count}} mới",
     "title": "Thông báo",
     "none": "Không có gì mới",
     "operations": "Việc chạy nền của bạn",

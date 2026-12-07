@@ -408,7 +408,9 @@
     "profile_field_too_long": "This value is too long.",
     "sender_domain_unverified": "Only an address on a verified domain of your organization can send its notifications",
     "email_missing": "Your account has no email address to send to.",
-    "favorites_invalid": "A favorite must be a step name, and you can keep at most 50."
+    "favorites_invalid": "A favorite must be a step name, and you can keep at most 50.",
+    "relevance_unknown": "That relevance isn't one of the choices.",
+    "timing_unknown": "That timing isn't one of the choices."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1396,7 +1398,21 @@
     "share": "Share",
     "shareTo": "Email addresses",
     "shared": "Post shared",
-    "tag": "Tag"
+    "tag": "Tag",
+    "relevance": {
+      "label": "Relevance",
+      "high": "High: a service you have, action needed",
+      "medium": "Medium: a service you have",
+      "low": "Low: a service you don't have"
+    },
+    "timing": {
+      "label": "Timing of change",
+      "overdue": "Act-by date passed",
+      "soon": "Act within 30 days",
+      "later": "Act later",
+      "none": "No action date"
+    },
+    "viewLabel": "Show posts"
   },
   "support": {
     "status": {
@@ -1861,7 +1877,7 @@
     "stillNeed": "Still need help?"
   },
   "notifications": {
-    "open": "Notifications ({{count}} new)",
+    "open": "Notifications: {{count}} new",
     "title": "Notifications",
     "none": "Nothing new",
     "operations": "Your background tasks",

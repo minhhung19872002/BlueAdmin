@@ -215,6 +215,42 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         fx.Emails.To("colleague@acme.test").Should().Contain(m => m.Body.Contains(tag + "all", StringComparison.Ordinal) && m.Body.Contains("FYI", StringComparison.Ordinal));
     }
 
+    /// <summary>A-071: filters by relevance (the organization's services at BlueID) and by when the change asks for action.</summary>
+    [Fact]
+    public async Task Message_center_filters_by_relevance_and_timing_of_change()
+    {
+        // A service the organization has (seats at BlueID) and one it does not.
+        var seats = fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Seats;
+        string[] products = ["MAIL", "CHAT", "DRIVE", "OFFICE", "SITE"];
+        var has = products.First(k => seats.Any(s => s.Key.StartsWith(k.ToLowerInvariant() + ".", StringComparison.Ordinal) && s.Value > 0));
+        var lacks = products.First(k => !seats.Any(s => s.Key.StartsWith(k.ToLowerInvariant() + ".", StringComparison.Ordinal) && s.Value > 0));
+
+        using var op = await fx.SignInAsync(fx.Operator);
+        var tag = Unique("Relevance ");
+        async Task<string> Post(string suffix, string[] services, DateTimeOffset? actBy) => (await Json(await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new
+        {
+            title = new Dictionary<string, string> { ["en"] = tag + suffix }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PlanForChange", services, actBy,
+        }))).GetProperty("id").GetString()!;
+        var high = await Post("high", [has], DateTimeOffset.UtcNow.AddDays(10));
+        var medium = await Post("medium", [has], null);
+        var platform = await Post("platform", [], DateTimeOffset.UtcNow.AddDays(90));
+        var low = await Post("low", [lacks], DateTimeOffset.UtcNow.AddDays(-1));
+
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        async Task<string[]> Ids(string filter) => (await a.GetJsonAsync<JsonElement>($"/api/messages?view=all&q={Uri.EscapeDataString(tag)}&{filter}"))
+            .GetProperty("items").EnumerateArray().Select(p => p.GetProperty("id").GetString()!).ToArray();
+        (await Ids("relevance=high")).Should().BeEquivalentTo([high]);
+        (await Ids("relevance=medium")).Should().BeEquivalentTo([medium, platform], "a platform-wide post concerns everyone");
+        (await Ids("relevance=low")).Should().BeEquivalentTo([low]);
+        (await Ids("timing=overdue")).Should().BeEquivalentTo([low]);
+        (await Ids("timing=soon")).Should().BeEquivalentTo([high]);
+        (await Ids("timing=later")).Should().BeEquivalentTo([platform]);
+        (await Ids("timing=none")).Should().BeEquivalentTo([medium]);
+        (await Ids("relevance=high&timing=later")).Should().BeEmpty();
+        (await a.GetAsync("/api/messages?relevance=urgent")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await a.GetAsync("/api/messages?timing=yesterday")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task Digest_job_sends_new_posts_to_subscribers()
     {

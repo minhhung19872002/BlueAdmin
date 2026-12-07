@@ -139,12 +139,14 @@ export const useHealth = () => useQuery({ queryKey: ['health'], queryFn: ({ sign
 export const useIncident = (id: string | undefined) =>
   useQuery({ queryKey: ['incident', id], queryFn: ({ signal }) => http.get<Incident>(`/api/health/incidents/${enc(id!)}`, signal), enabled: !!id });
 
-export function usePosts(f: { view: string; service: string; category: string; tag: string; q: string; skip: number }) {
+export function usePosts(f: { view: string; service: string; category: string; tag: string; q: string; skip: number; relevance?: string; timing?: string }) {
   const p = new URLSearchParams({ view: f.view, top: '50', skip: String(f.skip) });
   if (f.service) p.set('service', f.service);
   if (f.category) p.set('category', f.category);
   if (f.tag) p.set('tag', f.tag);
   if (f.q) p.set('q', f.q);
+  if (f.relevance) p.set('relevance', f.relevance);
+  if (f.timing) p.set('timing', f.timing);
   return useQuery({
     queryKey: ['posts', f],
     queryFn: ({ signal }) => http.get<{ items: Post[]; total: number; unread: number }>(`/api/messages?${p.toString()}`, signal),

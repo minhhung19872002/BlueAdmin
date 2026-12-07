@@ -1,4 +1,7 @@
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Health;
 using BlueAdmin.Domain.Messages;
 using MediatR;
@@ -14,6 +17,22 @@ public sealed record PostListDto(IReadOnlyList<PostDto> Items, int Total, int Un
 public static class PostRules
 {
     public static readonly IReadOnlySet<string> Views = new HashSet<string>(StringComparer.Ordinal) { "inbox", "unread", "archived", "favorites", "all" };
+    public static readonly IReadOnlySet<string> Relevances = new HashSet<string>(StringComparer.Ordinal) { "high", "medium", "low" };
+    public static readonly IReadOnlySet<string> Timings = new HashSet<string>(StringComparer.Ordinal) { "overdue", "soon", "later", "none" };
+
+    public static string TimingOf(DateTimeOffset? actBy, DateTimeOffset now) => actBy switch
+    {
+        null => "none",
+        { } d when d < now => "overdue",
+        { } d when d <= now.AddDays(30) => "soon",
+        _ => "later",
+    };
+
+    public static string RelevanceOf(IReadOnlyCollection<string> services, DateTimeOffset? actBy, IReadOnlySet<string> used)
+    {
+        if (services.Count > 0 && !services.Any(used.Contains)) return "low";
+        return actBy is not null && services.Count > 0 ? "high" : "medium";
+    }
 
     /// <summary>Posts the tenant may see now (published, audience); filtered in memory for the audience list (jsonb).</summary>
     public static async Task<List<Post>> VisibleAsync(IBlueAdminDb db, string tenantId, DateTimeOffset now, CancellationToken ct) =>
@@ -25,14 +44,18 @@ public static class PostRules
 }
 
 /// <summary>Message center (spec 6.8): posts by category, service and tag, with the admin's own read/archived/favorite state.</summary>
-public sealed record ListPosts(string View, string? Service, string? Category, string? Tag, string? Q, int Top, int Skip) : IRequest<PostListDto>;
+/// <param name="Relevance">A-071: high (a service the organization has, with an act-by date), medium (a service it has, or the whole platform), low (none of its services).</param>
+/// <param name="Timing">A-071: when the change asks for action: overdue, soon (within 30 days), later, none.</param>
+public sealed record ListPosts(string View, string? Service, string? Category, string? Tag, string? Q, int Top, int Skip, string? Relevance = null, string? Timing = null) : IRequest<PostListDto>;
 
-public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ListPosts, PostListDto>
+public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<ListPosts, PostListDto>
 {
     public async Task<PostListDto> Handle(ListPosts r, CancellationToken ct)
     {
         if (!PostRules.Views.Contains(r.View)) throw AppException.Invalid("view_unknown", "view");
         if (r.Q is { Length: > 200 }) throw AppException.Invalid("search_too_long", "q");
+        if (r.Relevance is { Length: > 0 } && !PostRules.Relevances.Contains(r.Relevance)) throw AppException.Invalid("relevance_unknown", "relevance");
+        if (r.Timing is { Length: > 0 } && !PostRules.Timings.Contains(r.Timing)) throw AppException.Invalid("timing_unknown", "timing");
         var posts = await PostRules.VisibleAsync(db, admin.TenantId, clock.UtcNow, ct);
         var ids = posts.Select(p => p.Id).ToList();
         var reads = (await db.PostReads.AsNoTracking().Where(x => x.UserSub == admin.Sub && ids.Contains(x.PostId)).ToListAsync(ct)).ToDictionary(x => x.PostId);
@@ -41,6 +64,19 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (!string.IsNullOrEmpty(r.Service)) q = q.Where(p => p.Services.Contains(r.Service, StringComparer.Ordinal));
         if (!string.IsNullOrEmpty(r.Category)) q = q.Where(p => p.Category.ToString() == r.Category);
         if (!string.IsNullOrEmpty(r.Tag)) q = q.Where(p => p.Tags.Contains(r.Tag, StringComparer.Ordinal));
+        if (!string.IsNullOrEmpty(r.Timing))
+        {
+            var now = clock.UtcNow;
+            q = q.Where(p => PostRules.TimingOf(p.ActBy, now) == r.Timing);
+        }
+        if (!string.IsNullOrEmpty(r.Relevance))
+        {
+            // The organization's services: BlueID and BlueAdmin always, plus every product with a subscription that has seats.
+            var subs = (await blueIdAdmin.ListSubscriptionsAsync(ct)).OrThrow();
+            var bought = subs.Where(s => s.Seats > 0).Select(s => s.Sku).ToHashSet(StringComparer.Ordinal);
+            var used = products.Products.Where(p => p.Skus.Any(bought.Contains)).Select(p => p.Key).Append(Systems.BlueId).Append(ServiceKeys.Admin).ToHashSet(StringComparer.Ordinal);
+            q = q.Where(p => PostRules.RelevanceOf(p.Services, p.ActBy, used) == r.Relevance);
+        }
         if (!string.IsNullOrWhiteSpace(r.Q))
         {
             var term = r.Q.Trim();

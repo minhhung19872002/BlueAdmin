@@ -45,9 +45,12 @@ export function NotificationBell() {
         onClick={() => setOpen(true)}
         aria-label={t("notifications.open", { count })}
       >
-        <Badge count={count} size="small" overflowCount={99}>
-          <BellOutlined className="ba-header-text" />
-        </Badge>
+        {/* The count is in the button's name; the animated digits of the badge are decoration. */}
+        <span aria-hidden="true">
+          <Badge count={count} size="small" overflowCount={99}>
+            <BellOutlined className="ba-header-text" />
+          </Badge>
+        </span>
       </Button>
       <Drawer
         open={open}

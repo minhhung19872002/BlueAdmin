@@ -849,6 +849,51 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A-071: the message center filters by relevance and by timing of change.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Filters_the_message_center_by_relevance_and_timing(int width, int height)
+    {
+        var op = await fx.SignInAsync(fx.Operator);
+        var title = "Timing " + Guid.NewGuid().ToString("N")[..6];
+        try
+        {
+            var csrf = (await op.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var created = await op.APIRequest.PostAsync(fx.BaseUrl + "/api/operator/posts", new()
+            {
+                DataObject = new { title = new Dictionary<string, string> { ["en"] = title }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PlanForChange", services = new[] { "ID" }, actBy = DateTimeOffset.UtcNow.AddDays(5) },
+                Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf },
+            });
+            created.Ok.Should().BeTrue(await created.TextAsync());
+        }
+        finally
+        {
+            await op.Context.CloseAsync();
+        }
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/messages");
+            var post = page.GetByText(title);
+            await post.WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Timing of change" }).ClickAsync();
+            await page.Locator(".ant-select-item-option-content").GetByText("No action date", new() { Exact = true }).ClickAsync();
+            await post.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Timing of change" }).ClickAsync();
+            await page.Locator(".ant-select-item-option-content").GetByText("Act within 30 days", new() { Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Relevance" }).ClickAsync();
+            await page.Locator(".ant-select-item-option-content").GetByText("High: a service you have, action needed", new() { Exact = true }).ClickAsync();
+            await post.WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"message center filters {width}x{height}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>A-051: the setup guide filters by progress, searches, and keeps the admin's favorite steps across sign-ins.</summary>
     [Theory]
     [InlineData(1366, 768)]

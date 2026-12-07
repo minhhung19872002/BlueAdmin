@@ -157,7 +157,7 @@ Windows release health, Network connectivity, Product feedback, Agents › Agent
 | A-061 | 10 mục: Baseline security mode, Idle session timeout, Graph Data Connect applications, Name pronunciation, Password expiration policy, Privacy profile, Pronouns, Self-service password reset, Sharing | A-063, A-064, A-065 |
 | A-062 | Xem A-068 | A-068 |
 | A-070 | Xem A-072 | A-072 |
-| A-071 | Tab Inbox / Archive; Preferences; lọc Service, Tag, Message state, Relevance, Status for your org, Platform, Timing of change | Lọc mức liên quan và thời điểm thay đổi |
+| A-071 | Tab Inbox / Archive; Preferences; lọc Service, Tag, Message state, Relevance, Status for your org, Platform, Timing of change | Lọc **mức liên quan** (cao: dịch vụ tổ chức đang có ghế ở BlueID và có hạn cần làm; trung bình: dịch vụ đang dùng hoặc bài chung cả nền tảng; thấp: dịch vụ tổ chức không dùng; BlueID và BlueAdmin luôn tính là đang dùng) và **thời điểm thay đổi** theo hạn cần làm (quá hạn / trong 30 ngày / sau đó / không có hạn) — **xong** (2026-12-07, `Phase6HealthMessagesSupportTests.Message_center_filters_by_relevance_and_timing_of_change`, E2E `Filters_the_message_center_by_relevance_and_timing` 1366×768, 375×812). Chế độ xem Hộp thư / Chưa đọc / … đổi từ tab sang nút chọn (tab của antd không truy cập được trên điện thoại); nhãn nút chuông "Notifications: N new" |
 | A-080 | Menu theo dịch vụ, lọc ngày, trang chi tiết từng báo cáo | — |
 | A-090 | Xem A-006, A-091 | A-006, A-091 |
 | A-003, A-004, A-011…A-014, A-017, A-042, A-081, A-095, A-100…A-102 | Không có điểm khác mới so với tài liệu | — |

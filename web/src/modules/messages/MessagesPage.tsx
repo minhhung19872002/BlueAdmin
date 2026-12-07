@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Form, Input, Modal, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Form, Input, Modal, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography } from 'antd';
 import { StarFilled, StarOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -21,7 +21,7 @@ export function MessagesPage({ me }: { me: Me }) {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { id } = useParams();
-  const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0 });
+  const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '' });
   const [selected, setSelected] = useState<string[]>([]);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const posts = usePosts(f);
@@ -38,7 +38,14 @@ export function MessagesPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.health.messages')}
       </Typography.Title>
-      <Tabs activeKey={f.view} onChange={(v) => set({ view: v })} items={views.map((v) => ({ key: v, label: v === 'unread' && posts.data ? `${t(`messages.view.${v}`)} (${posts.data.unread})` : t(`messages.view.${v}`) }))} />
+      {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a phone, which screen readers cannot use (axe). */}
+      <Segmented
+        className="ba-gap"
+        aria-label={t('messages.viewLabel')}
+        value={f.view}
+        onChange={(v) => set({ view: v })}
+        options={views.map((v) => ({ value: v, label: v === 'unread' && posts.data ? `${t(`messages.view.${v}`)} (${posts.data.unread})` : t(`messages.view.${v}`) }))}
+      />
       <Space wrap className="ba-toolbar">
         <Input.Search allowClear className="ba-search-inline" placeholder={t('messages.search')} aria-label={t('messages.search')} onSearch={(v) => set({ q: v.trim() })} />
         <Select allowClear className="ba-domain-select" placeholder={t('messages.service')} aria-label={t('messages.service')} value={f.service || undefined} onChange={(v?: string) => set({ service: v ?? '' })}
@@ -47,6 +54,10 @@ export function MessagesPage({ me }: { me: Me }) {
           options={categories.map((c) => ({ value: c, label: t(`messages.categories.${c}`) }))} />
         <Select allowClear className="ba-domain-select" placeholder={t('messages.tag')} aria-label={t('messages.tag')} value={f.tag || undefined} onChange={(v?: string) => set({ tag: v ?? '' })}
           options={tags.map((c) => ({ value: c, label: t(`messages.tags.${c}`) }))} />
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.relevance.label')} aria-label={t('messages.relevance.label')} value={f.relevance || undefined} onChange={(v?: string) => set({ relevance: v ?? '' })}
+          options={['high', 'medium', 'low'].map((c) => ({ value: c, label: t(`messages.relevance.${c}`) }))} />
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.timing.label')} aria-label={t('messages.timing.label')} value={f.timing || undefined} onChange={(v?: string) => set({ timing: v ?? '' })}
+          options={['overdue', 'soon', 'later', 'none'].map((c) => ({ value: c, label: t(`messages.timing.${c}`) }))} />
         <Button onClick={() => setPrefsOpen(true)}>{t('messages.prefs')}</Button>
       </Space>
       {selected.length > 0 && (
