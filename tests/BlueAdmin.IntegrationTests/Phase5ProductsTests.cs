@@ -138,6 +138,31 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_write_the_browser_drops_is_still_audited()
+    {
+        // BlueID has made the change when the browser leaves: the write still gets its audit row (spec 8).
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("gone") + "@acme.test", "Left Early");
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        await b.GetAsync("/api/me");
+        fx.BlueId.UserActionDelay = TimeSpan.FromSeconds(1);
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+            using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/users/{person.Id}/block");
+            message.Headers.Add("X-BA-CSRF", b.Csrf);
+            var dropped = async () => await b.Client.SendAsync(message, cts.Token);
+            await dropped.Should().ThrowAsync<OperationCanceledException>();
+            await Task.Delay(TimeSpan.FromSeconds(1.5));
+        }
+        finally
+        {
+            fx.BlueId.UserActionDelay = TimeSpan.Zero;
+        }
+        person.AccountEnabled.Should().BeFalse();
+        (await fx.AuditCountAsync("user.signin.block", person.Id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task A_skipped_product_step_keeps_the_products_own_sentence()
     {
         // BlueChat answers SKIPPED with its own code (admin_center.off.no_teams) and sentence: the operation shows the sentence.

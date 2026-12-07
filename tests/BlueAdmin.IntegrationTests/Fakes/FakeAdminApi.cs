@@ -750,7 +750,10 @@ internal static class FakeAdminApi
         if (u is null) return Fail(404, "user_not_found");
         if (u.Id == c.User.Id) return Fail(400, "cannot_act_on_self");
         u.UpdatedAt = DateTimeOffset.UtcNow;
-        return Ok(act(u));
+        var done = act(u);
+        // The change is made; a slow answer lets a test drop the caller in between.
+        if (blueId.UserActionDelay > TimeSpan.Zero) await Task.Delay(blueId.UserActionDelay);
+        return Ok(done);
     }
 
     private static async Task<JsonElement> ReadAsync(HttpContext ctx)

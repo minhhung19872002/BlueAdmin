@@ -87,6 +87,9 @@ public sealed class FakeBlueId : IAsyncDisposable
 
     private int _unavailableDomainReads;
 
+    /// <summary>How long a user action (disable, enable, …) takes to answer after BlueID has made the change.</summary>
+    public TimeSpan UserActionDelay { get; set; }
+
     /// <summary>How long a product token takes to come back after the presented refresh token was already used up (rotated).</summary>
     public TimeSpan ProductTokenDelay { get; set; }
 

@@ -58,7 +58,9 @@ public sealed class Downstream(
 
         var started = Stopwatch.StartNew();
         var requestId = Guid.NewGuid().ToString("D");
-        var result = await SendCoreAsync(request, requestId, ct);
+        // A write the browser abandons may already be made at the other end: it runs to the end on its own time limit (the write
+        // timeout), so its audit row is written (spec 8). Only reads follow the request's cancellation.
+        var result = await SendCoreAsync(request, requestId, isWrite ? CancellationToken.None : ct);
 
         if (isWrite)
         {
