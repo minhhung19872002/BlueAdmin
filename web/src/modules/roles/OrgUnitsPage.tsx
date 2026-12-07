@@ -1,0 +1,416 @@
+import { useState } from "react";
+import {
+  App,
+  Button,
+  Drawer,
+  Form,
+  Input,
+  List,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
+import { ApiError, signInUrl } from "../../api/client";
+import { can, type Me } from "../../api/me";
+import {
+  useOrgUnit,
+  useOrgUnitMutations,
+  useOrgUnits,
+  type OrgUnitRow,
+} from "../../api/orgUnits";
+import { SourceState } from "../../components/SourceState";
+import { errorText } from "../../components/Gated";
+import { UserPicker } from "../../components/UserPicker";
+
+const ROOT = "__root";
+
+/** Administrative units (admin center Roles › Administrative units, A-032): BlueID's organisational units. */
+export function OrgUnitsPage({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const list = useOrgUnits();
+  const m = useOrgUnitMutations();
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [form] = Form.useForm<{ name: string; parentId?: string }>();
+  const units = list.data?.units.value ?? [];
+  const canEdit = list.data?.canEdit === true;
+  const fail = (e: unknown) => {
+    if (e instanceof ApiError && e.code === "reauth_required")
+      window.location.assign(signInUrl(undefined, true));
+    else void message.error(errorText(t, e));
+  };
+
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t("nav.roles.orgUnits")}
+      </Typography.Title>
+      <Typography.Paragraph>{t("orgUnits.help")}</Typography.Paragraph>
+      {canEdit && (
+        <Space className="ba-toolbar">
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setAdding(true)}
+          >
+            {t("orgUnits.add")}
+          </Button>
+        </Space>
+      )}
+      {list.data && !list.data.units.ok && (
+        <SourceState
+          result={list.data.units}
+          systemName={t("systems.ID")}
+          onRetry={() => void list.refetch()}
+        />
+      )}
+      <Table<OrgUnitRow>
+        rowKey="id"
+        loading={list.isPending}
+        pagination={false}
+        dataSource={units}
+        locale={{ emptyText: t("orgUnits.empty") }}
+        columns={[
+          {
+            title: t("orgUnits.name"),
+            dataIndex: "path",
+            render: (v: string, r) => (
+              <Button
+                type="link"
+                className="ba-link-cell"
+                onClick={() => setOpenId(r.id)}
+              >
+                {v}
+              </Button>
+            ),
+          },
+        ]}
+      />
+      {adding && (
+        <Modal
+          open
+          title={t("orgUnits.add")}
+          okText={t("orgUnits.add")}
+          cancelText={t("home.cancel")}
+          confirmLoading={m.create.isPending}
+          onCancel={() => setAdding(false)}
+          onOk={() => form.submit()}
+          destroyOnHidden
+        >
+          <Form
+            form={form}
+            layout="vertical"
+            onFinish={(v) =>
+              void m.create
+                .mutateAsync({ name: v.name, parentId: v.parentId ?? null })
+                .then((u) => {
+                  setAdding(false);
+                  form.resetFields();
+                  setOpenId(u.id);
+                }, fail)
+            }
+          >
+            <Form.Item
+              name="name"
+              label={t("orgUnits.name")}
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: t("users.required"),
+                },
+              ]}
+            >
+              <Input maxLength={128} />
+            </Form.Item>
+            <Form.Item name="parentId" label={t("orgUnits.parent")}>
+              <Select
+                allowClear
+                placeholder={t("orgUnits.top")}
+                options={units.map((u) => ({ value: u.id, label: u.path }))}
+              />
+            </Form.Item>
+          </Form>
+        </Modal>
+      )}
+      {openId && (
+        <OrgUnitDrawer
+          id={openId}
+          units={units}
+          canAssignRoles={can(me, "RolesWrite")}
+          onClose={() => setOpenId(null)}
+          fail={fail}
+        />
+      )}
+    </div>
+  );
+}
+
+function OrgUnitDrawer({
+  id,
+  units,
+  canAssignRoles,
+  onClose,
+  fail,
+}: {
+  id: string;
+  units: OrgUnitRow[];
+  canAssignRoles: boolean;
+  onClose: () => void;
+  fail: (e: unknown) => void;
+}) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const d = useOrgUnit(id);
+  const m = useOrgUnitMutations();
+  const [people, setPeople] = useState<string[]>([]);
+  const [role, setRole] = useState<string>();
+  const [adminId, setAdminId] = useState<string>();
+  const data = d.data;
+  const canEdit = data?.canEdit === true;
+  // A unit cannot move under itself or one of its own units.
+  const below = (u: OrgUnitRow): boolean =>
+    u.id === id ||
+    (u.parentId !== null &&
+      below(
+        units.find((x) => x.id === u.parentId) ?? {
+          ...u,
+          parentId: null,
+          id: "",
+        },
+      ));
+  const roleName = (code: string) =>
+    t(`roles.name.${code}`, { defaultValue: code });
+
+  return (
+    <Drawer
+      open
+      size={640}
+      title={data?.unit.path ?? t("nav.roles.orgUnits")}
+      onClose={onClose}
+      destroyOnHidden
+      loading={d.isPending}
+    >
+      {data && (
+        <>
+          {canEdit && (
+            <Form
+              layout="vertical"
+              key={data.unit.id + data.unit.name + (data.unit.parentId ?? "")}
+              initialValues={{
+                name: data.unit.name,
+                parentId: data.unit.parentId ?? ROOT,
+              }}
+              onFinish={(v: { name: string; parentId: string }) =>
+                void m.update
+                  .mutateAsync({
+                    id,
+                    name: v.name === data.unit.name ? undefined : v.name,
+                    parentId: v.parentId === ROOT ? null : v.parentId,
+                    moveToRoot: v.parentId === ROOT,
+                  })
+                  .then(() => void message.success(t("orgUnits.saved")), fail)
+              }
+            >
+              <Form.Item
+                name="name"
+                label={t("orgUnits.name")}
+                rules={[
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: t("users.required"),
+                  },
+                ]}
+              >
+                <Input maxLength={128} />
+              </Form.Item>
+              <Form.Item name="parentId" label={t("orgUnits.parent")}>
+                <Select
+                  options={[
+                    { value: ROOT, label: t("orgUnits.top") },
+                    ...units
+                      .filter((u) => !below(u))
+                      .map((u) => ({ value: u.id, label: u.path })),
+                  ]}
+                />
+              </Form.Item>
+              <Space wrap className="ba-gap">
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  loading={m.update.isPending}
+                >
+                  {t("common.save")}
+                </Button>
+                <Popconfirm
+                  title={t("orgUnits.deleteTitle", { name: data.unit.name })}
+                  description={t("orgUnits.deleteBody")}
+                  okText={t("common.delete")}
+                  cancelText={t("home.cancel")}
+                  okButtonProps={{ danger: true }}
+                  onConfirm={() => m.remove.mutateAsync(id).then(onClose, fail)}
+                >
+                  <Button danger>{t("orgUnits.delete")}</Button>
+                </Popconfirm>
+              </Space>
+            </Form>
+          )}
+
+          <Typography.Title level={2} className="ba-h3">
+            {t("orgUnits.members")}
+          </Typography.Title>
+          {!data.members.ok && (
+            <SourceState result={data.members} systemName={t("systems.ID")} />
+          )}
+          {canEdit && (
+            <Space.Compact block className="ba-gap">
+              <UserPicker
+                multiple
+                value={people}
+                onChange={() => undefined}
+                onChangeMany={setPeople}
+                label={t("orgUnits.addPeople")}
+              />
+              <Button
+                disabled={people.length === 0}
+                loading={m.members.isPending}
+                onClick={() =>
+                  void m.members
+                    .mutateAsync({ id, add: people })
+                    .then(() => setPeople([]), fail)
+                }
+              >
+                {t("orgUnits.addPeopleButton")}
+              </Button>
+            </Space.Compact>
+          )}
+          <List
+            dataSource={data.members.value ?? []}
+            locale={{ emptyText: t("orgUnits.noMembers") }}
+            renderItem={(p) => (
+              <List.Item
+                actions={
+                  canEdit
+                    ? [
+                        <Button
+                          key="remove"
+                          type="link"
+                          danger
+                          aria-label={t("orgUnits.removeName", {
+                            name: p.displayName,
+                          })}
+                          onClick={() =>
+                            void m.members
+                              .mutateAsync({ id, remove: [p.id] })
+                              .catch(fail)
+                          }
+                        >
+                          {t("orgUnits.remove")}
+                        </Button>,
+                      ]
+                    : []
+                }
+              >
+                <List.Item.Meta
+                  title={p.displayName}
+                  description={p.userPrincipalName}
+                />
+              </List.Item>
+            )}
+          />
+          {data.membersNextCursor && (
+            <Typography.Text type="secondary">
+              {t("orgUnits.moreMembers")}
+            </Typography.Text>
+          )}
+
+          <Typography.Title level={2} className="ba-h3">
+            {t("orgUnits.admins")}
+          </Typography.Title>
+          <Typography.Paragraph type="secondary">
+            {t("orgUnits.adminsHelp")}
+          </Typography.Paragraph>
+          {!data.admins.ok && (
+            <SourceState result={data.admins} systemName={t("systems.ID")} />
+          )}
+          {canAssignRoles && data.scopableRoles.length > 0 && (
+            <Space wrap className="ba-gap">
+              <Select
+                aria-label={t("orgUnits.role")}
+                placeholder={t("orgUnits.role")}
+                className="ba-filter-select"
+                value={role}
+                onChange={setRole}
+                options={data.scopableRoles.map((r) => ({
+                  value: r,
+                  label: roleName(r),
+                }))}
+              />
+              <UserPicker
+                value={adminId}
+                onChange={setAdminId}
+                label={t("orgUnits.adminPerson")}
+              />
+              <Button
+                disabled={!role || !adminId}
+                loading={m.assignAdmin.isPending}
+                onClick={() =>
+                  void m.assignAdmin
+                    .mutateAsync({ id, role: role!, userId: adminId! })
+                    .then(() => {
+                      setRole(undefined);
+                      setAdminId(undefined);
+                    }, fail)
+                }
+              >
+                {t("orgUnits.assign")}
+              </Button>
+            </Space>
+          )}
+          <List
+            dataSource={data.admins.value ?? []}
+            locale={{ emptyText: t("orgUnits.noAdmins") }}
+            renderItem={(a) => (
+              <List.Item
+                actions={
+                  canAssignRoles
+                    ? [
+                        <Button
+                          key="remove"
+                          type="link"
+                          danger
+                          aria-label={t("orgUnits.removeName", {
+                            name: a.userPrincipalName ?? a.userId,
+                          })}
+                          onClick={() =>
+                            void m.removeAdmin
+                              .mutateAsync(a.assignmentId)
+                              .catch(fail)
+                          }
+                        >
+                          {t("orgUnits.remove")}
+                        </Button>,
+                      ]
+                    : []
+                }
+              >
+                <List.Item.Meta
+                  title={a.userPrincipalName ?? a.userId}
+                  description={<Tag>{roleName(a.role)}</Tag>}
+                />
+              </List.Item>
+            )}
+          />
+        </>
+      )}
+    </Drawer>
+  );
+}

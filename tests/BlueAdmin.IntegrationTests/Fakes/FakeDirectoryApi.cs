@@ -351,7 +351,7 @@ internal static class FakeDirectoryApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
-            return Ok(new { items = new[] { new { id = "ou-" + c.Tid, parentId = (string?)null, name = data.Tenants[c.Tid].Name } }, nextCursor = (string?)null });
+            return Ok(new { items = data.OrgUnits.Values.Where(o => o.TenantId == c.Tid).Select(o => new { id = o.Id, parentId = o.ParentId, name = o.Name }), nextCursor = (string?)null });
         });
     }
 

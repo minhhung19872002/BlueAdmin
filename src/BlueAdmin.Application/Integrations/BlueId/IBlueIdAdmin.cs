@@ -114,6 +114,24 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/admin-role-assignments: a BlueID admin role for a person, whole tenant (D56: never to a group).</summary>
     Task<SourceResult<bool>> AssignAdminRoleAsync(string userId, string role, string? displayName, CancellationToken ct);
 
+    /// <summary>POST /admin/v1/admin-role-assignments with scope ORG_UNIT: the role only over the people of one unit.</summary>
+    Task<SourceResult<bool>> AssignAdminRoleInOrgUnitAsync(string userId, string role, string orgUnitId, string? displayName, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/org-units — the tenant's organisational units (OpenAPI admin-v1).</summary>
+    Task<SourceResult<IReadOnlyList<OrgUnit>>> ListOrgUnitsAsync(CancellationToken ct);
+
+    /// <summary>POST /admin/v1/org-units <c>{ name, parentId }</c>.</summary>
+    Task<SourceResult<OrgUnit>> CreateOrgUnitAsync(string name, string? parentId, CancellationToken ct);
+
+    /// <summary>PATCH /admin/v1/org-units/{id} <c>{ name, parentId, moveToRoot }</c>.</summary>
+    Task<SourceResult<OrgUnit>> UpdateOrgUnitAsync(string id, string? name, string? parentId, bool moveToRoot, string? currentName, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/org-units/{id}.</summary>
+    Task<SourceResult<bool>> DeleteOrgUnitAsync(string id, string? name, CancellationToken ct);
+
+    /// <summary>PUT /admin/v1/users/{id}/org-unit <c>{ orgUnitId }</c> (null = no unit).</summary>
+    Task<SourceResult<bool>> SetUserOrgUnitAsync(string userId, string? orgUnitId, string? displayName, CancellationToken ct);
+
     /// <summary>DELETE /admin/v1/admin-role-assignments/{id}.</summary>
     Task<SourceResult<bool>> RemoveAdminRoleAsync(string assignmentId, string role, string? userId, string? displayName, CancellationToken ct);
 

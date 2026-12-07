@@ -27,6 +27,9 @@ public sealed class FakeUser
     /// <summary>BlueID admin role codes (claim bid_admin_roles, request B-05).</summary>
     public List<string> AdminRoles { get; } = [];
 
+    /// <summary>Admin roles over one organisational unit only (scope ORG_UNIT); not in bid_admin_roles, which is tenant-wide.</summary>
+    public List<(string Role, string OrgUnitId)> ScopedAdminRoles { get; } = [];
+
     /// <summary>Other addresses (POST /admin/v1/users/{id}/aliases).</summary>
     public List<string> Aliases { get; } = [];
 
@@ -95,6 +98,9 @@ public sealed class FakeDirectoryData
     public ConcurrentDictionary<string, FakeUser> Users { get; } = new();
     public ConcurrentDictionary<string, FakeGroup> Groups { get; } = new();
 
+    /// <summary>Organisational units (/admin/v1/org-units, /directory/v1/orgUnits): id → (tenant, parent, name).</summary>
+    public ConcurrentDictionary<string, FakeOrgUnit> OrgUnits { get; } = new();
+
     /// <summary>Deleted groups kept for 30 days (contract 1.25): id → (group, deleted at).</summary>
     public ConcurrentDictionary<string, (FakeGroup Group, DateTimeOffset DeletedAt)> DeletedGroups { get; } = new();
 
@@ -150,4 +156,12 @@ public sealed class FakeDirectoryData
 
     public int SeatsUsed(string tenantId, string sku) =>
         Users.Values.Count(u => u.TenantId == tenantId && u.DeletedAt is null && u.Licenses.Contains(sku));
+}
+
+public sealed class FakeOrgUnit
+{
+    public string Id { get; init; } = Guid.NewGuid().ToString();
+    public required string TenantId { get; init; }
+    public string? ParentId { get; set; }
+    public required string Name { get; set; }
 }

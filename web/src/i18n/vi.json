@@ -38,6 +38,8 @@
     "groups.resources": "Phòng và thiết bị",
     "groups.deleted": "Nhóm đã xoá",
     "roles": "Vai trò",
+    "roles.assignments": "Giao vai trò",
+    "roles.orgUnits": "Đơn vị quản trị",
     "billing": "Thanh toán",
     "billing.products": "Sản phẩm của bạn",
     "billing.licenses": "Giấy phép",
@@ -331,7 +333,13 @@
     "location_invalid": "Dùng mã quốc gia hai chữ, ví dụ VN.",
     "contact_email_taken": "Địa chỉ này đã thuộc về một người hoặc mục khác trong tổ chức.",
     "email_internal_domain": "Địa chỉ thuộc tên miền của chính tổ chức: hãy thêm người dùng hoặc hộp thư dùng chung.",
-    "contact_not_found": "Liên hệ này không còn nữa."
+    "contact_not_found": "Liên hệ này không còn nữa.",
+    "org_unit_not_found": "Đơn vị này không còn nữa.",
+    "org_unit_name_invalid": "Nhập tên đơn vị (tối đa 128 ký tự).",
+    "org_unit_name_taken": "Đã có đơn vị trùng tên ở đây.",
+    "org_unit_cycle": "Không đặt được đơn vị vào chính nó hoặc đơn vị con của nó.",
+    "org_unit_not_empty": "Hãy chuyển người và đơn vị con ra khỏi đơn vị này trước.",
+    "scope_not_allowed": "Vai trò này không giới hạn theo đơn vị được."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1441,5 +1449,30 @@
     "saved": "Đã lưu liên hệ {{name}}",
     "previous": "Trước",
     "next": "Sau"
+  },
+  "orgUnits": {
+    "help": "Đơn vị quản trị gom người lại, ví dụ theo chi nhánh hoặc phòng ban. Vai trò quản trị giao cho một đơn vị chỉ áp cho người trong đơn vị đó.",
+    "add": "Thêm đơn vị",
+    "empty": "Chưa có đơn vị quản trị",
+    "name": "Tên",
+    "parent": "Nằm trong",
+    "top": "Cấp cao nhất",
+    "saved": "Đã lưu đơn vị",
+    "delete": "Xoá đơn vị",
+    "deleteTitle": "Xoá đơn vị {{name}}?",
+    "deleteBody": "BlueID chỉ xoá đơn vị không còn người và không còn đơn vị con.",
+    "members": "Người",
+    "addPeople": "Người cần thêm",
+    "addPeopleButton": "Thêm",
+    "noMembers": "Đơn vị chưa có người",
+    "remove": "Gỡ",
+    "removeName": "Gỡ {{name}}",
+    "moreMembers": "Chỉ hiện 100 người đầu.",
+    "admins": "Quản trị viên của đơn vị",
+    "adminsHelp": "Vai trò của họ chỉ áp cho người trong đơn vị này.",
+    "role": "Vai trò",
+    "adminPerson": "Người",
+    "assign": "Giao",
+    "noAdmins": "Đơn vị chưa có quản trị viên"
   }
 }

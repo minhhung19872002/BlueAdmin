@@ -287,6 +287,44 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueIdDevFact]
+    public async Task Administrative_units_round_trip_at_BlueID()
+    {
+        // A-032: /admin/v1/org-units (OpenAPI admin-v1). The dev unit is deleted again.
+        var page = await SignInAsync("admin@bluemail.test");
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var api = page.APIRequest;
+        var list = await api.GetAsync(BaseUrl + "/api/org-units");
+        var listText = await list.TextAsync();
+        output.WriteLine($"GET /api/org-units: {list.Status} {listText[..Math.Min(400, listText.Length)]}");
+        (await list.JsonAsync())!.Value.GetProperty("units").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/org-units");
+        var name = "BlueAdmin " + Guid.NewGuid().ToString("N")[..6];
+        var created = await api.PostAsync(BaseUrl + "/api/org-units", new() { DataObject = new { name } });
+        var createdText = await created.TextAsync();
+        output.WriteLine($"POST /api/org-units: {created.Status} {createdText}");
+        created.Status.Should().Be(200, createdText);
+        var id = (await created.JsonAsync())!.Value.GetProperty("id").GetString()!;
+        try
+        {
+            var renamed = await api.PatchAsync(BaseUrl + "/api/org-units/" + id, new() { DataObject = new { name = name + " renamed" } });
+            output.WriteLine($"PATCH: {renamed.Status} {await renamed.TextAsync()}");
+            renamed.Status.Should().Be(200);
+            var detail = await api.GetAsync(BaseUrl + "/api/org-units/" + id);
+            var detailText = await detail.TextAsync();
+            output.WriteLine($"GET unit: {detail.Status} {detailText[..Math.Min(600, detailText.Length)]}");
+            detail.Status.Should().Be(200, detailText);
+            (await detail.JsonAsync())!.Value.GetProperty("members").GetProperty("state").GetString().Should().Be("Ok", "members by orgUnitId filter");
+        }
+        finally
+        {
+            var deleted = await api.DeleteAsync(BaseUrl + "/api/org-units/" + id);
+            output.WriteLine($"DELETE: {deleted.Status} {await deleted.TextAsync()}");
+            deleted.Status.Should().Be(204);
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueIdDevFact]
     public async Task Groups_seats_and_deleted_users_come_from_BlueID_admin_api()
     {
         var page = await SignInAsync("admin@bluemail.test");

@@ -170,6 +170,34 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Post, "/admin-role-assignments", new { userId, role, scope = "TENANT" },
             new AuditInfo("role.assign", "user", userId, displayName, new Dictionary<string, string> { ["role"] = role }), ct)).AsDone();
 
+    public async Task<SourceResult<bool>> AssignAdminRoleInOrgUnitAsync(string userId, string role, string orgUnitId, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/admin-role-assignments", new { userId, role, scope = "ORG_UNIT", orgUnitId },
+            new AuditInfo("role.assign", "user", userId, displayName, new Dictionary<string, string> { ["role"] = role, ["orgUnitId"] = orgUnitId }), ct)).AsDone();
+
+    public async Task<SourceResult<IReadOnlyList<OrgUnit>>> ListOrgUnitsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/org-units", null, null, ct)).AsItems<OrgUnit>();
+
+    public async Task<SourceResult<OrgUnit>> CreateOrgUnitAsync(string name, string? parentId, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/org-units", new { name, parentId }, new AuditInfo("orgUnit.create", "orgUnit", null, name,
+            parentId is null ? null : new Dictionary<string, string> { ["parentId"] = parentId }), ct)).As<OrgUnit>();
+
+    public async Task<SourceResult<OrgUnit>> UpdateOrgUnitAsync(string id, string? name, string? parentId, bool moveToRoot, string? currentName, CancellationToken ct)
+    {
+        var details = new Dictionary<string, string>();
+        if (name is not null) details["name"] = name;
+        if (parentId is not null) details["parentId"] = parentId;
+        if (moveToRoot) details["moveToRoot"] = "true";
+        return (await Send(HttpMethod.Patch, "/org-units/" + Q(id), new { name, parentId, moveToRoot },
+            new AuditInfo("orgUnit.update", "orgUnit", id, currentName, details), ct)).As<OrgUnit>();
+    }
+
+    public async Task<SourceResult<bool>> DeleteOrgUnitAsync(string id, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/org-units/" + Q(id), null, new AuditInfo("orgUnit.delete", "orgUnit", id, name), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> SetUserOrgUnitAsync(string userId, string? orgUnitId, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/users/" + Q(userId) + "/org-unit", new { orgUnitId },
+            new AuditInfo("user.orgUnit.set", "user", userId, displayName, new Dictionary<string, string> { ["orgUnitId"] = orgUnitId ?? "" }), ct)).AsDone();
+
     public async Task<SourceResult<bool>> RemoveAdminRoleAsync(string assignmentId, string role, string? userId, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/admin-role-assignments/" + Q(assignmentId), null,
             new AuditInfo("role.remove", "user", userId ?? assignmentId, displayName, new Dictionary<string, string> { ["role"] = role }), ct)).AsDone();

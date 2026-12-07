@@ -533,6 +533,36 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_an_administrative_unit_and_puts_a_person_in_it(int width, int height)
+    {
+        var tag = "au" + Guid.NewGuid().ToString("N")[..6];
+        var person = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", tag + " Member");
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/roles/org-units");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Administrative units", Level = 1 }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a unit" }).ClickAsync();
+        var add = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a unit" });
+        await add.GetByLabel("Name").FillAsync("Branch " + tag);
+        await AssertAccessibleAsync(page, $"add unit {width}x{height}");
+        await add.GetByRole(AriaRole.Button, new() { Name = "Add a unit" }).ClickAsync();
+
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Branch " + tag });
+        await drawer.GetByLabel("People to add").ClickAsync();
+        await page.Keyboard.TypeAsync(person.DisplayName);
+        await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(person.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("Escape");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Remove " + person.DisplayName }).WaitForAsync(new() { Timeout = 20_000 });
+        var unit = fx.BlueId.Data.OrgUnits.Values.Single(o => o.Name == "Branch " + tag);
+        person.OrgUnitId.Should().Be(unit.Id);
+        await AssertAccessibleAsync(page, $"unit drawer {width}x{height}");
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Restores_a_deleted_user_from_the_deleted_users_page()
     {

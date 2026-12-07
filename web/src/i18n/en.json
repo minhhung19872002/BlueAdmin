@@ -38,6 +38,8 @@
     "groups.resources": "Rooms & equipment",
     "groups.deleted": "Deleted groups",
     "roles": "Roles",
+    "roles.assignments": "Role assignments",
+    "roles.orgUnits": "Administrative units",
     "billing": "Billing",
     "billing.products": "Your products",
     "billing.licenses": "Licenses",
@@ -331,7 +333,13 @@
     "location_invalid": "Use a two-letter country code, such as VN.",
     "contact_email_taken": "This address already belongs to someone or something in your organisation.",
     "email_internal_domain": "This address is on one of your own domains: add a user or a shared mailbox instead.",
-    "contact_not_found": "This contact no longer exists."
+    "contact_not_found": "This contact no longer exists.",
+    "org_unit_not_found": "This unit no longer exists.",
+    "org_unit_name_invalid": "Enter a unit name (up to 128 characters).",
+    "org_unit_name_taken": "A unit with this name is already there.",
+    "org_unit_cycle": "A unit cannot go inside itself or one of its own units.",
+    "org_unit_not_empty": "Move the people and units out of this unit first.",
+    "scope_not_allowed": "This role cannot be limited to a unit."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1441,5 +1449,30 @@
     "saved": "Contact {{name}} saved",
     "previous": "Previous",
     "next": "Next"
+  },
+  "orgUnits": {
+    "help": "An administrative unit groups people, for example by branch or department. An admin role given for a unit covers only its people.",
+    "add": "Add a unit",
+    "empty": "No administrative units",
+    "name": "Name",
+    "parent": "Inside",
+    "top": "Top level",
+    "saved": "Unit saved",
+    "delete": "Delete unit",
+    "deleteTitle": "Delete the unit {{name}}?",
+    "deleteBody": "BlueID deletes a unit only when it has no people and no units inside.",
+    "members": "People",
+    "addPeople": "People to add",
+    "addPeopleButton": "Add",
+    "noMembers": "No people in this unit",
+    "remove": "Remove",
+    "removeName": "Remove {{name}}",
+    "moreMembers": "Only the first 100 people are shown.",
+    "admins": "Admins of this unit",
+    "adminsHelp": "Their role covers only the people of this unit.",
+    "role": "Role",
+    "adminPerson": "Person",
+    "assign": "Assign",
+    "noAdmins": "No admins for this unit"
   }
 }

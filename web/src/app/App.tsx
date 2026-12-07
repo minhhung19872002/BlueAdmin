@@ -54,6 +54,9 @@ const ResourcesPage = lazy(() =>
     default: m.ResourcesPage,
   })),
 );
+const OrgUnitsPage = lazy(() =>
+  import("../modules/roles/OrgUnitsPage").then((m) => ({ default: m.OrgUnitsPage })),
+);
 const RolesPage = lazy(() =>
   import("../modules/roles/RolesPage").then((m) => ({ default: m.RolesPage })),
 );
@@ -211,7 +214,10 @@ function SignedInApp() {
             </>
           )}
           {data.permissions.includes("RolesRead") && (
-            <Route path="/roles" element={<RolesPage />} />
+            <>
+              <Route path="/roles" element={<RolesPage />} />
+              <Route path="/roles/org-units" element={<OrgUnitsPage me={data} />} />
+            </>
           )}
           {data.permissions.includes("BillingRead") && (
             <>

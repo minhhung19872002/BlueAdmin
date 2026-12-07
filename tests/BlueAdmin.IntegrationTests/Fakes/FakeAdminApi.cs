@@ -14,6 +14,7 @@ internal static class FakeAdminApi
     private static readonly string[] UserWriters = ["GLOBAL_ADMIN", "USER_ADMIN"];
     private static readonly string[] RoleReaders = ["GLOBAL_ADMIN", "GLOBAL_READER", "PRIVILEGED_ROLE_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
     private static readonly string[] RoleWriters = ["GLOBAL_ADMIN", "PRIVILEGED_ROLE_ADMIN"];
+    private static readonly string[] OrgUnitWriters = ["GLOBAL_ADMIN", "PRIVILEGED_ROLE_ADMIN", "USER_ADMIN"];
     private static readonly string[] BlueIdRoles =
         ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "HELPDESK_ADMIN", "GROUPS_ADMIN", "LICENSE_ADMIN", "BILLING_ADMIN", "DOMAIN_ADMIN", "PRIVILEGED_ROLE_ADMIN", "SECURITY_ADMIN"];
 
@@ -377,7 +378,7 @@ internal static class FakeAdminApi
             var own = BlueIdRoles.Select(r => (object)new
             {
                 code = r, source = "blueid", displayName = "BlueID " + r, description = "Description of " + r, permissions = Array.Empty<string>(),
-                scopes = new[] { "TENANT", "ORG_UNIT" }, assignableTo = new[] { "USER" }, resourceId = (string?)null, resource = (string?)null, product = (string?)null,
+                scopes = r is "USER_ADMIN" or "HELPDESK_ADMIN" or "GROUPS_ADMIN" or "LICENSE_ADMIN" ? new[] { "TENANT", "ORG_UNIT" } : new[] { "TENANT" }, assignableTo = new[] { "USER" }, resourceId = (string?)null, resource = (string?)null, product = (string?)null,
             });
             var products = blueId.ProductResources.Keys.SelectMany(res => new[] { ("Admin", new[] { "USER", "GROUP" }), ("Reader", new[] { "USER" }) }.Select(x => (object)new
             {
@@ -391,7 +392,8 @@ internal static class FakeAdminApi
             var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);
             if (c is null) return err!;
             return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null)
-                .SelectMany(u => u.AdminRoles.Select(r => new { id = Uuid(u.Id + "/" + r), role = r, userId = u.Id, userPrincipalName = u.Upn, scope = "TENANT", orgUnitId = (string?)null }))
+                .SelectMany(u => u.AdminRoles.Select(r => new { id = Uuid(u.Id + "/" + r), role = r, userId = u.Id, userPrincipalName = u.Upn, scope = "TENANT", orgUnitId = (string?)null })
+                    .Concat(u.ScopedAdminRoles.Select(s => new { id = Uuid(u.Id + "/" + s.Role + "/" + s.OrgUnitId), role = s.Role, userId = u.Id, userPrincipalName = u.Upn, scope = "ORG_UNIT", orgUnitId = (string?)s.OrgUnitId })))
                 .ToList());
         });
         a.MapPost("/admin-role-assignments", async (HttpContext ctx) =>
@@ -402,6 +404,16 @@ internal static class FakeAdminApi
             var role = b.GetProperty("role").GetString()!;
             if (!BlueIdRoles.Contains(role)) return Fail(400, "role_unknown");
             if (Target(blueId, c, b.GetProperty("userId").GetString()!) is not { } u) return Fail(404, "user_not_found");
+            if (b.TryGetProperty("scope", out var scope) && scope.GetString() == "ORG_UNIT")
+            {
+                // Roles that can be limited to a unit (admin-roles scopes ["TENANT", "ORG_UNIT"]).
+                if (role is not ("USER_ADMIN" or "HELPDESK_ADMIN" or "GROUPS_ADMIN" or "LICENSE_ADMIN")) return Fail(400, "scope_not_allowed");
+                var ou = b.GetProperty("orgUnitId").GetString()!;
+                if (!(blueId.Data.OrgUnits.TryGetValue(ou, out var unit) && unit.TenantId == c.Tid)) return Fail(404, "org_unit_not_found");
+                if (u.ScopedAdminRoles.Contains((role, ou))) return Fail(409, "role_already_assigned");
+                u.ScopedAdminRoles.Add((role, ou));
+                return Ok(new { });
+            }
             if (u.AdminRoles.Contains(role)) return Fail(409, "role_already_assigned");
             u.AdminRoles.Add(role);
             return Ok(new { });
@@ -415,6 +427,13 @@ internal static class FakeAdminApi
                     if (Uuid(u.Id + "/" + r) == id)
                     {
                         u.AdminRoles.Remove(r);
+                        return Ok(new { });
+                    }
+            foreach (var u in blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid))
+                foreach (var sr in u.ScopedAdminRoles.ToList())
+                    if (Uuid(u.Id + "/" + sr.Role + "/" + sr.OrgUnitId) == id)
+                    {
+                        u.ScopedAdminRoles.Remove(sr);
                         return Ok(new { });
                     }
             return Fail(404, "role_assignment_not_found");
@@ -641,6 +660,75 @@ internal static class FakeAdminApi
             guest.GuestExpiresAt = DateTimeOffset.UtcNow.AddDays(body.TryGetProperty("expiresInDays", out var d) ? d.GetInt32() : 30);
             return Ok(GuestJson(guest));
         });
+        // Organisational units (OpenAPI admin-v1: /org-units, /users/{id}/org-unit).
+        object OrgUnitJson(FakeOrgUnit o) => new { id = o.Id, parentId = o.ParentId, name = o.Name };
+        a.MapGet("/org-units", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);
+            if (c is null) return err!;
+            return Ok(blueId.Data.OrgUnits.Values.Where(o => o.TenantId == c.Tid).Select(OrgUnitJson).ToList());
+        });
+        a.MapPost("/org-units", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, OrgUnitWriters);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            var name = body.TryGetProperty("name", out var n) ? n.GetString()?.Trim() : null;
+            if (string.IsNullOrEmpty(name) || name.Length > 128) return Fail(400, "validation_failed", "name");
+            var parent = body.TryGetProperty("parentId", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+            if (parent is not null && !(blueId.Data.OrgUnits.TryGetValue(parent, out var po) && po.TenantId == c.Tid)) return Fail(404, "org_unit_not_found", "parentId");
+            if (blueId.Data.OrgUnits.Values.Any(o => o.TenantId == c.Tid && o.ParentId == parent && string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase))) return Fail(409, "org_unit_name_taken", "name");
+            var unit = new FakeOrgUnit { TenantId = c.Tid, ParentId = parent, Name = name };
+            blueId.Data.OrgUnits[unit.Id] = unit;
+            return Ok(OrgUnitJson(unit));
+        });
+        a.MapMethods("/org-units/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, OrgUnitWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.OrgUnits.TryGetValue(id, out var unit) || unit.TenantId != c.Tid) return Fail(404, "org_unit_not_found");
+            var body = await ReadAsync(ctx);
+            if (body.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String)
+            {
+                var name = n.GetString()!.Trim();
+                if (name.Length is 0 or > 128) return Fail(400, "validation_failed", "name");
+                unit.Name = name;
+            }
+            if (body.TryGetProperty("moveToRoot", out var root) && root.ValueKind == JsonValueKind.True) unit.ParentId = null;
+            else if (body.TryGetProperty("parentId", out var p) && p.ValueKind == JsonValueKind.String)
+            {
+                var parent = p.GetString()!;
+                if (!(blueId.Data.OrgUnits.TryGetValue(parent, out var po) && po.TenantId == c.Tid)) return Fail(404, "org_unit_not_found", "parentId");
+                // A unit cannot move under itself or one of its own units.
+                for (var at = parent; at is not null; at = blueId.Data.OrgUnits.TryGetValue(at, out var x) ? x.ParentId : null)
+                {
+                    if (at == id) return Fail(409, "org_unit_cycle", "parentId");
+                }
+                unit.ParentId = parent;
+            }
+            return Ok(OrgUnitJson(unit));
+        });
+        a.MapDelete("/org-units/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, OrgUnitWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.OrgUnits.TryGetValue(id, out var unit) || unit.TenantId != c.Tid) return Fail(404, "org_unit_not_found");
+            if (blueId.Data.OrgUnits.Values.Any(o => o.ParentId == id) || blueId.Data.Users.Values.Any(u => u.OrgUnitId == id)) return Fail(409, "org_unit_not_empty");
+            blueId.Data.OrgUnits.TryRemove(id, out _);
+            return Ok(new { id });
+        });
+        a.MapPut("/users/{id}/org-unit", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, OrgUnitWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Users.TryGetValue(id, out var u) || u.TenantId != c.Tid) return Fail(404, "user_not_found");
+            var body = await ReadAsync(ctx);
+            var unit = body.TryGetProperty("orgUnitId", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
+            if (unit is not null && !(blueId.Data.OrgUnits.TryGetValue(unit, out var ou) && ou.TenantId == c.Tid)) return Fail(404, "org_unit_not_found", "orgUnitId");
+            u.OrgUnitId = unit;
+            return Ok(UserJson(u));
+        });
+
         a.MapPost("/resource-accounts", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
