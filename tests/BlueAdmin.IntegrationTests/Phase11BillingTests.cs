@@ -95,6 +95,21 @@ public sealed class Phase11BillingTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Licenses_export_lists_BlueIDs_subscriptions_with_products()
+    {
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var r = await b.GetAsync("/api/billing/licenses/export");
+        r.StatusCode.Should().Be(HttpStatusCode.OK);
+        r.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        var csv = await r.Content.ReadAsStringAsync();
+        csv.Should().StartWith("product,sku,seats,used,available");
+        csv.Should().Contain("BlueChat,chat.standard,10,").And.Contain("BlueMail,mail.standard,10,");
+        (await fx.AuditCountAsync("license.export", "all")).Should().BeGreaterThan(0);
+        using var plain = await fx.SignInAsync(fx.PlainUser);
+        (await plain.GetAsync("/api/billing/licenses/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task A_tenant_without_an_account_at_the_provider_sees_not_found_not_an_error()
     {
         fx.Billing.NoAccount.Add(BlueAdminFixture.TenantA);

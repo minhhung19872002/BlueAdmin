@@ -919,7 +919,9 @@
     "notBought": "Chưa mua",
     "trial": "Dùng thử",
     "expiresSoon": "Sắp hết hạn",
-    "validTo": "Đến {{date}}"
+    "validTo": "Đến {{date}}",
+    "exportLicenses": "Xuất CSV",
+    "autoClaimAwaiting": "Tự nhận giấy phép (cấp khi một người mở sản phẩm lần đầu): chờ BlueID (B-23)."
   },
   "domains": {
     "add": "Thêm tên miền",

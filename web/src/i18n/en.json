@@ -919,7 +919,9 @@
     "notBought": "Not bought",
     "trial": "Trial",
     "expiresSoon": "Expires soon",
-    "validTo": "Until {{date}}"
+    "validTo": "Until {{date}}",
+    "exportLicenses": "Export to CSV",
+    "autoClaimAwaiting": "Auto-claim policy (licenses given when someone first opens a product): waiting for BlueID (B-23)."
   },
   "domains": {
     "add": "Add domain",

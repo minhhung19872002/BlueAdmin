@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useBilling, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
@@ -41,7 +42,13 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       {d && licenses && (
         <Space className="ba-toolbar">
           <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>
+          <Button icon={<DownloadOutlined />} href="/api/billing/licenses/export">
+            {t('billing.exportLicenses')}
+          </Button>
         </Space>
+      )}
+      {d && licenses && (
+        <Alert type="info" showIcon role="status" className="ba-gap" title={t('billing.autoClaimAwaiting')} />
       )}
       {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} />}
       <Table

@@ -85,3 +85,31 @@ public sealed class CreatePurchaseRequestHandler(IBlueAdminDb db, ICurrentAdmin 
         return new PurchaseRequestDto(request.Id, request.Number, request.ResponseDueAt.Value);
     }
 }
+
+/// <summary>Licenses › Export (A-048): BlueID's subscriptions as CSV, with the product each SKU belongs to.</summary>
+public sealed record ExportLicenses : IRequest<string>;
+
+public sealed class ExportLicensesHandler(IBlueIdAdmin blueIdAdmin, IProductAdmin products, IActionRecorder recorder) : IRequestHandler<ExportLicenses, string>
+{
+    public async Task<string> Handle(ExportLicenses request, CancellationToken ct)
+    {
+        var subs = (await blueIdAdmin.ListSubscriptionsAsync(ct)).OrThrow();
+        var sb = new System.Text.StringBuilder(Csv.Bom);
+        sb.Append("product,sku,seats,used,available,validFrom,validTo,status,trial\r\n");
+        foreach (var s in subs.OrderBy(s => s.Sku, StringComparer.Ordinal))
+        {
+            var product = products.Products.FirstOrDefault(p => p.Skus.Contains(s.Sku, StringComparer.Ordinal))?.Name ?? "";
+            sb.AppendJoin(',', new[]
+            {
+                product, s.Sku, Num(s.Seats), Num(s.Used), Num(Math.Max(0, s.Seats - s.Used)),
+                s.ValidFrom?.ToString("O", CultureInfo.InvariantCulture) ?? "", s.ValidTo?.ToString("O", CultureInfo.InvariantCulture) ?? "",
+                s.Status ?? "", s.IsTrial ? "true" : "false",
+            }.Select(Csv.Escape)).Append("\r\n");
+        }
+        await recorder.RecordAsync("license.export", "licenses", "all", null, true,
+            details: new Dictionary<string, string> { ["rows"] = Num(subs.Count) }, ct: ct);
+        return sb.ToString();
+    }
+
+    private static string Num(int n) => n.ToString(CultureInfo.InvariantCulture);
+}

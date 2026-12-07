@@ -18,6 +18,14 @@ public sealed class BillingController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.BillingRead)]
     public Task<BillingDto> Get(CancellationToken ct) => mediator.Send(new GetBilling(), ct);
 
+    [HttpGet("licenses/export")]
+    [RequirePermission(Permission.BillingRead)]
+    public async Task<IActionResult> ExportLicenses(CancellationToken ct)
+    {
+        var csv = await mediator.Send(new ExportLicenses(), ct);
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"licenses-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     [HttpPost("purchase-requests")]
     [RequirePermission(Permission.PurchaseRequest)]
     public async Task<IActionResult> Purchase([FromBody] CreatePurchaseRequest body, CancellationToken ct)
