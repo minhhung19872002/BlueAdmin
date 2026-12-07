@@ -169,6 +169,9 @@ const ReportsPage = lazy(() =>
     default: m.ReportsPage,
   })),
 );
+const AdoptionPage = lazy(() =>
+  import("../modules/reports/AdoptionPage").then((m) => ({ default: m.AdoptionPage })),
+);
 const AuditPage = lazy(() =>
   import("../modules/reports/AuditPage").then((m) => ({
     default: m.AuditPage,
@@ -339,7 +342,10 @@ function SignedInApp() {
             </>
           )}
           {data.permissions.includes("ReportsRead") && (
-            <Route path="/reports" element={<ReportsPage me={data} />} />
+            <>
+              <Route path="/reports" element={<ReportsPage me={data} />} />
+              <Route path="/reports/adoption" element={<AdoptionPage />} />
+            </>
           )}
           {data.permissions.includes("Operator") && (
             <>

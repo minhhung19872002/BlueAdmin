@@ -176,3 +176,23 @@ export interface AdminCenter {
 }
 
 export const useAdminCenters = () => useQuery({ queryKey: ['admin-centers'], queryFn: ({ signal }) => http.get<AdminCenter[]>('/api/admin-centers', signal) });
+
+/** Adoption score (A-082): people active per category over the period, from the products' adoption reports (contract 10.3). */
+export interface AdoptionCategory {
+  key: string;
+  measured: boolean;
+  activeUsers: number;
+  percent: number | null;
+  products: string[];
+}
+
+export interface Adoption {
+  period: string;
+  people: Source<number>;
+  score: number | null;
+  categories: AdoptionCategory[];
+  sources: Source<string[]>[];
+}
+
+export const useAdoption = (period: string) =>
+  useQuery({ queryKey: ['adoption', period], queryFn: ({ signal }) => http.get<Adoption>(`/api/reports/adoption?period=${period}`, signal), placeholderData: keepPreviousData });

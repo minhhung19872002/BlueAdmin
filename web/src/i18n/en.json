@@ -81,7 +81,8 @@
     "billing.marketplace": "Marketplace",
     "settings.apps": "Integrated apps",
     "settings.crossTenant": "Cross-tenant access",
-    "health.directorySync": "Directory sync status"
+    "health.directorySync": "Directory sync status",
+    "reports.adoption": "Adoption score"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -2040,5 +2041,31 @@
   "pwa": {
     "install": "Install the admin app",
     "offline": "You are offline. What you see may be out of date; changes need a connection."
+  },
+  "adoption": {
+    "title": "Adoption score",
+    "intro": "How many people use each kind of collaboration, from what the Blue apps measure. The score is the average of the measured categories.",
+    "score": "Score",
+    "outOf": "out of 100",
+    "people": "{{count}} enabled members",
+    "active": "{{count}} people active",
+    "notMeasured": "No app measures this yet",
+    "measuredBy": "Measured by {{products}}",
+    "notProvided": "{{system}} does not provide adoption data yet",
+    "period": "Period",
+    "cat": {
+      "communication": "Communication",
+      "meetings": "Meetings",
+      "contentCollaboration": "Content collaboration",
+      "teamwork": "Teamwork",
+      "mobility": "Mobility"
+    },
+    "catHelp": {
+      "communication": "Sent mail or chat messages",
+      "meetings": "Joined or organized meetings",
+      "contentCollaboration": "Shared, edited or commented on files",
+      "teamwork": "Worked in team channels or team sites",
+      "mobility": "Used a Blue mobile app"
+    }
   }
 }

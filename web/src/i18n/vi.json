@@ -81,7 +81,8 @@
     "billing.marketplace": "Cửa hàng",
     "settings.apps": "Ứng dụng tích hợp",
     "settings.crossTenant": "Truy cập liên tổ chức",
-    "health.directorySync": "Trạng thái đồng bộ thư mục"
+    "health.directorySync": "Trạng thái đồng bộ thư mục",
+    "reports.adoption": "Điểm áp dụng"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -2040,5 +2041,31 @@
   "pwa": {
     "install": "Cài ứng dụng quản trị",
     "offline": "Bạn đang ngoại tuyến. Thông tin có thể đã cũ; thay đổi cần có kết nối."
+  },
+  "adoption": {
+    "title": "Điểm áp dụng",
+    "intro": "Bao nhiêu người dùng từng kiểu cộng tác, theo số liệu các ứng dụng Blue đo được. Điểm là trung bình của các mục có số liệu.",
+    "score": "Điểm",
+    "outOf": "trên 100",
+    "people": "{{count}} thành viên đang bật",
+    "active": "{{count}} người có hoạt động",
+    "notMeasured": "Chưa ứng dụng nào đo mục này",
+    "measuredBy": "Đo bởi {{products}}",
+    "notProvided": "{{system}} chưa cung cấp số liệu áp dụng",
+    "period": "Kỳ",
+    "cat": {
+      "communication": "Liên lạc",
+      "meetings": "Cuộc họp",
+      "contentCollaboration": "Cộng tác nội dung",
+      "teamwork": "Làm việc nhóm",
+      "mobility": "Di động"
+    },
+    "catHelp": {
+      "communication": "Gửi thư hoặc tin nhắn",
+      "meetings": "Tham gia hoặc tổ chức cuộc họp",
+      "contentCollaboration": "Chia sẻ, sửa hoặc bình luận tệp",
+      "teamwork": "Làm việc trong kênh nhóm hoặc site nhóm",
+      "mobility": "Dùng ứng dụng Blue trên di động"
+    }
   }
 }

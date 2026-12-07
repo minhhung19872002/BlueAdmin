@@ -714,6 +714,29 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Shows_the_adoption_score_per_category(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/reports/adoption");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Adoption score", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Communication" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("BlueDrive does not provide adoption data yet").WaitForAsync();
+            await page.GetByText("No app measures this yet").First.WaitForAsync();
+            await page.GetByText("7 days", new() { Exact = true }).ClickAsync();
+            await page.GetByText("Measured by BlueChat").First.WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"adoption {width}x{height}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Is_an_installable_app_that_opens_offline()
     {

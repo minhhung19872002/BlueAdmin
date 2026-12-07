@@ -44,6 +44,13 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     public FakeProductMode Mode { get; set; } = FakeProductMode.Normal;
     public TimeSpan ProvisionDelay { get; set; } = TimeSpan.FromMilliseconds(300);
 
+    /// <summary>
+    /// The <c>adoption</c> report (contract 10.3) per tenant: the categories measured and, per sub, active days in each. A tenant without
+    /// an entry gets a default: MAIL measures communication, CHAT communication/meetings/teamwork/mobility, DRIVE does not provide it (404).
+    /// Pages hold two people, so paging is exercised.
+    /// </summary>
+    public ConcurrentDictionary<string, (string[] Categories, Dictionary<string, Dictionary<string, int>> Users)> Adoption { get; } = new();
+
     /// <summary>sub → (state, since).</summary>
     public ConcurrentDictionary<string, (string State, DateTimeOffset Since)> Provisioning { get; } = new();
     public ConcurrentDictionary<string, Dictionary<string, JsonElement>> Cards { get; } = new();
@@ -520,6 +527,33 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 var users = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal).ToList();
                 var rows = users.Select(u => new Dictionary<string, object> { ["user"] = new { id = u.Id, displayName = u.DisplayName, userPrincipalName = u.Upn }, ["bytes"] = 1024L * 1024 * (u.Upn.Length) }).ToList();
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "bytes", type = "bytes", label = "Storage" } }, rows, nextCursor = (string?)null }, ctx);
+            }
+            if (name == "adoption")
+            {
+                if (days > 30) return Fail(400, "period_unsupported");
+                string[] cats;
+                Dictionary<string, Dictionary<string, int>> people;
+                if (Adoption.TryGetValue(tid!, out var set)) (cats, people) = set;
+                else
+                {
+                    cats = Key switch { "MAIL" => ["communication"], "CHAT" => ["communication", "meetings", "teamwork", "mobility"], _ => [] };
+                    if (cats.Length == 0) return Fail(404, "report_not_found");
+                    var i = 0;
+                    people = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal)
+                        .ToDictionary(u => u.Id, _ => { i++; return cats.Select((c, k) => (c, (i + k) % 3)).ToDictionary(x => x.c, x => x.Item2); });
+                }
+                var offset = int.TryParse(ctx.Request.Query["cursor"], out var o) ? o : 0;
+                var users = blueId.Data.Users;
+                var slice = people.OrderBy(x => x.Key, StringComparer.Ordinal).Skip(offset).Take(2).ToList();
+                var rows = slice.Select(x =>
+                {
+                    var row = new Dictionary<string, object> { ["user"] = new { id = x.Key, displayName = users.TryGetValue(x.Key, out var u) ? u.DisplayName : x.Key, userPrincipalName = users.TryGetValue(x.Key, out var v) ? v.Upn : x.Key } };
+                    foreach (var c in cats) row[c] = x.Value.TryGetValue(c, out var n) ? n : 0;
+                    return row;
+                }).ToList();
+                var next = offset + 2 < people.Count ? (offset + 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+                var columns = new object[] { new { key = "user", type = "user", label = "User" } }.Concat(cats.Select(c => (object)new { key = c, type = "int", label = c })).ToArray();
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns, rows, nextCursor = next }, ctx);
             }
             return Fail(404, "report_not_found");
         });

@@ -399,6 +399,23 @@ mang `"tags": ["security"]` (vd. chia sẻ ra ngoài, chuyển tiếp thư ra ng
   kỳ), tối đa 1 000 000 dòng.
 - Kỳ không hỗ trợ → `400 period_unsupported`; tên lạ → `404 report_not_found`.
 
+### 10.3. Báo cáo `adoption` — điểm áp dụng (thêm 2026-12-07, tuỳ chọn)
+
+Cho trang Điểm áp dụng (A-082). Báo cáo `PER_USER` tên `adoption`, kỳ `D7` và `D30`, như 10.2 (phân trang, `400 period_unsupported`):
+cột `user` rồi **chỉ** các cột hạng mục sản phẩm đo được, kiểu `int` = **số ngày trong kỳ** người đó có hoạt động thuộc hạng mục:
+
+| Cột | Hoạt động | Ai nên đo |
+|---|---|---|
+| `communication` | Gửi thư, gửi tin nhắn | BlueMail, BlueChat |
+| `meetings` | Tham gia hoặc tổ chức cuộc họp | BlueChat |
+| `contentCollaboration` | Chia sẻ, sửa, bình luận tệp | BlueDrive, BlueOffice |
+| `teamwork` | Đăng trong kênh nhóm, làm việc trong site nhóm | BlueChat, BlueDrive |
+| `mobility` | Dùng ứng dụng di động của sản phẩm | mọi sản phẩm có app di động |
+
+- Chỉ cần dòng cho người có ít nhất một hạng mục > 0. Không có cột tên khác ngoài `user` (10.2).
+- BlueAdmin gộp: một người tính **một lần** mỗi hạng mục dù nhiều sản phẩm thấy; tỉ lệ = số người / số thành viên đang bật (BlueID);
+  điểm = trung bình tỉ lệ các hạng mục có sản phẩm đo. Sản phẩm chưa có báo cáo → `404 report_not_found`: trang ghi "chưa cung cấp".
+
 ## 11. `GET /blueadmin/v1/audit` — nhật ký cho trang tìm nhật ký gộp
 
 ```
@@ -491,3 +508,4 @@ GET /blueadmin/v1/audit?from=2026-12-01T00:00:00Z&to=2026-12-06T00:00:00Z&actor=
 | Phiên bản | Ngày | Thay đổi |
 |---|---|---|
 | 1.0 | 2026-12-06 | Bản đầu (Phase 0). Chờ chủ sản phẩm duyệt; yêu cầu tới từng sản phẩm: `docs/yeu-cau/` |
+| 1.0 (mở rộng) | 2026-12-07 | Thêm 10.3 báo cáo `adoption` (tuỳ chọn, thiếu → `404 report_not_found`). Không đổi nghĩa gì sẵn có |

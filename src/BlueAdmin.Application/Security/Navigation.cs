@@ -64,6 +64,7 @@ public static class Navigation
         new("reports", "reports", "/reports", Permission.ReportsRead, false,
         [
             Leaf("reports.usage", "reports", "/reports", Permission.ReportsRead, false),
+            Leaf("reports.adoption", "reports", "/reports/adoption", Permission.ReportsRead, false),
             Leaf("reports.audit", "reports", "/reports/audit", Permission.AuditRead, false),
         ]),
         Leaf("support", "support", "/support", Permission.SupportRead),
