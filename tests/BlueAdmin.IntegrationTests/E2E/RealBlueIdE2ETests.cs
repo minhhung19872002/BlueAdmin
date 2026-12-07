@@ -945,6 +945,15 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         card.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok", "card (P-CHAT-04)");
         var plan = (await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding")).GetRawText();
         plan.Should().Contain("transferTeamOwnership").And.Contain("removeFromTeams", "offboarding steps (P-CHAT-05)");
+        // P-CHAT-12: the adoption report counts BlueChat in communication, meetings, teamwork and mobility.
+        foreach (var period in new[] { "D7", "D30" })
+        {
+            var adoption = await Get("/api/reports/adoption?period=" + period);
+            adoption.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "CHAT").GetProperty("state").GetString().Should().Be("Ok", "adoption report (P-CHAT-12)");
+            foreach (var key in new[] { "communication", "meetings", "teamwork", "mobility" })
+                adoption.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("key").GetString() == key).GetProperty("products").EnumerateArray()
+                    .Select(x => x.GetString()).Should().Contain("BlueChat", key + " is measured by BlueChat");
+        }
 
         // A real run needs BlueChat's own test person: only the product step, no BlueID step. BlueChat answers 200 at once (no operation).
         if (leaver is not null)
