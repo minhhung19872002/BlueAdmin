@@ -179,6 +179,29 @@
       "bill": "Xem hoá đơn",
       "next": "Tiếp",
       "people": "Người (tối đa 20)"
+    },
+    "simple": {
+      "label": "Việc thường ngày",
+      "users": "Người dùng",
+      "teams": "Nhóm",
+      "products": "Sản phẩm",
+      "changes": "Thay đổi sắp tới",
+      "setup": "Thiết lập",
+      "allUsers": "Tất cả người dùng ({{count}})",
+      "allGroups": "Tất cả nhóm",
+      "allProducts": "Tất cả sản phẩm",
+      "groupName": "Nhóm",
+      "groupMail": "Địa chỉ thư",
+      "license": "Giấy phép",
+      "seats": "Số ghế",
+      "seatsUsed": "Đã dùng {{used}}/{{seats}}",
+      "status": "Trạng thái",
+      "expiresSoon": "Sắp hết hạn",
+      "trial": "Dùng thử",
+      "noChanges": "Không có thay đổi sắp tới",
+      "actBy": "Cần làm trước {{date}}",
+      "setupDone": "Xong {{done}}/{{total}} bước",
+      "openSetup": "Mở hướng dẫn thiết lập"
     }
   },
   "state": {

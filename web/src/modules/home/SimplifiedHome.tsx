@@ -1,0 +1,309 @@
+import { useState } from "react";
+import { Button, List, Radio, Space, Table, Tag, Typography } from "antd";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router-dom";
+import { can, type Me } from "../../api/me";
+import { useUsers, type UserRow } from "../../api/users";
+import { useGroups, type Group } from "../../api/groups";
+import {
+  useBilling,
+  useSetupGuide,
+  type Subscription,
+} from "../../api/billing";
+import { usePosts } from "../../api/service";
+import { SourceState } from "../../components/SourceState";
+
+type View = "users" | "teams" | "products" | "changes" | "setup";
+
+const stepColor: Record<string, string> = {
+  Done: "success",
+  Todo: "warning",
+  Blocked: "error",
+};
+
+/**
+ * The simplified view of home (admin center "simplified view", A-008): the everyday lists in tabs — people, groups, products,
+ * upcoming changes and setup — each with its own first step. Tabs follow the admin's permissions.
+ */
+export function SimplifiedHome({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const views = (
+    [
+      ["users", "UsersRead"],
+      ["teams", "GroupsRead"],
+      ["products", "BillingRead"],
+      ["changes", "MessagesRead"],
+      ["setup", "DomainsRead"],
+    ] as const
+  ).filter(([, p]) => can(me, p));
+  const [view, setView] = useState<View | undefined>(views[0]?.[0]);
+  if (!view) return null;
+
+  return (
+    <section aria-label={t("home.simple.label")} className="ba-gap">
+      {/* Radio buttons wrap on a phone; antd's tab overflow button breaks the tablist role there. */}
+      <Radio.Group
+        optionType="button"
+        buttonStyle="solid"
+        value={view}
+        onChange={(e) => setView(e.target.value as View)}
+        options={views.map(([k]) => ({
+          value: k,
+          label: t(`home.simple.${k}`),
+        }))}
+      />
+      <div className="ba-gap">
+        {view === "users" && <UsersTab me={me} />}
+        {view === "teams" && <TeamsTab me={me} />}
+        {view === "products" && <ProductsTab />}
+        {view === "changes" && <ChangesTab />}
+        {view === "setup" && <SetupTab />}
+      </div>
+    </section>
+  );
+}
+
+function UsersTab({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const q = useUsers({
+    view: "active",
+    search: "",
+    orderBy: "displayName",
+    top: 10,
+    cursor: null,
+  });
+  const d = q.data;
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Space wrap>
+        {can(me, "UsersWrite") && (
+          <Button type="primary" onClick={() => navigate("/users?add=1")}>
+            {t("home.quick.addUser")}
+          </Button>
+        )}
+        <Link to="/users">
+          {t("home.simple.allUsers", { count: d?.count ?? 0 })}
+        </Link>
+      </Space>
+      {d && !d.users.ok && (
+        <SourceState
+          result={d.users}
+          systemName={t("systems.ID")}
+          onRetry={() => void q.refetch()}
+        />
+      )}
+      <div
+        className="ba-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={t("home.simple.users")}
+      >
+        <Table<UserRow>
+          rowKey="id"
+          size="small"
+          pagination={false}
+          loading={q.isPending}
+          dataSource={d?.users.value ?? []}
+          columns={[
+            {
+              title: t("users.col.displayName"),
+              key: "name",
+              render: (_, u) => (
+                <Link to={`/users/${encodeURIComponent(u.id)}`}>
+                  {u.displayName}
+                </Link>
+              ),
+            },
+            {
+              title: t("users.col.userPrincipalName"),
+              dataIndex: "userPrincipalName",
+            },
+          ]}
+        />
+      </div>
+    </Space>
+  );
+}
+
+function TeamsTab({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const q = useGroups("", "", null);
+  const d = q.data;
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Space wrap>
+        {can(me, "GroupsWrite") && (
+          <Button type="primary" onClick={() => navigate("/groups?add=1")}>
+            {t("home.quick.addGroup")}
+          </Button>
+        )}
+        <Link to="/groups">{t("home.simple.allGroups")}</Link>
+      </Space>
+      {d && !d.groups.ok && (
+        <SourceState
+          result={d.groups}
+          systemName={t("systems.ID")}
+          onRetry={() => void q.refetch()}
+        />
+      )}
+      <div
+        className="ba-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={t("home.simple.teams")}
+      >
+        <Table<Group>
+          rowKey="id"
+          size="small"
+          pagination={false}
+          loading={q.isPending}
+          dataSource={(d?.groups.value ?? []).slice(0, 10)}
+          columns={[
+            {
+              title: t("home.simple.groupName"),
+              key: "name",
+              render: (_, g) => g.displayName,
+            },
+            { title: t("home.simple.groupMail"), dataIndex: "mail" },
+          ]}
+        />
+      </div>
+    </Space>
+  );
+}
+
+function ProductsTab() {
+  const { t } = useTranslation();
+  const q = useBilling();
+  const subs = q.data?.subscriptions;
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Link to="/billing">{t("home.simple.allProducts")}</Link>
+      {subs && !subs.ok && (
+        <SourceState
+          result={subs}
+          systemName={t("systems.ID")}
+          onRetry={() => void q.refetch()}
+        />
+      )}
+      <div
+        className="ba-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={t("home.simple.products")}
+      >
+        <Table<Subscription>
+          rowKey="sku"
+          size="small"
+          pagination={false}
+          loading={q.isPending}
+          dataSource={subs?.value ?? []}
+          columns={[
+            {
+              title: t("home.simple.license"),
+              dataIndex: "sku",
+              render: (s: string) => s,
+            },
+            {
+              title: t("home.simple.seats"),
+              key: "seats",
+              render: (_, s) =>
+                t("home.simple.seatsUsed", { used: s.used, seats: s.seats }),
+            },
+            {
+              title: t("home.simple.status"),
+              key: "status",
+              render: (_, s) =>
+                s.expiresSoon ? (
+                  <Tag color="warning">{t("home.simple.expiresSoon")}</Tag>
+                ) : s.isTrial ? (
+                  <Tag>{t("home.simple.trial")}</Tag>
+                ) : null,
+            },
+          ]}
+        />
+      </div>
+    </Space>
+  );
+}
+
+function ChangesTab() {
+  const { t } = useTranslation();
+  const q = usePosts({
+    view: "inbox",
+    service: "",
+    category: "PlanForChange",
+    tag: "",
+    q: "",
+    skip: 0,
+  });
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Link to="/messages">{t("notifications.allPosts")}</Link>
+      <List
+        size="small"
+        bordered
+        loading={q.isPending}
+        locale={{ emptyText: t("home.simple.noChanges") }}
+        dataSource={(q.data?.items ?? []).slice(0, 10)}
+        renderItem={(p) => (
+          <List.Item>
+            <Space orientation="vertical" size={0}>
+              <Link to={`/messages/${encodeURIComponent(p.id)}`}>
+                {p.title}
+              </Link>
+              {p.actBy && (
+                <Typography.Text type="secondary">
+                  {t("home.simple.actBy", {
+                    date: new Date(p.actBy).toLocaleDateString(),
+                  })}
+                </Typography.Text>
+              )}
+            </Space>
+          </List.Item>
+        )}
+      />
+    </Space>
+  );
+}
+
+function SetupTab() {
+  const { t } = useTranslation();
+  const q = useSetupGuide();
+  return (
+    <Space orientation="vertical" className="ba-full">
+      {q.data && (
+        <Typography.Text>
+          {t("home.simple.setupDone", {
+            done: q.data.done,
+            total: q.data.total,
+          })}
+        </Typography.Text>
+      )}
+      <List
+        size="small"
+        bordered
+        loading={q.isPending}
+        dataSource={q.data?.steps ?? []}
+        renderItem={(s) => (
+          <List.Item
+            extra={
+              <Tag color={stepColor[s.state] ?? "warning"}>
+                {t(`setup.state.${s.state}`, { defaultValue: s.state })}
+              </Tag>
+            }
+          >
+            {s.url && s.url.startsWith("/") ? (
+              <Link to={s.url}>{t(`setup.step.${s.key}.title`)}</Link>
+            ) : (
+              t(`setup.step.${s.key}.title`)
+            )}
+          </List.Item>
+        )}
+      />
+      <Link to="/setup">{t("home.simple.openSetup")}</Link>
+    </Space>
+  );
+}

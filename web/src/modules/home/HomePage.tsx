@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { can, useSavePrefs, type HomeCard, type Me } from '../../api/me';
 import { CardBody } from './HomeCards';
 import { QuickActions } from './QuickActions';
+import { SimplifiedHome } from './SimplifiedHome';
 
 /** Where each home card leads and who may see it (same permissions as the server navigation). */
 const cardTargets: Record<string, { path: string; permission: string }> = {
@@ -70,6 +71,7 @@ export function HomePage({ me }: { me: Me }) {
         )}
       </Space>
       {!editing && <QuickActions me={me} />}
+      {!editing && me.prefs.simplifiedView && <SimplifiedHome me={me} />}
       <Row gutter={[16, 16]}>
         {layout
           .filter((c) => editing || c.visible)

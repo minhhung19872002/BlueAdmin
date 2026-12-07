@@ -564,6 +564,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Simplified_view_shows_everyday_tabs_on_home(int width, int height)
+    {
+        var tag = "simple" + Guid.NewGuid().ToString("N")[..6];
+        var admin = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Simple " + tag, "GLOBAL_ADMIN");
+        var page = await fx.SignInAsync(admin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/");
+        // The header switch is hidden on a phone: the preference is saved as the switch does.
+        var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        (await page.APIRequest.PutAsync(fx.BaseUrl + "/api/me/prefs", new() { DataObject = new { simplifiedView = true }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } })).Ok.Should().BeTrue();
+        await page.ReloadAsync();
+        var tasks = page.GetByRole(AriaRole.Region, new() { Name = "Everyday tasks" });
+        await tasks.GetByRole(AriaRole.Link, new() { NameRegex = new Regex("^All users") }).WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, $"simplified users {width}x{height}");
+        foreach (var (tab, expect) in new[] { ("Teams & groups", "All groups"), ("Products", "All products"), ("Upcoming changes", "Open the message center"), ("Setup", "Open the setup guide") })
+        {
+            await tasks.GetByText(tab, new() { Exact = true }).ClickAsync();
+            await tasks.GetByRole(AriaRole.Link, new() { Name = expect }).WaitForAsync(new() { Timeout = 20_000 });
+        }
+        await AssertAccessibleAsync(page, $"simplified setup {width}x{height}");
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Customizes_the_navigation_and_shows_only_pinned_entries()
     {

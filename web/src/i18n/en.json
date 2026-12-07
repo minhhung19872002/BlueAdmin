@@ -179,6 +179,29 @@
       "bill": "View your bill",
       "next": "Next",
       "people": "People (up to 20)"
+    },
+    "simple": {
+      "label": "Everyday tasks",
+      "users": "Users",
+      "teams": "Teams & groups",
+      "products": "Products",
+      "changes": "Upcoming changes",
+      "setup": "Setup",
+      "allUsers": "All users ({{count}})",
+      "allGroups": "All groups",
+      "allProducts": "All products",
+      "groupName": "Group",
+      "groupMail": "Email address",
+      "license": "License",
+      "seats": "Seats",
+      "seatsUsed": "{{used}} of {{seats}} used",
+      "status": "Status",
+      "expiresSoon": "Expires soon",
+      "trial": "Trial",
+      "noChanges": "No upcoming changes",
+      "actBy": "Act by {{date}}",
+      "setupDone": "{{done}} of {{total}} steps done",
+      "openSetup": "Open the setup guide"
     }
   },
   "state": {
