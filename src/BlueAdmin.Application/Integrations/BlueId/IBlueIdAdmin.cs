@@ -240,6 +240,15 @@ public interface IBlueIdAdmin
     /// <summary><c>POST /admin/v1/enterprise-apps/{appId}/assignments</c> — a user or a group (members transitively).</summary>
     Task<SourceResult<AppAssignment>> AssignAppAsync(string appId, string? userId, string? groupId, string? name, CancellationToken ct);
 
+    /// <summary><c>PUT /admin/v1/enterprise-apps/{appId}/provisioning</c> — SCIM push to the app; the token is write-only (null keeps it).</summary>
+    Task<SourceResult<bool>> SetAppProvisioningAsync(string appId, string targetUrl, string? token, bool enabled, string? name, CancellationToken ct);
+
+    /// <summary><c>DELETE /admin/v1/enterprise-apps/{appId}/provisioning</c>.</summary>
+    Task<SourceResult<bool>> RemoveAppProvisioningAsync(string appId, string? name, CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/enterprise-apps/saml-certificate/rotate</c> — new IdP signing certificate; the old one stays in metadata 30 days.</summary>
+    Task<SourceResult<bool>> RotateSamlCertificateAsync(CancellationToken ct);
+
     /// <summary><c>DELETE /admin/v1/enterprise-apps/assignments/{id}</c>.</summary>
     Task<SourceResult<bool>> UnassignAppAsync(string assignmentId, string? name, CancellationToken ct);
 

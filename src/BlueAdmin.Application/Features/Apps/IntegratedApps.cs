@@ -100,3 +100,38 @@ public sealed class UnassignAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandl
 {
     public async Task<bool> Handle(UnassignApp r, CancellationToken ct) => (await blueIdAdmin.UnassignAppAsync(r.AssignmentId, r.Name, ct)).OrThrow();
 }
+
+/// <summary>
+/// SCIM push to an app (contract 4.4/4.5): https target, token write-only — null keeps the stored one (BlueID requires one for a new URL:
+/// <c>outbound_token_required_for_new_url</c>).
+/// </summary>
+public sealed record SetAppProvisioning(string AppId, string? TargetUrl, string? Token, bool Enabled, string? Name) : IRequest<bool>;
+
+public sealed class SetAppProvisioningHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SetAppProvisioning, bool>
+{
+    public async Task<bool> Handle(SetAppProvisioning r, CancellationToken ct)
+    {
+        var url = r.TargetUrl?.Trim();
+        if (string.IsNullOrEmpty(url) || url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)
+        {
+            throw AppException.Invalid("field_invalid", "targetUrl");
+        }
+        var token = string.IsNullOrWhiteSpace(r.Token) ? null : r.Token.Trim();
+        if (token is { Length: > 4096 }) throw AppException.Invalid("field_invalid", "token");
+        return (await blueIdAdmin.SetAppProvisioningAsync(r.AppId, url, token, r.Enabled, r.Name, ct)).OrThrow();
+    }
+}
+
+public sealed record RemoveAppProvisioning(string AppId, string? Name) : IRequest<bool>;
+
+public sealed class RemoveAppProvisioningHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RemoveAppProvisioning, bool>
+{
+    public async Task<bool> Handle(RemoveAppProvisioning r, CancellationToken ct) => (await blueIdAdmin.RemoveAppProvisioningAsync(r.AppId, r.Name, ct)).OrThrow();
+}
+
+public sealed record RotateSamlCertificate : IRequest<bool>;
+
+public sealed class RotateSamlCertificateHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RotateSamlCertificate, bool>
+{
+    public async Task<bool> Handle(RotateSamlCertificate r, CancellationToken ct) => (await blueIdAdmin.RotateSamlCertificateAsync(ct)).OrThrow();
+}

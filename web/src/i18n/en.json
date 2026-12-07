@@ -1923,7 +1923,12 @@
       "help": "Give these to the app you add: it trusts BlueID as its SAML identity provider.",
       "entityId": "Entity ID",
       "ssoUrl": "Single sign-on URL",
-      "metadataUrl": "Metadata URL"
+      "metadataUrl": "Metadata URL",
+      "certificates": "Signing certificates",
+      "rotate": "Rotate certificate",
+      "rotateConfirm": "Rotate the SAML signing certificate?",
+      "rotateHelp": "BlueID signs with a new certificate right away. The current one stays in the metadata for 30 days: give every SAML app the new certificate (or the metadata URL) before then.",
+      "rotated": "New signing certificate in use"
     },
     "source": "App details",
     "sourceMETADATA": "Paste metadata",
@@ -1955,7 +1960,40 @@
     "deleteApp": "Delete app",
     "deleteConfirm": "Delete {{name}}?",
     "deleteHelp": "People can no longer sign in to it with BlueID.",
-    "deleted": "App deleted"
+    "deleted": "App deleted",
+    "edit": "Edit",
+    "editTitle": "Edit {{name}}",
+    "sloUrl": "Single logout URL (optional)",
+    "cert": {
+      "thumbprint": "Thumbprint",
+      "notAfter": "Expires",
+      "active": "In use",
+      "previous": "Previous",
+      "signing": "App's signing certificate",
+      "encryption": "App's encryption certificate",
+      "paste": "Paste a PEM or base64 certificate to replace; leave empty to keep",
+      "current": "Current: {{thumbprint}}, expires {{date}}",
+      "none": "None",
+      "removeSigning": "Remove the signing certificate",
+      "removeEncryption": "Remove the encryption certificate",
+      "method": "Encryption method"
+    },
+    "scim": {
+      "title": "Provisioning (SCIM)",
+      "help": "BlueID creates and updates the assigned people in the app every 5 minutes and deactivates those who lose access.",
+      "on": "On: sending to {{url}}",
+      "paused": "Paused: {{url}}",
+      "none": "Not set up",
+      "url": "SCIM endpoint (https)",
+      "token": "Bearer token of the app",
+      "tokenKeep": "Leave empty to keep the saved token. It is never shown again.",
+      "enabled": "Send changes",
+      "save": "Save provisioning",
+      "stop": "Stop provisioning",
+      "stopConfirm": "Stop provisioning to {{name}}?",
+      "stopHelp": "The endpoint and token are removed. People already in the app stay there.",
+      "stopped": "Provisioning stopped"
+    }
   },
   "crossTenant": {
     "intro": "How people of your organization and of other Blue organizations work together: as guests, by chat and calls (external access) and in shared channels (direct connect). Both organizations must allow it.",

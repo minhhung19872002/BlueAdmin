@@ -22,8 +22,11 @@ import {
   useAppAssignments,
   useAppMutations,
   useIntegratedApps,
+  type AppCertificate,
+  type OutboundProvisioning,
   type SamlAppChange,
 } from "../../api/apps";
+import { ApiError, signInUrl } from "../../api/client";
 import { useGroups } from "../../api/groups";
 import { errorText } from "../../components/Gated";
 import { ErrorView } from "../../components/Pages";
@@ -41,6 +44,11 @@ interface Row {
   assignments: number;
   acsUrl?: string;
   launchUrl?: string | null;
+  sloUrl?: string | null;
+  provisioning: OutboundProvisioning | null;
+  signingCertificate?: AppCertificate | null;
+  encryptionCertificate?: AppCertificate | null;
+  encryptionMethod?: string | null;
 }
 
 /** Integrated apps (A-066): software that signs in with BlueID, who is assigned, and whether only they may sign in (contract 4.5). */
@@ -67,6 +75,11 @@ export function IntegratedAppsPage() {
           assignments: a.assignments,
           acsUrl: a.acsUrl,
           launchUrl: a.launchUrl,
+          sloUrl: a.sloUrl,
+          provisioning: a.provisioning,
+          signingCertificate: a.signingCertificate,
+          encryptionCertificate: a.encryptionCertificate,
+          encryptionMethod: a.encryptionMethod,
         })),
         ...value.oidc.map((a) => ({
           id: a.id,
@@ -76,6 +89,7 @@ export function IntegratedAppsPage() {
           assignmentRequired: a.assignmentRequired,
           enabled: true,
           assignments: a.assignments,
+          provisioning: a.provisioning,
         })),
       ].sort((a, b) => a.name.localeCompare(b.name))
     : [];
@@ -196,6 +210,10 @@ export function IntegratedAppsPage() {
                   ),
                 },
               ]}
+            />
+            <IdpCertificates
+              certificates={value.idp.certificates ?? []}
+              canEdit={d.canEdit}
             />
           </Card>
         </Space>
@@ -326,6 +344,7 @@ function AppDrawer({
   const [userId, setUserId] = useState<string | undefined>();
   const [groupId, setGroupId] = useState<string | undefined>();
   const [groupSearch, setGroupSearch] = useState("");
+  const [editing, setEditing] = useState(false);
   const groups = useGroups("", groupSearch, null);
   const fail = (e: unknown) => void message.error(errorText(t, e));
   if (!row) return <Drawer open={false} onClose={onClose} />;
@@ -338,6 +357,8 @@ function AppDrawer({
             name: row.name,
             entityId: row.identifier,
             acsUrl: row.acsUrl,
+            sloUrl: row.sloUrl ?? null,
+            encryptionMethod: row.encryptionMethod ?? null,
             assignmentRequired: required,
             enabled: row.enabled,
           },
@@ -517,6 +538,11 @@ function AppDrawer({
             </Button>
           </Space>
         )}
+        <Provisioning row={row} canEdit={canEdit} />
+        {canEdit && row.kind === "SAML" && (
+          <Button onClick={() => setEditing(true)}>{t("apps.edit")}</Button>
+        )}
+        {editing && <EditSamlApp row={row} onClose={() => setEditing(false)} />}
         {canEdit && row.kind === "SAML" && (
           <Button
             danger
@@ -541,5 +567,340 @@ function AppDrawer({
         )}
       </Space>
     </Drawer>
+  );
+}
+
+/** The IdP's signing certificates; rotating adds a new active one, the old one stays in the metadata 30 days (contract 4.5). */
+function IdpCertificates({
+  certificates,
+  canEdit,
+}: {
+  certificates: { thumbprint: string; notAfter: string; active: boolean }[];
+  canEdit: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const { message, modal } = App.useApp();
+  const m = useAppMutations();
+  const rotate = () =>
+    modal.confirm({
+      title: t("apps.idp.rotateConfirm"),
+      content: t("apps.idp.rotateHelp"),
+      okText: t("apps.idp.rotate"),
+      onOk: () =>
+        m.rotateCertificate.mutateAsync().then(
+          () => void message.success(t("apps.idp.rotated")),
+          (e: unknown) => {
+            if (e instanceof ApiError && e.code === "reauth_required")
+              window.location.assign(signInUrl(undefined, true));
+            else void message.error(errorText(t, e));
+          },
+        ),
+    });
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Typography.Title level={3} className="ba-h3">
+        {t("apps.idp.certificates")}
+      </Typography.Title>
+      <div
+        className="ba-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={t("apps.idp.certificates")}
+      >
+        <Table
+          rowKey="thumbprint"
+          size="small"
+          pagination={false}
+          dataSource={certificates}
+          columns={[
+            { title: t("apps.cert.thumbprint"), dataIndex: "thumbprint" },
+            {
+              title: t("apps.cert.notAfter"),
+              key: "notAfter",
+              render: (_, c) =>
+                new Date(c.notAfter).toLocaleDateString(i18n.language),
+            },
+            {
+              title: t("apps.col.status"),
+              key: "active",
+              render: (_, c) =>
+                c.active ? (
+                  <Tag color="success">{t("apps.cert.active")}</Tag>
+                ) : (
+                  <Tag>{t("apps.cert.previous")}</Tag>
+                ),
+            },
+          ]}
+        />
+      </div>
+      {canEdit && (
+        <Button loading={m.rotateCertificate.isPending} onClick={rotate}>
+          {t("apps.idp.rotate")}
+        </Button>
+      )}
+    </Space>
+  );
+}
+
+/** Edit a SAML app: names, addresses and the app's own certificates (empty keeps; "remove" clears). */
+function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const m = useAppMutations();
+  const [form] = Form.useForm<{
+    name: string;
+    entityId: string;
+    acsUrl: string;
+    sloUrl?: string;
+    signingCertificate?: string;
+    removeSigning: boolean;
+    encryptionCertificate?: string;
+    removeEncryption: boolean;
+    encryptionMethod: string;
+  }>();
+  const cert = (pasted: string | undefined, remove: boolean) =>
+    remove ? "" : pasted?.trim() ? pasted.trim() : null;
+  const submit = async () => {
+    const v = await form.validateFields();
+    m.saveSaml
+      .mutateAsync({
+        id: row.id,
+        app: {
+          name: v.name,
+          entityId: v.entityId,
+          acsUrl: v.acsUrl,
+          sloUrl: v.sloUrl?.trim() ? v.sloUrl.trim() : "",
+          signingCertificate: cert(v.signingCertificate, v.removeSigning),
+          encryptionCertificate: cert(
+            v.encryptionCertificate,
+            v.removeEncryption,
+          ),
+          encryptionMethod: v.encryptionMethod,
+          assignmentRequired: row.assignmentRequired,
+          enabled: row.enabled,
+        },
+      })
+      .then(
+        () => {
+          void message.success(t("common.saved"));
+          onClose();
+        },
+        (e: unknown) => void message.error(errorText(t, e)),
+      );
+  };
+  const current = (c: AppCertificate | null | undefined) =>
+    c
+      ? t("apps.cert.current", {
+          thumbprint: c.thumbprint,
+          date: new Date(c.notAfter).toLocaleDateString(),
+        })
+      : t("apps.cert.none");
+  return (
+    <Modal
+      open
+      title={t("apps.editTitle", { name: row.name })}
+      onCancel={onClose}
+      onOk={() => void submit()}
+      okText={t("common.save")}
+      confirmLoading={m.saveSaml.isPending}
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{
+          name: row.name,
+          entityId: row.identifier,
+          acsUrl: row.acsUrl,
+          sloUrl: row.sloUrl ?? "",
+          removeSigning: false,
+          removeEncryption: false,
+          encryptionMethod: row.encryptionMethod ?? "aes256-gcm",
+        }}
+      >
+        <Form.Item
+          name="name"
+          label={t("apps.col.name")}
+          rules={[{ required: true, max: 100, message: t("apps.nameRule") }]}
+        >
+          <Input />
+        </Form.Item>
+        <Form.Item
+          name="entityId"
+          label={t("apps.entityId")}
+          rules={[{ required: true, message: t("apps.entityRule") }]}
+        >
+          <Input />
+        </Form.Item>
+        <Form.Item
+          name="acsUrl"
+          label={t("apps.acsUrl")}
+          rules={[
+            {
+              required: true,
+              pattern: /^https:\/\//,
+              message: t("apps.acsRule"),
+            },
+          ]}
+        >
+          <Input inputMode="url" />
+        </Form.Item>
+        <Form.Item
+          name="sloUrl"
+          label={t("apps.sloUrl")}
+          rules={[{ pattern: /^https:\/\//, message: t("apps.acsRule") }]}
+        >
+          <Input inputMode="url" />
+        </Form.Item>
+        <Form.Item
+          name="signingCertificate"
+          label={t("apps.cert.signing")}
+          extra={current(row.signingCertificate)}
+        >
+          <Input.TextArea rows={3} placeholder={t("apps.cert.paste")} />
+        </Form.Item>
+        {row.signingCertificate && (
+          <Form.Item name="removeSigning" valuePropName="checked">
+            <Switch aria-label={t("apps.cert.removeSigning")} />
+          </Form.Item>
+        )}
+        <Form.Item
+          name="encryptionCertificate"
+          label={t("apps.cert.encryption")}
+          extra={current(row.encryptionCertificate)}
+        >
+          <Input.TextArea rows={3} placeholder={t("apps.cert.paste")} />
+        </Form.Item>
+        {row.encryptionCertificate && (
+          <Form.Item name="removeEncryption" valuePropName="checked">
+            <Switch aria-label={t("apps.cert.removeEncryption")} />
+          </Form.Item>
+        )}
+        <Form.Item name="encryptionMethod" label={t("apps.cert.method")}>
+          <Select
+            aria-label={t("apps.cert.method")}
+            options={["aes256-gcm", "aes256-cbc"].map((v) => ({
+              value: v,
+              label: v.toUpperCase(),
+            }))}
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** SCIM push (contract 4.4): BlueID creates, updates and deactivates the assigned people in the app every 5 minutes. */
+function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const { message, modal } = App.useApp();
+  const m = useAppMutations();
+  const p = row.provisioning;
+  const [form] = Form.useForm<{
+    targetUrl: string;
+    token?: string;
+    enabled: boolean;
+  }>();
+  const fail = (e: unknown) => void message.error(errorText(t, e));
+  const save = async () => {
+    const v = await form.validateFields();
+    m.setProvisioning
+      .mutateAsync({
+        appId: row.id,
+        targetUrl: v.targetUrl.trim(),
+        token: v.token?.trim() ? v.token.trim() : undefined,
+        enabled: v.enabled,
+        name: row.name,
+      })
+      .then(() => {
+        form.setFieldValue("token", "");
+        void message.success(t("common.saved"));
+      }, fail);
+  };
+  return (
+    <div>
+      <Typography.Title level={2} className="ba-h3">
+        {t("apps.scim.title")}
+      </Typography.Title>
+      <Typography.Paragraph type="secondary">
+        {t("apps.scim.help")}
+      </Typography.Paragraph>
+      <Typography.Paragraph>
+        {p?.targetUrl
+          ? t(p.enabled ? "apps.scim.on" : "apps.scim.paused", {
+              url: p.targetUrl,
+            })
+          : t("apps.scim.none")}
+      </Typography.Paragraph>
+      {canEdit && (
+        <Form
+          key={row.id}
+          form={form}
+          layout="vertical"
+          initialValues={{
+            targetUrl: p?.targetUrl ?? "",
+            enabled: p?.enabled ?? true,
+          }}
+        >
+          <Form.Item
+            name="targetUrl"
+            label={t("apps.scim.url")}
+            rules={[
+              {
+                required: true,
+                pattern: /^https:\/\//,
+                message: t("apps.acsRule"),
+              },
+            ]}
+          >
+            <Input inputMode="url" />
+          </Form.Item>
+          <Form.Item
+            name="token"
+            label={t("apps.scim.token")}
+            extra={p?.targetUrl ? t("apps.scim.tokenKeep") : undefined}
+          >
+            <Input.Password autoComplete="new-password" />
+          </Form.Item>
+          <Form.Item
+            name="enabled"
+            label={t("apps.scim.enabled")}
+            valuePropName="checked"
+          >
+            <Switch aria-label={t("apps.scim.enabled")} />
+          </Form.Item>
+          <Space wrap>
+            <Button
+              type="primary"
+              loading={m.setProvisioning.isPending}
+              onClick={() => void save()}
+            >
+              {t("apps.scim.save")}
+            </Button>
+            {p?.targetUrl && (
+              <Button
+                danger
+                onClick={() =>
+                  modal.confirm({
+                    title: t("apps.scim.stopConfirm", { name: row.name }),
+                    content: t("apps.scim.stopHelp"),
+                    okText: t("apps.scim.stop"),
+                    okButtonProps: { danger: true },
+                    onOk: () =>
+                      m.removeProvisioning
+                        .mutateAsync({ appId: row.id, name: row.name })
+                        .then(() => {
+                          form.resetFields();
+                          void message.success(t("apps.scim.stopped"));
+                        }, fail),
+                  })
+                }
+              >
+                {t("apps.scim.stop")}
+              </Button>
+            )}
+          </Space>
+        </Form>
+      )}
+    </div>
   );
 }

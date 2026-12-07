@@ -8,6 +8,21 @@ export interface SamlIdp {
   ssoUrl: string;
   metadataUrl: string;
   sloUrl: string | null;
+  certificates:
+    { thumbprint: string; notAfter: string; active: boolean }[] | null;
+}
+
+/** SCIM push to the app (contract 4.4); the token is write-only and never comes back. */
+export interface OutboundProvisioning {
+  targetUrl: string | null;
+  enabled: boolean;
+  lastRunAt: string | null;
+}
+
+export interface AppCertificate {
+  thumbprint: string;
+  subject: string | null;
+  notAfter: string;
 }
 
 export interface SamlApp {
@@ -20,6 +35,10 @@ export interface SamlApp {
   assignments: number;
   launchUrl: string | null;
   sloUrl: string | null;
+  provisioning: OutboundProvisioning | null;
+  signingCertificate: AppCertificate | null;
+  encryptionCertificate: AppCertificate | null;
+  encryptionMethod: string | null;
 }
 
 export interface OidcApp {
@@ -28,6 +47,7 @@ export interface OidcApp {
   clientId: string;
   assignmentRequired: boolean;
   assignments: number;
+  provisioning: OutboundProvisioning | null;
 }
 
 export interface IntegratedApps {
@@ -50,6 +70,11 @@ export interface SamlAppChange {
   metadataXml?: string | null;
   assignmentRequired: boolean;
   enabled: boolean;
+  /** Null keeps, "" removes (contract 4.5). */
+  sloUrl?: string | null;
+  signingCertificate?: string | null;
+  encryptionCertificate?: string | null;
+  encryptionMethod?: string | null;
 }
 
 const appsKey = ["apps"] as const;
@@ -123,6 +148,28 @@ export function useAppMutations() {
           groupId,
           name,
         }),
+      onSuccess: done,
+    }),
+    setProvisioning: useMutation({
+      mutationFn: ({
+        appId,
+        ...body
+      }: {
+        appId: string;
+        targetUrl: string;
+        token?: string;
+        enabled: boolean;
+        name: string;
+      }) => http.put(`/api/apps/${q(appId)}/provisioning`, body),
+      onSuccess: done,
+    }),
+    removeProvisioning: useMutation({
+      mutationFn: ({ appId, name }: { appId: string; name: string }) =>
+        http.del(`/api/apps/${q(appId)}/provisioning?name=${q(name)}`),
+      onSuccess: done,
+    }),
+    rotateCertificate: useMutation({
+      mutationFn: () => http.post("/api/apps/saml-certificate/rotate", {}),
       onSuccess: done,
     }),
     unassign: useMutation({

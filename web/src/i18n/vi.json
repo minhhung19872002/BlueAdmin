@@ -1923,7 +1923,12 @@
       "help": "Đưa các giá trị này cho ứng dụng bạn thêm: ứng dụng tin BlueID là nhà cung cấp danh tính SAML.",
       "entityId": "Entity ID",
       "ssoUrl": "Địa chỉ đăng nhập một lần",
-      "metadataUrl": "Địa chỉ metadata"
+      "metadataUrl": "Địa chỉ metadata",
+      "certificates": "Chứng chỉ ký",
+      "rotate": "Đổi chứng chỉ",
+      "rotateConfirm": "Đổi chứng chỉ ký SAML?",
+      "rotateHelp": "BlueID ký bằng chứng chỉ mới ngay. Chứng chỉ hiện tại còn trong metadata 30 ngày: cập nhật chứng chỉ mới (hoặc địa chỉ metadata) cho mọi ứng dụng SAML trước đó.",
+      "rotated": "Đang dùng chứng chỉ ký mới"
     },
     "source": "Thông tin ứng dụng",
     "sourceMETADATA": "Dán metadata",
@@ -1955,7 +1960,40 @@
     "deleteApp": "Xoá ứng dụng",
     "deleteConfirm": "Xoá {{name}}?",
     "deleteHelp": "Mọi người không còn đăng nhập vào ứng dụng này bằng BlueID được nữa.",
-    "deleted": "Đã xoá ứng dụng"
+    "deleted": "Đã xoá ứng dụng",
+    "edit": "Sửa",
+    "editTitle": "Sửa {{name}}",
+    "sloUrl": "Địa chỉ đăng xuất một lần (tuỳ chọn)",
+    "cert": {
+      "thumbprint": "Dấu vân tay",
+      "notAfter": "Hết hạn",
+      "active": "Đang dùng",
+      "previous": "Cũ",
+      "signing": "Chứng chỉ ký của ứng dụng",
+      "encryption": "Chứng chỉ mã hoá của ứng dụng",
+      "paste": "Dán chứng chỉ PEM hoặc base64 để thay; để trống thì giữ",
+      "current": "Hiện tại: {{thumbprint}}, hết hạn {{date}}",
+      "none": "Không có",
+      "removeSigning": "Gỡ chứng chỉ ký",
+      "removeEncryption": "Gỡ chứng chỉ mã hoá",
+      "method": "Cách mã hoá"
+    },
+    "scim": {
+      "title": "Cấp tài khoản (SCIM)",
+      "help": "Cứ 5 phút BlueID tạo và cập nhật người được gán trong ứng dụng, và tắt người mất quyền.",
+      "on": "Bật: gửi tới {{url}}",
+      "paused": "Tạm dừng: {{url}}",
+      "none": "Chưa thiết lập",
+      "url": "Địa chỉ SCIM (https)",
+      "token": "Thẻ Bearer của ứng dụng",
+      "tokenKeep": "Để trống thì giữ thẻ đã lưu. Thẻ không bao giờ hiện lại.",
+      "enabled": "Gửi thay đổi",
+      "save": "Lưu cấp tài khoản",
+      "stop": "Ngừng cấp tài khoản",
+      "stopConfirm": "Ngừng cấp tài khoản tới {{name}}?",
+      "stopHelp": "Địa chỉ và thẻ bị gỡ. Người đã có trong ứng dụng vẫn ở đó.",
+      "stopped": "Đã ngừng cấp tài khoản"
+    }
   },
   "crossTenant": {
     "intro": "Cách người của tổ chức bạn và của tổ chức Blue khác làm việc với nhau: làm khách, trò chuyện và gọi (truy cập bên ngoài), và kênh chia sẻ (kết nối trực tiếp). Cả hai tổ chức phải cho phép.",

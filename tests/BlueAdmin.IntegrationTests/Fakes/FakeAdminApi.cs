@@ -992,10 +992,13 @@ internal static class FakeAdminApi
         object SamlDto(FakeEnterpriseApp x) => new
         {
             id = x.Id, name = x.Name, entityId = x.EntityId, acsUrl = x.AcsUrl, nameIdFormat = "emailAddress", attributes = Array.Empty<object>(),
-            assignmentRequired = x.AssignmentRequired, enabled = x.Enabled, assignments = x.Assignments.Count, provisioning = (object?)null,
-            launchUrl = "https://id.blue.test/saml/" + x.TenantId + "/apps/" + x.Id + "/start", sloUrl = (string?)null,
+            assignmentRequired = x.AssignmentRequired, enabled = x.Enabled, assignments = x.Assignments.Count, provisioning = Provisioning(x),
+            launchUrl = "https://id.blue.test/saml/" + x.TenantId + "/apps/" + x.Id + "/start", sloUrl = x.SloUrl,
             signingCertificate = (object?)null, encryptionCertificate = (object?)null, encryptionMethod = "aes256-gcm",
         };
+        object? Provisioning(FakeEnterpriseApp x) => x.ProvisioningUrl is null ? null : new { targetUrl = x.ProvisioningUrl, enabled = x.ProvisioningEnabled, lastRunAt = (DateTimeOffset?)null };
+        List<(string Thumbprint, DateTimeOffset NotAfter, bool Active)> Certs(string tid) =>
+            blueId.SamlCertificates.GetOrAdd(tid, _ => [("AB12CD34", DateTimeOffset.UtcNow.AddYears(3), true)]);
         FakeEnterpriseApp? AppOf(Caller c, string id) => blueId.EnterpriseApps.TryGetValue(id, out var x) && x.TenantId == c.Tid ? x : null;
         a.MapGet("/enterprise-apps", async (HttpContext ctx) =>
         {
@@ -1008,10 +1011,10 @@ internal static class FakeAdminApi
                 {
                     entityId = "https://id.blue.test/saml/" + c.Tid, ssoUrl = "https://id.blue.test/saml/" + c.Tid + "/sso",
                     metadataUrl = "https://id.blue.test/saml/" + c.Tid + "/metadata", sloUrl = "https://id.blue.test/saml/" + c.Tid + "/slo",
-                    certificates = new[] { new { thumbprint = "AB12CD34", notAfter = DateTimeOffset.UtcNow.AddYears(3), active = true } },
+                    certificates = Certs(c.Tid).Select(x => new { thumbprint = x.Thumbprint, notAfter = x.NotAfter, active = x.Active }).ToList(),
                 },
                 saml = apps.Where(x => x.Kind == "SAML").Select(SamlDto),
-                oidc = apps.Where(x => x.Kind == "OIDC").Select(x => new { id = x.Id, name = x.Name, clientId = x.ClientId, assignmentRequired = x.AssignmentRequired, assignments = x.Assignments.Count, provisioning = (object?)null }),
+                oidc = apps.Where(x => x.Kind == "OIDC").Select(x => new { id = x.Id, name = x.Name, clientId = x.ClientId, assignmentRequired = x.AssignmentRequired, assignments = x.Assignments.Count, provisioning = Provisioning(x) }),
             });
         });
         async Task<IResult> SaveSaml(HttpContext ctx, string? id)
@@ -1037,6 +1040,7 @@ internal static class FakeAdminApi
             app.Name = Str("name") ?? app.Name;
             app.EntityId = entityId;
             app.AcsUrl = acs;
+            if (body.TryGetProperty("sloUrl", out var slo)) app.SloUrl = slo.ValueKind == System.Text.Json.JsonValueKind.String ? slo.GetString() : app.SloUrl;
             app.AssignmentRequired = body.TryGetProperty("assignmentRequired", out var req) && req.GetBoolean();
             app.Enabled = !body.TryGetProperty("enabled", out var en) || en.GetBoolean();
             blueId.EnterpriseApps[app.Id] = app;
@@ -1059,6 +1063,40 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             if (AppOf(c, id) is not { Kind: "OIDC" } app) return Fail(404, "app_not_found");
             app.AssignmentRequired = (await ReadAsync(ctx)).GetProperty("required").GetBoolean();
+            return Ok(new { });
+        });
+        a.MapPut("/enterprise-apps/{appId}/provisioning", async (HttpContext ctx, string appId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            var body = await ReadAsync(ctx);
+            var url = body.GetProperty("targetUrl").GetString();
+            var token = body.TryGetProperty("token", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.String ? t.GetString() : null;
+            if (token is null && url != app.ProvisioningUrl) return Results.Json(new { success = false, data = (object?)null, message = "validation_failed", errors = new[] { new { code = "outbound_token_required_for_new_url", field = "token" } } }, statusCode: 400);
+            app.ProvisioningUrl = url;
+            app.ProvisioningToken = token ?? app.ProvisioningToken;
+            app.ProvisioningEnabled = body.GetProperty("enabled").GetBoolean();
+            return Ok(new { });
+        });
+        a.MapDelete("/enterprise-apps/{appId}/provisioning", async (HttpContext ctx, string appId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            (app.ProvisioningUrl, app.ProvisioningToken, app.ProvisioningEnabled) = (null, null, false);
+            return Ok(new { });
+        });
+        a.MapPost("/enterprise-apps/saml-certificate/rotate", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            var certs = Certs(c.Tid);
+            lock (certs)
+            {
+                for (var i = 0; i < certs.Count; i++) certs[i] = certs[i] with { Active = false };
+                certs.Add((Convert.ToHexString(Guid.NewGuid().ToByteArray())[..8], DateTimeOffset.UtcNow.AddYears(3), true));
+            }
             return Ok(new { });
         });
         a.MapGet("/enterprise-apps/{appId}/assignments", async (HttpContext ctx, string appId) =>

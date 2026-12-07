@@ -915,6 +915,20 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, $"SAML app drawer {width}x{height}");
             fx.BlueId.EnterpriseApps.Values.Single(x => x.Name == name).Assignments.Values.Should().ContainSingle(x => x.UserId == person.Id);
+
+            // SCIM push to the app (the token is write-only), then edit the app's sign-out address.
+            await drawer.GetByLabel("SCIM endpoint (https)").FillAsync($"https://pay{tag}.example/scim");
+            await drawer.GetByLabel("Bearer token of the app").FillAsync("token-" + tag);
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save provisioning" }).ClickAsync();
+            await drawer.GetByText($"On: sending to https://pay{tag}.example/scim").WaitForAsync(new() { Timeout = 20_000 });
+            fx.BlueId.EnterpriseApps.Values.Single(x => x.Name == name).ProvisioningToken.Should().Be("token-" + tag);
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+            var edit = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit " + name });
+            await edit.GetByLabel("Single logout URL (optional)").FillAsync($"https://pay{tag}.example/slo");
+            await AssertAccessibleAsync(page, $"edit SAML app {width}x{height}");
+            await edit.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await edit.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            fx.BlueId.EnterpriseApps.Values.Single(x => x.Name == name).SloUrl.Should().Be($"https://pay{tag}.example/slo");
         }
         finally
         {

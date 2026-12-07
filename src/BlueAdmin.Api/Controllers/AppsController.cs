@@ -54,6 +54,34 @@ public sealed class AppsController(ISender mediator) : ControllerBase
     public Task<AppAssignment> Assign(string appId, [FromBody] AssignBody body, CancellationToken ct) =>
         mediator.Send(new AssignApp(appId, body.UserId, body.GroupId, body.Name), ct);
 
+    public sealed record ProvisioningBody(string? TargetUrl, string? Token, bool Enabled, string? Name);
+
+    [HttpPut("{appId}/provisioning")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> SetProvisioning(string appId, [FromBody] ProvisioningBody body, CancellationToken ct)
+    {
+        await mediator.Send(new SetAppProvisioning(appId, body.TargetUrl, body.Token, body.Enabled, body.Name), ct);
+        return NoContent();
+    }
+
+    [HttpDelete("{appId}/provisioning")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> RemoveProvisioning(string appId, [FromQuery] string? name, CancellationToken ct)
+    {
+        await mediator.Send(new RemoveAppProvisioning(appId, name), ct);
+        return NoContent();
+    }
+
+    /// <summary>Sensitive: every SAML app must trust the new certificate within 30 days.</summary>
+    [HttpPost("saml-certificate/rotate")]
+    [RequirePermission(Permission.AppsWrite)]
+    [RequireRecentSignIn]
+    public async Task<IActionResult> RotateCertificate(CancellationToken ct)
+    {
+        await mediator.Send(new RotateSamlCertificate(), ct);
+        return NoContent();
+    }
+
     [HttpDelete("assignments/{id}")]
     [RequirePermission(Permission.AppsWrite)]
     public async Task<IActionResult> Unassign(string id, [FromQuery] string? name, CancellationToken ct)

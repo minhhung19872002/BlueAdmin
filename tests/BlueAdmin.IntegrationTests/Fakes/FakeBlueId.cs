@@ -368,6 +368,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Enterprise apps (contract 4.5): SAML apps and OIDC apps of each tenant, by id.</summary>
     public ConcurrentDictionary<string, FakeEnterpriseApp> EnterpriseApps { get; } = new();
 
+    /// <summary>Tenant → SAML IdP signing certificates (thumbprint, notAfter, active); rotation adds an active one (contract 4.5).</summary>
+    public ConcurrentDictionary<string, List<(string Thumbprint, DateTimeOffset NotAfter, bool Active)>> SamlCertificates { get; } = new();
+
     public int RefreshTokenReuseCount => _used.Count;
 
     private static string ResourceScopes(string scope, string resource) =>
@@ -469,6 +472,12 @@ public sealed class FakeEnterpriseApp
     public string ClientId { get; set; } = "";
     public bool AssignmentRequired { get; set; }
     public bool Enabled { get; set; } = true;
+    public string? SloUrl { get; set; }
+
+    /// <summary>SCIM push (contract 4.4): target, the write-only token, on/off.</summary>
+    public string? ProvisioningUrl { get; set; }
+    public string? ProvisioningToken { get; set; }
+    public bool ProvisioningEnabled { get; set; }
 
     /// <summary>Assignment id → (userId, groupId).</summary>
     public ConcurrentDictionary<string, (string? UserId, string? GroupId)> Assignments { get; } = new();

@@ -77,6 +77,19 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Post, "/enterprise-apps/" + Q(appId) + "/assignments", new { userId, groupId },
             new AuditInfo("app.assign", "application", appId, name, new Dictionary<string, string> { [userId is null ? "groupId" : "userId"] = userId ?? groupId ?? "" }), ct)).As<AppAssignment>();
 
+    public async Task<SourceResult<bool>> SetAppProvisioningAsync(string appId, string targetUrl, string? token, bool enabled, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/enterprise-apps/" + Q(appId) + "/provisioning", new { targetUrl, token, enabled },
+            new AuditInfo("app.provisioning.update", "application", appId, name, new Dictionary<string, string>
+            {
+                ["targetUrl"] = targetUrl, ["enabled"] = enabled ? "true" : "false", ["tokenChanged"] = token is null ? "false" : "true",
+            }), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> RemoveAppProvisioningAsync(string appId, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/enterprise-apps/" + Q(appId) + "/provisioning", null, new AuditInfo("app.provisioning.delete", "application", appId, name), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> RotateSamlCertificateAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/enterprise-apps/saml-certificate/rotate", new { }, new AuditInfo("app.saml.certificate.rotate", "setting", "saml-idp", "SAML IdP"), ct)).AsDone();
+
     public async Task<SourceResult<bool>> UnassignAppAsync(string assignmentId, string? name, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/enterprise-apps/assignments/" + Q(assignmentId), null, new AuditInfo("app.unassign", "application", assignmentId, name), ct)).AsDone();
 

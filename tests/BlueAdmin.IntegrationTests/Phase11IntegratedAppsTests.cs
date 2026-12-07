@@ -65,6 +65,64 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Edits_a_SAML_app_pushes_users_to_it_over_SCIM_and_rotates_the_IdP_certificate()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var app = new FakeEnterpriseApp { TenantId = BlueAdminFixture.TenantA, Kind = "SAML", Name = Unique("Wiki"), EntityId = "urn:wiki:" + tag, AcsUrl = "https://wiki.example/acs" };
+        fx.BlueId.EnterpriseApps[app.Id] = app;
+        try
+        {
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/saml/{app.Id}", new { name = app.Name + " 2", entityId = app.EntityId, acsUrl = app.AcsUrl, sloUrl = "https://wiki.example/slo", assignmentRequired = false, enabled = true }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            app.Name.Should().EndWith(" 2");
+            app.SloUrl.Should().Be("https://wiki.example/slo");
+
+            // SCIM push: https only; a new URL needs a token (BlueID's code passes through); the token is never read back.
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{app.Id}/provisioning", new { targetUrl = "http://wiki.example/scim", token = "t", enabled = true }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var noToken = await a.SendAsync(HttpMethod.Put, $"/api/apps/{app.Id}/provisioning", new { targetUrl = "https://wiki.example/scim", enabled = true });
+            noToken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await noToken.Content.ReadAsStringAsync()).Should().Contain("outbound_token_required_for_new_url");
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{app.Id}/provisioning", new { targetUrl = "https://wiki.example/scim", token = "secret-" + tag, enabled = true, name = app.Name }))
+                .StatusCode.Should().Be(HttpStatusCode.NoContent);
+            app.ProvisioningToken.Should().Be("secret-" + tag);
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{app.Id}/provisioning", new { targetUrl = "https://wiki.example/scim", enabled = false, name = app.Name }))
+                .StatusCode.Should().Be(HttpStatusCode.NoContent);
+            app.ProvisioningToken.Should().Be("secret-" + tag, "no token keeps the stored one");
+            var list = await a.GetJsonAsync<JsonElement>("/api/apps");
+            var row = list.GetProperty("apps").GetProperty("value").GetProperty("saml").EnumerateArray().Single(x => x.GetProperty("id").GetString() == app.Id);
+            row.GetProperty("provisioning").GetProperty("enabled").GetBoolean().Should().BeFalse();
+            row.ToString().Should().NotContain("secret-");
+            (await fx.AuditCountAsync("app.provisioning.update", app.Id)).Should().Be(3, "the refused attempt is recorded too");
+            (await a.SendAsync(HttpMethod.Delete, $"/api/apps/{app.Id}/provisioning?name=x")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            app.ProvisioningUrl.Should().BeNull();
+
+            // Rotation is sensitive: a recent sign-in, then the new certificate is active and the old one stays listed.
+            fx.BlueId.AuthAge = TimeSpan.FromMinutes(30);
+            try
+            {
+                using var old = await fx.SignInAsync(fx.GlobalAdmin);
+                (await old.SendAsync(HttpMethod.Post, "/api/apps/saml-certificate/rotate", new { })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            }
+            finally
+            {
+                fx.BlueId.AuthAge = TimeSpan.Zero;
+            }
+            var before = fx.BlueId.SamlCertificates.TryGetValue(BlueAdminFixture.TenantA, out var c0) ? c0.Count : 1;
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/saml-certificate/rotate", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            var certs = (await a.GetJsonAsync<JsonElement>("/api/apps")).GetProperty("apps").GetProperty("value").GetProperty("idp").GetProperty("certificates").EnumerateArray().ToList();
+            certs.Should().HaveCount(before + 1);
+            certs.Count(x => x.GetProperty("active").GetBoolean()).Should().Be(1);
+            (await fx.AuditCountAsync("app.saml.certificate.rotate", "saml-idp")).Should().BeGreaterThan(0);
+        }
+        finally
+        {
+            fx.BlueId.EnterpriseApps.TryRemove(app.Id, out _);
+        }
+    }
+
+    [Fact]
     public async Task Readers_see_apps_but_cannot_change_them_and_helpdesk_cannot_see_them()
     {
         var tag = Guid.NewGuid().ToString("N")[..6];
