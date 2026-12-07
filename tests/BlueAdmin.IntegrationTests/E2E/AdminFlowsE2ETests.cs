@@ -388,6 +388,47 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Saves_a_user_template_and_adds_a_person_from_it(int width, int height)
+    {
+        var tag = "tpl" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/users");
+        await page.GetByRole(AriaRole.Button, new() { Name = "User templates" }).ClickAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = "Manage templates" }).ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "User templates" });
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Add a template" }).ClickAsync();
+        await drawer.GetByLabel("Template name").FillAsync("Sales " + tag);
+        await drawer.GetByLabel("Job title").FillAsync("Sales rep");
+        await drawer.GetByLabel("Licenses").ClickAsync();
+        await page.Keyboard.TypeAsync("mail.standard");
+        await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(@"mail\.standard") }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("Escape");
+        await AssertAccessibleAsync(page, $"user template form {width}x{height}");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        var item = drawer.GetByRole(AriaRole.Listitem).Filter(new() { HasText = "Sales " + tag });
+        await item.WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, $"user templates {width}x{height}");
+        await item.GetByRole(AriaRole.Button, new() { Name = "Add a user" }).ClickAsync();
+
+        var wizard = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a user from Sales " + tag });
+        await wizard.GetByLabel("Display name").FillAsync("From " + tag);
+        await wizard.GetByLabel("User name", new() { Exact = true }).FillAsync(tag);
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        (await wizard.GetByLabel("Job title").InputValueAsync()).Should().Be("Sales rep");
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Finish adding" }).ClickAsync();
+        await wizard.GetByText($"From {tag} was added").WaitForAsync(new() { Timeout = 20_000 });
+        var created = fx.BlueId.Data.Users.Values.Single(u => u.Upn.StartsWith(tag + "@", StringComparison.Ordinal));
+        created.Licenses.Should().Contain("mail.standard");
+        created.JobTitle.Should().Be("Sales rep");
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Restores_a_deleted_user_from_the_deleted_users_page()
     {

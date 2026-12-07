@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Descriptions, Drawer, Form, Input, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, type CreateUserResult } from '../../api/users';
+import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, type CreateUserResult, type UserTemplate } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
@@ -27,12 +27,18 @@ interface Profile {
 }
 
 /** Add a user (spec 6.2.2): basics → product licenses → profile → review → done with provisioning per product. */
-export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; onOpenUser: (id: string) => void }) {
+export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () => void; onOpenUser: (id: string) => void; template?: UserTemplate }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
   const [basics, setBasics] = useState<Basics>();
-  const [licenses, setLicenses] = useState<string[]>([]);
-  const [profile, setProfile] = useState<Profile>({});
+  // A template fills licences and profile; the admin can still change everything before creating.
+  const [licenses, setLicenses] = useState<string[]>(template?.licenses ?? []);
+  const [profile, setProfile] = useState<Profile>(() => ({
+    jobTitle: template?.jobTitle ?? undefined,
+    department: template?.department ?? undefined,
+    office: template?.office ?? undefined,
+    usageLocation: template?.usageLocation ?? undefined,
+  }));
   const [result, setResult] = useState<CreateUserResult>();
   const [basicsForm] = Form.useForm<Basics>();
   const [profileForm] = Form.useForm<Profile>();
@@ -44,7 +50,8 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
   // Polling has stopped and a product still has not picked up the licence: say so rather than "No license" as if final.
   const notYet = provisioning.notYet;
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
-  const defaultDomain = defaultDomainOf(verified);
+  const templateDomain = template?.domain && verified.some((d) => d.name === template.domain) ? template.domain : undefined;
+  const defaultDomain = templateDomain ?? defaultDomainOf(verified);
   const passwordAwaiting = caps.data?.setPassword.awaitingRequest;
 
   // Domains usually arrive after the form is shown: fill the default once, unless the admin already chose one.
@@ -71,7 +78,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
   const steps = ['basics', 'licenses', 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
 
   return (
-    <Drawer open size={720} title={t('users.add')} onClose={onClose} destroyOnHidden>
+    <Drawer open size={720} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={onClose} destroyOnHidden>
       <Steps size="small" current={step} items={steps} className="ba-steps" />
       {step === 0 && (
         <Form<Basics>

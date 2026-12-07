@@ -73,6 +73,26 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersRead)]
     public Task<UserCapabilities> Capabilities(CancellationToken ct) => mediator.Send(new GetUserCapabilities(), ct);
 
+    [HttpGet("templates")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<IReadOnlyList<UserTemplateDto>> Templates(CancellationToken ct) => mediator.Send(new GetUserTemplates(), ct);
+
+    [HttpPost("templates")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<UserTemplateDto> CreateTemplate([FromBody] UserTemplateInput body, CancellationToken ct) => mediator.Send(new SaveUserTemplate(null, body), ct);
+
+    [HttpPut("templates/{id:guid}")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<UserTemplateDto> UpdateTemplate(Guid id, [FromBody] UserTemplateInput body, CancellationToken ct) => mediator.Send(new SaveUserTemplate(id, body), ct);
+
+    [HttpDelete("templates/{id:guid}")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> DeleteTemplate(Guid id, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteUserTemplate(id), ct);
+        return NoContent();
+    }
+
     [HttpGet("license-options")]
     [RequirePermission(Permission.UsersRead)]
     public Task<LicenseOptionsDto> LicenseOptions(CancellationToken ct) => mediator.Send(new GetLicenseOptions(), ct);

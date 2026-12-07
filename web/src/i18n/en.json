@@ -312,7 +312,12 @@
     "password_invalid": "Type a password of at most 256 characters.",
     "guest_exists": "This person is already a guest or a member.",
     "days_invalid": "Choose between 1 and 365 days.",
-    "password_awaiting": "Passwords can be set once BlueID's admin API is on."
+    "password_awaiting": "Passwords can be set once BlueID's admin API is on.",
+    "template_name_taken": "A template with this name already exists.",
+    "template_name_invalid": "Enter a template name (up to 64 characters).",
+    "template_not_found": "This template no longer exists.",
+    "too_many_templates": "You can keep up to 50 templates.",
+    "location_invalid": "Use a two-letter country code, such as VN."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -340,7 +345,9 @@
     "secondsUnit": "s",
     "seconds": "{{count}} s",
     "selectAll": "Select all",
-    "selectRow": "Select {{name}}"
+    "selectRow": "Select {{name}}",
+    "edit": "Edit",
+    "delete": "Delete"
   },
   "systems": {
     "ID": "BlueID",
@@ -560,7 +567,22 @@
       "domain": "Domain",
       "location": "Country (code)"
     },
-    "viewLabel": "View"
+    "viewLabel": "View",
+    "templates": {
+      "title": "User templates",
+      "manage": "Manage templates",
+      "help": "A template fills the domain, licenses and profile when you add a person. You can still change everything before the person is created.",
+      "add": "Add a template",
+      "empty": "No templates yet",
+      "use": "Add a user",
+      "editName": "Edit {{name}}",
+      "deleteName": "Delete {{name}}",
+      "deleteTitle": "Delete the template {{name}}?",
+      "name": "Template name",
+      "description": "Description",
+      "saved": "Template {{name}} saved",
+      "addFrom": "Add a user from {{name}}"
+    }
   },
   "operation": {
     "download": "Download results",

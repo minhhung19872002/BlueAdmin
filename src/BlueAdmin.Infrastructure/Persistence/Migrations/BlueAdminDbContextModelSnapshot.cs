@@ -630,6 +630,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("UserTemplates")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("user_templates");
+
                     b.HasKey("Id")
                         .HasName("pk_org_prefs");
 

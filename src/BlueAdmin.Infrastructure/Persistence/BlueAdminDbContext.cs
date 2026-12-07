@@ -119,6 +119,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.ToTable("org_prefs", "prefs");
             Json(e.Property(x => x.LauncherTiles));
             Json(e.Property(x => x.ReportPrivacy));
+            Json(e.Property(x => x.UserTemplates));
             e.HasIndex(x => x.TenantId).IsUnique();
         });
         b.Entity<AdminAction>(e =>

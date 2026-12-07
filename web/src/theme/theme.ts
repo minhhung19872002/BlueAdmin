@@ -1,11 +1,15 @@
 import { theme as antTheme, type ThemeConfig } from 'antd';
 import { palette, type Mode } from './tokens';
 
+/** People who ask for less motion: Ant Design's own motion off too, else popups wait for an animation the CSS has removed. */
+const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 export function themeFor(mode: Mode): ThemeConfig {
   const p = palette[mode];
   return {
     algorithm: mode === 'dark' ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
     token: {
+      motion: !reducedMotion,
       colorPrimary: p.primary,
       colorBgLayout: p.bg,
       colorBgContainer: p.surface,

@@ -111,6 +111,48 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task User_templates_are_saved_edited_and_deleted_with_audit()
+    {
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var name = Unique("Sales ");
+        var created = await b.SendAsync(HttpMethod.Post, "/api/users/templates", new
+        {
+            name, description = "New sales staff", domain = "ACME.test", licenses = new[] { "mail.standard", "mail.standard" },
+            usageLocation = "vn", jobTitle = "Sales", department = "Sales", office = (string?)null,
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+        var t = await Json(created);
+        var id = t.GetProperty("id").GetString()!;
+        t.GetProperty("domain").GetString().Should().Be("acme.test");
+        t.GetProperty("usageLocation").GetString().Should().Be("VN");
+        t.GetProperty("licenses").EnumerateArray().Select(x => x.GetString()).Should().Equal("mail.standard");
+
+        (await b.SendAsync(HttpMethod.Post, "/api/users/templates", new { name = name.ToUpperInvariant() })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/templates", new { name = Unique("x"), licenses = new[] { "nope.sku" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/templates", new { name = Unique("x"), usageLocation = "VNM" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/templates", new { name = " " })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var updated = await b.SendAsync(HttpMethod.Put, $"/api/users/templates/{id}", new { name, jobTitle = "Account manager", licenses = Array.Empty<string>() });
+        updated.StatusCode.Should().Be(HttpStatusCode.OK, await updated.Content.ReadAsStringAsync());
+        var list = await b.GetJsonAsync<JsonElement>("/api/users/templates");
+        var row = list.EnumerateArray().Single(x => x.GetProperty("id").GetString() == id);
+        row.GetProperty("jobTitle").GetString().Should().Be("Account manager");
+        row.GetProperty("domain").ValueKind.Should().Be(JsonValueKind.Null);
+
+        using (var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin))
+        {
+            (await helpdesk.GetAsync("/api/users/templates")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await helpdesk.SendAsync(HttpMethod.Delete, $"/api/users/templates/{id}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/templates/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/templates/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.GetJsonAsync<JsonElement>("/api/users/templates")).EnumerateArray().Should().NotContain(x => x.GetProperty("id").GetString() == id);
+        (await fx.AuditCountAsync("user.template.create", id)).Should().Be(1);
+        (await fx.AuditCountAsync("user.template.update", id)).Should().Be(1);
+        (await fx.AuditCountAsync("user.template.delete", id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Add_user_with_license_end_to_end_and_products_provision()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

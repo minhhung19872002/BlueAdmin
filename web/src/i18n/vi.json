@@ -312,7 +312,12 @@
     "password_invalid": "Nhập mật khẩu dài tối đa 256 ký tự.",
     "guest_exists": "Người này đã là khách hoặc thành viên.",
     "days_invalid": "Chọn từ 1 đến 365 ngày.",
-    "password_awaiting": "Chỉ đặt được mật khẩu khi API quản trị của BlueID đang bật."
+    "password_awaiting": "Chỉ đặt được mật khẩu khi API quản trị của BlueID đang bật.",
+    "template_name_taken": "Đã có mẫu trùng tên.",
+    "template_name_invalid": "Nhập tên mẫu (tối đa 64 ký tự).",
+    "template_not_found": "Mẫu này không còn nữa.",
+    "too_many_templates": "Chỉ giữ được tối đa 50 mẫu.",
+    "location_invalid": "Dùng mã quốc gia hai chữ, ví dụ VN."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -340,7 +345,9 @@
     "secondsUnit": "giây",
     "seconds": "{{count}} giây",
     "selectAll": "Chọn tất cả",
-    "selectRow": "Chọn {{name}}"
+    "selectRow": "Chọn {{name}}",
+    "edit": "Sửa",
+    "delete": "Xoá"
   },
   "systems": {
     "ID": "BlueID",
@@ -560,7 +567,22 @@
       "domain": "Tên miền",
       "location": "Quốc gia (mã)"
     },
-    "viewLabel": "Chế độ xem"
+    "viewLabel": "Chế độ xem",
+    "templates": {
+      "title": "Mẫu người dùng",
+      "manage": "Quản lý mẫu",
+      "help": "Mẫu điền sẵn tên miền, giấy phép và hồ sơ khi thêm người. Bạn vẫn sửa được mọi thứ trước khi tạo.",
+      "add": "Thêm mẫu",
+      "empty": "Chưa có mẫu nào",
+      "use": "Thêm người",
+      "editName": "Sửa {{name}}",
+      "deleteName": "Xoá {{name}}",
+      "deleteTitle": "Xoá mẫu {{name}}?",
+      "name": "Tên mẫu",
+      "description": "Mô tả",
+      "saved": "Đã lưu mẫu {{name}}",
+      "addFrom": "Thêm người theo mẫu {{name}}"
+    }
   },
   "operation": {
     "download": "Tải kết quả",

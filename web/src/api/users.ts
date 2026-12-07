@@ -297,6 +297,37 @@ export function useOperation(id: string | null) {
   });
 }
 
+export interface UserTemplateInput {
+  name: string;
+  description?: string | null;
+  domain?: string | null;
+  licenses: string[];
+  usageLocation?: string | null;
+  jobTitle?: string | null;
+  department?: string | null;
+  office?: string | null;
+}
+
+export interface UserTemplate extends UserTemplateInput {
+  id: string;
+  updatedAt: string | null;
+}
+
+/** User templates (admin center "User templates"): BlueAdmin's own saved defaults for adding people. */
+export function useUserTemplates() {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['userTemplates'] });
+  return {
+    list: useQuery({ queryKey: ['userTemplates'], queryFn: ({ signal }) => http.get<UserTemplate[]>('/api/users/templates', signal) }),
+    create: useMutation({ mutationFn: (v: UserTemplateInput) => http.post<UserTemplate>('/api/users/templates', v), onSuccess: refresh }),
+    update: useMutation({
+      mutationFn: ({ id, ...v }: UserTemplateInput & { id: string }) => http.put<UserTemplate>(`/api/users/templates/${encodeURIComponent(id)}`, v),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/templates/${encodeURIComponent(id)}`), onSuccess: refresh }),
+  };
+}
+
 export function useUserMutations() {
   const qc = useQueryClient();
   const refresh = (id?: string) => {

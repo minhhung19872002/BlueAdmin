@@ -4,7 +4,8 @@ import { DownloadOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, Upload
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
-import { useCapabilities, useDomains, useLicenseOptions, useUserMutations, useUsers, type UserRow } from '../../api/users';
+import { useCapabilities, useDomains, useLicenseOptions, useUserMutations, useUsers, useUserTemplates, type UserRow, type UserTemplate } from '../../api/users';
+import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
@@ -38,6 +39,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [params] = useSearchParams();
   const [adding, setAdding] = useState(params.get('add') === '1');
   const [importing, setImporting] = useState(false);
+  const [template, setTemplate] = useState<UserTemplate>();
+  const [managingTemplates, setManagingTemplates] = useState(false);
+  const templates = useUserTemplates();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' } | null>(null);
   const [sku, setSku] = useState<string>();
@@ -143,6 +147,26 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.create} onClick={() => setAdding(true)}>
             {t('users.add')}
           </GatedButton>
+        )}
+        {writable && (
+          <Dropdown
+            menu={{
+              items: [
+                ...(templates.list.data ?? []).map((tpl) => ({ key: tpl.id, label: t('users.templates.addFrom', { name: tpl.name }) })),
+                ...((templates.list.data ?? []).length > 0 ? [{ type: 'divider' as const }] : []),
+                { key: '__manage', label: t('users.templates.manage') },
+              ],
+              onClick: ({ key }) => {
+                if (key === '__manage') setManagingTemplates(true);
+                else {
+                  setTemplate(templates.list.data?.find((x) => x.id === key));
+                  setAdding(true);
+                }
+              },
+            }}
+          >
+            <Button>{t('users.templates.title')}</Button>
+          </Dropdown>
         )}
         {writable && (
           <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>
@@ -282,7 +306,27 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
         />
       </Modal>
-      {adding && <AddUserWizard onClose={() => setAdding(false)} onOpenUser={(id) => navigate(`/users/${id}`)} />}
+      {adding && (
+        <AddUserWizard
+          template={template}
+          onClose={() => {
+            setAdding(false);
+            setTemplate(undefined);
+          }}
+          onOpenUser={(id) => navigate(`/users/${id}`)}
+        />
+      )}
+      {managingTemplates && (
+        <UserTemplatesDrawer
+          writable={writable}
+          onClose={() => setManagingTemplates(false)}
+          onUse={(tpl) => {
+            setManagingTemplates(false);
+            setTemplate(tpl);
+            setAdding(true);
+          }}
+        />
+      )}
       {importing && <ImportUsers onClose={() => setImporting(false)} />}
       {operationId && <OperationProgress id={operationId} onClose={() => setOperationId(null)} />}
       {openId && <UserPanel me={me} id={openId} onClose={() => navigate('/users')} />}
