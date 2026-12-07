@@ -58,6 +58,7 @@ export interface MigrationBatch {
   };
   runs: number;
   lastRunAt: string | null;
+  mailSince?: string | null;
   createdAt: string;
 }
 
@@ -122,6 +123,8 @@ export interface NewBatch {
   workloads: Workload[];
   users: { source: string; target: string }[];
   start: boolean;
+  /** Only mail received from this moment on (BlueMail d84bdf4); null = all mail. */
+  mailSince: string | null;
 }
 
 const base = "/api/migration";

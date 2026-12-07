@@ -1660,7 +1660,9 @@
     "deleteBatch": "Delete batch",
     "deleteBatchTitle": "Delete batch {{name}}?",
     "deleteBatchBody": "BlueMail deletes the batch and its report. What was already copied stays in BlueMail.",
-    "batchDeleted": "Batch {{name}} deleted"
+    "batchDeleted": "Batch {{name}} deleted",
+    "mailSince": "Mail since (optional)",
+    "mailSinceHelp": "Only mail received from this day on moves; calendar, contacts and rules are not limited. Empty: all mail."
   },
   "sites": {
     "help": "Shared spaces in BlueDrive where a team keeps its files and pages. Owners manage the site and its members; deleting a site moves it to the BlueSite recycle bin, where it can be restored.",

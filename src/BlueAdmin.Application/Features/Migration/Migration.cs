@@ -38,7 +38,7 @@ public static class MigrationRules
         "kind", "name", "directoryId", "clientId", "secret", "secretExpiresAt", "serviceAccountKey",
     };
 
-    private static readonly IReadOnlySet<string> BatchFields = new HashSet<string>(StringComparer.Ordinal) { "connectionId", "name", "workloads", "users", "start" };
+    private static readonly IReadOnlySet<string> BatchFields = new HashSet<string>(StringComparer.Ordinal) { "connectionId", "name", "workloads", "users", "start", "mailSince" };
 
     public static string? Text(IReadOnlyDictionary<string, JsonElement> body, string key) =>
         body.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -84,6 +84,12 @@ public static class MigrationRules
             || w.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || !Workloads.Contains(x.GetString()!)))
         {
             throw AppException.Invalid("field_invalid", "workloads");
+        }
+        // mailSince (BlueMail d84bdf4): only mail from that moment on; BlueMail refuses a date in the future.
+        if (body.TryGetValue("mailSince", out var since) && since.ValueKind != JsonValueKind.Null
+            && (since.ValueKind != JsonValueKind.String || !DateTimeOffset.TryParse(since.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _)))
+        {
+            throw AppException.Invalid("field_invalid", "mailSince");
         }
         if (!body.TryGetValue("users", out var u) || u.ValueKind != JsonValueKind.Array || u.GetArrayLength() == 0) throw AppException.Invalid("field_required", "users");
         if (u.GetArrayLength() > MaxPeople) throw AppException.Invalid("too_many_users", "users");

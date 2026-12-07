@@ -680,6 +680,7 @@ function BatchModal({
     workloads: Workload[];
     users: { source: string; target: string }[];
     start: boolean;
+    mailSince: string | null;
   }) => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -689,9 +690,11 @@ function BatchModal({
     workloads: Workload[];
     people: string;
     start: boolean;
+    mailSince?: { toISOString(): string } | null;
   }>();
   const [saving, setSaving] = useState(false);
   const people = Form.useWatch("people", form) ?? "";
+  const chosen: Workload[] = Form.useWatch("workloads", form) ?? [];
   const parsed = parsePeople(people);
 
   const submit = async () => {
@@ -704,6 +707,10 @@ function BatchModal({
         workloads: v.workloads,
         users: parsePeople(v.people).users,
         start: v.start,
+        mailSince:
+          v.workloads.includes("MAIL") && v.mailSince
+            ? v.mailSince.toISOString()
+            : null,
       });
     } finally {
       setSaving(false);
@@ -781,6 +788,16 @@ function BatchModal({
             }))}
           />
         </Form.Item>
+        {chosen.includes("MAIL") && (
+          // BlueMail d84bdf4: only mail received from this day on; calendar, contacts and rules are not limited.
+          <Form.Item
+            name="mailSince"
+            label={t("migration.mailSince")}
+            extra={t("migration.mailSinceHelp")}
+          >
+            <DatePicker disabledDate={(d) => d.valueOf() > Date.now()} />
+          </Form.Item>
+        )}
         <Form.Item
           name="people"
           label={t("migration.people")}
@@ -897,6 +914,17 @@ function BatchDrawer({
                   <Tag key={w}>{t(`migration.workload.${w}`)}</Tag>
                 )),
               },
+              ...(d.batch.mailSince
+                ? [
+                    {
+                      key: "since",
+                      label: t("migration.mailSince"),
+                      children: new Date(
+                        d.batch.mailSince,
+                      ).toLocaleDateString(),
+                    },
+                  ]
+                : []),
               {
                 key: "runs",
                 label: t("migration.runs"),

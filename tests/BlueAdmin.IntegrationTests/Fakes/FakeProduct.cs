@@ -126,6 +126,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         public List<FakeMigrationPerson> People { get; init; } = [];
         public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
         public int Runs { get; set; }
+        public DateTimeOffset? MailSince { get; init; }
         public DateTimeOffset? LastRunAt { get; set; }
     }
 
@@ -156,7 +157,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             users = b.People.Count, queued = b.People.Count(p => p.Status == "QUEUED"), running = b.People.Count(p => p.Status == "RUNNING"), done = b.People.Count(p => p.Status == "DONE"),
             failed = b.People.Count(p => p.Status == "FAILED"), cancelled = b.People.Count(p => p.Status == "CANCELLED"), notStarted = b.People.Count(p => p.Status == "NOT_STARTED"),
         },
-        runs = b.Runs, lastRunAt = b.LastRunAt, createdAt = b.CreatedAt,
+        runs = b.Runs, lastRunAt = b.LastRunAt, createdAt = b.CreatedAt, mailSince = b.MailSince,
     };
 
     // As BlueMail answers GET /migration/batches/{id} (P-MAIL-13): the batch, then one row per person with the report of the latest job.
@@ -707,9 +708,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 if (users.Take(i).Any(u => string.Equals(u.Source, users[i].Source, StringComparison.OrdinalIgnoreCase))) return Fail(400, "duplicate_in_batch", $"users[{i}].source");
             }
             var start = !body.TryGetProperty("start", out var s) || s.ValueKind != JsonValueKind.False;
+            DateTimeOffset? mailSince = body.TryGetProperty("mailSince", out var ms) && ms.ValueKind == JsonValueKind.String ? DateTimeOffset.Parse(ms.GetString()!, System.Globalization.CultureInfo.InvariantCulture) : null;
+            if (mailSince > DateTimeOffset.UtcNow) return Fail(400, "field_invalid", "mailSince");
             var b = new FakeMigrationBatch
             {
-                TenantId = tid!, ConnectionId = connectionId, Name = body.GetProperty("name").GetString()!.Trim(),
+                TenantId = tid!, ConnectionId = connectionId, Name = body.GetProperty("name").GetString()!.Trim(), MailSince = mailSince,
                 Workloads = body.GetProperty("workloads").EnumerateArray().Select(w => w.GetString()!).ToList(),
                 People = users.Select(u => new FakeMigrationPerson { Source = u.Source, Target = u.Target, Status = start ? "QUEUED" : "NOT_STARTED" }).ToList(),
             };

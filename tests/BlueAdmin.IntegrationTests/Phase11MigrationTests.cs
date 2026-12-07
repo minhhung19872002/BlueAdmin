@@ -57,9 +57,13 @@ public sealed class Phase11MigrationTests(BlueAdminFixture fx)
         (await Json(badTarget)).GetProperty("code").GetString().Should().Be("migration_target_not_found");
         (await b.SendAsync(HttpMethod.Post, "/api/migration/batches", new { connectionId = id, name = tag, workloads = new[] { "FILES" }, users = new[] { new { source = "a@source.example", target = fx.GlobalAdmin.Upn } } }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var batch = await b.SendAsync(HttpMethod.Post, "/api/migration/batches", new { connectionId = id, name = tag, workloads = new[] { "MAIL", "RULES" }, users = new[] { new { source = "a@source.example", target = fx.GlobalAdmin.Upn } }, start = false });
+        (await Json(await b.SendAsync(HttpMethod.Post, "/api/migration/batches", new { connectionId = id, name = tag, workloads = new[] { "MAIL" }, users = new[] { new { source = "a@source.example", target = fx.GlobalAdmin.Upn } }, mailSince = "last week" })))
+            .GetProperty("field").GetString().Should().Be("mailSince");
+        var since = DateTimeOffset.UtcNow.AddDays(-7);
+        var batch = await b.SendAsync(HttpMethod.Post, "/api/migration/batches", new { connectionId = id, name = tag, workloads = new[] { "MAIL", "RULES" }, users = new[] { new { source = "a@source.example", target = fx.GlobalAdmin.Upn } }, start = false, mailSince = since });
         batch.StatusCode.Should().Be(HttpStatusCode.OK, await batch.Content.ReadAsStringAsync());
         var batchId = (await Json(batch)).GetProperty("batch").GetProperty("id").GetString()!;
+        fx.Mail.MigrationBatches[batchId].MailSince.Should().BeCloseTo(since, TimeSpan.FromSeconds(1));
         var run = await Json(await b.SendAsync(HttpMethod.Post, $"/api/migration/batches/{batchId}/run", new { }));
         run.GetProperty("started").GetInt32().Should().Be(1);
         var detail = await b.GetJsonAsync<JsonElement>($"/api/migration/batches/{batchId}");

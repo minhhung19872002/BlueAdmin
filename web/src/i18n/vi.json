@@ -1660,7 +1660,9 @@
     "deleteBatch": "Xoá đợt",
     "deleteBatchTitle": "Xoá đợt {{name}}?",
     "deleteBatchBody": "BlueMail xoá đợt và báo cáo của nó. Phần đã chép vẫn ở BlueMail.",
-    "batchDeleted": "Đã xoá đợt {{name}}"
+    "batchDeleted": "Đã xoá đợt {{name}}",
+    "mailSince": "Thư từ ngày (không bắt buộc)",
+    "mailSinceHelp": "Chỉ chuyển thư nhận từ ngày này; lịch, danh bạ, quy tắc không bị giới hạn. Để trống: mọi thư."
   },
   "sites": {
     "help": "Không gian dùng chung ở BlueDrive nơi một nhóm giữ tệp và trang. Chủ sở hữu quản lý site và thành viên; xoá site thì nó vào thùng rác của BlueSite và khôi phục được.",
