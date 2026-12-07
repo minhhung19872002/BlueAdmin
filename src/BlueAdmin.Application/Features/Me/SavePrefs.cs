@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BlueAdmin.Application.Features.Me;
 
-public sealed record SavePrefs(IReadOnlyList<HomeCard>? HomeLayout, IReadOnlyList<string>? PinnedNav, bool? SimplifiedView, string? Locale, string? TimeZone, IReadOnlyList<string>? DismissedActions) : IRequest<PrefsDto>;
+public sealed record SavePrefs(IReadOnlyList<HomeCard>? HomeLayout, IReadOnlyList<string>? PinnedNav, bool? SimplifiedView, string? Locale, string? TimeZone, IReadOnlyList<string>? DismissedActions, bool? NavPinnedOnly = null) : IRequest<PrefsDto>;
 
 public sealed class SavePrefsHandler(ICurrentAdmin admin, IBlueAdminDb db) : IRequestHandler<SavePrefs, PrefsDto>
 {
@@ -28,6 +28,7 @@ public sealed class SavePrefsHandler(ICurrentAdmin admin, IBlueAdminDb db) : IRe
         if (request.HomeLayout is not null) prefs.HomeLayout = request.HomeLayout.DistinctBy(c => c.Key).ToList();
         if (request.PinnedNav is not null) prefs.PinnedNav = request.PinnedNav.Distinct(StringComparer.Ordinal).ToList();
         if (request.SimplifiedView is not null) prefs.SimplifiedView = request.SimplifiedView.Value;
+        if (request.NavPinnedOnly is not null) prefs.NavPinnedOnly = request.NavPinnedOnly.Value;
         if (request.Locale is not null) prefs.Locale = request.Locale;
         if (request.TimeZone is not null) prefs.TimeZone = request.TimeZone;
         if (request.DismissedActions is not null) prefs.DismissedActions = request.DismissedActions.Distinct(StringComparer.Ordinal).Take(500).ToList();

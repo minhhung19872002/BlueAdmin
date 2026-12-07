@@ -21,6 +21,7 @@ export interface Prefs {
   locale: string | null;
   timeZone: string | null;
   dismissedActions: string[];
+  navPinnedOnly: boolean;
 }
 
 export interface Me {

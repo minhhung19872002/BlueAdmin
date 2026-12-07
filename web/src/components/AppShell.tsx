@@ -1,13 +1,14 @@
 import { AdminSearch } from './AdminSearch';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, Button, Dropdown, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
-import { MenuFoldOutlined, MenuUnfoldOutlined, PushpinFilled, PushpinOutlined, UserOutlined } from '@ant-design/icons';
+import { MenuFoldOutlined, MenuUnfoldOutlined, PushpinFilled, PushpinOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSavePrefs, type Me, type NavItem } from '../api/me';
 import { http } from '../api/client';
 import { supportedLocales } from '../i18n';
 import { useUiPrefs } from '../app/prefs';
+import { CustomizeNav } from './CustomizeNav';
 
 const { Header, Sider, Content } = Layout;
 
@@ -23,6 +24,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const savePrefs = useSavePrefs();
   const { mode, setMode } = useUiPrefs();
   const [collapsed, setCollapsed] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   const prefs = me.prefs;
   const simplified = prefs.simplifiedView;
 
@@ -70,12 +72,19 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       n.children.length > 0 ? { key: n.key, label: t(`nav.${n.key}`), children: toItems(n.children) } : { key: n.key, label: label(n) },
     );
 
-  const menuItems: MenuProps['items'] = [
-    ...(pinned.length > 0
-      ? [{ type: 'group' as const, key: 'pinned', label: t('nav.pinned'), children: pinned.map((n) => ({ key: `pin:${n.key}`, label: t(`nav.${n.key}`) })) }]
-      : []),
-    ...(toItems(visible) ?? []),
-  ];
+  // "Show pinned" (A-007): only the pinned entries, Home first; "Show all" brings back the whole rail.
+  const pinnedOnly = prefs.navPinnedOnly && pinned.length > 0;
+  const menuItems: MenuProps['items'] = pinnedOnly
+    ? [
+        ...(pinned.some((n) => n.key === 'home') ? [] : (toItems(visible.filter((n) => n.key === 'home')) ?? [])),
+        ...pinned.map((n) => ({ key: `pin:${n.key}`, label: label(n) })),
+      ]
+    : [
+        ...(pinned.length > 0
+          ? [{ type: 'group' as const, key: 'pinned', label: t('nav.pinned'), children: pinned.map((n) => ({ key: `pin:${n.key}`, label: t(`nav.${n.key}`) })) }]
+          : []),
+        ...(toItems(visible) ?? []),
+      ];
 
   const selected = all
     .filter((n) => n.children.length === 0 && (n.path === '/' ? location.pathname === '/' : location.pathname.startsWith(n.path)))
@@ -154,6 +163,30 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
               }}
             />
           </nav>
+          {!collapsed && (
+            <Space orientation="vertical" className="ba-nav-tools">
+              {pinned.length > 0 && (
+                <Button type="link" size="small" onClick={() => savePrefs.mutate({ ...prefs, navPinnedOnly: !pinnedOnly })}>
+                  {pinnedOnly ? t('nav.showAll') : t('nav.showPinned')}
+                </Button>
+              )}
+              <Button type="link" size="small" icon={<SettingOutlined />} onClick={() => setCustomizing(true)}>
+                {t('nav.customize')}
+              </Button>
+            </Space>
+          )}
+          {customizing && (
+            <CustomizeNav
+              navigation={visible}
+              pinned={prefs.pinnedNav.filter((k) => all.some((n) => n.key === k))}
+              pinnedOnly={prefs.navPinnedOnly}
+              onClose={() => setCustomizing(false)}
+              onSave={(pinnedNav, navPinnedOnly) => {
+                savePrefs.mutate({ ...prefs, pinnedNav, navPinnedOnly });
+                setCustomizing(false);
+              }}
+            />
+          )}
         </Sider>
         <Content id="main" tabIndex={-1} className="ba-content">
           {children}

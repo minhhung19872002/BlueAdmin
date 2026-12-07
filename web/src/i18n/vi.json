@@ -65,7 +65,14 @@
     "operator.posts": "Bài trung tâm tin nhắn",
     "recommendations": "Việc nên làm",
     "setup.migration": "Chuyển dữ liệu",
-    "groups.sites": "Site"
+    "groups.sites": "Site",
+    "customize": "Tuỳ chỉnh điều hướng",
+    "showAll": "Hiện tất cả",
+    "showPinned": "Chỉ hiện mục đã ghim",
+    "customizeHelp": "Mục đã ghim nằm đầu thanh điều hướng, theo thứ tự bên dưới (tối đa {{max}}).",
+    "pinOrder": "Thứ tự mục đã ghim",
+    "moveUp": "Lên trên",
+    "moveDown": "Xuống dưới"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",

@@ -537,6 +537,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Fact]
+    public async Task Customizes_the_navigation_and_shows_only_pinned_entries()
+    {
+        // Its own admin: the pins are saved per person and would change other tests' rail.
+        var tag = "nav" + Guid.NewGuid().ToString("N")[..6];
+        var admin = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Nav " + tag, "GLOBAL_ADMIN");
+        var page = await fx.SignInAsync(admin);
+        await page.GotoAsync(fx.BaseUrl + "/");
+        var nav = page.GetByRole(AriaRole.Navigation, new() { Name = "Navigation" });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Customize navigation" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Customize navigation" });
+        await dialog.GetByRole(AriaRole.Checkbox, new() { Name = "Sites" }).CheckAsync();
+        await dialog.GetByRole(AriaRole.Checkbox, new() { Name = "Contacts" }).CheckAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Move up: Contacts" }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Radio, new() { Name = "Show pinned" }).CheckAsync();
+        await AssertAccessibleAsync(page, "customize navigation");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Show all" }).WaitForAsync(new() { Timeout = 20_000 });
+        (await nav.GetByRole(AriaRole.Menuitem).AllInnerTextsAsync()).Select(x => x.Trim()).Should().Equal("Home", "Contacts", "Sites");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Show all" }).ClickAsync();
+        await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Users" }).WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "navigation with pins");
+        await page.Context.CloseAsync();
+    }
+
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]

@@ -678,6 +678,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("locale");
 
+                    b.Property<bool>("NavPinnedOnly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("nav_pinned_only");
+
                     b.Property<string>("PinnedNav")
                         .IsRequired()
                         .HasColumnType("jsonb")

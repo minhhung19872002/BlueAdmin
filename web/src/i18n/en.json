@@ -65,7 +65,14 @@
     "operator.posts": "Message center posts",
     "recommendations": "Recommended actions",
     "setup.migration": "Data migration",
-    "groups.sites": "Sites"
+    "groups.sites": "Sites",
+    "customize": "Customize navigation",
+    "showAll": "Show all",
+    "showPinned": "Show pinned",
+    "customizeHelp": "Pinned entries appear at the top of the navigation, in the order below (at most {{max}}).",
+    "pinOrder": "Order of pinned entries",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "home": {
     "greeting": "Welcome, {{name}}",

@@ -49,6 +49,22 @@ body,
   border-inline-end: 1px solid var(--ba-border);
 }
 
+.ba-nav-tools {
+  padding: 8px 16px;
+}
+
+.ba-fieldset {
+  border: 1px solid var(--ba-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 0;
+}
+
+.ba-fieldset legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
 .ba-nav-item {
   display: inline-flex;
   width: 100%;

@@ -26,7 +26,7 @@ public sealed record NavItemDto(string Key, string Module, string Path, bool InS
     public static NavItemDto From(NavItem n) => new(n.Key, n.Module, n.Path, n.InSimplifiedView, n.Children.Select(From).ToList());
 }
 
-public sealed record PrefsDto(IReadOnlyList<HomeCard> HomeLayout, IReadOnlyList<string> PinnedNav, bool SimplifiedView, string? Locale, string? TimeZone, IReadOnlyList<string> DismissedActions);
+public sealed record PrefsDto(IReadOnlyList<HomeCard> HomeLayout, IReadOnlyList<string> PinnedNav, bool SimplifiedView, string? Locale, string? TimeZone, IReadOnlyList<string> DismissedActions, bool NavPinnedOnly = false);
 
 public sealed record GetMe : IRequest<MeDto>;
 
@@ -54,7 +54,7 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
 
     public static PrefsDto ToDto(UserPrefs? p) => p is null
         ? new PrefsDto(DefaultHome, [], false, null, null, [])
-        : new PrefsDto(p.HomeLayout.Count > 0 ? p.HomeLayout : DefaultHome, p.PinnedNav, p.SimplifiedView, p.Locale, p.TimeZone, p.DismissedActions);
+        : new PrefsDto(p.HomeLayout.Count > 0 ? p.HomeLayout : DefaultHome, p.PinnedNav, p.SimplifiedView, p.Locale, p.TimeZone, p.DismissedActions, p.NavPinnedOnly);
 
     /// <summary>Home cards (spec 6.1) in their default order.</summary>
     public static readonly IReadOnlyList<HomeCard> DefaultHome =

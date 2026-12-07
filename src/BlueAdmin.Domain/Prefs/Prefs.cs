@@ -14,6 +14,9 @@ public sealed class UserPrefs : Entity
     public List<HomeCard> HomeLayout { get; set; } = [];
     public List<string> PinnedNav { get; set; } = [];
     public bool SimplifiedView { get; set; }
+
+    /// <summary>The rail shows only pinned entries ("Show pinned", admin center navigation, A-007).</summary>
+    public bool NavPinnedOnly { get; set; }
     public string? Locale { get; set; }
     public string? TimeZone { get; set; }
     public List<string> DismissedActions { get; set; } = [];
