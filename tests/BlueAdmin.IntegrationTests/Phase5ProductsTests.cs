@@ -163,6 +163,8 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         var refusedItem = refusedOp.GetProperty("items").EnumerateArray().Single();
         refusedItem.GetProperty("code").GetString().Should().Be("validation_failed");
         refusedItem.GetProperty("field").GetString().Should().Be("keepData.grantTo");
+        (await (await b.GetAsync($"/api/operations/{refusedRun.GetProperty("id").GetString()}/results.csv")).Content.ReadAsStringAsync())
+            .Should().Contain("validation_failed,,,keepData.grantTo");
         g.Members.Should().Contain(("user", leaver.Id));
 
         // Product steps run while the user still holds the license and can sign in (removing the mail license locks the mailbox).

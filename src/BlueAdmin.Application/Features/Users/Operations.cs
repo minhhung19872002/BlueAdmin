@@ -146,10 +146,10 @@ public sealed class GetOperationResultsCsvHandler(ISender mediator) : IRequestHa
     public async Task<string> Handle(GetOperationResultsCsv r, CancellationToken ct)
     {
         var op = await mediator.Send(new GetOperation(r.Id), ct);
-        var sb = new StringBuilder(Csv.Bom + "key,label,state,code,request,resultId\r\n");
+        var sb = new StringBuilder(Csv.Bom + "key,label,state,code,request,resultId,field\r\n");
         foreach (var i in op.Items)
         {
-            sb.AppendJoin(',', new[] { i.Key, i.Label, i.State, i.Code, i.Request, i.ResultId }.Select(Csv.Escape)).Append("\r\n");
+            sb.AppendJoin(',', new[] { i.Key, i.Label, i.State, i.Code, i.Request, i.ResultId, i.Field }.Select(Csv.Escape)).Append("\r\n");
         }
         return sb.ToString();
     }
