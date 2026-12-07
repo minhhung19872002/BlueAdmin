@@ -208,6 +208,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
           {step === 1 && (
             <>
               <Alert type="info" showIcon title={t('offboarding.previewHelp')} />
+              <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
               <Table<PreviewItem>
                 rowKey="key"
                 size="small"
@@ -226,6 +227,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                   },
                 ]}
               />
+              </div>
               <Space>
                 <Button onClick={() => setStep(0)}>{t('common.back')}</Button>
                 <Button type="primary" danger loading={run.isPending} onClick={doRun}>

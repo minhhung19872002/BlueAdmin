@@ -70,6 +70,10 @@ public sealed class SettingsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.OrgProfileWrite)]
     public Task<NotificationSenderDto> SetNotificationSender([FromBody] SetNotificationSender body, CancellationToken ct) => mediator.Send(body, ct);
 
+    [HttpPost("notification-sender/test")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<NotificationSenderDto> TestNotificationSender(CancellationToken ct) => mediator.Send(new SendTestNotification(), ct);
+
     [HttpGet("idle-timeout")]
     [RequirePermission(Permission.SettingsRead)]
     public Task<IdleTimeoutDto> IdleTimeout(CancellationToken ct) => mediator.Send(new GetIdleTimeout(), ct);

@@ -59,6 +59,7 @@ export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' |
         </Space>
       )}
       {list.data && !list.data.users.ok && <SourceState result={list.data.users} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<UserRow>
         rowKey="id"
         loading={list.isFetching}
@@ -78,6 +79,7 @@ export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' |
           { title: t('resources.kind'), dataIndex: 'resourceKind', render: (v: string | null) => (v ? <Tag>{t(`resources.kinds.${v}`, { defaultValue: v })}</Tag> : '') },
         ]}
       />
+      </div>
       <Space className="ba-pager">
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
           {t('common.previous')}

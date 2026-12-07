@@ -78,6 +78,7 @@ export function ReportsPage({ me }: { me: Me }) {
         {active.isPending && <Spin />}
         {active.data &&
           (asTable ? (
+            <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
             <Table
               size="small"
               rowKey="date"
@@ -89,6 +90,7 @@ export function ReportsPage({ me }: { me: Me }) {
                 ...okSeries.map((s) => ({ title: s.name, dataIndex: s.product, render: (v: number | null) => (v === null ? '' : formatNumber(v, me.locale)) })),
               ]}
             />
+            </div>
           ) : (
             <LineChart
               title={t('reports.activeUsers')}
@@ -145,6 +147,7 @@ export function ReportsPage({ me }: { me: Me }) {
               />
             </Card>
           )}
+          <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table
             size="small"
             loading={report.isFetching}
@@ -152,6 +155,7 @@ export function ReportsPage({ me }: { me: Me }) {
             dataSource={report.data.data.rows}
             columns={report.data.data.columns.map((c) => ({ title: colLabel(c), key: c.key, render: (_: unknown, r: Record<string, unknown>) => cell(c, r[c.key], me, t) }))}
           />
+          </div>
         </>
       )}
     </div>

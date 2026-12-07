@@ -65,6 +65,7 @@ export function HealthPage({ me }: { me: Me }) {
               label: t('health.overview'),
               children: (
                 <Space orientation="vertical" className="ba-full" size="large">
+                  <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('health.overview')}>
                   <Table<ServiceHealth>
                     rowKey="service"
                     pagination={false}
@@ -94,6 +95,7 @@ export function HealthPage({ me }: { me: Me }) {
                       },
                     ]}
                   />
+                  </div>
                   <Typography.Title level={2} className="ba-h3">
                     {t('health.open')}
                   </Typography.Title>

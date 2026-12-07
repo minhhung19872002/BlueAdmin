@@ -440,6 +440,7 @@ function AppDrawer({
               onRetry={() => void assignments.refetch()}
             />
           ) : (
+            <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
             <Table
               rowKey="id"
               size="small"
@@ -494,6 +495,7 @@ function AppDrawer({
                   : []),
               ]}
             />
+            </div>
           )}
         </div>
         {canEdit && (

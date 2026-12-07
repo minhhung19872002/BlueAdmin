@@ -48,6 +48,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
       {cap?.awaitingRequest && <SourceState result={{ state: 'AwaitingBlueId', system: 'ID', request: cap.awaitingRequest }} systemName={t('systems.ID')} />}
       {d.list.data && d.list.data.state !== 'Ok' && <SourceState result={d.list.data} systemName={t('systems.ID')} onRetry={() => void d.list.refetch()} />}
       {cap?.available && (
+        <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<DeletedUser>
           rowKey="id"
           loading={d.list.isPending}
@@ -72,6 +73,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
             },
           ]}
         />
+        </div>
       )}
     </div>
   );

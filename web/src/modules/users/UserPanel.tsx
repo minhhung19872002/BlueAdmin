@@ -51,6 +51,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 key: 'signins',
                 label: t('users.panel.signIns'),
                 children: d.signIns.ok ? (
+                  <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
                   <Table
                     size="small"
                     rowKey="id"
@@ -68,6 +69,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                       { title: t('reports.identity.col.ip'), dataIndex: 'ip' },
                     ]}
                   />
+                  </div>
                 ) : (
                   <SourceState result={d.signIns} systemName={t('systems.ID')} onRetry={() => void user.refetch()} />
                 ),

@@ -1036,6 +1036,7 @@ function PersonReport({
   const r = person.report!;
   return (
     <Space orientation="vertical" className="ba-full">
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table
         size="small"
         pagination={false}
@@ -1063,6 +1064,7 @@ function PersonReport({
           },
         ]}
       />
+      </div>
       {person.jobId && person.failed > 0 && (
         <a href={errorsCsvUrl(batchId, person.jobId)}>
           {t("migration.errorsCsv")}
@@ -1073,6 +1075,7 @@ function PersonReport({
           <Typography.Text strong>
             {t("migration.unmapped", { count: r.unmappedTotal })}
           </Typography.Text>
+          <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table
             size="small"
             pagination={r.unmapped.length > 20 ? { pageSize: 20 } : false}
@@ -1094,6 +1097,7 @@ function PersonReport({
               },
             ]}
           />
+          </div>
         </>
       )}
     </Space>

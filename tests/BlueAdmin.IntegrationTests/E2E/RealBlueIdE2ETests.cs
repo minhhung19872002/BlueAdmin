@@ -751,6 +751,40 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Context.CloseAsync();
     }
 
+    /// <summary>P-MAIL-16: a test notification from the organization's own address through BlueMail, to the admin's own internal mailbox only; the sender is put back.</summary>
+    [BlueMailDevFact]
+    public async Task BlueMail_sends_notifications_from_the_organizations_domain_for_real()
+    {
+        var admin = Environment.GetEnvironmentVariable("BA_E2E_MAIL_ADMIN") ?? "admin@acme.test";
+        var domain = admin[(admin.IndexOf('@', StringComparison.Ordinal) + 1)..];
+        var page = await SignInAsync(admin);
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var api = page.APIRequest;
+        var before = (await (await api.GetAsync(BaseUrl + "/api/settings/notification-sender")).JsonAsync())!.Value;
+        output.WriteLine("sender before: " + before.GetRawText());
+        try
+        {
+            var set = await api.PutAsync(BaseUrl + "/api/settings/notification-sender", new() { DataObject = new { address = "notifications@" + domain, displayName = "E2E" } });
+            set.Status.Should().Be(200, await set.TextAsync());
+            // "Send a test to me": to the admin's own (internal) mailbox only.
+            var test = await api.PostAsync(BaseUrl + "/api/settings/notification-sender/test");
+            output.WriteLine($"test: {test.Status} {await test.TextAsync()}");
+            test.Status.Should().Be(200);
+            var after = (await (await api.GetAsync(BaseUrl + "/api/settings/notification-sender")).JsonAsync())!.Value;
+            output.WriteLine("sender after: " + after.GetRawText());
+            after.GetProperty("lastOk").GetBoolean().Should().BeTrue("BlueMail took the mail from " + domain + ": " + after.GetProperty("lastError"));
+        }
+        finally
+        {
+            var restore = before.GetProperty("address").ValueKind == JsonValueKind.String
+                ? new { address = before.GetProperty("address").GetString(), displayName = before.GetProperty("displayName").GetString() }
+                : new { address = (string?)null, displayName = (string?)null };
+            (await api.PutAsync(BaseUrl + "/api/settings/notification-sender", new() { DataObject = restore })).Status.Should().Be(200);
+            await page.Context.CloseAsync();
+        }
+    }
+
     [BlueMailDevFact]
     public async Task BlueMails_admin_contract_answers_for_real()
     {

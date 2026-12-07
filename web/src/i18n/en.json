@@ -406,7 +406,8 @@
     "group_name_policy": "The name is too long once the naming policy adds its prefix and suffix.",
     "profile_field_disabled": "This profile field is turned off for your organization (Settings › Security & privacy).",
     "profile_field_too_long": "This value is too long.",
-    "sender_domain_unverified": "Only an address on a verified domain of your organization can send its notifications"
+    "sender_domain_unverified": "Only an address on a verified domain of your organization can send its notifications",
+    "email_missing": "Your account has no email address to send to."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -436,7 +437,8 @@
     "selectAll": "Select all",
     "selectRow": "Select {{name}}",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "table": "Table"
   },
   "systems": {
     "ID": "BlueID",
@@ -1209,7 +1211,9 @@
       "domainRule": "Choose a verified domain",
       "name": "Display name",
       "editHelp": "Only verified domains are listed. The address does not need a mailbox; replies to it are not delivered.",
-      "saved": "Sender saved"
+      "saved": "Sender saved",
+      "test": "Send a test to me",
+      "testSent": "Test sent to your address"
     }
   },
   "health": {
@@ -1302,6 +1306,10 @@
         "subject": "[BlueAdmin] The {{sku}} trial ends in {{days}} days",
         "body": "Your trial of {{sku}} ({{seats}} seats) ends on {{date}}. Buy it so people keep their licenses.\n\nLicenses: {{url}}"
       }
+    },
+    "senderTest": {
+      "subject": "[BlueAdmin] Test notification",
+      "body": "This is a test of the notification sender of your organization in BlueAdmin.\n\nIf it came from your own address, BlueMail sends your notifications."
     }
   },
   "messages": {

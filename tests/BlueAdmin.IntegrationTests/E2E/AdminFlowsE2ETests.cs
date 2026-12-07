@@ -274,6 +274,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
             await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
             await page.GetByText("Sent from Acme IT <alerts@acme.test>").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Send a test to me" }).ClickAsync();
+            await page.GetByText("Test sent to your address").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0); // axe checks resting colors, not the hover state the pointer left behind
             await AssertAccessibleAsync(page, $"organization profile sender {width}x{height}");
         }
         finally
@@ -281,6 +284,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
             await page.APIRequest.PutAsync(fx.BaseUrl + "/api/settings/notification-sender",
                 new() { DataObject = new { address = (string?)null }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>No page of the admin center makes a phone scroll sideways (spec: 375×812); wide content scrolls inside its own box.</summary>
+    [Fact]
+    public async Task No_page_scrolls_sideways_on_a_phone()
+    {
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, 375, 812);
+        try
+        {
+            var wide = new List<string>();
+            foreach (var path in paths)
+            {
+                await page.GotoAsync(fx.BaseUrl + path);
+                await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
+                await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+                var widths = await page.EvaluateAsync<int[]>("[document.documentElement.scrollWidth, window.innerWidth]");
+                if (widths[0] > widths[1]) wide.Add($"{path} {widths[0]}px");
+            }
+            wide.Should().BeEmpty("every page fits 375 px wide");
+        }
+        finally
+        {
             await page.Context.CloseAsync();
         }
     }

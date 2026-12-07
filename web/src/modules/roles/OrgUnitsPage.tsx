@@ -71,6 +71,7 @@ export function OrgUnitsPage({ me }: { me: Me }) {
           onRetry={() => void list.refetch()}
         />
       )}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<OrgUnitRow>
         rowKey="id"
         loading={list.isPending}
@@ -93,6 +94,7 @@ export function OrgUnitsPage({ me }: { me: Me }) {
           },
         ]}
       />
+      </div>
       {adding && (
         <Modal
           open

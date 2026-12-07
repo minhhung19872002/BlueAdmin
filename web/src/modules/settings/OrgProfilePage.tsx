@@ -89,6 +89,7 @@ export function OrgProfilePage() {
         </Card>
         <Card title={t('settings.profile.tiles')}>
           <Typography.Paragraph type="secondary">{t('settings.profile.tilesHelp')}</Typography.Paragraph>
+          <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table<Tile & { index: number }>
             rowKey="index"
             size="small"
@@ -112,6 +113,7 @@ export function OrgProfilePage() {
               },
             ]}
           />
+          </div>
           {d!.canEdit && (
             <Space className="ba-gap">
               <Button icon={<PlusOutlined />} disabled={tiles.length >= 24} onClick={() => setTiles([...tiles, { name: '', url: 'https://' }])}>

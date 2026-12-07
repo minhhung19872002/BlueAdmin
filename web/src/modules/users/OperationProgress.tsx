@@ -29,6 +29,7 @@ export function OperationProgress({ id, onClose, itemLabel, itemReason }: { id: 
           <p role="status" aria-live="polite">
             {t(`operation.state.${o.state}`)} — {t('operation.counts', { done: o.done, total: o.total, failed: o.failed })}
           </p>
+          <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table<OperationItem>
             size="small"
             rowKey="key"
@@ -47,6 +48,7 @@ export function OperationProgress({ id, onClose, itemLabel, itemReason }: { id: 
               },
             ]}
           />
+          </div>
         </>
       )}
     </Modal>

@@ -37,6 +37,7 @@ export function DeletedGroupsPage({ me }: { me: Me }) {
       {d.list.data && d.list.data.state !== 'Ok' ? (
         <SourceState result={d.list.data} systemName={t('systems.ID')} onRetry={() => void d.list.refetch()} />
       ) : (
+        <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.groups.deleted')}>
         <Table<DeletedGroup>
           rowKey="id"
           loading={d.list.isPending}
@@ -63,6 +64,7 @@ export function DeletedGroupsPage({ me }: { me: Me }) {
             },
           ]}
         />
+        </div>
       )}
     </div>
   );

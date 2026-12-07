@@ -93,3 +93,21 @@ public sealed class SetNotificationSenderHandler(IBlueAdminDb db, IBlueIdAdmin b
         return await NotificationSenderRules.DtoAsync(prefs.NotificationSender, blueIdAdmin, products, admin, ct);
     }
 }
+
+/// <summary>A test notification to the signed-in admin's own address, through the same path as real ones (from the organization's address when set).</summary>
+public sealed record SendTestNotification : IRequest<NotificationSenderDto>;
+
+public sealed class SendTestNotificationHandler(IBlueAdminDb db, IBlueIdAdmin blueIdAdmin, IProductAdmin products, ICurrentAdmin admin, IOrgMailer mailer,
+    ITextResources text, IActionRecorder recorder) : IRequestHandler<SendTestNotification, NotificationSenderDto>
+{
+    public async Task<NotificationSenderDto> Handle(SendTestNotification r, CancellationToken ct)
+    {
+        var to = admin.Email ?? admin.UserPrincipalName;
+        if (string.IsNullOrWhiteSpace(to) || !Messages.EmailRules.IsValid(to)) throw AppException.Invalid("email_missing", "email");
+        if (!mailer.Enabled) throw new AppException(503, "email_not_configured");
+        var sent = await mailer.SendAsync(admin.TenantId, [to], text.Get(admin.Locale, "email.senderTest.subject"), text.Get(admin.Locale, "email.senderTest.body"), ct);
+        var s = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.NotificationSender).FirstOrDefaultAsync(ct) ?? new NotificationSender();
+        await recorder.RecordAsync("setting.notificationSender.test", "setting", "notificationSender", s.Address ?? "platform", sent, sent ? null : "email_failed", ct: ct);
+        return await NotificationSenderRules.DtoAsync(s, blueIdAdmin, products, admin, ct);
+    }
+}

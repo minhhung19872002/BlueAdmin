@@ -59,6 +59,7 @@ export function GroupsPage() {
         />
       </Space>
       {data && !data.groups.ok && <SourceState result={data.groups} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.groups.active')}>
       <Table<Group>
         rowKey="id"
         loading={list.isFetching}
@@ -79,6 +80,7 @@ export function GroupsPage() {
           { title: t('groups.col.visibility'), dataIndex: 'visibility', render: (v: string | null) => (v ? t(`groups.visibility.${v}`, { defaultValue: v }) : '') },
         ]}
       />
+      </div>
       <Space className="ba-pager">
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
           {t('common.previous')}

@@ -181,6 +181,7 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
         </Button>
       </Space>
       {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<Incident>
         rowKey="id"
         loading={list.isFetching}
@@ -208,6 +209,7 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
           },
         ]}
       />
+      </div>
       <Drawer open={creating} size={640} title={t('operator.newIncident')} onClose={() => setCreating(false)} destroyOnHidden>
         <Form<IncidentForm>
           form={form}
@@ -344,6 +346,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
         </Button>
       </Space>
       {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<OperatorPost>
         rowKey="id"
         loading={list.isFetching}
@@ -392,6 +395,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
           },
         ]}
       />
+      </div>
       <Drawer open={editing !== null} size={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
         <Form<PostForm>
           form={form}

@@ -95,6 +95,7 @@ export function KeyboardShortcuts({
       onCancel={() => onOpenChange(false)}
     >
       <Typography.Paragraph>{t("shortcuts.help")}</Typography.Paragraph>
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table
         rowKey="key"
         size="small"
@@ -111,6 +112,7 @@ export function KeyboardShortcuts({
           { title: t("shortcuts.action"), dataIndex: "action" },
         ]}
       />
+      </div>
     </Modal>
   );
 }

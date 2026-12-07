@@ -23,7 +23,8 @@ import { SourceState } from "../../components/SourceState";
 /** Organization profile › email notifications from your domain (A-068, like the M365 setting of the same name). */
 export function NotificationSenderCard() {
   const { t, i18n } = useTranslation();
-  const { get } = useNotificationSender();
+  const { get, test } = useNotificationSender();
+  const { message } = App.useApp();
   const [editing, setEditing] = useState(false);
   const d = get.data;
   if (!d) return null;
@@ -71,9 +72,22 @@ export function NotificationSenderCard() {
         )}
         {d.canEdit && (
           <div>
-            <Button onClick={() => setEditing(true)}>
-              {t("settings.sender.edit")}
-            </Button>
+            <Space wrap>
+              <Button onClick={() => setEditing(true)}>
+                {t("settings.sender.edit")}
+              </Button>
+              <Button
+                loading={test.isPending}
+                onClick={() =>
+                  test.mutateAsync().then(
+                    () => void message.success(t("settings.sender.testSent")),
+                    (e: unknown) => void message.error(errorText(t, e)),
+                  )
+                }
+              >
+                {t("settings.sender.test")}
+              </Button>
+            </Space>
           </div>
         )}
       </Space>

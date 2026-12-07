@@ -406,7 +406,8 @@
     "group_name_policy": "Tên quá dài sau khi chính sách đặt tên thêm tiền tố và hậu tố.",
     "profile_field_disabled": "Trường hồ sơ này đang tắt cho tổ chức (Cài đặt › Bảo mật và quyền riêng tư).",
     "profile_field_too_long": "Giá trị quá dài.",
-    "sender_domain_unverified": "Chỉ địa chỉ thuộc tên miền đã xác minh của tổ chức mới gửi được thư thông báo"
+    "sender_domain_unverified": "Chỉ địa chỉ thuộc tên miền đã xác minh của tổ chức mới gửi được thư thông báo",
+    "email_missing": "Tài khoản của bạn không có địa chỉ email để gửi tới."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -436,7 +437,8 @@
     "selectAll": "Chọn tất cả",
     "selectRow": "Chọn {{name}}",
     "edit": "Sửa",
-    "delete": "Xoá"
+    "delete": "Xoá",
+    "table": "Bảng"
   },
   "systems": {
     "ID": "BlueID",
@@ -1209,7 +1211,9 @@
       "domainRule": "Chọn một tên miền đã xác minh",
       "name": "Tên hiển thị",
       "editHelp": "Chỉ liệt kê tên miền đã xác minh. Địa chỉ không cần là hộp thư; thư trả lời gửi tới đó sẽ không được nhận.",
-      "saved": "Đã lưu người gửi"
+      "saved": "Đã lưu người gửi",
+      "test": "Gửi thư thử cho tôi",
+      "testSent": "Đã gửi thư thử tới địa chỉ của bạn"
     }
   },
   "health": {
@@ -1302,6 +1306,10 @@
         "subject": "[BlueAdmin] Dùng thử {{sku}} kết thúc sau {{days}} ngày",
         "body": "Bản dùng thử {{sku}} ({{seats}} ghế) kết thúc ngày {{date}}. Mua gói để mọi người giữ giấy phép.\n\nGiấy phép: {{url}}"
       }
+    },
+    "senderTest": {
+      "subject": "[BlueAdmin] Thư thông báo thử",
+      "body": "Đây là thư thử người gửi thông báo của tổ chức bạn trong BlueAdmin.\n\nNếu thư đi từ địa chỉ của tổ chức, BlueMail đang gửi thư thông báo cho bạn."
     }
   },
   "messages": {

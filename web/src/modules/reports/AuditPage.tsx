@@ -78,6 +78,7 @@ export function AuditPage({ me }: { me: Me }) {
           ))}
       </Space>
       {search.isError && <ErrorView error={search.error} onRetry={() => void search.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<AuditEntry>
         rowKey="id"
         size="small"
@@ -101,6 +102,7 @@ export function AuditPage({ me }: { me: Me }) {
           { title: t('audit.col.result'), dataIndex: 'result', render: (v: string) => <Tag color={v === 'SUCCESS' ? 'success' : 'error'}>{t(`audit.result.${v}`, { defaultValue: v })}</Tag> },
         ]}
       />
+      </div>
       <Space className="ba-toolbar">
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
           {t('common.previous')}

@@ -77,6 +77,7 @@ export function BulkResetPasswordDialog({
             {t("users.bulkPw.copyAll")}
           </Typography.Paragraph>
         )}
+        <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<ResetItem>
           rowKey="id"
           size="small"
@@ -102,6 +103,7 @@ export function BulkResetPasswordDialog({
             },
           ]}
         />
+        </div>
       </Modal>
     );
   }

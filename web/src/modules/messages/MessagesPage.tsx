@@ -57,6 +57,7 @@ export function MessagesPage({ me }: { me: Me }) {
         </Space>
       )}
       {posts.isError && <ErrorView error={posts.error} onRetry={() => void posts.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<Post>
         rowKey="id"
         loading={posts.isFetching}
@@ -79,6 +80,7 @@ export function MessagesPage({ me }: { me: Me }) {
           { title: t('messages.col.published'), dataIndex: 'publishedAt', render: (v: string) => formatDate(v, me.locale, me.timeZone) },
         ]}
       />
+      </div>
       {id && <PostDrawer me={me} id={id} onClose={() => navigate('/messages')} />}
       {prefsOpen && <DigestPrefsModal onClose={() => setPrefsOpen(false)} />}
     </div>

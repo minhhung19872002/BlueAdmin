@@ -42,6 +42,7 @@ export function DomainsPage() {
         />
       )}
       {d && !d.domains.ok && <SourceState result={d.domains} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<Domain>
         rowKey="name"
         loading={list.isFetching}
@@ -62,6 +63,7 @@ export function DomainsPage() {
           { title: t('domains.col.services'), dataIndex: 'supportedServices', render: (v: string[] | null) => (v ?? []).map((s) => <Tag key={s}>{t(`domains.service.${s}`, { defaultValue: s })}</Tag>) },
         ]}
       />
+      </div>
     </div>
   );
 }
@@ -185,6 +187,7 @@ function DomainRecords({ domain }: { domain: string }) {
         />
       )}
       {d?.sources.filter((s) => !s.records.ok).map((s) => <SourceState key={s.product} result={s.records} systemName={s.name} onRetry={() => void dns.refetch()} />)}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table
         rowKey={(r) => `${r.product}:${r.record.id}`}
         loading={dns.isFetching}
@@ -219,6 +222,7 @@ function DomainRecords({ domain }: { domain: string }) {
           },
         ]}
       />
+      </div>
     </div>
   );
 }

@@ -75,6 +75,8 @@ body,
 .ba-content {
   padding: 24px;
   outline: none;
+  /* In the row next to the menu, the content takes the room left, not the width of its widest table. */
+  min-width: 0;
 }
 
 .ba-page-head {
@@ -128,6 +130,14 @@ body,
 
 .ba-search-inline {
   width: 280px;
+  max-width: 100%;
+}
+
+/* A toolbar never pushes the page wider than the screen. */
+.ba-toolbar,
+.ba-toolbar .ant-space-item {
+  max-width: 100%;
+  min-width: 0;
 }
 
 .ba-pager {
@@ -330,7 +340,8 @@ body,
 }
 
 .ba-report-select {
-  min-width: 280px;
+  min-width: min(280px, 100%);
+  max-width: 100%;
 }
 
 /* An empty list says so in readable text (WCAG 2.1 AA 4.5:1); Ant Design draws it in the disabled colour. */
@@ -387,4 +398,34 @@ body,
 .ba-api-access code {
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+/* Containers of a page shrink with the screen, so the boxes above can scroll inside. */
+.ba-page,
+.ba-page .ant-card,
+.ba-page .ant-space-vertical,
+.ba-page .ant-space-vertical > .ant-space-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tab-like segmented controls scroll inside the page width. */
+.ba-page .ant-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Filters in an inline form wrap and shrink on a narrow screen. */
+.ba-page .ant-form-inline .ant-form-item,
+.ba-page .ant-form-inline .ant-form-item-control,
+.ba-page .ant-picker,
+.ba-page .ant-select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* A row of controls wraps instead of widening the page. */
+.ba-page .ant-space-horizontal {
+  flex-wrap: wrap;
+  max-width: 100%;
 }

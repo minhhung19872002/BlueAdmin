@@ -64,6 +64,7 @@ export function SupportPage({ me }: { me: Me }) {
 export function SupportTable({ me, rows, loading, onOpen, operator }: { me: Me; rows: SupportRequest[]; loading: boolean; onOpen: (r: SupportRequest) => void; operator?: boolean }) {
   const { t } = useTranslation();
   return (
+    <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
     <Table<SupportRequest>
       rowKey="id"
       loading={loading}
@@ -94,6 +95,7 @@ export function SupportTable({ me, rows, loading, onOpen, operator }: { me: Me; 
         { title: t('support.created'), dataIndex: 'createdAt', render: (v: string) => formatDateTime(v, me.locale, me.timeZone) },
       ]}
     />
+    </div>
   );
 }
 

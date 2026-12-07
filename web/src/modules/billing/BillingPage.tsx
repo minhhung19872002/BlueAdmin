@@ -43,7 +43,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       </Typography.Title>
       <Typography.Paragraph>{t(licenses ? 'billing.licensesHelp' : 'billing.help')}</Typography.Paragraph>
       {d && licenses && (
-        <Space className="ba-toolbar">
+        <Space className="ba-toolbar" wrap>
           <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>
           <Button icon={<DownloadOutlined />} href="/api/billing/licenses/export">
             {t('billing.exportLicenses')}
@@ -54,6 +54,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         <AutoClaimCard skus={rows.filter((r) => r.sku.seats.ok && r.sku.seats.value).map((r) => ({ sku: r.sku.sku, product: r.product.name }))} />
       )}
       {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} />}
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t(licenses ? 'nav.billing.licenses' : 'nav.billing.products')}>
       <Table
         rowKey="key"
         loading={billing.isFetching}
@@ -83,6 +84,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
           },
         ]}
       />
+      </div>
       <Card size="small" className="ba-gap">
         <Typography.Text type="secondary">{t('billing.noPayment')}</Typography.Text>
       </Card>

@@ -268,5 +268,9 @@ export function useNotificationSender() {
       mutationFn: (b: { address: string | null; displayName: string | null }) => http.put<NotificationSender>('/api/settings/notification-sender', b),
       onSuccess: (d) => qc.setQueryData(['notification-sender'], d),
     }),
+    test: useMutation({
+      mutationFn: () => http.post<NotificationSender>('/api/settings/notification-sender/test'),
+      onSuccess: (d) => qc.setQueryData(['notification-sender'], d),
+    }),
   };
 }

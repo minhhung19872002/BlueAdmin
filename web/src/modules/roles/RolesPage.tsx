@@ -94,6 +94,7 @@ export function RolesPage() {
                 label: t('roles.tab.blueid'),
                 children: (
                   <>
+                  <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
                   <Table<Role>
                     rowKey="code"
                     loading={roles.isFetching}
@@ -119,6 +120,7 @@ export function RolesPage() {
                       },
                     ]}
                   />
+                  </div>
                   </>
                 ),
               },
@@ -133,6 +135,7 @@ export function RolesPage() {
                   <Typography.Text type="secondary">{t('roles.productRolesHelp')}</Typography.Text>
                   {d.productRoles.state !== 'Ok' && <SourceState result={d.productRoles} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />}
                   {d.productRoles.state === 'Ok' && (
+                    <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
                     <Table<ProductRole>
                       rowKey={(r) => r.resourceId + '/' + r.code}
                       pagination={false}
@@ -162,6 +165,7 @@ export function RolesPage() {
                         },
                       ]}
                     />
+                    </div>
                   )}
                   </Space>
                 ),

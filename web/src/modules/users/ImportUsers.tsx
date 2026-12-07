@@ -70,6 +70,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
             showIcon
             title={issues.length > 0 ? t('users.import.issues', { count: issues.length }) : t('users.import.ready', { count: rows.length })}
           />
+          <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table<ImportRow>
             size="small"
             rowKey="row"
@@ -143,6 +144,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
               },
             ]}
           />
+          </div>
           <Space className="ba-gap">
             <Button loading={m.validateImport.isPending} onClick={() => void validate({ rows })}>
               {t('users.import.recheck')}

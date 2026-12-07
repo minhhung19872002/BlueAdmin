@@ -44,6 +44,12 @@ public sealed class Phase11NotificationSenderTests(BlueAdminFixture fx)
             var after = await a.GetJsonAsync<JsonElement>("/api/settings/notification-sender");
             after.GetProperty("lastOk").GetBoolean().Should().BeTrue();
 
+            // "Send a test to me": the same path, to the admin's own address, audited.
+            var test = await a.SendAsync(HttpMethod.Post, "/api/settings/notification-sender/test");
+            test.StatusCode.Should().Be(HttpStatusCode.OK, await test.Content.ReadAsStringAsync());
+            fx.Mail.NotificationMails.Should().Contain(m => m.From == "alerts@acme.test" && m.To.Contains(fx.GlobalAdmin.Upn) && m.Subject.Contains("Test notification"));
+            (await fx.AuditCountAsync("setting.notificationSender.test", "notificationSender")).Should().BeGreaterThan(0);
+
             // BlueMail without the endpoint yet: the mail still goes, from the platform's address, and the page says why.
             fx.Mail.TakesNotifications = false;
             (await SendAsync("second@example.org")).Should().BeTrue();
