@@ -56,7 +56,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
             aria-label={t('billing.filter.label')}
             value={status}
             onChange={setStatus}
-            options={(['all', 'active', 'trial', 'expiring', 'notBought', 'unknown'] as const).map((v) => ({ value: v, label: t(`billing.filter.${v}`) }))}
+            options={(['all', 'active', 'trial', 'expiring', 'ended', 'notBought', 'unknown'] as const).map((v) => ({ value: v, label: t(`billing.filter.${v}`) }))}
           />
         </Space>
       )}
@@ -144,6 +144,7 @@ function Seats({ me, sku, onRetry }: { me: Me; sku: Sku; onRetry: () => void }) 
   return (
     <Space wrap size="small">
       <Typography.Text>{t('billing.seatsUsed', { used: s.used, seats: s.seats })}</Typography.Text>
+      {s.status && s.status !== 'ACTIVE' && <Tag color="error">{t(`billing.subscriptionStatus.${s.status}`, { defaultValue: s.status })}</Tag>}
       {s.isTrial && <Tag>{t('billing.trial')}</Tag>}
       {s.expiresSoon && <Tag color="warning">{t('billing.expiresSoon')}</Tag>}
       {s.validTo && <Typography.Text type="secondary">{t('billing.validTo', { date: formatDateTime(s.validTo, me.locale, me.timeZone) })}</Typography.Text>}

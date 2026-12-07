@@ -954,9 +954,14 @@
       "trial": "Dùng thử",
       "expiring": "Sắp hết hạn",
       "notBought": "Chưa mua",
-      "unknown": "Chưa đọc được trạng thái"
+      "unknown": "Chưa đọc được trạng thái",
+      "ended": "Đã treo hoặc hết hạn"
     },
-    "exportProducts": "Xuất danh sách sản phẩm"
+    "exportProducts": "Xuất danh sách sản phẩm",
+    "subscriptionStatus": {
+      "SUSPENDED": "Đã treo",
+      "EXPIRED": "Hết hạn"
+    }
   },
   "domains": {
     "add": "Thêm tên miền",

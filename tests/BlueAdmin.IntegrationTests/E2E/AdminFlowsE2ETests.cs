@@ -970,7 +970,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             (await page.GetByRole(AriaRole.Link, new() { Name = "Export products" }).GetAttributeAsync("href")).Should().Be("/api/billing/licenses/export");
             var filter = page.GetByRole(AriaRole.Combobox, new() { Name = "Filter by status" });
             var sum = 0;
-            foreach (var status in new[] { "Active", "Trial", "Ending soon", "Not bought", "Status not available" })
+            foreach (var status in new[] { "Active", "Trial", "Ending soon", "Suspended or expired", "Not bought", "Status not available" })
             {
                 await filter.ClickAsync();
                 await page.Locator(".ant-select-item-option-content").GetByText(status, new() { Exact = true }).ClickAsync();

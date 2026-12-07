@@ -954,9 +954,14 @@
       "trial": "Trial",
       "expiring": "Ending soon",
       "notBought": "Not bought",
-      "unknown": "Status not available"
+      "unknown": "Status not available",
+      "ended": "Suspended or expired"
     },
-    "exportProducts": "Export products"
+    "exportProducts": "Export products",
+    "subscriptionStatus": {
+      "SUSPENDED": "Suspended",
+      "EXPIRED": "Expired"
+    }
   },
   "domains": {
     "add": "Add domain",

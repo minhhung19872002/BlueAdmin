@@ -71,9 +71,10 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         }
         if (!string.IsNullOrEmpty(r.Relevance))
         {
-            // The organization's services: BlueID and BlueAdmin always, plus every product with a subscription that has seats.
+            // The organization's services: BlueID and BlueAdmin always, plus every product with an active subscription that has seats
+            // (a SUSPENDED or EXPIRED one keeps its seat count at BlueID but does not serve the organization).
             var subs = (await blueIdAdmin.ListSubscriptionsAsync(ct)).OrThrow();
-            var bought = subs.Where(s => s.Seats > 0).Select(s => s.Sku).ToHashSet(StringComparer.Ordinal);
+            var bought = subs.Where(s => s.Seats > 0 && s.Status is null or "ACTIVE").Select(s => s.Sku).ToHashSet(StringComparer.Ordinal);
             var used = products.Products.Where(p => p.Skus.Any(bought.Contains)).Select(p => p.Key).Append(Systems.BlueId).Append(ServiceKeys.Admin).ToHashSet(StringComparer.Ordinal);
             q = q.Where(p => PostRules.RelevanceOf(p.Services, p.ActBy, used) == r.Relevance);
         }

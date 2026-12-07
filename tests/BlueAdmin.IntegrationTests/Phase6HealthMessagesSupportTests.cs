@@ -248,6 +248,19 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         (await Ids("timing=none")).Should().BeEquivalentTo([medium]);
         (await Ids("relevance=high&timing=later")).Should().BeEmpty();
         (await a.GetAsync("/api/messages?relevance=urgent")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // A suspended subscription keeps its seats at BlueID but the organization no longer has the service.
+        var tenant = fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA];
+        var skus = seats.Keys.Where(k => k.StartsWith(has.ToLowerInvariant() + ".", StringComparison.Ordinal)).ToList();
+        foreach (var sku in skus) tenant.SubscriptionStatus[sku] = "SUSPENDED";
+        try
+        {
+            (await Ids("relevance=low")).Should().BeEquivalentTo([high, medium, low]);
+        }
+        finally
+        {
+            foreach (var sku in skus) tenant.SubscriptionStatus.TryRemove(sku, out _);
+        }
         (await a.GetAsync("/api/messages?timing=yesterday")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 

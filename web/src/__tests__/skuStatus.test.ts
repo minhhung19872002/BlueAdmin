@@ -8,7 +8,7 @@ const sub = (over: Partial<Subscription> = {}): Subscription => ({
   used: 2,
   validFrom: null,
   validTo: null,
-  status: "active",
+  status: "ACTIVE",
   isTrial: false,
   expiresSoon: false,
   ...over,
@@ -29,6 +29,13 @@ describe("SKU status filter", () => {
   it('puts an ending subscription under "expiring", trial or not', () => {
     expect(skuStatus(sku(sub({ isTrial: true, expiresSoon: true })))).toBe(
       "expiring",
+    );
+  });
+
+  it('puts a suspended or expired subscription under "ended", whatever its seats', () => {
+    expect(skuStatus(sku(sub({ status: "SUSPENDED" })))).toBe("ended");
+    expect(skuStatus(sku(sub({ status: "EXPIRED", expiresSoon: true })))).toBe(
+      "ended",
     );
   });
 
