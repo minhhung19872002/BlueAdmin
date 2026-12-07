@@ -94,6 +94,9 @@ public sealed class FakeDirectoryData
     public ConcurrentDictionary<string, FakeUser> Users { get; } = new();
     public ConcurrentDictionary<string, FakeGroup> Groups { get; } = new();
 
+    /// <summary>Deleted groups kept for 30 days (contract 1.25): id → (group, deleted at).</summary>
+    public ConcurrentDictionary<string, (FakeGroup Group, DateTimeOffset DeletedAt)> DeletedGroups { get; } = new();
+
     /// <summary>Domains whose TXT record "is published" — verifying them succeeds.</summary>
     public ConcurrentBag<string> PublishedTxt { get; } = [];
 

@@ -29,7 +29,7 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         var onlyDyn = await b.GetJsonAsync<JsonElement>($"/api/groups?search={tag}&type=DYNAMIC");
         onlyDyn.GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(dyn.Id);
         all.GetProperty("capabilities").GetProperty("create").GetProperty("available").GetBoolean().Should().BeTrue("POST /admin/v1/groups (contract 1.23, B-14)");
-        all.GetProperty("capabilities").GetProperty("restore").GetProperty("awaitingRequest").GetString().Should().Be("B-19");
+        all.GetProperty("capabilities").GetProperty("restore").GetProperty("available").GetBoolean().Should().BeTrue("POST /admin/v1/groups/{id}/restore (contract 1.25, B-19)");
         all.GetProperty("capabilities").GetProperty("members").GetProperty("available").GetBoolean().Should().BeTrue();
     }
 
@@ -73,8 +73,31 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         (await b.SendAsync(HttpMethod.Delete, $"/api/groups/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         fx.BlueId.Data.Groups.Should().NotContainKey(id);
 
-        foreach (var action in new[] { "group.update", "group.owner.add", "group.owner.remove", "group.license.assign", "group.license.remove", "group.delete" })
+        // Contract 1.25 (B-19): BlueID keeps the group 30 days; restore brings it back, or delete it for good.
+        var deleted = await b.GetJsonAsync<JsonElement>("/api/groups/deleted");
+        deleted.GetProperty("state").GetString().Should().Be("Ok");
+        var row = deleted.GetProperty("value").EnumerateArray().Single(g => g.GetProperty("id").GetString() == id);
+        row.GetProperty("restoreUntil").GetDateTimeOffset().Should().BeAfter(DateTimeOffset.UtcNow.AddDays(29));
+        (await helpdesk.GetAsync("/api/groups/deleted")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var restored = await b.SendAsync(HttpMethod.Post, $"/api/groups/{id}/restore");
+        restored.StatusCode.Should().Be(HttpStatusCode.OK, await restored.Content.ReadAsStringAsync());
+        (await Json(restored)).GetProperty("group").GetProperty("id").GetString().Should().Be(id);
+        fx.BlueId.Data.Groups.Should().ContainKey(id);
+        (await b.SendAsync(HttpMethod.Post, $"/api/groups/{id}/restore")).StatusCode.Should().Be(HttpStatusCode.NotFound, "it is no longer deleted");
+
+        (await b.SendAsync(HttpMethod.Delete, $"/api/groups/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        // Someone took the address meanwhile: BlueID restores nothing (409 group_mail_taken).
+        var squatter = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Squatter"));
+        squatter.Mail = local + "@acme.test";
+        var taken = await b.SendAsync(HttpMethod.Post, $"/api/groups/{id}/restore");
+        (await Json(taken)).GetProperty("code").GetString().Should().Be("group_mail_taken");
+        (await b.SendAsync(HttpMethod.Delete, $"/api/groups/{id}/permanent")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.GetJsonAsync<JsonElement>("/api/groups/deleted")).GetProperty("value").EnumerateArray().Should().NotContain(g => g.GetProperty("id").GetString() == id);
+
+        foreach (var action in new[] { "group.update", "group.owner.add", "group.owner.remove", "group.license.assign", "group.license.remove", "group.delete.permanent" })
             (await fx.AuditCountAsync(action, id)).Should().Be(1, action);
+        (await fx.AuditCountAsync("group.delete", id)).Should().Be(2);
+        (await fx.AuditCountAsync("group.restore", id)).Should().Be(3, "the two refused restores are audited too");
         (await fx.AuditCountAsync("group.create", local + "@acme.test")).Should().Be(1);
     }
 

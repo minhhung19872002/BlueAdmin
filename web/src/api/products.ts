@@ -67,7 +67,7 @@ export interface SecuritySettings {
   tokenPolicy: Source<Record<string, unknown>>;
   passwordPolicy: Source<Record<string, unknown>>;
   defaultMfa: Source<Record<string, unknown>>;
-  selfServiceReset: Source<unknown>;
+  selfServiceReset: Source<Record<string, unknown>>;
   products: ProductSettings[];
   canEdit: boolean;
 }

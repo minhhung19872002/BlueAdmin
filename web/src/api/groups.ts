@@ -181,3 +181,28 @@ export function useCreateResource() {
 export function useRoles() {
   return useQuery({ queryKey: ['roles'], queryFn: ({ signal }) => http.get<Roles>('/api/roles', signal), staleTime: 300_000 });
 }
+
+/** A deleted group BlueID keeps for 30 days (contract 1.25, B-19). */
+export interface DeletedGroup {
+  id: string;
+  displayName: string;
+  description: string | null;
+  mail: string | null;
+  type: string | null;
+  deletedAt: string | null;
+  restoreUntil: string | null;
+}
+
+export function useDeletedGroups() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ['groups', 'deleted'], queryFn: ({ signal }) => http.get<Source<DeletedGroup[]>>('/api/groups/deleted', signal) });
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['groups'] });
+  return {
+    list,
+    restore: useMutation({
+      mutationFn: (id: string) => http.post<{ group: Group; skippedNestings: string[] }>(`/api/groups/${encodeURIComponent(id)}/restore`),
+      onSuccess: refresh,
+    }),
+    purge: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/groups/${encodeURIComponent(id)}/permanent`), onSuccess: refresh }),
+  };
+}

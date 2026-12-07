@@ -196,6 +196,15 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> DeleteGroupAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/groups/" + Q(id), null, new AuditInfo("group.delete", "group", id, displayName), ct)).AsDone();
 
+    public async Task<SourceResult<IReadOnlyList<DeletedGroup>>> ListDeletedGroupsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups/deleted", null, null, ct)).AsItems<DeletedGroup>();
+
+    public async Task<SourceResult<RestoredGroup>> RestoreGroupAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/groups/" + Q(id) + "/restore", null, new AuditInfo("group.restore", "group", id, displayName), ct)).As<RestoredGroup>();
+
+    public async Task<SourceResult<bool>> DeleteGroupPermanentlyAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/groups/" + Q(id) + "/permanent", null, new AuditInfo("group.delete.permanent", "group", id, displayName), ct)).AsDone();
+
     public async Task<SourceResult<bool>> ChangeGroupOwnerAsync(string id, string userId, bool add, string? displayName, CancellationToken ct) =>
         (await Send(add ? HttpMethod.Post : HttpMethod.Delete, "/groups/" + Q(id) + "/owners" + (add ? "" : "/" + Q(userId)), add ? new { userId } : null,
             new AuditInfo(add ? "group.owner.add" : "group.owner.remove", "group", id, displayName, new Dictionary<string, string> { ["owner"] = userId }), ct)).AsDone();

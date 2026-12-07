@@ -5,6 +5,7 @@ import { usePatchSettings, useSecuritySettings, useSetBlueIdPolicy, type Product
 import { errorText } from '../../components/Gated';
 import { DescriptorForm } from '../../components/DescriptorForm';
 import { SourceState } from '../../components/SourceState';
+import { SelfServiceResetForm } from './SelfServiceResetForm';
 import { ErrorView } from '../../components/Pages';
 
 /** Security and privacy (spec 6.7): BlueID policies plus every product's settings tagged "security" (contract 9). */
@@ -43,7 +44,11 @@ export function SecurityPage({ me }: { me: Me }) {
               <Typography.Title level={2} className="ba-h3">
                 {t('settings.security.selfServiceReset')}
               </Typography.Title>
-              <SourceState result={d.selfServiceReset} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />
+              {d.selfServiceReset.ok && d.selfServiceReset.value ? (
+                <SelfServiceResetForm policy={d.selfServiceReset.value} canEdit={d.canEdit} />
+              ) : (
+                <SourceState result={d.selfServiceReset} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />
+              )}
             </div>
           </Space>
         </Card>

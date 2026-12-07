@@ -39,7 +39,7 @@ public sealed record ListGroups(string? Type, string? Search, int Top, string? C
 
 public static class GroupCaps
 {
-    /// <summary>Create, edit, delete, owners (B-14) and group licences (B-12) are in /admin/v1 (contract 1.23); restoring a deleted group is not (B-19).</summary>
+    /// <summary>Create, edit, delete, owners (B-14) and group licences (B-12) are in /admin/v1 (contract 1.23); restoring a deleted group since 1.25 (B-19).</summary>
     public static GroupCapabilities For(ICurrentAdmin admin, bool adminApi)
     {
         Capability AdminApi(Permission p) => adminApi ? new(admin.Has(p), null) : new(false, "B-02");
@@ -47,7 +47,7 @@ public static class GroupCaps
             Create: AdminApi(Permission.GroupsWrite),
             Edit: AdminApi(Permission.GroupsWrite),
             Delete: AdminApi(Permission.GroupsWrite),
-            Restore: new(false, "B-19"),
+            Restore: AdminApi(Permission.GroupsWrite),
             Members: new(admin.Has(Permission.GroupsWrite), null),
             Owners: AdminApi(Permission.GroupsWrite),
             Licenses: AdminApi(Permission.LicensesWrite));
@@ -157,6 +157,38 @@ public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
         }
         if (changes.Count == 0) return group;
         return (await blueIdAdmin.UpdateGroupAsync(r.Id, changes, group.DisplayName, ct)).OrThrow();
+    }
+}
+
+public sealed record GetDeletedGroups : IRequest<SourceDto<IReadOnlyList<DeletedGroup>>>;
+
+public sealed class GetDeletedGroupsHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetDeletedGroups, SourceDto<IReadOnlyList<DeletedGroup>>>
+{
+    public async Task<SourceDto<IReadOnlyList<DeletedGroup>>> Handle(GetDeletedGroups r, CancellationToken ct) => blueIdAdmin.AdminApiEnabled
+        ? SourceDto.From(Systems.BlueId, (await blueIdAdmin.ListDeletedGroupsAsync(ct)).Map<IReadOnlyList<DeletedGroup>>(l => l.OrderByDescending(g => g.DeletedAt).ToList()))
+        : SourceDto.Awaiting<IReadOnlyList<DeletedGroup>>(Systems.BlueId, "B-02");
+}
+
+public sealed record RestoreGroup(string Id) : IRequest<RestoredGroup>;
+
+public sealed class RestoreGroupHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RestoreGroup, RestoredGroup>
+{
+    public async Task<RestoredGroup> Handle(RestoreGroup r, CancellationToken ct)
+    {
+        var name = (await blueIdAdmin.ListDeletedGroupsAsync(ct)).Value?.FirstOrDefault(g => g.Id == r.Id)?.DisplayName;
+        return (await blueIdAdmin.RestoreGroupAsync(r.Id, name, ct)).OrThrow();
+    }
+}
+
+public sealed record DeleteGroupPermanently(string Id) : IRequest<Unit>;
+
+public sealed class DeleteGroupPermanentlyHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<DeleteGroupPermanently, Unit>
+{
+    public async Task<Unit> Handle(DeleteGroupPermanently r, CancellationToken ct)
+    {
+        var name = (await blueIdAdmin.ListDeletedGroupsAsync(ct)).Value?.FirstOrDefault(g => g.Id == r.Id)?.DisplayName;
+        (await blueIdAdmin.DeleteGroupPermanentlyAsync(r.Id, name, ct)).OrThrow();
+        return Unit.Value;
     }
 }
 

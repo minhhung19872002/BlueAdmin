@@ -171,7 +171,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GotoAsync(fx.BaseUrl + "/settings/security");
         var required = page.GetByRole(AriaRole.Switch, new() { Name = "Everyone must use multifactor authentication" });
         await required.WaitForAsync(new() { Timeout = 20_000 });
-        await page.GetByText("Waiting for BlueID (B-20)").WaitForAsync();
+        // Self-service password reset is BlueID's policy since contract 1.25 (B-20).
+        await page.GetByRole(AriaRole.Switch, new() { Name = "People can reset their own password" }).WaitForAsync();
+        await page.GetByText("Members of chosen groups").ClickAsync();
+        await page.GetByRole(AriaRole.Combobox, new() { Name = "Groups", Exact = true }).WaitForAsync();
         await AssertAccessibleAsync(page, "security policies");
         await required.ClickAsync();
         var mfaSave = page.GetByRole(AriaRole.Button, new() { Name = "Save" }).Nth(1);
@@ -344,6 +347,16 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Delete " + name + "?" }).GetByRole(AriaRole.Button, new() { Name = "Delete group" }).ClickAsync();
         for (var i = 0; i < 50 && fx.BlueId.Data.Groups.ContainsKey(group.Id); i++) await Task.Delay(100);
         fx.BlueId.Data.Groups.Should().NotContainKey(group.Id);
+
+        // Deleted groups (contract 1.25, B-19): restore from the list.
+        await page.GotoAsync(fx.BaseUrl + "/groups/deleted");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Deleted groups" }).WaitForAsync();
+        var restore = page.GetByRole(AriaRole.Button, new() { Name = "Restore " + name, Exact = true });
+        await restore.WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "deleted groups");
+        await restore.ClickAsync();
+        await page.GetByText(name + " was restored.").WaitForAsync(new() { Timeout = 20_000 });
+        fx.BlueId.Data.Groups.Should().ContainKey(group.Id);
         await page.Context.CloseAsync();
     }
 

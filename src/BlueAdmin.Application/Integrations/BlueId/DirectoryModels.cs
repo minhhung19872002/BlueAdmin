@@ -168,6 +168,23 @@ public sealed record MfaCoverage
 /// <summary>A group to create (BlueID CreateGroup, contract 1.23).</summary>
 public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility);
 
+/// <summary>A deleted group BlueID keeps for 30 days (contract 1.25, B-19).</summary>
+public sealed record DeletedGroup
+{
+    public required string Id { get; init; }
+    public string DisplayName { get; init; } = "";
+    public string? Description { get; init; }
+    public string? Mail { get; init; }
+    public string? Type { get; init; }
+    public string? Membership { get; init; }
+    public string? Source { get; init; }
+    public DateTimeOffset? DeletedAt { get; init; }
+    public DateTimeOffset? RestoreUntil { get; init; }
+}
+
+/// <summary>A restored group; nestings that would now loop or go too deep are left out (contract 1.25).</summary>
+public sealed record RestoredGroup(DirectoryGroup Group, IReadOnlyList<string> SkippedNestings);
+
 public sealed record DirectoryGroup
 {
     public required string Id { get; init; }

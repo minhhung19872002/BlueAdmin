@@ -132,6 +132,15 @@ public interface IBlueIdAdmin
     /// <summary>DELETE /admin/v1/groups/{id}.</summary>
     Task<SourceResult<bool>> DeleteGroupAsync(string id, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/groups/deleted (contract 1.25, B-19): most recently deleted first.</summary>
+    Task<SourceResult<IReadOnlyList<DeletedGroup>>> ListDeletedGroupsAsync(CancellationToken ct);
+
+    /// <summary>POST /admin/v1/groups/{id}/restore: brings back what the deletion took (contract 1.25).</summary>
+    Task<SourceResult<RestoredGroup>> RestoreGroupAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/groups/{id}/permanent: before the 30 days are over.</summary>
+    Task<SourceResult<bool>> DeleteGroupPermanentlyAsync(string id, string? displayName, CancellationToken ct);
+
     /// <summary>POST /admin/v1/groups/{id}/owners or DELETE …/owners/{userId}.</summary>
     Task<SourceResult<bool>> ChangeGroupOwnerAsync(string id, string userId, bool add, string? displayName, CancellationToken ct);
 

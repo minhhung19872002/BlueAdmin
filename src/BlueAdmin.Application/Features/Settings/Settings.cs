@@ -66,7 +66,7 @@ public sealed record SecuritySettingsDto(
     SourceDto<JsonElement> TokenPolicy,
     SourceDto<JsonElement> PasswordPolicy,
     SourceDto<JsonElement> DefaultMfa,
-    SourceDto<object> SelfServiceReset,
+    SourceDto<JsonElement> SelfServiceReset,
     IReadOnlyList<ProductSecurityDto> Products,
     bool CanEdit);
 
@@ -78,6 +78,8 @@ public static class BlueIdPolicies
         ["password"] = new HashSet<string>(StringComparer.Ordinal) { "minLength", "requireClasses", "blocklistEnabled", "maxAgeDays", "history" },
         ["mfa"] = new HashSet<string>(StringComparer.Ordinal) { "required", "emailOtpAllowed", "rememberDeviceDays", "passkeyAttestation", "appPasswordsAllowed", "allowedAaguids" },
         ["tokens"] = new HashSet<string>(StringComparer.Ordinal) { "accessTokenMinutes", "refreshTokenDays" },
+        // Contract 1.25 (B-20): who may reset their own password and how they prove it.
+        ["self-service-reset"] = new HashSet<string>(StringComparer.Ordinal) { "enabled", "appliesTo", "groupIds", "emailMethods", "secondFactor" },
     };
 }
 
@@ -154,6 +156,7 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
         var token = await Policy("tokens");
         var password = await Policy("password");
         var mfa = await Policy("mfa");
+        var selfServiceReset = await Policy("self-service-reset");
         var perProduct = await Task.WhenAll(products.Products.Select(async p =>
         {
             var doc = await products.GetSettingsAsync(p.Key, ct);
@@ -161,9 +164,7 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
                 SourceDto.From(p.Key, doc.Map(d => SecuritySettings.Only(d, "security")), p.AdminCenterUrl),
                 admin.Has(Permission.SecuritySettingsWrite) || admin.Has(ProductAccess.For(p.Key)));
         }));
-        // Self-service password reset is not in contract 1.23: request B-20.
-        return new SecuritySettingsDto(token, password, mfa,
-            SourceDto.Awaiting<object>(Systems.BlueId, "B-20"),
+        return new SecuritySettingsDto(token, password, mfa, selfServiceReset,
             perProduct.Where(x => x.Settings.State != "Ok" || (x.Settings.Value.TryGetProperty("fields", out var f) && f.GetArrayLength() > 0)).ToList(),
             admin.Has(Permission.SecuritySettingsWrite));
     }

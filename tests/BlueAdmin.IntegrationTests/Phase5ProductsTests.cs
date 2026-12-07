@@ -275,7 +275,9 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         security.GetProperty("tokenPolicy").GetProperty("value").GetProperty("defaultAccessTokenMinutes").GetInt32().Should().Be(15);
         security.GetProperty("passwordPolicy").GetProperty("value").GetProperty("minLength").GetInt32().Should().Be(12, "GET /admin/v1/policies/password (contract 1.23)");
         security.GetProperty("defaultMfa").GetProperty("value").GetProperty("required").GetBoolean().Should().BeFalse();
-        security.GetProperty("selfServiceReset").GetProperty("request").GetString().Should().Be("B-20");
+        var sspr = security.GetProperty("selfServiceReset");
+        sspr.GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/self-service-reset (contract 1.25, B-20)");
+        sspr.GetProperty("value").GetProperty("enabled").GetBoolean().Should().BeTrue("the default keeps the behaviour before 1.25");
         var mailSec = security.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL");
         mailSec.GetProperty("settings").GetProperty("value").GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("key").GetString()).Should().Equal("externalSharing");
     }
@@ -378,6 +380,20 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         fx.BlueId.Policies[BlueAdminFixture.TenantA + "/mfa"]["required"]!.GetValue<bool>().Should().BeTrue();
         (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/tokens", new { values = new { accessTokenMinutes = 30 } })).StatusCode.Should().Be(HttpStatusCode.OK);
         fx.BlueId.TokenPolicies[BlueAdminFixture.TenantA].Access.Should().Be(30);
+
+        // Self-service password reset (contract 1.25, B-20): BlueID checks the values; only the members of chosen groups.
+        var noGroups = await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/self-service-reset", new { values = new { appliesTo = "GROUPS", groupIds = Array.Empty<string>() } });
+        (await Json(noGroups)).GetProperty("code").GetString().Should().Be("policy_value_invalid");
+        var team = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Reset"));
+        var groupsOnly = await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/self-service-reset",
+            new { values = new { appliesTo = "GROUPS", groupIds = new[] { team.Id }, emailMethods = new[] { "PRIMARY_EMAIL" }, secondFactor = "REQUIRED" } });
+        groupsOnly.StatusCode.Should().Be(HttpStatusCode.OK, await groupsOnly.Content.ReadAsStringAsync());
+        var reset = fx.BlueId.Policies[BlueAdminFixture.TenantA + "/self-service-reset"];
+        reset["groupIds"]!.AsArray().Select(g => g!.GetValue<string>()).Should().Equal(team.Id);
+        reset["enabled"]!.GetValue<bool>().Should().BeTrue("fields not sent keep BlueID's value");
+        (await fx.AuditCountAsync("policy.self-service-reset.update", "self-service-reset")).Should().BeGreaterThan(0);
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/self-service-reset",
+            new { values = new { appliesTo = "ALL", groupIds = Array.Empty<string>(), emailMethods = new[] { "ALTERNATE_EMAIL", "PRIMARY_EMAIL" }, secondFactor = "IF_REGISTERED" } })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await fx.AuditCountAsync("policy.password.update", "password")).Should().BeGreaterThan(0);
         (await fx.AuditCountAsync("policy.mfa.update", "mfa")).Should().BeGreaterThan(0);

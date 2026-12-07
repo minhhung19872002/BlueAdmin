@@ -282,8 +282,17 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
         await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
         var security = await Read("/api/settings/security");
-        foreach (var key in new[] { "passwordPolicy", "defaultMfa", "tokenPolicy" })
-            security.GetProperty(key).GetProperty("state").GetString().Should().Be("Ok", key + " comes from /admin/v1/policies (B-03)");
+        foreach (var key in new[] { "passwordPolicy", "defaultMfa", "tokenPolicy", "selfServiceReset" })
+            security.GetProperty(key).GetProperty("state").GetString().Should().Be("Ok", key + " comes from /admin/v1/policies (B-03; self-service reset 1.25, B-20)");
+        // Self-service reset (1.25, B-20): a round trip of one field, then back as it was.
+        var secondFactor = security.GetProperty("selfServiceReset").GetProperty("value").GetProperty("secondFactor").GetString()!;
+        foreach (var value in new[] { secondFactor == "REQUIRED" ? "IF_REGISTERED" : "REQUIRED", secondFactor })
+        {
+            var put = await api.PutAsync(BaseUrl + "/api/settings/security/blueid/self-service-reset", new() { DataObject = new { values = new { secondFactor = value } } });
+            var text = await put.TextAsync();
+            output.WriteLine($"PUT self-service-reset secondFactor={value}: {put.Status} {text[..Math.Min(300, text.Length)]}");
+            put.Status.Should().Be(200, text);
+        }
         var history = security.GetProperty("passwordPolicy").GetProperty("value").GetProperty("history").GetInt32();
         async Task SetHistory(int value)
         {
@@ -392,6 +401,17 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             output.WriteLine($"DELETE group: {deleted.Status} {await deleted.TextAsync()}");
             deleted.Status.Should().Be(204);
         }
+
+        // Deleted groups (1.25, B-19): listed with restoreUntil, restored, then deleted for good so BlueID dev keeps nothing.
+        var gone = await Read("/api/groups/deleted");
+        gone.GetProperty("value").EnumerateArray().Should().Contain(g => g.GetProperty("id").GetString() == id);
+        var restored = await api.PostAsync(BaseUrl + "/api/groups/" + id + "/restore");
+        var restoredText = await restored.TextAsync();
+        output.WriteLine($"POST restore: {restored.Status} {restoredText[..Math.Min(400, restoredText.Length)]}");
+        restored.Status.Should().Be(200, restoredText);
+        (await api.DeleteAsync(BaseUrl + "/api/groups/" + id)).Status.Should().Be(204);
+        var purged = await api.DeleteAsync(BaseUrl + "/api/groups/" + id + "/permanent");
+        purged.Status.Should().Be(204, await purged.TextAsync());
         await page.Context.CloseAsync();
     }
 

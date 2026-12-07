@@ -492,6 +492,36 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
             blueId.Data.Groups.TryRemove(id, out _);
+            blueId.Data.DeletedGroups[id] = (g, DateTimeOffset.UtcNow);
+            return Ok(new { });
+        });
+        a.MapGet("/groups/deleted", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            return Ok(blueId.Data.DeletedGroups.Values.Where(d => d.Group.TenantId == c.Tid).OrderByDescending(d => d.DeletedAt).Select(d => new
+            {
+                id = d.Group.Id, displayName = d.Group.DisplayName, description = d.Group.Description, mail = d.Group.Mail, type = d.Group.Type,
+                membership = d.Group.Membership, source = "LOCAL", deletedAt = d.DeletedAt, restoreUntil = d.DeletedAt.AddDays(30),
+            }).ToList());
+        });
+        a.MapPost("/groups/{id}/restore", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.DeletedGroups.TryGetValue(id, out var d) || d.Group.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (d.Group.Mail is { } mail && (blueId.Data.Groups.Values.Any(x => string.Equals(x.Mail, mail, StringComparison.OrdinalIgnoreCase))
+                || blueId.Data.Users.Values.Any(u => string.Equals(u.Upn, mail, StringComparison.OrdinalIgnoreCase)))) return Fail(409, "group_mail_taken");
+            blueId.Data.DeletedGroups.TryRemove(id, out _);
+            blueId.Data.Groups[id] = d.Group;
+            return Ok(new { group = FakeDirectoryApi.GroupJson(d.Group), skippedNestings = Array.Empty<string>() });
+        });
+        a.MapDelete("/groups/{id}/permanent", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.DeletedGroups.TryGetValue(id, out var d) || d.Group.TenantId != c.Tid) return Fail(404, "group_not_found");
+            blueId.Data.DeletedGroups.TryRemove(id, out _);
             return Ok(new { });
         });
         a.MapPost("/groups/{id}/owners", async (HttpContext ctx, string id) =>
@@ -625,10 +655,18 @@ internal static class FakeAdminApi
             return Ok(UserJson(r));
         });
 
-        System.Text.Json.Nodes.JsonObject PolicyOf(string tid, string kind) => blueId.Policies.GetOrAdd(tid + "/" + kind, _ => kind == "password"
-            ? new() { ["minLength"] = 12, ["requireClasses"] = 0, ["blocklistEnabled"] = true, ["maxAgeDays"] = null, ["history"] = 0 }
-            : new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() });
-        foreach (var kind in new[] { "password", "mfa" })
+        System.Text.Json.Nodes.JsonObject PolicyOf(string tid, string kind) => blueId.Policies.GetOrAdd(tid + "/" + kind, _ => kind switch
+        {
+            "password" => new() { ["minLength"] = 12, ["requireClasses"] = 0, ["blocklistEnabled"] = true, ["maxAgeDays"] = null, ["history"] = 0 },
+            // Contract 1.25 default: as before, everyone, alternate then primary address, second factor if registered.
+            "self-service-reset" => new()
+            {
+                ["enabled"] = true, ["appliesTo"] = "ALL", ["groupIds"] = new System.Text.Json.Nodes.JsonArray(),
+                ["emailMethods"] = new System.Text.Json.Nodes.JsonArray("ALTERNATE_EMAIL", "PRIMARY_EMAIL"), ["secondFactor"] = "IF_REGISTERED",
+            },
+            _ => new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() },
+        });
+        foreach (var kind in new[] { "password", "mfa", "self-service-reset" })
         {
             a.MapGet("/policies/" + kind, async (HttpContext ctx) =>
             {
@@ -643,6 +681,14 @@ internal static class FakeAdminApi
                 var body = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(ctx)).GetRawText())!.AsObject();
                 if (kind == "password" && (body["minLength"]?.GetValue<int>() ?? 0) < 8) return Fail(400, "validation_failed", "minLength");
                 if (kind == "mfa" && body["rememberDeviceDays"]?.GetValue<int>() is < 0 or > 90) return Fail(400, "validation_failed", "rememberDeviceDays");
+                if (kind == "self-service-reset")
+                {
+                    var groups = body["groupIds"]?.AsArray().Select(g => g!.GetValue<string>()).ToList() ?? [];
+                    var methods = body["emailMethods"]?.AsArray().Count ?? 0;
+                    if ((body["enabled"]?.GetValue<bool>() ?? true) && methods == 0) return Fail(400, "policy_value_invalid", "emailMethods");
+                    if (body["appliesTo"]?.GetValue<string>() == "GROUPS" && groups.Count is 0 or > 20) return Fail(400, "policy_value_invalid", "groupIds");
+                    if (groups.Any(g => !blueId.Data.Groups.TryGetValue(g, out var grp) || grp.TenantId != c.Tid)) return Fail(400, "group_not_found", "groupIds");
+                }
                 var policy = PolicyOf(c.Tid, kind);
                 foreach (var (k, v) in body.ToList()) policy[k] = v?.DeepClone();
                 return Ok(policy.DeepClone());

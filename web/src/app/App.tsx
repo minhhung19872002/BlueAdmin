@@ -39,6 +39,11 @@ const GroupsPage = lazy(() =>
     default: m.GroupsPage,
   })),
 );
+const DeletedGroupsPage = lazy(() =>
+  import("../modules/groups/DeletedGroupsPage").then((m) => ({
+    default: m.DeletedGroupsPage,
+  })),
+);
 const ResourcesPage = lazy(() =>
   import("../modules/groups/ResourcesPage").then((m) => ({
     default: m.ResourcesPage,
@@ -192,6 +197,9 @@ function SignedInApp() {
                 path="/groups/resources"
                 element={<ResourcesPage me={data} />}
               />
+              {data.permissions.includes("GroupsWrite") && (
+                <Route path="/groups/deleted" element={<DeletedGroupsPage me={data} />} />
+              )}
               <Route path="/groups/:id" element={<GroupsPage />} />
             </>
           )}

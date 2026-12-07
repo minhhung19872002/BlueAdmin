@@ -1,4 +1,5 @@
 using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Groups;
 using BlueAdmin.Application.Features.Roles;
 using BlueAdmin.Application.Integrations.BlueId;
@@ -41,6 +42,23 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
         await mediator.Send(new DeleteGroup(id), ct);
+        return NoContent();
+    }
+
+    /// <summary>Deleted groups BlueID keeps for 30 days (contract 1.25, B-19).</summary>
+    [HttpGet("deleted")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<SourceDto<IReadOnlyList<DeletedGroup>>> Deleted(CancellationToken ct) => mediator.Send(new GetDeletedGroups(), ct);
+
+    [HttpPost("{id}/restore")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<RestoredGroup> Restore(string id, CancellationToken ct) => mediator.Send(new RestoreGroup(id), ct);
+
+    [HttpDelete("{id}/permanent")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public async Task<IActionResult> DeletePermanently(string id, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteGroupPermanently(id), ct);
         return NoContent();
     }
 

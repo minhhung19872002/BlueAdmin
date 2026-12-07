@@ -21,6 +21,7 @@ public static class Navigation
         [
             Leaf("groups.active", "groups", "/groups", Permission.GroupsRead),
             Leaf("groups.resources", "groups", "/groups/resources", Permission.GroupsRead, false),
+            Leaf("groups.deleted", "groups", "/groups/deleted", Permission.GroupsWrite, false),
         ]),
         Leaf("roles", "roles", "/roles", Permission.RolesRead, false),
         new("billing", "billing", "/billing", Permission.BillingRead, true,
