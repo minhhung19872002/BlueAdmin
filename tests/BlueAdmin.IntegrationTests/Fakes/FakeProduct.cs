@@ -23,6 +23,9 @@ public enum FakeProductMode
     /// <summary>The product has not implemented the admin contract (404 without code).</summary>
     NotImplemented,
 
+    /// <summary>The next request answers 429 with Retry-After: 1, then the product is Normal again.</summary>
+    RateLimitedOnce,
+
     /// <summary>Contract 2.0 (other MAJOR).</summary>
     NextMajor,
 }
@@ -73,6 +76,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                     break;
                 case FakeProductMode.NotImplemented:
                     ctx.Response.StatusCode = 404;
+                    return;
+                case FakeProductMode.RateLimitedOnce:
+                    Mode = FakeProductMode.Normal;
+                    ctx.Response.StatusCode = 429;
+                    ctx.Response.Headers.RetryAfter = "1";
+                    await ctx.Response.WriteAsJsonAsync(new { success = false, data = (object?)null, message = "rate_limited", errors = new[] { new { code = "rate_limited", field = (string?)null } } });
                     return;
             }
             ctx.Response.Headers["BlueAdmin-Contract"] = Mode == FakeProductMode.NextMajor ? "2.0" : "1.0";

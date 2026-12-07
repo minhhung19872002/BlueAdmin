@@ -57,6 +57,20 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
             fx.Drive.Mode = FakeProductMode.Normal;
         }
 
+        // A read refused with 429 and a short Retry-After waits once and asks again.
+        fx.Chat.Mode = FakeProductMode.RateLimitedOnce;
+        try
+        {
+            var calls = fx.Chat.Calls;
+            var limited = await b.GetJsonAsync<JsonElement>($"/api/users/{u.Id}/cards/CHAT");
+            limited.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok");
+            fx.Chat.Calls.Should().BeGreaterThanOrEqualTo(calls + 2);
+        }
+        finally
+        {
+            fx.Chat.Mode = FakeProductMode.Normal;
+        }
+
         var audit = await b.GetJsonAsync<JsonElement>("/api/audit/actions?action=product.card.update");
         audit.GetProperty("items").EnumerateArray().Should().Contain(a => a.GetProperty("target").GetString() == u.Id);
     }

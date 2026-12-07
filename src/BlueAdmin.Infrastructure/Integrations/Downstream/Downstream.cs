@@ -93,13 +93,17 @@ public sealed class Downstream(
             token = outcome.AccessToken;
         }
 
-        using var message = new HttpRequestMessage(request.Method, target.BaseUrl + request.Path);
-        if (token is not null) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        message.Headers.Accept.ParseAdd(request.Accept ?? "application/json");
-        message.Headers.TryAddWithoutValidation("X-Request-Id", requestId);
-        if (admin.IsAuthenticated) message.Headers.AcceptLanguage.ParseAdd(admin.Locale);
-        if (request.IfMatch is not null) message.Headers.TryAddWithoutValidation("If-Match", request.IfMatch);
-        if (request.Body is not null) message.Content = JsonContent.Create(request.Body, options: Json);
+        HttpRequestMessage NewMessage()
+        {
+            var message = new HttpRequestMessage(request.Method, target.BaseUrl + request.Path);
+            if (token is not null) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            message.Headers.Accept.ParseAdd(request.Accept ?? "application/json");
+            message.Headers.TryAddWithoutValidation("X-Request-Id", requestId);
+            if (admin.IsAuthenticated) message.Headers.AcceptLanguage.ParseAdd(admin.Locale);
+            if (request.IfMatch is not null) message.Headers.TryAddWithoutValidation("If-Match", request.IfMatch);
+            if (request.Body is not null) message.Content = JsonContent.Create(request.Body, options: Json);
+            return message;
+        }
 
         var timeout = request.Timeout ?? TimeSpan.FromMilliseconds(isGet ? options.Value.Downstream.ReadTimeoutMs : options.Value.Downstream.WriteTimeoutMs);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -108,7 +112,17 @@ public sealed class Downstream(
         {
             using var client = http.CreateClient(HttpClientName);
             client.Timeout = Timeout.InfiniteTimeSpan;
-            using var response = await client.SendAsync(message, HttpCompletionOption.ResponseContentRead, cts.Token);
+            using var first = NewMessage();
+            var response = await client.SendAsync(first, HttpCompletionOption.ResponseContentRead, cts.Token);
+            if (isGet && RetryAfter(response) is { } wait)
+            {
+                // 429 with a short Retry-After (contract 2): a read waits once and asks again; writes are never repeated.
+                response.Dispose();
+                await Task.Delay(wait, cts.Token);
+                using var again = NewMessage();
+                response = await client.SendAsync(again, HttpCompletionOption.ResponseContentRead, cts.Token);
+            }
+            using var _ = response;
             var result = await MapAsync(response, target, cts.Token);
             if (cacheable && result.IsOk)
             {
@@ -127,6 +141,18 @@ public sealed class Downstream(
             log.LogWarning(ex, "{System} {Method} {Path} failed", request.System, request.Method, request.Path);
             return SourceResult<DownstreamResponse>.Fail(SourceState.Unavailable, "network");
         }
+    }
+
+    private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(2);
+
+    /// <summary>The wait a 429 asks for, when it is short enough to wait inside one request.</summary>
+    internal static TimeSpan? RetryAfter(HttpResponseMessage response)
+    {
+        if (response.StatusCode != HttpStatusCode.TooManyRequests || response.Headers.RetryAfter is not { } ra) return null;
+        var wait = ra.Delta ?? (ra.Date is { } at ? at - DateTimeOffset.UtcNow : null);
+        if (wait is not { } w) return null;
+        if (w < TimeSpan.Zero) w = TimeSpan.Zero;
+        return w <= MaxRetryAfter ? w : null;
     }
 
     internal static async Task<SourceResult<DownstreamResponse>> MapAsync(HttpResponseMessage response, SystemTarget target, CancellationToken ct)
