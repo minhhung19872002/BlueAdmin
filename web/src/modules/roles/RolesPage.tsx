@@ -67,11 +67,11 @@ export function RolesPage() {
       </Typography.Title>
       <Typography.Paragraph>{t('roles.help')}</Typography.Paragraph>
       {d && (
-        <Space direction="vertical" className="ba-full" size="middle">
+        <Space orientation="vertical" className="ba-full" size="middle">
           <Alert
             type="info"
             showIcon
-            message={t('roles.mine')}
+            title={t('roles.mine')}
             description={d.myRoles.length === 0 ? t('common.none') : d.myRoles.map((r) => <Tag key={r}>{t(`roles.name.${r}`, { defaultValue: r })}</Tag>)}
           />
           <Typography.Title level={2} className="ba-h3">

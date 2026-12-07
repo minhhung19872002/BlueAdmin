@@ -112,7 +112,7 @@ function DaysModal(props: { title: string; okText: string; withEmail?: boolean; 
   const { t } = useTranslation();
   const [form] = Form.useForm<DaysValues>();
   return (
-    <Modal open title={props.title} okText={props.okText} cancelText={t('home.cancel')} confirmLoading={props.loading} onOk={() => form.submit()} onCancel={props.onClose} destroyOnClose>
+    <Modal open title={props.title} okText={props.okText} cancelText={t('home.cancel')} confirmLoading={props.loading} onOk={() => form.submit()} onCancel={props.onClose} destroyOnHidden>
       <Form form={form} name="guest" layout="vertical" initialValues={{ days: 90 }} onFinish={(v) => void props.onSubmit(v)}>
         {props.withEmail && (
           <>

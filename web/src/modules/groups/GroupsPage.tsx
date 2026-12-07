@@ -121,11 +121,11 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
   };
 
   return (
-    <Drawer open width={640} onClose={onClose} title={d?.group.displayName ?? t('app.loading')}>
+    <Drawer open size={640} onClose={onClose} title={d?.group.displayName ?? t('app.loading')}>
       {group.isPending && <Spin />}
       {group.isError && <ErrorView error={group.error} onRetry={() => void group.refetch()} />}
       {d && (
-        <Space direction="vertical" className="ba-full" size="large">
+        <Space orientation="vertical" className="ba-full" size="large">
           <Space wrap>
             <Tag>{t(`groups.type.${d.group.membership === 'DYNAMIC' ? 'DYNAMIC' : d.group.type}`, { defaultValue: d.group.type })}</Tag>
             {d.group.mail && <Typography.Text copyable>{d.group.mail}</Typography.Text>}

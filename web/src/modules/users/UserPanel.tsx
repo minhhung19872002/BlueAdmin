@@ -23,7 +23,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
   const user = useUser(id);
   const d = user.data;
   return (
-    <Drawer open width={760} onClose={onClose} title={d?.user.displayName ?? t('app.loading')} destroyOnClose>
+    <Drawer open size={760} onClose={onClose} title={d?.user.displayName ?? t('app.loading')} destroyOnHidden>
       {user.isPending && <Spin />}
       {user.isError && <ErrorView error={user.error} onRetry={() => void user.refetch()} />}
       {d && (
@@ -141,7 +141,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
   );
 
   return (
-    <Space direction="vertical" className="ba-full" size="large">
+    <Space orientation="vertical" className="ba-full" size="large">
       {writable && (
         <Space wrap>
           {action('resetPassword', () => setResetting(true))}
@@ -241,7 +241,7 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   };
 
   return (
-    <Space direction="vertical" className="ba-full" size="large">
+    <Space orientation="vertical" className="ba-full" size="large">
       {!detail.licenses.ok && <SourceState result={detail.licenses} systemName={t('systems.ID')} onRetry={onRetry} />}
       {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} />}
       <List

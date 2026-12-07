@@ -41,7 +41,7 @@ export function RecommendationsPage({ me }: { me: Me }) {
         <Switch checked={showDismissed} onChange={setShowDismissed} aria-label={t('recommended.showDismissed')} />
         <Typography.Text>{t('recommended.showDismissed')}</Typography.Text>
       </Space>
-      <Space direction="vertical" className="ba-full">
+      <Space orientation="vertical" className="ba-full">
         {failed.map((p) => (
           <SourceState key={p.product} result={p.metrics} systemName={p.name} onRetry={() => void summary.refetch()} />
         ))}
@@ -55,7 +55,7 @@ export function RecommendationsPage({ me }: { me: Me }) {
           renderItem={(r) => (
             <List.Item>
               <Card className="ba-gap ba-full" size="small">
-                <Space direction="vertical" className="ba-full">
+                <Space orientation="vertical" className="ba-full">
                   <Space wrap>
                     <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
                     <Tag>{r.productName}</Tag>

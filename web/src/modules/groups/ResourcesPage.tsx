@@ -86,7 +86,7 @@ export function ResourcesPage({ me }: { me: Me }) {
           {t('common.next')}
         </Button>
       </Space>
-      <Drawer open={open} width={520} title={t('resources.add')} onClose={() => setOpen(false)} destroyOnClose>
+      <Drawer open={open} size={520} title={t('resources.add')} onClose={() => setOpen(false)} destroyOnHidden>
         <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: 'ROOM', domain: defaultDomain }} onFinish={(v) => void submit(v)}>
           {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
           <Form.Item name="kind" label={t('resources.kind')}>
@@ -117,7 +117,7 @@ export function ResourcesPage({ me }: { me: Me }) {
           <Form.Item name="location" label={t('resources.location')}>
             <Input maxLength={256} />
           </Form.Item>
-          <Alert type="info" showIcon className="ba-gap" message={t('resources.permissionsHelp')} />
+          <Alert type="info" showIcon className="ba-gap" title={t('resources.permissionsHelp')} />
           <Button type="primary" htmlType="submit" loading={create.isPending || domains.isPending} disabled={domains.isPending}>
             {t('resources.add')}
           </Button>

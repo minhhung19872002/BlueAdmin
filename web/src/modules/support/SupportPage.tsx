@@ -102,7 +102,7 @@ function NewRequestDrawer({ me, onClose, onCreated }: { me: Me; onClose: () => v
       (e: unknown) => void message.error(errorText(t, e)),
     );
   return (
-    <Drawer open width={640} title={t('support.new')} onClose={onClose} destroyOnClose>
+    <Drawer open size={640} title={t('support.new')} onClose={onClose} destroyOnHidden>
       <Form<NewRequest>
         form={form}
         layout="vertical"

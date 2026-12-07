@@ -48,7 +48,7 @@ export function SourceState({ result, systemName, onRetry }: { result: SourceRes
       role="status"
       type={severity[result.state]}
       showIcon
-      message={t(`state.${result.state}`, { system, request: result.request ?? '' })}
+      title={t(`state.${result.state}`, { system, request: result.request ?? '' })}
       description={result.code ? t('error.generic', { code: result.code }) : undefined}
       action={
         onRetry && transient.has(result.state) ? (

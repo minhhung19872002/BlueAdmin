@@ -34,7 +34,7 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
   };
 
   return (
-    <Drawer open width={560} onClose={onClose} title={t('groups.add')}>
+    <Drawer open size={560} onClose={onClose} title={t('groups.add')}>
       {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
       <Form form={form} layout="vertical" initialValues={{ type: 'SECURITY', membership: 'ASSIGNED', visibility: 'PUBLIC' }} onFinish={(v) => void submit(v)}>
         <Form.Item name="type" label={t('groups.col.type')}>

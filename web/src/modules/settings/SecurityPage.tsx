@@ -25,9 +25,9 @@ export function SecurityPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.settings.security')}
       </Typography.Title>
-      <Space direction="vertical" className="ba-full" size="large">
+      <Space orientation="vertical" className="ba-full" size="large">
         <Card title={t('systems.ID')}>
-          <Space direction="vertical" className="ba-full">
+          <Space orientation="vertical" className="ba-full">
             {blueId.map(([key, kind, source]) => (
               <div key={key} className="ba-vertical">
                 <Typography.Title level={2} className="ba-h3">

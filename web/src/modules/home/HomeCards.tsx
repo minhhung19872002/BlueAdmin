@@ -54,7 +54,7 @@ function UsersCard() {
   if (q.isPending) return <Spin />;
   if (q.isError) return <ErrorView error={q.error} />;
   return (
-    <Space direction="vertical">
+    <Space orientation="vertical">
       {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count')} /> : <SourceState result={q.data.users} onRetry={() => void q.refetch()} />}
       <Space wrap>
         <Link to="/users?add=1">{t('home.cards.users.add')}</Link>
@@ -71,7 +71,7 @@ function BillingCard() {
   if (q.isError) return <ErrorView error={q.error} />;
   const skus = q.data.products.flatMap((p) => p.skus);
   return (
-    <Space direction="vertical">
+    <Space orientation="vertical">
       <Big value={skus.length} label={t('home.cards.billing.skus')} />
       {skus[0] && !skus[0].seats.ok && <SourceState result={skus[0].seats} onRetry={() => void q.refetch()} />}
     </Space>
@@ -87,7 +87,7 @@ function DomainsCard() {
   const list = q.data.domains.value ?? [];
   const unverified = list.filter((d) => !d.verified).length;
   return (
-    <Space direction="vertical">
+    <Space orientation="vertical">
       <Big value={list.length} label={t('home.cards.domains.count')} />
       {unverified > 0 ? <Tag color="warning">{t('home.cards.domains.unverified', { count: unverified })}</Tag> : <Tag color="success">{t('home.cards.domains.allVerified')}</Tag>}
     </Space>
@@ -101,7 +101,7 @@ function HealthCard() {
   if (q.isError) return <ErrorView error={q.error} />;
   const bad = q.data.services.filter((s) => s.status !== 'Operational');
   return (
-    <Space direction="vertical">
+    <Space orientation="vertical">
       <Big value={q.data.open.length} label={t('home.cards.health.open')} />
       <Space wrap>
         {bad.length === 0 ? (
@@ -124,7 +124,7 @@ function MessagesCard({ me }: { me: Me }) {
   if (q.isPending) return <Spin />;
   if (q.isError) return <ErrorView error={q.error} />;
   return (
-    <Space direction="vertical" className="ba-full">
+    <Space orientation="vertical" className="ba-full">
       <Big value={q.data.unread} label={t('home.cards.messages.unread')} />
       <List
         size="small"
@@ -147,7 +147,7 @@ function RecommendedCard() {
   if (q.isError) return <ErrorView error={q.error} />;
   const open = q.data.recommendations.filter((r) => !r.dismissed);
   return (
-    <Space direction="vertical" className="ba-full">
+    <Space orientation="vertical" className="ba-full">
       <Big value={open.length} label={t('home.cards.recommended.count')} />
       <List
         size="small"
@@ -178,7 +178,7 @@ function SupportCard() {
   if (q.isError) return <ErrorView error={q.error} />;
   const waiting = q.data.filter((r) => r.status === 'WaitingCustomer').length;
   return (
-    <Space direction="vertical">
+    <Space orientation="vertical">
       <Big value={q.data.length} label={t('home.cards.support.open')} />
       {waiting > 0 && <Tag color="warning">{t('home.cards.support.waiting', { count: waiting })}</Tag>}
       <Link to="/support">{t('support.new')}</Link>
@@ -207,7 +207,7 @@ function ProductsCard({ me }: { me: Me }) {
   if (q.isPending) return <Spin />;
   if (q.isError) return <ErrorView error={q.error} />;
   return (
-    <Space direction="vertical" className="ba-full">
+    <Space orientation="vertical" className="ba-full">
       {q.data.products.map((p) => (
         <div key={p.product}>
           <Typography.Text strong>{p.name}</Typography.Text>

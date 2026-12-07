@@ -136,7 +136,7 @@ export function DescriptorForm({
   };
 
   return (
-    <Space direction="vertical" className="ba-full" size="middle">
+    <Space orientation="vertical" className="ba-full" size="middle">
       {doc.status && <Tag>{doc.status.label ?? doc.status.state}</Tag>}
       {uniqueGroups.map((g) => {
         const inGroup = fields.filter((f) => (f.group ?? '') === g);
@@ -333,7 +333,7 @@ function FieldRow({
       </label>
       {f.description && <Typography.Text type="secondary">{f.description}</Typography.Text>}
       <div>{editable ? input() : readOnly()}</div>
-      {error && <Alert type="error" showIcon message={t(`error.${error}`)} />}
+      {error && <Alert type="error" showIcon title={t(`error.${error}`)} />}
       {f.deepLink && (
         <Typography.Link href={f.deepLink} target="_blank" rel="noopener noreferrer">
           {t('fields.openInProduct')}

@@ -69,7 +69,7 @@ export function ReportsPage({ me }: { me: Me }) {
           className="ba-gap"
           type="info"
           showIcon
-          message={catalog.data.concealNames ? t('reports.concealed') : t('reports.notConcealed')}
+          title={catalog.data.concealNames ? t('reports.concealed') : t('reports.notConcealed')}
           action={<Link to="/settings/profile">{t('reports.privacySetting')}</Link>}
         />
       )}
@@ -98,7 +98,7 @@ export function ReportsPage({ me }: { me: Me }) {
               formatX={day}
             />
           ))}
-        <Space direction="vertical" className="ba-full">
+        <Space orientation="vertical" className="ba-full">
           {(active.data?.series ?? [])
             .filter((s) => !s.values.ok)
             .map((s) => (
@@ -111,7 +111,7 @@ export function ReportsPage({ me }: { me: Me }) {
         {t('reports.productReports')}
       </Typography.Title>
       {catalog.isError && <ErrorView error={catalog.error} onRetry={() => void catalog.refetch()} />}
-      <Space direction="vertical" className="ba-full">
+      <Space orientation="vertical" className="ba-full">
         {(catalog.data?.products ?? [])
           .filter((p) => !p.reports.ok)
           .map((p) => (

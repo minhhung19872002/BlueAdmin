@@ -49,7 +49,7 @@ export function SetupGuidePage() {
                 description={
                   <>
                     {t(`setup.step.${s.key}.help`, { detail: s.detail ?? '' })}
-                    {s.request && <Alert className="ba-gap" type="info" showIcon message={t('state.AwaitingBlueId', { request: s.request, system: t('systems.ID') })} />}
+                    {s.request && <Alert className="ba-gap" type="info" showIcon title={t('state.AwaitingBlueId', { request: s.request, system: t('systems.ID') })} />}
                   </>
                 }
               />

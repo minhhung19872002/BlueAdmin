@@ -41,7 +41,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Drawer open width={960} title={t('users.import.title')} onClose={onClose} destroyOnClose>
+    <Drawer open size={960} title={t('users.import.title')} onClose={onClose} destroyOnHidden>
       <Steps size="small" current={rows.length === 0 ? 0 : issues.length > 0 ? 1 : 2} className="ba-steps"
         items={['upload', 'check', 'run'].map((k) => ({ title: t(`users.import.step.${k}`) }))} />
       <Space wrap className="ba-toolbar">
@@ -61,14 +61,14 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
         </Upload>
       </Space>
       <Typography.Paragraph type="secondary">{t('users.import.help', { max: 1000 })}</Typography.Paragraph>
-      {error != null && <Alert type="error" showIcon message={errorText(t, error)} className="ba-gap" />}
+      {error != null && <Alert type="error" showIcon title={errorText(t, error)} className="ba-gap" />}
       {rows.length > 0 && (
         <>
           <Alert
             className="ba-gap"
             type={issues.length > 0 ? 'warning' : 'success'}
             showIcon
-            message={issues.length > 0 ? t('users.import.issues', { count: issues.length }) : t('users.import.ready', { count: rows.length })}
+            title={issues.length > 0 ? t('users.import.issues', { count: issues.length }) : t('users.import.ready', { count: rows.length })}
           />
           <Table<ImportRow>
             size="small"
@@ -84,7 +84,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
                 render: (_: unknown, r: ImportRow) => {
                   const own = issuesOf(r.row, f);
                   return (
-                    <Space direction="vertical" size={0}>
+                    <Space orientation="vertical" size={0}>
                       <Input
                         size="small"
                         aria-label={`${t(`users.import.col.${f}`)} ${r.row}`}
@@ -105,7 +105,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
                 title: t('users.import.col.licenses'),
                 key: 'licenses',
                 render: (_: unknown, r: ImportRow) => (
-                  <Space direction="vertical" size={0}>
+                  <Space orientation="vertical" size={0}>
                     <span>{r.licenses.join('; ')}</span>
                     {issuesOf(r.row, 'licenses').map((i, n) => (
                       <Typography.Text key={n} type="danger">
@@ -119,7 +119,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
                 title: t('users.import.col.password'),
                 key: 'password',
                 render: (_: unknown, r: ImportRow) => (
-                  <Space direction="vertical" size={0}>
+                  <Space orientation="vertical" size={0}>
                     <span>{r.password ? t('users.import.passwordSet') : t('users.import.passwordNone')}</span>
                     {issuesOf(r.row, 'password').map((i) => (
                       <Typography.Text key={i.code} type="danger">

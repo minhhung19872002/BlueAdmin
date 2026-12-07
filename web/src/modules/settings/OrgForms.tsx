@@ -116,7 +116,7 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
     </Space>
   );
   return (
-    <Space direction="vertical" className="ba-full">
+    <Space orientation="vertical" className="ba-full">
       <Form
         form={form}
         name="branding"

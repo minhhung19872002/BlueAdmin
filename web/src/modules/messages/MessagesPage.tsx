@@ -99,11 +99,11 @@ function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
       (e: unknown) => message.error(errorText(t, e)),
     );
   return (
-    <Drawer open width={720} onClose={onClose} title={p?.title ?? t('app.loading')}>
+    <Drawer open size={720} onClose={onClose} title={p?.title ?? t('app.loading')}>
       {post.isPending && <Spin />}
       {post.isError && <ErrorView error={post.error} />}
       {p && (
-        <Space direction="vertical" className="ba-full">
+        <Space orientation="vertical" className="ba-full">
           <Space wrap>
             <Button icon={p.favorite ? <StarFilled /> : <StarOutlined />} aria-pressed={p.favorite} onClick={() => void act({ favorite: !p.favorite })}>
               {t('messages.favorite')}

@@ -15,7 +15,7 @@ export function ProductCardTab({ me, userId, product, name, adminCenterUrl }: { 
   if (card.isError) return <ErrorView error={card.error} onRetry={() => void card.refetch()} />;
   const d = card.data;
   return (
-    <Space direction="vertical" className="ba-full">
+    <Space orientation="vertical" className="ba-full">
       {d.card.ok && d.card.value ? (
         <DescriptorForm
           doc={d.card.value}

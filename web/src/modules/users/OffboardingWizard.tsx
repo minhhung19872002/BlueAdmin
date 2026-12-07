@@ -136,11 +136,11 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   };
 
   return (
-    <Drawer open width={760} onClose={onClose} title={t('offboarding.title', { name: d?.displayName ?? '' })} destroyOnClose>
+    <Drawer open size={760} onClose={onClose} title={t('offboarding.title', { name: d?.displayName ?? '' })} destroyOnHidden>
       {plan.isPending && <Spin />}
       {plan.isError && <ErrorView error={plan.error} onRetry={() => void plan.refetch()} />}
       {d && (
-        <Space direction="vertical" className="ba-full" size="large">
+        <Space orientation="vertical" className="ba-full" size="large">
           <Steps current={step} className="ba-steps" items={[{ title: t('offboarding.step.choose') }, { title: t('offboarding.step.preview') }, { title: t('offboarding.step.run') }]} />
           {step === 0 && (
             <>
@@ -205,7 +205,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
           )}
           {step === 1 && (
             <>
-              <Alert type="info" showIcon message={t('offboarding.previewHelp')} />
+              <Alert type="info" showIcon title={t('offboarding.previewHelp')} />
               <Table<PreviewItem>
                 rowKey="key"
                 size="small"

@@ -132,7 +132,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           </Dropdown>
         </Space>
       </Header>
-      {me.isSupportSession && <Alert banner type="warning" message={t('top.supportSession')} />}
+      {me.isSupportSession && <Alert banner type="warning" title={t('top.supportSession')} />}
       <Layout>
         <Sider collapsible collapsed={collapsed} trigger={null} width={264} className="ba-sider" aria-label={t('nav.label')}>
           <Button

@@ -70,7 +70,7 @@ export function AuditPage({ me }: { me: Me }) {
         </Space>
       </Form>
       <Typography.Paragraph type="secondary">{t('audit.rangeHelp')}</Typography.Paragraph>
-      <Space direction="vertical" className="ba-full">
+      <Space orientation="vertical" className="ba-full">
         {(search.data?.sources ?? [])
           .filter((s) => !s.source.ok)
           .map((s) => (
@@ -109,7 +109,7 @@ export function AuditPage({ me }: { me: Me }) {
           {t('common.next')}
         </Button>
       </Space>
-      <Drawer open={!!open} width={560} title={open?.actionLabel ?? open?.action} onClose={() => setOpen(null)}>
+      <Drawer open={!!open} size={560} title={open?.actionLabel ?? open?.action} onClose={() => setOpen(null)}>
         {open && (
           <Descriptions column={1} size="small" bordered>
             <Descriptions.Item label={t('audit.col.at')}>{formatDateTime(open.occurredAt, me.locale, me.timeZone)}</Descriptions.Item>

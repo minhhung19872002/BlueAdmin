@@ -69,7 +69,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
   const steps = ['basics', 'licenses', 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
 
   return (
-    <Drawer open width={720} title={t('users.add')} onClose={onClose} destroyOnClose>
+    <Drawer open size={720} title={t('users.add')} onClose={onClose} destroyOnHidden>
       <Steps size="small" current={step} items={steps} className="ba-steps" />
       {step === 0 && (
         <Form<Basics>
@@ -113,7 +113,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
           <Typography.Title level={3} className="ba-h3">
             {t('users.wizard.password')}
           </Typography.Title>
-          {passwordAwaiting && <Alert type="info" showIcon message={t('users.wizard.passwordAwaiting', { request: passwordAwaiting })} className="ba-gap" />}
+          {passwordAwaiting && <Alert type="info" showIcon title={t('users.wizard.passwordAwaiting', { request: passwordAwaiting })} className="ba-gap" />}
           <Form.Item name="passwordMode">
             <Radio.Group disabled={!!passwordAwaiting}>
               <Radio value="auto">{t('users.wizard.passwordAuto')}</Radio>
@@ -176,7 +176,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
             setStep(3);
           }}
         >
-          {caps.data?.roles.awaitingRequest && <Alert type="info" showIcon className="ba-gap" message={t('users.wizard.rolesAwaiting', { request: caps.data.roles.awaitingRequest })} />}
+          {caps.data?.roles.awaitingRequest && <Alert type="info" showIcon className="ba-gap" title={t('users.wizard.rolesAwaiting', { request: caps.data.roles.awaitingRequest })} />}
           {(['jobTitle', 'department', 'office', 'mobilePhone', 'usageLocation'] as const).map((f) => (
             <Form.Item key={f} name={f} label={t(`users.field.${f}`)}>
               <Input maxLength={f === 'usageLocation' ? 2 : 128} />
@@ -206,7 +206,7 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
                 </Descriptions.Item>
               ))}
           </Descriptions>
-          {m.create.isError && <Alert type="error" showIcon className="ba-gap" message={errorText(t, m.create.error)} />}
+          {m.create.isError && <Alert type="error" showIcon className="ba-gap" title={errorText(t, m.create.error)} />}
           <Space className="ba-gap">
             <Button onClick={() => setStep(2)}>{t('common.back')}</Button>
             <Button type="primary" loading={m.create.isPending} onClick={() => void create().catch(() => undefined)}>
@@ -221,10 +221,10 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
           title={t('users.wizard.created', { name: result.user.displayName })}
           subTitle={result.user.userPrincipalName}
           extra={
-            <Space direction="vertical" className="ba-full">
+            <Space orientation="vertical" className="ba-full">
               {result.password && (
                 <>
-                  <Alert type="warning" showIcon message={t('users.resetPw.once')} />
+                  <Alert type="warning" showIcon title={t('users.resetPw.once')} />
                   <Typography.Paragraph copyable={{ text: result.password }} code>
                     {result.password}
                   </Typography.Paragraph>

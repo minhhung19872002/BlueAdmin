@@ -31,11 +31,11 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
     );
 
   return (
-    <Drawer open width={760} onClose={onClose} title={r ? `${r.number} · ${r.title}` : t('app.loading')}>
+    <Drawer open size={760} onClose={onClose} title={r ? `${r.number} · ${r.title}` : t('app.loading')}>
       {request.isPending && <Spin />}
       {request.isError && <ErrorView error={request.error} />}
       {r && (
-        <Space direction="vertical" className="ba-full" size="middle">
+        <Space orientation="vertical" className="ba-full" size="middle">
           <Space wrap>
             <Tag color={supportStatusColor[r.status]}>{t(`support.status.${r.status}`)}</Tag>
             <Tag>{t('support.severityLabel', { severity: r.severity })}</Tag>
@@ -64,7 +64,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
           <Typography.Title level={3} className="ba-h3">
             {t('support.attachments')}
           </Typography.Title>
-          <Space direction="vertical">
+          <Space orientation="vertical">
             {r.attachments.map((f) => (
               <Typography.Link key={f.id} href={`${supportBase(operator)}/${encodeURIComponent(id)}/attachments/${f.id}`}>
                 {`${f.fileName} (${formatBytes(f.size, me.locale)})`}
@@ -101,7 +101,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
             </div>
           ))}
           {!closed && (
-            <Space direction="vertical" className="ba-full">
+            <Space orientation="vertical" className="ba-full">
               <Input.TextArea rows={4} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} aria-label={t('support.reply')} placeholder={t('support.reply')} />
               <Space>
                 <Button type="primary" disabled={!body.trim()} loading={a.reply.isPending} onClick={() => void send()}>

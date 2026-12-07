@@ -39,7 +39,7 @@ export function OrgProfilePage() {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.settings.profile')}
       </Typography.Title>
-      <Space direction="vertical" className="ba-full" size="large">
+      <Space orientation="vertical" className="ba-full" size="large">
         <Card
           title={t('settings.profile.organization')}
           extra={

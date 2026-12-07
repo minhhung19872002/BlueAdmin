@@ -208,7 +208,7 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
           },
         ]}
       />
-      <Drawer open={creating} width={640} title={t('operator.newIncident')} onClose={() => setCreating(false)} destroyOnClose>
+      <Drawer open={creating} size={640} title={t('operator.newIncident')} onClose={() => setCreating(false)} destroyOnHidden>
         <Form<IncidentForm>
           form={form}
           layout="vertical"
@@ -392,7 +392,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
           },
         ]}
       />
-      <Drawer open={editing !== null} width={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
+      <Drawer open={editing !== null} size={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
         <Form<PostForm>
           form={form}
           layout="vertical"

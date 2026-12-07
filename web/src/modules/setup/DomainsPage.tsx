@@ -175,13 +175,13 @@ function DomainRecords({ domain }: { domain: string }) {
           </>
         )}
       </Space>
-      {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon message={t('domains.verifyHelp')} />}
+      {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon title={t('domains.verifyHelp')} />}
       {d && check && (
         <Alert
           className="ba-gap"
           type={d.missing + d.mismatch > 0 ? 'warning' : 'success'}
           showIcon
-          message={t('domains.summary', { ok: d.ok, missing: d.missing, mismatch: d.mismatch, unknown: d.unknown })}
+          title={t('domains.summary', { ok: d.ok, missing: d.missing, mismatch: d.mismatch, unknown: d.unknown })}
         />
       )}
       {d?.sources.filter((s) => !s.records.ok).map((s) => <SourceState key={s.product} result={s.records} systemName={s.name} onRetry={() => void dns.refetch()} />)}

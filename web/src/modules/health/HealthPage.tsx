@@ -59,7 +59,7 @@ export function HealthPage({ me }: { me: Me }) {
               key: 'overview',
               label: t('health.overview'),
               children: (
-                <Space direction="vertical" className="ba-full" size="large">
+                <Space orientation="vertical" className="ba-full" size="large">
                   <Table<ServiceHealth>
                     rowKey="service"
                     pagination={false}
@@ -110,11 +110,11 @@ function IncidentDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () =
   const incident = useIncident(id);
   const i = incident.data;
   return (
-    <Drawer open width={640} onClose={onClose} title={i?.title ?? t('app.loading')}>
+    <Drawer open size={640} onClose={onClose} title={i?.title ?? t('app.loading')}>
       {incident.isPending && <Spin />}
       {incident.isError && <ErrorView error={incident.error} />}
       {i && (
-        <Space direction="vertical" className="ba-full">
+        <Space orientation="vertical" className="ba-full">
           <Space wrap>
             <Tag>{t(`health.incidentStatus.${i.status}`)}</Tag>
             <Tag>{t(`health.classification.${i.classification}`)}</Tag>

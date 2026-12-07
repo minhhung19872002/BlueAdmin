@@ -21,7 +21,7 @@ export function RenameDialog({ userId, name, upn, onClose }: { userId: string; n
       confirmLoading={m.rename.isPending}
       onOk={() => form.submit()}
       onCancel={onClose}
-      destroyOnClose
+      destroyOnHidden
     >
       <Typography.Paragraph type="secondary">{t('users.rename.help', { upn })}</Typography.Paragraph>
       <Form

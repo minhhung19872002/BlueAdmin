@@ -76,7 +76,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       <Card size="small" className="ba-gap">
         <Typography.Text type="secondary">{t('billing.noPayment')}</Typography.Text>
       </Card>
-      <Drawer open={!!buySku} width={480} title={t('billing.buyMore')} onClose={() => setBuySku(null)} destroyOnClose>
+      <Drawer open={!!buySku} size={480} title={t('billing.buyMore')} onClose={() => setBuySku(null)} destroyOnHidden>
         <Form<PurchaseRequestBody>
           form={form}
           layout="vertical"

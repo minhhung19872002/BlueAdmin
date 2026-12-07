@@ -36,8 +36,8 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
 
   if (shown) {
     return (
-      <Modal open title={t('users.resetPw.title', { name })} onOk={onClose} onCancel={onClose} okText={t('users.resetPw.close')} cancelButtonProps={{ hidden: true }} destroyOnClose>
-        <Alert type="warning" showIcon message={t('users.resetPw.once')} className="ba-gap" />
+      <Modal open title={t('users.resetPw.title', { name })} onOk={onClose} onCancel={onClose} okText={t('users.resetPw.close')} cancelButtonProps={{ hidden: true }} destroyOnHidden>
+        <Alert type="warning" showIcon title={t('users.resetPw.once')} className="ba-gap" />
         <Typography.Paragraph copyable={{ text: shown }} code>
           {shown}
         </Typography.Paragraph>
@@ -53,7 +53,7 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
       onOk={() => form.submit()}
       onCancel={onClose}
       confirmLoading={m.resetPassword.isPending}
-      destroyOnClose
+      destroyOnHidden
     >
       <Form form={form} layout="vertical" initialValues={{ mode: 'generate', mustChange: true }} onFinish={(v) => void submit(v)}>
         <Form.Item name="mode">
