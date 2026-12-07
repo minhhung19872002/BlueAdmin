@@ -1,0 +1,90 @@
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { http } from "./client";
+import type { Source } from "./users";
+
+/** A BlueDrive shared space (P-DRIVE-12). Owners are BlueID people, the primary owner first. */
+export const sharingLevels = [
+  "ONLY_ORG",
+  "EXISTING_GUESTS",
+  "NEW_AND_EXISTING_GUESTS",
+  "ANYONE",
+] as const;
+export type Sharing = (typeof sharingLevels)[number];
+
+export interface DriveSite {
+  id: string;
+  name: string;
+  url: string | null;
+  owners: string[];
+  storageUsedBytes: number;
+  storageQuotaBytes: number | null;
+  externalSharing: Sharing | null;
+  createdAt: string | null;
+  lastActivityAt: string | null;
+  etag: string | null;
+}
+
+export interface SiteOwner {
+  id: string;
+  displayName: string | null;
+  userPrincipalName: string | null;
+}
+
+export interface Site {
+  site: DriveSite;
+  owners: SiteOwner[];
+}
+
+export interface SiteList {
+  sites: Source<Site[]>;
+  nextCursor: string | null;
+  canEdit: boolean;
+  adminCenterUrl: string | null;
+}
+
+export interface SiteChanges {
+  name?: string;
+  storageQuotaBytes?: number;
+  externalSharing?: Sharing | null;
+  owners?: string[];
+}
+
+export function useSites(search: string, cursor: string | null) {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["sites"] });
+  const qs = new URLSearchParams({ top: "50" });
+  if (search) qs.set("search", search);
+  if (cursor) qs.set("cursor", cursor);
+  return {
+    list: useQuery({
+      queryKey: ["sites", search, cursor],
+      queryFn: ({ signal }) =>
+        http.get<SiteList>(`/api/sites?${qs.toString()}`, signal),
+      placeholderData: keepPreviousData,
+    }),
+    create: useMutation({
+      mutationFn: (v: { name: string; owners: string[] }) =>
+        http.post<Site>("/api/sites", v),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: (v: { id: string; etag: string; changes: SiteChanges }) =>
+        http.patch<Site>(
+          `/api/sites/${encodeURIComponent(v.id)}`,
+          v.changes,
+          v.etag,
+        ),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) =>
+        http.del<void>(`/api/sites/${encodeURIComponent(id)}`),
+      onSuccess: refresh,
+    }),
+  };
+}

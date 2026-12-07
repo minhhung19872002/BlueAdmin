@@ -64,6 +64,32 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>Organisation mail contacts (BlueMail P-MAIL-12).</summary>
     public ConcurrentDictionary<string, FakeContact> Contacts { get; } = new();
 
+    public sealed class FakeSite
+    {
+        public string Id { get; init; } = Guid.NewGuid().ToString("N");
+        public string TenantId { get; init; } = "";
+        public string Name { get; set; } = "";
+        public string Alias { get; init; } = "";
+        public List<string> Owners { get; set; } = [];
+        public long UsedBytes { get; init; } = 5L * 1024 * 1024;
+        public long? QuotaBytes { get; set; } = 25L * 1024 * 1024 * 1024;
+        public string? ExternalSharing { get; set; }
+        public bool Deleted { get; set; }
+        public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+        public int Version { get; set; } = 1;
+        public string Etag => "\"site" + Version + "\"";
+    }
+
+    /// <summary>BlueDrive shared spaces (P-DRIVE-12); a delete is soft.</summary>
+    public ConcurrentDictionary<string, FakeSite> Sites { get; } = new();
+
+    private static object SiteDto(FakeSite x) => new
+    {
+        id = x.Id, name = x.Name, url = "https://drive.blue.test/sites/" + x.Alias, owners = x.Owners, storageUsedBytes = x.UsedBytes, storageQuotaBytes = x.QuotaBytes,
+        externalSharing = x.ExternalSharing, createdAt = x.CreatedAt, lastActivityAt = x.CreatedAt, etag = x.Etag,
+    };
+
+
     public sealed class FakeMigrationConnection
     {
         public string Id { get; init; } = Guid.NewGuid().ToString("N");
@@ -738,6 +764,71 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (caller is null) return err!;
             if (!MigrationBatches.TryGetValue(id, out var b) || b.TenantId != tid || b.People.All(p => p.JobId != jobId)) return Fail(404, "migration_job_not_found");
             return Results.Text("folder,subject,error\r\nInbox,Hello,message_too_large\r\n", "text/csv");
+        });
+
+        g.MapGet("/sites", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            var search = ctx.Request.Query["search"].ToString();
+            var top = int.TryParse(ctx.Request.Query["top"], out var t) ? t : 50;
+            if (top is < 1 or > 200) return Fail(400, "validation_failed", "top");
+            var skip = 0;
+            if (ctx.Request.Query["cursor"].ToString() is { Length: > 0 } cur && !int.TryParse(cur, out skip)) return Fail(400, "cursor_invalid");
+            var all = Sites.Values.Where(x => x.TenantId == tid && !x.Deleted)
+                .Where(x => search.Length == 0 || x.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Alias.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
+            return Ok(new { items = all.Skip(skip).Take(top).Select(SiteDto).ToList(), nextCursor = skip + top < all.Count ? (skip + top).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
+        });
+
+        g.MapGet("/sites/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return Sites.TryGetValue(id, out var x) && x.TenantId == tid && !x.Deleted ? Ok(SiteDto(x), ctx, x.Etag) : Fail(404, "site_not_found");
+        });
+
+        g.MapPost("/sites", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var owners = body.GetProperty("owners").EnumerateArray().Select(o => o.GetString()!).ToList();
+            if (owners.FirstOrDefault(o => !blueId.Data.Users.TryGetValue(o, out var u) || u.TenantId != tid || u.DeletedAt is not null) is { } missing)
+                return Fail(400, "user_not_found", "owners");
+            var name = body.GetProperty("name").GetString()!;
+            var x = new FakeSite { TenantId = tid!, Name = name, Alias = new string(name.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray()), Owners = owners };
+            Sites[x.Id] = x;
+            return Ok(SiteDto(x), ctx, x.Etag, 201);
+        });
+
+        g.MapMethods("/sites/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!Sites.TryGetValue(id, out var x) || x.TenantId != tid || x.Deleted) return Fail(404, "site_not_found");
+            var ifMatch = ctx.Request.Headers.IfMatch.ToString();
+            if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
+            if (ifMatch != x.Etag) return Fail(412, "etag_mismatch");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            if (body.TryGetProperty("storageQuotaBytes", out var q) && q.GetInt64() < 100L * 1024 * 1024) return Fail(400, "field_invalid", "storageQuotaBytes");
+            if (body.TryGetProperty("owners", out var o)
+                && o.EnumerateArray().Any(v => !blueId.Data.Users.TryGetValue(v.GetString()!, out var u) || u.TenantId != tid)) return Fail(400, "user_not_found", "owners");
+            if (body.TryGetProperty("name", out var n)) x.Name = n.GetString()!;
+            if (q.ValueKind == JsonValueKind.Number) x.QuotaBytes = q.GetInt64();
+            if (body.TryGetProperty("externalSharing", out var s)) x.ExternalSharing = s.ValueKind == JsonValueKind.Null ? null : s.GetString();
+            if (o.ValueKind == JsonValueKind.Array) x.Owners = o.EnumerateArray().Select(v => v.GetString()!).ToList();
+            x.Version++;
+            return Ok(SiteDto(x), ctx, x.Etag);
+        });
+
+        g.MapDelete("/sites/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!Sites.TryGetValue(id, out var x) || x.TenantId != tid || x.Deleted) return Fail(404, "site_not_found");
+            x.Deleted = true;
+            return Ok(new { id, deleted = true }, ctx);
         });
 
         g.MapGet("/settings", async ctx =>

@@ -64,7 +64,8 @@
     "operator.incidents": "Incidents",
     "operator.posts": "Message center posts",
     "recommendations": "Recommended actions",
-    "setup.migration": "Data migration"
+    "setup.migration": "Data migration",
+    "groups.sites": "Sites"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -359,7 +360,8 @@
     "duplicate_in_batch": "A source address is listed twice",
     "too_many_users": "At most 2000 people in one batch",
     "migration_batch_running": "Stop the batch first",
-    "migration_batch_not_found": "The batch no longer exists"
+    "migration_batch_not_found": "The batch no longer exists",
+    "site_not_found": "The site no longer exists"
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1629,5 +1631,38 @@
     "deleteBatchTitle": "Delete batch {{name}}?",
     "deleteBatchBody": "BlueMail deletes the batch and its report. What was already copied stays in BlueMail.",
     "batchDeleted": "Batch {{name}} deleted"
+  },
+  "sites": {
+    "help": "Shared spaces in BlueDrive where a team keeps its files and pages. Owners manage the site and its members; deleting a site moves it to the BlueSite recycle bin, where it can be restored.",
+    "add": "Add a site",
+    "search": "Search sites",
+    "empty": "No sites",
+    "col": {
+      "name": "Name",
+      "url": "Address",
+      "owner": "Primary owner",
+      "storage": "Storage",
+      "sharing": "Outside sharing"
+    },
+    "storageOf": "{{used}} of {{quota}}",
+    "storageUsed": "Uses {{used}}",
+    "sharing": {
+      "ORG_DEFAULT": "As the organization allows",
+      "ONLY_ORG": "Only people in the organization",
+      "EXISTING_GUESTS": "Existing guests",
+      "NEW_AND_EXISTING_GUESTS": "New and existing guests",
+      "ANYONE": "Anyone with the link"
+    },
+    "owners": "Owners",
+    "ownersHelp": "The first is the primary owner. Owners must be people in the organization.",
+    "ownersRequired": "Choose at least one owner",
+    "nameRequired": "Enter a name (up to 256 characters)",
+    "quota": "Storage limit (GB)",
+    "quotaHelp": "From 0.1 GB to 100,000 GB.",
+    "added": "Site {{name}} added",
+    "saved": "Site {{name}} saved",
+    "deleted": "Site {{name}} deleted",
+    "deleteTitle": "Delete site {{name}}?",
+    "deleteBody": "The site goes to the BlueSite recycle bin; an admin of BlueSite can restore it."
   }
 }

@@ -1,0 +1,435 @@
+import { useState } from "react";
+import {
+  App,
+  Button,
+  Drawer,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Typography,
+} from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
+import {
+  sharingLevels,
+  useSites,
+  type Sharing,
+  type Site,
+  type SiteChanges,
+} from "../../api/sites";
+import { SourceState } from "../../components/SourceState";
+import { errorText } from "../../components/Gated";
+import { UserPicker } from "../../components/UserPicker";
+import { formatBytes } from "../../lib/format";
+
+const GB = 1024 * 1024 * 1024;
+const ownerName = (o: Site["owners"][number]) =>
+  o.displayName ?? o.userPrincipalName ?? o.id;
+
+/** Sites (admin center Resources › Sites, A-027): BlueDrive's shared spaces, with owners, storage and outside sharing. */
+export function SitesPage() {
+  const { t, i18n } = useTranslation();
+  const { message, modal } = App.useApp();
+  const [search, setSearch] = useState("");
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const s = useSites(search, cursors[cursors.length - 1]);
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<Site | null>(null);
+  const data = s.list.data;
+  const canEdit = data?.canEdit === true;
+  const bytes = (n: number) => formatBytes(n, i18n.language);
+
+  const remove = (x: Site) =>
+    modal.confirm({
+      title: t("sites.deleteTitle", { name: x.site.name }),
+      content: t("sites.deleteBody"),
+      okText: t("common.delete"),
+      okButtonProps: { danger: true },
+      cancelText: t("home.cancel"),
+      onOk: () =>
+        s.remove
+          .mutateAsync(x.site.id)
+          .then(() => {
+            void message.success(t("sites.deleted", { name: x.site.name }));
+            setOpen(null);
+          })
+          .catch((e: unknown) => void message.error(errorText(t, e))),
+    });
+
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t("nav.groups.sites")}
+      </Typography.Title>
+      <Typography.Paragraph>{t("sites.help")}</Typography.Paragraph>
+      <Space className="ba-toolbar" wrap>
+        {canEdit && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setAdding(true)}
+          >
+            {t("sites.add")}
+          </Button>
+        )}
+        <Input.Search
+          allowClear
+          aria-label={t("sites.search")}
+          placeholder={t("sites.search")}
+          maxLength={200}
+          onSearch={(v) => {
+            setSearch(v.trim());
+            setCursors([null]);
+          }}
+        />
+      </Space>
+      {data && !data.sites.ok && (
+        <SourceState
+          result={data.sites}
+          systemName={t("systems.DRIVE")}
+          onRetry={() => void s.list.refetch()}
+        />
+      )}
+      <div
+        className="ba-table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={t("nav.groups.sites")}
+      >
+        <Table<Site>
+          rowKey={(x) => x.site.id}
+          loading={s.list.isPending}
+          dataSource={data?.sites.value ?? []}
+          locale={{ emptyText: t("sites.empty") }}
+          pagination={false}
+          columns={[
+            {
+              title: t("sites.col.name"),
+              key: "name",
+              render: (_, x) => (
+                <Button type="link" onClick={() => setOpen(x)}>
+                  {x.site.name}
+                </Button>
+              ),
+            },
+            {
+              title: t("sites.col.url"),
+              key: "url",
+              render: (_, x) =>
+                x.site.url && (
+                  <a href={x.site.url} target="_blank" rel="noreferrer">
+                    {x.site.url}
+                  </a>
+                ),
+            },
+            {
+              title: t("sites.col.owner"),
+              key: "owner",
+              render: (_, x) => (x.owners[0] ? ownerName(x.owners[0]) : ""),
+            },
+            {
+              title: t("sites.col.storage"),
+              key: "storage",
+              render: (_, x) =>
+                x.site.storageQuotaBytes
+                  ? t("sites.storageOf", {
+                      used: bytes(x.site.storageUsedBytes),
+                      quota: bytes(x.site.storageQuotaBytes),
+                    })
+                  : bytes(x.site.storageUsedBytes),
+            },
+            {
+              title: t("sites.col.sharing"),
+              key: "sharing",
+              render: (_, x) =>
+                t(`sites.sharing.${x.site.externalSharing ?? "ORG_DEFAULT"}`),
+            },
+          ]}
+        />
+      </div>
+      <Space className="ba-toolbar">
+        <Button
+          disabled={cursors.length === 1}
+          onClick={() => setCursors(cursors.slice(0, -1))}
+        >
+          {t("common.previous")}
+        </Button>
+        <Button
+          disabled={!data?.nextCursor}
+          onClick={() => setCursors([...cursors, data!.nextCursor])}
+        >
+          {t("common.next")}
+        </Button>
+      </Space>
+      {adding && (
+        <AddSiteModal
+          onClose={() => setAdding(false)}
+          onSave={async (v) => {
+            try {
+              await s.create.mutateAsync(v);
+              void message.success(t("sites.added", { name: v.name }));
+              setAdding(false);
+            } catch (e) {
+              void message.error(errorText(t, e));
+            }
+          }}
+        />
+      )}
+      {open && (
+        <SiteDrawer
+          site={open}
+          canEdit={canEdit}
+          onClose={() => setOpen(null)}
+          onDelete={() => remove(open)}
+          onSave={async (changes) => {
+            try {
+              const r = await s.update.mutateAsync({
+                id: open.site.id,
+                etag: open.site.etag ?? "",
+                changes,
+              });
+              void message.success(t("sites.saved", { name: r.site.name }));
+              setOpen(r);
+            } catch (e) {
+              void message.error(errorText(t, e));
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddSiteModal({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: (v: { name: string; owners: string[] }) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const [form] = Form.useForm<{ name: string; owners: string[] }>();
+  const [saving, setSaving] = useState(false);
+  return (
+    <Modal
+      open
+      title={t("sites.add")}
+      okText={t("sites.add")}
+      cancelText={t("home.cancel")}
+      confirmLoading={saving}
+      onCancel={onClose}
+      onOk={() =>
+        void form.validateFields().then(async (v) => {
+          setSaving(true);
+          try {
+            await onSave({ name: v.name.trim(), owners: v.owners });
+          } finally {
+            setSaving(false);
+          }
+        })
+      }
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical" initialValues={{ owners: [] }}>
+        <Form.Item
+          name="name"
+          label={t("sites.col.name")}
+          rules={[
+            {
+              required: true,
+              whitespace: true,
+              max: 256,
+              message: t("sites.nameRequired"),
+            },
+          ]}
+        >
+          <Input maxLength={256} />
+        </Form.Item>
+        <Form.Item
+          name="owners"
+          label={t("sites.owners")}
+          extra={t("sites.ownersHelp")}
+          rules={[
+            {
+              validator: (_, v: string[] | undefined) =>
+                v && v.length > 0
+                  ? Promise.resolve()
+                  : Promise.reject(new Error(t("sites.ownersRequired"))),
+            },
+          ]}
+        >
+          <OwnersField label={t("sites.owners")} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** The owners picker as a form control (value = ids, the first is the primary owner). */
+function OwnersField({
+  value,
+  onChange,
+  label,
+  initialOptions,
+  disabled,
+}: {
+  value?: string[];
+  onChange?: (v: string[]) => void;
+  label: string;
+  initialOptions?: { value: string; label: string }[];
+  disabled?: boolean;
+}) {
+  return (
+    <UserPicker
+      multiple
+      label={label}
+      value={value}
+      disabled={disabled}
+      initialOptions={initialOptions}
+      onChange={() => undefined}
+      onChangeMany={(ids) => onChange?.(ids)}
+    />
+  );
+}
+
+function SiteDrawer({
+  site,
+  canEdit,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  site: Site;
+  canEdit: boolean;
+  onClose: () => void;
+  onSave: (changes: SiteChanges) => Promise<void>;
+  onDelete: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [form] = Form.useForm<{
+    name: string;
+    quotaGb: number | null;
+    sharing: Sharing | "ORG_DEFAULT";
+    owners: string[];
+  }>();
+  const [saving, setSaving] = useState(false);
+  const x = site.site;
+
+  const save = async () => {
+    const v = await form.validateFields();
+    const changes: SiteChanges = {};
+    if (v.name.trim() !== x.name) changes.name = v.name.trim();
+    const quota = v.quotaGb ? Math.round(v.quotaGb * GB) : null;
+    if (quota !== null && quota !== x.storageQuotaBytes)
+      changes.storageQuotaBytes = quota;
+    const sharing = v.sharing === "ORG_DEFAULT" ? null : v.sharing;
+    if (sharing !== x.externalSharing) changes.externalSharing = sharing;
+    if (v.owners.join(",") !== x.owners.join(",")) changes.owners = v.owners;
+    if (Object.keys(changes).length === 0) return;
+    setSaving(true);
+    try {
+      await onSave(changes);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title={x.name}
+      size="large"
+      destroyOnHidden
+      extra={
+        canEdit && (
+          <Space>
+            <Button danger onClick={onDelete}>
+              {t("common.delete")}
+            </Button>
+            <Button type="primary" loading={saving} onClick={() => void save()}>
+              {t("common.save")}
+            </Button>
+          </Space>
+        )
+      }
+    >
+      <Typography.Paragraph type="secondary">
+        {t("sites.storageUsed", {
+          used: formatBytes(x.storageUsedBytes, i18n.language),
+        })}
+      </Typography.Paragraph>
+      <Form
+        form={form}
+        layout="vertical"
+        disabled={!canEdit}
+        initialValues={{
+          name: x.name,
+          quotaGb: x.storageQuotaBytes
+            ? Math.round((x.storageQuotaBytes / GB) * 10) / 10
+            : null,
+          sharing: x.externalSharing ?? "ORG_DEFAULT",
+          owners: x.owners,
+        }}
+      >
+        <Form.Item
+          name="name"
+          label={t("sites.col.name")}
+          rules={[
+            {
+              required: true,
+              whitespace: true,
+              max: 256,
+              message: t("sites.nameRequired"),
+            },
+          ]}
+        >
+          <Input maxLength={256} />
+        </Form.Item>
+        <Form.Item
+          name="quotaGb"
+          label={t("sites.quota")}
+          extra={t("sites.quotaHelp")}
+        >
+          <InputNumber min={0.1} max={100000} step={1} />
+        </Form.Item>
+        <Form.Item name="sharing" label={t("sites.col.sharing")}>
+          <Select
+            showSearch={{ optionFilterProp: "label" }}
+            options={(["ORG_DEFAULT", ...sharingLevels] as const).map((k) => ({
+              value: k,
+              label: t(`sites.sharing.${k}`),
+            }))}
+          />
+        </Form.Item>
+        <Form.Item
+          name="owners"
+          label={t("sites.owners")}
+          extra={t("sites.ownersHelp")}
+          rules={[
+            {
+              validator: (_, v: string[] | undefined) =>
+                v && v.length > 0
+                  ? Promise.resolve()
+                  : Promise.reject(new Error(t("sites.ownersRequired"))),
+            },
+          ]}
+        >
+          <OwnersField
+            label={t("sites.owners")}
+            initialOptions={site.owners.map((o) => ({
+              value: o.id,
+              label: o.userPrincipalName
+                ? `${ownerName(o)} (${o.userPrincipalName})`
+                : ownerName(o),
+            }))}
+          />
+        </Form.Item>
+      </Form>
+    </Drawer>
+  );
+}

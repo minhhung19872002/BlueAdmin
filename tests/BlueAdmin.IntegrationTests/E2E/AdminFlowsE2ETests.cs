@@ -540,6 +540,45 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Adds_a_site_changes_its_sharing_and_deletes_it(int width, int height)
+    {
+        var tag = "st" + Guid.NewGuid().ToString("N")[..6];
+        var owner = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Owner " + tag);
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/groups/sites");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Sites", Level = 1 }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a site" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a site" });
+        await dialog.GetByLabel("Name").FillAsync("Team " + tag);
+        await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Owners" }).ClickAsync();
+        await page.Keyboard.TypeAsync(tag);
+        await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await page.Keyboard.PressAsync("Escape");
+        await AssertAccessibleAsync(page, $"add site {width}x{height}");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Add a site" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Team " + tag }).ClickAsync(new() { Timeout = 20_000 });
+        var site = fx.Drive.Sites.Values.Single(x => x.Name == "Team " + tag);
+        site.Owners.Should().Equal(owner.Id);
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Team " + tag });
+        await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Outside sharing" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Existing guests");
+        await page.Locator(".ant-select-item-option-content").GetByText("Existing guests", new() { Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await AssertAccessibleAsync(page, $"site {width}x{height}");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByText("Site Team " + tag + " saved").WaitForAsync(new() { Timeout = 20_000 });
+        site.ExternalSharing.Should().Be("EXISTING_GUESTS");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "Delete site Team " + tag + "?" }).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
+        await page.GetByText("Site Team " + tag + " deleted").WaitForAsync(new() { Timeout = 20_000 });
+        site.Deleted.Should().BeTrue();
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Moves_mail_in_from_Microsoft_365_with_a_connection_and_a_batch(int width, int height)
     {
         var tag = "mg" + Guid.NewGuid().ToString("N")[..6];

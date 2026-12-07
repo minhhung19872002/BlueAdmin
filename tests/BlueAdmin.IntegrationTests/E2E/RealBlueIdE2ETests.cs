@@ -656,6 +656,45 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueDriveDevFact]
+    public async Task BlueDrives_sites_round_trip_for_real()
+    {
+        // P-DRIVE-12: a test site with one owner, a quota change, then a (soft) delete. Nothing else is touched.
+        var page = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_DRIVE_ADMIN") ?? "admin@acme.test");
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var api = page.APIRequest;
+        async Task<(int Status, JsonElement Json)> Call(string method, string path, object? body = null, string? ifMatch = null)
+        {
+            var options = new APIRequestContextOptions { Method = method, DataObject = body };
+            if (ifMatch is not null) options.Headers = new Dictionary<string, string> { ["If-Match"] = ifMatch };
+            var r = await api.FetchAsync(BaseUrl + path, options);
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(900, text.Length)]}");
+            return (r.Status, text.TrimStart().StartsWith('{') ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        var list = await Call("GET", "/api/sites?top=5");
+        list.Json.GetProperty("sites").GetProperty("state").GetString().Should().Be("Ok", "GET /blueadmin/v1/sites");
+        var me = (await Call("GET", "/api/me")).Json.GetProperty("sub").GetString()!;
+        var name = "BlueAdmin test " + Guid.NewGuid().ToString("N")[..6];
+        var created = await Call("POST", "/api/sites", new { name, owners = new[] { me } });
+        created.Status.Should().Be(200);
+        var site = created.Json.GetProperty("site");
+        var id = site.GetProperty("id").GetString()!;
+        try
+        {
+            var changed = await Call("PATCH", "/api/sites/" + id, new { storageQuotaBytes = 2L * 1024 * 1024 * 1024 }, site.GetProperty("etag").GetString());
+            changed.Status.Should().Be(200);
+            changed.Json.GetProperty("site").GetProperty("storageQuotaBytes").GetInt64().Should().Be(2L * 1024 * 1024 * 1024);
+        }
+        finally
+        {
+            (await Call("DELETE", "/api/sites/" + id)).Status.Should().Be(204);
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueDriveDevFact]
     public async Task BlueDrives_admin_contract_answers_for_real()
     {
         // P-DRIVE-01…11 (BlueDrive, 2026-12-07): read-only checks against BlueDrive's dev /blueadmin/v1 (tenant acme.test).

@@ -64,7 +64,8 @@
     "operator.incidents": "Sự cố",
     "operator.posts": "Bài trung tâm tin nhắn",
     "recommendations": "Việc nên làm",
-    "setup.migration": "Chuyển dữ liệu"
+    "setup.migration": "Chuyển dữ liệu",
+    "groups.sites": "Site"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -359,7 +360,8 @@
     "duplicate_in_batch": "Một địa chỉ nguồn bị lặp",
     "too_many_users": "Tối đa 2000 người một đợt",
     "migration_batch_running": "Hãy dừng đợt trước",
-    "migration_batch_not_found": "Đợt chuyển không còn"
+    "migration_batch_not_found": "Đợt chuyển không còn",
+    "site_not_found": "Site không còn"
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1629,5 +1631,38 @@
     "deleteBatchTitle": "Xoá đợt {{name}}?",
     "deleteBatchBody": "BlueMail xoá đợt và báo cáo của nó. Phần đã chép vẫn ở BlueMail.",
     "batchDeleted": "Đã xoá đợt {{name}}"
+  },
+  "sites": {
+    "help": "Không gian dùng chung ở BlueDrive nơi một nhóm giữ tệp và trang. Chủ sở hữu quản lý site và thành viên; xoá site thì nó vào thùng rác của BlueSite và khôi phục được.",
+    "add": "Thêm site",
+    "search": "Tìm site",
+    "empty": "Chưa có site",
+    "col": {
+      "name": "Tên",
+      "url": "Địa chỉ",
+      "owner": "Chủ chính",
+      "storage": "Dung lượng",
+      "sharing": "Chia sẻ ra ngoài"
+    },
+    "storageOf": "{{used}} / {{quota}}",
+    "storageUsed": "Đang dùng {{used}}",
+    "sharing": {
+      "ORG_DEFAULT": "Theo chính sách tổ chức",
+      "ONLY_ORG": "Chỉ người trong tổ chức",
+      "EXISTING_GUESTS": "Khách đã có",
+      "NEW_AND_EXISTING_GUESTS": "Khách mới và khách đã có",
+      "ANYONE": "Bất kỳ ai có liên kết"
+    },
+    "owners": "Chủ sở hữu",
+    "ownersHelp": "Người đầu tiên là chủ chính. Chủ sở hữu phải là người trong tổ chức.",
+    "ownersRequired": "Chọn ít nhất một chủ sở hữu",
+    "nameRequired": "Nhập tên (tối đa 256 ký tự)",
+    "quota": "Hạn mức dung lượng (GB)",
+    "quotaHelp": "Từ 0,1 GB đến 100.000 GB.",
+    "added": "Đã thêm site {{name}}",
+    "saved": "Đã lưu site {{name}}",
+    "deleted": "Đã xoá site {{name}}",
+    "deleteTitle": "Xoá site {{name}}?",
+    "deleteBody": "Site vào thùng rác của BlueSite; quản trị BlueSite khôi phục được."
   }
 }

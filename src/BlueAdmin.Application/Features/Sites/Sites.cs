@@ -1,0 +1,125 @@
+using System.Text.Json;
+using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
+using BlueAdmin.Application.Security;
+using MediatR;
+
+namespace BlueAdmin.Application.Features.Sites;
+
+/// <summary>
+/// Sites (admin center Resources › Sites, inventory A-027): BlueDrive's shared spaces (P-DRIVE-12). BlueAdmin lists, adds, changes
+/// and deletes them through the admin contract, and names the owners from BlueID.
+/// </summary>
+public sealed record SiteOwner(string Id, string? DisplayName, string? UserPrincipalName);
+
+public sealed record SiteDto(DriveSite Site, IReadOnlyList<SiteOwner> Owners);
+
+public sealed record SiteListDto(SourceDto<IReadOnlyList<SiteDto>> Sites, string? NextCursor, bool CanEdit, string? AdminCenterUrl);
+
+public sealed record ListSites(string? Search, string? Cursor, int Top = 50) : IRequest<SiteListDto>;
+public sealed record GetSite(string Id) : IRequest<SiteDto>;
+public sealed record CreateSite(string? Name, IReadOnlyList<string>? Owners) : IRequest<SiteDto>;
+public sealed record UpdateSite(string Id, string? Etag, IReadOnlyDictionary<string, JsonElement>? Values) : IRequest<SiteDto>;
+public sealed record DeleteSite(string Id) : IRequest<Unit>;
+
+public static class SiteRules
+{
+    public static readonly IReadOnlySet<string> Sharing = new HashSet<string>(StringComparer.Ordinal) { "ONLY_ORG", "EXISTING_GUESTS", "NEW_AND_EXISTING_GUESTS", "ANYONE" };
+    private static readonly IReadOnlySet<string> Writable = new HashSet<string>(StringComparer.Ordinal) { "name", "storageQuotaBytes", "externalSharing", "owners" };
+    public const int MaxOwners = 50;
+
+    public static IReadOnlyDictionary<string, JsonElement> Check(IReadOnlyDictionary<string, JsonElement>? values)
+    {
+        if (values is null || values.Count == 0) throw AppException.Invalid("no_changes");
+        if (values.Keys.FirstOrDefault(k => !Writable.Contains(k)) is { } unknown) throw AppException.Invalid("field_unknown", unknown);
+        if (values.TryGetValue("name", out var n) && (n.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(n.GetString()) || n.GetString()!.Length > 256))
+            throw AppException.Invalid("field_invalid", "name");
+        if (values.TryGetValue("storageQuotaBytes", out var q) && (q.ValueKind != JsonValueKind.Number || !q.TryGetInt64(out var bytes) || bytes <= 0))
+            throw AppException.Invalid("field_invalid", "storageQuotaBytes");
+        if (values.TryGetValue("externalSharing", out var s) && s.ValueKind != JsonValueKind.Null && (s.ValueKind != JsonValueKind.String || !Sharing.Contains(s.GetString()!)))
+            throw AppException.Invalid("field_invalid", "externalSharing");
+        if (values.TryGetValue("owners", out var o)
+            && (o.ValueKind != JsonValueKind.Array || o.GetArrayLength() is 0 or > MaxOwners || o.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(x.GetString()))))
+            throw AppException.Invalid("field_invalid", "owners");
+        return values;
+    }
+}
+
+/// <summary>Owner subs to names, once per distinct id; an unknown id keeps only its id.</summary>
+public sealed class SiteOwnerNames(IBlueIdDirectory directory)
+{
+    public async Task<IReadOnlyDictionary<string, SiteOwner>> ResolveAsync(IEnumerable<string> ids, CancellationToken ct)
+    {
+        var distinct = ids.Distinct(StringComparer.Ordinal).Take(200).ToList();
+        var found = await Task.WhenAll(distinct.Select(async id =>
+        {
+            var u = await directory.GetUserAsync(id, ct);
+            return u.IsOk ? new SiteOwner(id, u.Value!.DisplayName, u.Value.UserPrincipalName) : new SiteOwner(id, null, null);
+        }));
+        return found.ToDictionary(x => x.Id, StringComparer.Ordinal);
+    }
+
+    public async Task<SiteDto> DtoAsync(DriveSite site, CancellationToken ct)
+    {
+        var names = await ResolveAsync(site.Owners, ct);
+        return new SiteDto(site, site.Owners.Select(o => names[o]).ToList());
+    }
+}
+
+public sealed class ListSitesHandler(IDriveSites sites, SiteOwnerNames names, IProductAdmin products, ICurrentAdmin admin) : IRequestHandler<ListSites, SiteListDto>
+{
+    public async Task<SiteListDto> Handle(ListSites r, CancellationToken ct)
+    {
+        if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
+        var drive = products.Find(Systems.Drive);
+        var result = await sites.ListAsync(r.Search, r.Cursor, r.Top, ct);
+        IReadOnlyDictionary<string, SiteOwner> owners = result.IsOk
+            ? await names.ResolveAsync(result.Value!.Items.SelectMany(s => s.Owners), ct)
+            : new Dictionary<string, SiteOwner>();
+        var mapped = result.Map<IReadOnlyList<SiteDto>>(p => p.Items.Select(s => new SiteDto(s, s.Owners.Select(o => owners[o]).ToList())).ToList());
+        return new SiteListDto(SourceDto.From(Systems.Drive, mapped, drive?.AdminCenterUrl), result.Value?.NextCursor, admin.Has(Permission.SitesWrite), drive?.AdminCenterUrl);
+    }
+}
+
+public sealed class GetSiteHandler(IDriveSites sites, SiteOwnerNames names) : IRequestHandler<GetSite, SiteDto>
+{
+    public async Task<SiteDto> Handle(GetSite r, CancellationToken ct) => await names.DtoAsync((await sites.GetAsync(r.Id, ct)).OrThrow(), ct);
+}
+
+public sealed class CreateSiteHandler(IDriveSites sites, SiteOwnerNames names) : IRequestHandler<CreateSite, SiteDto>
+{
+    public async Task<SiteDto> Handle(CreateSite r, CancellationToken ct)
+    {
+        var name = r.Name?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 256) throw AppException.Invalid("field_required", "name");
+        var owners = (r.Owners ?? []).Where(o => !string.IsNullOrWhiteSpace(o)).Distinct(StringComparer.Ordinal).ToList();
+        if (owners.Count == 0) throw AppException.Invalid("field_required", "owners");
+        if (owners.Count > SiteRules.MaxOwners) throw AppException.Invalid("field_invalid", "owners");
+        return await names.DtoAsync((await sites.CreateAsync(name, owners, ct)).OrThrow(), ct);
+    }
+}
+
+public sealed class UpdateSiteHandler(IDriveSites sites, SiteOwnerNames names) : IRequestHandler<UpdateSite, SiteDto>
+{
+    public async Task<SiteDto> Handle(UpdateSite r, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(r.Etag)) throw new AppException(412, "if_match_required");
+        var values = SiteRules.Check(r.Values);
+        var name = values.TryGetValue("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+        return await names.DtoAsync((await sites.UpdateAsync(r.Id, r.Etag, values, name, ct)).OrThrow(), ct);
+    }
+}
+
+public sealed class DeleteSiteHandler(IDriveSites sites) : IRequestHandler<DeleteSite, Unit>
+{
+    public async Task<Unit> Handle(DeleteSite r, CancellationToken ct)
+    {
+        // The name is read first so the audit row says which site it was.
+        var current = await sites.GetAsync(r.Id, ct);
+        if (current.State == SourceState.NotFound) throw AppException.NotFound("site_not_found");
+        (await sites.DeleteAsync(r.Id, current.Value?.Name, ct)).OrThrow();
+        return Unit.Value;
+    }
+}

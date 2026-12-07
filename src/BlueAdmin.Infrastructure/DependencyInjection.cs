@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IProductAdmin, ProductAdmin>();
         services.AddScoped<IMailContacts, MailContacts>();
         services.AddScoped<IMailMigration, MailMigration>();
+        services.AddScoped<IDriveSites, DriveSites>();
         services.AddSingleton<Operations.OperationQueue>();
         services.AddSingleton<IOperationQueue>(sp => sp.GetRequiredService<Operations.OperationQueue>());
         services.AddHostedService(sp => sp.GetRequiredService<Operations.OperationQueue>());
