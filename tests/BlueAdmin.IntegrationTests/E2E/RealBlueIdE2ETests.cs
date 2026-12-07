@@ -197,12 +197,25 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var removeLicenses = drawer.GetByRole(AriaRole.Checkbox, new() { Name = "Remove licenses" });
         (await removeLicenses.IsEnabledAsync()).Should().BeTrue("licences are removed through /directory/v1 (contract 8.4)");
         await removeLicenses.CheckAsync();
+        // Contract 1.24 (8.6): the person becomes a shared mailbox; that replaces removing the licence, which BlueID drops itself.
+        await drawer.GetByRole(AriaRole.Checkbox, new() { Name = "Convert to a shared mailbox" }).CheckAsync();
+        (await removeLicenses.IsCheckedAsync()).Should().BeFalse();
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Preview" }).ClickAsync();
         await drawer.GetByText("Nothing has changed yet").WaitForAsync(new() { Timeout = 20_000 });
+        (await drawer.InnerTextAsync()).Should().Contain("Will work");
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Run" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "These steps can't be undone" }).GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = $"Run these steps for E2E {local} now? They can't be undone." }).GetByRole(AriaRole.Button, new() { Name = "Run" }).ClickAsync();
         var run = page.GetByRole(AriaRole.Dialog, new() { Name = "Offboard user" });
         await run.GetByRole(AriaRole.Status).GetByText(new System.Text.RegularExpressions.Regex("^Completed")).WaitForAsync(new() { Timeout = 60_000 });
-        (await run.InnerTextAsync()).Should().Contain("Done");
+        var runText = await run.InnerTextAsync();
+        output.WriteLine("Offboarding: " + runText);
+        runText.Should().Contain("Done").And.NotContain("Failed");
+        var userId = new Uri(userUrl).AbsolutePath.TrimEnd('/').Split('/')[^1];
+        var converted = await page.APIRequest.GetAsync(BaseUrl + "/api/users/" + userId);
+        var convertedText = await converted.TextAsync();
+        output.WriteLine("After conversion: " + convertedText[..Math.Min(600, convertedText.Length)]);
+        convertedText.Should().Contain("SHARED_MAILBOX", "BlueID keeps the sub and makes it a shared mailbox");
 
         // Clean up BlueID dev: delete the person (soft delete, contract 8.4).
         await page.GotoAsync(userUrl);
