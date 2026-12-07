@@ -42,6 +42,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Fact]
     public async Task Adds_a_licensed_user_and_products_provision_them()
     {
+        // A suspended subscription keeps its seats at BlueID but cannot be given (contract: SubscriptionStatus).
+        var tenant = fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA];
+        tenant.SubscriptionStatus["chat.standard"] = "SUSPENDED";
         var page = await fx.SignInAsync(fx.GlobalAdmin);
         await page.GotoAsync(fx.BaseUrl + "/users?add=1");
         var wizard = page.GetByRole(AriaRole.Dialog);
@@ -51,6 +54,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await AssertAccessibleAsync(page, "add user wizard");
         await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         await wizard.GetByText(new Regex(@"\(mail\.standard\)")).ClickAsync();
+        (await wizard.GetByRole(AriaRole.Checkbox, new() { NameRegex = new Regex(@"\(chat\.standard\) · Suspended") }).IsDisabledAsync()).Should().BeTrue();
+        tenant.SubscriptionStatus.TryRemove("chat.standard", out _);
         await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         await wizard.GetByRole(AriaRole.Button, new() { Name = "Finish adding" }).ClickAsync();

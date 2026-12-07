@@ -160,10 +160,18 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
               // Seats left as BlueID counts them (contract 1.23, B-11); none left → cannot be chosen.
               const sub = options.data?.seats.value?.find((s) => s.sku === o.sku);
               const left = sub ? Math.max(0, sub.seats - sub.used) : undefined;
+              // A SUSPENDED or EXPIRED subscription keeps its seats at BlueID but gives no service: not offered.
+              const ended = !!sub?.status && sub.status !== 'ACTIVE';
               return {
                 value: o.sku,
-                disabled: left === 0 && !licenses.includes(o.sku),
-                label: `${o.productName ?? o.product} (${o.sku})${left === undefined ? '' : ' · ' + t('users.wizard.available', { count: left })}`,
+                disabled: (left === 0 || ended) && !licenses.includes(o.sku),
+                label: `${o.productName ?? o.product} (${o.sku})${
+                  ended
+                    ? ' · ' + t(`billing.subscriptionStatus.${sub.status}`, { defaultValue: sub.status })
+                    : left === undefined
+                      ? ''
+                      : ' · ' + t('users.wizard.available', { count: left })
+                }`,
               };
             })}
           />
