@@ -2157,6 +2157,26 @@
       "contentCollaboration": "Shared, edited or commented on files",
       "teamwork": "Worked in team channels or team sites",
       "mobility": "Used a Blue mobile app"
+    },
+    "view": "View",
+    "overview": "Overview",
+    "actions": "Actions",
+    "noActions": "Every measured category is used by most people. Nothing to do.",
+    "actionTitle": "Raise {{category}}",
+    "actionPercent": "Only {{percent}}% of enabled members were active.",
+    "actionInactive": "Only {{percent}}% of enabled members were active: {{count}} people were not.",
+    "priority": {
+      "high": "High priority",
+      "medium": "Medium priority"
+    },
+    "checkLicenses": "Check licenses",
+    "usageReports": "Usage reports",
+    "actionHelp": {
+      "communication": "Make sure people have a mail or chat license and know where to find the apps; announce it in the message center.",
+      "meetings": "Show people how to start and join meetings in BlueChat, for example in a short training.",
+      "contentCollaboration": "Encourage sharing files in BlueDrive or BlueOffice instead of sending attachments.",
+      "teamwork": "Create teams for working groups and move their conversations into team channels.",
+      "mobility": "Share the Blue mobile app links and check that sign-in from phones is allowed."
     }
   }
 }

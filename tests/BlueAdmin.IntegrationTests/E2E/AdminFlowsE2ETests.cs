@@ -773,6 +773,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("7 days", new() { Exact = true }).ClickAsync();
             await page.GetByText("Measured by BlueChat").First.WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, $"adoption {width}x{height}");
+            await page.GetByText("Actions", new() { Exact = true }).ClickAsync();
+            var action = page.GetByRole(AriaRole.Heading, new() { NameRegex = new System.Text.RegularExpressions.Regex("^Raise ") }).First;
+            await action.Or(page.GetByText("Nothing to do.", new() { Exact = false })).First.WaitForAsync(new() { Timeout = 20_000 });
+            if (await action.IsVisibleAsync()) await page.GetByRole(AriaRole.Link, new() { Name = "Check licenses" }).First.WaitForAsync();
+            await AssertAccessibleAsync(page, $"adoption actions {width}x{height}");
         }
         finally
         {

@@ -9,10 +9,13 @@ import {
   Space,
   Spin,
   Statistic,
+  Tag,
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
-import { useAdoption } from "../../api/insights";
+import { Link } from "react-router-dom";
+import { useAdoption, type Adoption } from "../../api/insights";
+import { adoptionActions } from "../../lib/adoptionActions";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
 
@@ -20,6 +23,7 @@ import { SourceState } from "../../components/SourceState";
 export function AdoptionPage() {
   const { t } = useTranslation();
   const [period, setPeriod] = useState("D30");
+  const [view, setView] = useState<"overview" | "actions">("overview");
   const adoption = useAdoption(period);
   const d = adoption.data;
   return (
@@ -31,6 +35,15 @@ export function AdoptionPage() {
         {t("adoption.intro")}
       </Typography.Paragraph>
       <Space className="ba-toolbar" wrap>
+        <Segmented
+          aria-label={t("adoption.view")}
+          value={view}
+          onChange={(v) => setView(v as "overview" | "actions")}
+          options={[
+            { value: "overview", label: t("adoption.overview") },
+            { value: "actions", label: t("adoption.actions") },
+          ]}
+        />
         <Segmented
           aria-label={t("adoption.period")}
           value={period}
@@ -77,60 +90,119 @@ export function AdoptionPage() {
                 />
               ),
             )}
-          <Card>
-            <Space size="large" wrap>
-              <Statistic
-                title={t("adoption.score")}
-                value={d.score ?? "—"}
-                suffix={d.score !== null ? t("adoption.outOf") : undefined}
-              />
-              {d.people.value != null && (
-                <Typography.Text type="secondary">
-                  {t("adoption.people", { count: d.people.value })}
-                </Typography.Text>
-              )}
-            </Space>
-          </Card>
-          <Row gutter={[16, 16]}>
-            {d.categories.map((c) => (
-              <Col key={c.key} xs={24} md={12} xl={8}>
-                <Card
-                  title={
-                    <Typography.Title level={2} className="ba-h3">
-                      {t(`adoption.cat.${c.key}`)}
-                    </Typography.Title>
-                  }
-                >
-                  <Typography.Paragraph type="secondary">
-                    {t(`adoption.catHelp.${c.key}`)}
-                  </Typography.Paragraph>
-                  {c.measured && c.percent !== null ? (
-                    <>
-                      <Progress
-                        percent={c.percent}
-                        aria-label={t(`adoption.cat.${c.key}`)}
-                      />
-                      <Typography.Text>
-                        {t("adoption.active", { count: c.activeUsers })}
-                      </Typography.Text>
-                      <br />
-                      <Typography.Text type="secondary">
-                        {t("adoption.measuredBy", {
-                          products: c.products.join(", "),
-                        })}
-                      </Typography.Text>
-                    </>
-                  ) : (
+          {view === "actions" && <AdoptionActions d={d} />}
+          {view === "overview" && (
+            <>
+              <Card>
+                <Space size="large" wrap>
+                  <Statistic
+                    title={t("adoption.score")}
+                    value={d.score ?? "—"}
+                    suffix={d.score !== null ? t("adoption.outOf") : undefined}
+                  />
+                  {d.people.value != null && (
                     <Typography.Text type="secondary">
-                      {t("adoption.notMeasured")}
+                      {t("adoption.people", { count: d.people.value })}
                     </Typography.Text>
                   )}
-                </Card>
-              </Col>
-            ))}
-          </Row>
+                </Space>
+              </Card>
+              <Row gutter={[16, 16]}>
+                {d.categories.map((c) => (
+                  <Col key={c.key} xs={24} md={12} xl={8}>
+                    <Card
+                      title={
+                        <Typography.Title level={2} className="ba-h3">
+                          {t(`adoption.cat.${c.key}`)}
+                        </Typography.Title>
+                      }
+                    >
+                      <Typography.Paragraph type="secondary">
+                        {t(`adoption.catHelp.${c.key}`)}
+                      </Typography.Paragraph>
+                      {c.measured && c.percent !== null ? (
+                        <>
+                          <Progress
+                            percent={c.percent}
+                            aria-label={t(`adoption.cat.${c.key}`)}
+                          />
+                          <Typography.Text>
+                            {t("adoption.active", { count: c.activeUsers })}
+                          </Typography.Text>
+                          <br />
+                          <Typography.Text type="secondary">
+                            {t("adoption.measuredBy", {
+                              products: c.products.join(", "),
+                            })}
+                          </Typography.Text>
+                        </>
+                      ) : (
+                        <Typography.Text type="secondary">
+                          {t("adoption.notMeasured")}
+                        </Typography.Text>
+                      )}
+                    </Card>
+                  </Col>
+                ))}
+              </Row>
+            </>
+          )}
         </Space>
       )}
     </div>
+  );
+}
+
+/** The Actions view: what to do about the weakest categories (A-082). */
+function AdoptionActions({ d }: { d: Adoption }) {
+  const { t } = useTranslation();
+  const actions = adoptionActions(d.categories, d.people.value);
+  if (actions.length === 0) {
+    return (
+      <Alert
+        role="status"
+        type="success"
+        showIcon
+        title={t("adoption.noActions")}
+      />
+    );
+  }
+  return (
+    <Row gutter={[16, 16]}>
+      {actions.map((a) => (
+        <Col key={a.category} xs={24} md={12}>
+          <Card
+            title={
+              <Typography.Title level={2} className="ba-h3">
+                {t("adoption.actionTitle", {
+                  category: t(`adoption.cat.${a.category}`),
+                })}
+              </Typography.Title>
+            }
+            extra={
+              <Tag color={a.priority === "high" ? "error" : "warning"}>
+                {t(`adoption.priority.${a.priority}`)}
+              </Tag>
+            }
+          >
+            <Typography.Paragraph>
+              {a.inactive === null
+                ? t("adoption.actionPercent", { percent: a.percent })
+                : t("adoption.actionInactive", {
+                    percent: a.percent,
+                    count: a.inactive,
+                  })}
+            </Typography.Paragraph>
+            <Typography.Paragraph type="secondary">
+              {t(`adoption.actionHelp.${a.category}`)}
+            </Typography.Paragraph>
+            <Space wrap>
+              <Link to="/billing/licenses">{t("adoption.checkLicenses")}</Link>
+              <Link to="/reports">{t("adoption.usageReports")}</Link>
+            </Space>
+          </Card>
+        </Col>
+      ))}
+    </Row>
   );
 }

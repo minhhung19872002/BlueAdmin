@@ -2157,6 +2157,26 @@
       "contentCollaboration": "Chia sẻ, sửa hoặc bình luận tệp",
       "teamwork": "Làm việc trong kênh nhóm hoặc site nhóm",
       "mobility": "Dùng ứng dụng Blue trên di động"
+    },
+    "view": "Chế độ xem",
+    "overview": "Tổng quan",
+    "actions": "Hành động",
+    "noActions": "Mọi hạng mục được đo đều có phần lớn mọi người dùng. Không có gì cần làm.",
+    "actionTitle": "Tăng {{category}}",
+    "actionPercent": "Chỉ {{percent}}% thành viên đang bật có hoạt động.",
+    "actionInactive": "Chỉ {{percent}}% thành viên đang bật có hoạt động: {{count}} người chưa.",
+    "priority": {
+      "high": "Ưu tiên cao",
+      "medium": "Ưu tiên vừa"
+    },
+    "checkLicenses": "Kiểm tra giấy phép",
+    "usageReports": "Báo cáo sử dụng",
+    "actionHelp": {
+      "communication": "Bảo đảm mọi người có giấy phép thư hoặc trò chuyện và biết mở ứng dụng ở đâu; báo trong trung tâm thông báo.",
+      "meetings": "Hướng dẫn mọi người tạo và tham gia cuộc họp trong BlueChat, ví dụ một buổi đào tạo ngắn.",
+      "contentCollaboration": "Khuyến khích chia sẻ tệp qua BlueDrive hoặc BlueOffice thay vì gửi tệp đính kèm.",
+      "teamwork": "Tạo nhóm cho các tổ làm việc và chuyển trao đổi của họ vào kênh nhóm.",
+      "mobility": "Gửi liên kết ứng dụng di động Blue và kiểm tra việc đăng nhập từ điện thoại được phép."
     }
   }
 }
