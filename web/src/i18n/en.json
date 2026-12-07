@@ -2035,5 +2035,9 @@
       "r": "Usage reports",
       "a": "Audit log"
     }
+  },
+  "pwa": {
+    "install": "Install the admin app",
+    "offline": "You are offline. What you see may be out of date; changes need a connection."
   }
 }

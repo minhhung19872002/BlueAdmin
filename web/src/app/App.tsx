@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useMe } from "../api/me";
+import { OfflineNotice } from "../components/InstallApp";
 import { applyLocale, normalizeLocale } from "../i18n";
 import { cssVars, themeFor } from "../theme/theme";
 import type { Mode } from "../theme/tokens";
@@ -206,7 +207,12 @@ function SignedInApp() {
   if (me.isPending)
     return <Spin size="large" tip={t("app.loading")} fullscreen />;
   if (me.isError)
-    return <ErrorView error={me.error} onRetry={() => void me.refetch()} />;
+    return (
+      <>
+        <OfflineNotice />
+        <ErrorView error={me.error} onRetry={() => void me.refetch()} />
+      </>
+    );
   const data = me.data;
   if (!data.isTenantAdmin && !data.permissions.includes("Operator"))
     return <NoAccessPage />;

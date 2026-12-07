@@ -715,6 +715,35 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Is_an_installable_app_that_opens_offline()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, 375, 812);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/");
+            var manifest = await page.APIRequest.GetAsync(fx.BaseUrl + "/manifest.webmanifest");
+            manifest.Ok.Should().BeTrue();
+            var doc = System.Text.Json.JsonDocument.Parse(await manifest.TextAsync()).RootElement;
+            doc.GetProperty("display").GetString().Should().Be("standalone");
+            doc.GetProperty("icons").EnumerateArray().Select(i => i.GetProperty("sizes").GetString()).Should().Contain(["192x192", "512x512"]);
+            (await page.APIRequest.GetAsync(fx.BaseUrl + "/icons/icon-512.png")).Ok.Should().BeTrue();
+
+            // The service worker takes control, then the shell opens without a network.
+            (await page.EvaluateAsync<bool>("async () => { const r = await navigator.serviceWorker.ready; return !!r.active; }")).Should().BeTrue();
+            await page.ReloadAsync();
+            await page.WaitForFunctionAsync("() => !!navigator.serviceWorker.controller", null, new() { Timeout = 20_000 });
+            await page.Context.SetOfflineAsync(true);
+            await page.ReloadAsync();
+            await page.GetByText("You are offline").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Context.SetOfflineAsync(false);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Keyboard_shortcuts_list_open_pages_and_go_to_search()
     {
         var page = await fx.SignInAsync(fx.GlobalAdmin);

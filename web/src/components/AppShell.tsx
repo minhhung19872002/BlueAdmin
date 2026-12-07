@@ -11,6 +11,7 @@ import { useUiPrefs } from '../app/prefs';
 import { CustomizeNav } from './CustomizeNav';
 import { HelpPanel } from './HelpPanel';
 import { IdleGuard } from './IdleGuard';
+import { InstallAppButton, OfflineNotice } from './InstallApp';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { NotificationBell } from './NotificationBell';
 
@@ -142,6 +143,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             <Switch size="small" checked={mode === 'dark'} onChange={(v) => setMode(v ? 'dark' : 'light')} aria-label={t('top.theme')} />{' '}
             {mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}
           </label>
+          <InstallAppButton />
           <NotificationBell />
           <HelpPanel me={me} />
           <IdleGuard minutes={me.idleTimeoutMinutes} onSignOut={signOut} />
@@ -201,6 +203,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           )}
         </Sider>
         <Content id="main" tabIndex={-1} className="ba-content">
+          <OfflineNotice />
           {children}
         </Content>
       </Layout>

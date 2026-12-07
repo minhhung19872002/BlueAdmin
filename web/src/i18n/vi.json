@@ -2035,5 +2035,9 @@
       "r": "Báo cáo sử dụng",
       "a": "Nhật ký kiểm tra"
     }
+  },
+  "pwa": {
+    "install": "Cài ứng dụng quản trị",
+    "offline": "Bạn đang ngoại tuyến. Thông tin có thể đã cũ; thay đổi cần có kết nối."
   }
 }
