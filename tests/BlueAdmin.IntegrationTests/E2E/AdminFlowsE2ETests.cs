@@ -612,6 +612,26 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Finds_a_product_in_the_marketplace_and_asks_to_buy_it(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.BillingAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/billing/marketplace");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "BlueMail" }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"marketplace {width}x{height}");
+        await page.GetByText("Products you own", new() { Exact = true }).ClickAsync();
+        await page.GetByLabel("Search products").FillAsync("chat");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "BlueMail" }).WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Details of BlueChat" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Buy", Exact = true }).ClickAsync();
+        await page.WaitForURLAsync(new Regex(@"/billing\?buy=chat\.standard"));
+        await page.GetByRole(AriaRole.Dialog).GetByText("chat.standard").WaitForAsync(new() { Timeout = 20_000 });
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Reads_invoices_and_goes_to_the_providers_page_for_payment_methods(int width, int height)
     {
         var tag = Guid.NewGuid().ToString("N")[..6];

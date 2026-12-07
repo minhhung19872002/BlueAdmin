@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useBilling, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
 import type { Me } from '../../api/me';
 import { SourceState } from '../../components/SourceState';
@@ -17,7 +17,9 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const { message } = App.useApp();
   const billing = useBilling();
   const purchase = usePurchaseRequest();
-  const [buySku, setBuySku] = useState<string | null>(null);
+  // ?buy=<sku> opens the request directly (Marketplace, A-043).
+  const [params] = useSearchParams();
+  const [buySku, setBuySku] = useState<string | null>(params.get('buy'));
   const [form] = Form.useForm<PurchaseRequestBody>();
   if (billing.isError) return <ErrorView error={billing.error} onRetry={() => void billing.refetch()} />;
   const d = billing.data;

@@ -76,7 +76,8 @@
     "billing.bills": "Bills & payments",
     "billing.accounts": "Billing accounts",
     "billing.notifications": "Billing notifications",
-    "groups.policies": "Policies"
+    "groups.policies": "Policies",
+    "billing.marketplace": "Marketplace"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -1812,5 +1813,31 @@
     "expiresOn": "Expires on {{date}}",
     "renew": "Renew",
     "renewed": "Group renewed"
+  },
+  "marketplace": {
+    "help": "Blue products for your organization. Buying sends a request to the platform operator, who sets up the subscription; there is no online payment here.",
+    "all": "All products",
+    "owned": "Products you own",
+    "ownedTag": "Owned",
+    "search": "Search products",
+    "sort": "Sort by",
+    "sortName": "Name",
+    "sortCategory": "Category",
+    "details": "Details of {{name}}",
+    "detailsShort": "Details",
+    "buy": "Buy",
+    "descDefault": "{{name}} for your organization.",
+    "category": {
+      "communication": "Communication",
+      "files": "Files and sites",
+      "productivity": "Productivity",
+      "other": "Other"
+    },
+    "desc": {
+      "MAIL": "Business email with your domains, shared mailboxes, rules and migration from other services.",
+      "CHAT": "Team chat, channels and meetings for your organization.",
+      "DRIVE": "File storage, sharing and team sites.",
+      "OFFICE": "Documents, spreadsheets and presentations, edited together in the browser."
+    }
   }
 }

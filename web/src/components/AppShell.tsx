@@ -25,7 +25,8 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const location = useLocation();
   const savePrefs = useSavePrefs();
   const { mode, setMode } = useUiPrefs();
-  const [collapsed, setCollapsed] = useState(false);
+  // Narrow screens start with the navigation folded so the page keeps its width (it opens with the fold button).
+  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
   const [customizing, setCustomizing] = useState(false);
   const prefs = me.prefs;
   const simplified = prefs.simplifiedView;
@@ -147,7 +148,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       </Header>
       {me.isSupportSession && <Alert banner type="warning" title={t('top.supportSession')} />}
       <Layout>
-        <Sider collapsible collapsed={collapsed} trigger={null} width={264} className="ba-sider" aria-label={t('nav.label')}>
+        <Sider collapsible collapsed={collapsed} trigger={null} width={264} breakpoint="md" onBreakpoint={setCollapsed} className="ba-sider" aria-label={t('nav.label')}>
           <Button
             type="text"
             block

@@ -76,7 +76,8 @@
     "billing.bills": "Hoá đơn và thanh toán",
     "billing.accounts": "Tài khoản thanh toán",
     "billing.notifications": "Thông báo thanh toán",
-    "groups.policies": "Chính sách"
+    "groups.policies": "Chính sách",
+    "billing.marketplace": "Cửa hàng"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -1812,5 +1813,31 @@
     "expiresOn": "Hết hạn ngày {{date}}",
     "renew": "Gia hạn",
     "renewed": "Đã gia hạn nhóm"
+  },
+  "marketplace": {
+    "help": "Sản phẩm Blue cho tổ chức. Mua là gửi yêu cầu tới đơn vị vận hành nền tảng để họ lập gói; ở đây không thanh toán trực tuyến.",
+    "all": "Mọi sản phẩm",
+    "owned": "Sản phẩm đã có",
+    "ownedTag": "Đã có",
+    "search": "Tìm sản phẩm",
+    "sort": "Sắp xếp theo",
+    "sortName": "Tên",
+    "sortCategory": "Nhóm sản phẩm",
+    "details": "Chi tiết {{name}}",
+    "detailsShort": "Chi tiết",
+    "buy": "Mua",
+    "descDefault": "{{name}} cho tổ chức của bạn.",
+    "category": {
+      "communication": "Liên lạc",
+      "files": "Tệp và trang",
+      "productivity": "Văn phòng",
+      "other": "Khác"
+    },
+    "desc": {
+      "MAIL": "Thư điện tử doanh nghiệp theo tên miền của bạn, hộp thư dùng chung, quy tắc và chuyển dữ liệu từ dịch vụ khác.",
+      "CHAT": "Trò chuyện nhóm, kênh và cuộc họp cho tổ chức.",
+      "DRIVE": "Lưu trữ, chia sẻ tệp và trang nhóm.",
+      "OFFICE": "Văn bản, bảng tính và trình chiếu, cùng sửa trên trình duyệt."
+    }
   }
 }

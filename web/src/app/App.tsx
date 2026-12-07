@@ -81,6 +81,9 @@ const BillingNotificationsPage = lazy(() =>
     default: m.BillingNotificationsPage,
   })),
 );
+const MarketplacePage = lazy(() =>
+  import("../modules/billing/MarketplacePage").then((m) => ({ default: m.MarketplacePage })),
+);
 const BillingPage = lazy(() =>
   import("../modules/billing/BillingPage").then((m) => ({
     default: m.BillingPage,
@@ -250,6 +253,7 @@ function SignedInApp() {
           {data.permissions.includes("BillingRead") && (
             <>
               <Route path="/billing" element={<BillingPage me={data} />} />
+              <Route path="/billing/marketplace" element={<MarketplacePage />} />
               <Route
                 path="/billing/licenses"
                 element={<BillingPage me={data} licenses key="licenses" />}
