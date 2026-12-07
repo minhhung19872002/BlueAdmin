@@ -823,7 +823,12 @@
     "productRolesHelp": "Vai trò do từng sản phẩm khai báo; sản phẩm tự kiểm.",
     "assignProduct": "Gán",
     "groupHolder": "nhóm",
-    "noHolders": "Chưa ai"
+    "noHolders": "Chưa ai",
+    "tab": {
+      "blueid": "Vai trò BlueID",
+      "products": "Vai trò sản phẩm"
+    },
+    "export": "Xuất danh sách quản trị"
   },
   "billing": {
     "help": "Sản phẩm tổ chức đang dùng và giấy phép. Số ghế đã mua, đã dùng lấy từ BlueID.",

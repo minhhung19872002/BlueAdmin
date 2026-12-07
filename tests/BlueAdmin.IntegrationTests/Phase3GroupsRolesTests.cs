@@ -132,6 +132,14 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         var resourceId = mailAdmin.GetProperty("resourceId").GetString();
         (await b.SendAsync(HttpMethod.Post, "/api/roles/product-assignments", new { resourceId, role = "Admin", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         person.AppRoles[mailAdmin.GetProperty("resource").GetString()!].Should().Equal("Admin");
+
+        // Export admin list (A-031): BlueID and product roles with their holders.
+        var export = await b.GetAsync("/api/roles/export");
+        export.StatusCode.Should().Be(HttpStatusCode.OK);
+        var csv = await export.Content.ReadAsStringAsync();
+        csv.Should().StartWith("source,product,role,roleName,holderType,holder,holderId,scope");
+        csv.Should().Contain("blueid,,GLOBAL_ADMIN").And.Contain(fx.GlobalAdmin.Id).And.Contain("product,MAIL,Admin").And.Contain(person.Id);
+        (await fx.AuditCountAsync("role.export", "all")).Should().BeGreaterThanOrEqualTo(1);
         var group = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Mail admins"));
         var reader = await b.SendAsync(HttpMethod.Post, "/api/roles/product-assignments", new { resourceId, role = "Reader", groupId = group.Id });
         reader.StatusCode.Should().Be(HttpStatusCode.BadRequest, "the product's Reader role is for people only");

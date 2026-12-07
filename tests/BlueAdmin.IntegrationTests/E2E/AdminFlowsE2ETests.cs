@@ -319,6 +319,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         person.AdminRoles.Should().Equal("HELPDESK_ADMIN");
         await page.GetByText(tag + "@acme.test").First.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "roles page");
+        (await page.GetByRole(AriaRole.Link, new() { Name = "Export admin list" }).GetAttributeAsync("href")).Should().Be("/api/roles/export");
+        await page.GetByRole(AriaRole.Tab, new() { Name = "Product roles" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Assign" }).First.WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, "product roles tab");
         await page.Context.CloseAsync();
     }
 

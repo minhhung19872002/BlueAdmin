@@ -823,7 +823,12 @@
     "productRolesHelp": "Roles each product declares; the product checks them.",
     "assignProduct": "Assign",
     "groupHolder": "group",
-    "noHolders": "Nobody"
+    "noHolders": "Nobody",
+    "tab": {
+      "blueid": "BlueID roles",
+      "products": "Product roles"
+    },
+    "export": "Export admin list"
   },
   "billing": {
     "help": "Products your organization uses and their licenses. Seats bought and used come from BlueID.",

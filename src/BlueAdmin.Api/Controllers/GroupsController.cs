@@ -138,6 +138,14 @@ public sealed class RolesController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.RolesRead)]
     public Task<RolesDto> List(CancellationToken ct) => mediator.Send(new GetRoles(), ct);
 
+    [HttpGet("export")]
+    [RequirePermission(Permission.RolesRead)]
+    public async Task<IActionResult> Export(CancellationToken ct)
+    {
+        var csv = await mediator.Send(new ExportAdmins(), ct);
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"admins-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     public sealed record AssignBody(string Role, string UserId);
 
     [HttpPost("assignments")]

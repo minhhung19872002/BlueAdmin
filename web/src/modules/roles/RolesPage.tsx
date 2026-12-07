@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, App, Button, Form, Modal, Select, Space, Table, Tag, Typography } from 'antd';
-import { CloseOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Form, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { CloseOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles, type ProductRole, type Role, type RoleHolder } from '../../api/groups';
@@ -82,68 +82,92 @@ export function RolesPage() {
             <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({})}>
               {t('roles.assign')}
             </GatedButton>
+            <Button icon={<DownloadOutlined />} href="/api/roles/export">
+              {t('roles.export')}
+            </Button>
           </Space>
-          <Table<Role>
-            rowKey="code"
-            loading={roles.isFetching}
-            pagination={false}
-            dataSource={d.roles}
-            expandable={{
-              expandedRowRender: (r) => (
-                <Space wrap>
-                  {r.permissions.map((p) => (
-                    <Tag key={p}>{t(`roles.permission.${p}`, { defaultValue: p })}</Tag>
-                  ))}
-                </Space>
-              ),
-            }}
-            columns={[
-              { title: t('roles.col.name'), key: 'name', render: (_, r) => roleName(r) },
-              { title: t('roles.col.description'), key: 'description', render: (_, r) => t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' }) },
-              { title: t('roles.col.privileged'), dataIndex: 'privileged', render: (v: boolean) => (v ? <Tag color="warning">{t('roles.privileged')}</Tag> : '') },
+          {/* Tabs by where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031). */}
+          <Tabs
+            items={[
               {
-                title: t('roles.col.holders'),
-                key: 'holders',
-                render: (_, r) => holders(r.holders, roleName(r), (h) => confirmRemove(roleName(r), h, () => admin.remove.mutateAsync(h.assignmentId))),
+                key: 'blueid',
+                label: t('roles.tab.blueid'),
+                children: (
+                  <>
+                  <Table<Role>
+                    rowKey="code"
+                    loading={roles.isFetching}
+                    pagination={false}
+                    dataSource={d.roles}
+                    expandable={{
+                      expandedRowRender: (r) => (
+                        <Space wrap>
+                          {r.permissions.map((p) => (
+                            <Tag key={p}>{t(`roles.permission.${p}`, { defaultValue: p })}</Tag>
+                          ))}
+                        </Space>
+                      ),
+                    }}
+                    columns={[
+                      { title: t('roles.col.name'), key: 'name', render: (_, r) => roleName(r) },
+                      { title: t('roles.col.description'), key: 'description', render: (_, r) => t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' }) },
+                      { title: t('roles.col.privileged'), dataIndex: 'privileged', render: (v: boolean) => (v ? <Tag color="warning">{t('roles.privileged')}</Tag> : '') },
+                      {
+                        title: t('roles.col.holders'),
+                        key: 'holders',
+                        render: (_, r) => holders(r.holders, roleName(r), (h) => confirmRemove(roleName(r), h, () => admin.remove.mutateAsync(h.assignmentId))),
+                      },
+                    ]}
+                  />
+                  </>
+                ),
+              },
+              {
+                key: 'products',
+                label: t('roles.tab.products'),
+                children: (
+                  <Space orientation="vertical" className="ba-full">
+                  <Typography.Title level={2} className="ba-h3">
+                    {t('roles.productRoles')}
+                  </Typography.Title>
+                  <Typography.Text type="secondary">{t('roles.productRolesHelp')}</Typography.Text>
+                  {d.productRoles.state !== 'Ok' && <SourceState result={d.productRoles} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />}
+                  {d.productRoles.state === 'Ok' && (
+                    <Table<ProductRole>
+                      rowKey={(r) => r.resourceId + '/' + r.code}
+                      pagination={false}
+                      dataSource={d.productRoles.value ?? []}
+                      columns={[
+                        { title: t('billing.col.product'), dataIndex: 'product', render: (v: string | null) => (v ? t(`systems.${v}`, { defaultValue: v }) : '') },
+                        { title: t('roles.col.name'), key: 'name', render: (_, r) => r.displayName ?? r.code },
+                        { title: t('roles.col.description'), dataIndex: 'description' },
+                        {
+                          title: t('roles.col.holders'),
+                          key: 'holders',
+                          render: (_, r) =>
+                            holders(r.holders, r.displayName ?? r.code, (h) =>
+                              confirmRemove(r.displayName ?? r.code, h, () =>
+                                admin.product.mutateAsync({ resourceId: r.resourceId, role: r.code, userId: h.type === 'user' ? h.id : undefined, groupId: h.type === 'group' ? h.id : undefined, assign: false }),
+                              ),
+                            ),
+                        },
+                        {
+                          key: 'actions',
+                          render: (_, r) =>
+                            canAssign && (
+                              <Button size="small" onClick={() => setAssigning({ product: r })}>
+                                {t('roles.assignProduct')}
+                              </Button>
+                            ),
+                        },
+                      ]}
+                    />
+                  )}
+                  </Space>
+                ),
               },
             ]}
           />
-          <Typography.Title level={2} className="ba-h3">
-            {t('roles.productRoles')}
-          </Typography.Title>
-          <Typography.Text type="secondary">{t('roles.productRolesHelp')}</Typography.Text>
-          {d.productRoles.state !== 'Ok' && <SourceState result={d.productRoles} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />}
-          {d.productRoles.state === 'Ok' && (
-            <Table<ProductRole>
-              rowKey={(r) => r.resourceId + '/' + r.code}
-              pagination={false}
-              dataSource={d.productRoles.value ?? []}
-              columns={[
-                { title: t('billing.col.product'), dataIndex: 'product', render: (v: string | null) => (v ? t(`systems.${v}`, { defaultValue: v }) : '') },
-                { title: t('roles.col.name'), key: 'name', render: (_, r) => r.displayName ?? r.code },
-                { title: t('roles.col.description'), dataIndex: 'description' },
-                {
-                  title: t('roles.col.holders'),
-                  key: 'holders',
-                  render: (_, r) =>
-                    holders(r.holders, r.displayName ?? r.code, (h) =>
-                      confirmRemove(r.displayName ?? r.code, h, () =>
-                        admin.product.mutateAsync({ resourceId: r.resourceId, role: r.code, userId: h.type === 'user' ? h.id : undefined, groupId: h.type === 'group' ? h.id : undefined, assign: false }),
-                      ),
-                    ),
-                },
-                {
-                  key: 'actions',
-                  render: (_, r) =>
-                    canAssign && (
-                      <Button size="small" onClick={() => setAssigning({ product: r })}>
-                        {t('roles.assignProduct')}
-                      </Button>
-                    ),
-                },
-              ]}
-            />
-          )}
           {assigning && (
             <AssignRoleModal
               roles={d.roles}

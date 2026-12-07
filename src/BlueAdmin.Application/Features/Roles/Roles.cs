@@ -141,3 +141,37 @@ public sealed class ChangeProductRoleHandler(IBlueIdAdmin blueIdAdmin) : IReques
         return Unit.Value;
     }
 }
+
+/// <summary>
+/// Everyone who holds an admin role, as CSV (admin center "Export admin list", inventory A-031): BlueID roles (tenant-wide or for a unit)
+/// and the roles products declare. Built from the same answer as the roles page; one audit row.
+/// </summary>
+public sealed record ExportAdmins : IRequest<string>;
+
+public sealed class ExportAdminsHandler(ISender mediator, IActionRecorder recorder) : IRequestHandler<ExportAdmins, string>
+{
+    public async Task<string> Handle(ExportAdmins r, CancellationToken ct)
+    {
+        var roles = await mediator.Send(new GetRoles(), ct);
+        if (roles.Roles.Any(x => !x.Holders.Ok)) throw new AppException(503, "source_unavailable");
+        var sb = new System.Text.StringBuilder(Csv.Bom);
+        sb.Append("source,product,role,roleName,holderType,holder,holderId,scope\r\n");
+        var rows = 0;
+        void Row(string source, string? product, string code, string? name, RoleHolder h)
+        {
+            sb.AppendJoin(',', new[] { source, product ?? "", code, name ?? "", h.Type, h.Name ?? "", h.Id, h.Scope }.Select(Csv.Escape)).Append("\r\n");
+            rows++;
+        }
+        foreach (var role in roles.Roles)
+        {
+            foreach (var h in role.Holders.Value ?? []) Row("blueid", null, role.Code, role.DisplayName, h);
+        }
+        foreach (var role in roles.ProductRoles.Value ?? [])
+        {
+            foreach (var h in role.Holders.Value ?? []) Row("product", role.Product, role.Code, role.DisplayName, h);
+        }
+        await recorder.RecordAsync("role.export", "roles", "all", null, true,
+            details: new Dictionary<string, string> { ["rows"] = rows.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
+        return sb.ToString();
+    }
+}
