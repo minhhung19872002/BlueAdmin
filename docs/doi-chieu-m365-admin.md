@@ -41,13 +41,13 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 | A-101 | Người điều hành — soạn sự cố, bài thông báo | (phía Microsoft) | — | Xong (Phase 6) | Khác có chủ ý; song ngữ (bắt buộc tiếng Anh), hẹn giờ, chọn tổ chức; cập nhật sự cố gửi thư người đăng ký | `Phase6HealthMessagesSupportTests.Operator_incident_…`, `…Message_center_…` |
 | A-102 | Người điều hành — tổng quan nền tảng | (phía Microsoft) | — | Xong (Phase 10) | Khác có chủ ý; số sự cố, yêu cầu mở/quá hạn, yêu cầu mua, tình trạng dịch vụ; bảng tổ chức (tên, tên ngắn, trạng thái, tên miền, số người, vùng dữ liệu) từ `/admin/v1/platform/tenants` (B-07, 1.23) với liên kết trang quản trị nền tảng | `Phase6HealthMessagesSupportTests.Support_request_flows_…` (overview), `AdminFlowsE2ETests.Operator_sees_organizations_…`, trên BlueID dev `RealBlueIdE2ETests.Operator_sees_BlueIDs_organizations` (tài khoản B-21) |
 
-## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.23)
+## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.24)
 
 - Xong: 32 dòng (2 dòng còn một phần chờ BlueID: khôi phục nhóm đã xoá — B-19; tự đặt lại mật khẩu — B-20)
 - Chờ BlueID: 0 dòng trọn vẹn; nút "Chờ BlueID (B-02)" chỉ hiện khi tắt `/admin/v1` trong cấu hình
 - Chờ sản phẩm: thẻ/tóm tắt/báo cáo của BlueMail, BlueChat, BlueDrive chạy theo hợp đồng 5.1 với sản phẩm giả; sản phẩm thật chưa cài (`docs/yeu-cau/P-*.md`)
-- Kiểm với BlueID dev (`RealBlueIdE2ETests`, 5 phép thử): đăng nhập, thêm người (mật khẩu hiện một lần, đổi tên), tên miền, chính sách, hồ sơ tổ chức,
-  các chế độ xem người dùng, khách (mời, gia hạn, gỡ — 5/5 đạt ngày 2026-12-07); trang nhà vận hành chỉ kiểm với BlueID giả (tài khoản `admin@blue.test` phải đổi mật khẩu lần đầu)
+- Kiểm với BlueID dev (`RealBlueIdE2ETests`, 6 phép thử, 6/6 đạt): đăng nhập, thêm người (mật khẩu hiện một lần, đổi tên, nghỉ việc đổi thành hộp thư dùng chung — 1.24), tên miền, chính sách, hồ sơ tổ chức,
+  các chế độ xem người dùng, khách (mời, gia hạn, gỡ); trang nhà vận hành với tài khoản dev `e2e-operator@blue.test` (B-21)
 
 ## Rà Phase 9 (2026-12-06)
 
