@@ -40,7 +40,9 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
   const options = useLicenseOptions();
   const caps = useCapabilities();
   const m = useUserMutations();
-  const provisioning = useProvisioning(result?.user.id ?? null, true);
+  const provisioning = useProvisioning(result?.user.id ?? null, true, result?.provisioningProducts ?? []);
+  // Polling has stopped and a product still has not picked up the licence: say so rather than "No license" as if final.
+  const notYet = provisioning.notYet;
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
   const defaultDomain = defaultDomainOf(verified);
   const passwordAwaiting = caps.data?.setPassword.awaitingRequest;
@@ -240,6 +242,9 @@ export function AddUserWizard({ onClose, onOpenUser }: { onClose: () => void; on
                 {t('users.provisioning.title')}
               </Typography.Title>
               <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+              {notYet.length > 0 && (
+                <Alert type="info" showIcon title={t('users.provisioning.notYet', { names: notYet.map((p) => p.name).join(', ') })} />
+              )}
               <Space>
                 <Button onClick={() => onOpenUser(result.user.id)}>{t('users.openUser')}</Button>
                 <Button type="primary" onClick={onClose}>

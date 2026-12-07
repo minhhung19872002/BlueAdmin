@@ -448,6 +448,7 @@
       "available": "Còn {{count}}"
     },
     "provisioning": {
+      "notYet": "{{names}} chưa nhận giấy phép. Sản phẩm biết giấy phép qua sự kiện từ BlueID, thường trong khoảng một phút; xem lại ở trang người dùng sau.",
       "title": "Khởi tạo ở từng sản phẩm",
       "state": {
         "PROVISIONED": "Sẵn sàng",

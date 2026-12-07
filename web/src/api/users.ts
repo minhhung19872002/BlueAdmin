@@ -261,14 +261,29 @@ export function useUser(id: string | null) {
   });
 }
 
-export function useProvisioning(id: string | null, poll: boolean) {
-  return useQuery({
+/** Polls every 2 s while a product is still setting up, or, for <c>expected</c> products (a licence just assigned), still
+ * answers NOT_LICENSED: the product learns the licence from BlueID's event a moment later (lesson 4). At most 30 polls. */
+export const PROVISIONING_POLLS = 30;
+
+export function waitingOn(data: ProductProvisioning[] | undefined, expected: readonly string[]) {
+  return (data ?? []).filter(
+    (p) => p.state.ok && (p.state.value?.state === 'PENDING' || (expected.includes(p.product) && p.state.value?.state === 'NOT_LICENSED')),
+  );
+}
+
+export function useProvisioning(id: string | null, poll: boolean, expected: readonly string[] = []) {
+  const qc = useQueryClient();
+  const query = useQuery({
     queryKey: ['user', id, 'provisioning'],
     queryFn: ({ signal }) => http.get<ProductProvisioning[]>(`/api/users/${encodeURIComponent(id!)}/provisioning`, signal),
     enabled: !!id,
     refetchInterval: (q) =>
-      poll && q.state.data?.some((p) => p.state.ok && p.state.value?.state === 'PENDING') ? 2000 : false,
+      poll && q.state.dataUpdateCount < PROVISIONING_POLLS && waitingOn(q.state.data, expected).length > 0 ? 2000 : false,
   });
+  const polls = qc.getQueryState(['user', id, 'provisioning'])?.dataUpdateCount ?? 0;
+  /** Products still waited on once polling has given up. */
+  const notYet = poll && polls >= PROVISIONING_POLLS ? waitingOn(query.data, expected) : [];
+  return { ...query, notYet };
 }
 
 export function useOperation(id: string | null) {

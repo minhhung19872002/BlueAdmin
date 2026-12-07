@@ -448,6 +448,7 @@
       "available": "{{count}} available"
     },
     "provisioning": {
+      "notYet": "{{names}} hasn't picked up the license yet. Products learn it from BlueID within a minute or so; check again on the user's page.",
       "title": "Setup in each product",
       "state": {
         "PROVISIONED": "Ready",
