@@ -25,6 +25,9 @@ public sealed class OperationItem
     public string? Code { get; set; }
     public string? Request { get; set; }
     public string? ResultId { get; set; }
+
+    /// <summary>The rejected parameter a product named for this step, as "&lt;step&gt;.&lt;parameter&gt;".</summary>
+    public string? Field { get; set; }
 }
 
 /// <summary>A background operation started by an admin (bulk actions, CSV import, offboarding): progress and per-item results.</summary>

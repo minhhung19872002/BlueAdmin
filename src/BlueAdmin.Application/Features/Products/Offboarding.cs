@@ -160,7 +160,18 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             }
             if (!productResults.TryGetValue(system, out var results))
             {
-                results = await RunProductAsync(sp.GetRequiredService<IProductAdmin>(), system, user, selected.First(p => p.Product == system).Steps, requestIds[system], token);
+                try
+                {
+                    results = await RunProductAsync(sp.GetRequiredService<IProductAdmin>(), system, user, selected.First(p => p.Product == system).Steps, requestIds[system], token);
+                }
+                catch (AppException ex) when (ex.Code != "awaiting_blueid")
+                {
+                    // The product refused the whole request; a parameter error names its step as "<step>.<parameter>".
+                    item.State = "Failed";
+                    item.Code = ex.Code;
+                    item.Field = ex.Field is { } f && f.StartsWith(step + ".", StringComparison.Ordinal) ? f : null;
+                    return;
+                }
                 productResults[system] = results;
             }
             if (!results.TryGetValue(step, out var res))

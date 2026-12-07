@@ -47,7 +47,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   };
 
   // A rejected parameter ("<step>.<parameter>") is named by its label from the step's descriptor.
-  const reasonOf = (r: PreviewItem): string => {
+  const reasonOf = (r: Pick<PreviewItem, 'key' | 'code' | 'field'>): string => {
     if (!r.code) return '';
     const error = t(`error.${r.code}`, { defaultValue: r.code });
     if (!r.field) return error;
@@ -208,7 +208,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
               </Space>
             </>
           )}
-          {step === 2 && operationId && <OperationProgress id={operationId} onClose={onClose} itemLabel={(i) => labelOf(i.key)} />}
+          {step === 2 && operationId && <OperationProgress id={operationId} onClose={onClose} itemLabel={(i) => labelOf(i.key)} itemReason={reasonOf} />}
         </Space>
       )}
     </Drawer>

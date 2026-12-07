@@ -152,6 +152,17 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         refused.GetProperty("status").GetString().Should().Be("WOULD_FAIL");
         refused.GetProperty("code").GetString().Should().Be("validation_failed");
         refused.GetProperty("field").GetString().Should().Be("keepData.grantTo");
+        var refusedRun = await Json(await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding", toSelf with { directory = Array.Empty<string>() }));
+        JsonElement refusedOp = default;
+        for (var i = 0; i < 100; i++)
+        {
+            refusedOp = await b.GetJsonAsync<JsonElement>($"/api/operations/{refusedRun.GetProperty("id").GetString()}");
+            if (refusedOp.GetProperty("state").GetString() is not ("Queued" or "Running")) break;
+            await Task.Delay(100);
+        }
+        var refusedItem = refusedOp.GetProperty("items").EnumerateArray().Single();
+        refusedItem.GetProperty("code").GetString().Should().Be("validation_failed");
+        refusedItem.GetProperty("field").GetString().Should().Be("keepData.grantTo");
         g.Members.Should().Contain(("user", leaver.Id));
 
         // Product steps run while the user still holds the license and can sign in (removing the mail license locks the mailbox).

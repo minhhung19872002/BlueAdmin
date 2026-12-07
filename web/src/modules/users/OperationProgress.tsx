@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useOperation, type OperationItem } from '../../api/users';
 
 /** Progress and per-item result of a background operation (bulk action, CSV import). */
-export function OperationProgress({ id, onClose, itemLabel }: { id: string; onClose: () => void; itemLabel?: (item: OperationItem) => string }) {
+export function OperationProgress({ id, onClose, itemLabel, itemReason }: { id: string; onClose: () => void; itemLabel?: (item: OperationItem) => string; itemReason?: (item: OperationItem) => string }) {
   const { t } = useTranslation();
   const op = useOperation(id);
   const o = op.data;
@@ -43,7 +43,7 @@ export function OperationProgress({ id, onClose, itemLabel }: { id: string; onCl
               },
               {
                 title: t('operation.reason'),
-                render: (_, r) => (r.request ? t('state.AwaitingBlueId', { request: r.request }) : r.code ? t(`error.${r.code}`, { defaultValue: r.code }) : ''),
+                render: (_, r) => (r.request ? t('state.AwaitingBlueId', { request: r.request }) : itemReason ? itemReason(r) : r.code ? t(`error.${r.code}`, { defaultValue: r.code }) : ''),
               },
             ]}
           />
