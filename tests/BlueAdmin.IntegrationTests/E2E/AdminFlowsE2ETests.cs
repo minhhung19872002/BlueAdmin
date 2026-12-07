@@ -288,6 +288,34 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A-060: "Search all settings" on Org settings finds a setting on any settings page and opens that page.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Searches_all_settings_and_opens_the_one_found(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings");
+            var search = page.GetByRole(AriaRole.Searchbox, new() { Name = "Search all settings" });
+            await search.FillAsync("password");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Settings found: 2" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Self-service password reset" }).WaitForAsync();
+            await AssertAccessibleAsync(page, $"settings search {width}x{height}");
+            await search.FillAsync("no such setting");
+            await page.GetByText("No setting matches what you typed.").WaitForAsync();
+            await search.FillAsync("PASSWORD policy");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Password policy" }).ClickAsync();
+            await page.WaitForURLAsync("**/settings/security");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Security & privacy", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>No page of the admin center makes a phone scroll sideways (spec: 375×812); wide content scrolls inside its own box.</summary>
     [Fact]
     public async Task No_page_scrolls_sideways_on_a_phone()

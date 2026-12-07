@@ -1214,6 +1214,11 @@
       "saved": "Đã lưu người gửi",
       "test": "Gửi thư thử cho tôi",
       "testSent": "Đã gửi thư thử tới địa chỉ của bạn"
+    },
+    "search": {
+      "placeholder": "Tìm trong mọi cài đặt",
+      "none": "Không có cài đặt nào khớp với nội dung bạn gõ.",
+      "results": "Số cài đặt tìm thấy: {{count}}"
     }
   },
   "health": {

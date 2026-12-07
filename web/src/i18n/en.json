@@ -1214,6 +1214,11 @@
       "saved": "Sender saved",
       "test": "Send a test to me",
       "testSent": "Test sent to your address"
+    },
+    "search": {
+      "placeholder": "Search all settings",
+      "none": "No setting matches what you typed.",
+      "results": "Settings found: {{count}}"
     }
   },
   "health": {
