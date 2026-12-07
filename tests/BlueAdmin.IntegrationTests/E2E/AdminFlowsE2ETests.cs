@@ -591,6 +591,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await panel.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();
         await page.WaitForURLAsync(new Regex("/support/[^/]+$"), new() { Timeout = 20_000 });
         await page.GetByText("Cannot sign in " + tag).First.WaitForAsync(new() { Timeout = 20_000 });
+        // Request history (A-091): only the requests I opened, and the same rows as CSV.
+        await page.GotoAsync(fx.BaseUrl + "/support");
+        await page.GetByText("Me", new() { Exact = true }).ClickAsync();
+        await page.GetByRole(AriaRole.Cell, new() { Name = "Cannot sign in " + tag }).First.WaitForAsync(new() { Timeout = 20_000 });
+        var export = page.GetByRole(AriaRole.Link, new() { Name = "Export" });
+        (await export.GetAttributeAsync("href")).Should().Contain("mine=true");
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"support history {width}x{height}");
         await page.Context.CloseAsync();
     }
 

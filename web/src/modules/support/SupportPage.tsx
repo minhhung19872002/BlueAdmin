@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Form, Input, List, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { App, Button, Drawer, Form, Input, List, Segmented, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
@@ -26,20 +26,32 @@ export function SupportPage({ me }: { me: Me }) {
   const navigate = useNavigate();
   const { id } = useParams();
   const [status, setStatus] = useState('open');
+  // Service request history (A-091): who opened it, and the same rows as CSV.
+  const [mine, setMine] = useState(false);
+  const filter = { status, ...(mine ? { mine: 'true' } : {}) };
   const [creating, setCreating] = useState(false);
-  const list = useSupportList(false, { status });
+  const list = useSupportList(false, filter);
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
         {t('nav.support')}
       </Typography.Title>
-      {can(me, 'SupportWrite') && (
-        <Space className="ba-toolbar">
+      <Space className="ba-toolbar" wrap>
+        {can(me, 'SupportWrite') && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
             {t('support.new')}
           </Button>
-        </Space>
-      )}
+        )}
+        <Segmented
+          aria-label={t('support.createdBy')}
+          value={mine ? 'me' : 'anyone'}
+          onChange={(v) => setMine(v === 'me')}
+          options={['anyone', 'me'].map((k) => ({ value: k, label: t(`support.createdBy_${k}`) }))}
+        />
+        <Button icon={<DownloadOutlined />} href={`/api/support/requests/export?${new URLSearchParams(filter).toString()}`}>
+          {t('support.export')}
+        </Button>
+      </Space>
       <Tabs activeKey={status} onChange={setStatus} items={['open', 'closed', 'all'].map((k) => ({ key: k, label: t(`support.filter.${k}`) }))} />
       {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
       <SupportTable me={me} rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/support/${r.id}`)} />

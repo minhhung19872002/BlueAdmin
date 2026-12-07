@@ -248,6 +248,33 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Request_history_filters_on_who_opened_it_and_exports_CSV()
+    {
+        using var mine = await fx.SignInAsync(fx.HelpdeskAdmin);
+        using var other = await fx.SignInAsync(fx.GlobalAdmin);
+        var myTitle = Unique("Export mine ");
+        var theirTitle = Unique("Export theirs ");
+        foreach (var (client, title) in new[] { (mine, myTitle), (other, theirTitle) })
+        {
+            (await client.SendAsync(HttpMethod.Post, "/api/support/requests", new
+            {
+                title, description = "History.", service = "MAIL", severity = "C",
+                contact = new { name = "Desk, \"A\"", email = "desk@acme.test", preferredLanguage = "en" },
+            })).StatusCode.Should().Be(HttpStatusCode.Created);
+        }
+        var only = await mine.GetJsonAsync<JsonElement>("/api/support/requests?mine=true");
+        only.EnumerateArray().Select(x => x.GetProperty("title").GetString()).Should().Contain(myTitle).And.NotContain(theirTitle);
+
+        var csv = await mine.GetAsync("/api/support/requests/export?mine=true");
+        csv.StatusCode.Should().Be(HttpStatusCode.OK);
+        csv.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
+        var text = await csv.Content.ReadAsStringAsync();
+        text.Should().StartWith("number,title,service,severity,status,createdAt");
+        text.Should().Contain(myTitle).And.NotContain(theirTitle).And.Contain("\"Desk, \"\"A\"\"\"", "values with commas and quotes are quoted");
+        (await fx.AuditCountAsync("support.export", "all")).Should().BeGreaterThan(0);
+    }
+
+    [Fact]
     public async Task Support_request_flows_between_tenant_and_operator_desk()
     {
         using var a = await fx.SignInAsync(fx.HelpdeskAdmin);

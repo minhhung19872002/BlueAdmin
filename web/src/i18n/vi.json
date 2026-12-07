@@ -1361,7 +1361,11 @@
     "submit": "Gửi yêu cầu",
     "suggestions": "Các bài này có thể giúp bạn",
     "tenant": "Tổ chức",
-    "thread": "Trao đổi"
+    "thread": "Trao đổi",
+    "createdBy": "Người tạo",
+    "createdBy_anyone": "Mọi người",
+    "createdBy_me": "Tôi",
+    "export": "Xuất"
   },
   "operator": {
     "stat": {

@@ -78,7 +78,16 @@ public sealed class SupportController(ISender mediator) : ControllerBase
 {
     [HttpGet("requests")]
     [RequirePermission(Permission.SupportRead)]
-    public Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, CancellationToken ct = default) => mediator.Send(new ListSupportRequests(status), ct);
+    public Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, [FromQuery] bool mine = false, CancellationToken ct = default) =>
+        mediator.Send(new ListSupportRequests(status, mine), ct);
+
+    [HttpGet("requests/export")]
+    [RequirePermission(Permission.SupportRead)]
+    public async Task<IActionResult> Export([FromQuery] string? status = null, [FromQuery] bool mine = false, CancellationToken ct = default)
+    {
+        var csv = await mediator.Send(new ExportSupportRequests(status, mine), ct);
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"support-requests-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
 
     [HttpPost("requests")]
     [RequirePermission(Permission.SupportWrite)]

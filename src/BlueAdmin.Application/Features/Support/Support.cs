@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Messages;
+using BlueAdmin.Application.Features.Users;
 using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Domain.Health;
 using BlueAdmin.Domain.Support;
@@ -96,13 +97,15 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
     }
 }
 
-public sealed record ListSupportRequests(string? Status) : IRequest<IReadOnlyList<SupportRequestDto>>;
+/// <summary><paramref name="Mine"/>: only the requests the signed-in admin opened (A-091, "Created by: me").</summary>
+public sealed record ListSupportRequests(string? Status, bool Mine = false) : IRequest<IReadOnlyList<SupportRequestDto>>;
 
 public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ListSupportRequests, IReadOnlyList<SupportRequestDto>>
 {
     public async Task<IReadOnlyList<SupportRequestDto>> Handle(ListSupportRequests r, CancellationToken ct)
     {
         var q = db.SupportRequests.AsNoTracking().Where(x => x.TenantId == admin.TenantId && x.DeletedAt == null);
+        if (r.Mine) q = q.Where(x => x.CreatedBy == admin.Sub);
         q = r.Status switch
         {
             null or "" or "all" => q,
@@ -113,6 +116,32 @@ public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin ad
         var now = clock.UtcNow;
         return (await q.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, false)).ToList();
     }
+}
+
+/// <summary>Service request history as CSV (A-091): the rows of the list, same filters.</summary>
+public sealed record ExportSupportRequests(string? Status, bool Mine) : IRequest<string>;
+
+public sealed class ExportSupportRequestsHandler(ISender mediator, IActionRecorder recorder) : IRequestHandler<ExportSupportRequests, string>
+{
+    public async Task<string> Handle(ExportSupportRequests r, CancellationToken ct)
+    {
+        var rows = await mediator.Send(new ListSupportRequests(r.Status, r.Mine), ct);
+        var sb = new System.Text.StringBuilder(Csv.Bom);
+        sb.Append("number,title,service,severity,status,createdAt,updatedAt,contactName,contactEmail,responseDueAt,firstResponseAt,overdue\r\n");
+        foreach (var x in rows)
+        {
+            sb.AppendJoin(',', new[]
+            {
+                x.Number, x.Title, x.Service, x.Severity, x.Status, Iso(x.CreatedAt), Iso(x.UpdatedAt), x.Contact.Name ?? "", x.Contact.Email ?? "",
+                Iso(x.ResponseDueAt), Iso(x.FirstResponseAt), x.Overdue ? "true" : "false",
+            }.Select(Csv.Escape)).Append("\r\n");
+        }
+        await recorder.RecordAsync("support.export", "support", "all", null, true,
+            details: new Dictionary<string, string> { ["rows"] = rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["mine"] = r.Mine ? "true" : "false" }, ct: ct);
+        return sb.ToString();
+    }
+
+    private static string Iso(DateTimeOffset? d) => d?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "";
 }
 
 public sealed record GetSupportRequest(Guid Id, bool Operator = false) : IRequest<SupportRequestDto>;
