@@ -925,6 +925,15 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
 
         var plan = (await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding")).GetRawText();
         plan.Should().Contain("transferFiles").And.Contain("grantDriveAccess").And.Contain("revokeSharingLinks", "offboarding steps (P-DRIVE-05)");
+        // P-DRIVE-13 ("adoption report" at BlueDrive, dca507e): BlueDrive counts in content collaboration, teamwork and mobility.
+        foreach (var period in new[] { "D7", "D30" })
+        {
+            var adoption = await Get("/api/reports/adoption?period=" + period);
+            adoption.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "DRIVE").GetProperty("state").GetString().Should().Be("Ok", "adoption report (P-DRIVE-13)");
+            foreach (var key in new[] { "contentCollaboration", "teamwork", "mobility" })
+                adoption.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("key").GetString() == key).GetProperty("products").EnumerateArray()
+                    .Select(x => x.GetString()).Should().Contain("BlueDrive", key + " is measured by BlueDrive");
+        }
 
         // A real run (P-DRIVE-05, 11) needs BlueDrive's own test people: only the product step, no BlueID step.
         var leaver = Environment.GetEnvironmentVariable("BA_E2E_DRIVE_LEAVER");
