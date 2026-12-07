@@ -436,8 +436,8 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
         await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
         var security = await Read("/api/settings/security");
-        foreach (var key in new[] { "passwordPolicy", "defaultMfa", "tokenPolicy", "selfServiceReset" })
-            security.GetProperty(key).GetProperty("state").GetString().Should().Be("Ok", key + " comes from /admin/v1/policies (B-03; self-service reset 1.25, B-20)");
+        foreach (var key in new[] { "passwordPolicy", "defaultMfa", "tokenPolicy", "selfServiceReset", "guestInvitations" })
+            security.GetProperty(key).GetProperty("state").GetString().Should().Be("Ok", key + " comes from /admin/v1/policies (B-03; self-service reset 1.25, B-20; guest invitations 1.26)");
         // Self-service reset (1.25, B-20): a round trip of one field, then back as it was.
         var secondFactor = security.GetProperty("selfServiceReset").GetProperty("value").GetProperty("secondFactor").GetString()!;
         foreach (var value in new[] { secondFactor == "REQUIRED" ? "IF_REGISTERED" : "REQUIRED", secondFactor })

@@ -1095,6 +1095,20 @@
         "off": "Platform limit ({{minutes}} minutes)",
         "minutes": "{{count}} minutes",
         "saved": "Saved"
+      },
+      "guests": {
+        "title": "Guest invitations",
+        "who": "Who can invite guests",
+        "whoMEMBERS": "Everyone in the organization (not guests)",
+        "whoADMINS": "Only admins and guest inviters",
+        "whoNOBODY": "Nobody — guests can't be invited",
+        "domainMode": "Guest domains",
+        "modeALL": "Any domain",
+        "modeALLOW": "Only these domains",
+        "modeBLOCK": "Any domain except these",
+        "domains": "Domains",
+        "domainsHelp": "Subdomains are included. Up to 500.",
+        "domainsRule": "Add at least one domain"
       }
     },
     "profile": {

@@ -186,6 +186,36 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Limits_guest_invitations_to_partner_domains()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/security");
+            var sharing = page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Guest invitations" }) });
+            await sharing.WaitForAsync(new() { Timeout = 20_000 });
+            await sharing.GetByText("Everyone in the organization (not guests)").ClickAsync();
+            await sharing.GetByText("Only these domains").ClickAsync();
+            var domains = sharing.GetByRole(AriaRole.Combobox, new() { Name = "Domains" });
+            await domains.FillAsync("partner.example");
+            await domains.PressAsync("Enter");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, "sharing");
+            await sharing.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await page.GetByText("Saved in BlueID").First.WaitForAsync(new() { Timeout = 20_000 });
+            var policy = fx.BlueId.Policies[Infrastructure.BlueAdminFixture.TenantA + "/guest-invitations"];
+            policy["whoMayInvite"]!.GetValue<string>().Should().Be("MEMBERS");
+            policy["domainMode"]!.GetValue<string>().Should().Be("ALLOW");
+            policy["domains"]!.AsArray().Select(d => d!.GetValue<string>()).Should().Equal("partner.example");
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(Infrastructure.BlueAdminFixture.TenantA + "/guest-invitations", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Edits_the_organization_and_its_branding_in_BlueID()
     {
         var tenant = fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA];

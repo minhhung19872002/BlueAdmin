@@ -1095,6 +1095,20 @@
         "off": "Giới hạn của nền tảng ({{minutes}} phút)",
         "minutes": "{{count}} phút",
         "saved": "Đã lưu"
+      },
+      "guests": {
+        "title": "Mời khách",
+        "who": "Ai được mời khách",
+        "whoMEMBERS": "Mọi người trong tổ chức (trừ khách)",
+        "whoADMINS": "Chỉ quản trị viên và người mời khách",
+        "whoNOBODY": "Không ai — không mời khách được",
+        "domainMode": "Tên miền của khách",
+        "modeALL": "Mọi tên miền",
+        "modeALLOW": "Chỉ các tên miền này",
+        "modeBLOCK": "Mọi tên miền trừ các tên miền này",
+        "domains": "Tên miền",
+        "domainsHelp": "Gồm cả tên miền con. Tối đa 500.",
+        "domainsRule": "Thêm ít nhất một tên miền"
       }
     },
     "profile": {

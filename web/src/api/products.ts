@@ -68,6 +68,7 @@ export interface SecuritySettings {
   passwordPolicy: Source<Record<string, unknown>>;
   defaultMfa: Source<Record<string, unknown>>;
   selfServiceReset: Source<Record<string, unknown>>;
+  guestInvitations: Source<Record<string, unknown>>;
   products: ProductSettings[];
   canEdit: boolean;
 }

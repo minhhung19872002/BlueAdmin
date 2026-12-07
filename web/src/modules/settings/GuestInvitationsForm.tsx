@@ -1,0 +1,96 @@
+import { App, Button, Form, Radio, Select } from "antd";
+import { useTranslation } from "react-i18next";
+import { useSetBlueIdPolicy } from "../../api/products";
+import { errorText } from "../../components/Gated";
+
+interface Policy {
+  whoMayInvite?: "NOBODY" | "ADMINS" | "MEMBERS";
+  domainMode?: "ALL" | "ALLOW" | "BLOCK";
+  domains?: string[];
+}
+
+/** Sharing (A-064): BlueID's guest invitation policy (contract 1.26) — who may invite guests, and from which domains. */
+export function GuestInvitationsForm({
+  policy,
+  canEdit,
+}: {
+  policy: Policy;
+  canEdit: boolean;
+}) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const save = useSetBlueIdPolicy();
+  const [form] = Form.useForm<Policy>();
+  const mode = Form.useWatch("domainMode", form) ?? policy.domainMode;
+  const label = (key: string) => t(`settings.security.guests.${key}`);
+  return (
+    <Form
+      form={form}
+      layout="vertical"
+      disabled={!canEdit}
+      initialValues={policy}
+      onFinish={(v) => {
+        const next: Policy = {
+          ...v,
+          domains: v.domainMode === "ALL" ? [] : (v.domains ?? []),
+        };
+        const values = Object.fromEntries(
+          Object.entries(next).filter(
+            ([k, x]) =>
+              JSON.stringify(x) !== JSON.stringify(policy[k as keyof Policy]),
+          ),
+        );
+        if (Object.keys(values).length === 0) return;
+        void save.mutateAsync({ kind: "guest-invitations", values }).then(
+          () => void message.success(t("settings.security.saved")),
+          (e: unknown) => void message.error(errorText(t, e)),
+        );
+      }}
+    >
+      <Form.Item name="whoMayInvite" label={label("who")}>
+        <Radio.Group
+          options={(["MEMBERS", "ADMINS", "NOBODY"] as const).map((x) => ({
+            value: x,
+            label: label(`who${x}`),
+          }))}
+        />
+      </Form.Item>
+      <Form.Item name="domainMode" label={label("domainMode")}>
+        <Radio.Group
+          options={(["ALL", "ALLOW", "BLOCK"] as const).map((x) => ({
+            value: x,
+            label: label(`mode${x}`),
+          }))}
+        />
+      </Form.Item>
+      {mode !== "ALL" && (
+        <Form.Item
+          name="domains"
+          label={label("domains")}
+          extra={label("domainsHelp")}
+          rules={[
+            {
+              required: true,
+              type: "array",
+              min: 1,
+              max: 500,
+              message: label("domainsRule"),
+            },
+          ]}
+        >
+          <Select
+            mode="tags"
+            tokenSeparators={[",", " ", ";"]}
+            open={false}
+            aria-label={label("domains")}
+          />
+        </Form.Item>
+      )}
+      {canEdit && (
+        <Button type="primary" htmlType="submit" loading={save.isPending}>
+          {t("common.save")}
+        </Button>
+      )}
+    </Form>
+  );
+}

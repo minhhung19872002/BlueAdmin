@@ -8,6 +8,7 @@ import { SourceState } from '../../components/SourceState';
 import { SelfServiceResetForm } from './SelfServiceResetForm';
 import { ErrorView } from '../../components/Pages';
 import { IdleTimeoutCard } from './IdleTimeoutCard';
+import { GuestInvitationsForm } from './GuestInvitationsForm';
 
 /** Security and privacy (spec 6.7): BlueID policies plus every product's settings tagged "security" (contract 9). */
 export function SecurityPage({ me }: { me: Me }) {
@@ -52,6 +53,13 @@ export function SecurityPage({ me }: { me: Me }) {
               )}
             </div>
           </Space>
+        </Card>
+        <Card title={<h2 className="ba-card-title">{t('settings.security.guests.title')}</h2>}>
+          {d.guestInvitations.ok && d.guestInvitations.value ? (
+            <GuestInvitationsForm policy={d.guestInvitations.value} canEdit={d.canEdit} />
+          ) : (
+            <SourceState result={d.guestInvitations} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />
+          )}
         </Card>
         <IdleTimeoutCard canEdit={d.canEdit} />
         {d.products.map((p) => (

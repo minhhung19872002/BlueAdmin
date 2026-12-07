@@ -751,6 +751,8 @@ internal static class FakeAdminApi
         {
             "password" => new() { ["minLength"] = 12, ["requireClasses"] = 0, ["blocklistEnabled"] = true, ["maxAgeDays"] = null, ["history"] = 0 },
             // Contract 1.25 default: as before, everyone, alternate then primary address, second factor if registered.
+            // Contract 1.26 default: as before 1.26, admins invite anyone.
+            "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
             "self-service-reset" => new()
             {
                 ["enabled"] = true, ["appliesTo"] = "ALL", ["groupIds"] = new System.Text.Json.Nodes.JsonArray(),
@@ -758,7 +760,7 @@ internal static class FakeAdminApi
             },
             _ => new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() },
         });
-        foreach (var kind in new[] { "password", "mfa", "self-service-reset" })
+        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations" })
         {
             a.MapGet("/policies/" + kind, async (HttpContext ctx) =>
             {
@@ -773,6 +775,13 @@ internal static class FakeAdminApi
                 var body = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(ctx)).GetRawText())!.AsObject();
                 if (kind == "password" && (body["minLength"]?.GetValue<int>() ?? 0) < 8) return Fail(400, "validation_failed", "minLength");
                 if (kind == "mfa" && body["rememberDeviceDays"]?.GetValue<int>() is < 0 or > 90) return Fail(400, "validation_failed", "rememberDeviceDays");
+                if (kind == "guest-invitations")
+                {
+                    var mode = body["domainMode"]?.GetValue<string>() ?? PolicyOf(c.Tid, kind)["domainMode"]!.GetValue<string>();
+                    var domains = body["domains"]?.AsArray().Count ?? PolicyOf(c.Tid, kind)["domains"]!.AsArray().Count;
+                    if (body["whoMayInvite"]?.GetValue<string>() is { } who && who is not ("NOBODY" or "ADMINS" or "MEMBERS")) return Fail(400, "policy_value_invalid", "whoMayInvite");
+                    if (mode is "ALLOW" or "BLOCK" && domains == 0) return Fail(400, "policy_value_invalid", "domains");
+                }
                 if (kind == "self-service-reset")
                 {
                     var groups = body["groupIds"]?.AsArray().Select(g => g!.GetValue<string>()).ToList() ?? [];

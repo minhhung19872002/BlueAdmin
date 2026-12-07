@@ -454,6 +454,17 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/tokens", new { values = new { accessTokenMinutes = 30 } })).StatusCode.Should().Be(HttpStatusCode.OK);
         fx.BlueId.TokenPolicies[BlueAdminFixture.TenantA].Access.Should().Be(30);
 
+        // Guest invitations (contract 1.26, A-064): who may invite and which domains.
+        (await b.GetJsonAsync<JsonElement>("/api/settings/security")).GetProperty("guestInvitations").GetProperty("value").GetProperty("whoMayInvite").GetString().Should().Be("ADMINS");
+        var noDomains = await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/guest-invitations", new { values = new { domainMode = "ALLOW", domains = Array.Empty<string>() } });
+        (await Json(noDomains)).GetProperty("field").GetString().Should().Be("domains");
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/guest-invitations", new { values = new { whoMayInvite = "MEMBERS", domainMode = "ALLOW", domains = new[] { "partner.example" } } }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        fx.BlueId.Policies[BlueAdminFixture.TenantA + "/guest-invitations"]["whoMayInvite"]!.GetValue<string>().Should().Be("MEMBERS");
+        (await fx.AuditCountAsync("policy.guest-invitations.update", "guest-invitations")).Should().BeGreaterThan(0);
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/guest-invitations", new { values = new { whoMayInvite = "ADMINS", domainMode = "ALL", domains = Array.Empty<string>() } }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
         // Self-service password reset (contract 1.25, B-20): BlueID checks the values; only the members of chosen groups.
         var noGroups = await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/self-service-reset", new { values = new { appliesTo = "GROUPS", groupIds = Array.Empty<string>() } });
         (await Json(noGroups)).GetProperty("code").GetString().Should().Be("policy_value_invalid");
