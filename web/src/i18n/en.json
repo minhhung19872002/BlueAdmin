@@ -925,7 +925,12 @@
     "expiresSoon": "Expires soon",
     "validTo": "Until {{date}}",
     "exportLicenses": "Export to CSV",
-    "autoClaimAwaiting": "Auto-claim policy (licenses given when someone first opens a product): waiting for BlueID (B-23)."
+    "autoClaim": {
+      "title": "Auto-claim policy",
+      "help": "When someone in your organization first opens a product without a license of it, BlueID gives them the license you choose here, while a seat is free. Once per person, never to guests; a license an admin removed is not claimed again.",
+      "enabled": "Give licenses automatically",
+      "skus": "Licenses to give (one per product)"
+    }
   },
   "domains": {
     "add": "Add domain",

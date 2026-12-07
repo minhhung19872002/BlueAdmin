@@ -18,6 +18,15 @@ public sealed class BillingController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.BillingRead)]
     public Task<BillingDto> Get(CancellationToken ct) => mediator.Send(new GetBilling(), ct);
 
+    /// <summary>License auto-claim policy (A-048, BlueID 1.29).</summary>
+    [HttpGet("auto-claim")]
+    [RequirePermission(Permission.BillingRead)]
+    public Task<AutoClaimDto> AutoClaim(CancellationToken ct) => mediator.Send(new GetAutoClaim(), ct);
+
+    [HttpPut("auto-claim")]
+    [RequirePermission(Permission.AutoClaimWrite)]
+    public Task<AutoClaimDto> SaveAutoClaim([FromBody] SaveAutoClaim body, CancellationToken ct) => mediator.Send(body, ct);
+
     [HttpGet("licenses/export")]
     [RequirePermission(Permission.BillingRead)]
     public async Task<IActionResult> ExportLicenses(CancellationToken ct)

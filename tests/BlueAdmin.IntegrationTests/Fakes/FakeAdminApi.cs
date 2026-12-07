@@ -752,6 +752,8 @@ internal static class FakeAdminApi
             "password" => new() { ["minLength"] = 12, ["requireClasses"] = 0, ["blocklistEnabled"] = true, ["maxAgeDays"] = null, ["history"] = 0 },
             // Contract 1.25 default: as before, everyone, alternate then primary address, second factor if registered.
             // Contract 1.26 default: as before 1.26, admins invite anyone.
+            // Contract 1.29 default: off.
+            "license-auto-claim" => new() { ["enabled"] = false, ["rules"] = new System.Text.Json.Nodes.JsonArray() },
             "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
             "self-service-reset" => new()
             {
@@ -760,7 +762,7 @@ internal static class FakeAdminApi
             },
             _ => new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() },
         });
-        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations" })
+        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations", "license-auto-claim" })
         {
             a.MapGet("/policies/" + kind, async (HttpContext ctx) =>
             {
@@ -781,6 +783,22 @@ internal static class FakeAdminApi
                     var domains = body["domains"]?.AsArray().Count ?? PolicyOf(c.Tid, kind)["domains"]!.AsArray().Count;
                     if (body["whoMayInvite"]?.GetValue<string>() is { } who && who is not ("NOBODY" or "ADMINS" or "MEMBERS")) return Fail(400, "policy_value_invalid", "whoMayInvite");
                     if (mode is "ALLOW" or "BLOCK" && domains == 0) return Fail(400, "policy_value_invalid", "domains");
+                }
+                if (kind == "license-auto-claim" && body["rules"] is System.Text.Json.Nodes.JsonArray rules)
+                {
+                    // Contract 1.29: known SKU, its own resource, one SKU per resource, at most 50; GET always gives the resource.
+                    if (rules.Count > 50) return Fail(400, "policy_value_invalid", "rules");
+                    var seats = blueId.Data.Tenants[c.Tid].Seats;
+                    var resources = new HashSet<string>(StringComparer.Ordinal);
+                    for (var i = 0; i < rules.Count; i++)
+                    {
+                        var sku = rules[i]!["sku"]!.GetValue<string>();
+                        if (!seats.ContainsKey(sku)) return Fail(400, "license_sku_unknown", $"rules[{i}].sku");
+                        var resource = "https://api." + sku.Split('.')[0] + ".blue.test";
+                        if (rules[i]!["resource"]?.GetValue<string>() is { } given && given != resource) return Fail(400, "policy_value_invalid", $"rules[{i}].resource");
+                        if (!resources.Add(resource)) return Fail(400, "policy_value_invalid", "rules");
+                        rules[i]!["resource"] = resource;
+                    }
                 }
                 if (kind == "self-service-reset")
                 {

@@ -240,3 +240,24 @@ export function useBillingNotifications() {
     }),
   };
 }
+
+/** License auto-claim (A-048, BlueID 1.29): BlueID assigns the SKU when a member first opens the product. */
+export interface AutoClaimPolicy {
+  enabled: boolean;
+  rules: { resource: string | null; sku: string }[];
+}
+
+export function useAutoClaim() {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({
+      queryKey: ['auto-claim'],
+      queryFn: ({ signal }) => http.get<{ policy: Source<AutoClaimPolicy>; canEdit: boolean }>('/api/billing/auto-claim', signal),
+    }),
+    save: useMutation({
+      mutationFn: (body: { enabled: boolean; rules: { sku: string }[] }) =>
+        http.put<{ policy: Source<AutoClaimPolicy>; canEdit: boolean }>('/api/billing/auto-claim', body),
+      onSuccess: (d) => qc.setQueryData(['auto-claim'], d),
+    }),
+  };
+}

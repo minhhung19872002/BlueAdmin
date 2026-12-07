@@ -69,6 +69,7 @@ public enum Permission
     GroupPoliciesWrite,
     AppsRead,
     AppsWrite,
+    AutoClaimWrite,
     DomainsRead,
     DomainsWrite,
     SettingsRead,
@@ -123,6 +124,8 @@ public static class PermissionMap
         // BlueID apps.read/apps.write (docs/00 of BlueID): integrated apps (A-066).
         [Permission.AppsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.AppAdmin, AdminRoles.SecurityAdmin],
         [Permission.AppsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.AppAdmin],
+        // BlueID policies.write (contract 1.29 policies/license-auto-claim).
+        [Permission.AutoClaimWrite] = [AdminRoles.GlobalAdmin, AdminRoles.SecurityAdmin],
         [Permission.OrgProfileWrite] = [AdminRoles.GlobalAdmin],
         [Permission.HealthRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.MessageCenterReader],
         [Permission.MessagesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.MessageCenterReader, AdminRoles.ServiceSupportAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin],

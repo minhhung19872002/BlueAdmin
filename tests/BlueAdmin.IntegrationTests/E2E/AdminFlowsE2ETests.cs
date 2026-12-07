@@ -639,6 +639,38 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Fact]
+    public async Task Turns_on_license_auto_claim_for_a_product()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/billing/licenses");
+            var toggle = page.GetByRole(AriaRole.Switch, new() { Name = "Give licenses automatically" });
+            await toggle.WaitForAsync(new() { Timeout = 20_000 });
+            await toggle.ClickAsync();
+            var skus = page.GetByRole(AriaRole.Combobox, new() { Name = "Licenses to give (one per product)" });
+            await skus.ClickAsync();
+            await skus.PressSequentiallyAsync("chat.standard");
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(@"chat\.standard") }).WaitForAsync(new() { State = WaitForSelectorState.Attached });
+            await skus.PressAsync("Enter");
+            await skus.PressAsync("Escape");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, "auto-claim");
+            await page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Auto-claim policy" }) })
+                .GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            var policy = fx.BlueId.Policies[Infrastructure.BlueAdminFixture.TenantA + "/license-auto-claim"];
+            policy["enabled"]!.GetValue<bool>().Should().BeTrue();
+            policy["rules"]!.AsArray().Select(r => r!["sku"]!.GetValue<string>()).Should().Equal("chat.standard");
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(Infrastructure.BlueAdminFixture.TenantA + "/license-auto-claim", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]

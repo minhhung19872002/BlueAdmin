@@ -95,6 +95,37 @@ public sealed class Phase11BillingTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Auto_claim_policy_is_BlueIDs_and_takes_one_SKU_per_product()
+    {
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            var get = await b.GetJsonAsync<JsonElement>("/api/billing/auto-claim");
+            get.GetProperty("policy").GetProperty("value").GetProperty("enabled").GetBoolean().Should().BeFalse("unset = off (contract 1.29)");
+            get.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+
+            (await b.SendAsync(HttpMethod.Put, "/api/billing/auto-claim", new { enabled = true, rules = new[] { new { sku = "chat.standard" }, new { sku = "chat.standard" } } }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var unknown = await b.SendAsync(HttpMethod.Put, "/api/billing/auto-claim", new { enabled = true, rules = new[] { new { sku = "chat.gold" } } });
+            unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await unknown.Content.ReadAsStringAsync()).Should().Contain("license_sku_unknown");
+
+            var saved = await b.SendAsync(HttpMethod.Put, "/api/billing/auto-claim", new { enabled = true, rules = new[] { new { sku = "chat.standard" } } });
+            saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+            var rule = JsonDocument.Parse(await saved.Content.ReadAsStringAsync()).RootElement.GetProperty("policy").GetProperty("value").GetProperty("rules")[0];
+            rule.GetProperty("resource").GetString().Should().Be("https://api.chat.blue.test", "BlueID fills in the SKU's resource");
+            (await fx.AuditCountAsync("policy.license-auto-claim.update", "license-auto-claim")).Should().BeGreaterThan(0);
+
+            using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+            (await helpdesk.SendAsync(HttpMethod.Put, "/api/billing/auto-claim", new { enabled = false, rules = Array.Empty<object>() })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/license-auto-claim", out _);
+        }
+    }
+
+    [Fact]
     public async Task Licenses_export_lists_BlueIDs_subscriptions_with_products()
     {
         using var b = await fx.SignInAsync(fx.UserAdmin);

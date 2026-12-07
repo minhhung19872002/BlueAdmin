@@ -925,7 +925,12 @@
     "expiresSoon": "Sắp hết hạn",
     "validTo": "Đến {{date}}",
     "exportLicenses": "Xuất CSV",
-    "autoClaimAwaiting": "Tự nhận giấy phép (cấp khi một người mở sản phẩm lần đầu): chờ BlueID (B-23)."
+    "autoClaim": {
+      "title": "Chính sách tự nhận giấy phép",
+      "help": "Khi một người trong tổ chức mở sản phẩm lần đầu mà chưa có giấy phép của sản phẩm ấy, BlueID cấp giấy phép bạn chọn ở đây nếu còn chỗ. Mỗi người một lần, không cấp cho khách; giấy phép quản trị viên đã gỡ thì không tự nhận lại.",
+      "enabled": "Tự cấp giấy phép",
+      "skus": "Giấy phép được cấp (mỗi sản phẩm một loại)"
+    }
   },
   "domains": {
     "add": "Thêm tên miền",

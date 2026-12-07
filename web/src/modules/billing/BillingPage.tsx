@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
+import { AutoClaimCard } from './AutoClaimCard';
 
 /** Your products and licenses (spec 6.5). Seat counts come only from BlueID (B-11); buying is a request to the operator. */
 export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
@@ -50,7 +51,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         </Space>
       )}
       {d && licenses && (
-        <Alert type="info" showIcon role="status" className="ba-gap" title={t('billing.autoClaimAwaiting')} />
+        <AutoClaimCard skus={rows.filter((r) => r.sku.seats.ok && r.sku.seats.value).map((r) => ({ sku: r.sku.sku, product: r.product.name }))} />
       )}
       {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} />}
       <Table
