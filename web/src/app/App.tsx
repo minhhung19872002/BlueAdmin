@@ -203,6 +203,7 @@ function SignedInApp() {
                 path="/groups/resources"
                 element={<ResourcesPage me={data} />}
               />
+              <Route path="/groups/shared-mailboxes" element={<ResourcesPage me={data} view="sharedMailboxes" />} />
               {data.permissions.includes("GroupsWrite") && (
                 <Route path="/groups/deleted" element={<DeletedGroupsPage me={data} />} />
               )}

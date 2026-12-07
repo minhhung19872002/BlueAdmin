@@ -20,12 +20,12 @@ interface ResourceForm {
 }
 
 /** Shared mailboxes, rooms and equipment — BlueID resource accounts (contract 8.6, spec 6.3). */
-export function ResourcesPage({ me }: { me: Me }) {
+export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' | 'sharedMailboxes' }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const list = useUsers({ view: 'resources', search: '', orderBy: 'displayName', top: 50, cursor: cursors[cursors.length - 1] });
+  const list = useUsers({ view, search: '', orderBy: 'displayName', top: 50, cursor: cursors[cursors.length - 1] });
   const caps = useCapabilities();
   const domains = useDomains();
   const create = useCreateResource();
@@ -48,13 +48,13 @@ export function ResourcesPage({ me }: { me: Me }) {
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
-        {t('nav.groups.resources')}
+        {t(view === 'rooms' ? 'nav.groups.resources' : 'nav.groups.sharedMailboxes')}
       </Typography.Title>
-      <Typography.Paragraph>{t('resources.help')}</Typography.Paragraph>
+      <Typography.Paragraph>{t(view === 'rooms' ? 'resources.help' : 'resources.sharedHelp')}</Typography.Paragraph>
       {can(me, 'ResourcesWrite') && (
         <Space className="ba-toolbar">
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.resourceAccounts} onClick={() => setOpen(true)}>
-            {t('resources.add')}
+            {t(view === 'rooms' ? 'resources.add' : 'resources.addShared')}
           </GatedButton>
         </Space>
       )}
@@ -86,11 +86,12 @@ export function ResourcesPage({ me }: { me: Me }) {
           {t('common.next')}
         </Button>
       </Space>
-      <Drawer open={open} size={520} title={t('resources.add')} onClose={() => setOpen(false)} destroyOnHidden>
-        <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: 'ROOM', domain: defaultDomain }} onFinish={(v) => void submit(v)}>
+      <Drawer open={open} size={520} title={t(view === 'rooms' ? 'resources.add' : 'resources.addShared')} onClose={() => setOpen(false)} destroyOnHidden>
+        <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: view === 'rooms' ? 'ROOM' : 'SHARED_MAILBOX', domain: defaultDomain }} onFinish={(v) => void submit(v)}>
           {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
-          <Form.Item name="kind" label={t('resources.kind')}>
-            <Select options={['ROOM', 'EQUIPMENT', 'SHARED_MAILBOX'].map((k) => ({ value: k, label: t(`resources.kinds.${k}`) }))} />
+          {/* Each page adds its own kind: rooms and equipment here, shared mailboxes on their page (A-025, A-026). */}
+          <Form.Item name="kind" label={t('resources.kind')} hidden={view !== 'rooms'}>
+            <Select options={(view === 'rooms' ? ['ROOM', 'EQUIPMENT'] : ['SHARED_MAILBOX']).map((k) => ({ value: k, label: t(`resources.kinds.${k}`) }))} />
           </Form.Item>
           <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, message: t('users.required') }]}>
             <Input maxLength={256} />
@@ -119,7 +120,7 @@ export function ResourcesPage({ me }: { me: Me }) {
           </Form.Item>
           <Alert type="info" showIcon className="ba-gap" title={t('resources.permissionsHelp')} />
           <Button type="primary" htmlType="submit" loading={create.isPending || domains.isPending} disabled={domains.isPending}>
-            {t('resources.add')}
+            {t(view === 'rooms' ? 'resources.add' : 'resources.addShared')}
           </Button>
         </Form>
       </Drawer>

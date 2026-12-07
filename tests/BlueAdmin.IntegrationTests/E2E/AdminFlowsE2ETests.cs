@@ -507,6 +507,32 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_a_shared_mailbox_on_its_own_page(int width, int height)
+    {
+        var tag = "sm" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/groups/shared-mailboxes");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Shared mailboxes", Level = 1 }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a shared mailbox" }).ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a shared mailbox" });
+        await drawer.GetByLabel("Display name").FillAsync("Sales " + tag);
+        await drawer.GetByLabel("Email address").FillAsync(tag);
+        await AssertAccessibleAsync(page, $"add shared mailbox {width}x{height}");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Add a shared mailbox" }).ClickAsync();
+        await page.WaitForURLAsync(new Regex("/users/"), new() { Timeout = 20_000 });
+        var created = fx.BlueId.Data.Users.Values.Single(u => u.Upn.StartsWith(tag + "@", StringComparison.Ordinal));
+        created.AccountType.Should().Be("RESOURCE");
+        created.ResourceKind.Should().Be("SHARED_MAILBOX");
+
+        await page.GotoAsync(fx.BaseUrl + "/groups/shared-mailboxes");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sales " + tag }).WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, $"shared mailboxes {width}x{height}");
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Restores_a_deleted_user_from_the_deleted_users_page()
     {

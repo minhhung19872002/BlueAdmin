@@ -34,6 +34,7 @@
     "users.deleted": "Deleted users",
     "teams": "Teams & groups",
     "groups.active": "Active teams & groups",
+    "groups.sharedMailboxes": "Shared mailboxes",
     "groups.resources": "Rooms & equipment",
     "groups.deleted": "Deleted groups",
     "roles": "Roles",
@@ -702,7 +703,7 @@
     "export": "Export"
   },
   "resources": {
-    "help": "Rooms, equipment and shared mailboxes are accounts that never sign in and use no license.",
+    "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",
     "add": "Add a resource",
     "address": "Email address",
     "kind": "Type",
@@ -713,7 +714,9 @@
     },
     "capacity": "Capacity",
     "location": "Location",
-    "permissionsHelp": "Who can open a shared mailbox or book a room is set on the BlueMail tab of the account."
+    "permissionsHelp": "Who can open a shared mailbox or book a room is set on the BlueMail tab of the account.",
+    "sharedHelp": "A shared mailbox is an address several people read and send from. It never signs in and uses no license.",
+    "addShared": "Add a shared mailbox"
   },
   "roles": {
     "help": "Each role gives a set of admin permissions. BlueAdmin checks them on the server for every action.",

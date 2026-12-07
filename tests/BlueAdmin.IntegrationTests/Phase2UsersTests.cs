@@ -69,6 +69,14 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         active.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().NotContain(room.Id);
         var resources = await b.GetJsonAsync<JsonElement>("/api/users?view=resources&top=200");
         resources.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().Contain(room.Id);
+        // Shared mailboxes and rooms have their own pages (A-025, A-026), filtered by resourceKind at BlueID (contract 1.19).
+        var shared = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("shared") + "@acme.test", Unique("Shared"));
+        shared.AccountType = "RESOURCE";
+        shared.ResourceKind = "SHARED_MAILBOX";
+        var sharedIds = (await b.GetJsonAsync<JsonElement>("/api/users?view=sharedMailboxes&top=200")).GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToList();
+        sharedIds.Should().Contain(shared.Id).And.NotContain(room.Id);
+        var roomIds = (await b.GetJsonAsync<JsonElement>("/api/users?view=rooms&top=200")).GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToList();
+        roomIds.Should().Contain(room.Id).And.NotContain(shared.Id);
         var blockedView = await b.GetJsonAsync<JsonElement>("/api/users?view=blocked&top=200");
         var blockedIds = blockedView.GetProperty("users").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()!).ToList();
         blockedIds.Should().Contain(blocked.Id).And.OnlyContain(id => !fx.BlueId.Data.Users[id].AccountEnabled);

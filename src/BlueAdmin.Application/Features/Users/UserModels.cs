@@ -10,6 +10,8 @@ public static class UserViews
     public const string Active = "active";
     public const string Guests = "guests";
     public const string Resources = "resources";
+    public const string SharedMailboxes = "sharedMailboxes";
+    public const string Rooms = "rooms";
     public const string Blocked = "blocked";
     public const string Members = "members";
 
@@ -31,6 +33,9 @@ public static class UserViews
         Members => "accountType eq \"MEMBER\"",
         Guests => "accountType eq \"GUEST\"",
         Resources => "accountType eq \"RESOURCE\"",
+        // Resource kinds (contract 1.19): the admin center keeps shared mailboxes and rooms on separate pages (A-025, A-026).
+        SharedMailboxes => "accountType eq \"RESOURCE\" and resourceKind eq \"SHARED_MAILBOX\"",
+        Rooms => "accountType eq \"RESOURCE\" and resourceKind ne \"SHARED_MAILBOX\"",
         Blocked => "accountEnabled eq false and accountType ne \"RESOURCE\"",
         _ => null,
     };

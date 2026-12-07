@@ -34,6 +34,7 @@
     "users.deleted": "Người dùng đã xoá",
     "teams": "Nhóm",
     "groups.active": "Nhóm đang hoạt động",
+    "groups.sharedMailboxes": "Hộp thư dùng chung",
     "groups.resources": "Phòng và thiết bị",
     "groups.deleted": "Nhóm đã xoá",
     "roles": "Vai trò",
@@ -702,7 +703,7 @@
     "export": "Xuất CSV"
   },
   "resources": {
-    "help": "Phòng, thiết bị và hộp thư dùng chung là tài khoản không bao giờ đăng nhập và không dùng giấy phép.",
+    "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",
     "add": "Thêm tài nguyên",
     "address": "Địa chỉ thư",
     "kind": "Loại",
@@ -713,7 +714,9 @@
     },
     "capacity": "Sức chứa",
     "location": "Vị trí",
-    "permissionsHelp": "Ai được mở hộp thư dùng chung hay đặt phòng được cài ở thẻ BlueMail của tài khoản."
+    "permissionsHelp": "Ai được mở hộp thư dùng chung hay đặt phòng được cài ở thẻ BlueMail của tài khoản.",
+    "sharedHelp": "Hộp thư dùng chung là một địa chỉ nhiều người cùng đọc và gửi thư. Nó không đăng nhập và không dùng giấy phép.",
+    "addShared": "Thêm hộp thư dùng chung"
   },
   "roles": {
     "help": "Mỗi vai trò cho một tập quyền quản trị. BlueAdmin kiểm các quyền này ở máy chủ cho mọi thao tác.",
