@@ -1088,6 +1088,13 @@
           "accessTokenMinutes": "Access token lifetime (minutes)",
           "refreshTokenDays": "Stay signed in for (days)"
         }
+      },
+      "idle": {
+        "title": "Idle session timeout",
+        "help": "Sign admins out of the admin center after a time without activity. Other Blue apps follow BlueID's token lifetimes above.",
+        "off": "Platform limit ({{minutes}} minutes)",
+        "minutes": "{{count}} minutes",
+        "saved": "Saved"
       }
     },
     "profile": {
@@ -1839,5 +1846,11 @@
       "DRIVE": "File storage, sharing and team sites.",
       "OFFICE": "Documents, spreadsheets and presentations, edited together in the browser."
     }
+  },
+  "idle": {
+    "title": "Still there?",
+    "body_one": "You will be signed out in {{count}} second for inactivity.",
+    "body_other": "You will be signed out in {{count}} seconds for inactivity.",
+    "stay": "Stay signed in"
   }
 }

@@ -73,6 +73,9 @@ public sealed class BillingNotifications
 
 public sealed class OrgPrefs : Entity
 {
+    /// <summary>Sign admins out of BlueAdmin after this many idle minutes (A-063); null = the platform limit (60).</summary>
+    public int? IdleTimeoutMinutes { get; set; }
+
     public BillingNotifications BillingNotifications { get; set; } = new();
 
     public List<LauncherTile> LauncherTiles { get; set; } = [];

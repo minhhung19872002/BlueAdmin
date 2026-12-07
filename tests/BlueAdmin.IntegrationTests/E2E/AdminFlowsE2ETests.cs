@@ -612,6 +612,50 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Sets_the_idle_timeout_and_is_warned_before_being_signed_out(int width, int height)
+    {
+        var tag = "idle" + Guid.NewGuid().ToString("N")[..6];
+        var admin = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Idle " + tag, "GLOBAL_ADMIN");
+        var page = await fx.SignInAsync(admin, width, height);
+        await page.Clock.InstallAsync();
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/security");
+            var select = page.GetByRole(AriaRole.Combobox, new() { Name = "Idle session timeout" });
+            await select.WaitForAsync(new() { Timeout = 20_000 });
+            await select.ClickAsync();
+            await select.PressSequentiallyAsync("15");
+            await page.GetByRole(AriaRole.Option, new() { Name = "15 minutes" }).WaitForAsync(new() { State = WaitForSelectorState.Attached });
+            await select.PressAsync("Enter");
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"idle timeout {width}x{height}");
+
+            await page.ReloadAsync();
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Idle session timeout" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.Clock.RunForAsync((long)TimeSpan.FromMinutes(14.5).TotalMilliseconds);
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Still there?" });
+            await dialog.WaitForAsync(new() { Timeout = 10_000 });
+            await AssertAccessibleAsync(page, $"idle warning {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Stay signed in" }).ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            await page.Clock.RunForAsync((long)TimeSpan.FromMinutes(16).TotalMilliseconds);
+            await page.WaitForURLAsync(new Regex("/signed-out|/signout|/connect/endsession|/logout"), new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+            var reset = await fx.SignInAsync(fx.GlobalAdmin, 1366, 768);
+            await reset.GotoAsync(fx.BaseUrl + "/");
+            var csrf = (await reset.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            (await reset.APIRequest.PutAsync(fx.BaseUrl + "/api/settings/idle-timeout", new() { DataObject = new { minutes = (int?)null }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } })).Ok.Should().BeTrue();
+            await reset.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Finds_a_product_in_the_marketplace_and_asks_to_buy_it(int width, int height)
     {
         var page = await fx.SignInAsync(fx.BillingAdmin, width, height);

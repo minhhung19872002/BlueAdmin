@@ -1088,6 +1088,13 @@
           "accessTokenMinutes": "Thời hạn thẻ truy cập (phút)",
           "refreshTokenDays": "Giữ đăng nhập trong (ngày)"
         }
+      },
+      "idle": {
+        "title": "Hết phiên khi không hoạt động",
+        "help": "Đăng xuất quản trị viên khỏi trung tâm quản trị sau một khoảng không hoạt động. Ứng dụng Blue khác theo thời hạn thẻ của BlueID ở trên.",
+        "off": "Giới hạn của nền tảng ({{minutes}} phút)",
+        "minutes": "{{count}} phút",
+        "saved": "Đã lưu"
       }
     },
     "profile": {
@@ -1839,5 +1846,11 @@
       "DRIVE": "Lưu trữ, chia sẻ tệp và trang nhóm.",
       "OFFICE": "Văn bản, bảng tính và trình chiếu, cùng sửa trên trình duyệt."
     }
+  },
+  "idle": {
+    "title": "Bạn còn ở đó?",
+    "body_one": "Bạn sẽ bị đăng xuất sau {{count}} giây vì không hoạt động.",
+    "body_other": "Bạn sẽ bị đăng xuất sau {{count}} giây vì không hoạt động.",
+    "stay": "Tiếp tục đăng nhập"
   }
 }

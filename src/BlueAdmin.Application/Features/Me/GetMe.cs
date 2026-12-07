@@ -19,7 +19,8 @@ public sealed record MeDto(
     string Locale,
     string TimeZone,
     bool IsSupportSession,
-    bool IsTenantAdmin);
+    bool IsTenantAdmin,
+    int? IdleTimeoutMinutes = null);
 
 public sealed record NavItemDto(string Key, string Module, string Path, bool InSimplifiedView, IReadOnlyList<NavItemDto> Children)
 {
@@ -36,6 +37,7 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
     {
         var prefs = await db.UserPrefs.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == admin.TenantId && p.UserSub == admin.Sub, ct);
         var roles = admin.Roles;
+        var idle = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.IdleTimeoutMinutes).FirstOrDefaultAsync(ct);
         return new MeDto(
             admin.Sub,
             admin.TenantId,
@@ -49,7 +51,8 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
             prefs?.Locale ?? admin.Locale,
             prefs?.TimeZone ?? admin.TimeZone,
             admin.IsSupportSession,
-            AdminRoles.IsAnyTenantAdmin(roles));
+            AdminRoles.IsAnyTenantAdmin(roles),
+            idle);
     }
 
     public static PrefsDto ToDto(UserPrefs? p) => p is null

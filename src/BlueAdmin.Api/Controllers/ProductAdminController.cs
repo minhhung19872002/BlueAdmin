@@ -48,6 +48,14 @@ public sealed class UserProductsController(ISender mediator) : ControllerBase
 [Route("api/settings")]
 public sealed class SettingsController(ISender mediator) : ControllerBase
 {
+    [HttpGet("idle-timeout")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<IdleTimeoutDto> IdleTimeout(CancellationToken ct) => mediator.Send(new GetIdleTimeout(), ct);
+
+    [HttpPut("idle-timeout")]
+    [RequirePermission(Permission.SecuritySettingsWrite)]
+    public Task<IdleTimeoutDto> SetIdleTimeout([FromBody] SetIdleTimeout body, CancellationToken ct) => mediator.Send(body, ct);
+
     [HttpGet("services")]
     [RequirePermission(Permission.SettingsRead)]
     public Task<IReadOnlyList<ServiceEntry>> Services(CancellationToken ct) => mediator.Send(new ListServices(), ct);

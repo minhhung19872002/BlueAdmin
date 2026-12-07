@@ -617,6 +617,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<int?>("IdleTimeoutMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("idle_timeout_minutes");
+
                     b.Property<string>("LauncherTiles")
                         .IsRequired()
                         .HasColumnType("jsonb")

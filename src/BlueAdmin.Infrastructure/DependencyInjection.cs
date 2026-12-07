@@ -56,6 +56,8 @@ public static class DependencyInjection
         services.AddSingleton<BlueAdmin.Application.Features.Messages.IPublicUrl>(sp => sp.GetRequiredService<Notifications.AppSettings>());
         services.AddScoped<Jobs.HealthProbe>();
         services.AddScoped<Jobs.DigestJob>();
+        services.AddMemoryCache();
+        services.AddScoped<BlueAdmin.Application.Features.Settings.IIdleTimeouts, Sessions.IdleTimeouts>();
         services.AddScoped<Jobs.BillingReminderJob>();
 
         services.AddHttpClient(Downstream.HttpClientName)

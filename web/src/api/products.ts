@@ -182,3 +182,24 @@ export function useSaveOrgPrefs() {
     onSuccess: (data) => qc.setQueryData(['org-profile'], data),
   });
 }
+
+/** Idle session timeout of the admin center (A-063). */
+export interface IdleTimeout {
+  minutes: number | null;
+  choices: number[];
+  platformMinutes: number;
+}
+
+export function useIdleTimeout() {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({ queryKey: ['idle-timeout'], queryFn: ({ signal }) => http.get<IdleTimeout>('/api/settings/idle-timeout', signal) }),
+    save: useMutation({
+      mutationFn: (minutes: number | null) => http.put<IdleTimeout>('/api/settings/idle-timeout', { minutes }),
+      onSuccess: (d) => {
+        qc.setQueryData(['idle-timeout'], d);
+        void qc.invalidateQueries({ queryKey: ['me'] });
+      },
+    }),
+  };
+}

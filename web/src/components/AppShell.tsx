@@ -10,6 +10,7 @@ import { supportedLocales } from '../i18n';
 import { useUiPrefs } from '../app/prefs';
 import { CustomizeNav } from './CustomizeNav';
 import { HelpPanel } from './HelpPanel';
+import { IdleGuard } from './IdleGuard';
 import { NotificationBell } from './NotificationBell';
 
 const { Header, Sider, Content } = Layout;
@@ -139,6 +140,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           </label>
           <NotificationBell />
           <HelpPanel me={me} />
+          <IdleGuard minutes={me.idleTimeoutMinutes} onSignOut={signOut} />
           <Dropdown menu={accountMenu} trigger={['click']}>
             <Button type="text" className="ba-header-text" icon={<UserOutlined />} aria-label={t('top.accountOf', { name: me.displayName ?? me.userPrincipalName })}>
               <span className="ba-hide-narrow">{me.displayName ?? me.userPrincipalName}</span>

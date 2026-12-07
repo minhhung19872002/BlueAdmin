@@ -7,6 +7,7 @@ import { DescriptorForm } from '../../components/DescriptorForm';
 import { SourceState } from '../../components/SourceState';
 import { SelfServiceResetForm } from './SelfServiceResetForm';
 import { ErrorView } from '../../components/Pages';
+import { IdleTimeoutCard } from './IdleTimeoutCard';
 
 /** Security and privacy (spec 6.7): BlueID policies plus every product's settings tagged "security" (contract 9). */
 export function SecurityPage({ me }: { me: Me }) {
@@ -52,6 +53,7 @@ export function SecurityPage({ me }: { me: Me }) {
             </div>
           </Space>
         </Card>
+        <IdleTimeoutCard canEdit={d.canEdit} />
         {d.products.map((p) => (
           <ProductSecurityCard key={p.product} me={me} p={p} onRetry={() => void security.refetch()} />
         ))}

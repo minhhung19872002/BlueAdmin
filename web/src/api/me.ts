@@ -38,6 +38,8 @@ export interface Me {
   timeZone: string;
   isSupportSession: boolean;
   isTenantAdmin: boolean;
+  /** Idle session timeout of the organization (A-063); null = the platform limit. */
+  idleTimeoutMinutes?: number | null;
 }
 
 export const meKey = ['me'] as const;

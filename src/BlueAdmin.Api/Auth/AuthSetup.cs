@@ -184,6 +184,15 @@ public static class AuthSetup
             await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return;
         }
+        // The organization's idle limit (A-063): a session left longer than that is over, as one past the platform's 60 minutes is.
+        var idle = await services.GetRequiredService<BlueAdmin.Application.Features.Settings.IIdleTimeouts>().ForTenantAsync(session.TenantId, ctx.HttpContext.RequestAborted);
+        if (DateTimeOffset.UtcNow - session.LastSeenAt > idle)
+        {
+            await store.DeleteAsync(session.Id, CancellationToken.None);
+            ctx.RejectPrincipal();
+            await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return;
+        }
         if (DateTimeOffset.UtcNow - session.LastSeenAt > TimeSpan.FromMinutes(1))
         {
             session.LastSeenAt = DateTimeOffset.UtcNow;
