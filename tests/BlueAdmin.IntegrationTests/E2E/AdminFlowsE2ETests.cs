@@ -794,6 +794,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     {
         var tag = "help" + Guid.NewGuid().ToString("N")[..6];
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        // This test failed once under full-suite load and never alone: on failure keep a screenshot and what was open.
+        await WithEvidenceAsync(page, $"help-panel-{width}", async () =>
+        {
         await page.GotoAsync(fx.BaseUrl + "/users");
         // The bell (A-005) opens its own panel; Escape closes it.
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Notifications") }).ClickAsync();
@@ -819,7 +822,36 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         (await export.GetAttributeAsync("href")).Should().Contain("mine=true");
         await page.Mouse.MoveAsync(0, 0);
         await AssertAccessibleAsync(page, $"support history {width}x{height}");
+        });
         await page.Context.CloseAsync();
+    }
+
+    /// <summary>
+    /// Runs E2E steps; if one fails, saves a screenshot next to the test results (not in the repository) and adds the page's URL
+    /// and open dialogs to the error, so a failure seen once under load can be read afterwards.
+    /// </summary>
+    private static async Task WithEvidenceAsync(IPage page, string name, Func<Task> steps)
+    {
+        try
+        {
+            await steps();
+        }
+        catch (Exception e) when (e is PlaywrightException or TimeoutException or Xunit.Sdk.XunitException)
+        {
+            var file = Path.Combine(AppContext.BaseDirectory, "e2e-evidence", $"{name}-{DateTime.UtcNow:yyyyMMddHHmmss}.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            string dialogs;
+            try
+            {
+                await page.ScreenshotAsync(new() { Path = file, FullPage = true });
+                dialogs = await page.EvaluateAsync<string>("[...document.querySelectorAll('[role=dialog]')].filter(d => d.offsetParent !== null).map(d => d.getAttribute('aria-label') || d.textContent.slice(0, 40)).join(' | ')");
+            }
+            catch (PlaywrightException)
+            {
+                dialogs = "(page not readable)";
+            }
+            throw new Xunit.Sdk.XunitException($"{e.Message}\nURL: {page.Url}\nOpen dialogs: {dialogs}\nScreenshot: {file}");
+        }
     }
 
     [Theory]
