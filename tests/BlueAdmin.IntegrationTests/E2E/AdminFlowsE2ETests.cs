@@ -1517,7 +1517,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Keyboard.TypeAsync(tag);
         await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
         await page.Keyboard.PressAsync("Enter");
-        await page.Keyboard.PressAsync("Escape");
+        // Enter closes a single select's list; an Escape after it would reach the modal and close it when the list is already gone.
+        await page.Locator(".ant-select-dropdown:visible").WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
         await dialog.GetByLabel("Name").FillAsync("Wave " + tag);
         await dialog.GetByLabel("People").FillAsync("source,target\n" + tag + "@source.example," + fx.GlobalAdmin.Upn);
         await dialog.GetByLabel("Start now").UncheckAsync();
