@@ -16,6 +16,18 @@ public sealed class BlueIdDevFactAttribute : FactAttribute
     }
 }
 
+/// <summary>Also needs a dev-only platform operator account (B-21): <c>BA_E2E_OPERATOR_USER</c>, and <c>BA_E2E_OPERATOR_PASSWORD</c> unless it uses the sample password.</summary>
+public sealed class BlueIdDevOperatorFactAttribute : FactAttribute
+{
+    public BlueIdDevOperatorFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")) || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_OPERATOR_USER")))
+        {
+            Skip = "Set BA_E2E_BLUEID_URL and BA_E2E_OPERATOR_USER (a dev-only platform operator, B-21).";
+        }
+    }
+}
+
 /// <summary>
 /// End-to-end against the real BlueID dev (BlueID docs/12): BlueAdmin in Docker (deploy/docker-compose.blueid-dev.yml), sign-in on
 /// BlueID's own pages with its sample accounts (docs/12 section 5), then BlueAdmin reading and writing through BlueID's APIs.
@@ -47,7 +59,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     /// <summary>Opens BlueAdmin, which sends the browser to BlueID; signs in there and comes back.</summary>
-    private async Task<IPage> SignInAsync(string userName, string locale = "en-US", int width = 1366, int height = 768)
+    private async Task<IPage> SignInAsync(string userName, string locale = "en-US", int width = 1366, int height = 768, string? secret = null)
     {
         var context = await _browser!.NewContextAsync(new()
         {
@@ -67,9 +79,10 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.WaitForURLAsync(u => u.Contains("/login", StringComparison.Ordinal), new() { Timeout = 30_000 });
         await page.Locator("#UserName").FillAsync(userName);
         await page.Locator("#login-next").ClickAsync();
+        var passwordText = secret ?? Password;
         var password = page.Locator("input[type=password]");
         await password.First.WaitForAsync();
-        await password.First.FillAsync(Password);
+        await password.First.FillAsync(passwordText);
         await password.First.PressAsync("Enter");
         await page.WaitForURLAsync(u => u.StartsWith(BaseUrl, StringComparison.Ordinal), new() { Timeout = 30_000 });
         await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 30_000 });
@@ -379,6 +392,24 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             output.WriteLine($"DELETE group: {deleted.Status} {await deleted.TextAsync()}");
             deleted.Status.Should().Be(204);
         }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueIdDevOperatorFact]
+    public async Task Operator_sees_BlueIDs_organizations()
+    {
+        // GET /admin/v1/platform/tenants with the operator's own token (contract 1.23, B-07).
+        var page = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_OPERATOR_USER")!, secret: Environment.GetEnvironmentVariable("BA_E2E_OPERATOR_PASSWORD"));
+        var overview = await page.APIRequest.GetAsync(BaseUrl + "/api/operator/overview");
+        var text = await overview.TextAsync();
+        output.WriteLine($"Operator overview: {overview.Status} {text[..Math.Min(600, text.Length)]}");
+        overview.Status.Should().Be(200, text);
+        var tenants = (await overview.JsonAsync())!.Value.GetProperty("tenants");
+        tenants.GetProperty("state").GetString().Should().Be("Ok", text);
+        tenants.GetProperty("value").GetArrayLength().Should().BeGreaterThan(0, "BlueID dev seeds tenants (docs/12)");
+        await page.GotoAsync(BaseUrl + "/operator");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "Organizations" }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.Locator(".ant-table-row").First.WaitForAsync(new() { Timeout = 20_000 });
         await page.Context.CloseAsync();
     }
 
