@@ -537,6 +537,28 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Sends_a_support_request_from_the_help_panel_on_any_page(int width, int height)
+    {
+        var tag = "help" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/users");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Help & support" }).ClickAsync();
+        var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Help & support" });
+        await panel.GetByLabel("Describe what you need").FillAsync("reset password");
+        await AssertAccessibleAsync(page, $"help panel {width}x{height}");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "New request" }).ClickAsync();
+        await panel.GetByLabel("Title").FillAsync("Cannot sign in " + tag);
+        await panel.GetByLabel("Description").FillAsync("Steps to reproduce " + tag);
+        await AssertAccessibleAsync(page, $"help request {width}x{height}");
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();
+        await page.WaitForURLAsync(new Regex("/support/[^/]+$"), new() { Timeout = 20_000 });
+        await page.GetByText("Cannot sign in " + tag).First.WaitForAsync(new() { Timeout = 20_000 });
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Customizes_the_navigation_and_shows_only_pinned_entries()
     {

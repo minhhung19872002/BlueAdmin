@@ -87,6 +87,22 @@ export function SupportTable({ me, rows, loading, onOpen, operator }: { me: Me; 
 
 function NewRequestDrawer({ me, onClose, onCreated }: { me: Me; onClose: () => void; onCreated: (r: SupportRequest) => void }) {
   const { t } = useTranslation();
+  return (
+    <Drawer open size={640} title={t('support.new')} onClose={onClose} destroyOnHidden>
+      <NewRequestForm
+        me={me}
+        onCreated={(r) => {
+          onClose();
+          onCreated(r);
+        }}
+      />
+    </Drawer>
+  );
+}
+
+/** The new support request form: on the Support page and in the Help & support panel of every page (A-006). */
+export function NewRequestForm({ me, onCreated }: { me: Me; onCreated: (r: SupportRequest) => void }) {
+  const { t } = useTranslation();
   const { message } = App.useApp();
   const actions = useSupportActions(false);
   const [form] = Form.useForm<NewRequest>();
@@ -96,13 +112,11 @@ function NewRequestDrawer({ me, onClose, onCreated }: { me: Me; onClose: () => v
     actions.create.mutateAsync(v).then(
       (r) => {
         void message.success(t('support.created_number', { number: r.number }));
-        onClose();
         onCreated(r);
       },
       (e: unknown) => void message.error(errorText(t, e)),
     );
   return (
-    <Drawer open size={640} title={t('support.new')} onClose={onClose} destroyOnHidden>
       <Form<NewRequest>
         form={form}
         layout="vertical"
@@ -154,6 +168,5 @@ function NewRequestDrawer({ me, onClose, onCreated }: { me: Me; onClose: () => v
           {t('support.submit')}
         </Button>
       </Form>
-    </Drawer>
   );
 }

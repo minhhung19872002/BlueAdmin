@@ -146,7 +146,13 @@ export function SitesPage() {
               title: t("sites.col.sharing"),
               key: "sharing",
               render: (_, x) =>
-                t(`sites.sharing.${x.site.externalSharing ?? "ORG_DEFAULT"}`),
+                x.site.externalSharing
+                  ? t(`sites.sharing.${x.site.externalSharing}`)
+                  : x.site.effectiveExternalSharing
+                    ? t("sites.orgLevel", {
+                        level: t(`sites.sharing.${x.site.effectiveExternalSharing}`),
+                      })
+                    : t("sites.sharing.ORG_DEFAULT"),
             },
           ]}
         />

@@ -24,6 +24,8 @@ export interface DriveSite {
   storageUsedBytes: number;
   storageQuotaBytes: number | null;
   externalSharing: Sharing | null;
+  /** The level that applies: the site's own, or the organization's when externalSharing is null. */
+  effectiveExternalSharing?: Sharing | null;
   createdAt: string | null;
   lastActivityAt: string | null;
   etag: string | null;

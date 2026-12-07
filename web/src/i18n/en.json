@@ -1670,6 +1670,16 @@
     "saved": "Site {{name}} saved",
     "deleted": "Site {{name}} deleted",
     "deleteTitle": "Delete site {{name}}?",
-    "deleteBody": "The site goes to the BlueSite recycle bin; an admin of BlueSite can restore it."
+    "deleteBody": "The site goes to the BlueSite recycle bin; an admin of BlueSite can restore it.",
+    "orgLevel": "As the organization allows ({{level}})"
+  },
+  "help": {
+    "open": "Help & support",
+    "find": "Find help",
+    "request": "New request",
+    "search": "Describe what you need",
+    "typeToSearch": "Type at least 3 characters to find articles.",
+    "none": "No articles found",
+    "stillNeed": "Still need help?"
   }
 }

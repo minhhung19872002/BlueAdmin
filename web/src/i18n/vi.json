@@ -1670,6 +1670,16 @@
     "saved": "Đã lưu site {{name}}",
     "deleted": "Đã xoá site {{name}}",
     "deleteTitle": "Xoá site {{name}}?",
-    "deleteBody": "Site vào thùng rác của BlueSite; quản trị BlueSite khôi phục được."
+    "deleteBody": "Site vào thùng rác của BlueSite; quản trị BlueSite khôi phục được.",
+    "orgLevel": "Theo tổ chức ({{level}})"
+  },
+  "help": {
+    "open": "Trợ giúp và hỗ trợ",
+    "find": "Tìm trợ giúp",
+    "request": "Gửi yêu cầu",
+    "search": "Mô tả điều bạn cần",
+    "typeToSearch": "Gõ ít nhất 3 ký tự để tìm bài viết.",
+    "none": "Không tìm thấy bài viết",
+    "stillNeed": "Vẫn cần giúp?"
   }
 }

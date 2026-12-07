@@ -338,3 +338,14 @@ body,
 .ant-table .ant-table-placeholder .ant-table-cell {
   color: var(--ba-textMuted);
 }
+
+.ba-inline-link {
+  padding: 0;
+  height: auto;
+}
+
+@media (max-width: 768px) {
+  .ba-hide-narrow {
+    display: none;
+  }
+}

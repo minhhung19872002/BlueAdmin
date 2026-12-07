@@ -86,7 +86,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     private static object SiteDto(FakeSite x) => new
     {
         id = x.Id, name = x.Name, url = "https://drive.blue.test/sites/" + x.Alias, owners = x.Owners, storageUsedBytes = x.UsedBytes, storageQuotaBytes = x.QuotaBytes,
-        externalSharing = x.ExternalSharing, createdAt = x.CreatedAt, lastActivityAt = x.CreatedAt, etag = x.Etag,
+        externalSharing = x.ExternalSharing, effectiveExternalSharing = x.ExternalSharing ?? "EXISTING_GUESTS", createdAt = x.CreatedAt, lastActivityAt = x.CreatedAt, etag = x.Etag,
     };
 
 
