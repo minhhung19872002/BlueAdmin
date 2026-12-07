@@ -327,6 +327,12 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         var csv = await (await b.GetAsync($"/api/operations/{op.GetProperty("id").GetString()}/results.csv")).Content.ReadAsStringAsync();
         csv.Should().Contain("user_not_found");
 
+        // The bell of the top bar lists the admin's own background operations (A-005); another admin does not see them.
+        var bell = await b.GetJsonAsync<JsonElement>("/api/notifications");
+        bell.GetProperty("operations").EnumerateArray().Should().Contain(o => o.GetProperty("id").GetString() == op.GetProperty("id").GetString() && o.GetProperty("state").GetString() == "PartiallySucceeded");
+        using (var other = await fx.SignInAsync(fx.GlobalAdmin))
+            (await other.GetJsonAsync<JsonElement>("/api/notifications")).GetProperty("operations").EnumerateArray().Should().NotContain(o => o.GetProperty("id").GetString() == op.GetProperty("id").GetString());
+
         await using var conn = new NpgsqlConnection(fx.ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand("SELECT count(*) FROM audit.admin_actions WHERE actor_sub = @a AND action = 'license.assign' AND details->>'sku' = 'chat.standard'", conn);

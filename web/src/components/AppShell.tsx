@@ -10,6 +10,7 @@ import { supportedLocales } from '../i18n';
 import { useUiPrefs } from '../app/prefs';
 import { CustomizeNav } from './CustomizeNav';
 import { HelpPanel } from './HelpPanel';
+import { NotificationBell } from './NotificationBell';
 
 const { Header, Sider, Content } = Layout;
 
@@ -135,6 +136,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             <Switch size="small" checked={mode === 'dark'} onChange={(v) => setMode(v ? 'dark' : 'light')} aria-label={t('top.theme')} />{' '}
             {mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}
           </label>
+          <NotificationBell />
           <HelpPanel me={me} />
           <Dropdown menu={accountMenu} trigger={['click']}>
             <Button type="text" className="ba-header-text" icon={<UserOutlined />} aria-label={t('top.accountOf', { name: me.displayName ?? me.userPrincipalName })}>

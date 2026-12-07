@@ -1681,5 +1681,13 @@
     "typeToSearch": "Gõ ít nhất 3 ký tự để tìm bài viết.",
     "none": "Không tìm thấy bài viết",
     "stillNeed": "Vẫn cần giúp?"
+  },
+  "notifications": {
+    "open": "Thông báo ({{count}} mới)",
+    "title": "Thông báo",
+    "none": "Không có gì mới",
+    "operations": "Việc chạy nền của bạn",
+    "posts": "Chưa đọc ở trung tâm thông báo ({{count}})",
+    "allPosts": "Mở trung tâm thông báo"
   }
 }

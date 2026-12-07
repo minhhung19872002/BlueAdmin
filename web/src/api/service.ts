@@ -242,3 +242,13 @@ export function useOperatorPostActions() {
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/operator/posts/${enc(id)}`), onSuccess: done }),
   };
 }
+
+/** The bell of the top bar (A-005): unread posts and this admin's background operations of the last week. */
+export interface Notifications {
+  unreadPosts: number;
+  posts: Post[];
+  operations: { id: string; kind: string; state: string; total: number; done: number; failed: number; createdAt: string; finishedAt: string | null }[];
+}
+
+export const useNotifications = () =>
+  useQuery({ queryKey: ['notifications'], queryFn: ({ signal }) => http.get<Notifications>('/api/notifications', signal), refetchInterval: 60_000 });

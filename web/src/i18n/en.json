@@ -1681,5 +1681,13 @@
     "typeToSearch": "Type at least 3 characters to find articles.",
     "none": "No articles found",
     "stillNeed": "Still need help?"
+  },
+  "notifications": {
+    "open": "Notifications ({{count}} new)",
+    "title": "Notifications",
+    "none": "Nothing new",
+    "operations": "Your background tasks",
+    "posts": "Unread in the message center ({{count}})",
+    "allPosts": "Open the message center"
   }
 }

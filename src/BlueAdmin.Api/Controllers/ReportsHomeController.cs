@@ -56,6 +56,10 @@ public sealed class HomeController(ISender mediator) : ControllerBase
     [HttpGet("search")]
     [RequirePermission(Permission.AdminCenter)]
     public Task<SearchDto> Search([FromQuery] string q, CancellationToken ct) => mediator.Send(new AdminSearch(q), ct);
+
+    [HttpGet("notifications")]
+    [RequirePermission(Permission.AdminCenter)]
+    public Task<NotificationsDto> Notifications(CancellationToken ct) => mediator.Send(new GetNotifications(), ct);
 }
 
 /// <summary>Unified audit log search (spec 6.9): BlueAdmin, products (contract 11), BlueID (B-13).</summary>

@@ -545,6 +545,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var tag = "help" + Guid.NewGuid().ToString("N")[..6];
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         await page.GotoAsync(fx.BaseUrl + "/users");
+        // The bell (A-005) opens its own panel; Escape closes it.
+        await page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Notifications") }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "Notifications" }).WaitForAsync();
+        await AssertAccessibleAsync(page, $"notifications {width}x{height}");
+        await page.Keyboard.PressAsync("Escape");
         await page.GetByRole(AriaRole.Button, new() { Name = "Help & support" }).ClickAsync();
         var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Help & support" });
         await panel.GetByLabel("Describe what you need").FillAsync("reset password");

@@ -233,6 +233,21 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task The_bell_shows_unread_posts_until_they_are_read()
+    {
+        using var op = await fx.SignInAsync(fx.Operator);
+        var title = Unique("Bell ");
+        var created = await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new { title = new Dictionary<string, string> { ["en"] = title }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PreventOrFix" });
+        var id = (await Json(created)).GetProperty("id").GetString()!;
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        var bell = await a.GetJsonAsync<JsonElement>("/api/notifications");
+        bell.GetProperty("unreadPosts").GetInt32().Should().BeGreaterThan(0);
+        bell.GetProperty("posts").EnumerateArray().Should().Contain(p => p.GetProperty("title").GetString() == title);
+        (await a.SendAsync(HttpMethod.Post, "/api/messages/state", new { ids = new[] { id }, read = true })).IsSuccessStatusCode.Should().BeTrue();
+        (await a.GetJsonAsync<JsonElement>("/api/notifications")).GetProperty("posts").EnumerateArray().Should().NotContain(p => p.GetProperty("title").GetString() == title);
+    }
+
+    [Fact]
     public async Task Support_request_flows_between_tenant_and_operator_desk()
     {
         using var a = await fx.SignInAsync(fx.HelpdeskAdmin);
