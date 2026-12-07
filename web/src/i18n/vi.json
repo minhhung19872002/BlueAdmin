@@ -158,6 +158,15 @@
           "description": "Người mới chưa nhận được giấy phép này cho tới khi mua thêm hoặc giải phóng ghế."
         }
       }
+    },
+    "quick": {
+      "label": "Thao tác nhanh",
+      "addUser": "Thêm người dùng",
+      "resetPassword": "Đặt lại mật khẩu",
+      "addGroup": "Thêm nhóm",
+      "bill": "Xem hoá đơn",
+      "next": "Tiếp",
+      "people": "Người (tối đa 20)"
     }
   },
   "state": {
@@ -586,6 +595,13 @@
       "description": "Mô tả",
       "saved": "Đã lưu mẫu {{name}}",
       "addFrom": "Thêm người theo mẫu {{name}}"
+    },
+    "bulkPw": {
+      "title": "Đặt lại mật khẩu của {{count}} người",
+      "help": "BlueID tạo một mật khẩu mạnh cho từng người trong {{count}} người. Bạn chỉ thấy chúng một lần ở màn hình sau.",
+      "copyAll": "Chép mọi tên và mật khẩu",
+      "copied": "Đã chép",
+      "max": "tối đa 20 người mỗi lần"
     }
   },
   "operation": {

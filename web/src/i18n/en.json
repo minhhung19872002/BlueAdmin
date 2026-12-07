@@ -158,6 +158,15 @@
           "description": "New people can't get this licence until seats are bought or freed."
         }
       }
+    },
+    "quick": {
+      "label": "Quick actions",
+      "addUser": "Add a user",
+      "resetPassword": "Reset password",
+      "addGroup": "Add a group",
+      "bill": "View your bill",
+      "next": "Next",
+      "people": "People (up to 20)"
     }
   },
   "state": {
@@ -586,6 +595,13 @@
       "description": "Description",
       "saved": "Template {{name}} saved",
       "addFrom": "Add a user from {{name}}"
+    },
+    "bulkPw": {
+      "title": "Reset passwords of {{count}} people",
+      "help": "BlueID makes a strong password for each of the {{count}} people. You see them once on the next screen.",
+      "copyAll": "Copy all names and passwords",
+      "copied": "Copied",
+      "max": "up to 20 at a time"
     }
   },
   "operation": {

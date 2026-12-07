@@ -468,6 +468,43 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Resets_passwords_of_several_people_from_the_home_quick_actions(int width, int height)
+    {
+        var tag = "qa" + Guid.NewGuid().ToString("N")[..6];
+        var people = Enumerable.Range(0, 2).Select(i => fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, $"{tag}{i}@acme.test", $"{tag} person {i}")).ToList();
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/");
+        var quick = page.GetByRole(AriaRole.Navigation, new() { Name = "Quick actions" });
+        await quick.GetByRole(AriaRole.Button, new() { Name = "Add a user" }).WaitForAsync();
+        await AssertAccessibleAsync(page, $"home quick actions {width}x{height}");
+        await quick.GetByRole(AriaRole.Button, new() { Name = "Reset password" }).ClickAsync();
+        var picker = page.GetByRole(AriaRole.Dialog, new() { Name = "Reset password" });
+        foreach (var p in people)
+        {
+            await picker.GetByLabel("People (up to 20)").ClickAsync();
+            await page.Keyboard.TypeAsync(p.DisplayName);
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(p.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Enter");
+        }
+        await page.Keyboard.PressAsync("Escape");
+        await AssertAccessibleAsync(page, $"pick people {width}x{height}");
+        await picker.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        var confirm = page.GetByRole(AriaRole.Dialog, new() { Name = "Reset passwords of 2 people" });
+        await confirm.GetByRole(AriaRole.Button, new() { Name = "Reset password" }).ClickAsync();
+        await confirm.GetByText("This password is shown only now").WaitForAsync(new() { Timeout = 20_000 });
+        var text = await confirm.InnerTextAsync();
+        foreach (var p in people)
+        {
+            p.AdminSetPassword.Should().NotBeNullOrEmpty();
+            text.Should().Contain(p.AdminSetPassword!);
+        }
+        await AssertAccessibleAsync(page, $"passwords shown {width}x{height}");
+        await page.Context.CloseAsync();
+    }
+
     [Fact]
     public async Task Restores_a_deleted_user_from_the_deleted_users_page()
     {

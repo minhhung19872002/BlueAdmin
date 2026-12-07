@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useDomains, useLicenseOptions, useUserMutations, useUsers, useUserTemplates, type UserRow, type UserTemplate } from '../../api/users';
 import { UserTemplatesDrawer } from './UserTemplatesDrawer';
+import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
@@ -41,6 +42,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [importing, setImporting] = useState(false);
   const [template, setTemplate] = useState<UserTemplate>();
   const [managingTemplates, setManagingTemplates] = useState(false);
+  const [resettingPasswords, setResettingPasswords] = useState(false);
   const templates = useUserTemplates();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' } | null>(null);
@@ -205,10 +207,14 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                   label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
                   disabled: !caps.data?.block.available,
                 },
-                // Passwords are reset one person at a time (each is shown once); the bulk entry only says what it waits for.
-                ...(caps.data?.resetPassword.awaitingRequest
-                  ? [{ key: 'resetPassword', label: `${t('users.resetPassword')} — ${t('state.AwaitingBlueId', { request: caps.data.resetPassword.awaitingRequest })}`, disabled: true }]
-                  : []),
+                // Each generated password is shown once, in the answer: up to 20 people in one go (A-008).
+                caps.data?.resetPassword.awaitingRequest
+                  ? { key: 'resetPassword', label: `${t('users.resetPassword')} — ${t('state.AwaitingBlueId', { request: caps.data.resetPassword.awaitingRequest })}`, disabled: true }
+                  : {
+                      key: 'resetPassword',
+                      label: selected.length > 20 ? `${t('users.resetPassword')} — ${t('users.bulkPw.max')}` : t('users.resetPassword'),
+                      disabled: !can(me, 'UsersResetPassword') || selected.length > 20,
+                    },
                 { type: 'divider' },
                 { key: 'delete', label: t('users.delete'), danger: true, disabled: !writable },
               ],
@@ -216,6 +222,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 if (key === 'assignLicense' || key === 'removeLicense') setBulkSku({ action: key });
                 else if (key === 'delete') confirmDelete();
                 else if (key === 'block') void runBulk('block');
+                else if (key === 'resetPassword') setResettingPasswords(true);
               },
             }}
           >
@@ -316,6 +323,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           onOpenUser={(id) => navigate(`/users/${id}`)}
         />
       )}
+      {resettingPasswords && <BulkResetPasswordDialog userIds={selected} onClose={() => setResettingPasswords(false)} />}
       {managingTemplates && (
         <UserTemplatesDrawer
           writable={writable}

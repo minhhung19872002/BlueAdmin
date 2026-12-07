@@ -149,6 +149,10 @@ body,
   min-width: 200px;
 }
 
+.ba-quick-actions {
+  margin-block-end: 16px;
+}
+
 .ba-table-scroll {
   overflow-x: auto;
 }

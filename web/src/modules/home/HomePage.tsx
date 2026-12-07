@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { can, useSavePrefs, type HomeCard, type Me } from '../../api/me';
 import { CardBody } from './HomeCards';
+import { QuickActions } from './QuickActions';
 
 /** Where each home card leads and who may see it (same permissions as the server navigation). */
 const cardTargets: Record<string, { path: string; permission: string }> = {
@@ -68,6 +69,7 @@ export function HomePage({ me }: { me: Me }) {
           </Button>
         )}
       </Space>
+      {!editing && <QuickActions me={me} />}
       <Row gutter={[16, 16]}>
         {layout
           .filter((c) => editing || c.visible)

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { App, Button, Drawer, Input, List, Popconfirm, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import { useLicenseOptions } from '../../api/users';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
@@ -21,7 +21,9 @@ export function GroupsPage() {
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const [creating, setCreating] = useState(false);
+  const [params] = useSearchParams();
+  // ?add=1 opens the form directly (home quick actions, A-008).
+  const [creating, setCreating] = useState(params.get('add') === '1');
   const list = useGroups(type, search, cursors[cursors.length - 1]);
   const data = list.data;
 

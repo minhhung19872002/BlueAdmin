@@ -167,6 +167,17 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersWrite)]
     public Task<DirectoryUser> Rename(string id, [FromBody] RenameBody body, CancellationToken ct) => mediator.Send(new RenameUser(id, body.UserNameLocalPart, body.Domain), ct);
 
+    public sealed record ResetPasswordsBody(IReadOnlyList<string> UserIds, bool MustChange = true);
+
+    [HttpPost("reset-passwords")]
+    [RequirePermission(Permission.UsersResetPassword)]
+    public async Task<IReadOnlyList<PasswordResetItem>> ResetPasswords([FromBody] ResetPasswordsBody body, CancellationToken ct)
+    {
+        // The generated passwords are in this answer only.
+        Response.Headers.CacheControl = "no-store";
+        return await mediator.Send(new ResetUserPasswords(body.UserIds, body.MustChange), ct);
+    }
+
     [HttpPost("{id}/reset-password")]
     [RequirePermission(Permission.UsersResetPassword)]
     public async Task<ResetPasswordResult> ResetPassword(string id, [FromBody] ResetPasswordBody body, CancellationToken ct)

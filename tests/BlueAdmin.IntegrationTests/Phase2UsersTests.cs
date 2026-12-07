@@ -111,6 +111,34 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Passwords_of_several_people_are_reset_at_once_and_shown_only_in_the_answer()
+    {
+        var tag = Unique("pw");
+        var people = Enumerable.Range(0, 3).Select(i => fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, $"{tag}{i}@acme.test", $"{tag} {i}")).ToList();
+        using var b = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var ids = people.Select(p => p.Id).Append(fx.HelpdeskAdmin.Id).Append("no-such-user").ToArray();
+        var r = await b.SendAsync(HttpMethod.Post, "/api/users/reset-passwords", new { userIds = ids, mustChange = true });
+        r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+        r.Headers.CacheControl!.NoStore.Should().BeTrue();
+        var items = (await Json(r)).EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!);
+        foreach (var p in people)
+        {
+            items[p.Id].GetProperty("password").GetString().Should().NotBeNullOrEmpty().And.Be(p.AdminSetPassword);
+            items[p.Id].GetProperty("displayName").GetString().Should().Be(p.DisplayName);
+            p.MustChangePassword.Should().BeTrue();
+            (await fx.AuditRowsAsync("user.password.reset", p.Id)).Should().NotContain(p.AdminSetPassword!);
+        }
+        items[fx.HelpdeskAdmin.Id].GetProperty("code").GetString().Should().Be("cannot_act_on_self");
+        items["no-such-user"].GetProperty("password").ValueKind.Should().Be(JsonValueKind.Null);
+        items["no-such-user"].GetProperty("code").GetString().Should().NotBeNullOrEmpty();
+
+        var tooMany = Enumerable.Range(0, 21).Select(i => "u" + i).ToArray();
+        (await b.SendAsync(HttpMethod.Post, "/api/users/reset-passwords", new { userIds = tooMany })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var billing = await fx.SignInAsync(fx.BillingAdmin);
+        (await billing.SendAsync(HttpMethod.Post, "/api/users/reset-passwords", new { userIds = ids })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task User_templates_are_saved_edited_and_deleted_with_audit()
     {
         using var b = await fx.SignInAsync(fx.UserAdmin);

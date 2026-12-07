@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { Alert, App, Checkbox, Modal, Table, Typography } from "antd";
+import { useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { ApiError, http, signInUrl } from "../../api/client";
+import { errorText } from "../../components/Gated";
+
+interface ResetItem {
+  id: string;
+  displayName: string | null;
+  password: string | null;
+  code: string | null;
+}
+
+/**
+ * Reset the passwords of the selected people (A-008). BlueID makes each password; they are shown here once and kept nowhere,
+ * as for one person (ResetPasswordDialog).
+ */
+export function BulkResetPasswordDialog({
+  userIds,
+  onClose,
+}: {
+  userIds: string[];
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const [mustChange, setMustChange] = useState(true);
+  const [items, setItems] = useState<ResetItem[] | null>(null);
+  const reset = useMutation({
+    mutationFn: () =>
+      http.post<ResetItem[]>("/api/users/reset-passwords", {
+        userIds,
+        mustChange,
+      }),
+  });
+
+  const run = async () => {
+    try {
+      setItems(await reset.mutateAsync());
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "reauth_required")
+        window.location.assign(signInUrl(undefined, true));
+      else void message.error(errorText(t, e));
+    }
+  };
+
+  if (items) {
+    const all = items
+      .filter((i) => i.password)
+      .map((i) => `${i.displayName ?? i.id}\t${i.password}`)
+      .join("\n");
+    return (
+      <Modal
+        open
+        width={640}
+        title={t("users.bulkPw.title", { count: userIds.length })}
+        onOk={onClose}
+        onCancel={onClose}
+        okText={t("users.resetPw.close")}
+        cancelButtonProps={{ hidden: true }}
+        destroyOnHidden
+      >
+        <Alert
+          type="warning"
+          showIcon
+          title={t("users.resetPw.once")}
+          className="ba-gap"
+        />
+        {all && (
+          <Typography.Paragraph
+            copyable={{
+              text: all,
+              tooltips: [t("users.bulkPw.copyAll"), t("users.bulkPw.copied")],
+            }}
+          >
+            {t("users.bulkPw.copyAll")}
+          </Typography.Paragraph>
+        )}
+        <Table<ResetItem>
+          rowKey="id"
+          size="small"
+          pagination={false}
+          dataSource={items}
+          columns={[
+            {
+              title: t("users.col.displayName"),
+              render: (_, i) => i.displayName ?? i.id,
+            },
+            {
+              title: t("users.resetPw.password"),
+              render: (_, i) =>
+                i.password ? (
+                  <Typography.Text code copyable={{ text: i.password }}>
+                    {i.password}
+                  </Typography.Text>
+                ) : (
+                  <Typography.Text type="danger">
+                    {errorText(t, { code: i.code ?? "source_unavailable" })}
+                  </Typography.Text>
+                ),
+            },
+          ]}
+        />
+      </Modal>
+    );
+  }
+  return (
+    <Modal
+      open
+      title={t("users.bulkPw.title", { count: userIds.length })}
+      okText={t("users.resetPassword")}
+      cancelText={t("home.cancel")}
+      onOk={() => void run()}
+      onCancel={onClose}
+      confirmLoading={reset.isPending}
+      destroyOnHidden
+    >
+      <Typography.Paragraph>
+        {t("users.bulkPw.help", { count: userIds.length })}
+      </Typography.Paragraph>
+      <Checkbox
+        checked={mustChange}
+        onChange={(e) => setMustChange(e.target.checked)}
+      >
+        {t("users.resetPw.mustChange")}
+      </Checkbox>
+      <Typography.Paragraph type="secondary" className="ba-gap">
+        {t("users.resetPw.noMail")}
+      </Typography.Paragraph>
+    </Modal>
+  );
+}

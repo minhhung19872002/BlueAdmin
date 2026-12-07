@@ -338,6 +338,47 @@ public sealed class ResetUserPasswordHandler(IBlueIdAdmin blueIdAdmin, ICurrentA
     }
 }
 
+/// <summary>
+/// Reset the passwords of several people at once (admin center "Reset password" for a selection, inventory A-008). BlueID makes each
+/// password; they are answered once, here, and kept nowhere — so this runs in the request, not as a background operation that would
+/// have to store them. One audit row per person (in <see cref="IBlueIdAdmin.ResetPasswordAsync"/>).
+/// </summary>
+public sealed record ResetUserPasswords(IReadOnlyList<string> UserIds, bool MustChange) : IRequest<IReadOnlyList<PasswordResetItem>>
+{
+    public const int Max = 20;
+}
+
+public sealed record PasswordResetItem(string Id, string? DisplayName, string? Password, string? Code);
+
+public sealed class ResetUserPasswordsHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory, ICurrentAdmin admin, IClock clock, IAppSettings settings)
+    : IRequestHandler<ResetUserPasswords, IReadOnlyList<PasswordResetItem>>
+{
+    public async Task<IReadOnlyList<PasswordResetItem>> Handle(ResetUserPasswords r, CancellationToken ct)
+    {
+        var ids = (r.UserIds ?? []).Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0) throw AppException.Invalid("no_users", "userIds");
+        if (ids.Count > ResetUserPasswords.Max) throw AppException.Invalid("too_many_users", "userIds");
+        if (!blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
+        ProductAccess.RequireRecentSignIn(admin, clock, settings);
+        var results = new List<PasswordResetItem>(ids.Count);
+        foreach (var id in ids)
+        {
+            var user = await directory.GetUserAsync(id, ct);
+            var name = user.Value?.DisplayName;
+            if (id == admin.Sub)
+            {
+                results.Add(new PasswordResetItem(id, name, null, "cannot_act_on_self"));
+                continue;
+            }
+            var reset = await blueIdAdmin.ResetPasswordAsync(id, null, r.MustChange, name, ct);
+            results.Add(reset.IsOk
+                ? new PasswordResetItem(id, name, reset.Value, null)
+                : new PasswordResetItem(id, name, null, reset.ErrorCode ?? (reset.State == SourceState.NotFound ? "user_not_found" : "source_unavailable")));
+        }
+        return results;
+    }
+}
+
 // ---------- deleted users (spec 6.2.5, contract 1.23 8.7) ----------
 
 public sealed record GetDeletedUsers : IRequest<SourceDto<IReadOnlyList<DirectoryUser>>>;
