@@ -516,6 +516,15 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         roles.GetProperty("globalAdmins").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/admin-role-assignments (B-10)");
         roles.GetProperty("globalAdmins").GetProperty("value").GetArrayLength().Should().BeGreaterThan(0);
         roles.GetProperty("productRoles").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/admin-roles and app-role-assignments");
+        // A-071: relevance reads the organization's subscriptions at BlueID; every post lands in exactly one relevance.
+        var all = (await Read("/api/messages?view=all&top=200")).GetProperty("total").GetInt32();
+        var byRelevance = 0;
+        foreach (var relevance in new[] { "high", "medium", "low" }) byRelevance += (await Read("/api/messages?view=all&top=200&relevance=" + relevance)).GetProperty("total").GetInt32();
+        byRelevance.Should().Be(all, "relevance from BlueID's subscriptions sorts every post once");
+        // A-040: the licenses export pages BlueID's subscriptions (read only; one audit row).
+        var export = await api.GetAsync(BaseUrl + "/api/billing/licenses/export");
+        export.Status.Should().Be(200);
+        (await export.TextAsync()).Should().Contain("product,sku,seats,used");
 
         // Writes carry the CSRF cookie's value in X-BA-CSRF, as the web client does.
         var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
