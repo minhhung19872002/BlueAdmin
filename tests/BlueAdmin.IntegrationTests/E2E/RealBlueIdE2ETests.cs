@@ -534,6 +534,40 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
 
         var plan = (await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding")).GetRawText();
         plan.Should().Contain("transferFiles").And.Contain("grantDriveAccess").And.Contain("revokeSharingLinks", "offboarding steps (P-DRIVE-05)");
+
+        // A real run (P-DRIVE-05, 11) needs BlueDrive's own test people: only the product step, no BlueID step.
+        var leaver = Environment.GetEnvironmentVariable("BA_E2E_DRIVE_LEAVER");
+        var receiver = Environment.GetEnvironmentVariable("BA_E2E_DRIVE_RECEIVER");
+        if (leaver is not null && receiver is not null)
+        {
+            var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+            var input = new
+            {
+                directory = Array.Empty<string>(),
+                products = new[] { new { product = "DRIVE", steps = new[] { new { id = "transferFiles", parameters = new Dictionary<string, object> { ["user"] = receiver } } } } },
+            };
+            var path = "/api/users/" + Uri.EscapeDataString(leaver) + "/offboarding";
+            var preview = await page.APIRequest.PostAsync(BaseUrl + path + "/preview", new() { DataObject = input });
+            var previewText = await preview.TextAsync();
+            output.WriteLine($"POST preview: {preview.Status} {previewText}");
+            preview.Status.Should().Be(200, previewText);
+            previewText.Should().Contain("WOULD_SUCCEED");
+            var run = await page.APIRequest.PostAsync(BaseUrl + path, new() { DataObject = input });
+            var runText = await run.TextAsync();
+            output.WriteLine($"POST offboarding: {run.Status} {runText}");
+            run.Status.Should().Be(202, runText);
+            var opId = (await run.JsonAsync())!.Value.GetProperty("id").GetString();
+            System.Text.Json.JsonElement op = default;
+            for (var i = 0; i < 60; i++)
+            {
+                op = await Get("/api/operations/" + opId);
+                if (op.GetProperty("state").GetString() is not ("Queued" or "Running")) break;
+                await Task.Delay(1000);
+            }
+            output.WriteLine("operation: " + op.GetRawText());
+            op.GetProperty("state").GetString().Should().Be("Succeeded", op.GetRawText());
+        }
         await page.Context.CloseAsync();
     }
 
