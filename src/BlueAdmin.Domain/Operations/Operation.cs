@@ -28,6 +28,9 @@ public sealed class OperationItem
 
     /// <summary>The rejected parameter a product named for this step, as "&lt;step&gt;.&lt;parameter&gt;".</summary>
     public string? Field { get; set; }
+
+    /// <summary>The product's own sentence for a skipped or failed step, already in the admin's language (admin contract 6).</summary>
+    public string? Message { get; set; }
 }
 
 /// <summary>A background operation started by an admin (bulk actions, CSV import, offboarding): progress and per-item results.</summary>

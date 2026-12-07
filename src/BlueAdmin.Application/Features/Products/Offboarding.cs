@@ -202,6 +202,8 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             }
             item.State = Offboard.ItemStatus(res.Status);
             if (item.State == "Failed") item.Code = res.MessageKey ?? "step_failed";
+            else if (item.State == "Skipped") item.Code = res.MessageKey;
+            if (item.State is "Failed" or "Skipped") item.Message = res.Message;
         }, ct);
         return await mediator.Send(new GetOperation(op.Id), ct);
     }

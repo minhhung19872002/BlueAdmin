@@ -46,8 +46,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Xong: 32 dòng; không còn phần nào chờ BlueID (B-19, B-20 xong ở 1.25)
 - Chờ BlueID: 0 dòng trọn vẹn; nút "Chờ BlueID (B-02)" chỉ hiện khi tắt `/admin/v1` trong cấu hình
 - Chờ sản phẩm: thẻ/tóm tắt/báo cáo của BlueMail, BlueChat, BlueDrive chạy theo hợp đồng 5.1 với sản phẩm giả; sản phẩm thật chưa cài (`docs/yeu-cau/P-*.md`)
-- Kiểm với BlueID dev (`RealBlueIdE2ETests`, 8 phép thử, 8/8 đạt): đăng nhập, thêm người (mật khẩu hiện một lần, đổi tên, nghỉ việc đổi thành hộp thư dùng chung — 1.24), tên miền, chính sách (cả tự đặt lại mật khẩu — 1.25), nhóm (cả xoá, khôi phục, xoá hẳn — 1.25), hồ sơ tổ chức,
-  các chế độ xem người dùng, khách (mời, gia hạn, gỡ); trang nhà vận hành với tài khoản dev `e2e-operator@blue.test` (B-21); BlueMail dev thật (`BA_E2E_MAIL=1`, P-MAIL-01…11): tổng quan, tình trạng, thẻ, bước nghỉ việc; BlueDrive dev thật (`BA_E2E_DRIVE=1`, P-DRIVE-01…11): như trên
+- Kiểm với BlueID dev (`RealBlueIdE2ETests`, 9 phép thử, 9/9 đạt): đăng nhập, thêm người (mật khẩu hiện một lần, đổi tên, nghỉ việc đổi thành hộp thư dùng chung — 1.24), tên miền, chính sách (cả tự đặt lại mật khẩu — 1.25), nhóm (cả xoá, khôi phục, xoá hẳn — 1.25), hồ sơ tổ chức,
+  các chế độ xem người dùng, khách (mời, gia hạn, gỡ); trang nhà vận hành với tài khoản dev `e2e-operator@blue.test` (B-21); BlueMail dev thật (`BA_E2E_MAIL=1`, P-MAIL-01…11): tổng quan, tình trạng, thẻ, bước nghỉ việc; BlueDrive dev thật (`BA_E2E_DRIVE=1`, P-DRIVE-01…11): như trên, chạy thật `transferFiles` (202 + thao tác); BlueChat dev thật (`BA_E2E_CHAT=1`, P-CHAT-01…11): như trên, chạy thật `removeFromTeams` (SKIPPED kèm câu của BlueChat)
 
 ## Rà Phase 9 (2026-12-06)
 

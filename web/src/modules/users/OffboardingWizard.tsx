@@ -15,7 +15,7 @@ const convertStep = 'convertToShared';
 
 /** Offboarding wizard (spec 6.2.7): choose steps → preview (dry run) → run in background with a result per step. */
 export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: string; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { message, modal } = App.useApp();
   const plan = useOffboardingPlan(userId);
   const preview = useOffboardingPreview(userId);
@@ -52,8 +52,10 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   };
 
   // A rejected parameter ("<step>.<parameter>") is named by its label from the step's descriptor.
-  const reasonOf = (r: Pick<PreviewItem, 'key' | 'code' | 'field'>): string => {
-    if (!r.code) return '';
+  const reasonOf = (r: Pick<PreviewItem, 'key' | 'code' | 'field'> & { message?: string | null }): string => {
+    // A product's own code (e.g. "admin_center.off.no_teams") comes with its translated sentence: show that.
+    if (r.code && !i18n.exists(`error.${r.code}`) && r.message) return r.message;
+    if (!r.code) return r.message ?? '';
     const error = t(`error.${r.code}`, { defaultValue: r.code });
     if (!r.field) return error;
     const paramKey = r.field.slice(r.field.indexOf('.') + 1);

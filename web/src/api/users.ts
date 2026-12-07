@@ -143,6 +143,7 @@ export interface OperationItem {
   request: string | null;
   resultId: string | null;
   field?: string | null;
+  message?: string | null;
 }
 
 export interface Operation {

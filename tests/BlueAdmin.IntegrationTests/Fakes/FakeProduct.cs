@@ -53,6 +53,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     public List<(string Sub, string Step, JsonElement Parameters)> ExecutedSteps { get; } = [];
     /// <summary>Called as a step runs, so a test can see what BlueID held at that moment.</summary>
     public Action<string, string>? OnStepExecuted { get; set; }
+
+    /// <summary>People with nothing to wipe: <c>wipeData</c> is SKIPPED with the product's own code and sentence.</summary>
+    public HashSet<string> NothingToWipe { get; } = [];
     private int _calls;
 
     public int Calls => _calls;
@@ -269,6 +272,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 if (id == "keepData" && (parameters.ValueKind != JsonValueKind.Object || !parameters.TryGetProperty("grantTo", out _)))
                 {
                     results.Add(new { id, status = dryRun ? "WOULD_FAIL" : "FAILED", messageKey = Key + ".off.grantToRequired", message = L(ctx, "Choose who gets access", "Chọn người được truy cập") });
+                    continue;
+                }
+                if (id == "wipeData" && NothingToWipe.Contains(sub))
+                {
+                    results.Add(new { id, status = "SKIPPED", messageKey = Key + ".off.nothingToWipe", message = L(ctx, "Nothing to wipe", "Không có gì để xoá") });
                     continue;
                 }
                 if (!dryRun)

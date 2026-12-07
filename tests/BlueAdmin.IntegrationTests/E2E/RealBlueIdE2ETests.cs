@@ -54,6 +54,16 @@ public sealed class BlueDriveDevFactAttribute : FactAttribute
     }
 }
 
+/// <summary>Needs BlueChat's dev API on the host, listening on 0.0.0.0 (products.env BASEURL host.docker.internal:5180).</summary>
+public sealed class BlueChatDevFactAttribute : FactAttribute
+{
+    public BlueChatDevFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")) || Environment.GetEnvironmentVariable("BA_E2E_CHAT") != "1")
+            Skip = "Set BA_E2E_BLUEID_URL and BA_E2E_CHAT=1 with BlueChat's dev API running (docs/06-van-hanh.md).";
+    }
+}
+
 public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper output) : IAsyncLifetime
 {
     private static string BaseUrl => Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")!.TrimEnd('/');
@@ -553,6 +563,67 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             output.WriteLine($"POST preview: {preview.Status} {previewText}");
             preview.Status.Should().Be(200, previewText);
             previewText.Should().Contain("WOULD_SUCCEED");
+            var run = await page.APIRequest.PostAsync(BaseUrl + path, new() { DataObject = input });
+            var runText = await run.TextAsync();
+            output.WriteLine($"POST offboarding: {run.Status} {runText}");
+            run.Status.Should().Be(202, runText);
+            var opId = (await run.JsonAsync())!.Value.GetProperty("id").GetString();
+            System.Text.Json.JsonElement op = default;
+            for (var i = 0; i < 60; i++)
+            {
+                op = await Get("/api/operations/" + opId);
+                if (op.GetProperty("state").GetString() is not ("Queued" or "Running")) break;
+                await Task.Delay(1000);
+            }
+            output.WriteLine("operation: " + op.GetRawText());
+            op.GetProperty("state").GetString().Should().Be("Succeeded", op.GetRawText());
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueChatDevFact]
+    public async Task BlueChats_admin_contract_answers_for_real()
+    {
+        // P-CHAT-01…11 (BlueChat cf307ae, 2026-12-07): checks against BlueChat's dev /blueadmin/v1.
+        var page = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_CHAT_ADMIN") ?? "admin@acme.test");
+        async Task<System.Text.Json.JsonElement> Get(string path)
+        {
+            var r = await page.APIRequest.GetAsync(BaseUrl + path);
+            var text = await r.TextAsync();
+            output.WriteLine($"GET {path}: {r.Status} {text[..Math.Min(700, text.Length)]}");
+            r.Status.Should().Be(200, text);
+            return (await r.JsonAsync())!.Value;
+        }
+
+        var home = await Get("/api/home");
+        home.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "CHAT")
+            .GetProperty("metrics").GetProperty("state").GetString().Should().Be("Ok", "summary (P-CHAT-02)");
+        var health = await Get("/api/health");
+        health.GetProperty("services").EnumerateArray().Should().Contain(s => s.GetProperty("service").GetString() == "CHAT", "health (P-CHAT-03)");
+
+        var leaver = Environment.GetEnvironmentVariable("BA_E2E_CHAT_LEAVER");
+        var id = leaver ?? (await Get("/api/users?top=1")).GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+        var card = await Get("/api/users/" + Uri.EscapeDataString(id) + "/cards/CHAT");
+        card.GetProperty("card").GetProperty("state").GetString().Should().Be("Ok", "card (P-CHAT-04)");
+        var plan = (await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding")).GetRawText();
+        plan.Should().Contain("transferTeamOwnership").And.Contain("removeFromTeams", "offboarding steps (P-CHAT-05)");
+
+        // A real run needs BlueChat's own test person: only the product step, no BlueID step. BlueChat answers 200 at once (no operation).
+        if (leaver is not null)
+        {
+            var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+            var input = new
+            {
+                directory = Array.Empty<string>(),
+                products = new[] { new { product = "CHAT", steps = new[] { new { id = "removeFromTeams", parameters = new Dictionary<string, object>() } } } },
+            };
+            var path = "/api/users/" + Uri.EscapeDataString(leaver) + "/offboarding";
+            var preview = await page.APIRequest.PostAsync(BaseUrl + path + "/preview", new() { DataObject = input });
+            var previewText = await preview.TextAsync();
+            output.WriteLine($"POST preview: {preview.Status} {previewText}");
+            preview.Status.Should().Be(200, previewText);
+            previewText.Should().NotContain("WOULD_FAIL", "SKIPPED when the person is in no team");
             var run = await page.APIRequest.PostAsync(BaseUrl + path, new() { DataObject = input });
             var runText = await run.TextAsync();
             output.WriteLine($"POST offboarding: {run.Status} {runText}");

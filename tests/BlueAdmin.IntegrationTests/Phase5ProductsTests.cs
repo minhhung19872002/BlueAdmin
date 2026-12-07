@@ -114,6 +114,30 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_skipped_product_step_keeps_the_products_own_sentence()
+    {
+        // BlueChat answers SKIPPED with its own code (admin_center.off.no_teams) and sentence: the operation shows the sentence.
+        var leaver = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("empty") + "@acme.test", "Nothing Here");
+        fx.Mail.NothingToWipe.Add(leaver.Id);
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var input = new { directory = Array.Empty<string>(), products = new[] { new { product = "MAIL", steps = new[] { new { id = "wipeData", parameters = new Dictionary<string, object>() } } } } };
+        var run = await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding", input);
+        run.StatusCode.Should().Be(HttpStatusCode.Accepted, await run.Content.ReadAsStringAsync());
+        var opId = (await Json(run)).GetProperty("id").GetString();
+        JsonElement op = default;
+        for (var i = 0; i < 100; i++)
+        {
+            op = await b.GetJsonAsync<JsonElement>($"/api/operations/{opId}");
+            if (op.GetProperty("state").GetString() is not ("Queued" or "Running")) break;
+            await Task.Delay(100);
+        }
+        var item = op.GetProperty("items").EnumerateArray().Single();
+        item.GetProperty("state").GetString().Should().Be("Skipped");
+        item.GetProperty("code").GetString().Should().EndWith(".off.nothingToWipe");
+        item.GetProperty("message").GetString().Should().Be("Nothing to wipe");
+    }
+
+    [Fact]
     public async Task Offboarding_previews_then_runs_product_and_directory_steps_in_background()
     {
         var leaver = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("leaver") + "@acme.test", "Leaver");
