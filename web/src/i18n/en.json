@@ -235,6 +235,12 @@
     "field_read_only": "This field can't be changed.",
     "product_not_found": "Unknown product.",
     "cannot_offboard_self": "You can't offboard yourself.",
+    "user_not_convertible": "Only a member can become a shared mailbox (not a guest or a resource account).",
+    "user_has_direct_reports": "This person still manages people or owns resource accounts. Give them a new manager or owner first.",
+    "user_source_managed": "This person is synced from another directory, which would bring them back as a person.",
+    "cannot_convert_self": "You can't convert your own account.",
+    "user_is_emergency_account": "Emergency access accounts can't be converted.",
+    "owner_invalid": "Choose another person as the mailbox owner.",
     "step_unknown": "Unknown step.",
     "no_steps": "Choose at least one step.",
     "duplicate_product": "A product appears twice.",
@@ -856,9 +862,12 @@
     "run": "Run",
     "fieldError": "{{error}} — {{field}}",
     "previewHelp": "Nothing has changed yet. Check what each step would do, then run.",
+    "irreversible": "Can't be undone",
+    "convertHelp": "Keeps the mailbox, address and groups; sign-in, sessions, admin roles and licenses end. Replaces removing licenses, signing out and blocking sign-in.",
+    "sharedOwner": "Mailbox owner",
     "destructive": "Deletes data",
-    "destructiveTitle": "These steps delete data for good",
-    "destructiveConfirm": "Delete the data of {{name}} now? This can't be undone.",
+    "destructiveTitle": "These steps can't be undone",
+    "destructiveConfirm": "Run these steps for {{name}} now? They can't be undone.",
     "step": {
       "choose": "Choose steps",
       "preview": "Preview",
@@ -868,7 +877,8 @@
       "blockSignIn": "Block sign-in",
       "revokeSessions": "Sign out of all sessions",
       "removeGroups": "Remove from groups",
-      "removeLicenses": "Remove licenses"
+      "removeLicenses": "Remove licenses",
+      "convertToShared": "Convert to a shared mailbox"
     },
     "status": {
       "WOULD_SUCCEED": "Will work",

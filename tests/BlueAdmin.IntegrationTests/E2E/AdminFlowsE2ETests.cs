@@ -377,17 +377,24 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var ticked = drawer.Locator("input[type=checkbox]:checked");
         while (await ticked.CountAsync() > 0) await ticked.First.UncheckAsync();
         await drawer.GetByRole(AriaRole.Checkbox, new() { Name = "Delete the data now" }).First.CheckAsync();
+        // Converting to a shared mailbox (BlueID 1.24) replaces removing licenses and asks who owns the mailbox.
+        var removeLicenses = drawer.GetByRole(AriaRole.Checkbox, new() { Name = "Remove licenses" });
+        await removeLicenses.CheckAsync();
+        await drawer.GetByRole(AriaRole.Checkbox, new() { Name = "Convert to a shared mailbox" }).CheckAsync();
+        (await removeLicenses.IsCheckedAsync()).Should().BeFalse();
+        await drawer.GetByText("Mailbox owner").WaitForAsync();
         await AssertAccessibleAsync(page, "offboarding");
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Preview" }).ClickAsync();
         await drawer.GetByText("Nothing has changed yet").WaitForAsync();
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Run" }).ClickAsync();
-        await page.GetByRole(AriaRole.Dialog, new() { Name = "These steps delete data for good" }).GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
-        await page.GetByRole(AriaRole.Dialog, new() { Name = "Delete the data of Leaving Person now? This can't be undone." }).GetByRole(AriaRole.Button, new() { Name = "Run" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "These steps can't be undone" }).GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "Run these steps for Leaving Person now? They can't be undone." }).GetByRole(AriaRole.Button, new() { Name = "Run" }).ClickAsync();
         var result = page.GetByRole(AriaRole.Dialog, new() { Name = "Offboard user" });
         await result.GetByRole(AriaRole.Status).GetByText(new Regex("^Completed")).WaitForAsync(new() { Timeout = 30_000 });
         (await result.InnerTextAsync()).Should().Contain("Done");
         await AssertAccessibleAsync(page, "offboarding result");
         fx.Mail.ExecutedSteps.Should().Contain(x => x.Sub == leaver.Id && x.Step == "wipeData");
+        leaver.ResourceKind.Should().Be("SHARED_MAILBOX");
         await page.Context.CloseAsync();
     }
 }

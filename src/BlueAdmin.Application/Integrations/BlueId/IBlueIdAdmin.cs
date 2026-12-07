@@ -27,6 +27,9 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/users/{id}/disable (contract 13).</summary>
     Task<SourceResult<bool>> DisableUserAsync(string id, string? displayName, CancellationToken ct);
 
+    /// <summary>POST /admin/v1/users/{id}/convert-to-shared-mailbox (contract 1.24, 8.6): same sub and addresses; sign-in, roles and licenses go. One way only.</summary>
+    Task<SourceResult<bool>> ConvertToSharedMailboxAsync(string id, string? ownerId, string? displayName, CancellationToken ct);
+
     /// <summary>POST /admin/v1/users/{id}/enable (contract 1.23, OpenAPI).</summary>
     Task<SourceResult<bool>> EnableUserAsync(string id, string? displayName, CancellationToken ct);
 

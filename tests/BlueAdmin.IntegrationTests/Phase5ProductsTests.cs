@@ -201,6 +201,61 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Offboarding_converts_the_leaver_to_a_shared_mailbox_after_the_product_steps()
+    {
+        var leaver = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("shared") + "@acme.test", "Shared Leaver");
+        leaver.Licenses.Add("mail.standard");
+        var owner = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("owner") + "@acme.test", "Owner");
+        var lead = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("lead") + "@acme.test", "Lead");
+        fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("report") + "@acme.test", "Report").ManagerId = lead.Id;
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+
+        var plan = await b.GetJsonAsync<JsonElement>($"/api/users/{leaver.Id}/offboarding");
+        var convert = plan.GetProperty("directory").EnumerateArray().Single(d => d.GetProperty("id").GetString() == "convertToShared");
+        convert.GetProperty("defaultSelected").GetBoolean().Should().BeFalse();
+        convert.GetProperty("destructive").GetBoolean().Should().BeTrue("BlueID 1.24: the conversion can't be undone");
+        convert.GetProperty("conflicts").EnumerateArray().Select(c => c.GetString()).Should().BeEquivalentTo(["removeLicenses", "revokeSessions", "blockSignIn"]);
+
+        var mail = new object[] { new { product = "MAIL", steps = new[] { new { id = "keepData", parameters = new Dictionary<string, object> { ["grantTo"] = owner.Id } } } } };
+        var conflict = await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding/preview", new { directory = new[] { "convertToShared", "removeLicenses" }, products = mail });
+        (await Json(conflict)).GetProperty("code").GetString().Should().Be("step_conflict");
+        var toSelf = await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding/preview", new { directory = new[] { "convertToShared" }, products = mail, sharedMailboxOwner = leaver.Id });
+        (await Json(toSelf)).GetProperty("code").GetString().Should().Be("owner_invalid");
+
+        var leadPreview = await Json(await b.SendAsync(HttpMethod.Post, $"/api/users/{lead.Id}/offboarding/preview", new { directory = new[] { "convertToShared" } }));
+        var leadItem = leadPreview.EnumerateArray().Single();
+        leadItem.GetProperty("status").GetString().Should().Be("WOULD_FAIL");
+        leadItem.GetProperty("code").GetString().Should().Be("user_has_direct_reports");
+
+        var input = new { directory = new[] { "removeGroups", "convertToShared" }, products = mail, sharedMailboxOwner = owner.Id };
+        var preview = await Json(await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding/preview", input));
+        preview.EnumerateArray().Single(x => x.GetProperty("key").GetString() == "ID:convertToShared").GetProperty("status").GetString().Should().Be("WOULD_SUCCEED");
+        leaver.AccountType.Should().Be("MEMBER");
+
+        // The mailbox steps run while the license is still there; the conversion then ends it.
+        var licensedAtStep = new List<bool>();
+        fx.Mail.OnStepExecuted = (sub, _) => { if (sub == leaver.Id) licensedAtStep.Add(leaver.Licenses.Contains("mail.standard") && leaver.AccountType == "MEMBER"); };
+        var run = await b.SendAsync(HttpMethod.Post, $"/api/users/{leaver.Id}/offboarding", input);
+        run.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var opId = (await Json(run)).GetProperty("id").GetString();
+        JsonElement op = default;
+        for (var i = 0; i < 100; i++)
+        {
+            op = await b.GetJsonAsync<JsonElement>($"/api/operations/{opId}");
+            if (op.GetProperty("state").GetString() is not ("Queued" or "Running")) break;
+            await Task.Delay(100);
+        }
+        fx.Mail.OnStepExecuted = null;
+        op.GetProperty("state").GetString().Should().Be("Succeeded");
+        licensedAtStep.Should().Equal(true);
+        leaver.AccountType.Should().Be("RESOURCE");
+        leaver.ResourceKind.Should().Be("SHARED_MAILBOX");
+        leaver.ManagerId.Should().Be(owner.Id);
+        leaver.Licenses.Should().BeEmpty();
+        (await fx.AuditCountAsync("user.convertToShared", leaver.Id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Service_settings_are_drawn_by_descriptor_and_written_with_etag()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

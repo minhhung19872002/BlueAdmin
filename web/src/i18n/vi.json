@@ -235,6 +235,12 @@
     "field_read_only": "Trường này không sửa được.",
     "product_not_found": "Sản phẩm không tồn tại.",
     "cannot_offboard_self": "Bạn không thể tự cho mình nghỉ việc.",
+    "user_not_convertible": "Chỉ thành viên mới đổi được thành hộp thư dùng chung (không phải khách hay tài khoản tài nguyên).",
+    "user_has_direct_reports": "Người này còn quản lý người khác hoặc sở hữu tài khoản tài nguyên. Hãy giao người quản lý hoặc chủ sở hữu mới trước.",
+    "user_source_managed": "Người này được đồng bộ từ thư mục khác, nơi đó sẽ đưa họ trở lại thành người.",
+    "cannot_convert_self": "Bạn không thể đổi tài khoản của chính mình.",
+    "user_is_emergency_account": "Không đổi được tài khoản truy cập khẩn cấp.",
+    "owner_invalid": "Chọn người khác làm chủ hộp thư.",
     "step_unknown": "Bước không tồn tại.",
     "no_steps": "Chọn ít nhất một bước.",
     "duplicate_product": "Một sản phẩm bị lặp.",
@@ -856,9 +862,12 @@
     "run": "Chạy",
     "fieldError": "{{error}} — {{field}}",
     "previewHelp": "Chưa có gì thay đổi. Xem từng bước sẽ làm gì rồi chạy.",
+    "irreversible": "Không hoàn tác được",
+    "convertHelp": "Giữ hộp thư, địa chỉ và nhóm; đăng nhập, phiên, vai trò quản trị và giấy phép chấm dứt. Thay cho gỡ giấy phép, đăng xuất và chặn đăng nhập.",
+    "sharedOwner": "Chủ hộp thư",
     "destructive": "Xoá dữ liệu",
-    "destructiveTitle": "Các bước này xoá dữ liệu vĩnh viễn",
-    "destructiveConfirm": "Xoá dữ liệu của {{name}} ngay? Không hoàn tác được.",
+    "destructiveTitle": "Các bước này không hoàn tác được",
+    "destructiveConfirm": "Chạy các bước này cho {{name}} ngay? Không hoàn tác được.",
     "step": {
       "choose": "Chọn bước",
       "preview": "Xem trước",
@@ -868,7 +877,8 @@
       "blockSignIn": "Chặn đăng nhập",
       "revokeSessions": "Đăng xuất mọi phiên",
       "removeGroups": "Gỡ khỏi các nhóm",
-      "removeLicenses": "Gỡ giấy phép"
+      "removeLicenses": "Gỡ giấy phép",
+      "convertToShared": "Đổi thành hộp thư dùng chung"
     },
     "status": {
       "WOULD_SUCCEED": "Sẽ làm được",

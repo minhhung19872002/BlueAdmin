@@ -43,6 +43,11 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> DisableUserAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/disable", null, new AuditInfo("user.signin.block", "user", id, displayName), ct)).AsDone();
 
+    public async Task<SourceResult<bool>> ConvertToSharedMailboxAsync(string id, string? ownerId, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/users/" + Q(id) + "/convert-to-shared-mailbox",
+            ownerId is null ? new Dictionary<string, object>() : new Dictionary<string, object> { ["managerId"] = ownerId },
+            new AuditInfo("user.convertToShared", "user", id, displayName, ownerId is null ? null : new Dictionary<string, string> { ["owner"] = ownerId }), ct)).AsDone();
+
     public async Task<SourceResult<bool>> EnableUserAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/enable", null, new AuditInfo("user.signin.unblock", "user", id, displayName), ct)).AsDone();
 

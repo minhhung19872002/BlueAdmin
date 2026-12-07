@@ -11,6 +11,8 @@ import { OperationProgress } from './OperationProgress';
 
 type Params = Record<string, Record<string, unknown>>;
 
+const convertStep = 'convertToShared';
+
 /** Offboarding wizard (spec 6.2.7): choose steps → preview (dry run) → run in background with a result per step. */
 export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -23,6 +25,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   const [params, setParams] = useState<Params>({});
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
   const [operationId, setOperationId] = useState<string | null>(null);
+  const [owner, setOwner] = useState<Record<string, unknown>>({});
   const d = plan.data;
 
   const productSteps = useMemo(
@@ -36,6 +39,8 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
     d.directory.filter((x) => x.defaultSelected && x.capability.available).forEach((x) => initial.add(`ID:${x.id}`));
     productSteps.filter((x) => x.step.defaultSelected).forEach((x) => initial.add(x.key));
     setSelected(initial);
+    // The mailbox's owner after conversion starts as the manager (BlueID 8.6 keeps the manager when none is given).
+    setOwner({ owner: d.managerId });
     // Suggested values (e.g. the manager) come in each parameter's value (contract 6.1).
     setParams(Object.fromEntries(productSteps.map((x) => [x.key, Object.fromEntries((x.step.parameters ?? []).map((f) => [f.key, f.value]))])));
   }, [d, productSteps]);
@@ -56,12 +61,14 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
     return t('offboarding.fieldError', { error, field: f?.label ?? paramKey });
   };
 
-  const toggle = (key: string, on: boolean, s?: OffboardingStep, product?: string) => {
+  const toggle = (key: string, on: boolean, s?: Pick<OffboardingStep, 'conflicts' | 'requires'>, product?: string) => {
     const next = new Set(selected);
     if (on) {
       next.add(key);
       (s?.conflicts ?? []).forEach((c) => next.delete(`${product}:${c}`));
       (s?.requires ?? []).forEach((r) => next.add(`${product}:${r}`));
+      // BlueID steps declare conflicts one way; a step another one conflicts with clears it too.
+      if (product === 'ID') d?.directory.filter((x) => x.conflicts?.includes(key.slice(3))).forEach((x) => next.delete(`ID:${x.id}`));
     } else {
       next.delete(key);
     }
@@ -76,6 +83,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
         steps: productSteps.filter((x) => x.product === p.product && selected.has(x.key)).map((x) => ({ id: x.step.id, parameters: toWire(params[x.key] ?? {}) })),
       }))
       .filter((p) => p.steps.length > 0),
+    sharedMailboxOwner: selected.has(`ID:${convertStep}`) ? ((toWire(owner).owner as string | null | undefined) ?? undefined) : undefined,
   });
 
   const paramErrors = productSteps
@@ -92,7 +100,10 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   };
 
   const doRun = () => {
-    const destructive = productSteps.filter((x) => selected.has(x.key) && x.step.destructive);
+    const destructive = [
+      ...(d?.directory ?? []).filter((x) => x.destructive && selected.has(`ID:${x.id}`)).map((x) => ({ key: `ID:${x.id}` })),
+      ...productSteps.filter((x) => selected.has(x.key) && x.step.destructive),
+    ];
     const go = async () => {
       try {
         const op = await run.mutateAsync(input());
@@ -138,10 +149,23 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
               </Typography.Title>
               {d.directory.map((x) => (
                 <div key={x.id} className="ba-vertical">
-                  <Checkbox checked={selected.has(`ID:${x.id}`)} disabled={!x.capability.available} onChange={(e) => toggle(`ID:${x.id}`, e.target.checked)}>
+                  <Checkbox
+                    checked={selected.has(`ID:${x.id}`)}
+                    disabled={!x.capability.available}
+                    onChange={(e) => toggle(`ID:${x.id}`, e.target.checked, { conflicts: x.conflicts }, 'ID')}
+                  >
                     {t(`offboarding.directory.${x.id}`)}
-                    {x.count !== null && ` (${x.count})`}
+                    {x.count !== null && ` (${x.count})`} {x.destructive && <Tag color="error">{t('offboarding.irreversible')}</Tag>}
                   </Checkbox>
+                  {x.id === convertStep && <Typography.Text type="secondary">{t('offboarding.convertHelp')}</Typography.Text>}
+                  {x.id === convertStep && selected.has(`ID:${x.id}`) && (
+                    <DescriptorFormInline
+                      fields={[{ key: 'owner', type: 'user', label: t('offboarding.sharedOwner'), value: d.managerId, editable: true }]}
+                      values={owner}
+                      me={me}
+                      onChange={setOwner}
+                    />
+                  )}
                   {!x.capability.available && x.capability.awaitingRequest && (
                     <Typography.Text type="secondary">{t('state.AwaitingBlueId', { request: x.capability.awaitingRequest })}</Typography.Text>
                   )}

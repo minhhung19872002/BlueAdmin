@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace BlueAdmin.Application.Features.Products;
 
 /// <summary>A step BlueAdmin runs itself at BlueID (spec 6.2.7).</summary>
-public sealed record DirectoryStep(string Id, bool DefaultSelected, Capability Capability, int? Count);
+public sealed record DirectoryStep(string Id, bool DefaultSelected, Capability Capability, int? Count, IReadOnlyList<string>? Conflicts = null, bool Destructive = false);
 
 public sealed record ProductOffboarding(string Product, string Name, string? AdminCenterUrl, SourceDto<IReadOnlyList<OffboardingStep>> Steps);
 
@@ -20,7 +20,8 @@ public sealed record OffboardingPlanDto(string UserId, string DisplayName, strin
 
 public sealed record ProductStepsInput(string Product, IReadOnlyList<OffboardingSelection> Steps);
 
-public sealed record OffboardingInput(IReadOnlyList<string>? Directory, IReadOnlyList<ProductStepsInput>? Products);
+/// <summary><c>SharedMailboxOwner</c>: who owns the mailbox after <c>convertToShared</c>; empty keeps the manager (BlueID 8.6).</summary>
+public sealed record OffboardingInput(IReadOnlyList<string>? Directory, IReadOnlyList<ProductStepsInput>? Products, string? SharedMailboxOwner = null);
 
 /// <summary><c>Field</c>: the product's rejected parameter as "&lt;step&gt;.&lt;parameter&gt;", on the step it names.</summary>
 public sealed record PreviewItem(string Key, string Status, string? Code, string? Request, string? Message, string? Field = null);
@@ -31,13 +32,17 @@ public static class Offboard
     public const string RevokeSessions = "revokeSessions";
     public const string RemoveGroups = "removeGroups";
     public const string RemoveLicenses = "removeLicenses";
+    public const string ConvertToShared = "convertToShared";
 
     /// <summary>Order of BlueID steps: products first (they still hold the license and data), sign-in last.</summary>
-    public static readonly IReadOnlyList<string> DirectoryOrder = [RemoveGroups, RemoveLicenses, RevokeSessions, BlockSignIn];
+    public static readonly IReadOnlyList<string> DirectoryOrder = [RemoveGroups, ConvertToShared, RemoveLicenses, RevokeSessions, BlockSignIn];
+
+    /// <summary>The conversion ends sign-in, sessions and licenses itself; a mailbox whose license goes first is locked (BlueMail D43).</summary>
+    public static readonly IReadOnlyList<string> ConvertConflicts = [RemoveLicenses, RevokeSessions, BlockSignIn];
 
     public static Capability Capability(string id, IBlueIdAdmin blueIdAdmin) => id switch
     {
-        BlockSignIn or RevokeSessions => blueIdAdmin.AdminApiEnabled ? new(true, null) : new(false, "B-02"),
+        BlockSignIn or RevokeSessions or ConvertToShared => blueIdAdmin.AdminApiEnabled ? new(true, null) : new(false, "B-02"),
         _ => new(true, null),
     };
 
@@ -46,6 +51,8 @@ public static class Offboard
         if (userId == admin.Sub) throw AppException.Invalid("cannot_offboard_self", null);
         var dir = input.Directory ?? [];
         if (dir.Any(d => !DirectoryOrder.Contains(d))) throw AppException.Invalid("step_unknown", "directory");
+        if (dir.Contains(ConvertToShared) && dir.Any(ConvertConflicts.Contains)) throw AppException.Invalid("step_conflict", "directory");
+        if (input.SharedMailboxOwner is { } owner && (!dir.Contains(ConvertToShared) || owner == userId)) throw AppException.Invalid("owner_invalid", "sharedMailboxOwner");
         var prods = input.Products ?? [];
         if (dir.Count == 0 && prods.All(p => p.Steps.Count == 0)) throw AppException.Invalid("no_steps", null);
         if (prods.Select(p => p.Product).Distinct(StringComparer.Ordinal).Count() != prods.Count) throw AppException.Invalid("duplicate_product", "products");
@@ -86,6 +93,7 @@ public sealed class GetOffboardingPlanHandler(IBlueIdDirectory directory, IBlueI
         var dir = new List<DirectoryStep>
         {
             new(Offboard.RemoveGroups, true, Offboard.Capability(Offboard.RemoveGroups, blueIdAdmin), groups.Result.Value?.Items.Count(g => g.Membership != "DYNAMIC")),
+            new(Offboard.ConvertToShared, false, Offboard.Capability(Offboard.ConvertToShared, blueIdAdmin), null, Offboard.ConvertConflicts, true),
             new(Offboard.RemoveLicenses, true, Offboard.Capability(Offboard.RemoveLicenses, blueIdAdmin), licenses.Result.Value?.Items.Count(Offboard.IsDirect)),
             new(Offboard.RevokeSessions, true, Offboard.Capability(Offboard.RevokeSessions, blueIdAdmin), null),
             new(Offboard.BlockSignIn, true, Offboard.Capability(Offboard.BlockSignIn, blueIdAdmin), null),
@@ -121,11 +129,22 @@ public sealed class PreviewOffboardingHandler(IBlueIdDirectory directory, IBlueI
         foreach (var id in Offboard.DirectoryOrder.Where(d => (r.Input.Directory ?? []).Contains(d)))
         {
             var cap = Offboard.Capability(id, blueIdAdmin);
-            items.Add(cap.Available
-                ? new PreviewItem("ID:" + id, "WOULD_SUCCEED", null, null, null)
-                : new PreviewItem("ID:" + id, "WOULD_FAIL", "awaiting_blueid", cap.AwaitingRequest, null));
+            var refusal = cap.Available && id == Offboard.ConvertToShared ? await ConvertRefusalAsync(user, ct) : null;
+            items.Add(!cap.Available
+                ? new PreviewItem("ID:" + id, "WOULD_FAIL", "awaiting_blueid", cap.AwaitingRequest, null)
+                : refusal is not null
+                    ? new PreviewItem("ID:" + id, "WOULD_FAIL", refusal, null, null)
+                    : new PreviewItem("ID:" + id, "WOULD_SUCCEED", null, null, null));
         }
         return items;
+    }
+
+    /// <summary>What BlueID would refuse (contract 1.24, 8.6) that the directory already shows: not a member, or still someone's manager or owner.</summary>
+    private async Task<string?> ConvertRefusalAsync(DirectoryUser user, CancellationToken ct)
+    {
+        if (user.AccountType != "MEMBER") return "user_not_convertible";
+        var reports = await directory.DirectReportsAsync(user.Id, ct);
+        return reports.Value is { Items.Count: > 0 } ? "user_has_direct_reports" : null;
     }
 }
 
@@ -145,6 +164,7 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             .Concat(Offboard.DirectoryOrder.Where(d => (r.Input.Directory ?? []).Contains(d)).Select(d => new OperationItem { Key = "ID:" + d, Label = user.DisplayName }))
             .ToList();
         var parameters = new Dictionary<string, string> { ["userId"] = user.Id, ["userName"] = user.DisplayName };
+        if (r.Input.SharedMailboxOwner is { } owner) parameters["sharedMailboxOwner"] = owner;
         foreach (var (k, v) in requestIds) parameters["requestId:" + k] = v.ToString("D");
 
         var productResults = new Dictionary<string, IReadOnlyDictionary<string, OffboardingStepResult>>(StringComparer.Ordinal);
@@ -154,7 +174,7 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             var step = item.Key[(system.Length + 1)..];
             if (system == "ID")
             {
-                await RunDirectoryStepAsync(sp, user, step, token);
+                await RunDirectoryStepAsync(sp, user, step, r.Input.SharedMailboxOwner, token);
                 item.State = "Succeeded";
                 return;
             }
@@ -206,7 +226,7 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         return results;
     }
 
-    private static async Task RunDirectoryStepAsync(IServiceProvider sp, DirectoryUser user, string step, CancellationToken ct)
+    private static async Task RunDirectoryStepAsync(IServiceProvider sp, DirectoryUser user, string step, string? owner, CancellationToken ct)
     {
         var directory = sp.GetRequiredService<IBlueIdDirectory>();
         switch (step)
@@ -225,6 +245,9 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                 break;
             case Offboard.RevokeSessions:
                 (await sp.GetRequiredService<IBlueIdAdmin>().RevokeSessionsAsync(user.Id, user.DisplayName, ct)).OrThrow();
+                break;
+            case Offboard.ConvertToShared:
+                (await sp.GetRequiredService<IBlueIdAdmin>().ConvertToSharedMailboxAsync(user.Id, owner, user.DisplayName, ct)).OrThrow();
                 break;
             case Offboard.BlockSignIn:
                 (await sp.GetRequiredService<IBlueIdAdmin>().DisableUserAsync(user.Id, user.DisplayName, ct)).OrThrow();

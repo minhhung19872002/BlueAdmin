@@ -29,13 +29,14 @@ export interface OffboardingPlan {
   userPrincipalName: string;
   managerId: string | null;
   managerName: string | null;
-  directory: { id: string; defaultSelected: boolean; capability: Capability; count: number | null }[];
+  directory: { id: string; defaultSelected: boolean; capability: Capability; count: number | null; conflicts?: string[] | null; destructive?: boolean }[];
   products: { product: string; name: string; adminCenterUrl: string | null; steps: Source<OffboardingStep[]> }[];
 }
 
 export interface OffboardingInput {
   directory: string[];
   products: { product: string; steps: { id: string; parameters: Record<string, unknown> }[] }[];
+  sharedMailboxOwner?: string;
 }
 
 export interface PreviewItem {

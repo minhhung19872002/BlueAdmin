@@ -104,6 +104,26 @@ internal static class FakeAdminApi
                 return UserJson(u);
             });
         });
+        a.MapPost("/users/{id}/convert-to-shared-mailbox", async (HttpContext ctx, string id) =>
+        {
+            var body = await ReadAsync(ctx);
+            var owner = body.TryGetProperty("managerId", out var mg) ? mg.GetString() : null;
+            if (blueId.Data.Users.TryGetValue(id, out var target))
+            {
+                if (target.AccountType != "MEMBER") return Fail(422, "user_not_convertible");
+                if (blueId.Data.Users.Values.Any(x => x.ManagerId == id && x.DeletedAt is null)) return Fail(422, "user_has_direct_reports");
+            }
+            return await UserAction(ctx, blueId, id, UserWriters, u =>
+            {
+                u.AccountType = "RESOURCE";
+                u.ResourceKind = "SHARED_MAILBOX";
+                u.ManagerId = owner ?? u.ManagerId;
+                u.Licenses.Clear();
+                u.AdminRoles.Clear();
+                blueId.RevokeUserSessions(u.Id);
+                return UserJson(u);
+            });
+        });
         a.MapPut("/users/{id}/manager", async (HttpContext ctx, string id) =>
         {
             var body = await ReadAsync(ctx);
