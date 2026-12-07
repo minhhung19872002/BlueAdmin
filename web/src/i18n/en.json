@@ -403,7 +403,9 @@
     "migration_batch_not_found": "The batch no longer exists",
     "site_not_found": "The site no longer exists",
     "group_name_blocked": "The group name has a word the naming policy blocks.",
-    "group_name_policy": "The name is too long once the naming policy adds its prefix and suffix."
+    "group_name_policy": "The name is too long once the naming policy adds its prefix and suffix.",
+    "profile_field_disabled": "This profile field is turned off for your organization (Settings › Security & privacy).",
+    "profile_field_too_long": "This value is too long."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -509,7 +511,9 @@
       "mobilePhone": "Mobile phone",
       "businessPhone": "Office phone",
       "employeeId": "Employee ID",
-      "usageLocation": "Usage location (country code)"
+      "usageLocation": "Usage location (country code)",
+      "pronouns": "Pronouns",
+      "namePronunciation": "Name pronunciation"
     },
     "bulk": {
       "actions": "Actions for {{count}} selected",
@@ -1121,6 +1125,15 @@
         "domains": "Domains",
         "domainsHelp": "Subdomains are included. Up to 500.",
         "domainsRule": "Add at least one domain"
+      },
+      "profileFields": {
+        "title": "Pronouns and name pronunciation",
+        "help": "Let people show their pronouns and how to say their name on their profile in every Blue app. Admins can also set them on a user.",
+        "pronouns": "Pronouns",
+        "namePronunciation": "Name pronunciation",
+        "offConfirm": "Turn off {{field}}?",
+        "offHelp": "What everyone has entered is erased right away. Turning it back on starts empty.",
+        "turnOff": "Turn off and erase"
       }
     },
     "profile": {
@@ -1167,8 +1180,16 @@
         "accentColor": "Accent color",
         "signInMessage": "Message on the sign-in page",
         "termsUrl": "Terms of use (https)",
-        "privacyUrl": "Privacy statement (https)"
-      }
+        "privacyUrl": "Privacy statement (https)",
+        "helpdeskTitle": "Help desk name",
+        "helpdeskPhone": "Phone",
+        "helpdeskEmail": "Email",
+        "helpdeskUrl": "Website (https)"
+      },
+      "helpdesk": "Help desk",
+      "helpdeskHelp": "Every Blue app shows this contact instead of the provider’s support. Leave all fields empty to remove it.",
+      "helpdeskNone": "Not set: people see the provider’s support",
+      "httpsRule": "Use an https:// address"
     }
   },
   "health": {

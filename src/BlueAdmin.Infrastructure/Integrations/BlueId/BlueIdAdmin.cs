@@ -159,6 +159,8 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<TenantSettings>> GetTenantSettingsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/tenant", null, null, ct)).As<TenantSettings>();
 
+    private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web);
+
     public async Task<SourceResult<TenantSettings>> UpdateTenantSettingsAsync(TenantChange change, IReadOnlyCollection<string> changed, CancellationToken ct)
     {
         var body = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -166,7 +168,17 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         if (change.DefaultLocale is not null) body["defaultLocale"] = change.DefaultLocale;
         if (change.DefaultTimeZone is not null) body["defaultTimeZone"] = change.DefaultTimeZone;
         if (change.UsersMayConsent is not null) body["usersMayConsent"] = change.UsersMayConsent;
-        if (change.Profile is not null) body["profile"] = change.Profile;
+        if (change.Profile is not null)
+        {
+            // A profile without "helpdesk" keeps BlueID's; an empty one ({}) clears it (contract 1.30).
+            var profile = System.Text.Json.JsonSerializer.SerializeToNode(change.Profile with { Helpdesk = null }, JsonOptions)!.AsObject();
+            profile.Remove("helpdesk");
+            if (change.Profile.Helpdesk is { } h)
+            {
+                profile["helpdesk"] = h.IsEmpty ? new System.Text.Json.Nodes.JsonObject() : System.Text.Json.JsonSerializer.SerializeToNode(h, JsonOptions);
+            }
+            body["profile"] = profile;
+        }
         return (await Send(HttpMethod.Patch, "/tenant", body,
             new AuditInfo("org.profile.update", "org", "profile", change.Name, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct)).As<TenantSettings>();
     }

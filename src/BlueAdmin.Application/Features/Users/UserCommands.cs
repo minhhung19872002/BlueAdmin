@@ -195,8 +195,11 @@ public sealed record UpdateUser(string Id, string ETag, IReadOnlyDictionary<stri
     public static readonly IReadOnlySet<string> Editable = new HashSet<string>(StringComparer.Ordinal)
     {
         "displayName", "givenName", "familyName", "jobTitle", "department", "office", "mobilePhone", "businessPhone", "employeeId",
-        "managerId", "orgUnitId", "usageLocation",
+        "managerId", "orgUnitId", "usageLocation", "pronouns", "namePronunciation",
     };
+
+    /// <summary>(BlueID 1.30, B-24) Only when the tenant's profile-fields policy turns them on; an empty string clears them.</summary>
+    public static readonly IReadOnlyDictionary<string, int> ProfileFields = new Dictionary<string, int>(StringComparer.Ordinal) { ["pronouns"] = 40, ["namePronunciation"] = 100 };
 }
 
 public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediator) : IRequestHandler<UpdateUser, UserDetailDto>
@@ -213,6 +216,12 @@ public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediat
             var s = value.ValueKind == JsonValueKind.Null ? null : value.GetString()?.Trim();
             if (key == "displayName" && string.IsNullOrEmpty(s)) throw AppException.Invalid("display_name_invalid", key);
             if (s is { Length: > 256 }) throw AppException.Invalid("too_long", key);
+            if (UpdateUser.ProfileFields.TryGetValue(key, out var max))
+            {
+                if (s is not null && s.Length > max) throw AppException.Invalid("profile_field_too_long", key);
+                changes[key] = s ?? "";
+                continue;
+            }
             changes[key] = string.IsNullOrEmpty(s) ? null : s;
         }
         if (changes.TryGetValue("managerId", out var mgr) && Equals(mgr, r.Id)) throw AppException.Invalid("manager_self", "managerId");

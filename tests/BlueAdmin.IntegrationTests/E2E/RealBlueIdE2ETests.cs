@@ -444,8 +444,8 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
         await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
         var security = await Read("/api/settings/security");
-        foreach (var key in new[] { "passwordPolicy", "defaultMfa", "tokenPolicy", "selfServiceReset", "guestInvitations" })
-            security.GetProperty(key).GetProperty("state").GetString().Should().Be("Ok", key + " comes from /admin/v1/policies (B-03; self-service reset 1.25, B-20; guest invitations 1.26)");
+        foreach (var key in new[] { "passwordPolicy", "defaultMfa", "tokenPolicy", "selfServiceReset", "guestInvitations", "profileFields" })
+            security.GetProperty(key).GetProperty("state").GetString().Should().Be("Ok", key + " comes from /admin/v1/policies (B-03; self-service reset 1.25, B-20; guest invitations 1.26; profile fields 1.30, B-24)");
         // Self-service reset (1.25, B-20): a round trip of one field, then back as it was.
         var secondFactor = security.GetProperty("selfServiceReset").GetProperty("value").GetProperty("secondFactor").GetString()!;
         foreach (var value in new[] { secondFactor == "REQUIRED" ? "IF_REGISTERED" : "REQUIRED", secondFactor })
@@ -474,6 +474,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var org = await Read("/api/settings/profile");
         org.GetProperty("settings").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/tenant (B-03)");
         org.GetProperty("brandingValue").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/branding (B-03)");
+        org.GetProperty("settings").GetProperty("value").GetProperty("dataRegion").ValueKind.Should().Be(JsonValueKind.String, "GET /admin/v1/tenant has dataRegion (1.30, B-25)");
         var profileValue = org.GetProperty("settings").GetProperty("value").GetProperty("profile");
         output.WriteLine("tenant profile before: " + profileValue.GetRawText());
         string? contact = profileValue.ValueKind == JsonValueKind.Object && profileValue.TryGetProperty("technicalContactName", out var tc) ? tc.GetString() : null;

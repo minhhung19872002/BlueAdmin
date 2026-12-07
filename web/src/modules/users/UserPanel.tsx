@@ -14,7 +14,12 @@ import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { RenameDialog } from './RenameDialog';
 import { ApiError, signInUrl } from '../../api/client';
 
-const profileFields = ['displayName', 'givenName', 'familyName', 'jobTitle', 'department', 'office', 'mobilePhone', 'businessPhone', 'employeeId', 'usageLocation'] as const;
+const profileFields = [
+  'displayName', 'givenName', 'familyName', 'jobTitle', 'department', 'office', 'mobilePhone', 'businessPhone', 'employeeId', 'usageLocation',
+  // BlueID 1.30 (B-24): saved only while the organization turns them on (Settings › Security & privacy).
+  'pronouns', 'namePronunciation',
+] as const;
+const maxLength: Partial<Record<(typeof profileFields)[number], number>> = { usageLocation: 2, pronouns: 40, namePronunciation: 100 };
 type ProfileField = (typeof profileFields)[number];
 
 /** One user (spec 6.2.4): account, licenses and apps, a tab per product, recent sign-ins. */
@@ -178,7 +183,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
         <div className="ba-form-grid">
           {profileFields.map((f) => (
             <Form.Item key={f} name={f} label={t(`users.field.${f}`)} rules={f === 'displayName' ? [{ required: true, message: t('users.required') }] : []}>
-              <Input maxLength={f === 'usageLocation' ? 2 : 256} />
+              <Input maxLength={maxLength[f] ?? 256} />
             </Form.Item>
           ))}
         </div>

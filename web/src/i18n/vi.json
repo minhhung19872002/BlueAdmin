@@ -403,7 +403,9 @@
     "migration_batch_not_found": "Đợt chuyển không còn",
     "site_not_found": "Site không còn",
     "group_name_blocked": "Tên nhóm có từ bị chính sách đặt tên chặn.",
-    "group_name_policy": "Tên quá dài sau khi chính sách đặt tên thêm tiền tố và hậu tố."
+    "group_name_policy": "Tên quá dài sau khi chính sách đặt tên thêm tiền tố và hậu tố.",
+    "profile_field_disabled": "Trường hồ sơ này đang tắt cho tổ chức (Cài đặt › Bảo mật và quyền riêng tư).",
+    "profile_field_too_long": "Giá trị quá dài."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -509,7 +511,9 @@
       "mobilePhone": "Điện thoại di động",
       "businessPhone": "Điện thoại cơ quan",
       "employeeId": "Mã nhân viên",
-      "usageLocation": "Quốc gia sử dụng (mã)"
+      "usageLocation": "Quốc gia sử dụng (mã)",
+      "pronouns": "Đại từ nhân xưng",
+      "namePronunciation": "Cách đọc tên"
     },
     "bulk": {
       "actions": "Thao tác cho {{count}} người đã chọn",
@@ -1121,6 +1125,15 @@
         "domains": "Tên miền",
         "domainsHelp": "Gồm cả tên miền con. Tối đa 500.",
         "domainsRule": "Thêm ít nhất một tên miền"
+      },
+      "profileFields": {
+        "title": "Đại từ nhân xưng và cách đọc tên",
+        "help": "Cho mọi người hiện đại từ nhân xưng và cách đọc tên trên hồ sơ trong mọi ứng dụng Blue. Quản trị viên cũng đặt được cho người dùng.",
+        "pronouns": "Đại từ nhân xưng",
+        "namePronunciation": "Cách đọc tên",
+        "offConfirm": "Tắt {{field}}?",
+        "offHelp": "Những gì mọi người đã nhập bị xoá ngay. Bật lại sẽ bắt đầu trống.",
+        "turnOff": "Tắt và xoá"
       }
     },
     "profile": {
@@ -1167,8 +1180,16 @@
         "accentColor": "Màu nhấn",
         "signInMessage": "Lời nhắn trên trang đăng nhập",
         "termsUrl": "Điều khoản sử dụng (https)",
-        "privacyUrl": "Tuyên bố quyền riêng tư (https)"
-      }
+        "privacyUrl": "Tuyên bố quyền riêng tư (https)",
+        "helpdeskTitle": "Tên bộ phận hỗ trợ",
+        "helpdeskPhone": "Điện thoại",
+        "helpdeskEmail": "Email",
+        "helpdeskUrl": "Trang web (https)"
+      },
+      "helpdesk": "Bộ phận hỗ trợ",
+      "helpdeskHelp": "Mọi ứng dụng Blue hiện liên hệ này thay cho hỗ trợ của nhà cung cấp. Để trống mọi ô để gỡ.",
+      "helpdeskNone": "Chưa đặt: người dùng thấy hỗ trợ của nhà cung cấp",
+      "httpsRule": "Dùng địa chỉ https://"
     }
   },
   "health": {

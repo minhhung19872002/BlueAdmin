@@ -42,6 +42,10 @@ public sealed record DirectoryUser
     public string? EmployeeId { get; init; }
     public string? ManagerId { get; init; }
     public string? OrgUnitId { get; init; }
+
+    /// <summary>(1.30, B-24) Null when the tenant's profile-fields policy has the field off.</summary>
+    public string? Pronouns { get; init; }
+    public string? NamePronunciation { get; init; }
     public string AccountType { get; init; } = "MEMBER";
     public string? HomeTenantId { get; init; }
     public string? Source { get; init; }
@@ -295,6 +299,20 @@ public sealed record TenantProfile
     public string? Phone { get; init; }
     public string? TechnicalContactName { get; init; }
     public string? TechnicalContactEmail { get; init; }
+
+    /// <summary>(1.30, B-25) The organization's own help desk, shown by every Blue app. Not sent in a PATCH keeps it; <c>{}</c> clears it.</summary>
+    public TenantHelpdesk? Helpdesk { get; init; }
+}
+
+public sealed record TenantHelpdesk
+{
+    public string? Title { get; init; }
+    public string? Phone { get; init; }
+    public string? Email { get; init; }
+    public string? Url { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsEmpty => Title is null && Phone is null && Email is null && Url is null;
 }
 
 /// <summary>GET /admin/v1/tenant.</summary>
@@ -309,6 +327,9 @@ public sealed record TenantSettings
     public string? Type { get; init; }
     public bool UsersMayConsent { get; init; }
     public TenantProfile? Profile { get; init; }
+
+    /// <summary>(1.30, B-25) Where the tenant's data lives; read-only.</summary>
+    public string? DataRegion { get; init; }
 }
 
 /// <summary>PATCH /admin/v1/tenant: null leaves a field as it is.</summary>

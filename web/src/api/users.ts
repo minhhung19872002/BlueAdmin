@@ -51,6 +51,9 @@ export interface DirectoryUser {
   mail: string | null;
   jobTitle: string | null;
   department: string | null;
+  /** (BlueID 1.30) Null while the tenant's policy has the field off. */
+  pronouns?: string | null;
+  namePronunciation?: string | null;
   office: string | null;
   mobilePhone: string | null;
   businessPhone: string | null;

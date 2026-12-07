@@ -215,6 +215,46 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Turns_on_pronouns_and_sets_them_on_a_user(int width, int height)
+    {
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "pr." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Pronoun Person");
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/security");
+            var toggle = page.GetByRole(AriaRole.Switch, new() { Name = "Pronouns", Exact = true });
+            await toggle.ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByText("Saved in BlueID").First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"profile fields {width}x{height}");
+
+            await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Pronoun Person" });
+            await panel.GetByLabel("Pronouns", new() { Exact = true }).FillAsync("they/them");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            person.Pronouns.Should().Be("they/them");
+
+            // Turning it off warns first, then erases.
+            await page.GotoAsync(fx.BaseUrl + "/settings/security");
+            await page.GetByRole(AriaRole.Switch, new() { Name = "Pronouns", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
+            var confirm = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Turn off Pronouns?" });
+            await AssertAccessibleAsync(page, $"profile fields off {width}x{height}");
+            await confirm.GetByRole(AriaRole.Button, new() { Name = "Turn off and erase" }).ClickAsync();
+            await confirm.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            for (var i = 0; i < 50 && person.Pronouns is not null; i++) await Task.Delay(100);
+            person.Pronouns.Should().BeNull();
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(Infrastructure.BlueAdminFixture.TenantA + "/profile-fields", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Edits_the_organization_and_its_branding_in_BlueID()
     {
@@ -230,12 +270,15 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit organization" });
             await dialog.GetByLabel("Name", new() { Exact = true }).FillAsync("Acme From E2E");
             await dialog.GetByLabel("City").FillAsync("Đà Nẵng");
+            await dialog.GetByLabel("Website (https)").FillAsync("https://help.acme.test");
             await AssertAccessibleAsync(page, "edit organization");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
             await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
             await page.GetByText("Acme From E2E").First.WaitForAsync();
             tenant.Name.Should().Be("Acme From E2E");
             tenant.Profile["city"]!.GetValue<string>().Should().Be("Đà Nẵng");
+            tenant.Profile["helpdesk"]!["url"]!.GetValue<string>().Should().Be("https://help.acme.test");
+            await page.GetByText("https://help.acme.test").WaitForAsync();
 
             await page.GetByLabel("Name on the sign-in page").FillAsync("Acme");
             var saved = await page.RunAndWaitForResponseAsync(

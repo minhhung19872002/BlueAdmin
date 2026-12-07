@@ -177,7 +177,7 @@ internal static class FakeAdminApi
         object TenantJson(FakeTenant t) => new
         {
             id = Uuid("tenant/" + t.Id), name = t.Name, slug = t.Id, defaultLocale = t.DefaultLocale, defaultTimeZone = t.DefaultTimeZone, status = "ACTIVE", type = "CUSTOMER",
-            usersMayConsent = t.UsersMayConsent, profile = t.Profile,
+            usersMayConsent = t.UsersMayConsent, profile = t.Profile, dataRegion = "VN",
         };
         a.MapGet("/overview", async (HttpContext ctx) =>
         {
@@ -212,7 +212,18 @@ internal static class FakeAdminApi
             if (b.TryGetProperty("defaultLocale", out var l)) t.DefaultLocale = l.GetString()!;
             if (b.TryGetProperty("defaultTimeZone", out var z)) t.DefaultTimeZone = z.GetString()!;
             if (b.TryGetProperty("usersMayConsent", out var u)) t.UsersMayConsent = u.GetBoolean();
-            if (b.TryGetProperty("profile", out var p)) t.Profile = System.Text.Json.Nodes.JsonNode.Parse(p.GetRawText())!.AsObject();
+            if (b.TryGetProperty("profile", out var p))
+            {
+                // (1.30) A profile without "helpdesk" keeps the stored one; {} clears it; the URL must be https.
+                var next = System.Text.Json.Nodes.JsonNode.Parse(p.GetRawText())!.AsObject();
+                if (next["helpdesk"] is System.Text.Json.Nodes.JsonObject hd)
+                {
+                    if (hd["url"]?.GetValue<string>() is { } url && !url.StartsWith("https://", StringComparison.Ordinal)) return Fail(400, "profile_url_invalid", "profile.helpdesk.url");
+                    if (hd.Count == 0) next.Remove("helpdesk");
+                }
+                else if (t.Profile?["helpdesk"] is { } kept) next["helpdesk"] = kept.DeepClone();
+                t.Profile = next;
+            }
             return Ok(TenantJson(t));
         });
         a.MapGet("/branding", async (HttpContext ctx) =>
@@ -754,6 +765,7 @@ internal static class FakeAdminApi
             // Contract 1.26 default: as before 1.26, admins invite anyone.
             // Contract 1.29 default: off.
             "license-auto-claim" => new() { ["enabled"] = false, ["rules"] = new System.Text.Json.Nodes.JsonArray() },
+            "profile-fields" => new() { ["pronouns"] = false, ["namePronunciation"] = false },
             "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
             "self-service-reset" => new()
             {
@@ -762,7 +774,7 @@ internal static class FakeAdminApi
             },
             _ => new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() },
         });
-        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations", "license-auto-claim" })
+        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations", "license-auto-claim", "profile-fields" })
         {
             a.MapGet("/policies/" + kind, async (HttpContext ctx) =>
             {
@@ -809,6 +821,15 @@ internal static class FakeAdminApi
                     if (groups.Any(g => !blueId.Data.Groups.TryGetValue(g, out var grp) || grp.TenantId != c.Tid)) return Fail(400, "group_not_found", "groupIds");
                 }
                 var policy = PolicyOf(c.Tid, kind);
+                if (kind == "profile-fields")
+                {
+                    // D69: turning a field off erases what people had entered.
+                    foreach (var u in blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid))
+                    {
+                        if (body["pronouns"]?.GetValue<bool>() == false) u.Pronouns = null;
+                        if (body["namePronunciation"]?.GetValue<bool>() == false) u.NamePronunciation = null;
+                    }
+                }
                 foreach (var (k, v) in body.ToList()) policy[k] = v?.DeepClone();
                 return Ok(policy.DeepClone());
             });

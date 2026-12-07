@@ -43,7 +43,7 @@ internal static class FakeDirectoryApi
     internal static object UserJson(FakeUser u) => new
     {
         id = u.Id, tenantId = u.TenantId, userPrincipalName = u.Upn, displayName = u.DisplayName, givenName = u.GivenName, familyName = u.FamilyName,
-        mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }, jobTitle = u.JobTitle, department = u.Department,
+        mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }, jobTitle = u.JobTitle, department = u.Department, pronouns = u.Pronouns, namePronunciation = u.NamePronunciation,
         office = (string?)null, mobilePhone = (string?)null, businessPhone = (string?)null, employeeId = (string?)null, managerId = u.ManagerId,
         orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = "LOCAL", externalId = (string?)null,
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
@@ -177,6 +177,17 @@ internal static class FakeDirectoryApi
                     case "givenName": u.GivenName = p.Value.GetString(); break;
                     case "familyName": u.FamilyName = p.Value.GetString(); break;
                     case "managerId": u.ManagerId = p.Value.GetString(); break;
+                    case "pronouns" or "namePronunciation":
+                    {
+                        // Contract 1.30: only when the policy turns the field on; "" clears.
+                        var on = blueId.Policies.TryGetValue(c.Tid + "/profile-fields", out var pf) && (pf[p.Name]?.GetValue<bool>() ?? false);
+                        if (!on) return Fail(400, "profile_field_disabled", p.Name);
+                        var v = p.Value.GetString();
+                        if (v is { Length: > 0 } && v.Length > (p.Name == "pronouns" ? 40 : 100)) return Fail(400, "profile_field_too_long", p.Name);
+                        if (p.Name == "pronouns") u.Pronouns = string.IsNullOrEmpty(v) ? null : v;
+                        else u.NamePronunciation = string.IsNullOrEmpty(v) ? null : v;
+                        break;
+                    }
                     default: return Fail(400, "validation_failed", p.Name);
                 }
             }

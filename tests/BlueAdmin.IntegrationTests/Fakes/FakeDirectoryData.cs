@@ -13,6 +13,10 @@ public sealed class FakeUser
     public string? GivenName { get; set; }
     public string? FamilyName { get; set; }
     public string? JobTitle { get; set; }
+
+    /// <summary>(1.30, B-24) Only when the tenant's profile-fields policy turns the field on.</summary>
+    public string? Pronouns { get; set; }
+    public string? NamePronunciation { get; set; }
     public string? Department { get; set; }
     public string? ManagerId { get; set; }
     public string? OrgUnitId { get; set; }

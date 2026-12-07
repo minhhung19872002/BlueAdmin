@@ -69,6 +69,7 @@ export interface SecuritySettings {
   defaultMfa: Source<Record<string, unknown>>;
   selfServiceReset: Source<Record<string, unknown>>;
   guestInvitations: Source<Record<string, unknown>>;
+  profileFields: Source<Record<string, unknown>> | null;
   products: ProductSettings[];
   canEdit: boolean;
 }
@@ -86,7 +87,17 @@ export interface TenantSettings {
   defaultLocale: string | null;
   defaultTimeZone: string | null;
   usersMayConsent: boolean;
-  profile: Record<string, string | null> | null;
+  profile: { [key: string]: string | null | TenantHelpdesk | undefined; helpdesk?: TenantHelpdesk | null } | null;
+  /** (BlueID 1.30) Read-only. */
+  dataRegion?: string | null;
+}
+
+/** The organization's own help desk, shown by every Blue app (BlueID 1.30, B-25). */
+export interface TenantHelpdesk {
+  title: string | null;
+  phone: string | null;
+  email: string | null;
+  url: string | null;
 }
 
 export interface Branding {

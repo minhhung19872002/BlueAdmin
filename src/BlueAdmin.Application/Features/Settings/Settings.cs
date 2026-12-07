@@ -69,7 +69,8 @@ public sealed record SecuritySettingsDto(
     SourceDto<JsonElement> SelfServiceReset,
     IReadOnlyList<ProductSecurityDto> Products,
     SourceDto<JsonElement> GuestInvitations,
-    bool CanEdit);
+    bool CanEdit,
+    SourceDto<JsonElement>? ProfileFields = null);
 
 /// <summary>BlueID's tenant policies (contract 1.23, B-03) and the fields BlueAdmin lets an admin change in each.</summary>
 public static class BlueIdPolicies
@@ -83,6 +84,8 @@ public static class BlueIdPolicies
         ["self-service-reset"] = new HashSet<string>(StringComparer.Ordinal) { "enabled", "appliesTo", "groupIds", "emailMethods", "secondFactor" },
         // Contract 1.26: who may invite guests and to which domains (A-064).
         ["guest-invitations"] = new HashSet<string>(StringComparer.Ordinal) { "whoMayInvite", "domainMode", "domains" },
+        // Contract 1.30 (B-24): pronouns and name pronunciation on profiles. Turning one off erases the stored values (D69).
+        ["profile-fields"] = new HashSet<string>(StringComparer.Ordinal) { "pronouns", "namePronunciation" },
     };
 }
 
@@ -161,6 +164,7 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
         var mfa = await Policy("mfa");
         var selfServiceReset = await Policy("self-service-reset");
         var guestInvitations = await Policy("guest-invitations");
+        var profileFields = await Policy("profile-fields");
         var perProduct = await Task.WhenAll(products.Products.Select(async p =>
         {
             var doc = await products.GetSettingsAsync(p.Key, ct);
@@ -171,7 +175,8 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
         return new SecuritySettingsDto(token, password, mfa, selfServiceReset,
             perProduct.Where(x => x.Settings.State != "Ok" || (x.Settings.Value.TryGetProperty("fields", out var f) && f.GetArrayLength() > 0)).ToList(),
             guestInvitations,
-            admin.Has(Permission.SecuritySettingsWrite));
+            admin.Has(Permission.SecuritySettingsWrite),
+            profileFields);
     }
 }
 
@@ -225,6 +230,8 @@ public sealed class UpdateOrgSettingsHandler(IBlueIdAdmin blueIdAdmin, ISender m
         if (r.DefaultTimeZone is not null && !TimeZoneInfo.TryFindSystemTimeZoneById(r.DefaultTimeZone, out _)) throw AppException.Invalid("time_zone_invalid", "defaultTimeZone");
         var profile = r.Profile is null ? null : Merge(r.Profile, current.Profile ?? new TenantProfile());
         if (profile?.TechnicalContactEmail is { } email && !System.Net.Mail.MailAddress.TryCreate(email, out _)) throw AppException.Invalid("email_invalid", "profile.technicalContactEmail");
+        if (profile?.Helpdesk?.Email is { } hdEmail && !System.Net.Mail.MailAddress.TryCreate(hdEmail, out _)) throw AppException.Invalid("email_invalid", "profile.helpdesk.email");
+        if (profile?.Helpdesk?.Url is { } hdUrl && !(Uri.TryCreate(hdUrl, UriKind.Absolute, out var hu) && hu.Scheme == Uri.UriSchemeHttps)) throw AppException.Invalid("profile_url_invalid", "profile.helpdesk.url");
         var change = new TenantChange(
             name == current.Name ? null : name,
             r.DefaultLocale == current.DefaultLocale ? null : r.DefaultLocale,
@@ -249,7 +256,20 @@ public sealed class UpdateOrgSettingsHandler(IBlueIdAdmin blueIdAdmin, ISender m
             Phone = C(p.Phone, current.Phone, 32, "phone"),
             TechnicalContactName = C(p.TechnicalContactName, current.TechnicalContactName, 128, "technicalContactName"),
             TechnicalContactEmail = C(p.TechnicalContactEmail, current.TechnicalContactEmail, 254, "technicalContactEmail"),
+            Helpdesk = Helpdesk(p.Helpdesk, current.Helpdesk),
         };
+
+        // Not sent: keep. Every field emptied: clear (sent as {}), or nothing to do when there was none.
+        static TenantHelpdesk? Helpdesk(TenantHelpdesk? h, TenantHelpdesk? old)
+        {
+            if (h is null) return old;
+            var merged = new TenantHelpdesk
+            {
+                Title = C(h.Title, old?.Title, 100, "helpdesk.title"), Phone = C(h.Phone, old?.Phone, 32, "helpdesk.phone"),
+                Email = C(h.Email, old?.Email, 254, "helpdesk.email"), Url = C(h.Url, old?.Url, 2048, "helpdesk.url"),
+            };
+            return merged.IsEmpty && old is null ? null : merged;
+        }
     }
 }
 

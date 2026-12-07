@@ -514,6 +514,22 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
             tenant.Profile["city"].Should().BeNull("an empty field is cleared");
             (await Json(ok)).GetProperty("settings").GetProperty("value").GetProperty("profile").GetProperty("technicalContactEmail").GetString().Should().Be("it@acme.test");
 
+            // Help desk contact and data region (BlueID 1.30, B-25): not sent keeps it, all fields emptied clears it.
+            (await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { profile = new { helpdesk = new { url = "http://help.acme.test" } } }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { profile = new { helpdesk = new { email = "nope" } } }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { profile = new { helpdesk = new { title = "IT desk", email = "help@acme.test", url = "https://help.acme.test" } } }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            tenant.Profile["helpdesk"]!["email"]!.GetValue<string>().Should().Be("help@acme.test");
+            var kept = await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { profile = new { phone = "+84 24 1111 1111" } });
+            var settings = (await Json(kept)).GetProperty("settings").GetProperty("value");
+            settings.GetProperty("profile").GetProperty("helpdesk").GetProperty("title").GetString().Should().Be("IT desk");
+            settings.GetProperty("dataRegion").GetString().Should().Be("VN");
+            (await b.SendAsync(HttpMethod.Patch, "/api/settings/profile/organization", new { profile = new { helpdesk = new { title = "", email = "", url = "" } } }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            tenant.Profile["helpdesk"].Should().BeNull("emptying every field clears the help desk");
+
             (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding", new { accentColor = "blue" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding", new { termsUrl = "http://acme.test/terms" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding", new { displayName = "Acme", accentColor = "#1A2B3C", termsUrl = "https://acme.test/terms" }))

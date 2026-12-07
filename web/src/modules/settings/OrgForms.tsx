@@ -63,6 +63,24 @@ export function EditOrgModal({ settings, onClose }: { settings: TenantSettings; 
             <Input maxLength={254} />
           </Form.Item>
         </Space>
+        <Typography.Title level={2} className="ba-h3">
+          {t('settings.profile.helpdesk')}
+        </Typography.Title>
+        <Typography.Paragraph type="secondary">{t('settings.profile.helpdeskHelp')}</Typography.Paragraph>
+        <Form.Item name={['profile', 'helpdesk', 'title']} label={t('settings.profile.field.helpdeskTitle')}>
+          <Input maxLength={100} />
+        </Form.Item>
+        <Space wrap>
+          <Form.Item name={['profile', 'helpdesk', 'phone']} label={t('settings.profile.field.helpdeskPhone')}>
+            <Input maxLength={32} inputMode="tel" />
+          </Form.Item>
+          <Form.Item name={['profile', 'helpdesk', 'email']} label={t('settings.profile.field.helpdeskEmail')} rules={[{ type: 'email', message: t('error.email_invalid') }]}>
+            <Input maxLength={254} />
+          </Form.Item>
+        </Space>
+        <Form.Item name={['profile', 'helpdesk', 'url']} label={t('settings.profile.field.helpdeskUrl')} rules={[{ pattern: /^https:\/\//, message: t('settings.profile.httpsRule') }]}>
+          <Input inputMode="url" />
+        </Form.Item>
         <Form.Item name="usersMayConsent" label={t('settings.profile.usersMayConsent')} valuePropName="checked">
           <Switch aria-label={t('settings.profile.usersMayConsent')} />
         </Form.Item>

@@ -53,7 +53,7 @@ export function OrgProfilePage() {
               <Descriptions.Item label={t('settings.profile.name')}>{d!.settings.value?.name ?? tenant.value.name}</Descriptions.Item>
               <Descriptions.Item label={t('settings.profile.locale')}>{d!.settings.value?.defaultLocale ?? tenant.value.defaultLocale ?? ''}</Descriptions.Item>
               <Descriptions.Item label={t('settings.profile.timeZone')}>{d!.settings.value?.defaultTimeZone ?? tenant.value.defaultTimeZone ?? ''}</Descriptions.Item>
-              <Descriptions.Item label={t('settings.profile.dataRegion')}>{tenant.value.dataRegion ?? ''}</Descriptions.Item>
+              <Descriptions.Item label={t('settings.profile.dataRegion')}>{d!.settings.value?.dataRegion ?? tenant.value.dataRegion ?? ''}</Descriptions.Item>
               {d!.settings.value?.profile && (
                 <>
                   <Descriptions.Item label={t('settings.profile.address')}>
@@ -64,6 +64,12 @@ export function OrgProfilePage() {
                   </Descriptions.Item>
                   <Descriptions.Item label={t('settings.profile.technicalContact')}>
                     {[d!.settings.value.profile.technicalContactName, d!.settings.value.profile.technicalContactEmail].filter(Boolean).join(' · ')}
+                  </Descriptions.Item>
+                  <Descriptions.Item label={t('settings.profile.helpdesk')}>
+                    {(() => {
+                      const h = d!.settings.value.profile.helpdesk;
+                      return h ? [h.title, h.phone, h.email, h.url].filter(Boolean).join(' · ') : t('settings.profile.helpdeskNone');
+                    })()}
                   </Descriptions.Item>
                 </>
               )}
