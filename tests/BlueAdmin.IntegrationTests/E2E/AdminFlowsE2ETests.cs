@@ -671,6 +671,35 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Fact]
+    public async Task Keyboard_shortcuts_list_open_pages_and_go_to_search()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/");
+            await page.GetByLabel("Search users, groups, settings").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Locator("body").ClickAsync(new() { Position = new() { X = 5, Y = 300 } });
+            await page.Keyboard.PressAsync("Shift+Slash");
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Keyboard shortcuts" });
+            await dialog.WaitForAsync(new() { Timeout = 10_000 });
+            await dialog.GetByText("Go to Active users").WaitForAsync();
+            await AssertAccessibleAsync(page, "keyboard shortcuts");
+            await page.Keyboard.PressAsync("Escape");
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+
+            await page.Keyboard.PressAsync("g");
+            await page.Keyboard.PressAsync("u");
+            await page.WaitForURLAsync(new Regex("/users$"), new() { Timeout = 10_000 });
+            await page.Keyboard.PressAsync("Slash");
+            (await page.EvaluateAsync<string?>("() => document.activeElement?.getAttribute('aria-label')")).Should().Be("Search users, groups, settings");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]

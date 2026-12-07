@@ -11,6 +11,7 @@ import { useUiPrefs } from '../app/prefs';
 import { CustomizeNav } from './CustomizeNav';
 import { HelpPanel } from './HelpPanel';
 import { IdleGuard } from './IdleGuard';
+import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { NotificationBell } from './NotificationBell';
 
 const { Header, Sider, Content } = Layout;
@@ -27,6 +28,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const savePrefs = useSavePrefs();
   const { mode, setMode } = useUiPrefs();
   // Narrow screens start with the navigation folded so the page keeps its width (it opens with the fold button).
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
   const [customizing, setCustomizing] = useState(false);
   const prefs = me.prefs;
@@ -102,11 +104,13 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const accountMenu: MenuProps = {
     items: [
       ...supportedLocales.map((l) => ({ key: `lang:${l}`, label: `${t('top.language')}: ${l.toUpperCase()}` })),
+      { key: 'shortcuts', label: t('shortcuts.title') },
       { type: 'divider' },
       { key: 'signout', label: t('top.signOut') },
     ],
     onClick: ({ key }) => {
       if (key === 'signout') void signOut();
+      else if (key === 'shortcuts') setShortcutsOpen(true);
       else if (key.startsWith('lang:')) savePrefs.mutate({ ...prefs, locale: key.slice(5) });
     },
   };
@@ -141,6 +145,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           <NotificationBell />
           <HelpPanel me={me} />
           <IdleGuard minutes={me.idleTimeoutMinutes} onSignOut={signOut} />
+          <KeyboardShortcuts me={me} open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
           <Dropdown menu={accountMenu} trigger={['click']}>
             <Button type="text" className="ba-header-text" icon={<UserOutlined />} aria-label={t('top.accountOf', { name: me.displayName ?? me.userPrincipalName })}>
               <span className="ba-hide-narrow">{me.displayName ?? me.userPrincipalName}</span>

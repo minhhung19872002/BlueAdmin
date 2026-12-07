@@ -1998,5 +1998,23 @@
     "noReport": "No report yet",
     "noCertificate": "No certificate",
     "certExpires": "Expires {{date}}"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "help": "Press these keys anywhere in the admin center, outside a text box.",
+    "keys": "Keys",
+    "action": "Action",
+    "list": "Show keyboard shortcuts",
+    "search": "Go to the search box",
+    "goTo": "Go to {{page}}",
+    "page": {
+      "h": "Home",
+      "u": "Active users",
+      "g": "Teams and groups",
+      "l": "Licenses",
+      "s": "Security and privacy",
+      "r": "Usage reports",
+      "a": "Audit log"
+    }
   }
 }

@@ -1998,5 +1998,23 @@
     "noReport": "Chưa có báo cáo",
     "noCertificate": "Không có chứng chỉ",
     "certExpires": "Hết hạn {{date}}"
+  },
+  "shortcuts": {
+    "title": "Phím tắt",
+    "help": "Nhấn các phím này ở bất kỳ đâu trong trung tâm quản trị, ngoài ô nhập chữ.",
+    "keys": "Phím",
+    "action": "Tác dụng",
+    "list": "Hiện danh sách phím tắt",
+    "search": "Đến ô tìm kiếm",
+    "goTo": "Đến {{page}}",
+    "page": {
+      "h": "Trang chủ",
+      "u": "Người dùng đang hoạt động",
+      "g": "Nhóm và nhóm làm việc",
+      "l": "Giấy phép",
+      "s": "Bảo mật và quyền riêng tư",
+      "r": "Báo cáo sử dụng",
+      "a": "Nhật ký kiểm tra"
+    }
   }
 }

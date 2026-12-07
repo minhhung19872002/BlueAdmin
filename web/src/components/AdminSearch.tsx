@@ -66,7 +66,7 @@ export function AdminSearch({ me }: { me: Me }) {
       }}
       notFoundContent={term.length >= 2 && !search.isFetching ? t('search.none') : null}
     >
-      <Input.Search placeholder={t('top.search')} aria-label={t('top.search')} allowClear loading={search.isFetching} />
+      <Input.Search data-ba-search placeholder={t('top.search')} aria-label={t('top.search')} allowClear loading={search.isFetching} />
     </AutoComplete>
   );
 }
