@@ -1092,6 +1092,12 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
                 adoption.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("key").GetString() == key).GetProperty("products").EnumerateArray()
                     .Select(x => x.GetString()).Should().Contain("BlueOffice", key + " is measured by BlueOffice");
         }
+        // P-OFFICE-13: product feedback answers (dev may have none); nobody is named unless they allowed contact.
+        var feedback = await Get("/api/health/feedback?kind=PROBLEM");
+        feedback.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "OFFICE").GetProperty("state").GetString().Should().Be("Ok", "feedback (P-OFFICE-13)");
+        feedback.GetProperty("items").EnumerateArray().Where(x => x.GetProperty("service").GetString() == "OFFICE")
+            .Should().OnlyContain(x => x.GetProperty("item").GetProperty("kind").GetString() == "PROBLEM"
+                && (x.GetProperty("item").GetProperty("contactAllowed").GetBoolean() || x.GetProperty("item").GetProperty("user").ValueKind == System.Text.Json.JsonValueKind.Null));
         await page.Context.CloseAsync();
     }
 
