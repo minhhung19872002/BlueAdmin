@@ -418,7 +418,7 @@ public sealed record OidcApp(string Id, string Name, string ClientId, bool Assig
 public sealed record AppConsent(string Id, string ApplicationId, string Application, string? UserId, string? UserPrincipalName, IReadOnlyList<string> Scopes, DateTimeOffset GrantedAt);
 
 /// <summary>Who asked for an admin consent (contract 1.33, B-28).</summary>
-public sealed record ConsentRequester(string UserId, string? UserPrincipalName);
+public sealed record ConsentRequester(string Id, string? DisplayName, string? UserPrincipalName);
 
 /// <summary>
 /// A person's request for an app's scopes when people may not consent themselves (contract 1.33, B-28): PENDING, APPROVED or DENIED.

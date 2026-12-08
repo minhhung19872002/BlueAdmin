@@ -303,6 +303,7 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
             row.GetProperty("application").GetString().Should().Be("Partner CRM");
             row.GetProperty("publisher").GetString().Should().Be("Partner Co");
             row.GetProperty("requestedBy").GetProperty("userPrincipalName").GetString().Should().Be(fx.UserAdmin.Upn);
+            row.GetProperty("requestedBy").GetProperty("id").GetString().Should().Be(fx.UserAdmin.Id);
             row.GetProperty("reason").GetString().Should().Be("Sync my contacts");
 
             // Approving one request consents for everyone with its scopes; the other pending request for the app is covered too.

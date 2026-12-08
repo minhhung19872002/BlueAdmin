@@ -235,7 +235,7 @@ export interface ConsentRequest {
   application: string;
   publisher: string | null;
   scopes: string[];
-  requestedBy: { userId: string; userPrincipalName: string | null };
+  requestedBy: { id: string; displayName: string | null; userPrincipalName: string | null };
   reason: string | null;
   requestedAt: string;
   status: ConsentRequestStatus;
