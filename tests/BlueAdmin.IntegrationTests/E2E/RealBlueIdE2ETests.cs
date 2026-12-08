@@ -1022,6 +1022,14 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             experience.GetProperty("sources").EnumerateArray().Should().NotContain(x => x.GetProperty("system").GetString() == "CHAT");
             experience.GetProperty("poorSessions").GetInt64().Should().BeLessThanOrEqualTo(experience.GetProperty("sessions").GetInt64());
         }
+        // P-CHAT-14: product feedback (acme has test suggestions on dev); nobody is named unless they allowed contact.
+        var feedback = await Get("/api/health/feedback?kind=SUGGESTION");
+        feedback.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "CHAT").GetProperty("state").GetString().Should().Be("Ok", "feedback (P-CHAT-14)");
+        var chatFeedback = feedback.GetProperty("items").EnumerateArray().Where(x => x.GetProperty("service").GetString() == "CHAT").ToList();
+        output.WriteLine($"BlueChat feedback (suggestions, 30 days): {chatFeedback.Count}");
+        chatFeedback.Should().NotContain(x => x.GetProperty("item").GetProperty("kind").GetString() != "SUGGESTION"
+            || (!x.GetProperty("item").GetProperty("contactAllowed").GetBoolean() && x.GetProperty("item").GetProperty("user").ValueKind != System.Text.Json.JsonValueKind.Null),
+            "the kind filter holds and nobody is named without consent");
 
         // A real run needs BlueChat's own test person: only the product step, no BlueID step. BlueChat answers 200 at once (no operation).
         if (leaver is not null)
