@@ -1,5 +1,5 @@
 import { AdminSearch } from './AdminSearch';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, Button, Dropdown, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
 import { MenuFoldOutlined, MenuUnfoldOutlined, PushpinFilled, PushpinOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { useSavePrefs, type Me, type NavItem } from '../api/me';
 import { http } from '../api/client';
 import { supportedLocales } from '../i18n';
 import { useUiPrefs } from '../app/prefs';
+import { pageHeading } from '../lib/pageTitle';
 import { CustomizeNav } from './CustomizeNav';
 import { HelpPanel } from './HelpPanel';
 import { IdleGuard } from './IdleGuard';
@@ -26,6 +27,21 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Each page gets its own tab title from its heading (WCAG 2.4.2); headings load with the page's data, so follow #main.
+  useEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    const update = () => {
+      const page = pageHeading(main.querySelector('h1')?.textContent);
+      const title = page ? t('app.pageTitle', { page, app: t('app.name') }) : t('app.name');
+      if (document.title !== title) document.title = title;
+    };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(main, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [t]);
   const savePrefs = useSavePrefs();
   const { mode, setMode } = useUiPrefs();
   // Narrow screens start with the navigation folded so the page keeps its width (it opens with the fold button).

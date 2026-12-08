@@ -1,6 +1,7 @@
 {
   "app": {
     "name": "BlueAdmin",
+    "pageTitle": "{{page}} – {{app}}",
     "title": "Trung tâm quản trị",
     "skipToContent": "Bỏ qua tới nội dung chính",
     "loading": "Đang tải…",

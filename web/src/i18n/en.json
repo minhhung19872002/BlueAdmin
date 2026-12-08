@@ -1,6 +1,7 @@
 {
   "app": {
     "name": "BlueAdmin",
+    "pageTitle": "{{page}} – {{app}}",
     "title": "Admin center",
     "skipToContent": "Skip to main content",
     "loading": "Loading…",

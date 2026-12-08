@@ -352,6 +352,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         {
             var wide = new List<string>();
             var inaccessible = new List<string>();
+            var titles = new Dictionary<string, string>();
             foreach (var path in paths)
             {
                 await page.GotoAsync(fx.BaseUrl + path);
@@ -359,10 +360,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
                 await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
                 var widths = await page.EvaluateAsync<int[]>("[document.documentElement.scrollWidth, window.innerWidth]");
                 if (widths[0] > widths[1]) wide.Add($"{path} {widths[0]}px");
+                // Each page has its own tab title, made from its heading (WCAG 2.4.2).
+                titles[path] = await page.TitleAsync();
                 // Every page, not only the ones a flow visits, is checked by axe.
                 foreach (var v in await SeriousAxeViolationsAsync(page)) inaccessible.Add($"{path}: {v}");
             }
             wide.Should().BeEmpty($"every page fits {width} px wide ({lang})");
+            titles.Values.Should().OnlyContain(x => x.EndsWith(" – BlueAdmin", StringComparison.Ordinal), "the tab title names the page and the product");
+            titles.Where(x => x.Key != "/settings/services" /* the same page as /settings */).GroupBy(x => x.Value).Where(g => g.Count() > 1).Select(g => string.Join(", ", g.Select(x => x.Key)) + " → " + g.Key).Should().BeEmpty("each page has its own title");
             inaccessible.Should().BeEmpty($"WCAG 2.1 AA on every page at {width} px{(dark ? " (dark)" : "")}");
         }
         finally
