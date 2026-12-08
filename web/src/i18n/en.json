@@ -2023,6 +2023,35 @@
     "stay": "Stay signed in"
   },
   "apps": {
+    "requests": {
+      "title": "Requested apps",
+      "help": "When people may not consent to an app themselves, they send a request with a reason. Approving gives the app the requested permissions for everyone in the organization; denying answers every pending request for that app.",
+      "filterLabel": "Request status",
+      "filter": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "DENIED": "Denied",
+        "ALL": "All"
+      },
+      "none": "No requests",
+      "scopes": "Permissions",
+      "requestedBy": "Requested by",
+      "reason": "Reason",
+      "requestedAt": "Requested",
+      "status": "Status",
+      "approve": "Approve",
+      "approveOf": "Approve {{name}} for {{user}}",
+      "approveConfirm": "Approve {{name}} for the whole organization?",
+      "approveHelp": "Everyone in the organization will be able to give {{name}} these permissions without asking: {{scopes}}.",
+      "approved": "Request approved",
+      "deny": "Deny",
+      "denyOf": "Deny {{name}} for {{user}}",
+      "denyFor": "Deny {{name}}",
+      "denyHelp": "Every pending request for this app is denied. The people who asked get a mail with your reason and can ask again later.",
+      "denyReason": "Reason (optional)",
+      "reasonRule": "At most 500 characters",
+      "denied": "Request denied"
+    },
     "intro": "Software of your organization that signs in with BlueID: apps that use SAML single sign-on, and apps registered with OpenID Connect. Choose who may use each one.",
     "kind": {
       "ALL": "All apps",

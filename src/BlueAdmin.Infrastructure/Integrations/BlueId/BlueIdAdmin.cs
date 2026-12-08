@@ -100,6 +100,20 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/consents/" + Q(id), null, new AuditInfo("app.consent.revoke", "application", id, name), ct)).AsDone();
 
+    public async Task<SourceResult<IReadOnlyList<ConsentRequest>>> ListConsentRequestsAsync(string? status, CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Get, "/consent-requests" + Query(("status", status)), null, null, ct)).As<IReadOnlyList<ConsentRequest>>();
+        // A BlueID before 1.33 has no such endpoint (404, with or without a code): say what it waits for. The list has no id to miss.
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<IReadOnlyList<ConsentRequest>>.Fail(SourceState.AwaitingBlueId, "B-28") : result;
+    }
+
+    public async Task<SourceResult<ConsentRequest>> ApproveConsentRequestAsync(string id, string? application, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/consent-requests/" + Q(id) + "/approve", new { }, new AuditInfo("app.consentRequest.approve", "consentRequest", id, application), ct)).As<ConsentRequest>();
+
+    public async Task<SourceResult<ConsentRequest>> DenyConsentRequestAsync(string id, string? reason, string? application, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/consent-requests/" + Q(id) + "/deny", new { reason },
+            new AuditInfo("app.consentRequest.deny", "consentRequest", id, application, reason is null ? null : new Dictionary<string, string> { ["reason"] = reason }), ct)).As<ConsentRequest>();
+
     public async Task<SourceResult<IReadOnlyList<ExternalApp>>> ListExternalAppsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/applications/external", null, null, ct)).As<IReadOnlyList<ExternalApp>>();
 

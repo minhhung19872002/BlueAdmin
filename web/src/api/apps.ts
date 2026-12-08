@@ -225,3 +225,57 @@ export function useAppPermissionMutations() {
     revoke: useMutation({ mutationFn: ({ id, name }: { id: string; name: string }) => http.del(`/api/apps/consents/${q(id)}?name=${q(name)}`), onSuccess: done }),
   };
 }
+
+/** Admin consent requests (A-066 "Requested apps", BlueID 1.33, B-28). */
+export type ConsentRequestStatus = "PENDING" | "APPROVED" | "DENIED";
+
+export interface ConsentRequest {
+  id: string;
+  applicationId: string;
+  application: string;
+  publisher: string | null;
+  scopes: string[];
+  requestedBy: { userId: string; userPrincipalName: string | null };
+  reason: string | null;
+  requestedAt: string;
+  status: ConsentRequestStatus;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  decisionReason: string | null;
+}
+
+export interface ConsentRequests {
+  requests: Source<ConsentRequest[]>;
+  canEdit: boolean;
+}
+
+const consentRequestsKey = ["apps", "consent-requests"];
+
+export function useConsentRequests(status: ConsentRequestStatus | "ALL") {
+  const query = status === "ALL" ? "" : `?status=${status}`;
+  return useQuery({
+    queryKey: [...consentRequestsKey, status],
+    queryFn: ({ signal }) => http.get<ConsentRequests>(`/api/apps/consent-requests${query}`, signal),
+  });
+}
+
+export function useConsentRequestMutations() {
+  const qc = useQueryClient();
+  // A decision changes the organization's consents too (approve = organization-wide consent).
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: consentRequestsKey });
+    void qc.invalidateQueries({ queryKey: permissionsKey });
+  };
+  const q = encodeURIComponent;
+  return {
+    approve: useMutation({
+      mutationFn: (r: ConsentRequest) => http.post<ConsentRequest>(`/api/apps/consent-requests/${q(r.id)}/approve`, { application: r.application }),
+      onSuccess: done,
+    }),
+    deny: useMutation({
+      mutationFn: ({ request, reason }: { request: ConsentRequest; reason?: string }) =>
+        http.post<ConsentRequest>(`/api/apps/consent-requests/${q(request.id)}/deny`, { reason: reason || null, application: request.application }),
+      onSuccess: done,
+    }),
+  };
+}

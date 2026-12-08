@@ -123,6 +123,74 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Admins_approve_or_deny_the_apps_people_asked_for()
+    {
+        // B-28 (BlueID 1.33): people who may not consent send a request with a reason; an admin approves (organization-wide consent) or denies.
+        var tid = BlueAdminFixture.TenantA;
+        const string crm = "6f1c0000-0000-4000-8000-000000000001";
+        const string tool = "6f1c0000-0000-4000-8000-000000000002";
+        var first = fx.BlueId.RequestConsent(fx.UserAdmin, crm, ["openid", "Mail.Read"], "Sync my contacts");
+        var second = fx.BlueId.RequestConsent(fx.HelpdeskAdmin, crm, ["openid"], "Same app");
+        var other = fx.BlueId.RequestConsent(fx.BillingAdmin, tool, ["Files.Read"], "Reports");
+        try
+        {
+            using (var billing = await fx.SignInAsync(fx.BillingAdmin))
+            {
+                (await billing.SendAsync(HttpMethod.Get, "/api/apps/consent-requests")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            }
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            (await a.SendAsync(HttpMethod.Get, "/api/apps/consent-requests?status=MAYBE")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var pending = await a.GetJsonAsync<JsonElement>("/api/apps/consent-requests?status=pending");
+            pending.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+            var rows = pending.GetProperty("requests").GetProperty("value").EnumerateArray().ToList();
+            rows.Select(x => x.GetProperty("id").GetString()).Should().Contain([first.Id, second.Id, other.Id]);
+            var row = rows.Single(x => x.GetProperty("id").GetString() == first.Id);
+            row.GetProperty("application").GetString().Should().Be("Partner CRM");
+            row.GetProperty("publisher").GetString().Should().Be("Partner Co");
+            row.GetProperty("requestedBy").GetProperty("userPrincipalName").GetString().Should().Be(fx.UserAdmin.Upn);
+            row.GetProperty("reason").GetString().Should().Be("Sync my contacts");
+
+            // Approving one request consents for everyone with its scopes; the other pending request for the app is covered too.
+            (await a.SendAsync(HttpMethod.Post, $"/api/apps/consent-requests/{first.Id}/approve", new { application = "Partner CRM" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            first.Status.Should().Be("APPROVED");
+            second.Status.Should().Be("APPROVED", "its scopes are inside what was granted");
+            fx.BlueId.Consents.Values.Single(x => x.TenantId == tid && x.ApplicationId == crm && x.UserId is null).Scopes.Should().BeEquivalentTo("openid", "Mail.Read");
+            (await fx.AuditCountAsync("app.consentRequest.approve", first.Id)).Should().Be(1);
+            var again = await a.SendAsync(HttpMethod.Post, $"/api/apps/consent-requests/{first.Id}/approve", new { });
+            again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await again.Content.ReadAsStringAsync()).Should().Contain("consent_request_decided");
+
+            (await a.SendAsync(HttpMethod.Post, $"/api/apps/consent-requests/{other.Id}/deny", new { reason = new string('x', 501) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Post, $"/api/apps/consent-requests/{other.Id}/deny", new { reason = "Use the reports page", application = "Their tool" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            other.Status.Should().Be("DENIED");
+            other.DecisionReason.Should().Be("Use the reports page");
+            (await fx.AuditCountAsync("app.consentRequest.deny", other.Id)).Should().Be(1);
+            (await a.SendAsync(HttpMethod.Post, $"/api/apps/consent-requests/{Guid.NewGuid()}/deny", new { })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await a.GetJsonAsync<JsonElement>("/api/apps/consent-requests?status=DENIED")).GetProperty("requests").GetProperty("value").EnumerateArray()
+                .Select(x => x.GetProperty("id").GetString()).Should().Equal(other.Id);
+
+            // Approving is an organization-wide consent: it needs a recent sign-in, as granting consent does.
+            var late = fx.BlueId.RequestConsent(fx.UserAdmin, tool, ["Files.Read"], "Again");
+            fx.BlueId.AuthAge = TimeSpan.FromMinutes(30);
+            try
+            {
+                using var old = await fx.SignInAsync(fx.GlobalAdmin);
+                (await old.SendAsync(HttpMethod.Post, $"/api/apps/consent-requests/{late.Id}/approve", new { })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            }
+            finally
+            {
+                fx.BlueId.AuthAge = TimeSpan.Zero;
+            }
+        }
+        finally
+        {
+            string[] mine = [fx.UserAdmin.Id, fx.HelpdeskAdmin.Id, fx.BillingAdmin.Id];
+            foreach (var k in fx.BlueId.ConsentRequests.Where(x => mine.Contains(x.Value.UserId)).Select(x => x.Key).ToList()) fx.BlueId.ConsentRequests.TryRemove(k, out _);
+            foreach (var k in fx.BlueId.Consents.Where(x => x.Value.TenantId == tid).Select(x => x.Key).ToList()) fx.BlueId.Consents.TryRemove(k, out _);
+        }
+    }
+
+    [Fact]
     public async Task Adds_an_app_of_another_publisher_and_grants_then_revokes_organization_consent()
     {
         var tid = BlueAdminFixture.TenantA;

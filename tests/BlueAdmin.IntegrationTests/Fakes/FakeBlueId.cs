@@ -412,6 +412,24 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Consent id → (tenant, application id, user id or null for the organization, scopes, granted at).</summary>
     public ConcurrentDictionary<string, (string TenantId, string ApplicationId, string? UserId, string[] Scopes, DateTimeOffset GrantedAt)> Consents { get; } = new();
 
+    /// <summary>Admin consent requests (contract 1.33, B-28), as people send them from BlueID's consent page.</summary>
+    public ConcurrentDictionary<string, FakeConsentRequest> ConsentRequests { get; } = new();
+
+    /// <summary>A person asks for an app's scopes; one pending request per person and app (a new one merges scopes, keeps the new reason).</summary>
+    public FakeConsentRequest RequestConsent(FakeUser user, string applicationId, string[] scopes, string reason)
+    {
+        var pending = ConsentRequests.Values.FirstOrDefault(r => r.TenantId == user.TenantId && r.ApplicationId == applicationId && r.UserId == user.Id && r.Status == "PENDING");
+        if (pending is not null)
+        {
+            pending.Scopes = pending.Scopes.Union(scopes, StringComparer.Ordinal).ToArray();
+            pending.Reason = reason;
+            return pending;
+        }
+        var request = new FakeConsentRequest { Id = Guid.NewGuid().ToString(), TenantId = user.TenantId, ApplicationId = applicationId, UserId = user.Id, Scopes = scopes, Reason = reason, RequestedAt = DateTimeOffset.UtcNow };
+        ConsentRequests[request.Id] = request;
+        return request;
+    }
+
     /// <summary>Tenant → SAML IdP signing certificates (thumbprint, notAfter, active); rotation adds an active one (contract 4.5).</summary>
     public ConcurrentDictionary<string, List<(string Thumbprint, DateTimeOffset NotAfter, bool Active)>> SamlCertificates { get; } = new();
 
@@ -548,4 +566,20 @@ public sealed class FakeEnterpriseApp
 
     /// <summary>Assignment id → (userId, groupId).</summary>
     public ConcurrentDictionary<string, (string? UserId, string? GroupId)> Assignments { get; } = new();
+}
+
+/// <summary>One admin consent request at the fake BlueID (contract 1.33).</summary>
+public sealed class FakeConsentRequest
+{
+    public required string Id { get; init; }
+    public required string TenantId { get; init; }
+    public required string ApplicationId { get; init; }
+    public required string UserId { get; init; }
+    public required string[] Scopes { get; set; }
+    public required string Reason { get; set; }
+    public DateTimeOffset RequestedAt { get; init; }
+    public string Status { get; set; } = "PENDING";
+    public DateTimeOffset? DecidedAt { get; set; }
+    public string? DecidedBy { get; set; }
+    public string? DecisionReason { get; set; }
 }

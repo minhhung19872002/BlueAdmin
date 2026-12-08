@@ -2023,6 +2023,35 @@
     "stay": "Tiếp tục đăng nhập"
   },
   "apps": {
+    "requests": {
+      "title": "Ứng dụng được yêu cầu",
+      "help": "Khi người dùng không được tự đồng ý cho một ứng dụng, họ gửi yêu cầu kèm lý do. Duyệt sẽ cấp các quyền được yêu cầu cho ứng dụng với cả tổ chức; từ chối sẽ trả lời mọi yêu cầu đang chờ của ứng dụng đó.",
+      "filterLabel": "Trạng thái yêu cầu",
+      "filter": {
+        "PENDING": "Đang chờ",
+        "APPROVED": "Đã duyệt",
+        "DENIED": "Đã từ chối",
+        "ALL": "Tất cả"
+      },
+      "none": "Không có yêu cầu",
+      "scopes": "Quyền",
+      "requestedBy": "Người yêu cầu",
+      "reason": "Lý do",
+      "requestedAt": "Thời gian yêu cầu",
+      "status": "Trạng thái",
+      "approve": "Duyệt",
+      "approveOf": "Duyệt {{name}} cho {{user}}",
+      "approveConfirm": "Duyệt {{name}} cho cả tổ chức?",
+      "approveHelp": "Mọi người trong tổ chức sẽ dùng được {{name}} với các quyền này mà không cần hỏi: {{scopes}}.",
+      "approved": "Đã duyệt yêu cầu",
+      "deny": "Từ chối",
+      "denyOf": "Từ chối {{name}} cho {{user}}",
+      "denyFor": "Từ chối {{name}}",
+      "denyHelp": "Mọi yêu cầu đang chờ của ứng dụng này đều bị từ chối. Người yêu cầu nhận thư kèm lý do của bạn và có thể yêu cầu lại sau.",
+      "denyReason": "Lý do (không bắt buộc)",
+      "reasonRule": "Tối đa 500 ký tự",
+      "denied": "Đã từ chối yêu cầu"
+    },
     "intro": "Phần mềm của tổ chức đăng nhập bằng BlueID: ứng dụng dùng đăng nhập một lần SAML và ứng dụng đăng ký OpenID Connect. Chọn ai được dùng từng ứng dụng.",
     "kind": {
       "ALL": "Mọi ứng dụng",

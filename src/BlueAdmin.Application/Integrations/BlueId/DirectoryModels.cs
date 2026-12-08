@@ -417,6 +417,17 @@ public sealed record OidcApp(string Id, string Name, string ClientId, bool Assig
 /// <summary>A grant of scopes to an app: by one person (<c>UserId</c>) or for the whole organization (null — admin consent).</summary>
 public sealed record AppConsent(string Id, string ApplicationId, string Application, string? UserId, string? UserPrincipalName, IReadOnlyList<string> Scopes, DateTimeOffset GrantedAt);
 
+/// <summary>Who asked for an admin consent (contract 1.33, B-28).</summary>
+public sealed record ConsentRequester(string UserId, string? UserPrincipalName);
+
+/// <summary>
+/// A person's request for an app's scopes when people may not consent themselves (contract 1.33, B-28): PENDING, APPROVED or DENIED.
+/// <c>DecidedBy</c> is the deciding admin's user id.
+/// </summary>
+public sealed record ConsentRequest(
+    string Id, string ApplicationId, string Application, string? Publisher, IReadOnlyList<string> Scopes, ConsentRequester RequestedBy, string? Reason,
+    DateTimeOffset RequestedAt, string Status, DateTimeOffset? DecidedAt, string? DecidedBy, string? DecisionReason);
+
 /// <summary>A multi-tenant app of another publisher the organization added (contract 1.18, BUG-063).</summary>
 public sealed record ExternalApp(string ApplicationId, string ClientId, string Name, string? Publisher, DateTimeOffset AddedAt);
 

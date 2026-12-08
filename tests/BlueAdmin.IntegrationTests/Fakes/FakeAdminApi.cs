@@ -1151,6 +1151,51 @@ internal static class FakeAdminApi
             blueId.Consents.TryRemove(id, out _);
             return Ok(new { });
         });
+        // Admin consent requests (1.33, B-28).
+        object RequestJson(FakeConsentRequest r) => new
+        {
+            id = r.Id, applicationId = r.ApplicationId, application = AppName(r.ApplicationId),
+            publisher = blueId.PublisherApps.Values.FirstOrDefault(x => x.Id == r.ApplicationId).Publisher,
+            scopes = r.Scopes, requestedBy = new { userId = r.UserId, userPrincipalName = blueId.Data.Users.TryGetValue(r.UserId, out var u) ? u.Upn : null },
+            reason = r.Reason, requestedAt = r.RequestedAt, status = r.Status, decidedAt = r.DecidedAt, decidedBy = r.DecidedBy, decisionReason = r.DecisionReason,
+        };
+        a.MapGet("/consent-requests", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            var status = ctx.Request.Query["status"].ToString();
+            if (status.Length > 0 && status is not ("PENDING" or "APPROVED" or "DENIED")) return Fail(400, "status_invalid", "status");
+            return Ok(blueId.ConsentRequests.Values.Where(r => r.TenantId == c.Tid && (status.Length == 0 || r.Status == status))
+                .OrderByDescending(r => r.RequestedAt).Take(500).Select(RequestJson).ToList());
+        });
+        a.MapPost("/consent-requests/{id}/approve", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (!blueId.ConsentRequests.TryGetValue(id, out var r) || r.TenantId != c.Tid) return Fail(404, "consent_request_not_found");
+            if (r.Status != "PENDING") return Fail(409, "consent_request_decided");
+            // As POST /consents for the whole organization, the request's scopes merged into the admin consent (nothing removed).
+            var existing = blueId.Consents.FirstOrDefault(x => x.Value.TenantId == c.Tid && x.Value.ApplicationId == r.ApplicationId && x.Value.UserId is null);
+            var granted = (existing.Value.Scopes ?? []).Union(r.Scopes, StringComparer.Ordinal).ToArray();
+            blueId.Consents[existing.Key ?? Guid.NewGuid().ToString()] = (c.Tid, r.ApplicationId, null, granted, DateTimeOffset.UtcNow);
+            foreach (var other in blueId.ConsentRequests.Values.Where(x => x.TenantId == c.Tid && x.ApplicationId == r.ApplicationId && x.Status == "PENDING" && x.Scopes.All(granted.Contains)))
+                (other.Status, other.DecidedAt, other.DecidedBy) = ("APPROVED", DateTimeOffset.UtcNow, c.User.Id);
+            return Ok(RequestJson(r));
+        });
+        a.MapPost("/consent-requests/{id}/deny", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            var reason = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("reason", out var rv) && rv.ValueKind == JsonValueKind.String ? rv.GetString() : null;
+            if (reason is { Length: > 500 }) return Fail(400, "field_too_long", "reason");
+            if (!blueId.ConsentRequests.TryGetValue(id, out var r) || r.TenantId != c.Tid) return Fail(404, "consent_request_not_found");
+            if (r.Status != "PENDING") return Fail(409, "consent_request_decided");
+            // Decided per application: every pending request for it is denied with the same reason.
+            foreach (var other in blueId.ConsentRequests.Values.Where(x => x.TenantId == c.Tid && x.ApplicationId == r.ApplicationId && x.Status == "PENDING"))
+                (other.Status, other.DecidedAt, other.DecidedBy, other.DecisionReason) = ("DENIED", DateTimeOffset.UtcNow, c.User.Id, reason);
+            return Ok(RequestJson(r));
+        });
         a.MapGet("/applications/external", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, appReaders);

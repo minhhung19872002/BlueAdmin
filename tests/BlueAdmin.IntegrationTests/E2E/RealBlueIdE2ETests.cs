@@ -507,6 +507,8 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var appPermissions = await Read("/api/apps/permissions");
         appPermissions.GetProperty("consents").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/consents");
         appPermissions.GetProperty("external").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/applications/external (1.18)");
+        // B-28 (1.33): "waiting for BlueID" until the dev BlueID runs 1.33, then the list itself (read-only here).
+        (await Read("/api/apps/consent-requests")).GetProperty("requests").GetProperty("state").GetString().Should().BeOneOf(["Ok", "AwaitingBlueId"], "GET /admin/v1/consent-requests (1.33, B-28)");
         (await Read("/api/billing/auto-claim")).GetProperty("policy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/license-auto-claim (1.29, B-23)");
         (await Read("/api/settings/cross-tenant")).GetProperty("policy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/cross-tenant (4.1, 4.6)");
         var sync = await Read("/api/health/directory-sync");

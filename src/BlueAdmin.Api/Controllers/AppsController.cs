@@ -74,6 +74,25 @@ public sealed class AppsController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Requested apps (B-28): what people asked for when they may not consent themselves.</summary>
+    [HttpGet("consent-requests")]
+    [RequirePermission(Permission.AppsRead)]
+    public Task<ConsentRequestsDto> ConsentRequests([FromQuery] string? status, CancellationToken ct) => mediator.Send(new ListConsentRequests(status), ct);
+
+    public sealed record DecisionBody(string? Reason, string? Application);
+
+    /// <summary>Approving is an organization-wide consent, like <c>POST consents</c>: a recent sign-in.</summary>
+    [HttpPost("consent-requests/{id}/approve")]
+    [RequirePermission(Permission.AppsWrite)]
+    [RequireRecentSignIn]
+    public Task<ConsentRequest> ApproveConsentRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) =>
+        mediator.Send(new DecideConsentRequest(id, true, null, body.Application), ct);
+
+    [HttpPost("consent-requests/{id}/deny")]
+    [RequirePermission(Permission.AppsWrite)]
+    public Task<ConsentRequest> DenyConsentRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) =>
+        mediator.Send(new DecideConsentRequest(id, false, body.Reason, body.Application), ct);
+
     public sealed record ExternalBody(string? ClientId);
 
     [HttpPost("external")]

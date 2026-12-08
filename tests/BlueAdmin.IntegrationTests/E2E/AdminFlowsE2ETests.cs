@@ -1280,6 +1280,51 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Approves_and_denies_the_apps_people_asked_for(int width, int height)
+    {
+        // B-28 (BlueID 1.33): requests people sent from BlueID's consent page, answered in Integrated apps.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var tenant = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA;
+        var asker = fx.BlueId.Data.AddUser(tenant, "ask" + tag + "@acme.test", "Ask " + tag);
+        var crm = fx.BlueId.RequestConsent(asker, "6f1c0000-0000-4000-8000-000000000001", ["openid", "Contacts.Read"], "Sync " + tag);
+        var tool = fx.BlueId.RequestConsent(asker, "6f1c0000-0000-4000-8000-000000000002", ["Files.Read"], "Reports " + tag);
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            var card = page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Requested apps" }) });
+            await card.GetByText("Sync " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"requested apps {width}x{height}");
+
+            await card.GetByRole(AriaRole.Button, new() { Name = $"Approve Partner CRM for {asker.Upn}" }).ClickAsync();
+            await page.GetByRole(AriaRole.Dialog, new() { Name = "Approve Partner CRM for the whole organization?" }).GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+            await card.GetByText("Sync " + tag).WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            crm.Status.Should().Be("APPROVED");
+
+            await card.GetByRole(AriaRole.Button, new() { Name = $"Deny Their tool for {asker.Upn}" }).ClickAsync();
+            var deny = page.GetByRole(AriaRole.Dialog, new() { Name = "Deny Their tool" });
+            await deny.GetByLabel("Reason (optional)").FillAsync("Use the reports page " + tag);
+            await AssertAccessibleAsync(page, $"deny request {width}x{height}");
+            await deny.GetByRole(AriaRole.Button, new() { Name = "Deny" }).ClickAsync();
+            await deny.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            tool.Status.Should().Be("DENIED");
+            tool.DecisionReason.Should().Be("Use the reports page " + tag);
+
+            await card.Locator(".ant-segmented-item-label", new() { HasText = "Denied" }).ClickAsync();
+            await card.GetByText("Use the reports page " + tag).WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            foreach (var k in fx.BlueId.ConsentRequests.Where(x => x.Value.UserId == asker.Id).Select(x => x.Key).ToList()) fx.BlueId.ConsentRequests.TryRemove(k, out _);
+            foreach (var k in fx.BlueId.Consents.Where(x => x.Value.TenantId == tenant && x.Value.UserId is null).Select(x => x.Key).ToList()) fx.BlueId.Consents.TryRemove(k, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Adds_a_SAML_app_and_assigns_it_to_a_user(int width, int height)
     {
         var tag = Guid.NewGuid().ToString("N")[..6];

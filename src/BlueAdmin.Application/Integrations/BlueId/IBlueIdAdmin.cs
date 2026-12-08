@@ -258,6 +258,15 @@ public interface IBlueIdAdmin
     /// <summary><c>DELETE /admin/v1/consents/{id}</c>.</summary>
     Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/consent-requests?status=</c> (1.33, B-28): newest first, at most 500; a BlueID without it → AwaitingBlueId B-28.</summary>
+    Task<SourceResult<IReadOnlyList<ConsentRequest>>> ListConsentRequestsAsync(string? status, CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/consent-requests/{id}/approve</c>: organization-wide consent with the request's scopes added.</summary>
+    Task<SourceResult<ConsentRequest>> ApproveConsentRequestAsync(string id, string? application, CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/consent-requests/{id}/deny</c>: every pending request for that app is denied with the reason.</summary>
+    Task<SourceResult<ConsentRequest>> DenyConsentRequestAsync(string id, string? reason, string? application, CancellationToken ct);
+
     /// <summary><c>GET /admin/v1/applications/external</c>.</summary>
     Task<SourceResult<IReadOnlyList<ExternalApp>>> ListExternalAppsAsync(CancellationToken ct);
 

@@ -172,6 +172,40 @@ public sealed class RevokeAppConsentHandler(IBlueIdAdmin blueIdAdmin) : IRequest
     public async Task<bool> Handle(RevokeAppConsent r, CancellationToken ct) => (await blueIdAdmin.RevokeConsentAsync(r.Id, r.Name, ct)).OrThrow();
 }
 
+/// <summary>Admin consent requests (A-066 "Requested apps", contract 1.33, B-28).</summary>
+public sealed record ConsentRequestsDto(SourceDto<IReadOnlyList<ConsentRequest>> Requests, bool CanEdit);
+
+public sealed record ListConsentRequests(string? Status) : IRequest<ConsentRequestsDto>;
+
+public sealed class ListConsentRequestsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<ListConsentRequests, ConsentRequestsDto>
+{
+    public static readonly string[] Statuses = ["PENDING", "APPROVED", "DENIED"];
+
+    public async Task<ConsentRequestsDto> Handle(ListConsentRequests r, CancellationToken ct)
+    {
+        var status = string.IsNullOrWhiteSpace(r.Status) ? null : r.Status.Trim().ToUpperInvariant();
+        if (status is not null && !Statuses.Contains(status, StringComparer.Ordinal)) throw AppException.Invalid("field_invalid", "status");
+        return new ConsentRequestsDto(SourceDto.From(Systems.BlueId, await blueIdAdmin.ListConsentRequestsAsync(status, ct)), admin.Has(Permission.AppsWrite));
+    }
+}
+
+/// <summary>Approve (organization-wide consent) or deny (every pending request for the app; reason up to 500 characters).</summary>
+public sealed record DecideConsentRequest(string Id, bool Approve, string? Reason, string? Application) : IRequest<ConsentRequest>;
+
+public sealed class DecideConsentRequestHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<DecideConsentRequest, ConsentRequest>
+{
+    public async Task<ConsentRequest> Handle(DecideConsentRequest r, CancellationToken ct)
+    {
+        if (!Guid.TryParse(r.Id, out _)) throw AppException.Invalid("field_invalid", "id");
+        var reason = string.IsNullOrWhiteSpace(r.Reason) ? null : r.Reason.Trim();
+        if (reason is { Length: > 500 }) throw AppException.Invalid("field_too_long", "reason");
+        var application = r.Application is { Length: > 200 } ? r.Application[..200] : r.Application;
+        return (r.Approve
+            ? await blueIdAdmin.ApproveConsentRequestAsync(r.Id, application, ct)
+            : await blueIdAdmin.DenyConsentRequestAsync(r.Id, reason, application, ct)).OrThrow();
+    }
+}
+
 public sealed record AddExternalApp(string? ClientId) : IRequest<ExternalApp>;
 
 public sealed class AddExternalAppHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<AddExternalApp, ExternalApp>
