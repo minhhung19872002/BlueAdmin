@@ -45,10 +45,10 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 
 - 70 dòng: Xong 62, Một phần 2, Khác có chủ ý 6 (D16: A-046, A-052, A-096…A-099).
 - Một phần — phần còn thiếu không nằm ở BlueAdmin:
-  - A-066 Ứng dụng tích hợp: cửa hàng ứng dụng — BlueID chưa có danh mục ứng dụng. Chặn ứng dụng (B-29) đã làm theo khuôn đã thống nhất, chờ BlueID 1.34 trên dev. Ứng dụng được yêu cầu (B-28) đã làm theo bản
+  - A-066 Ứng dụng tích hợp: cửa hàng ứng dụng — BlueID chưa có danh mục ứng dụng (yêu cầu B-30, mở 2026-12-08). Chặn ứng dụng (B-29) đã làm theo khuôn đã thống nhất, chờ BlueID 1.34 trên dev. Ứng dụng được yêu cầu (B-28) đã làm theo bản
     xem trước 1.33, chờ BlueID chạy 1.33 trên dev để kiểm thật.
   - A-082 Điểm áp dụng: chất lượng kết nối đã có phía BlueAdmin (hợp đồng 10.4), chờ BlueChat (P-CHAT-13); sức khoẻ thiết bị — không sản phẩm nào quản lý thiết bị.
-- Chờ BlueID: B-28 (1.33), B-29 (chặn ứng dụng). B-27 xong ở 1.32 (script đọc/ghi danh bạ), gói `BlueID.AspNetCore` 1.32.0.
+- Chờ BlueID: B-28 (1.33), B-29 (chặn ứng dụng, 1.34), B-30 (danh mục ứng dụng). B-27 xong ở 1.32 (script đọc/ghi danh bạ), gói `BlueID.AspNetCore` 1.32.0.
 - Kiểm thật với bản dev của sản phẩm (chỉ đọc, hoặc trả lại trong `finally`): BlueID (8 phép thử), BlueMail (thư thông báo từ tên miền
   của tổ chức, sau BUG-123), BlueDrive và BlueOffice (báo cáo áp dụng), BlueChat.
 - Trợ năng: mọi trang (39) qua axe WCAG 2.1 AA và không cuộn ngang ở 375 px, 1366 px, 1366 px tối, 375 px tiếng Việt sáng và tối,
