@@ -83,6 +83,7 @@
     "billing.marketplace": "Marketplace",
     "settings.apps": "Integrated apps",
     "settings.crossTenant": "Cross-tenant access",
+    "health.feedback": "Product feedback",
     "health.directorySync": "Directory sync status",
     "reports.adoption": "Adoption score"
   },
@@ -2022,6 +2023,31 @@
     "body_one": "You will be signed out in {{count}} second for inactivity.",
     "body_other": "You will be signed out in {{count}} seconds for inactivity.",
     "stay": "Stay signed in"
+  },
+  "feedback": {
+    "intro": "What people sent from inside the products: problems, ideas and praise. Who sent it is shown only when they allowed admins to contact them.",
+    "period": "Period",
+    "days_one": "{{count}} day",
+    "days_other": "Last {{count}} days",
+    "kind": "Type",
+    "allKinds": "All types",
+    "kinds": {
+      "PROBLEM": "Problem",
+      "SUGGESTION": "Suggestion",
+      "PRAISE": "Praise"
+    },
+    "none": "No feedback in this period",
+    "notProvided": "{{system}} does not collect feedback yet",
+    "rating": "{{count}} of 5",
+    "anonymous": "Did not allow contact",
+    "more": "More from {{system}}",
+    "col": {
+      "submitted": "Sent",
+      "product": "Product",
+      "rating": "Rating",
+      "text": "Feedback",
+      "from": "From"
+    }
   },
   "catalogReview": {
     "intro": "Publishers want these apps in the catalog other organizations browse. Check that the name, publisher and redirect addresses belong together — a look-alike app is a common way to trick people into granting access.",

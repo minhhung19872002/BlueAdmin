@@ -89,6 +89,16 @@ public sealed record AuditActor(string Type, string? Id, string? DisplayName);
 
 public sealed record AuditTarget(string? Type, string? Id, string? DisplayName);
 
+/// <summary>Product feedback (contract 11.1): <see cref="User"/> only when the person allowed admins to contact them.</summary>
+public sealed record ProductFeedbackItem(
+    string Id, DateTimeOffset SubmittedAt, string Kind, int? Rating, string Text, string? Area, string? AreaLabel, string? Platform, string? AppVersion,
+    bool ContactAllowed, ProductReportUser? User);
+
+public sealed record ProductFeedbackPage(IReadOnlyList<ProductFeedbackItem> Items, string? NextCursor);
+
+/// <summary>The <c>user</c> object of reports and feedback.</summary>
+public sealed record ProductReportUser(string Id, string? DisplayName, string? UserPrincipalName);
+
 public sealed record ProductAuditItem
 {
     public required string Id { get; init; }

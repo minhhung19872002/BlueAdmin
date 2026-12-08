@@ -55,6 +55,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// Without an entry BlueChat measures 20 sessions a day with 1 poor and the others do not provide the report.</summary>
     public ConcurrentDictionary<string, (int Sessions, int Poor)[]> Experience { get; } = new();
 
+    /// <summary>
+    /// Tenant → feedback people sent (contract 11.1), newest first. Without an entry BlueMail has two pieces (one person allowed contact)
+    /// and the others do not provide the endpoint. The fake always sends <c>user</c>, so BlueAdmin's own hiding is tested.
+    /// </summary>
+    public ConcurrentDictionary<string, List<(string Id, DateTimeOffset At, string Kind, int? Rating, string Text, bool Contact, string? UserId)>> Feedback { get; } = new();
+
     /// <summary>Notification mails taken (admin contract 9.1, MAIL only): tenant, from, name, recipients, subject.</summary>
     public ConcurrentQueue<(string Tid, string From, string? Name, string[] To, string Subject)> NotificationMails { get; } = new();
 
@@ -580,6 +586,36 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns, rows, nextCursor = next }, ctx);
             }
             return Fail(404, "report_not_found");
+        });
+
+        g.MapGet("/feedback", async (HttpContext ctx) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!DateTimeOffset.TryParse(ctx.Request.Query["from"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var from)
+                || !DateTimeOffset.TryParse(ctx.Request.Query["to"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var to))
+                return Fail(400, "validation_failed", "from");
+            if (to - from > TimeSpan.FromDays(90)) return Fail(400, "range_too_large", "from");
+            List<(string Id, DateTimeOffset At, string Kind, int? Rating, string Text, bool Contact, string? UserId)> all;
+            if (Feedback.TryGetValue(tid!, out var set)) all = set;
+            else if (Key == "MAIL")
+            {
+                var someone = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal).First();
+                var now = DateTimeOffset.UtcNow;
+                all = [(Key + "-f1", now.AddDays(-1), "PROBLEM", 2, "Large attachments do not open", true, someone.Id), (Key + "-f2", now.AddDays(-2), "PRAISE", 5, "Search is fast", false, someone.Id)];
+            }
+            else return Fail(404, "not_found");
+            var kind = ctx.Request.Query["kind"].ToString();
+            var offset = int.TryParse(ctx.Request.Query["cursor"], out var o) ? o : 0;
+            var hits = all.Where(x => x.At >= from && x.At < to && (kind.Length == 0 || x.Kind == kind)).OrderByDescending(x => x.At).ToList();
+            var users = blueId.Data.Users;
+            var items = hits.Skip(offset).Take(2).Select(x => new
+            {
+                id = x.Id, submittedAt = x.At, kind = x.Kind, rating = x.Rating, text = x.Text, area = "general", areaLabel = "General", platform = "web", appVersion = "1.0",
+                contactAllowed = x.Contact,
+                user = x.UserId is not null && users.TryGetValue(x.UserId, out var u) ? new { id = u.Id, displayName = u.DisplayName, userPrincipalName = u.Upn } : null,
+            }).ToList();
+            return Ok(new { items, nextCursor = offset + 2 < hits.Count ? (offset + 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
         });
 
         g.MapGet("/contacts", async (HttpContext ctx) =>

@@ -22,6 +22,13 @@ public sealed class HealthController(ISender mediator) : ControllerBase
     public Task<BlueAdmin.Application.Features.Health.DirectorySyncDto> DirectorySync(CancellationToken ct) =>
         mediator.Send(new BlueAdmin.Application.Features.Health.GetDirectorySync(), ct);
 
+    /// <summary>Product feedback (A-103): what people sent from inside the products (contract 11.1).</summary>
+    [HttpGet("feedback")]
+    [RequirePermission(Permission.FeedbackRead)]
+    public Task<ProductFeedbackDto> Feedback([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? kind,
+        [FromQuery] string? service, [FromQuery] string? cursor, CancellationToken ct) =>
+        mediator.Send(new GetProductFeedback(from, to, kind, service, cursor), ct);
+
     [HttpGet]
     [RequirePermission(Permission.HealthRead)]
     public Task<HealthDto> Get(CancellationToken ct) => mediator.Send(new GetServiceHealth(), ct);

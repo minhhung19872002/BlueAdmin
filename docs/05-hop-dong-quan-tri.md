@@ -479,6 +479,34 @@ GET /blueadmin/v1/audit?from=2026-12-01T00:00:00Z&to=2026-12-06T00:00:00Z&actor=
   mật, nội dung thư/tệp).
 - Quyền: vai trò quản trị của sản phẩm hoặc vai trò đọc tuân thủ (`*.ComplianceReader`).
 
+### 11.1. `GET /blueadmin/v1/feedback` — góp ý về sản phẩm (thêm 2026-12-08, tuỳ chọn)
+
+Cho trang Tình trạng › **Góp ý về sản phẩm** (A-103, như Health › Product feedback): góp ý người dùng gửi từ trong ứng dụng.
+
+```
+GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kind=PROBLEM&top=100&cursor=…
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "f_…", "submittedAt": "2026-12-05T09:12:44Z",
+      "kind": "PROBLEM", "rating": 2, "text": "Không mở được tệp đính kèm lớn",
+      "area": "attachments", "areaLabel": "Tệp đính kèm", "platform": "web", "appVersion": "2026.12.1",
+      "contactAllowed": true,
+      "user": { "id": "<sub>", "displayName": "Nguyễn Thị Lan", "userPrincipalName": "lan@acme.vn" }
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+- `kind` ∈ `PRAISE`, `PROBLEM`, `SUGGESTION`; `rating` 1–5 hoặc `null`; `text` ≤ 4000 ký tự; `platform` ∈ `web`, `desktop`, `android`, `ios`.
+- `user` **chỉ** có khi người gửi đồng ý cho quản trị viên liên hệ (`contactAllowed: true`); không thì `null` — sản phẩm không gửi danh tính.
+- Mới nhất trước; `from`/`to` bắt buộc, tối đa 90 ngày (`400 range_too_large`); `top` 1–200; lọc `kind` tuỳ chọn.
+- Không có tệp đính kèm, ảnh chụp màn hình hay nhật ký máy trong API này. Sản phẩm chưa có → `404 not_found`: trang ghi "chưa cung cấp".
+
 ## 12. `GET /blueadmin/v1/links` — liên kết sâu
 
 ```json

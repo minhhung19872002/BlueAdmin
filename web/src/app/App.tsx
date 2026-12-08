@@ -82,6 +82,9 @@ const BillingNotificationsPage = lazy(() =>
     default: m.BillingNotificationsPage,
   })),
 );
+const ProductFeedbackPage = lazy(() =>
+  import("../modules/health/ProductFeedbackPage").then((m) => ({ default: m.ProductFeedbackPage })),
+);
 const DirectorySyncPage = lazy(() =>
   import("../modules/health/DirectorySyncPage").then((m) => ({ default: m.DirectorySyncPage })),
 );
@@ -329,6 +332,9 @@ function SignedInApp() {
             <>
               <Route path="/health" element={<HealthPage me={data} />} />
               <Route path="/health/directory-sync" element={<DirectorySyncPage me={data} />} />
+              {data.permissions.includes("FeedbackRead") && (
+                <Route path="/health/feedback" element={<ProductFeedbackPage />} />
+              )}
               <Route
                 path="/health/incidents/:id"
                 element={<HealthPage me={data} />}

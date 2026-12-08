@@ -82,6 +82,7 @@ public enum Permission
     ReportsRead,
     ReportsPrivacyWrite,
     AuditRead,
+    FeedbackRead,
     SupportRead,
     SupportWrite,
     ProductMail,
@@ -134,6 +135,8 @@ public static class PermissionMap
         [Permission.MessagesRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.MessageCenterReader, AdminRoles.ServiceSupportAdmin, AdminRoles.UserAdmin, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin, AdminRoles.SecurityAdmin, AdminRoles.BillingAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.DomainAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin, AdminRoles.ReportsReader, AdminRoles.ComplianceAdmin, AdminRoles.PrivilegedRoleAdmin],
         [Permission.ReportsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ReportsReader, AdminRoles.MailAdmin, AdminRoles.ChatAdmin, AdminRoles.DriveAdmin, AdminRoles.OfficeAdmin, AdminRoles.SiteAdmin],
         [Permission.ReportsPrivacyWrite] = [AdminRoles.GlobalAdmin],
+        // Product feedback (A-103) carries people's own words and, when they allow it, who they are: like M365, few roles read it.
+        [Permission.FeedbackRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin],
         [Permission.AuditRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ComplianceAdmin, AdminRoles.SecurityAdmin],
         [Permission.SupportRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.BillingAdmin],
         [Permission.SupportWrite] = [AdminRoles.GlobalAdmin, AdminRoles.ServiceSupportAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.BillingAdmin],

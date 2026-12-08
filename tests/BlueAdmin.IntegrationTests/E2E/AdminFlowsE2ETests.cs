@@ -347,7 +347,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -1070,6 +1070,32 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         finally
         {
             fx.BlueId.Policies.TryRemove(Infrastructure.BlueAdminFixture.TenantA + "/license-auto-claim", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Reads_product_feedback_without_names_unless_people_allowed_contact(int width, int height)
+    {
+        // A-103 (contract 11.1): BlueMail's fake sends two pieces; only the person who allowed contact is named.
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/health/feedback");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Product feedback", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("Large attachments do not open").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("Did not allow contact").WaitForAsync();
+            await page.GetByText("BlueDrive does not collect feedback yet").WaitForAsync();
+            await AssertAccessibleAsync(page, $"feedback {width}x{height}");
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Type" }).ClickAsync();
+            await page.Locator(".ant-select-item-option-content").GetByText("Praise", new() { Exact = true }).ClickAsync();
+            await page.GetByText("Large attachments do not open").WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            await page.GetByText("Search is fast").WaitForAsync();
+        }
+        finally
+        {
             await page.Context.CloseAsync();
         }
     }

@@ -1,0 +1,60 @@
+using System.Net;
+using System.Text.Json;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueAdmin.IntegrationTests;
+
+/// <summary>Product feedback (inventory A-103): what people sent from inside the products (contract 11.1), merged newest first.</summary>
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase11ProductFeedbackTests(BlueAdminFixture fx)
+{
+    [Fact]
+    public async Task Merges_feedback_newest_first_and_hides_who_sent_it_unless_they_allowed_contact()
+    {
+        var tid = BlueAdminFixture.TenantA;
+        var now = DateTimeOffset.UtcNow;
+        var who = fx.PlainUser.Id;
+        fx.Mail.Feedback[tid] = [("m1", now.AddHours(-1), "PROBLEM", 1, "Mail problem", false, who), ("m2", now.AddHours(-5), "PRAISE", 9, "Mail praise", true, who),
+            ("m3", now.AddHours(-7), "PROBLEM", null, "Mail old", true, who), ("m-old", now.AddDays(-40), "SUGGESTION", 3, "Too old", true, who)];
+        fx.Chat.Feedback[tid] = [("c1", now.AddHours(-3), "SUGGESTION", 4, "Chat idea", true, who)];
+        // Another admin each time: product answers are cached per admin for a few minutes.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var reader = fx.BlueId.Data.AddUser(tid, $"reader-{tag}@acme.test", "Reader", "GLOBAL_ADMIN");
+        var admin = fx.BlueId.Data.AddUser(tid, $"feedback-{tag}@acme.test", "Feedback admin", "GLOBAL_ADMIN");
+        try
+        {
+            using (var reports = await fx.SignInAsync(fx.HelpdeskAdmin))
+            {
+                (await reports.GetAsync("/api/health/feedback")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            }
+            using var a = await fx.SignInAsync(admin);
+            (await a.GetAsync("/api/health/feedback?kind=ANGRY")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.GetAsync($"/api/health/feedback?from={Uri.EscapeDataString(now.AddDays(-91).ToString("O"))}&to={Uri.EscapeDataString(now.ToString("O"))}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.GetAsync("/api/health/feedback?cursor=2")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "a cursor belongs to one product");
+
+            var d = await a.GetJsonAsync<JsonElement>("/api/health/feedback");
+            var items = d.GetProperty("items").EnumerateArray().ToList();
+            items.Select(x => x.GetProperty("item").GetProperty("text").GetString()).Should().Equal("Mail problem", "Chat idea", "Mail praise");
+            items[0].GetProperty("item").GetProperty("user").ValueKind.Should().Be(JsonValueKind.Null, "the person did not allow contact");
+            items[1].GetProperty("item").GetProperty("user").GetProperty("id").GetString().Should().Be(who);
+            items[2].GetProperty("item").GetProperty("rating").ValueKind.Should().Be(JsonValueKind.Null, "9 is not a rating");
+            d.GetProperty("cursors").GetProperty("MAIL").GetString().Should().Be("2");
+            d.GetProperty("sources").EnumerateArray().Single(s => s.GetProperty("system").GetString() == "DRIVE").GetProperty("state").GetString().Should().Be("NotFound");
+
+            var more = await a.GetJsonAsync<JsonElement>("/api/health/feedback?service=MAIL&cursor=2");
+            more.GetProperty("items").EnumerateArray().Single().GetProperty("item").GetProperty("text").GetString().Should().Be("Mail old");
+
+            using var r = await fx.SignInAsync(reader);
+            var problems = await r.GetJsonAsync<JsonElement>("/api/health/feedback?kind=PROBLEM");
+            problems.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("item").GetProperty("kind").GetString()).Should().OnlyContain(k => k == "PROBLEM");
+        }
+        finally
+        {
+            fx.Mail.Feedback.TryRemove(tid, out _);
+            fx.Chat.Feedback.TryRemove(tid, out _);
+            fx.BlueId.Data.Users.TryRemove(reader.Id, out _);
+            fx.BlueId.Data.Users.TryRemove(admin.Id, out _);
+        }
+    }
+}

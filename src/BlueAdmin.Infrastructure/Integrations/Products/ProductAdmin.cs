@@ -122,6 +122,14 @@ public sealed class ProductAdmin(IDownstream downstream, IOptions<BlueAdminOptio
         return (await Get(product, "/audit" + qs, ct, timeout: TimeSpan.FromSeconds(10))).AsJson();
     }
 
+    public async Task<SourceResult<ProductFeedbackPage>> GetFeedbackAsync(string product, DateTimeOffset from, DateTimeOffset to, string? kind, string? cursor, CancellationToken ct)
+    {
+        var qs = $"?from={Q(from.UtcDateTime.ToString("O"))}&to={Q(to.UtcDateTime.ToString("O"))}&top=100";
+        if (kind is not null) qs += "&kind=" + Q(kind);
+        if (cursor is not null) qs += "&cursor=" + Q(cursor);
+        return (await Get(product, "/feedback" + qs, ct, timeout: TimeSpan.FromSeconds(10))).As<ProductFeedbackPage>();
+    }
+
     public async Task<SourceResult<IReadOnlyList<LinkItem>>> GetLinksAsync(string product, CancellationToken ct) =>
         (await Get(product, "/links", ct, TimeSpan.FromMinutes(10))).AsItems<LinkItem>();
 }

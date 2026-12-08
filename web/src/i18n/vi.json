@@ -83,6 +83,7 @@
     "billing.marketplace": "Cửa hàng",
     "settings.apps": "Ứng dụng tích hợp",
     "settings.crossTenant": "Truy cập liên tổ chức",
+    "health.feedback": "Góp ý về sản phẩm",
     "health.directorySync": "Trạng thái đồng bộ thư mục",
     "reports.adoption": "Điểm áp dụng"
   },
@@ -2022,6 +2023,31 @@
     "body_one": "Bạn sẽ bị đăng xuất sau {{count}} giây vì không hoạt động.",
     "body_other": "Bạn sẽ bị đăng xuất sau {{count}} giây vì không hoạt động.",
     "stay": "Tiếp tục đăng nhập"
+  },
+  "feedback": {
+    "intro": "Những gì người dùng gửi từ trong các sản phẩm: lỗi, ý tưởng và lời khen. Chỉ hiện người gửi khi họ đồng ý cho quản trị viên liên hệ.",
+    "period": "Khoảng thời gian",
+    "days_one": "{{count}} ngày",
+    "days_other": "{{count}} ngày qua",
+    "kind": "Loại",
+    "allKinds": "Mọi loại",
+    "kinds": {
+      "PROBLEM": "Lỗi",
+      "SUGGESTION": "Đề xuất",
+      "PRAISE": "Khen"
+    },
+    "none": "Không có góp ý nào trong khoảng này",
+    "notProvided": "{{system}} chưa thu góp ý",
+    "rating": "{{count}} trên 5",
+    "anonymous": "Không đồng ý cho liên hệ",
+    "more": "Xem thêm từ {{system}}",
+    "col": {
+      "submitted": "Gửi lúc",
+      "product": "Sản phẩm",
+      "rating": "Đánh giá",
+      "text": "Góp ý",
+      "from": "Người gửi"
+    }
   },
   "catalogReview": {
     "intro": "Nhà phát hành muốn đưa các ứng dụng này vào danh mục mà tổ chức khác xem. Hãy kiểm tên, nhà phát hành và địa chỉ trả về có khớp nhau không — ứng dụng giả danh là cách hay dùng để lừa người dùng cấp quyền.",
