@@ -123,6 +123,48 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Admins_block_an_app_for_the_whole_organization_and_unblock_it()
+    {
+        // B-29 (BlueID 1.34): nobody signs in to a blocked app; consents and assignments stay for when it is unblocked.
+        var tid = BlueAdminFixture.TenantA;
+        const string crm = "6f1c0000-0000-4000-8000-000000000001";
+        try
+        {
+            using (var billing = await fx.SignInAsync(fx.BillingAdmin))
+            {
+                (await billing.SendAsync(HttpMethod.Get, "/api/apps/blocked")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            }
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/blocked", new { applicationId = "not-a-guid" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/blocked", new { applicationId = crm, reason = new string('x', 501) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var firstParty = await a.SendAsync(HttpMethod.Post, "/api/apps/blocked", new { applicationId = FakeBlueId.FirstPartyAppId });
+            firstParty.StatusCode.Should().Be((HttpStatusCode)422);
+            (await firstParty.Content.ReadAsStringAsync()).Should().Contain("app_not_blockable");
+
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/blocked", new { applicationId = crm, reason = "Leaks data", name = "Partner CRM" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            // Blocking again only changes the reason.
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/blocked", new { applicationId = crm, reason = "Under review", name = "Partner CRM" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var list = await a.GetJsonAsync<JsonElement>("/api/apps/blocked");
+            list.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+            var row = list.GetProperty("apps").GetProperty("value").EnumerateArray().Single();
+            row.GetProperty("application").GetString().Should().Be("Partner CRM");
+            row.GetProperty("publisher").GetString().Should().Be("Partner Co");
+            row.GetProperty("reason").GetString().Should().Be("Under review");
+            row.GetProperty("blockedBy").GetString().Should().Be(fx.GlobalAdmin.Id);
+            (await fx.AuditCountAsync("app.block", crm)).Should().Be(2);
+
+            (await a.SendAsync(HttpMethod.Delete, $"/api/apps/blocked/{crm}?name=Partner%20CRM")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await fx.AuditCountAsync("app.unblock", crm)).Should().Be(1);
+            (await a.GetJsonAsync<JsonElement>("/api/apps/blocked")).GetProperty("apps").GetProperty("value").GetArrayLength().Should().Be(0);
+            (await a.SendAsync(HttpMethod.Delete, $"/api/apps/blocked/{crm}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            fx.BlueId.BlockedApps.TryRemove(tid, out _);
+        }
+    }
+
+    [Fact]
     public async Task Admins_approve_or_deny_the_apps_people_asked_for()
     {
         // B-28 (BlueID 1.33): people who may not consent send a request with a reason; an admin approves (organization-wide consent) or denies.

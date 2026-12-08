@@ -74,6 +74,26 @@ public sealed class AppsController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Blocked apps (B-29): nobody in the organization signs in to them.</summary>
+    [HttpGet("blocked")]
+    [RequirePermission(Permission.AppsRead)]
+    public Task<BlockedAppsDto> BlockedApps(CancellationToken ct) => mediator.Send(new ListBlockedApps(), ct);
+
+    public sealed record BlockBody(string? ApplicationId, string? Reason, string? Name);
+
+    [HttpPost("blocked")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<BlockedApp> Block([FromBody] BlockBody body, CancellationToken ct) =>
+        (await mediator.Send(new SetAppBlocked(body.ApplicationId, true, body.Reason, body.Name), ct))!;
+
+    [HttpDelete("blocked/{applicationId}")]
+    [RequirePermission(Permission.AppsWrite)]
+    public async Task<IActionResult> Unblock(string applicationId, [FromQuery] string? name, CancellationToken ct)
+    {
+        await mediator.Send(new SetAppBlocked(applicationId, false, null, name), ct);
+        return NoContent();
+    }
+
     /// <summary>Requested apps (B-28): what people asked for when they may not consent themselves.</summary>
     [HttpGet("consent-requests")]
     [RequirePermission(Permission.AppsRead)]

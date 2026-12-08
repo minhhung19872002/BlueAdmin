@@ -2023,6 +2023,24 @@
     "stay": "Tiếp tục đăng nhập"
   },
   "apps": {
+    "blocked": {
+      "title": "Ứng dụng bị chặn",
+      "help": "Không ai trong tổ chức đăng nhập được vào ứng dụng bị chặn. Quyền và việc gán của ứng dụng được giữ lại, nên bỏ chặn là dùng lại như cũ. Không chặn được các sản phẩm Blue.",
+      "none": "Không có ứng dụng bị chặn",
+      "reason": "Lý do",
+      "since": "Bị chặn lúc",
+      "block": "Chặn",
+      "blockOf": "Chặn {{name}}",
+      "blockFor": "Chặn {{name}} cho cả tổ chức",
+      "blockHelp": "Mọi người bị đăng xuất khỏi ứng dụng trong vài phút và không đăng nhập lại được. Khi bị chặn, không ai yêu cầu dùng ứng dụng này được.",
+      "reasonOptional": "Lý do (không bắt buộc)",
+      "done": "Đã chặn ứng dụng",
+      "unblock": "Bỏ chặn",
+      "unblockOf": "Bỏ chặn {{name}}",
+      "unblockConfirm": "Bỏ chặn {{name}}?",
+      "unblockHelp": "Mọi người lại đăng nhập được vào ứng dụng với các quyền như trước.",
+      "unblocked": "Đã bỏ chặn ứng dụng"
+    },
     "requests": {
       "title": "Ứng dụng được yêu cầu",
       "help": "Khi người dùng không được tự đồng ý cho một ứng dụng, họ gửi yêu cầu kèm lý do. Duyệt sẽ cấp các quyền được yêu cầu cho ứng dụng với cả tổ chức; từ chối sẽ trả lời mọi yêu cầu đang chờ của ứng dụng đó.",

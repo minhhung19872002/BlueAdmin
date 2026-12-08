@@ -258,6 +258,15 @@ public interface IBlueIdAdmin
     /// <summary><c>DELETE /admin/v1/consents/{id}</c>.</summary>
     Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/applications/blocked</c> (1.34, B-29); a BlueID without it → AwaitingBlueId B-29.</summary>
+    Task<SourceResult<IReadOnlyList<BlockedApp>>> ListBlockedAppsAsync(CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/applications/blocked</c>: block for the tenant (again = new reason); first-party apps → 422 <c>app_not_blockable</c>.</summary>
+    Task<SourceResult<BlockedApp>> BlockAppAsync(string applicationId, string? reason, string? name, CancellationToken ct);
+
+    /// <summary><c>DELETE /admin/v1/applications/blocked/{applicationId}</c>.</summary>
+    Task<SourceResult<bool>> UnblockAppAsync(string applicationId, string? name, CancellationToken ct);
+
     /// <summary><c>GET /admin/v1/consent-requests?status=</c> (1.33, B-28): newest first, at most 500; a BlueID without it → AwaitingBlueId B-28.</summary>
     Task<SourceResult<IReadOnlyList<ConsentRequest>>> ListConsentRequestsAsync(string? status, CancellationToken ct);
 

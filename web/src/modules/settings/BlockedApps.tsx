@@ -1,0 +1,154 @@
+import { App, Button, Card, Form, Input, Modal, Table, Typography } from "antd";
+import { useTranslation } from "react-i18next";
+import {
+  useBlockedAppMutations,
+  useBlockedApps,
+  type BlockedApp,
+} from "../../api/apps";
+import { errorText } from "../../components/Gated";
+import { SourceState } from "../../components/SourceState";
+
+/**
+ * Integrated apps › blocked apps (A-066; BlueID 1.34, B-29): nobody in the organization signs in to them. Consents and
+ * assignments are kept, so unblocking brings the app back as it was.
+ */
+export function BlockedApps() {
+  const { t, i18n } = useTranslation();
+  const { message, modal } = App.useApp();
+  const data = useBlockedApps();
+  const m = useBlockedAppMutations();
+  const d = data.data;
+  const when = (v: string) => new Date(v).toLocaleString(i18n.language);
+  const unblock = (a: BlockedApp) =>
+    modal.confirm({
+      title: t("apps.blocked.unblockConfirm", { name: a.application }),
+      content: t("apps.blocked.unblockHelp"),
+      okText: t("apps.blocked.unblock"),
+      onOk: () =>
+        m.unblock
+          .mutateAsync({ applicationId: a.applicationId, name: a.application })
+          .then(
+            () => void message.success(t("apps.blocked.unblocked")),
+            (e: unknown) => void message.error(errorText(t, e)),
+          ),
+    });
+  return (
+    <Card title={<h2 className="ba-card-title">{t("apps.blocked.title")}</h2>}>
+      <Typography.Paragraph type="secondary">
+        {t("apps.blocked.help")}
+      </Typography.Paragraph>
+      {d && !d.apps.ok ? (
+        <SourceState
+          result={d.apps}
+          systemName={t("systems.ID")}
+          onRetry={() => void data.refetch()}
+        />
+      ) : (
+        <div
+          className="ba-table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label={t("apps.blocked.title")}
+        >
+          <Table<BlockedApp>
+            rowKey="applicationId"
+            size="small"
+            loading={data.isFetching}
+            pagination={false}
+            dataSource={d?.apps.value ?? []}
+            locale={{ emptyText: t("apps.blocked.none") }}
+            columns={[
+              { title: t("apps.col.name"), dataIndex: "application" },
+              {
+                title: t("apps.external.publisher"),
+                key: "publisher",
+                render: (_, a) => a.publisher ?? "—",
+              },
+              {
+                title: t("apps.blocked.reason"),
+                key: "reason",
+                render: (_, a) => a.reason ?? "—",
+              },
+              {
+                title: t("apps.blocked.since"),
+                key: "at",
+                render: (_, a) => when(a.blockedAt),
+              },
+              ...(d?.canEdit
+                ? [
+                    {
+                      title: t("apps.actions"),
+                      key: "actions",
+                      render: (_: unknown, a: BlockedApp) => (
+                        <Button
+                          size="small"
+                          aria-label={t("apps.blocked.unblockOf", {
+                            name: a.application,
+                          })}
+                          onClick={() => unblock(a)}
+                        >
+                          {t("apps.blocked.unblock")}
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Asks for an optional reason, then blocks the app for everyone in the organization. */
+export function BlockApp({
+  app,
+  onClose,
+}: {
+  app: { applicationId: string; name: string };
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const m = useBlockedAppMutations();
+  const [form] = Form.useForm<{ reason?: string }>();
+  const submit = async () => {
+    const v = await form.validateFields();
+    m.block
+      .mutateAsync({
+        applicationId: app.applicationId,
+        name: app.name,
+        reason: v.reason?.trim(),
+      })
+      .then(
+        () => {
+          void message.success(t("apps.blocked.done"));
+          onClose();
+        },
+        (e: unknown) => void message.error(errorText(t, e)),
+      );
+  };
+  return (
+    <Modal
+      open
+      title={t("apps.blocked.blockFor", { name: app.name })}
+      onCancel={onClose}
+      onOk={() => void submit()}
+      okText={t("apps.blocked.block")}
+      okButtonProps={{ danger: true }}
+      confirmLoading={m.block.isPending}
+    >
+      <Typography.Paragraph>{t("apps.blocked.blockHelp")}</Typography.Paragraph>
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="reason"
+          label={t("apps.blocked.reasonOptional")}
+          rules={[{ max: 500, message: t("apps.requests.reasonRule") }]}
+        >
+          <Input.TextArea rows={3} maxLength={500} showCount />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}

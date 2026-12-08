@@ -33,6 +33,7 @@ import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
 import { UserPicker } from "../../components/UserPicker";
 import { AppPermissions } from "./AppPermissions";
+import { BlockedApps } from "./BlockedApps";
 import { ConsentRequests } from "./ConsentRequests";
 
 /** One row of the table: a SAML app BlueID is the IdP of, or an OIDC app of the organization. */
@@ -219,6 +220,7 @@ export function IntegratedAppsPage() {
             />
           </Card>
           <ConsentRequests />
+          <BlockedApps />
           <AppPermissions />
         </Space>
       )}

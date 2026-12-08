@@ -279,3 +279,41 @@ export function useConsentRequestMutations() {
     }),
   };
 }
+
+/** Apps blocked for the whole organization (A-066 "Blocked apps", BlueID 1.34, B-29). */
+export interface BlockedApp {
+  applicationId: string;
+  application: string;
+  publisher: string | null;
+  blockedAt: string;
+  blockedBy: string | null;
+  reason: string | null;
+}
+
+export interface BlockedApps {
+  apps: Source<BlockedApp[]>;
+  canEdit: boolean;
+}
+
+const blockedKey = ["apps", "blocked"] as const;
+
+export function useBlockedApps() {
+  return useQuery({ queryKey: blockedKey, queryFn: ({ signal }) => http.get<BlockedApps>("/api/apps/blocked", signal) });
+}
+
+export function useBlockedAppMutations() {
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: blockedKey });
+  const q = encodeURIComponent;
+  return {
+    block: useMutation({
+      mutationFn: (b: { applicationId: string; name: string; reason?: string }) =>
+        http.post<BlockedApp>("/api/apps/blocked", { applicationId: b.applicationId, name: b.name, reason: b.reason || null }),
+      onSuccess: done,
+    }),
+    unblock: useMutation({
+      mutationFn: ({ applicationId, name }: { applicationId: string; name: string }) => http.del(`/api/apps/blocked/${q(applicationId)}?name=${q(name)}`),
+      onSuccess: done,
+    }),
+  };
+}

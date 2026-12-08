@@ -100,6 +100,20 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/consents/" + Q(id), null, new AuditInfo("app.consent.revoke", "application", id, name), ct)).AsDone();
 
+    public async Task<SourceResult<IReadOnlyList<BlockedApp>>> ListBlockedAppsAsync(CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Get, "/applications/blocked", null, null, ct)).As<IReadOnlyList<BlockedApp>>();
+        // A BlueID before 1.34 has no such endpoint (404, with or without a code): say what it waits for.
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<IReadOnlyList<BlockedApp>>.Fail(SourceState.AwaitingBlueId, "B-29") : result;
+    }
+
+    public async Task<SourceResult<BlockedApp>> BlockAppAsync(string applicationId, string? reason, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/applications/blocked", new { applicationId, reason },
+            new AuditInfo("app.block", "application", applicationId, name, reason is null ? null : new Dictionary<string, string> { ["reason"] = reason }), ct)).As<BlockedApp>();
+
+    public async Task<SourceResult<bool>> UnblockAppAsync(string applicationId, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/applications/blocked/" + Q(applicationId), null, new AuditInfo("app.unblock", "application", applicationId, name), ct)).AsDone();
+
     public async Task<SourceResult<IReadOnlyList<ConsentRequest>>> ListConsentRequestsAsync(string? status, CancellationToken ct)
     {
         var result = (await Send(HttpMethod.Get, "/consent-requests" + Query(("status", status)), null, null, ct)).As<IReadOnlyList<ConsentRequest>>();

@@ -1280,6 +1280,45 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Blocks_an_app_for_everyone_and_unblocks_it(int width, int height)
+    {
+        // B-29 (BlueID 1.34): block another publisher's app from its row, see it under Blocked apps, unblock it.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var tenant = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA;
+        const string crm = "6f1c0000-0000-4000-8000-000000000001";
+        fx.BlueId.ExternalApps.GetOrAdd(tenant, _ => new())[crm] = DateTimeOffset.UtcNow;
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Block Partner CRM" }).ClickAsync(new() { Timeout = 20_000 });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Block Partner CRM for the whole organization" });
+            await dialog.GetByLabel("Reason (optional)").FillAsync("Leaks data " + tag);
+            await page.Mouse.MoveAsync(0, 0); // off the button: its hover colour is not what people read
+            await AssertAccessibleAsync(page, $"block app {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Block", Exact = true }).ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            var card = page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Blocked apps" }) });
+            await card.GetByText("Leaks data " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            fx.BlueId.BlockedApps[tenant].Should().ContainKey(crm);
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"blocked apps {width}x{height}");
+
+            await card.GetByRole(AriaRole.Button, new() { Name = "Unblock Partner CRM" }).ClickAsync();
+            await page.GetByRole(AriaRole.Dialog, new() { Name = "Unblock Partner CRM?" }).GetByRole(AriaRole.Button, new() { Name = "Unblock" }).ClickAsync();
+            await card.GetByText("No blocked apps").WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            fx.BlueId.BlockedApps.TryRemove(tenant, out _);
+            fx.BlueId.ExternalApps.GetOrAdd(tenant, _ => new()).TryRemove(crm, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Approves_and_denies_the_apps_people_asked_for(int width, int height)
     {
         // B-28 (BlueID 1.33): requests people sent from BlueID's consent page, answered in Integrated apps.

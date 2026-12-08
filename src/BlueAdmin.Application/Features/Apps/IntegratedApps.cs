@@ -172,6 +172,37 @@ public sealed class RevokeAppConsentHandler(IBlueIdAdmin blueIdAdmin) : IRequest
     public async Task<bool> Handle(RevokeAppConsent r, CancellationToken ct) => (await blueIdAdmin.RevokeConsentAsync(r.Id, r.Name, ct)).OrThrow();
 }
 
+/// <summary>Apps blocked for the whole organization (A-066 "Blocked apps", contract 1.34, B-29).</summary>
+public sealed record BlockedAppsDto(SourceDto<IReadOnlyList<BlockedApp>> Apps, bool CanEdit);
+
+public sealed record ListBlockedApps : IRequest<BlockedAppsDto>;
+
+public sealed class ListBlockedAppsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<ListBlockedApps, BlockedAppsDto>
+{
+    public async Task<BlockedAppsDto> Handle(ListBlockedApps r, CancellationToken ct) =>
+        new(SourceDto.From(Systems.BlueId, await blueIdAdmin.ListBlockedAppsAsync(ct)), admin.Has(Permission.AppsWrite));
+}
+
+/// <summary>Block (reason up to 500 characters) or unblock an app by its BlueID application id.</summary>
+public sealed record SetAppBlocked(string? ApplicationId, bool Blocked, string? Reason, string? Name) : IRequest<BlockedApp?>;
+
+public sealed class SetAppBlockedHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SetAppBlocked, BlockedApp?>
+{
+    public async Task<BlockedApp?> Handle(SetAppBlocked r, CancellationToken ct)
+    {
+        if (!Guid.TryParse(r.ApplicationId, out _)) throw AppException.Invalid("field_invalid", "applicationId");
+        var reason = string.IsNullOrWhiteSpace(r.Reason) ? null : r.Reason.Trim();
+        if (reason is { Length: > 500 }) throw AppException.Invalid("field_too_long", "reason");
+        var name = r.Name is { Length: > 200 } ? r.Name[..200] : r.Name;
+        if (!r.Blocked)
+        {
+            (await blueIdAdmin.UnblockAppAsync(r.ApplicationId!, name, ct)).OrThrow();
+            return null;
+        }
+        return (await blueIdAdmin.BlockAppAsync(r.ApplicationId!, reason, name, ct)).OrThrow();
+    }
+}
+
 /// <summary>Admin consent requests (A-066 "Requested apps", contract 1.33, B-28).</summary>
 public sealed record ConsentRequestsDto(SourceDto<IReadOnlyList<ConsentRequest>> Requests, bool CanEdit);
 

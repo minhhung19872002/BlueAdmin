@@ -2023,6 +2023,24 @@
     "stay": "Stay signed in"
   },
   "apps": {
+    "blocked": {
+      "title": "Blocked apps",
+      "help": "Nobody in the organization can sign in to a blocked app. Its permissions and assignments are kept, so unblocking brings it back as it was. The Blue products cannot be blocked.",
+      "none": "No blocked apps",
+      "reason": "Reason",
+      "since": "Blocked",
+      "block": "Block",
+      "blockOf": "Block {{name}}",
+      "blockFor": "Block {{name}} for the whole organization",
+      "blockHelp": "Everyone is signed out of the app within minutes and cannot sign in again. People cannot ask for it while it is blocked.",
+      "reasonOptional": "Reason (optional)",
+      "done": "App blocked",
+      "unblock": "Unblock",
+      "unblockOf": "Unblock {{name}}",
+      "unblockConfirm": "Unblock {{name}}?",
+      "unblockHelp": "People can sign in to the app again with the permissions it had before.",
+      "unblocked": "App unblocked"
+    },
     "requests": {
       "title": "Requested apps",
       "help": "When people may not consent to an app themselves, they send a request with a reason. Approving gives the app the requested permissions for everyone in the organization; denying answers every pending request for that app.",

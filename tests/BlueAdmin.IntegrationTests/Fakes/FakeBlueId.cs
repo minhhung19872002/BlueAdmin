@@ -412,6 +412,12 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Consent id → (tenant, application id, user id or null for the organization, scopes, granted at).</summary>
     public ConcurrentDictionary<string, (string TenantId, string ApplicationId, string? UserId, string[] Scopes, DateTimeOffset GrantedAt)> Consents { get; } = new();
 
+    /// <summary>A first-party platform app (a Blue product): it cannot be blocked (contract 1.34, B-29).</summary>
+    public const string FirstPartyAppId = "6f1c0000-0000-4000-8000-0000000000b1";
+
+    /// <summary>Tenant → application id → blocked (contract 1.34, B-29).</summary>
+    public ConcurrentDictionary<string, ConcurrentDictionary<string, (DateTimeOffset At, string By, string? Reason)>> BlockedApps { get; } = new();
+
     /// <summary>Admin consent requests (contract 1.33, B-28), as people send them from BlueID's consent page.</summary>
     public ConcurrentDictionary<string, FakeConsentRequest> ConsentRequests { get; } = new();
 

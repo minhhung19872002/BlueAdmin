@@ -1151,6 +1151,41 @@ internal static class FakeAdminApi
             blueId.Consents.TryRemove(id, out _);
             return Ok(new { });
         });
+        // Blocked apps (1.34, B-29).
+        a.MapGet("/applications/blocked", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            var blocked = blueId.BlockedApps.GetOrAdd(c.Tid, _ => new());
+            return Ok(blocked.OrderBy(x => x.Value.At).Select(x => new
+            {
+                applicationId = x.Key, application = AppName(x.Key), publisher = blueId.PublisherApps.Values.FirstOrDefault(p => p.Id == x.Key).Publisher,
+                blockedAt = x.Value.At, blockedBy = x.Value.By, reason = x.Value.Reason,
+            }).ToList());
+        });
+        a.MapPost("/applications/blocked", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            var body = await ReadAsync(ctx);
+            var appId = body.GetProperty("applicationId").GetString()!;
+            if (appId == FakeBlueId.FirstPartyAppId) return Fail(422, "app_not_blockable", "applicationId");
+            if (!blueId.PublisherApps.Values.Any(x => x.Id == appId)) return Fail(404, "application_not_found", "applicationId");
+            var reason = body.TryGetProperty("reason", out var rv) && rv.ValueKind == JsonValueKind.String ? rv.GetString() : null;
+            var at = DateTimeOffset.UtcNow;
+            // Blocking again only updates the reason.
+            blueId.BlockedApps.GetOrAdd(c.Tid, _ => new()).AddOrUpdate(appId, (at, c.User.Id, reason), (_, old) => (old.At, old.By, reason));
+            var x = blueId.BlockedApps[c.Tid][appId];
+            return Ok(new { applicationId = appId, application = AppName(appId), publisher = blueId.PublisherApps.Values.First(p => p.Id == appId).Publisher, blockedAt = x.At, blockedBy = x.By, reason = x.Reason });
+        });
+        a.MapDelete("/applications/blocked/{appId}", async (HttpContext ctx, string appId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (!blueId.BlockedApps.GetOrAdd(c.Tid, _ => new()).TryRemove(appId, out _)) return Fail(404, "application_not_blocked");
+            return Ok(new { });
+        });
+
         // Admin consent requests (1.33, B-28).
         object RequestJson(FakeConsentRequest r) => new
         {

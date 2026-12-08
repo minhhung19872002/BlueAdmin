@@ -428,6 +428,9 @@ public sealed record ConsentRequest(
     string Id, string ApplicationId, string Application, string? Publisher, IReadOnlyList<string> Scopes, ConsentRequester RequestedBy, string? Reason,
     DateTimeOffset RequestedAt, string Status, DateTimeOffset? DecidedAt, string? DecidedBy, string? DecisionReason);
 
+/// <summary>An app blocked for the whole organization (contract 1.34, B-29): nobody signs in to it; consents and assignments are kept.</summary>
+public sealed record BlockedApp(string ApplicationId, string Application, string? Publisher, DateTimeOffset BlockedAt, string? BlockedBy, string? Reason);
+
 /// <summary>A multi-tenant app of another publisher the organization added (contract 1.18, BUG-063).</summary>
 public sealed record ExternalApp(string ApplicationId, string ClientId, string Name, string? Publisher, DateTimeOffset AddedAt);
 

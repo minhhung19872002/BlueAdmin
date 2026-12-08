@@ -22,6 +22,7 @@ import {
 import { ApiError, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
 import { SourceState } from "../../components/SourceState";
+import { BlockApp } from "./BlockedApps";
 
 /**
  * Integrated apps › other publishers' apps and the permissions granted to apps (A-066; BlueID 1.18 `applications/external`,
@@ -34,6 +35,7 @@ export function AppPermissions() {
   const m = useAppPermissionMutations();
   const [adding, setAdding] = useState(false);
   const [granting, setGranting] = useState<ExternalApp | null>(null);
+  const [blocking, setBlocking] = useState<ExternalApp | null>(null);
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.code === "reauth_required")
       window.location.assign(signInUrl(undefined, true));
@@ -92,6 +94,16 @@ export function AppPermissions() {
                                 onClick={() => setGranting(a)}
                               >
                                 {t("apps.consent.grant")}
+                              </Button>
+                              <Button
+                                size="small"
+                                danger
+                                aria-label={t("apps.blocked.blockOf", {
+                                  name: a.name,
+                                })}
+                                onClick={() => setBlocking(a)}
+                              >
+                                {t("apps.blocked.block")}
                               </Button>
                               <Button
                                 size="small"
@@ -232,6 +244,12 @@ export function AppPermissions() {
       </Card>
       {adding && (
         <AddExternal onClose={() => setAdding(false)} onError={fail} />
+      )}
+      {blocking && (
+        <BlockApp
+          app={{ applicationId: blocking.applicationId, name: blocking.name }}
+          onClose={() => setBlocking(null)}
+        />
       )}
       {granting && (
         <GrantConsent
