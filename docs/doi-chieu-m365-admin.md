@@ -41,6 +41,20 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 | A-101 | Người điều hành — soạn sự cố, bài thông báo | (phía Microsoft) | — | Xong (Phase 6) | Khác có chủ ý; song ngữ (bắt buộc tiếng Anh), hẹn giờ, chọn tổ chức; cập nhật sự cố gửi thư người đăng ký | `Phase6HealthMessagesSupportTests.Operator_incident_…`, `…Message_center_…` |
 | A-102 | Người điều hành — tổng quan nền tảng | (phía Microsoft) | — | Xong (Phase 10) | Khác có chủ ý; số sự cố, yêu cầu mở/quá hạn, yêu cầu mua, tình trạng dịch vụ; bảng tổ chức (tên, tên ngắn, trạng thái, tên miền, số người, vùng dữ liệu) từ `/admin/v1/platform/tenants` (B-07, 1.23) với liên kết trang quản trị nền tảng | `Phase6HealthMessagesSupportTests.Support_request_flows_…` (overview), `AdminFlowsE2ETests.Operator_sees_organizations_…`, trên BlueID dev `RealBlueIdE2ETests.Operator_sees_BlueIDs_organizations` (tài khoản B-21) |
 
+## Rà Phase 11 (2026-12-08, hợp đồng BlueID 1.32)
+
+- 70 dòng: Xong 61, Một phần 3, Khác có chủ ý 6 (D16: A-046, A-052, A-096…A-099).
+- Một phần — phần còn thiếu không nằm ở BlueAdmin:
+  - A-066 Ứng dụng tích hợp: cửa hàng và chặn ứng dụng — BlueID chưa có danh mục ứng dụng. Ứng dụng được yêu cầu (B-28) đã làm theo bản
+    xem trước 1.33, chờ BlueID chạy 1.33 trên dev để kiểm thật.
+  - A-068 Hồ sơ tổ chức: tuỳ chọn phát hành và tích hợp bàn hỗ trợ bên ngoài — khác có chủ ý (sản phẩm Blue phát hành theo nền tảng).
+  - A-082 Điểm áp dụng: chất lượng thiết bị và kết nối — không sản phẩm nào có nguồn dữ liệu.
+- Chờ BlueID: B-28 (1.33). B-27 xong ở 1.32 (script đọc/ghi danh bạ), gói `BlueID.AspNetCore` 1.32.0.
+- Kiểm thật với bản dev của sản phẩm (chỉ đọc, hoặc trả lại trong `finally`): BlueID (8 phép thử), BlueMail (thư thông báo từ tên miền
+  của tổ chức, sau BUG-123), BlueDrive và BlueOffice (báo cáo áp dụng), BlueChat.
+- Trợ năng: mọi trang (39) qua axe WCAG 2.1 AA và không cuộn ngang ở 375 px, 1366 px, 1366 px tối, 375 px tiếng Việt sáng và tối,
+  320 px tiếng Việt (1.4.10); mỗi trang có tiêu đề tab riêng (2.4.2); chọn trang bằng bàn phím đưa tiêu điểm tới nội dung.
+
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 
 - Xong: 32 dòng; không còn phần nào chờ BlueID (B-19, B-20 xong ở 1.25)
