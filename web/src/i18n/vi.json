@@ -2284,6 +2284,14 @@
     "offline": "Bạn đang ngoại tuyến. Thông tin có thể đã cũ; thay đổi cần có kết nối."
   },
   "adoption": {
+    "experience": {
+      "title": "Trải nghiệm công nghệ: chất lượng kết nối",
+      "help": "Cuộc gọi, cuộc họp và phiên cùng soạn trực tiếp các sản phẩm đo được trong kỳ, và bao nhiêu phiên có chất lượng tốt (ít mất gói, ít trễ, không rớt kết nối). Không tính vào điểm áp dụng.",
+      "good": "Phiên có chất lượng tốt",
+      "summary": "{{good}} trên {{total}} phiên có chất lượng tốt ({{poor}} phiên kém)",
+      "noSessions": "Không có phiên nào trong kỳ",
+      "notMeasured": "Chưa sản phẩm nào đo chất lượng kết nối"
+    },
     "title": "Điểm áp dụng",
     "intro": "Bao nhiêu người dùng từng kiểu cộng tác, theo số liệu các ứng dụng Blue đo được. Điểm là trung bình của các mục có số liệu.",
     "score": "Điểm",

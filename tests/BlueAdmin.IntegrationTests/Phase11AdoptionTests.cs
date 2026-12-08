@@ -43,13 +43,56 @@ public sealed class Phase11AdoptionTests(BlueAdminFixture fx)
             var drive = d.GetProperty("sources").EnumerateArray().Single(s => s.GetProperty("system").GetString() == "DRIVE");
             drive.GetProperty("code").GetString().Should().Be("report_not_found");
 
+            // Technology experience (contract 10.4): BlueChat measures by default, the others do not provide the report.
+            var exp = d.GetProperty("experience");
+            exp.GetProperty("sessions").GetInt64().Should().Be(600);
+            exp.GetProperty("poorSessions").GetInt64().Should().Be(30);
+            exp.GetProperty("goodPercent").GetDouble().Should().Be(95);
+            exp.GetProperty("products").EnumerateArray().Select(x => x.GetString()).Should().Equal("BlueChat");
+            exp.GetProperty("sources").GetArrayLength().Should().Be(0, "a product without the report is not a failure");
+
             using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
             (await helpdesk.GetAsync("/api/reports/adoption")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
         finally
         {
             fx.Mail.Adoption.TryRemove(tid, out _);
+            fx.Mail.Experience.TryRemove(tid, out _);
             fx.Chat.Adoption.TryRemove(tid, out _);
+        }
+    }
+
+    [Fact]
+    public async Task Sums_connection_quality_across_products_and_clamps_bad_numbers()
+    {
+        var tid = BlueAdminFixture.TenantA;
+        // Mail now measures too (contract 10.4); its second day claims more poor sessions than sessions and is clamped.
+        fx.Mail.Experience[tid] = [(10, 2), (5, 9), (-3, -1)];
+        fx.Chat.Experience[tid] = [(0, 0)];
+        // Product reports are cached per admin for five minutes: each step reads as a new admin.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var first = fx.BlueId.Data.AddUser(tid, $"reports-{tag}-1@acme.test", "Reports 1", "GLOBAL_ADMIN");
+        var second = fx.BlueId.Data.AddUser(tid, $"reports-{tag}-2@acme.test", "Reports 2", "GLOBAL_ADMIN");
+        try
+        {
+            using var a = await fx.SignInAsync(first);
+            var exp = (await a.GetJsonAsync<JsonElement>("/api/reports/adoption?period=D7")).GetProperty("experience");
+            exp.GetProperty("sessions").GetInt64().Should().Be(15);
+            exp.GetProperty("poorSessions").GetInt64().Should().Be(7);
+            exp.GetProperty("goodPercent").GetDouble().Should().Be(Math.Round(100 - 700.0 / 15, 1));
+            exp.GetProperty("products").EnumerateArray().Select(x => x.GetString()).Should().BeEquivalentTo(["BlueMail", "BlueChat"]);
+
+            fx.Mail.Experience[tid] = [];
+            using var b = await fx.SignInAsync(second);
+            var none = (await b.GetJsonAsync<JsonElement>("/api/reports/adoption?period=D7")).GetProperty("experience");
+            none.GetProperty("goodPercent").ValueKind.Should().Be(JsonValueKind.Null, "no product measured a session");
+        }
+        finally
+        {
+            fx.Mail.Experience.TryRemove(tid, out _);
+            fx.Chat.Experience.TryRemove(tid, out _);
+            fx.BlueId.Data.Users.TryRemove(first.Id, out _);
+            fx.BlueId.Data.Users.TryRemove(second.Id, out _);
         }
     }
 }

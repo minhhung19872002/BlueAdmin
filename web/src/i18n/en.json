@@ -2284,6 +2284,14 @@
     "offline": "You are offline. What you see may be out of date; changes need a connection."
   },
   "adoption": {
+    "experience": {
+      "title": "Technology experience: connection quality",
+      "help": "Calls, meetings and live co-editing sessions the products measured in the period, and how many had good quality (little packet loss or delay, no dropped connection). It is not part of the adoption score.",
+      "good": "Sessions with good quality",
+      "summary": "{{good}} of {{total}} sessions had good quality ({{poor}} poor)",
+      "noSessions": "No sessions in this period",
+      "notMeasured": "No product measures connection quality yet"
+    },
     "title": "Adoption score",
     "intro": "How many people use each kind of collaboration, from what the Blue apps measure. The score is the average of the measured categories.",
     "score": "Score",

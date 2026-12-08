@@ -437,6 +437,17 @@ cột `user` rồi **chỉ** các cột hạng mục sản phẩm đo được, 
 - BlueAdmin gộp: một người tính **một lần** mỗi hạng mục dù nhiều sản phẩm thấy; tỉ lệ = số người / số thành viên đang bật (BlueID);
   điểm = trung bình tỉ lệ các hạng mục có sản phẩm đo. Sản phẩm chưa có báo cáo → `404 report_not_found`: trang ghi "chưa cung cấp".
 
+### 10.4. Báo cáo `experience` — chất lượng kết nối (thêm 2026-12-08, tuỳ chọn)
+
+Cho phần "Trải nghiệm công nghệ" của Điểm áp dụng (A-082, như Adoption Score › Technology experiences › Network connectivity).
+Báo cáo `DAILY` tên `experience`, kỳ `D7` và `D30`, như 10.2: cột `date`, `sessions` (`int`, số phiên thời gian thực sản phẩm đo được
+chất lượng — cuộc gọi, người tham gia một cuộc họp, phiên cùng soạn) và `poorSessions` (`int`, số phiên trong đó có chất lượng **kém**
+theo ngưỡng của sản phẩm, vd. mất gói > 5 %, độ trễ khứ hồi > 500 ms, rớt kết nối). `poorSessions` ≤ `sessions`.
+
+- Sản phẩm không có phiên thời gian thực thì không làm (`404 report_not_found`); BlueAdmin chỉ ghi sản phẩm nào đo.
+- BlueAdmin cộng tất cả sản phẩm: tỉ lệ tốt = 1 − Σ`poorSessions` / Σ`sessions`; không tính vào điểm áp dụng của mục 10.3.
+- Không có tên người hay địa chỉ IP trong báo cáo này.
+
 ## 11. `GET /blueadmin/v1/audit` — nhật ký cho trang tìm nhật ký gộp
 
 ```

@@ -186,12 +186,22 @@ export interface AdoptionCategory {
   products: string[];
 }
 
+/** Technology experience (A-082): real-time sessions the products measured and how many were poor (contract 10.4). */
+export interface AdoptionExperience {
+  sessions: number;
+  poorSessions: number;
+  goodPercent: number | null;
+  products: string[];
+  sources: Source<boolean>[];
+}
+
 export interface Adoption {
   period: string;
   people: Source<number>;
   score: number | null;
   categories: AdoptionCategory[];
   sources: Source<string[]>[];
+  experience: AdoptionExperience;
 }
 
 export const useAdoption = (period: string) =>

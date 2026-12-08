@@ -14,12 +14,24 @@ public sealed record AdoptionCategory(string Key, bool Measured, int ActiveUsers
 /// Adoption score (inventory A-082, like Microsoft 365 Adoption Score › People experiences). <paramref name="Score"/> is the mean of the
 /// measured categories' percentages (0–100); <paramref name="People"/> is the enabled members BlueID counts.
 /// </summary>
-public sealed record AdoptionDto(string Period, SourceDto<int> People, double? Score, IReadOnlyList<AdoptionCategory> Categories, IReadOnlyList<SourceDto<IReadOnlyList<string>>> Sources);
+public sealed record AdoptionDto(
+    string Period, SourceDto<int> People, double? Score, IReadOnlyList<AdoptionCategory> Categories, IReadOnlyList<SourceDto<IReadOnlyList<string>>> Sources,
+    ExperienceDto Experience);
+
+/// <summary>
+/// Technology experience (A-082, like Adoption Score › Network connectivity): real-time sessions the products measured and how many were
+/// poor (contract 10.4). <paramref name="GoodPercent"/> is null when no product measured a session. <paramref name="Sources"/> lists the
+/// products whose report failed (not those that simply do not provide it).
+/// </summary>
+public sealed record ExperienceDto(long Sessions, long PoorSessions, double? GoodPercent, IReadOnlyList<string> Products, IReadOnlyList<SourceDto<bool>> Sources);
 
 public static class AdoptionRules
 {
     /// <summary>The report every product provides for adoption (contract 10.3) and its category columns.</summary>
     public const string Report = "adoption";
+
+    /// <summary>The optional connection-quality report (contract 10.4).</summary>
+    public const string ExperienceReport = "experience";
 
     public static readonly string[] Categories = ["communication", "meetings", "contentCollaboration", "teamwork", "mobility"];
 
@@ -37,6 +49,7 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
     {
         if (!AdoptionRules.Periods.Contains(r.Period, StringComparer.Ordinal)) throw AppException.Invalid("period_unsupported", "period");
         var overviewTask = blueId.GetOverviewAsync(ct);
+        var experienceTask = Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadExperienceAsync(p.Key, r.Period, ct))));
         var perProduct = await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadAsync(p.Key, r.Period, ct))));
         var overview = await overviewTask;
         var people = overview.Map(o => Math.Max(0, o.Members - o.Disabled));
@@ -67,8 +80,55 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
         }).ToList();
         var scored = categories.Where(c => c.Percent is not null).Select(c => c.Percent!.Value).ToList();
         double? score = scored.Count > 0 ? Math.Round(scored.Average(), 0) : null;
-        return new AdoptionDto(r.Period, SourceDto.From(Systems.BlueId, people), score, categories, sources);
+        return new AdoptionDto(r.Period, SourceDto.From(Systems.BlueId, people), score, categories, sources, Experience(await experienceTask));
     }
+
+    private static ExperienceDto Experience((ProductInfo Product, SourceResult<(long Sessions, long Poor)> Result)[] perProduct)
+    {
+        long sessions = 0, poor = 0;
+        var measuredBy = new List<string>();
+        var failed = new List<SourceDto<bool>>();
+        foreach (var (product, result) in perProduct)
+        {
+            if (result.IsOk)
+            {
+                measuredBy.Add(product.Name);
+                sessions += result.Value.Sessions;
+                poor += result.Value.Poor;
+            }
+            else if (!(result.State == SourceState.NotFound && result.ErrorCode == "report_not_found"))
+            {
+                failed.Add(SourceDto.From(product.Key, result.Map(_ => false), product.AdminCenterUrl));
+            }
+        }
+        double? good = sessions > 0 ? Math.Round(100.0 - Math.Min(sessions, poor) * 100.0 / sessions, 1) : null;
+        return new ExperienceDto(sessions, poor, good, measuredBy, failed);
+    }
+
+    /// <summary>Sums the product's daily <c>experience</c> rows (contract 10.4); negative or inconsistent numbers are clamped.</summary>
+    private async Task<SourceResult<(long Sessions, long Poor)>> ReadExperienceAsync(string product, string period, CancellationToken ct)
+    {
+        long sessions = 0, poor = 0;
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var page = await products.GetReportAsync(product, AdoptionRules.ExperienceReport, period, cursor, ct);
+            if (!page.IsOk) return page.Forward<(long, long)>();
+            foreach (var row in page.Value!.Rows)
+            {
+                var s = Count(row, "sessions");
+                sessions += s;
+                poor += Math.Min(s, Count(row, "poorSessions"));
+            }
+            cursor = page.Value.NextCursor;
+        }
+        while (cursor is not null && ++pages < AdoptionRules.MaxPages);
+        return SourceResult<(long, long)>.Ok((sessions, poor));
+    }
+
+    private static long Count(IReadOnlyDictionary<string, JsonElement> row, string key) =>
+        row.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) && n > 0 ? n : 0;
 
     private sealed record ProductAdoption(IReadOnlyList<string> Categories, IReadOnlyList<(string User, IReadOnlyList<string> Categories)> Active);
 

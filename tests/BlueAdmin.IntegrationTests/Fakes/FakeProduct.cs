@@ -51,6 +51,10 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// </summary>
     public ConcurrentDictionary<string, (string[] Categories, Dictionary<string, Dictionary<string, int>> Users)> Adoption { get; } = new();
 
+    /// <summary>Tenant → the <c>experience</c> report's daily (sessions, poorSessions) per day back from yesterday (contract 10.4).
+    /// Without an entry BlueChat measures 20 sessions a day with 1 poor and the others do not provide the report.</summary>
+    public ConcurrentDictionary<string, (int Sessions, int Poor)[]> Experience { get; } = new();
+
     /// <summary>Notification mails taken (admin contract 9.1, MAIL only): tenant, from, name, recipients, subject.</summary>
     public ConcurrentQueue<(string Tid, string From, string? Name, string[] To, string Subject)> NotificationMails { get; } = new();
 
@@ -533,6 +537,20 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 var users = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal).ToList();
                 var rows = users.Select(u => new Dictionary<string, object> { ["user"] = new { id = u.Id, displayName = u.DisplayName, userPrincipalName = u.Upn }, ["bytes"] = 1024L * 1024 * (u.Upn.Length) }).ToList();
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "bytes", type = "bytes", label = "Storage" } }, rows, nextCursor = (string?)null }, ctx);
+            }
+            if (name == "experience")
+            {
+                if (days > 30) return Fail(400, "period_unsupported");
+                (int Sessions, int Poor)[] daily;
+                if (Experience.TryGetValue(tid!, out var set)) daily = set;
+                else if (Key == "CHAT") daily = Enumerable.Repeat((20, 1), days).ToArray();
+                else return Fail(404, "report_not_found");
+                var rows = daily.Take(days).Select((x, i) => new Dictionary<string, object>
+                {
+                    ["date"] = to.AddDays(-i).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), ["sessions"] = x.Sessions, ["poorSessions"] = x.Poor,
+                }).ToList();
+                var columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "sessions", type = "int", label = "Sessions" }, new { key = "poorSessions", type = "int", label = "Poor sessions" } };
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns, rows, nextCursor = (string?)null }, ctx);
             }
             if (name == "adoption")
             {

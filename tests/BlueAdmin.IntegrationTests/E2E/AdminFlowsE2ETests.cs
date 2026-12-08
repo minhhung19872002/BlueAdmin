@@ -1089,6 +1089,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("No app measures this yet").First.WaitForAsync();
             await page.GetByText("7 days", new() { Exact = true }).ClickAsync();
             await page.GetByText("Measured by BlueChat").First.WaitForAsync(new() { Timeout = 20_000 });
+            // Technology experience (contract 10.4): BlueChat's 20 sessions a day, 1 poor → 95 %.
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Technology experience: connection quality" }).WaitForAsync();
+            await page.GetByText("133 of 140 sessions had good quality (7 poor)").WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, $"adoption {width}x{height}");
             await page.GetByText("Actions", new() { Exact = true }).ClickAsync();
             var action = page.GetByRole(AriaRole.Heading, new() { NameRegex = new System.Text.RegularExpressions.Regex("^Raise ") }).First;

@@ -145,11 +145,65 @@ export function AdoptionPage() {
                   </Col>
                 ))}
               </Row>
+              <ExperienceCard d={d} onRetry={() => void adoption.refetch()} />
             </>
           )}
         </Space>
       )}
     </div>
+  );
+}
+
+/** Technology experience (A-082, like Adoption Score › Network connectivity): how many real-time sessions were good (contract 10.4). */
+function ExperienceCard({ d, onRetry }: { d: Adoption; onRetry: () => void }) {
+  const { t, i18n } = useTranslation();
+  const e = d.experience;
+  const n = (v: number) => v.toLocaleString(i18n.language);
+  return (
+    <Card
+      title={
+        <Typography.Title level={2} className="ba-h3">
+          {t("adoption.experience.title")}
+        </Typography.Title>
+      }
+    >
+      <Typography.Paragraph type="secondary">
+        {t("adoption.experience.help")}
+      </Typography.Paragraph>
+      {e.sources.map((s) => (
+        <SourceState
+          key={s.system}
+          result={s}
+          systemName={t(`systems.${s.system}`)}
+          onRetry={onRetry}
+        />
+      ))}
+      {e.goodPercent !== null ? (
+        <>
+          <Progress
+            percent={e.goodPercent}
+            aria-label={t("adoption.experience.good")}
+          />
+          <Typography.Text>
+            {t("adoption.experience.summary", {
+              good: n(e.sessions - e.poorSessions),
+              total: n(e.sessions),
+              poor: n(e.poorSessions),
+            })}
+          </Typography.Text>
+          <br />
+          <Typography.Text type="secondary">
+            {t("adoption.measuredBy", { products: e.products.join(", ") })}
+          </Typography.Text>
+        </>
+      ) : (
+        <Typography.Text type="secondary">
+          {e.products.length > 0
+            ? t("adoption.experience.noSessions")
+            : t("adoption.experience.notMeasured")}
+        </Typography.Text>
+      )}
+    </Card>
   );
 }
 
