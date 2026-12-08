@@ -1494,6 +1494,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Button, new() { Name = "Show all" }).ClickAsync();
         await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Users" }).WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "navigation with pins");
+        // Choosing a page with the keyboard moves focus to the page, as a page load would (screen readers read it next).
+        await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Contacts" }).FocusAsync();
+        await page.Keyboard.PressAsync("Enter");
+        await page.WaitForURLAsync(new Regex("/users/contacts$"));
+        await page.WaitForFunctionAsync("() => document.activeElement?.id === 'main'");
         await page.Context.CloseAsync();
     }
 

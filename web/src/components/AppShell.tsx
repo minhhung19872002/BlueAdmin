@@ -191,7 +191,10 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
               onClick={({ key }) => {
                 const k = key.startsWith('pin:') ? key.slice(4) : key;
                 const item = all.find((n) => n.key === k);
-                if (item) navigate(item.path);
+                if (!item) return;
+                navigate(item.path);
+                // Like a page load: keyboard and screen-reader users continue in the new page, not in the menu.
+                requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
               }}
             />
           </nav>
