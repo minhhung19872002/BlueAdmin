@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "./client";
 import type { Source } from "./users";
 
@@ -316,4 +316,131 @@ export function useBlockedAppMutations() {
       onSuccess: done,
     }),
   };
+}
+
+/** The platform's app catalog (A-066 "Get apps", BlueID 1.35, B-30): other publishers' apps a platform operator approved. */
+export const catalogCategories = ["PRODUCTIVITY", "COMMUNICATION", "FINANCE", "HR", "SALES", "IT", "SECURITY", "EDUCATION", "OTHER"] as const;
+
+export interface CatalogApp {
+  applicationId: string;
+  clientId: string;
+  application: string;
+  publisher: string;
+  publisherDomain: string | null;
+  verifiedPublisher: boolean;
+  description: string | null;
+  category: string;
+  logoUrl: string | null;
+  homepageUrl: string | null;
+  privacyUrl: string | null;
+  termsUrl: string | null;
+  scopes: string[];
+  adminConsentScopes: string[];
+  added: boolean;
+  blocked: boolean;
+  consented: boolean;
+}
+
+export interface AppCatalog {
+  apps: Source<{ items: CatalogApp[]; nextCursor: string | null }>;
+  canEdit: boolean;
+}
+
+export function useAppCatalog(search: string, category: string | null, cursor: string | null) {
+  const qs = new URLSearchParams();
+  if (search) qs.set("search", search);
+  if (category) qs.set("category", category);
+  if (cursor) qs.set("cursor", cursor);
+  const s = qs.toString();
+  return useQuery({
+    queryKey: ["apps", "catalog", search, category, cursor],
+    queryFn: ({ signal }) => http.get<AppCatalog>("/api/apps/catalog" + (s ? "?" + s : ""), signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Adds a catalog app to the organization (POST external) and refreshes the catalog and the permissions lists. */
+export function useAddFromCatalog() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (clientId: string) => http.post<ExternalApp>("/api/apps/external", { clientId }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["apps", "catalog"] });
+      void qc.invalidateQueries({ queryKey: permissionsKey });
+    },
+  });
+}
+
+/** The catalog listing of one of the organization's own multi-tenant apps (B-30). */
+export interface AppListing {
+  listed: boolean;
+  status: "PENDING_REVIEW" | "LISTED" | "REJECTED" | null;
+  reviewReason: string | null;
+  description: string | null;
+  category: string | null;
+  homepageUrl: string | null;
+  privacyUrl: string | null;
+  termsUrl: string | null;
+}
+
+export type AppListingChange = Omit<AppListing, "status" | "reviewReason">;
+
+export function useAppListing(appId: string) {
+  return useQuery({ queryKey: ["apps", "listing", appId], queryFn: ({ signal }) => http.get<Source<AppListing>>(`/api/apps/${encodeURIComponent(appId)}/listing`, signal) });
+}
+
+export function useSaveAppListing(appId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: AppListingChange & { name: string }) => http.put<AppListing>(`/api/apps/${encodeURIComponent(appId)}/listing`, b),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["apps", "listing", appId] }),
+  });
+}
+
+/** Platform operators' review queue for the catalog (B-30). */
+export interface CatalogReview {
+  applicationId: string;
+  clientId: string;
+  application: string;
+  publisher: string;
+  publisherTenantId: string;
+  publisherDomain: string | null;
+  verifiedPublisher: boolean;
+  description: string | null;
+  category: string;
+  logoUrl: string | null;
+  homepageUrl: string | null;
+  privacyUrl: string | null;
+  termsUrl: string | null;
+  scopes: string[];
+  redirectUris: string[];
+  submittedAt: string;
+  status: "PENDING_REVIEW" | "LISTED" | "REJECTED";
+  reviewReason: string | null;
+  previous: {
+    application: string | null;
+    description: string | null;
+    category: string | null;
+    homepageUrl: string | null;
+    privacyUrl: string | null;
+    termsUrl: string | null;
+    scopes: string[] | null;
+    redirectUris: string[] | null;
+  } | null;
+}
+
+export function useCatalogReviews(status: CatalogReview["status"]) {
+  return useQuery({
+    queryKey: ["operator", "catalog-reviews", status],
+    queryFn: ({ signal }) => http.get<Source<CatalogReview[]>>(`/api/operator/catalog-reviews?status=${status}`, signal),
+  });
+}
+
+export function useDecideCatalogReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ applicationId, approve, reason, name }: { applicationId: string; approve: boolean; reason?: string; name: string }) =>
+      http.post<CatalogReview>(`/api/operator/catalog-reviews/${encodeURIComponent(applicationId)}/${approve ? "approve" : "reject"}`, { reason: reason ?? null, name }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["operator", "catalog-reviews"] }),
+  });
 }

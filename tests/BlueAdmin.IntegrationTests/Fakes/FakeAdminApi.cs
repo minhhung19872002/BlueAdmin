@@ -1151,6 +1151,92 @@ internal static class FakeAdminApi
             blueId.Consents.TryRemove(id, out _);
             return Ok(new { });
         });
+        // Catalog listings and their review (1.35, B-30).
+        object ListingDto(FakeListing? l) => new
+        {
+            listed = l?.Listed ?? false, status = l?.Status, reviewReason = l?.ReviewReason, description = l?.Description, category = l?.Category,
+            homepageUrl = l?.HomepageUrl, privacyUrl = l?.PrivacyUrl, termsUrl = l?.TermsUrl,
+        };
+        object ReviewDto(FakeEnterpriseApp x)
+        {
+            var l = x.Listing!;
+            var domain = blueId.Data.Tenants.TryGetValue(x.TenantId, out var t) ? t.Domains.Where(d => d.IsDefault).Select(d => d.Name).FirstOrDefault() : null;
+            return new
+            {
+                applicationId = x.Id, clientId = x.ClientId, application = x.Name, publisher = t?.Name ?? x.TenantId, publisherTenantId = x.TenantId,
+                publisherDomain = domain, verifiedPublisher = domain is not null, description = l.Description, category = l.Category, logoUrl = (string?)null,
+                homepageUrl = l.HomepageUrl, privacyUrl = l.PrivacyUrl, termsUrl = l.TermsUrl, scopes = new[] { "openid", "profile" },
+                redirectUris = new[] { "https://" + (domain ?? "example.com") + "/signin" }, submittedAt = l.SubmittedAt, status = l.Status, reviewReason = l.ReviewReason,
+                previous = l.Previous is { } p ? new { application = p.Name, description = p.Description, category = (string?)null, homepageUrl = (string?)null, privacyUrl = (string?)null, termsUrl = (string?)null, scopes = (string[]?)null, redirectUris = (string[]?)null } : null,
+            };
+        }
+        a.MapGet("/applications/{appId}/listing", async (HttpContext ctx, string appId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            if (AppOf(c, appId) is not { Kind: "OIDC" } app) return Fail(404, "app_not_found");
+            return Ok(ListingDto(app.Listing));
+        });
+        a.MapPut("/applications/{appId}/listing", async (HttpContext ctx, string appId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appWriters);
+            if (c is null) return err!;
+            if (AppOf(c, appId) is not { Kind: "OIDC" } app) return Fail(404, "app_not_found");
+            if (!app.MultiTenant) return Fail(422, "app_not_multitenant");
+            var b = await ReadAsync(ctx);
+            string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var l = app.Listing ??= new FakeListing();
+            if (l.Status == "LISTED") l.Previous = (app.Name, l.Description);
+            l.Listed = b.GetProperty("listed").GetBoolean();
+            (l.Description, l.Category, l.HomepageUrl, l.PrivacyUrl, l.TermsUrl) = (S("description"), S("category"), S("homepageUrl"), S("privacyUrl"), S("termsUrl"));
+            if (l.Listed) (l.Status, l.ReviewReason, l.SubmittedAt) = ("PENDING_REVIEW", null, DateTimeOffset.UtcNow);
+            return Ok(ListingDto(l));
+        });
+        a.MapGet("/platform/catalog-reviews", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Platform);
+            if (c is null) return err!;
+            var status = ctx.Request.Query["status"].ToString();
+            return Ok(blueId.EnterpriseApps.Values.Where(x => x.Listing is { Listed: true } l && l.Status == status).OrderBy(x => x.Listing!.SubmittedAt).Select(ReviewDto).ToList());
+        });
+        a.MapPost("/platform/catalog-reviews/{appId}/{decision}", async (HttpContext ctx, string appId, string decision) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Platform);
+            if (c is null) return err!;
+            if (!blueId.EnterpriseApps.TryGetValue(appId, out var app) || app.Listing is not { Listed: true } l) return Fail(404, "catalog_review_not_found");
+            if (l.Status != "PENDING_REVIEW") return Fail(409, "catalog_review_decided");
+            if (decision == "approve") (l.Status, l.ReviewReason) = ("LISTED", null);
+            else if (decision == "reject") (l.Status, l.ReviewReason) = ("REJECTED", (await ReadAsync(ctx)).GetProperty("reason").GetString());
+            else return Fail(404, "not_found");
+            return Ok(ReviewDto(app));
+        });
+
+        // App catalog (1.35, B-30): approved listings only, two a page.
+        a.MapGet("/applications/catalog", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, appReaders);
+            if (c is null) return err!;
+            var search = ctx.Request.Query["search"].ToString();
+            var category = ctx.Request.Query["category"].ToString();
+            var offset = int.TryParse(ctx.Request.Query["cursor"], out var o) ? o : 0;
+            var added = blueId.ExternalApps.GetOrAdd(c.Tid, _ => new());
+            var blocked = blueId.BlockedApps.GetOrAdd(c.Tid, _ => new());
+            var all = blueId.Catalog.Where(x => blueId.PublisherApps.ContainsKey(x.Key)).Select(x => (ClientId: x.Key, App: blueId.PublisherApps[x.Key], Listing: x.Value))
+                .Where(x => category.Length == 0 || x.Listing.Category == category)
+                .Where(x => search.Length == 0 || x.App.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || x.App.Publisher.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.App.Name, StringComparer.Ordinal).ToList();
+            var items = all.Skip(offset).Take(2).Select(x => new
+            {
+                applicationId = x.App.Id, clientId = x.ClientId, application = x.App.Name, publisher = x.App.Publisher, publisherDomain = x.Listing.Domain,
+                verifiedPublisher = x.Listing.Verified, description = x.Listing.Description, category = x.Listing.Category, logoUrl = (string?)null,
+                homepageUrl = "https://" + (x.Listing.Domain ?? "example.com"), privacyUrl = "https://" + (x.Listing.Domain ?? "example.com") + "/privacy",
+                termsUrl = "https://" + (x.Listing.Domain ?? "example.com") + "/terms", scopes = x.Listing.Scopes, adminConsentScopes = x.Listing.AdminScopes,
+                added = added.ContainsKey(x.App.Id), blocked = blocked.ContainsKey(x.App.Id),
+                consented = blueId.Consents.Values.Any(k => k.TenantId == c.Tid && k.ApplicationId == x.App.Id && k.UserId is null),
+            }).ToList();
+            return Ok(new { items, nextCursor = offset + 2 < all.Count ? (offset + 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : null });
+        });
+
         // Blocked apps (1.34, B-29).
         a.MapGet("/applications/blocked", async (HttpContext ctx) =>
         {
@@ -1246,6 +1332,7 @@ internal static class FakeAdminApi
             var clientId = (await ReadAsync(ctx)).GetProperty("clientId").GetString()!;
             if (!blueId.PublisherApps.TryGetValue(clientId, out var app)) return Fail(404, "application_not_found", "clientId");
             if (!app.MultiTenant) return Fail(422, "application_not_multi_tenant", "clientId");
+            if (blueId.BlockedApps.TryGetValue(c.Tid, out var blockedHere) && blockedHere.ContainsKey(app.Id)) return Fail(409, "app_blocked", "clientId");
             var added = blueId.ExternalApps.GetOrAdd(c.Tid, _ => new());
             if (!added.TryAdd(app.Id, DateTimeOffset.UtcNow)) return Fail(409, "application_already_added", "clientId");
             return Ok(new { applicationId = app.Id, clientId, name = app.Name, publisher = app.Publisher, addedAt = added[app.Id] });

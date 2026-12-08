@@ -1283,6 +1283,92 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Lists_an_app_in_the_catalog_and_an_operator_reviews_it(int width, int height)
+    {
+        // B-30 (BlueID 1.35): the publisher lists its multi-tenant app from the app's panel; a platform operator approves it.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var app = new BlueAdmin.IntegrationTests.Fakes.FakeEnterpriseApp
+        {
+            TenantId = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, Kind = "OIDC", Name = "Shared " + tag, ClientId = "shared-" + tag, MultiTenant = true,
+        };
+        fx.BlueId.EnterpriseApps[app.Id] = app;
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        var op = await fx.SignInAsync(fx.Operator, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GetByRole(AriaRole.Button, new() { Name = app.Name }).ClickAsync(new() { Timeout = 20_000 });
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = app.Name });
+            await drawer.GetByRole(AriaRole.Heading, new() { Name = "Catalog listing" }).WaitForAsync(new() { Timeout = 20_000 });
+            await drawer.GetByRole(AriaRole.Switch, new() { Name = "Show in the catalog" }).ClickAsync();
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save listing" }).ClickAsync();
+            await drawer.GetByText("Choose a category").WaitForAsync();
+            await drawer.GetByLabel("Description").FillAsync("Shared tool " + tag);
+            await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Category" }).ClickAsync();
+            await page.Locator(".ant-select-item-option-content").GetByText("IT", new() { Exact = true }).ClickAsync();
+            await drawer.GetByLabel("Privacy statement").FillAsync("https://acme.test/privacy");
+            await drawer.GetByLabel("Terms of use").FillAsync("https://acme.test/terms");
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save listing" }).ClickAsync();
+            await drawer.GetByText("Waiting for review").WaitForAsync(new() { Timeout = 20_000 });
+            app.Listing!.Status.Should().Be("PENDING_REVIEW");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"catalog listing {width}x{height}");
+
+            await op.GotoAsync(fx.BaseUrl + "/operator/catalog");
+            await op.GetByRole(AriaRole.Heading, new() { Name = "App catalog reviews", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            await op.GetByRole(AriaRole.Heading, new() { Name = app.Name }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(op, $"catalog reviews {width}x{height}");
+            await op.GetByRole(AriaRole.Button, new() { Name = "Approve " + app.Name }).ClickAsync();
+            await op.GetByRole(AriaRole.Dialog, new() { Name = $"Approve {app.Name} for the catalog?" }).GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+            await op.GetByRole(AriaRole.Heading, new() { Name = app.Name }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            app.Listing.Status.Should().Be("LISTED");
+        }
+        finally
+        {
+            fx.BlueId.EnterpriseApps.TryRemove(app.Id, out _);
+            await page.Context.CloseAsync();
+            await op.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_an_app_from_the_catalog(int width, int height)
+    {
+        // B-30 (BlueID 1.35): browse approved apps, see the publisher and what the app asks for, add it.
+        var tenant = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA;
+        const string crm = "6f1c0000-0000-4000-8000-000000000001";
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            var card = page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Get apps" }) });
+            await card.GetByText("Verified: partner.example").WaitForAsync(new() { Timeout = 20_000 });
+            await card.GetByRole(AriaRole.Combobox, new() { Name = "Category" }).ClickAsync();
+            await page.Locator(".ant-select-item-option-content").GetByText("Sales", new() { Exact = true }).ClickAsync();
+            await page.Locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            await card.GetByRole(AriaRole.Button, new() { Name = "Add Partner CRM" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add Partner CRM to your organization" });
+            await dialog.GetByText("directory.read").Last.WaitForAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"catalog add {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            await card.GetByText("Added", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            fx.BlueId.ExternalApps[tenant].Should().ContainKey(crm);
+            await AssertAccessibleAsync(page, $"catalog {width}x{height}");
+        }
+        finally
+        {
+            fx.BlueId.ExternalApps.GetOrAdd(tenant, _ => new()).TryRemove(crm, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Blocks_an_app_for_everyone_and_unblocks_it(int width, int height)
     {
         // B-29 (BlueID 1.34): block another publisher's app from its row, see it under Blocked apps, unblock it.

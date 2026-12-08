@@ -100,6 +100,40 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/consents/" + Q(id), null, new AuditInfo("app.consent.revoke", "application", id, name), ct)).AsDone();
 
+    public async Task<SourceResult<Page<CatalogApp>>> ListCatalogAsync(string? search, string? category, string? cursor, CancellationToken ct)
+    {
+        var q = new List<string>();
+        if (!string.IsNullOrEmpty(search)) q.Add("search=" + Q(search));
+        if (!string.IsNullOrEmpty(category)) q.Add("category=" + Q(category));
+        if (!string.IsNullOrEmpty(cursor)) q.Add("cursor=" + Q(cursor));
+        var result = (await Send(HttpMethod.Get, "/applications/catalog" + (q.Count > 0 ? "?" + string.Join('&', q) : ""), null, null, ct)).As<Page<CatalogApp>>();
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<Page<CatalogApp>>.Fail(SourceState.AwaitingBlueId, "B-30") : result;
+    }
+
+    public async Task<SourceResult<AppListing>> GetAppListingAsync(string applicationId, CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Get, "/applications/" + Q(applicationId) + "/listing", null, null, ct)).As<AppListing>();
+        // An unknown route (BlueID before 1.35) answers 404 without a code of its own; an unknown app has its own code.
+        return result.State is SourceState.Unsupported || (result.State == SourceState.NotFound && result.ErrorCode is null or "not_found")
+            ? SourceResult<AppListing>.Fail(SourceState.AwaitingBlueId, "B-30") : result;
+    }
+
+    public async Task<SourceResult<AppListing>> PutAppListingAsync(string applicationId, AppListingChange change, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/applications/" + Q(applicationId) + "/listing",
+            new { listed = change.Listed, description = change.Description, category = change.Category, homepageUrl = change.HomepageUrl, privacyUrl = change.PrivacyUrl, termsUrl = change.TermsUrl },
+            new AuditInfo("app.listing.update", "application", applicationId, name, new Dictionary<string, string> { ["listed"] = change.Listed ? "true" : "false" }), ct)).As<AppListing>();
+
+    public async Task<SourceResult<IReadOnlyList<CatalogReview>>> ListCatalogReviewsAsync(string status, CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Get, "/platform/catalog-reviews?status=" + Q(status), null, null, ct)).As<IReadOnlyList<CatalogReview>>();
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<IReadOnlyList<CatalogReview>>.Fail(SourceState.AwaitingBlueId, "B-30") : result;
+    }
+
+    public async Task<SourceResult<CatalogReview>> DecideCatalogReviewAsync(string applicationId, bool approve, string? reason, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/platform/catalog-reviews/" + Q(applicationId) + (approve ? "/approve" : "/reject"), approve ? new { } : new { reason },
+            new AuditInfo(approve ? "app.catalogReview.approve" : "app.catalogReview.reject", "application", applicationId, name,
+                reason is null ? null : new Dictionary<string, string> { ["reason"] = reason }), ct)).As<CatalogReview>();
+
     public async Task<SourceResult<IReadOnlyList<BlockedApp>>> ListBlockedAppsAsync(CancellationToken ct)
     {
         var result = (await Send(HttpMethod.Get, "/applications/blocked", null, null, ct)).As<IReadOnlyList<BlockedApp>>();

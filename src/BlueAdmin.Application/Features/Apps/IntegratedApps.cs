@@ -172,6 +172,68 @@ public sealed class RevokeAppConsentHandler(IBlueIdAdmin blueIdAdmin) : IRequest
     public async Task<bool> Handle(RevokeAppConsent r, CancellationToken ct) => (await blueIdAdmin.RevokeConsentAsync(r.Id, r.Name, ct)).OrThrow();
 }
 
+/// <summary>The platform's app catalog (A-066 "Get apps", contract 1.35, B-30).</summary>
+public static class CatalogRules
+{
+    public static readonly string[] Categories = ["PRODUCTIVITY", "COMMUNICATION", "FINANCE", "HR", "SALES", "IT", "SECURITY", "EDUCATION", "OTHER"];
+}
+
+public sealed record AppCatalogDto(SourceDto<Page<CatalogApp>> Apps, bool CanEdit);
+
+public sealed record ListAppCatalog(string? Search, string? Category, string? Cursor) : IRequest<AppCatalogDto>;
+
+public sealed class ListAppCatalogHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<ListAppCatalog, AppCatalogDto>
+{
+    public async Task<AppCatalogDto> Handle(ListAppCatalog r, CancellationToken ct)
+    {
+        var search = string.IsNullOrWhiteSpace(r.Search) ? null : r.Search.Trim();
+        if (search is { Length: > 100 }) throw AppException.Invalid("field_too_long", "search");
+        if (r.Category is not null && !CatalogRules.Categories.Contains(r.Category, StringComparer.Ordinal)) throw AppException.Invalid("field_invalid", "category");
+        if (r.Cursor is { Length: > 500 }) throw AppException.Invalid("field_invalid", "cursor");
+        return new(SourceDto.From(Systems.BlueId, await blueIdAdmin.ListCatalogAsync(search, r.Category, r.Cursor, ct)), admin.Has(Permission.AppsWrite));
+    }
+}
+
+/// <summary>The catalog listing of one of the organization's own apps (B-30).</summary>
+public sealed record GetAppListing(string AppId) : IRequest<SourceDto<AppListing>>;
+
+public sealed class GetAppListingHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetAppListing, SourceDto<AppListing>>
+{
+    public async Task<SourceDto<AppListing>> Handle(GetAppListing r, CancellationToken ct)
+    {
+        if (!Guid.TryParse(r.AppId, out _)) throw AppException.Invalid("field_invalid", "appId");
+        return SourceDto.From(Systems.BlueId, await blueIdAdmin.GetAppListingAsync(r.AppId, ct));
+    }
+}
+
+/// <summary>Lists (or withdraws) an app in the catalog: category, privacy statement and terms are required to list; URLs are absolute https.</summary>
+public sealed record SaveAppListing(string AppId, AppListingChange? Change, string? Name) : IRequest<AppListing>;
+
+public sealed class SaveAppListingHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SaveAppListing, AppListing>
+{
+    public async Task<AppListing> Handle(SaveAppListing r, CancellationToken ct)
+    {
+        if (!Guid.TryParse(r.AppId, out _)) throw AppException.Invalid("field_invalid", "appId");
+        var c = r.Change ?? throw AppException.Invalid("field_invalid", "listed");
+        static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        var change = new AppListingChange(c.Listed, Clean(c.Description), Clean(c.Category), Clean(c.HomepageUrl), Clean(c.PrivacyUrl), Clean(c.TermsUrl));
+        if (change.Description is { Length: > 1000 }) throw AppException.Invalid("field_too_long", "description");
+        if (change.Category is not null && !CatalogRules.Categories.Contains(change.Category, StringComparer.Ordinal)) throw AppException.Invalid("field_invalid", "category");
+        foreach (var (field, url) in new[] { ("homepageUrl", change.HomepageUrl), ("privacyUrl", change.PrivacyUrl), ("termsUrl", change.TermsUrl) })
+        {
+            if (url is not null && (url.Length > 2000 || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)) throw AppException.Invalid("field_invalid", field);
+        }
+        if (change.Listed)
+        {
+            if (change.Category is null) throw AppException.Invalid("field_required", "category");
+            if (change.PrivacyUrl is null) throw AppException.Invalid("field_required", "privacyUrl");
+            if (change.TermsUrl is null) throw AppException.Invalid("field_required", "termsUrl");
+        }
+        var name = r.Name is { Length: > 200 } ? r.Name[..200] : r.Name;
+        return (await blueIdAdmin.PutAppListingAsync(r.AppId, change, name, ct)).OrThrow();
+    }
+}
+
 /// <summary>Apps blocked for the whole organization (A-066 "Blocked apps", contract 1.34, B-29).</summary>
 public sealed record BlockedAppsDto(SourceDto<IReadOnlyList<BlockedApp>> Apps, bool CanEdit);
 

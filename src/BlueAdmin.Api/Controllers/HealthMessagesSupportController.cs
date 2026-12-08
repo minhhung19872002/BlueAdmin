@@ -1,8 +1,10 @@
 using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Health;
 using BlueAdmin.Application.Features.Messages;
 using BlueAdmin.Application.Features.Operator;
 using BlueAdmin.Application.Features.Support;
+using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Security;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -139,6 +141,23 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
     [HttpGet("overview")]
     [RequirePermission(Permission.Operator)]
     public Task<PlatformOverviewDto> Overview(CancellationToken ct) => mediator.Send(new GetPlatformOverview(), ct);
+
+    /// <summary>App catalog reviews (B-30): what publishers want other organizations to see.</summary>
+    [HttpGet("catalog-reviews")]
+    [RequirePermission(Permission.Operator)]
+    public Task<SourceDto<IReadOnlyList<CatalogReview>>> CatalogReviews([FromQuery] string? status, CancellationToken ct) => mediator.Send(new ListCatalogReviews(status), ct);
+
+    public sealed record ReviewBody(string? Reason, string? Name);
+
+    [HttpPost("catalog-reviews/{applicationId}/approve")]
+    [RequirePermission(Permission.Operator)]
+    public Task<CatalogReview> ApproveCatalogReview(string applicationId, [FromBody] ReviewBody body, CancellationToken ct) =>
+        mediator.Send(new DecideCatalogReview(applicationId, true, null, body.Name), ct);
+
+    [HttpPost("catalog-reviews/{applicationId}/reject")]
+    [RequirePermission(Permission.Operator)]
+    public Task<CatalogReview> RejectCatalogReview(string applicationId, [FromBody] ReviewBody body, CancellationToken ct) =>
+        mediator.Send(new DecideCatalogReview(applicationId, false, body.Reason, body.Name), ct);
 
     [HttpGet("support")]
     [RequirePermission(Permission.Operator)]

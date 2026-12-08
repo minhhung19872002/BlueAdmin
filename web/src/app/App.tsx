@@ -154,6 +154,11 @@ const OperatorOverviewPage = lazy(() =>
     default: m.OperatorOverviewPage,
   })),
 );
+const CatalogReviewsPage = lazy(() =>
+  import("../modules/operator/CatalogReviewsPage").then((m) => ({
+    default: m.CatalogReviewsPage,
+  })),
+);
 const OperatorPostsPage = lazy(() =>
   import("../modules/operator/OperatorPages").then((m) => ({
     default: m.OperatorPostsPage,
@@ -370,6 +375,7 @@ function SignedInApp() {
                 path="/operator/posts"
                 element={<OperatorPostsPage me={data} />}
               />
+              <Route path="/operator/catalog" element={<CatalogReviewsPage />} />
             </>
           )}
           <Route path="*" element={<NotFoundPage />} />

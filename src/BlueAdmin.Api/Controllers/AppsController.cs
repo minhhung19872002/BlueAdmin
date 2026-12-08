@@ -74,6 +74,24 @@ public sealed class AppsController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Get apps (B-30): other publishers' apps a platform operator approved; add one with <c>POST external</c>.</summary>
+    [HttpGet("catalog")]
+    [RequirePermission(Permission.AppsRead)]
+    public Task<AppCatalogDto> Catalog([FromQuery] string? search, [FromQuery] string? category, [FromQuery] string? cursor, CancellationToken ct) =>
+        mediator.Send(new ListAppCatalog(search, category, cursor), ct);
+
+    /// <summary>Catalog listing of one of the organization's own multi-tenant apps (B-30).</summary>
+    [HttpGet("{appId}/listing")]
+    [RequirePermission(Permission.AppsRead)]
+    public Task<SourceDto<AppListing>> Listing(string appId, CancellationToken ct) => mediator.Send(new GetAppListing(appId), ct);
+
+    public sealed record ListingBody(bool Listed, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl, string? Name);
+
+    [HttpPut("{appId}/listing")]
+    [RequirePermission(Permission.AppsWrite)]
+    public Task<AppListing> SaveListing(string appId, [FromBody] ListingBody body, CancellationToken ct) =>
+        mediator.Send(new SaveAppListing(appId, new AppListingChange(body.Listed, body.Description, body.Category, body.HomepageUrl, body.PrivacyUrl, body.TermsUrl), body.Name), ct);
+
     /// <summary>Blocked apps (B-29): nobody in the organization signs in to them.</summary>
     [HttpGet("blocked")]
     [RequirePermission(Permission.AppsRead)]

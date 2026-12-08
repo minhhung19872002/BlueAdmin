@@ -75,6 +75,7 @@ public static class Navigation
             Leaf("operator.support", "operator", "/operator/support", Permission.Operator),
             Leaf("operator.incidents", "operator", "/operator/incidents", Permission.Operator),
             Leaf("operator.posts", "operator", "/operator/posts", Permission.Operator),
+            Leaf("operator.catalog", "operator", "/operator/catalog", Permission.Operator),
         ]),
     ];
 

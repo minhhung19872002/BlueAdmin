@@ -33,6 +33,7 @@ import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
 import { UserPicker } from "../../components/UserPicker";
 import { AppPermissions } from "./AppPermissions";
+import { AppCatalog, CatalogListing } from "./AppCatalog";
 import { BlockedApps } from "./BlockedApps";
 import { ConsentRequests } from "./ConsentRequests";
 
@@ -219,6 +220,7 @@ export function IntegratedAppsPage() {
               canEdit={d.canEdit}
             />
           </Card>
+          <AppCatalog />
           <ConsentRequests />
           <BlockedApps />
           <AppPermissions />
@@ -572,6 +574,9 @@ function AppDrawer({
           >
             {t("apps.deleteApp")}
           </Button>
+        )}
+        {row.kind === "OIDC" && (
+          <CatalogListing appId={row.id} name={row.name} canEdit={canEdit} />
         )}
       </Space>
     </Drawer>

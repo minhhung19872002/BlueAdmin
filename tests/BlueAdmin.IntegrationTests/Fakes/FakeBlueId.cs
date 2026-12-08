@@ -412,6 +412,15 @@ public sealed class FakeBlueId : IAsyncDisposable
     /// <summary>Consent id → (tenant, application id, user id or null for the organization, scopes, granted at).</summary>
     public ConcurrentDictionary<string, (string TenantId, string ApplicationId, string? UserId, string[] Scopes, DateTimeOffset GrantedAt)> Consents { get; } = new();
 
+    /// <summary>
+    /// The platform's app catalog (contract 1.35, B-30): clientId → the approved listing. Partner CRM is listed by a verified publisher; an
+    /// unverified look-alike shows the reviewer's flag.
+    /// </summary>
+    public ConcurrentDictionary<string, (string Description, string Category, string? Domain, bool Verified, string[] Scopes, string[] AdminScopes)> Catalog { get; } = new(StringComparer.Ordinal)
+    {
+        ["partner-crm"] = ("Customers, deals and quotes for small teams.", "SALES", "partner.example", true, ["openid", "profile", "directory.read"], ["directory.read"]),
+    };
+
     /// <summary>A first-party platform app (a Blue product): it cannot be blocked (contract 1.34, B-29).</summary>
     public const string FirstPartyAppId = "6f1c0000-0000-4000-8000-0000000000b1";
 
@@ -552,8 +561,30 @@ public sealed class FakeBlueId : IAsyncDisposable
 }
 
 /// <summary>An enterprise app of the fake BlueID (contract 4.5).</summary>
+/// <summary>A publisher's catalog listing (contract 1.35, B-30) and the platform's review of it.</summary>
+public sealed class FakeListing
+{
+    public bool Listed { get; set; }
+    public string Status { get; set; } = "PENDING_REVIEW";
+    public string? ReviewReason { get; set; }
+    public string? Description { get; set; }
+    public string? Category { get; set; }
+    public string? HomepageUrl { get; set; }
+    public string? PrivacyUrl { get; set; }
+    public string? TermsUrl { get; set; }
+    public DateTimeOffset SubmittedAt { get; set; }
+
+    /// <summary>The last approved version (name, description), null on a first submission.</summary>
+    public (string Name, string? Description)? Previous { get; set; }
+}
+
 public sealed class FakeEnterpriseApp
 {
+    /// <summary>Other organizations may sign in to it (contract 1.18); only these can be listed in the catalog (B-30).</summary>
+    public bool MultiTenant { get; set; }
+
+    public FakeListing? Listing { get; set; }
+
     public string Id { get; init; } = Guid.NewGuid().ToString();
     public required string TenantId { get; init; }
     public required string Kind { get; init; }

@@ -123,6 +123,119 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Publishers_list_their_app_and_operators_review_it_before_others_see_it()
+    {
+        // B-30 (BlueID 1.35): a publisher lists its multi-tenant app; a platform operator approves or rejects it with a reason.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var single = new FakeEnterpriseApp { TenantId = BlueAdminFixture.TenantA, Kind = "OIDC", Name = "Single " + tag, ClientId = "single-" + tag };
+        var multi = new FakeEnterpriseApp { TenantId = BlueAdminFixture.TenantA, Kind = "OIDC", Name = "Shared " + tag, ClientId = "shared-" + tag, MultiTenant = true };
+        fx.BlueId.EnterpriseApps[single.Id] = single;
+        fx.BlueId.EnterpriseApps[multi.Id] = multi;
+        try
+        {
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            var listing = new { listed = true, description = "Shared tool", category = "IT", homepageUrl = "https://acme.test", privacyUrl = "https://acme.test/privacy", termsUrl = "https://acme.test/terms", name = multi.Name };
+            (await a.GetJsonAsync<JsonElement>($"/api/apps/{multi.Id}/listing")).GetProperty("value").GetProperty("listed").GetBoolean().Should().BeFalse();
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { category = "GAMES" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { privacyUrl = "http://acme.test/privacy" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { termsUrl = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var notMulti = await a.SendAsync(HttpMethod.Put, $"/api/apps/{single.Id}/listing", listing);
+            notMulti.StatusCode.Should().Be((HttpStatusCode)422);
+            (await notMulti.Content.ReadAsStringAsync()).Should().Contain("app_not_multitenant");
+
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await fx.AuditCountAsync("app.listing.update", multi.Id)).Should().Be(1);
+            (await a.GetJsonAsync<JsonElement>($"/api/apps/{multi.Id}/listing")).GetProperty("value").GetProperty("status").GetString().Should().Be("PENDING_REVIEW");
+            (await a.SendAsync(HttpMethod.Get, "/api/operator/catalog-reviews")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            using var op = await fx.SignInAsync(fx.Operator);
+            (await op.SendAsync(HttpMethod.Get, "/api/operator/catalog-reviews?status=SOMETHING")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var pending = (await op.GetJsonAsync<JsonElement>("/api/operator/catalog-reviews")).GetProperty("value").EnumerateArray()
+                .Single(x => x.GetProperty("applicationId").GetString() == multi.Id);
+            pending.GetProperty("publisherDomain").GetString().Should().Be("acme.test");
+            pending.GetProperty("redirectUris").GetArrayLength().Should().BeGreaterThan(0);
+            pending.GetProperty("previous").ValueKind.Should().Be(JsonValueKind.Null);
+            (await op.SendAsync(HttpMethod.Post, $"/api/operator/catalog-reviews/{multi.Id}/reject", new { reason = " " })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var reject = await op.SendAsync(HttpMethod.Post, $"/api/operator/catalog-reviews/{multi.Id}/reject", new { reason = "Privacy page is empty", name = multi.Name });
+            reject.StatusCode.Should().Be(HttpStatusCode.OK);
+            var rejected = JsonDocument.Parse(await reject.Content.ReadAsStringAsync()).RootElement;
+            rejected.GetProperty("status").GetString().Should().Be("REJECTED");
+            (await fx.AuditCountAsync("app.catalogReview.reject", multi.Id)).Should().Be(1);
+            var again = await op.SendAsync(HttpMethod.Post, $"/api/operator/catalog-reviews/{multi.Id}/approve", new { name = multi.Name });
+            again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await again.Content.ReadAsStringAsync()).Should().Contain("catalog_review_decided");
+            var mine = (await a.GetJsonAsync<JsonElement>($"/api/apps/{multi.Id}/listing")).GetProperty("value");
+            mine.GetProperty("reviewReason").GetString().Should().Be("Privacy page is empty");
+
+            // Fixed and sent again: the operator approves it.
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await op.SendAsync(HttpMethod.Post, $"/api/operator/catalog-reviews/{multi.Id}/approve", new { name = multi.Name })).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await fx.AuditCountAsync("app.catalogReview.approve", multi.Id)).Should().Be(2, "the refused attempt is recorded too");
+            (await a.GetJsonAsync<JsonElement>($"/api/apps/{multi.Id}/listing")).GetProperty("value").GetProperty("status").GetString().Should().Be("LISTED");
+        }
+        finally
+        {
+            fx.BlueId.EnterpriseApps.TryRemove(single.Id, out _);
+            fx.BlueId.EnterpriseApps.TryRemove(multi.Id, out _);
+        }
+    }
+
+    [Fact]
+    public async Task Admins_browse_the_app_catalog_and_add_an_app_from_it()
+    {
+        // B-30 (BlueID 1.35): only apps a platform operator approved; adding reuses POST external; a blocked app cannot be added.
+        var tid = BlueAdminFixture.TenantA;
+        const string crm = "6f1c0000-0000-4000-8000-000000000001";
+        fx.BlueId.PublisherApps["lookalike-crm"] = ("6f1c0000-0000-4000-8000-000000000003", "Partner CRM Plus", "Someone", true);
+        fx.BlueId.Catalog["lookalike-crm"] = ("Also a CRM.", "SALES", null, false, ["openid"], []);
+        fx.BlueId.PublisherApps["team-chat-bot"] = ("6f1c0000-0000-4000-8000-000000000004", "Standup bot", "Bots Ltd", true);
+        fx.BlueId.Catalog["team-chat-bot"] = ("Daily standups in chat.", "COMMUNICATION", "bots.example", true, ["openid"], []);
+        try
+        {
+            using (var billing = await fx.SignInAsync(fx.BillingAdmin))
+            {
+                (await billing.SendAsync(HttpMethod.Get, "/api/apps/catalog")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            }
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            (await a.SendAsync(HttpMethod.Get, "/api/apps/catalog?category=GAMES")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Get, "/api/apps/catalog?search=" + new string('x', 101))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+            var first = await a.GetJsonAsync<JsonElement>("/api/apps/catalog");
+            first.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+            var page = first.GetProperty("apps").GetProperty("value");
+            page.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("application").GetString()).Should().Equal("Partner CRM", "Partner CRM Plus");
+            var cursor = page.GetProperty("nextCursor").GetString();
+            var next = await a.GetJsonAsync<JsonElement>("/api/apps/catalog?cursor=" + cursor);
+            next.GetProperty("apps").GetProperty("value").GetProperty("items").EnumerateArray().Single().GetProperty("application").GetString().Should().Be("Standup bot");
+
+            var sales = (await a.GetJsonAsync<JsonElement>("/api/apps/catalog?category=SALES&search=plus")).GetProperty("apps").GetProperty("value").GetProperty("items");
+            var lookalike = sales.EnumerateArray().Single();
+            lookalike.GetProperty("verifiedPublisher").GetBoolean().Should().BeFalse();
+            lookalike.GetProperty("publisherDomain").ValueKind.Should().Be(JsonValueKind.Null);
+
+            (await a.SendAsync(HttpMethod.Post, "/api/apps/external", new { clientId = "partner-crm" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var crmRow = (await a.GetJsonAsync<JsonElement>("/api/apps/catalog?search=Partner%20CRM")).GetProperty("apps").GetProperty("value").GetProperty("items")
+                .EnumerateArray().Single(x => x.GetProperty("clientId").GetString() == "partner-crm");
+            crmRow.GetProperty("added").GetBoolean().Should().BeTrue();
+            crmRow.GetProperty("adminConsentScopes").EnumerateArray().Select(x => x.GetString()).Should().Equal("directory.read");
+
+            fx.BlueId.BlockedApps.GetOrAdd(tid, _ => new())["6f1c0000-0000-4000-8000-000000000004"] = (DateTimeOffset.UtcNow, fx.GlobalAdmin.Id, null);
+            var blocked = await a.SendAsync(HttpMethod.Post, "/api/apps/external", new { clientId = "team-chat-bot" });
+            blocked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await blocked.Content.ReadAsStringAsync()).Should().Contain("app_blocked");
+        }
+        finally
+        {
+            fx.BlueId.ExternalApps.GetOrAdd(tid, _ => new()).TryRemove(crm, out _);
+            fx.BlueId.BlockedApps.TryRemove(tid, out _);
+            fx.BlueId.Catalog.TryRemove("lookalike-crm", out _);
+            fx.BlueId.Catalog.TryRemove("team-chat-bot", out _);
+            fx.BlueId.PublisherApps.TryRemove("lookalike-crm", out _);
+            fx.BlueId.PublisherApps.TryRemove("team-chat-bot", out _);
+        }
+    }
+
+    [Fact]
     public async Task Admins_block_an_app_for_the_whole_organization_and_unblock_it()
     {
         // B-29 (BlueID 1.34): nobody signs in to a blocked app; consents and assignments stay for when it is unblocked.

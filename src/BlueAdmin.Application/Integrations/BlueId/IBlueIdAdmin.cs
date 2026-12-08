@@ -258,6 +258,21 @@ public interface IBlueIdAdmin
     /// <summary><c>DELETE /admin/v1/consents/{id}</c>.</summary>
     Task<SourceResult<bool>> RevokeConsentAsync(string id, string? name, CancellationToken ct);
 
+    /// <summary><c>GET /admin/v1/applications/catalog?search=&amp;category=&amp;cursor=</c> (1.35, B-30); a BlueID without it → AwaitingBlueId B-30.</summary>
+    Task<SourceResult<Page<CatalogApp>>> ListCatalogAsync(string? search, string? category, string? cursor, CancellationToken ct);
+
+    /// <summary><c>GET /admin/v1/applications/{id}/listing</c> (1.35, B-30).</summary>
+    Task<SourceResult<AppListing>> GetAppListingAsync(string applicationId, CancellationToken ct);
+
+    /// <summary><c>PUT /admin/v1/applications/{id}/listing</c>: listing sends the app to review; other than multi-tenant → 422 <c>app_not_multitenant</c>.</summary>
+    Task<SourceResult<AppListing>> PutAppListingAsync(string applicationId, AppListingChange change, string? name, CancellationToken ct);
+
+    /// <summary><c>GET /admin/v1/platform/catalog-reviews?status=</c> (platform operators).</summary>
+    Task<SourceResult<IReadOnlyList<CatalogReview>>> ListCatalogReviewsAsync(string status, CancellationToken ct);
+
+    /// <summary><c>POST /admin/v1/platform/catalog-reviews/{applicationId}/approve|reject</c>; decided → 409 <c>catalog_review_decided</c>.</summary>
+    Task<SourceResult<CatalogReview>> DecideCatalogReviewAsync(string applicationId, bool approve, string? reason, string? name, CancellationToken ct);
+
     /// <summary><c>GET /admin/v1/applications/blocked</c> (1.34, B-29); a BlueID without it → AwaitingBlueId B-29.</summary>
     Task<SourceResult<IReadOnlyList<BlockedApp>>> ListBlockedAppsAsync(CancellationToken ct);
 

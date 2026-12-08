@@ -428,6 +428,34 @@ public sealed record ConsentRequest(
     string Id, string ApplicationId, string Application, string? Publisher, IReadOnlyList<string> Scopes, ConsentRequester RequestedBy, string? Reason,
     DateTimeOffset RequestedAt, string Status, DateTimeOffset? DecidedAt, string? DecidedBy, string? DecisionReason);
 
+/// <summary>
+/// An app in the platform's catalog (contract 1.35, B-30): another publisher's multi-tenant app a platform operator approved.
+/// <paramref name="AdminConsentScopes"/> are the scopes only an administrator may grant; <paramref name="Added"/>, <paramref name="Blocked"/>
+/// and <paramref name="Consented"/> describe it in the caller's organization.
+/// </summary>
+public sealed record CatalogApp(
+    string ApplicationId, string ClientId, string Application, string Publisher, string? PublisherDomain, bool VerifiedPublisher,
+    string? Description, string Category, string? LogoUrl, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl,
+    IReadOnlyList<string> Scopes, IReadOnlyList<string> AdminConsentScopes, bool Added, bool Blocked, bool Consented);
+
+/// <summary>The catalog listing of one of the organization's own multi-tenant apps (B-30). <paramref name="Status"/>: PENDING_REVIEW, LISTED, REJECTED or null (never submitted).</summary>
+public sealed record AppListing(
+    bool Listed, string? Status, string? ReviewReason, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl);
+
+/// <summary>What a publisher submits for the catalog (B-30).</summary>
+public sealed record AppListingChange(bool Listed, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl);
+
+/// <summary>The last approved version of a listing, so the reviewer sees what changed (B-30).</summary>
+public sealed record CatalogListingFields(
+    string? Application, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl,
+    IReadOnlyList<string>? Scopes, IReadOnlyList<string>? RedirectUris);
+
+/// <summary>A listing waiting for (or decided by) a platform operator (B-30).</summary>
+public sealed record CatalogReview(
+    string ApplicationId, string ClientId, string Application, string Publisher, string PublisherTenantId, string? PublisherDomain, bool VerifiedPublisher,
+    string? Description, string Category, string? LogoUrl, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl, IReadOnlyList<string> Scopes,
+    IReadOnlyList<string> RedirectUris, DateTimeOffset SubmittedAt, string Status, string? ReviewReason, CatalogListingFields? Previous);
+
 /// <summary>An app blocked for the whole organization (contract 1.34, B-29): nobody signs in to it; consents and assignments are kept.</summary>
 public sealed record BlockedApp(string ApplicationId, string Application, string? Publisher, DateTimeOffset BlockedAt, string? BlockedBy, string? Reason);
 
