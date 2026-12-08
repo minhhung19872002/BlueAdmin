@@ -344,6 +344,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(1366, 768, true)]
     [InlineData(375, 812, false, "vi")]
     [InlineData(375, 812, true, "vi")]
+    [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
         string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
@@ -539,7 +540,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByText(tag + "@acme.test").First.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "roles page");
         (await page.GetByRole(AriaRole.Link, new() { Name = "Export admin list" }).GetAttributeAsync("href")).Should().Be("/api/roles/export");
-        await page.GetByRole(AriaRole.Tab, new() { Name = "Product roles" }).ClickAsync();
+        await page.Locator(".ant-segmented-item-label", new() { HasText = "Product roles" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Assign" }).First.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "product roles tab");
         await page.Context.CloseAsync();

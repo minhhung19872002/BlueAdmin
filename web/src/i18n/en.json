@@ -806,6 +806,7 @@
     "addShared": "Add a shared mailbox"
   },
   "roles": {
+    "sourceLabel": "Where the role comes from",
     "help": "Each role gives a set of admin permissions. BlueAdmin checks them on the server for every action.",
     "mine": "Your roles",
     "globalAdmins": "Global administrators",
@@ -1424,6 +1425,7 @@
     "viewLabel": "Show posts"
   },
   "support": {
+    "filterLabel": "Request status",
     "status": {
       "New": "New",
       "InProgress": "In progress",

@@ -190,8 +190,12 @@ body,
 
 .ba-form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
   column-gap: 16px;
+}
+
+.ba-form-grid > * {
+  min-width: 0;
 }
 
 .ba-field {
@@ -410,16 +414,15 @@ body,
   max-width: 100%;
 }
 
-/* Upload buttons with long labels (Vietnamese) wrap instead of widening the page. */
+/* Buttons with long labels (Vietnamese, product names) wrap instead of widening the page (WCAG 1.4.10 at 320 px). */
 .ba-page .ant-upload-wrapper,
 .ba-page .ant-upload {
   max-width: 100%;
 }
-.ba-page .ant-upload .ant-btn {
+.ba-page .ant-btn {
   max-width: 100%;
   height: auto;
   white-space: normal;
-  text-align: start;
 }
 
 /* Tab-like segmented controls scroll inside the page width. */

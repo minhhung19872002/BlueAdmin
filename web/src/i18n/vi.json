@@ -806,6 +806,7 @@
     "addShared": "Thêm hộp thư dùng chung"
   },
   "roles": {
+    "sourceLabel": "Nguồn của vai trò",
     "help": "Mỗi vai trò cho một tập quyền quản trị. BlueAdmin kiểm các quyền này ở máy chủ cho mọi thao tác.",
     "mine": "Vai trò của bạn",
     "globalAdmins": "Quản trị viên toàn cục",
@@ -1424,6 +1425,7 @@
     "viewLabel": "Hiện bài"
   },
   "support": {
+    "filterLabel": "Trạng thái yêu cầu",
     "status": {
       "New": "Mới",
       "InProgress": "Đang xử lý",

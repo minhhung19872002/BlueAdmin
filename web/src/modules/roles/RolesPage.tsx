@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Form, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { Alert, App, Button, Form, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { CloseOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
@@ -17,6 +17,7 @@ export function RolesPage() {
   const roles = useRoles();
   const admin = useRoleAdmin();
   const [assigning, setAssigning] = useState<{ role?: string; product?: ProductRole }>();
+  const [tab, setTab] = useState<'blueid' | 'products'>('blueid');
   if (roles.isError) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
   const d = roles.data;
   const canAssign = !!d?.assign.available;
@@ -86,9 +87,16 @@ export function RolesPage() {
               {t('roles.export')}
             </Button>
           </Space>
-          {/* Tabs by where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031). */}
-          <Tabs
-            items={[
+          {/* By where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031).
+              Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
+          <Segmented
+            className="ba-gap"
+            aria-label={t('roles.sourceLabel')}
+            value={tab}
+            onChange={(v) => setTab(v as typeof tab)}
+            options={(['blueid', 'products'] as const).map((k) => ({ value: k, label: t(`roles.tab.${k}`) }))}
+          />
+          {[
               {
                 key: 'blueid',
                 label: t('roles.tab.blueid'),
@@ -170,8 +178,7 @@ export function RolesPage() {
                   </Space>
                 ),
               },
-            ]}
-          />
+          ].find((section) => section.key === tab)?.children}
           {assigning && (
             <AssignRoleModal
               roles={d.roles}

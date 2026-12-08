@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Form, Input, List, Segmented, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Form, Input, List, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -52,7 +52,8 @@ export function SupportPage({ me }: { me: Me }) {
           {t('support.export')}
         </Button>
       </Space>
-      <Tabs activeKey={status} onChange={setStatus} items={['open', 'closed', 'all'].map((k) => ({ key: k, label: t(`support.filter.${k}`) }))} />
+      {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
+      <Segmented className="ba-gap" aria-label={t('support.filterLabel')} value={status} onChange={(v) => setStatus(v)} options={['open', 'closed', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
       {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
       <SupportTable me={me} rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/support/${r.id}`)} />
       {id && <SupportThread me={me} id={id} operator={false} onClose={() => navigate('/support')} />}
