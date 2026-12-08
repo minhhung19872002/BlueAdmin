@@ -83,10 +83,10 @@ Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFI
    Cùng quyền (vai trò của chính người đó), kiểm tra và nhật ký như trang web; thao tác nhạy cảm cần đăng nhập trong 10 phút gần nhất
    (`reauth_required` → làm lại bước 1).
 
-BlueAdmin đổi thẻ của script (Token Exchange) cho `/admin/v1` và các sản phẩm. Phần đọc/ghi qua `/directory/v1` (danh sách người dùng,
-nhóm, thành viên) báo "Chờ BlueID (B-27)" tới khi BlueID 1.32 cho đổi `directory.read`/`directory.readwrite`; tạm thời người vận hành
-nền tảng có thể đặt luật đổi thẻ `PUT /admin/v1/platform/exchange-rules` `{ "from": <BA_BLUEID_RESOURCE>, "to": "{issuer}directory",
-"scopes": ["directory.read", "directory.readwrite"] }`.
+BlueAdmin đổi thẻ của script (Token Exchange) cho `/admin/v1`, `/directory/v1` (BlueID 1.32, B-27: `directory.read`/`directory.readwrite`,
+ghi theo vai trò của chính người đó) và các sản phẩm — mỗi API một lần đổi. Cần BlueID ≥ 1.32; BlueID cũ hơn từ chối đổi `directory.*`
+thì phần đọc/ghi danh bạ (người dùng, nhóm, thành viên) báo "chưa cấu hình", khi đó người vận hành nền tảng có thể đặt luật đổi thẻ
+`PUT /admin/v1/platform/exchange-rules` `{ "from": <BA_BLUEID_RESOURCE>, "to": "{issuer}directory", "scopes": ["directory.read", "directory.readwrite"] }`.
 
 ## 5. Sao lưu, khôi phục
 

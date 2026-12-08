@@ -461,7 +461,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         (await Read("/api/apps/permissions")).GetProperty("consents").GetProperty("state").GetString().Should().Be("Ok", "/admin/v1 through the built-in exchange (1.31)");
         (await Read("/api/users?view=admins&top=20")).GetProperty("users").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users through the exchange");
         var active = (await Read("/api/users?view=active&top=20")).GetProperty("users");
-        active.GetProperty("state").GetString().Should().BeOneOf(["Ok", "AwaitingBlueId"], "/directory/v1 waits for B-27 (1.32) unless a platform rule allows it");
+        active.GetProperty("state").GetString().Should().Be("Ok", "/directory/v1 through the built-in exchange (1.32, B-27)");
         await script.DisposeAsync();
         await page.Context.CloseAsync();
     }

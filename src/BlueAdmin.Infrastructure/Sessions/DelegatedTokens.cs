@@ -181,14 +181,11 @@ public sealed class DelegatedTokens(
             {
                 var error = body.TryGetProperty("error", out var e) ? e.GetString() : null;
                 log.LogWarning("BlueID refused to exchange a script's token for {Resource} ({Scope}): {Error}", resource, scope, error);
-                var directory = resource.EndsWith("/directory", StringComparison.Ordinal);
                 return error switch
                 {
                     // The script's token ended or was revoked: the script signs in again (device code), as the web would.
                     "invalid_grant" => new TokenOutcome(null, SourceState.TokenUnavailable, "session_expired"),
-                    // BlueID 1.31 exchanges only admin.* for its directory: directory.* waits for request B-27 (contract 1.32).
-                    "invalid_scope" or "invalid_target" or "unauthorized_client" when directory && scope.Contains("directory.", StringComparison.Ordinal)
-                        => new TokenOutcome(null, SourceState.AwaitingBlueId, "B-27"),
+                    // Since contract 1.32 (B-27) the built-in exchange also gives directory.read/readwrite: a refusal is configuration.
                     "invalid_scope" or "invalid_target" or "unauthorized_client" => new TokenOutcome(null, SourceState.NotConfigured, error),
                     _ => new TokenOutcome(null, SourceState.Unavailable, error ?? ((int)response.StatusCode).ToString()),
                 };

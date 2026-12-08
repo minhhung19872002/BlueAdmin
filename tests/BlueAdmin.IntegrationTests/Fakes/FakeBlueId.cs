@@ -442,8 +442,8 @@ public sealed class FakeBlueId : IAsyncDisposable
     public const string AdminResource = "https://api.admin.blue.test";
     public const string CliClientId = "blueadmin-cli";
 
-    /// <summary>Off as in BlueID 1.31: the built-in exchange gives only admin.* for the directory (request B-27, 1.32).</summary>
-    public bool ExchangeDirectoryScopes { get; set; }
+    /// <summary>On as in BlueID 1.32 (B-27): the built-in exchange also gives directory.read/readwrite. Off = a BlueID that refuses them.</summary>
+    public bool ExchangeDirectoryScopes { get; set; } = true;
 
     private int _exchanges;
     public int ExchangeCount => _exchanges;

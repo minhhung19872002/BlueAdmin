@@ -70,19 +70,21 @@ public sealed class Phase11ApiAccessTests(BlueAdminFixture fx)
             added.StatusCode.Should().Be(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
             (await fx.AuditCountAsync("app.external.add", "partner-crm")).Should().Be(audited + 1);
 
-            // /directory/v1 needs directory.* — BlueID 1.31 does not exchange them yet (request B-27): the source says so.
+            // /directory/v1 needs directory.*: BlueID 1.32 (B-27) exchanges them too.
             var users = await script.GetFromJsonAsync<JsonElement>("/api/users?view=active&top=20");
-            users.GetProperty("users").GetProperty("state").GetString().Should().Be("AwaitingBlueId");
-            users.GetProperty("users").GetProperty("request").GetString().Should().Be("B-27");
-            fx.BlueId.ExchangeDirectoryScopes = true;
+            users.GetProperty("users").GetProperty("state").GetString().Should().Be("Ok");
+            // A BlueID that refuses them: the source says the exchange is not configured, nothing breaks.
+            fx.BlueId.ExchangeDirectoryScopes = false;
             try
             {
-                var again = await script.GetFromJsonAsync<JsonElement>("/api/users?view=active&top=20");
-                again.GetProperty("users").GetProperty("state").GetString().Should().Be("Ok");
+                // Another person's script: its exchange is not in the cache yet.
+                using var other = Script(fx.BlueId.ScriptToken(fx.UserAdmin));
+                var refused = await other.GetFromJsonAsync<JsonElement>("/api/users?view=active&top=20");
+                refused.GetProperty("users").GetProperty("state").GetString().Should().Be("NotConfigured");
             }
             finally
             {
-                fx.BlueId.ExchangeDirectoryScopes = false;
+                fx.BlueId.ExchangeDirectoryScopes = true;
             }
         }
         finally
