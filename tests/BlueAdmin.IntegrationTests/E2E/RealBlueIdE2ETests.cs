@@ -945,6 +945,13 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
                 adoption.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("key").GetString() == key).GetProperty("products").EnumerateArray()
                     .Select(x => x.GetString()).Should().Contain("BlueDrive", key + " is measured by BlueDrive");
         }
+        // P-DRIVE-14: product feedback (dev may have none); nobody is named unless they allowed contact.
+        var feedback = await Get("/api/health/feedback?kind=PROBLEM");
+        feedback.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "DRIVE").GetProperty("state").GetString().Should().Be("Ok", "feedback (P-DRIVE-14)");
+        feedback.GetProperty("items").EnumerateArray().Where(x => x.GetProperty("service").GetString() == "DRIVE")
+            .Should().NotContain(x => x.GetProperty("item").GetProperty("kind").GetString() != "PROBLEM"
+                || (!x.GetProperty("item").GetProperty("contactAllowed").GetBoolean() && x.GetProperty("item").GetProperty("user").ValueKind != System.Text.Json.JsonValueKind.Null),
+                "the kind filter holds and nobody is named without consent");
 
         // A real run (P-DRIVE-05, 11) needs BlueDrive's own test people: only the product step, no BlueID step.
         var leaver = Environment.GetEnvironmentVariable("BA_E2E_DRIVE_LEAVER");
