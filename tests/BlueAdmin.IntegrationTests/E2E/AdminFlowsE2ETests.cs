@@ -342,10 +342,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(375, 812, false)]
     [InlineData(1366, 768, false)]
     [InlineData(1366, 768, true)]
-    public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark)
+    [InlineData(375, 812, false, "vi")]
+    public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
         string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
-        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height, dark);
+        var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
             var wide = new List<string>();
@@ -360,7 +361,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
                 // Every page, not only the ones a flow visits, is checked by axe.
                 foreach (var v in await SeriousAxeViolationsAsync(page)) inaccessible.Add($"{path}: {v}");
             }
-            wide.Should().BeEmpty($"every page fits {width} px wide");
+            wide.Should().BeEmpty($"every page fits {width} px wide ({lang})");
             inaccessible.Should().BeEmpty($"WCAG 2.1 AA on every page at {width} px{(dark ? " (dark)" : "")}");
         }
         finally

@@ -404,9 +404,22 @@ body,
 .ba-page,
 .ba-page .ant-card,
 .ba-page .ant-space-vertical,
-.ba-page .ant-space-vertical > .ant-space-item {
+.ba-page .ant-space-vertical > .ant-space-item,
+.ba-page .ant-space-horizontal > .ant-space-item {
   min-width: 0;
   max-width: 100%;
+}
+
+/* Upload buttons with long labels (Vietnamese) wrap instead of widening the page. */
+.ba-page .ant-upload-wrapper,
+.ba-page .ant-upload {
+  max-width: 100%;
+}
+.ba-page .ant-upload .ant-btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
 }
 
 /* Tab-like segmented controls scroll inside the page width. */

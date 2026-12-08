@@ -774,6 +774,10 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         output.WriteLine("sender before: " + before.GetRawText());
         try
         {
+            // BlueMail sends only from a domain whose DKIM it has seen in DNS: checking the records (as the domain page does) stores that.
+            var records = await api.GetAsync(BaseUrl + "/api/domains/" + Uri.EscapeDataString(domain) + "/records?check=true");
+            output.WriteLine($"records: {records.Status} {(await records.TextAsync())[..Math.Min(500, (await records.TextAsync()).Length)]}");
+            records.Status.Should().Be(200);
             var set = await api.PutAsync(BaseUrl + "/api/settings/notification-sender", new() { DataObject = new { address = "notifications@" + domain, displayName = "E2E" } });
             set.Status.Should().Be(200, await set.TextAsync());
             // "Send a test to me": to the admin's own (internal) mailbox only.
@@ -1067,6 +1071,15 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         settings.Should().Contain("vbaMacros", "settings (P-OFFICE-08)");
         var plan = (await Get("/api/users/" + Uri.EscapeDataString(id) + "/offboarding")).GetRawText();
         plan.Should().Contain("transferDocuments").And.Contain("revokeSharingLinks", "offboarding steps (P-OFFICE-05)");
+        // P-OFFICE-12: the adoption report counts BlueOffice in content collaboration (BlueOffice has no mobility column: no mobile app).
+        foreach (var period in new[] { "D7", "D30" })
+        {
+            var adoption = await Get("/api/reports/adoption?period=" + period);
+            adoption.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "OFFICE").GetProperty("state").GetString().Should().Be("Ok", "adoption report (P-OFFICE-12)");
+            foreach (var key in new[] { "contentCollaboration" })
+                adoption.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("key").GetString() == key).GetProperty("products").EnumerateArray()
+                    .Select(x => x.GetString()).Should().Contain("BlueOffice", key + " is measured by BlueOffice");
+        }
         await page.Context.CloseAsync();
     }
 
