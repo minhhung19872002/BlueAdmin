@@ -1268,7 +1268,7 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, appWriters);
             if (c is null) return err!;
-            if (!blueId.BlockedApps.GetOrAdd(c.Tid, _ => new()).TryRemove(appId, out _)) return Fail(404, "application_not_blocked");
+            if (!blueId.BlockedApps.GetOrAdd(c.Tid, _ => new()).TryRemove(appId, out _)) return Fail(404, "app_not_blocked");
             return Ok(new { });
         });
 
@@ -1277,7 +1277,7 @@ internal static class FakeAdminApi
         {
             id = r.Id, applicationId = r.ApplicationId, application = AppName(r.ApplicationId),
             publisher = blueId.PublisherApps.Values.FirstOrDefault(x => x.Id == r.ApplicationId).Publisher,
-            scopes = r.Scopes, requestedBy = new { id = r.UserId, displayName = blueId.Data.Users.TryGetValue(r.UserId, out var d) ? d.DisplayName : null, userPrincipalName = blueId.Data.Users.TryGetValue(r.UserId, out var u) ? u.Upn : null },
+            scopes = r.Scopes, requestedBy = new { userId = r.UserId, userPrincipalName = blueId.Data.Users.TryGetValue(r.UserId, out var u) ? u.Upn : null },
             reason = r.Reason, requestedAt = r.RequestedAt, status = r.Status, decidedAt = r.DecidedAt, decidedBy = r.DecidedBy, decisionReason = r.DecisionReason,
         };
         a.MapGet("/consent-requests", async (HttpContext ctx) =>

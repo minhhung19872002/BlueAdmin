@@ -123,7 +123,7 @@ export function ConsentRequests() {
                 title: t("apps.requests.requestedBy"),
                 key: "by",
                 render: (_, r) =>
-                  r.requestedBy.userPrincipalName ?? r.requestedBy.displayName ?? r.requestedBy.id,
+                  r.requestedBy.userPrincipalName ?? r.requestedBy.userId,
               },
               {
                 title: t("apps.requests.reason"),
