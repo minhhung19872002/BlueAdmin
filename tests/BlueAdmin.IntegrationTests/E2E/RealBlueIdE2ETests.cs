@@ -1096,8 +1096,9 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var feedback = await Get("/api/health/feedback?kind=PROBLEM");
         feedback.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "OFFICE").GetProperty("state").GetString().Should().Be("Ok", "feedback (P-OFFICE-13)");
         feedback.GetProperty("items").EnumerateArray().Where(x => x.GetProperty("service").GetString() == "OFFICE")
-            .Should().OnlyContain(x => x.GetProperty("item").GetProperty("kind").GetString() == "PROBLEM"
-                && (x.GetProperty("item").GetProperty("contactAllowed").GetBoolean() || x.GetProperty("item").GetProperty("user").ValueKind == System.Text.Json.JsonValueKind.Null));
+            .Should().NotContain(x => x.GetProperty("item").GetProperty("kind").GetString() != "PROBLEM"
+                || (!x.GetProperty("item").GetProperty("contactAllowed").GetBoolean() && x.GetProperty("item").GetProperty("user").ValueKind != System.Text.Json.JsonValueKind.Null),
+                "the kind filter holds and nobody is named without consent (the list may be empty on dev)");
         await page.Context.CloseAsync();
     }
 
