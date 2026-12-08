@@ -440,15 +440,17 @@ public sealed record CatalogApp(
     IReadOnlyList<string> Scopes, IReadOnlyList<string> AdminConsentScopes, bool Added, bool Blocked, bool Consented);
 
 /// <summary>The catalog listing of one of the organization's own multi-tenant apps (B-30). <paramref name="Status"/>: PENDING_REVIEW, LISTED, REJECTED or null (never submitted).</summary>
+/// <paramref name="Visible"/>: other organizations see an approved version right now (it stays while a change waits for review).
 public sealed record AppListing(
-    bool Listed, string? Status, string? ReviewReason, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl);
+    bool Listed, string? Status, string? ReviewReason, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl,
+    DateTimeOffset? SubmittedAt = null, DateTimeOffset? ReviewedAt = null, bool Visible = false);
 
 /// <summary>What a publisher submits for the catalog (B-30).</summary>
 public sealed record AppListingChange(bool Listed, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl);
 
 /// <summary>The last approved version of a listing, so the reviewer sees what changed (B-30).</summary>
 public sealed record CatalogListingFields(
-    string? Application, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl,
+    string? Application, string? Publisher, string? Description, string? Category, string? HomepageUrl, string? PrivacyUrl, string? TermsUrl,
     IReadOnlyList<string>? Scopes, IReadOnlyList<string>? RedirectUris);
 
 /// <summary>A listing waiting for (or decided by) a platform operator (B-30).</summary>

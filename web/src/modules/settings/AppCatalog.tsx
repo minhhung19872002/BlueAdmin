@@ -320,7 +320,12 @@ export function CatalogListing({
                     ? "error"
                     : "info"
               }
-              title={t(`apps.listing.status.${value.status}`)}
+              title={
+                t(`apps.listing.status.${value.status}`) +
+                (value.visible && value.status !== "LISTED"
+                  ? " · " + t("apps.listing.stillVisible")
+                  : "")
+              }
               description={
                 value.reviewReason
                   ? t("apps.listing.reason", { reason: value.reviewReason })
@@ -344,7 +349,14 @@ export function CatalogListing({
             <Form.Item
               name="description"
               label={t("apps.listing.description")}
-              rules={[{ max: 1000 }]}
+              rules={[
+                { max: 1000 },
+                {
+                  required: !!listed,
+                  whitespace: true,
+                  message: t("apps.listing.descriptionRule"),
+                },
+              ]}
             >
               <Input.TextArea rows={3} maxLength={1000} showCount />
             </Form.Item>
@@ -366,27 +378,24 @@ export function CatalogListing({
             <Form.Item
               name="homepageUrl"
               label={t("apps.catalog.homepage")}
-              rules={[https]}
+              rules={[
+                https,
+                { required: !!listed, message: t("apps.listing.urlRequired") },
+              ]}
             >
               <Input inputMode="url" maxLength={2000} />
             </Form.Item>
             <Form.Item
               name="privacyUrl"
               label={t("apps.catalog.privacy")}
-              rules={[
-                https,
-                { required: !!listed, message: t("apps.listing.urlRequired") },
-              ]}
+              rules={[https]}
             >
               <Input inputMode="url" maxLength={2000} />
             </Form.Item>
             <Form.Item
               name="termsUrl"
               label={t("apps.catalog.terms")}
-              rules={[
-                https,
-                { required: !!listed, message: t("apps.listing.urlRequired") },
-              ]}
+              rules={[https]}
             >
               <Input inputMode="url" maxLength={2000} />
             </Form.Item>

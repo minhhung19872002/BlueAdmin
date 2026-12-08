@@ -206,7 +206,7 @@ public sealed class GetAppListingHandler(IBlueIdAdmin blueIdAdmin) : IRequestHan
     }
 }
 
-/// <summary>Lists (or withdraws) an app in the catalog: category, privacy statement and terms are required to list; URLs are absolute https.</summary>
+/// <summary>Lists (or withdraws) an app in the catalog: description, category and website are required to list (contract 1.35); URLs are absolute https.</summary>
 public sealed record SaveAppListing(string AppId, AppListingChange? Change, string? Name) : IRequest<AppListing>;
 
 public sealed class SaveAppListingHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SaveAppListing, AppListing>
@@ -225,9 +225,9 @@ public sealed class SaveAppListingHandler(IBlueIdAdmin blueIdAdmin) : IRequestHa
         }
         if (change.Listed)
         {
+            if (change.Description is null) throw AppException.Invalid("field_required", "description");
             if (change.Category is null) throw AppException.Invalid("field_required", "category");
-            if (change.PrivacyUrl is null) throw AppException.Invalid("field_required", "privacyUrl");
-            if (change.TermsUrl is null) throw AppException.Invalid("field_required", "termsUrl");
+            if (change.HomepageUrl is null) throw AppException.Invalid("field_required", "homepageUrl");
         }
         var name = r.Name is { Length: > 200 } ? r.Name[..200] : r.Name;
         return (await blueIdAdmin.PutAppListingAsync(r.AppId, change, name, ct)).OrThrow();

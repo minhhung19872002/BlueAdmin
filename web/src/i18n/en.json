@@ -2082,6 +2082,8 @@
       "help": "Let other organizations find this app in the catalog. A platform operator reviews it first; any later change is reviewed again while the approved version stays visible.",
       "listed": "Show in the catalog",
       "description": "Description",
+      "descriptionRule": "Write a short description",
+      "stillVisible": "The approved version stays visible meanwhile",
       "categoryRule": "Choose a category",
       "urlRequired": "Required to show the app in the catalog",
       "httpsRule": "Use a full https:// address",
@@ -2092,7 +2094,7 @@
       "status": {
         "PENDING_REVIEW": "Waiting for review",
         "LISTED": "Listed in the catalog",
-        "REJECTED": "Rejected"
+        "REJECTED": "Rejected — hidden from the catalog until a new version is approved"
       }
     },
     "catalog": {

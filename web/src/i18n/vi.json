@@ -2082,6 +2082,8 @@
       "help": "Cho tổ chức khác tìm thấy ứng dụng này trong danh mục. Người vận hành nền tảng duyệt trước; mọi thay đổi sau đó được duyệt lại, trong lúc đó bản đã duyệt vẫn hiện.",
       "listed": "Hiện trong danh mục",
       "description": "Mô tả",
+      "descriptionRule": "Viết mô tả ngắn",
+      "stillVisible": "Trong lúc chờ, bản đã duyệt vẫn hiện",
       "categoryRule": "Chọn loại",
       "urlRequired": "Cần có để hiện ứng dụng trong danh mục",
       "httpsRule": "Dùng địa chỉ đầy đủ bắt đầu bằng https://",
@@ -2092,7 +2094,7 @@
       "status": {
         "PENDING_REVIEW": "Đang chờ duyệt",
         "LISTED": "Đã có trong danh mục",
-        "REJECTED": "Bị từ chối"
+        "REJECTED": "Bị từ chối — ẩn khỏi danh mục cho tới khi một bản mới được duyệt"
       }
     },
     "catalog": {

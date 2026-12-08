@@ -510,7 +510,9 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         // B-28 (1.33): "waiting for BlueID" until the dev BlueID runs 1.33, then the list itself (read-only here).
         (await Read("/api/apps/consent-requests")).GetProperty("requests").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/consent-requests (1.33, B-28)");
         (await Read("/api/apps/blocked")).GetProperty("apps").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/applications/blocked (1.34, B-29)");
-        (await Read("/api/apps/catalog")).GetProperty("apps").GetProperty("state").GetString().Should().BeOneOf(["Ok", "AwaitingBlueId"], "GET /admin/v1/applications/catalog (1.35, B-30)");
+        (await Read("/api/apps/catalog")).GetProperty("apps").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/applications/catalog (1.35, B-30)");
+        if (apps.GetProperty("apps").GetProperty("value").GetProperty("oidc").EnumerateArray().FirstOrDefault() is { ValueKind: JsonValueKind.Object } oidcApp)
+            (await Read("/api/apps/" + oidcApp.GetProperty("id").GetString() + "/listing")).GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/applications/{id}/listing (1.35, B-30)");
         (await Read("/api/billing/auto-claim")).GetProperty("policy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/license-auto-claim (1.29, B-23)");
         (await Read("/api/settings/cross-tenant")).GetProperty("policy").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/cross-tenant (4.1, 4.6)");
         var sync = await Read("/api/health/directory-sync");
@@ -685,7 +687,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Locator(".ant-table-row").First.WaitForAsync(new() { Timeout = 20_000 });
         // App catalog reviews (1.35, B-30): only read the queue.
         var reviews = (await (await page.APIRequest.GetAsync(BaseUrl + "/api/operator/catalog-reviews")).JsonAsync())!.Value;
-        reviews.GetProperty("state").GetString().Should().BeOneOf(["Ok", "AwaitingBlueId"], "GET /admin/v1/platform/catalog-reviews (1.35, B-30)");
+        reviews.GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/platform/catalog-reviews (1.35, B-30)");
         await page.Context.CloseAsync();
     }
 

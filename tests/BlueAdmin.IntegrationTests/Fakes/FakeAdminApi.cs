@@ -1155,7 +1155,8 @@ internal static class FakeAdminApi
         object ListingDto(FakeListing? l) => new
         {
             listed = l?.Listed ?? false, status = l?.Status, reviewReason = l?.ReviewReason, description = l?.Description, category = l?.Category,
-            homepageUrl = l?.HomepageUrl, privacyUrl = l?.PrivacyUrl, termsUrl = l?.TermsUrl,
+            homepageUrl = l?.HomepageUrl, privacyUrl = l?.PrivacyUrl, termsUrl = l?.TermsUrl, submittedAt = l?.SubmittedAt, reviewedAt = (DateTimeOffset?)null,
+            visible = l is { Listed: true, Status: "LISTED" },
         };
         object ReviewDto(FakeEnterpriseApp x)
         {
@@ -1167,7 +1168,7 @@ internal static class FakeAdminApi
                 publisherDomain = domain, verifiedPublisher = domain is not null, description = l.Description, category = l.Category, logoUrl = (string?)null,
                 homepageUrl = l.HomepageUrl, privacyUrl = l.PrivacyUrl, termsUrl = l.TermsUrl, scopes = new[] { "openid", "profile" },
                 redirectUris = new[] { "https://" + (domain ?? "example.com") + "/signin" }, submittedAt = l.SubmittedAt, status = l.Status, reviewReason = l.ReviewReason,
-                previous = l.Previous is { } p ? new { application = p.Name, description = p.Description, category = (string?)null, homepageUrl = (string?)null, privacyUrl = (string?)null, termsUrl = (string?)null, scopes = (string[]?)null, redirectUris = (string[]?)null } : null,
+                previous = l.Previous is { } p ? new { application = p.Name, publisher = t?.Name, description = p.Description, category = (string?)null, homepageUrl = (string?)null, privacyUrl = (string?)null, termsUrl = (string?)null, scopes = (string[]?)null, redirectUris = (string[]?)null } : null,
             };
         }
         a.MapGet("/applications/{appId}/listing", async (HttpContext ctx, string appId) =>

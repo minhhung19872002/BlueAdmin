@@ -138,7 +138,8 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
             (await a.GetJsonAsync<JsonElement>($"/api/apps/{multi.Id}/listing")).GetProperty("value").GetProperty("listed").GetBoolean().Should().BeFalse();
             (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { category = "GAMES" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { privacyUrl = "http://acme.test/privacy" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { termsUrl = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { homepageUrl = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/{multi.Id}/listing", listing with { description = " " })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var notMulti = await a.SendAsync(HttpMethod.Put, $"/api/apps/{single.Id}/listing", listing);
             notMulti.StatusCode.Should().Be((HttpStatusCode)422);
             (await notMulti.Content.ReadAsStringAsync()).Should().Contain("app_not_multitenant");

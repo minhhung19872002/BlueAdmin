@@ -1332,6 +1332,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await drawer.GetByLabel("Description").FillAsync("Shared tool " + tag);
             await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Category" }).ClickAsync();
             await page.Locator(".ant-select-item-option-content").GetByText("IT", new() { Exact = true }).ClickAsync();
+            await drawer.GetByLabel("Website").FillAsync("https://acme.test");
             await drawer.GetByLabel("Privacy statement").FillAsync("https://acme.test/privacy");
             await drawer.GetByLabel("Terms of use").FillAsync("https://acme.test/terms");
             await drawer.GetByRole(AriaRole.Button, new() { Name = "Save listing" }).ClickAsync();

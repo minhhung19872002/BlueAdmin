@@ -381,9 +381,13 @@ export interface AppListing {
   homepageUrl: string | null;
   privacyUrl: string | null;
   termsUrl: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  /** Other organizations see an approved version right now. */
+  visible?: boolean;
 }
 
-export type AppListingChange = Omit<AppListing, "status" | "reviewReason">;
+export type AppListingChange = Omit<AppListing, "status" | "reviewReason" | "submittedAt" | "reviewedAt" | "visible">;
 
 export function useAppListing(appId: string) {
   return useQuery({ queryKey: ["apps", "listing", appId], queryFn: ({ signal }) => http.get<Source<AppListing>>(`/api/apps/${encodeURIComponent(appId)}/listing`, signal) });
@@ -419,6 +423,7 @@ export interface CatalogReview {
   reviewReason: string | null;
   previous: {
     application: string | null;
+    publisher: string | null;
     description: string | null;
     category: string | null;
     homepageUrl: string | null;
