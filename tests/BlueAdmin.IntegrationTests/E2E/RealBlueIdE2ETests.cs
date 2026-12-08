@@ -829,6 +829,14 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         var health = await Get("/api/health");
         health.GetProperty("services").EnumerateArray().Should().Contain(s => s.GetProperty("service").GetString() == "MAIL", "health (P-MAIL-03)");
 
+        // P-MAIL-17: product feedback (dev may have none); nobody is named unless they allowed contact.
+        var feedback = await Get("/api/health/feedback?kind=PROBLEM");
+        feedback.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("system").GetString() == "MAIL").GetProperty("state").GetString().Should().Be("Ok", "feedback (P-MAIL-17)");
+        feedback.GetProperty("items").EnumerateArray().Where(x => x.GetProperty("service").GetString() == "MAIL")
+            .Should().NotContain(x => x.GetProperty("item").GetProperty("kind").GetString() != "PROBLEM"
+                || (!x.GetProperty("item").GetProperty("contactAllowed").GetBoolean() && x.GetProperty("item").GetProperty("user").ValueKind != System.Text.Json.JsonValueKind.Null),
+                "the kind filter holds and nobody is named without consent");
+
         var users = await Get("/api/users?top=1");
         var id = users.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
         var card = await Get("/api/users/" + Uri.EscapeDataString(id) + "/cards/MAIL");
