@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { can, type Me } from "../api/me";
 import { useSuggestions } from "../api/service";
-import { NewRequestForm } from "../modules/support/SupportPage";
+import { NewRequestForm } from "../modules/support/NewRequestForm";
 
 /**
  * Help & support on every page (admin center, A-006): find articles from the message center while typing, or send a support

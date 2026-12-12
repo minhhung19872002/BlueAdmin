@@ -19,8 +19,8 @@ import {
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { formatDate, formatDateTime } from '../../lib/format';
-import { serviceName, statusColor } from '../health/HealthPage';
-import { SupportTable } from '../support/SupportPage';
+import { serviceName, statusColor } from '../health/healthFormat';
+import { SupportTable } from '../support/SupportTable';
 import { SupportThread } from '../support/SupportThread';
 
 const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN'];

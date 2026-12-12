@@ -8,12 +8,7 @@ import { useDigestPrefs, useHealth, useIncident, useSaveDigestPrefs, type Incide
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
-
-export const statusColor: Record<string, string> = { Operational: 'success', Advisory: 'processing', Degraded: 'warning', Interrupted: 'error' };
-
-export function serviceName(t: (k: string) => string, s: { service: string; name?: string | null }) {
-  return s.name ?? t(`systems.${s.service}`);
-}
+import { serviceName, statusColor } from './healthFormat';
 
 /** Service health (spec 6.8): one row per service, open incidents and 30-day history, incident emails. */
 export function HealthPage({ me }: { me: Me }) {

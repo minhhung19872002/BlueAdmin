@@ -9,7 +9,7 @@ import { recText, useHomeSummary, type Metric } from '../../api/insights';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 import { formatBytes, formatDate, formatNumber } from '../../lib/format';
-import { serviceName, statusColor } from '../health/HealthPage';
+import { serviceName, statusColor } from '../health/healthFormat';
 
 const severityColor: Record<string, string> = { CRITICAL: 'error', WARNING: 'warning', INFO: 'processing' };
 
