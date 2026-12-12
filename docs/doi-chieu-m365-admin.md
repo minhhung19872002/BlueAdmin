@@ -57,6 +57,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Kiểm thật sau nâng cấp (2026-12-13): stack cục bộ nâng bằng `deploy/upgrade.sh` (runtime 10.0.15 → 10.0.16), `RealBlueIdE2ETests` 9/9.
   Xác minh tên miền chờ BlueID tới 30 s (BlueID tra TXT trên DNS công cộng; trên máy dev mất 10.4 s, quá ngưỡng ghi 10 s nên
   trước đây báo "BlueID không khả dụng" thay vì `domain_txt_not_found`). `--filter Category=E2E-BlueID` chọn lại được các bài (nhãn bị lệch sang lớp khác).
+- Chạy lại đủ sau khi máy khởi động lại (2026-12-13, `678db0b`): đơn vị 10, hợp đồng 11, tích hợp 113, E2E trình duyệt 94, vitest 93 — xanh.
+  Lần E2E đầu có 51 bài hỏng trong vài ms (fixture dùng chung hỏng khi phiên khác đang chạy Testcontainers); chạy lại riêng và cả bộ đều đạt.
 - Trợ năng (2026-12-13): màu nguy hiểm ở chế độ tối bị thuật toán của Ant Design làm tối còn 4.3:1 (nút "Xoá" ở Danh bạ — axe chỉ bắt được khi
   có danh bạ); màu khi rê chuột/nhấn của liên kết và nút (vd. liên kết rê chuột ở chế độ tối 2.1:1, chữ trắng trên nút chính rê chuột 4.3:1)
   nay đặt trong `theme/tokens.ts`. `web/src/__tests__/theme.test.ts` kiểm các token Ant Design thực sự tính ra, cả hai chế độ.
