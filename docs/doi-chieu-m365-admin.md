@@ -54,6 +54,9 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Vận hành (2026-12-12): nâng cấp/quay lui bằng `deploy/upgrade.sh` (kiểm trước, giữ ảnh cũ, sao lưu đọc lại được, báo migration chờ, chờ `/healthz`);
   ảnh cũ không chạy trên CSDL đã được bản mới migrate (`Phase11UpgradeTests`); diễn tập thật `4defb0f` → bản hiện tại → quay lui → nâng lại
   (docs/06 mục 6). Gói Microsoft 10.0.16 và ghim `Microsoft.Bcl.Cryptography`/`System.Text.Json` (CVE-2026-128145): bản Release build sạch lại.
+- Kiểm thật sau nâng cấp (2026-12-13): stack cục bộ nâng bằng `deploy/upgrade.sh` (runtime 10.0.15 → 10.0.16), `RealBlueIdE2ETests` 9/9.
+  Xác minh tên miền chờ BlueID tới 30 s (BlueID tra TXT trên DNS công cộng; trên máy dev mất 10.4 s, quá ngưỡng ghi 10 s nên
+  trước đây báo "BlueID không khả dụng" thay vì `domain_txt_not_found`). `--filter Category=E2E-BlueID` chọn lại được các bài (nhãn bị lệch sang lớp khác).
 - Trợ năng (2026-12-13): màu nguy hiểm ở chế độ tối bị thuật toán của Ant Design làm tối còn 4.3:1 (nút "Xoá" ở Danh bạ — axe chỉ bắt được khi
   có danh bạ); màu khi rê chuột/nhấn của liên kết và nút (vd. liên kết rê chuột ở chế độ tối 2.1:1, chữ trắng trên nút chính rê chuột 4.3:1)
   nay đặt trong `theme/tokens.ts`. `web/src/__tests__/theme.test.ts` kiểm các token Ant Design thực sự tính ra, cả hai chế độ.

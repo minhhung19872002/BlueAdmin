@@ -28,12 +28,6 @@ public sealed class BlueIdDevOperatorFactAttribute : FactAttribute
     }
 }
 
-/// <summary>
-/// End-to-end against the real BlueID dev (BlueID docs/12): BlueAdmin in Docker (deploy/docker-compose.blueid-dev.yml), sign-in on
-/// BlueID's own pages with its sample accounts (docs/12 section 5), then BlueAdmin reading and writing through BlueID's APIs.
-/// Dev certificates come from Caddy's local CA, so this browser ignores certificate errors (dev only).
-/// </summary>
-[Trait("Category", "E2E-BlueID")]
 /// <summary>Needs BlueMail's dev API on the host too (BlueMail scripts/dev-run.sh api; products.env BASEURL host.docker.internal:5080).</summary>
 public sealed class BlueMailDevFactAttribute : FactAttribute
 {
@@ -73,6 +67,12 @@ public sealed class BlueOfficeDevFactAttribute : FactAttribute
     }
 }
 
+/// <summary>
+/// End-to-end against the real BlueID dev (BlueID docs/12): BlueAdmin in Docker (deploy/docker-compose.blueid-dev.yml), sign-in on
+/// BlueID's own pages with its sample accounts (docs/12 section 5), then BlueAdmin reading and writing through BlueID's APIs.
+/// Dev certificates come from Caddy's local CA, so this browser ignores certificate errors (dev only).
+/// </summary>
+[Trait("Category", "E2E-BlueID")]
 public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper output) : IAsyncLifetime
 {
     private static string BaseUrl => Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")!.TrimEnd('/');

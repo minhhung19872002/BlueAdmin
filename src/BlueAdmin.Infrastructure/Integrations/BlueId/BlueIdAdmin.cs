@@ -16,13 +16,13 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
 
     public bool AdminApiEnabled => !string.IsNullOrWhiteSpace(options.Value.BlueId.AdminScope);
 
-    private async Task<SourceResult<DownstreamResponse>> Send(HttpMethod method, string path, object? body, AuditInfo? audit, CancellationToken ct, string? ifMatch = null)
+    private async Task<SourceResult<DownstreamResponse>> Send(HttpMethod method, string path, object? body, AuditInfo? audit, CancellationToken ct, string? ifMatch = null, TimeSpan? timeout = null)
     {
         if (!AdminApiEnabled) return SourceResult<DownstreamResponse>.Fail(SourceState.AwaitingBlueId, "B-02");
         return await downstream.SendAsync(new DownstreamRequest
         {
             System = Systems.BlueId, Method = method, Path = Base + path, Body = body, Audit = audit,
-            Scope = options.Value.BlueId.AdminScope, IfMatch = ifMatch,
+            Scope = options.Value.BlueId.AdminScope, IfMatch = ifMatch, Timeout = timeout,
         }, ct);
     }
 
@@ -285,8 +285,15 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Post, "/domains", new { domain, supportedServices = services, confirmMixedScript },
             new AuditInfo("domain.add", "domain", domain, domain, new Dictionary<string, string> { ["services"] = string.Join(",", services) }), ct)).As<AdminDomain>();
 
+    /// <summary>
+    /// BlueID looks the TXT record up in public DNS while the admin waits; a slow resolver must not turn its answer
+    /// ("record not found yet") into "BlueID unavailable", so this call waits longer than other writes.
+    /// </summary>
+    private static readonly TimeSpan DomainVerifyTimeout = TimeSpan.FromSeconds(30);
+
     public async Task<SourceResult<AdminDomain>> VerifyDomainAsync(AdminDomain domain, CancellationToken ct) =>
-        (await Send(HttpMethod.Post, "/domains/" + Q(domain.Id) + "/verify", null, new AuditInfo("domain.verify", "domain", domain.Name, domain.Name), ct)).As<AdminDomain>();
+        (await Send(HttpMethod.Post, "/domains/" + Q(domain.Id) + "/verify", null, new AuditInfo("domain.verify", "domain", domain.Name, domain.Name), ct,
+            timeout: DomainVerifyTimeout)).As<AdminDomain>();
 
     public async Task<SourceResult<AdminDomain>> SetDomainServicesAsync(AdminDomain domain, IReadOnlyList<string> services, CancellationToken ct) =>
         (await Send(HttpMethod.Patch, "/domains/" + Q(domain.Id), new { supportedServices = services },
