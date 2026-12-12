@@ -13,6 +13,11 @@ export const palette = {
     warning: '#7d4e00',
     danger: '#b3261e',
     info: '#0f5fbf',
+    // Hover/pressed shades of links, buttons and danger actions (Ant Design's derived ones fall below 4.5:1).
+    primaryHover: '#0b4fa0',
+    primaryActive: '#054299',
+    dangerHover: '#9c1f18',
+    dangerActive: '#8c1311',
     // Tinted backgrounds of status tags/alerts; status text on them keeps >= 4.5:1.
     successBg: '#e6f4ea',
     warningBg: '#fff4d6',
@@ -40,8 +45,13 @@ export const palette = {
     border: '#343b46',
     success: '#4ac26b',
     warning: '#d4a72c',
-    danger: '#f07178',
+    // Seed: the dark algorithm darkens it (to #d1757a, 5.0:1 on surface); #f07178 became 4.3:1.
+    danger: '#f2868c',
     info: '#5ea3f0',
+    primaryHover: '#86b9f3',
+    primaryActive: '#a3caf6',
+    dangerHover: '#f4979c',
+    dangerActive: '#f7b0b3',
     successBg: '#12261a',
     warningBg: '#2b2210',
     dangerBg: '#2d1517',

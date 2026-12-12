@@ -51,6 +51,12 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Chờ BlueID: không còn (B-28 xong ở 1.33, B-29 ở 1.34, B-30 ở 1.35). B-27 xong ở 1.32 (script đọc/ghi danh bạ), gói `BlueID.AspNetCore` 1.35.0.
 - Kiểm thật với bản dev của sản phẩm (chỉ đọc, hoặc trả lại trong `finally`): BlueID (8 phép thử), BlueMail (thư thông báo từ tên miền
   của tổ chức, sau BUG-123), BlueDrive và BlueOffice (báo cáo áp dụng), BlueChat.
+- Vận hành (2026-12-12): nâng cấp/quay lui bằng `deploy/upgrade.sh` (kiểm trước, giữ ảnh cũ, sao lưu đọc lại được, báo migration chờ, chờ `/healthz`);
+  ảnh cũ không chạy trên CSDL đã được bản mới migrate (`Phase11UpgradeTests`); diễn tập thật `4defb0f` → bản hiện tại → quay lui → nâng lại
+  (docs/06 mục 6). Gói Microsoft 10.0.16 và ghim `Microsoft.Bcl.Cryptography`/`System.Text.Json` (CVE-2026-128145): bản Release build sạch lại.
+- Trợ năng (2026-12-13): màu nguy hiểm ở chế độ tối bị thuật toán của Ant Design làm tối còn 4.3:1 (nút "Xoá" ở Danh bạ — axe chỉ bắt được khi
+  có danh bạ); màu khi rê chuột/nhấn của liên kết và nút (vd. liên kết rê chuột ở chế độ tối 2.1:1, chữ trắng trên nút chính rê chuột 4.3:1)
+  nay đặt trong `theme/tokens.ts`. `web/src/__tests__/theme.test.ts` kiểm các token Ant Design thực sự tính ra, cả hai chế độ.
 - Trợ năng: mọi trang (39) qua axe WCAG 2.1 AA và không cuộn ngang ở 375 px, 1366 px, 1366 px tối, 375 px tiếng Việt sáng và tối,
   320 px tiếng Việt (1.4.10); mỗi trang có tiêu đề tab riêng (2.4.2); chọn trang bằng bàn phím đưa tiêu điểm tới nội dung.
 
