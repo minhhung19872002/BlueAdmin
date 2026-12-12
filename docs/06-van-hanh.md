@@ -27,7 +27,9 @@ Việc nền (Hangfire, lược đồ `jobs` trong PostgreSQL) chạy trong `api
 
 ```bash
 export GITHUB_PACKAGES_TOKEN=...            # chỉ cần khi build
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+# --pull: ảnh nền .NET luôn là bản vá mới nhất (ảnh cũ trong cache từng đóng runtime 10.0.15, CVE-2026-128145)
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env build --pull
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env ps
 curl -fsS https://$BA_SITE/healthz          # {"status":"OPERATIONAL"}
 ```
@@ -37,7 +39,8 @@ curl -fsS https://$BA_SITE/healthz          # {"status":"OPERATIONAL"}
 ```bash
 docker exec blueid-dev-caddy-1 cat /data/caddy/pki/authorities/local/root.crt > deploy/ca/blueid-dev-root.crt
 # deploy/.env: BA_SITE=localhost, BA_BLUEID_ISSUER=https://id.blue.test:54443/, BA_BLUEID_RESOURCE=https://api.admin.blue.test
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.blueid-dev.yml --env-file deploy/.env up -d --build
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.blueid-dev.yml --env-file deploy/.env build --pull
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.blueid-dev.yml --env-file deploy/.env up -d
 # https://localhost:55443/
 ```
 
@@ -91,7 +94,8 @@ thì phần đọc/ghi danh bạ (người dùng, nhóm, thành viên) báo "ch�
 
 ## 5. Sao lưu, khôi phục
 
-- Chỉ PostgreSQL cần sao lưu (nhật ký thao tác có chuỗi băm, yêu cầu hỗ trợ và tệp đính kèm, bài thông báo, sự cố, tuỳ chọn):
+- Chỉ PostgreSQL cần sao lưu (nhật ký thao tác có chuỗi băm, yêu cầu hỗ trợ và tệp đính kèm, bài thông báo, sự cố, tuỳ chọn).
+  `deploy/upgrade.sh backup` sao lưu vào `deploy/backups/` và đọc lại thử bản sao lưu; bằng tay:
   `docker compose -f deploy/docker-compose.yml exec postgres pg_dump -U blueadmin -Fc blueadmin > blueadmin-$(date +%F).dump`.
 - Khôi phục: `pg_restore -U blueadmin -d blueadmin --clean` vào container mới rồi khởi động `api`.
 - Sau khôi phục, kiểm chuỗi nhật ký: `GET /api/audit/verify` (quản trị viên có quyền đọc nhật ký).

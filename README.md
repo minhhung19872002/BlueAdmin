@@ -49,7 +49,7 @@ Phát triển giao diện: `cd web && npm run dev` (cổng 5302, chuyển `/api`
 
 ## Production
 
-`docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (Caddy + api + PostgreSQL + Valkey). Hướng dẫn đủ,
+`docker compose -f deploy/docker-compose.yml --env-file deploy/.env build --pull` rồi `… up -d` (Caddy + api + PostgreSQL + Valkey). Hướng dẫn đủ,
 chạy với BlueID dev, sao lưu, nâng cấp, xử lý sự cố: [`docs/06-van-hanh.md`](docs/06-van-hanh.md).
 
 ## Kiểm thử
