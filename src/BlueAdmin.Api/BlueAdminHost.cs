@@ -137,6 +137,26 @@ public static class BlueAdminHost
     {
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>();
+        var status = await SchemaStatus.ReadAsync(db);
+        if (status.Unknown.Count > 0)
+        {
+            // An older image on a newer schema (rollback without restoring the backup): refuse unless the operator said otherwise.
+            if (!app.Configuration.GetValue<bool>(nameof(BlueAdminOptions.AllowNewerSchema))) throw new SchemaNewerThanBuildException(status.Unknown);
+            app.Logger.LogWarning("Starting on a newer schema ({Migrations}) because AllowNewerSchema is set", string.Join(", ", status.Unknown));
+        }
         await db.Database.MigrateAsync();
+    }
+
+    /// <summary>
+    /// <c>dotnet BlueAdmin.Api.dll migrations</c>: prints this build's migrations against the database as JSON and changes nothing
+    /// (deploy/upgrade.sh reads it before applying). Exit code 0, or 3 when the database is newer than this build.
+    /// </summary>
+    public static async Task<int> PrintMigrationsAsync(WebApplication app, TextWriter output)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var status = await SchemaStatus.ReadAsync(scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>());
+        await output.WriteLineAsync(System.Text.Json.JsonSerializer.Serialize(
+            new { known = status.Known, applied = status.Applied, pending = status.Pending, unknown = status.Unknown }));
+        return status.Unknown.Count > 0 ? 3 : 0;
     }
 }

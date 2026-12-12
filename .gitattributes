@@ -1,0 +1,2 @@
+# Shell scripts run in bash on Linux and in Git Bash on Windows: always LF.
+*.sh text eol=lf

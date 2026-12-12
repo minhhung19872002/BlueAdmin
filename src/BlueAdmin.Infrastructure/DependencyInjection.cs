@@ -25,7 +25,7 @@ public static class DependencyInjection
     {
         var db = config.GetConnectionString("Db") ?? throw new InvalidOperationException("BA_CONNECTIONSTRINGS__DB is required.");
         services.AddDbContext<BlueAdminDbContext>(o => o
-            .UseNpgsql(db, n => n.MigrationsHistoryTable("__ef_migrations", "public").EnableRetryOnFailure(3))
+            .UseNpgsql(db, n => n.MigrationsHistoryTable(SchemaStatus.HistoryTable, "public").EnableRetryOnFailure(3))
             .UseSnakeCaseNamingConvention());
         services.AddScoped<IBlueAdminDb>(sp => sp.GetRequiredService<BlueAdminDbContext>());
 

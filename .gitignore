@@ -18,3 +18,4 @@ deploy/dev/*.key
 .claude/settings.local.json
 deploy/secrets/
 deploy/ca/*.crt
+deploy/backups/

@@ -106,4 +106,10 @@ public sealed class BlueAdminOptions
 
     /// <summary>Runs the Hangfire server (probes, digests). Tests turn it off and call the jobs directly.</summary>
     public bool JobsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Start even though the database holds migrations this build does not know (an older image on a newer schema, docs/06 section 6).
+    /// Off by default: the operator restores the pre-upgrade backup instead, unless they know the newer migrations only added things.
+    /// </summary>
+    public bool AllowNewerSchema { get; set; }
 }

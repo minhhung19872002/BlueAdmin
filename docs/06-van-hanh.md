@@ -72,6 +72,7 @@ Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFI
 | Sản phẩm | `BA_PRODUCTS__0__KEY`, `__NAME`, `__RESOURCE`, `__SCOPE`, `__BASEURL`, `__ADMINCENTERURL`, `__SKUS__0` … trong `deploy/products.env` (chép từ `products.env.example`, không đưa vào git; compose nạp nếu có) |
 | Cổng thanh toán (D17) | `BA_BILLING__BASEURL`, `__RESOURCE`, `__SCOPE` (mặc định `billing.admin`), `__PORTALNAME` — hợp đồng `docs/07-hop-dong-thanh-toan.md`; đặt trong `deploy/products.env`. Trống = trang hoá đơn báo "Chưa cấu hình" |
 | `BA_JOBSENABLED` | `false` tắt việc nền ở một bản `api` |
+| `BA_ALLOWNEWERSCHEMA` | `true` cho ảnh cũ chạy trên CSDL đã được bản mới migrate (mục 6); mặc định tắt |
 
 ### Script gọi API quản trị (A-009)
 
@@ -96,10 +97,33 @@ thì phần đọc/ghi danh bạ (người dùng, nhóm, thành viên) báo "ch�
 - Sau khôi phục, kiểm chuỗi nhật ký: `GET /api/audit/verify` (quản trị viên có quyền đọc nhật ký).
 - Valkey không cần sao lưu. Khoá bảo vệ dữ liệu (cookie) nằm trong Valkey: mất thì mọi người đăng nhập lại.
 
-## 6. Nâng cấp
+## 6. Nâng cấp và quay lui
 
-`git pull && docker compose … up -d --build api`. Migration chạy khi khởi động; nếu lỗi, `api` không lên và Caddy trả 503 — xem
-`docker compose … logs api`. Quay lại: chạy ảnh cũ (`BA_IMAGE=blueadmin/api:<tag>`) với bản sao lưu trước nâng cấp.
+Dùng `deploy/upgrade.sh` (đọc `deploy/.env`; thêm tệp compose bằng `BA_COMPOSE_FILES=deploy/docker-compose.yml:deploy/docker-compose.blueid-dev.yml`):
+
+```bash
+git pull
+deploy/upgrade.sh check      # chỉ kiểm, không đổi gì: cấu hình compose, khoá client, postgres, chỗ trống cho sao lưu, GITHUB_PACKAGES_TOKEN
+deploy/upgrade.sh upgrade    # giữ ảnh đang chạy (blueadmin/api:pre-<mốc>), sao lưu, build --pull, in migration sẽ áp, chạy, chờ /healthz
+deploy/upgrade.sh list       # các mốc: bản sao lưu và ảnh giữ lại
+deploy/upgrade.sh rollback <mốc>   # dừng api, khôi phục bản sao lưu của mốc, chạy ảnh giữ ở mốc, chờ /healthz
+```
+
+- Sao lưu nằm ở `deploy/backups/blueadmin-<mốc>.dump` (đọc lại thử bằng `pg_restore -l` trước khi đi tiếp); dọn tay khi không cần.
+- Migration chạy khi `api` khởi động. Trước khi chạy, script in báo cáo chỉ đọc
+  `docker compose … run --rm --no-deps api migrations` → `{"known", "applied", "pending", "unknown"}`.
+- **Ảnh cũ trên lược đồ mới bị chặn**: nếu CSDL có migration mà ảnh không biết (quay lui mà không khôi phục bản sao lưu), `api`
+  dừng ngay với lỗi `The database holds migrations this build does not know…` (lệnh `migrations` trả mã 3). Cách đúng là
+  `rollback <mốc>` (mất các thay đổi sau nâng cấp — nhật ký thao tác sau mốc cũng mất, nên chỉ quay lui khi bản mới hỏng). Chỉ khi biết
+  chắc các migration mới chỉ **thêm** bảng/cột, có thể đặt `BA_ALLOWNEWERSCHEMA=true` để chạy ảnh cũ trên CSDL mới.
+- Sau quay lui: kiểm chuỗi nhật ký `GET /api/audit/verify`.
+- Diễn tập (2026-12-12, bản cài thử `-p blueadmin-trial`, ảnh `blueadmin-trial/api`, cổng riêng):
+  1. Cài `4defb0f` (8 migration; gói nâng lên 10.0.16 chỉ trong bản thử vì bản gốc không còn build được sau CVE-2026-128145), ghi dấu dữ liệu.
+  2. `upgrade` → báo `pending: [FavoriteSetupSteps]`, áp, `/healthz` OPERATIONAL, 9 migration; ghi dấu thứ hai.
+  3. `rollback <mốc>` → CSDL về đúng bản sao lưu (8 migration, chỉ còn dấu trước nâng cấp), ảnh cũ chạy, `/healthz` OPERATIONAL.
+  4. `upgrade` lần hai → lại đúng một migration chờ, chạy tốt.
+  5. Thêm một migration "của bản mới hơn" vào CSDL → `api` từ chối khởi động với thông báo trên, `migrations` trả mã 3; gỡ dòng đó → `api` tự lên lại.
+  Lỗi tìm được khi diễn tập và đã sửa: `BA_CLIENT_KEY_FILE` dạng `D:/…` bị coi là đường dẫn tương đối.
 
 ## 7. Bảo mật đã rà (Phase 9)
 
@@ -117,6 +141,7 @@ thì phần đọc/ghi danh bạ (người dùng, nhóm, thành viên) báo "ch�
 | Triệu chứng | Nguyên nhân thường gặp |
 |---|---|
 | Caddy 503 "no upstreams" | `api` chưa lên (migration, thiếu biến bắt buộc) hoặc `/healthz` trả 400 vì `BA_SITE` khác `Host` |
+| Log `api`: `The database holds migrations this build does not know` | Ảnh cũ trên CSDL đã nâng cấp — `deploy/upgrade.sh rollback <mốc>` (mục 6) |
 | `/signin-error?code=blueid_invalid_client` | Client `blueadmin` chưa đăng ký ở BlueID (B-01) hoặc sai `BA_BLUEID_CLIENTID` |
 | `blueid_unreachable`, lỗi chứng chỉ trong log | Sai `BA_BLUEID_ISSUER`, chưa vào mạng của BlueID, hoặc thiếu CA riêng (`BA_BLUEID__CAFILE`) |
 | Trang hiện "Chờ BlueID (B-xx)" | Chức năng cần một yêu cầu BlueID chưa cài — xem `docs/yeu-cau/B-blueid.md` |
