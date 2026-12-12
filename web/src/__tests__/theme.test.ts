@@ -41,4 +41,23 @@ describe.each(['light', 'dark'] as Mode[])('%s theme, as Ant Design computes it'
     const value = token[name] as string;
     expect(contrast(p.onPrimary, value), `${name} ${value}`).toBeGreaterThanOrEqual(4.5);
   });
+
+  // Tags, alerts and status text: on their own tint, on surfaces and on the page; the solid status colour as text or as a fill.
+  it.each(['Success', 'Warning', 'Error', 'Info'] as const)('%s status colours keep 4.5:1', (status) => {
+    const text = token[`color${status}Text`] as string;
+    const tint = token[`color${status}Bg`] as string;
+    const solid = token[`color${status}`] as string;
+    expect(contrast(text, tint), `text on tint ${text}/${tint}`).toBeGreaterThanOrEqual(4.5);
+    expect(Math.min(contrast(text, p.surface), contrast(text, p.bg)), `text ${text}`).toBeGreaterThanOrEqual(4.5);
+    expect(Math.min(contrast(solid, p.surface), contrast(solid, p.bg)), `solid ${solid}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(p.onPrimary, solid), `text on solid ${solid}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['colorTextSecondary', 'colorTextTertiary', 'colorTextDescription', 'colorTextPlaceholder', 'colorTextLabel'] as const)(
+    '%s keeps 4.5:1',
+    (name) => {
+      const value = token[name] as string;
+      expect(Math.min(contrast(value, p.surface), contrast(value, p.bg)), `${name} ${value}`).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });
