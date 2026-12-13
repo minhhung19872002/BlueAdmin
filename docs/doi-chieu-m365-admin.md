@@ -48,7 +48,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Một phần — phần còn thiếu không nằm ở BlueAdmin (A-082 xong 2026-12-08: chất lượng kết nối qua BlueChat P-CHAT-13; sức khoẻ thiết bị khác có chủ ý — không sản phẩm nào quản lý thiết bị):
   - Không còn dòng nào. (A-103 xong 2026-12-08 khi BlueMail cung cấp P-MAIL-17; A-066 xong 2026-12-08: ứng dụng được yêu cầu, bị chặn, danh mục với BlueID 1.33–1.35, kiểm thật.)
 - Chờ sản phẩm: không còn (A-103 góp ý về sản phẩm: cả bốn sản phẩm xong, kiểm thật 2026-12-08).
-- Chờ BlueID: không còn (B-28 xong ở 1.33, B-29 ở 1.34, B-30 ở 1.35). B-27 xong ở 1.32 (script đọc/ghi danh bạ), gói `BlueID.AspNetCore` 1.35.0.
+- Chờ BlueID: không còn (B-28 xong ở 1.33, B-29 ở 1.34, B-30 ở 1.35). B-27 xong ở 1.32 (script đọc/ghi danh bạ), gói `BlueID.AspNetCore` 1.36.1 (hợp đồng 1.36 không đổi API; 1.36.0 không phát hành — BlueID BUG-132).
 - Kiểm thật với bản dev của sản phẩm (chỉ đọc, hoặc trả lại trong `finally`): BlueID (8 phép thử), BlueMail (thư thông báo từ tên miền
   của tổ chức, sau BUG-123), BlueDrive và BlueOffice (báo cáo áp dụng), BlueChat.
 - Vận hành (2026-12-12): nâng cấp/quay lui bằng `deploy/upgrade.sh` (kiểm trước, giữ ảnh cũ, sao lưu đọc lại được, báo migration chờ, chờ `/healthz`);
