@@ -34,10 +34,17 @@ public static class PostRules
         return actBy is not null && services.Count > 0 ? "high" : "medium";
     }
 
-    /// <summary>Posts the tenant may see now (published, audience); filtered in memory for the audience list (jsonb).</summary>
-    public static async Task<List<Post>> VisibleAsync(IBlueAdminDb db, string tenantId, DateTimeOffset now, CancellationToken ct) =>
-        (await db.Posts.AsNoTracking().Where(p => p.DeletedAt == null && p.PublishedAt <= now).OrderByDescending(p => p.PublishedAt).Take(2000).ToListAsync(ct))
-            .Where(p => p.VisibleTo(tenantId, now)).ToList();
+    /// <summary>Posts the tenant may see now (published, audience), newest first. The audience list (jsonb) is checked while reading, so
+    /// posts for other organizations are never held or counted — a cap on the platform's rows hid older posts of this one (BUG-006).</summary>
+    public static async Task<List<Post>> VisibleAsync(IBlueAdminDb db, string tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        var visible = new List<Post>();
+        await foreach (var p in db.Posts.AsNoTracking().Where(p => p.DeletedAt == null && p.PublishedAt <= now).OrderByDescending(p => p.PublishedAt).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            if (p.VisibleTo(tenantId, now)) visible.Add(p);
+        }
+        return visible;
+    }
 
     public static PostDto ToDto(Post p, PostRead? r, string? locale) => new(p.Id, p.Title.Resolve(locale), p.Body.Resolve(locale), p.Category.ToString(),
         p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false);
