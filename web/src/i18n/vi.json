@@ -597,6 +597,7 @@
       "passwordNone": "Không"
     },
     "panel": {
+      "section": "Mục",
       "account": "Tài khoản",
       "licenses": "Giấy phép và ứng dụng",
       "signIns": "Đăng nhập",

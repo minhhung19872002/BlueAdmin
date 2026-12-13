@@ -65,6 +65,10 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Trợ năng (2026-12-13): màu nguy hiểm ở chế độ tối bị thuật toán của Ant Design làm tối còn 4.3:1 (nút "Xoá" ở Danh bạ — axe chỉ bắt được khi
   có danh bạ); màu khi rê chuột/nhấn của liên kết và nút (vd. liên kết rê chuột ở chế độ tối 2.1:1, chữ trắng trên nút chính rê chuột 4.3:1)
   nay đặt trong `theme/tokens.ts`. `web/src/__tests__/theme.test.ts` kiểm các token Ant Design thực sự tính ra, cả hai chế độ.
+- Rà theo đặc tả (2026-12-13): trang chi tiết (người, nhóm, bài, yêu cầu hỗ trợ, sự cố, tên miền, sản phẩm), vùng người điều hành (6 trang) và trang
+  đăng xuất/lỗi đăng nhập nay cũng được kiểm không cuộn ngang + axe ở 375×812 và 1366×768 (trước chỉ 39 trang có đường dẫn cố định); sửa BUG-003
+  (trang tên miền mở trực tiếp bị 404), BUG-004 (trang kết quả không có tiêu đề), BUG-005 (tab của khung chi tiết người ở 375 px). Quyền: mọi endpoint
+  được gọi thật (401 khi chưa đăng nhập, 403 khi thiếu quyền); số đếm danh sách người dùng khớp số dòng đi hết các trang với BlueID dev.
 - Trợ năng: mọi trang (39) qua axe WCAG 2.1 AA và không cuộn ngang ở 375 px, 1366 px, 1366 px tối, 375 px tiếng Việt sáng và tối,
   320 px tiếng Việt (1.4.10); mỗi trang có tiêu đề tab riêng (2.4.2); chọn trang bằng bàn phím đưa tiêu điểm tới nội dung.
 

@@ -1,12 +1,25 @@
+import { useEffect, type ComponentProps } from 'react';
 import { Button, Result } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, signInUrl } from '../api/client';
 
+/**
+ * A whole page that is only a result (signed out, sign-in failed, not found, no access): its title is the page's heading and
+ * names the browser tab (WCAG 2.4.2, 2.4.6) — Ant Design's Result draws the title as a plain div.
+ */
+function ResultPage({ title, ...rest }: Omit<ComponentProps<typeof Result>, 'title'> & { title: string }) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    document.title = t('app.pageTitle', { page: title, app: t('app.name') });
+  }, [t, title]);
+  return <Result {...rest} title={<h1 className="ba-result-title">{title}</h1>} />;
+}
+
 export function NotFoundPage() {
   const { t } = useTranslation();
   return (
-    <Result
+    <ResultPage
       status="404"
       title={t('page.notFound')}
       extra={
@@ -21,7 +34,7 @@ export function NotFoundPage() {
 export function SignedOutPage() {
   const { t } = useTranslation();
   return (
-    <Result
+    <ResultPage
       status="info"
       title={t('page.signedOut')}
       extra={
@@ -37,7 +50,7 @@ export function SignInErrorPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
   return (
-    <Result
+    <ResultPage
       status="error"
       title={t('page.signinError')}
       subTitle={t('error.generic', { code: params.get('code') ?? '' })}
@@ -52,7 +65,7 @@ export function SignInErrorPage() {
 
 export function NoAccessPage() {
   const { t } = useTranslation();
-  return <Result status="403" title={t('page.noAccess')} />;
+  return <ResultPage status="403" title={t('page.noAccess')} />;
 }
 
 /** Error with a stable code: the message comes from the translation files, never from the server text. */

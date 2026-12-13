@@ -111,7 +111,7 @@ public static class BlueAdminHost
         app.MapBlueIdEvents("/blueid/events");
         app.MapControllers();
         app.MapBlueAdminJobs();
-        app.MapFallback(ctx =>
+        Task Spa(HttpContext ctx)
         {
             if (ctx.Request.Path.StartsWithSegments("/api"))
             {
@@ -127,9 +127,19 @@ public static class BlueAdminHost
             ctx.Response.ContentType = "text/html; charset=utf-8";
             ctx.Response.Headers.CacheControl = "no-cache";
             return ctx.Response.SendFileAsync(index);
-        });
+        }
+
+        // The default fallback ("{*path:nonfile}") leaves addresses with a dot to the static files, so a detail page whose key has one
+        // (a domain's page, an opaque BlueID id) answered an empty 404 when opened directly (BUG-003). Those pages get their own
+        // fallback; nothing static lives under them. A catch-all "{*path}" is not used: a matched endpoint stops the static files.
+        app.MapFallback(Spa);
+        foreach (var prefix in SpaDetailPrefixes) app.MapFallback(prefix + "/{*rest}", Spa);
         return app;
     }
+
+    /// <summary>Pages of the web app with a key in their address (web/src router).</summary>
+    internal static readonly string[] SpaDetailPrefixes =
+        ["users", "groups", "messages", "support", "health/incidents", "operator/support", "settings/services", "setup/domains"];
 
     private static readonly string[] TrustedProxyNetworks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128", "fc00::/7"];
 

@@ -445,3 +445,12 @@ body,
   flex-wrap: wrap;
   max-width: 100%;
 }
+
+/* The heading of a result page keeps the look of Ant Design's Result title (components/Pages.tsx). */
+.ba-result-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: inherit;
+}

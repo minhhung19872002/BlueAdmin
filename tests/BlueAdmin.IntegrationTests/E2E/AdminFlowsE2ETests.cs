@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Deque.AxeCore.Commons;
 using Deque.AxeCore.Playwright;
@@ -375,6 +376,130 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         {
             await page.Context.CloseAsync();
         }
+    }
+
+    /// <summary>
+    /// A domain's page opened directly (new tab, reload, a link in a mail) is the app like any other page: a domain name has dots,
+    /// which ASP.NET's default fallback takes for a file name (BUG-003). A missing static file stays a 404.
+    /// </summary>
+    [Fact]
+    public async Task A_domain_page_opens_from_a_direct_link()
+    {
+        using var http = new HttpClient();
+        var plain = await http.GetAsync(fx.BaseUrl + "/setup/domains/acme");
+        var dotted = await http.GetAsync(fx.BaseUrl + "/setup/domains/acme.test");
+        plain.StatusCode.Should().Be(System.Net.HttpStatusCode.OK, "the app answers its own pages");
+        dotted.StatusCode.Should().Be(System.Net.HttpStatusCode.OK, "a domain's page is a page of the app");
+        dotted.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+        (await dotted.Content.ReadAsStringAsync()).Should().Be(await plain.Content.ReadAsStringAsync());
+        (await http.GetAsync(fx.BaseUrl + "/assets/no-such-file.js")).StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
+    }
+
+    /// <summary>
+    /// The pages the list above cannot reach by a fixed path: detail pages (a person, group, post, support request, incident, domain,
+    /// product), the operator's area and the sign-in outcome pages — none scrolls sideways at the spec's two sizes, none fails axe.
+    /// </summary>
+    [Theory]
+    [InlineData(375, 812)]
+    [InlineData(1366, 768)]
+    public async Task No_detail_operator_or_sign_in_page_scrolls_sideways(int width, int height)
+    {
+        var wide = new List<string>();
+        var inaccessible = new List<string>();
+        async Task CheckAsync(IPage p, string path)
+        {
+            await p.GotoAsync(fx.BaseUrl + path);
+            try
+            {
+                await p.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
+            }
+            catch (TimeoutException)
+            {
+                var text = await p.Locator("body").InnerTextAsync();
+                throw new TimeoutException($"{path}: no page heading; the page says: {text[..Math.Min(200, text.Length)]}");
+            }
+            await p.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            var widths = await p.EvaluateAsync<int[]>("[document.documentElement.scrollWidth, window.innerWidth]");
+            if (widths[0] > widths[1]) wide.Add($"{path} {widths[0]}px");
+            foreach (var v in await SeriousAxeViolationsAsync(p)) inaccessible.Add($"{path}: {v}");
+        }
+
+        var op = await fx.SignInAsync(fx.Operator, width, height);
+        try
+        {
+            var incident = await SendJsonAsync(op, "POST", "/api/operator/incidents", new
+            {
+                service = "MAIL", classification = "Incident", status = "ServiceDegraded",
+                title = new Dictionary<string, string> { ["en"] = "Delayed delivery of messages sent to large distribution groups across regions" },
+                impact = new Dictionary<string, string> { ["en"] = "Some messages arrive late." },
+            });
+            var post = (await SendJsonAsync(op, "POST", "/api/operator/posts", new
+            {
+                title = new Dictionary<string, string> { ["en"] = "Retirement of legacy authentication protocols for connected mail clients and scanners" },
+                body = new Dictionary<string, string> { ["en"] = "Move devices to modern authentication before the date." },
+                category = "PlanForChange", services = new[] { "MAIL" }, tags = new[] { "RETIREMENT", "ADMIN_IMPACT" }, actBy = DateTimeOffset.UtcNow.AddDays(30).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            })).GetProperty("id").GetString();
+            foreach (var path in new[] { "/operator", "/operator/catalog", "/operator/incidents", "/operator/posts", "/operator/support" }) await CheckAsync(op, path);
+            var admin = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+            try
+            {
+                var support = await SendJsonAsync(admin, "POST", "/api/support/requests", new
+                {
+                    title = "Shared mailbox permissions do not apply to members of a nested distribution group",
+                    description = "Steps: add the group, wait an hour, open the mailbox.", service = "MAIL", severity = "B",
+                    contact = new { name = "Global Admin", email = "admin@acme.test" },
+                });
+                var supportId = support.GetProperty("id").GetString()!;
+                await CheckAsync(op, "/operator/support/" + supportId);
+                var user = (await SendJsonAsync(admin, "GET", "/api/users?top=1")).GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString();
+                var group = (await SendJsonAsync(admin, "POST", "/api/groups", new
+                {
+                    displayName = "Regional procurement approvers for long-running infrastructure projects " + Guid.NewGuid().ToString("N")[..6],
+                    type = "SECURITY", membership = "ASSIGNED",
+                })).GetProperty("id").GetString();
+                var domain = (await SendJsonAsync(admin, "GET", "/api/domains")).GetProperty("domains").GetProperty("value")[0].GetProperty("name").GetString();
+                foreach (var path in new[] { "/users/" + user, "/groups/" + group, "/messages/" + post, "/support/" + supportId, "/setup/domains/" + domain,
+                             "/settings/services/DRIVE", "/health/incidents/" + incident.GetProperty("id").GetString() })
+                    await CheckAsync(admin, path);
+            }
+            finally
+            {
+                await admin.Context.CloseAsync();
+            }
+        }
+        finally
+        {
+            await op.Context.CloseAsync();
+        }
+
+        var outside = await fx.Browser.NewPageAsync(new() { ViewportSize = new() { Width = width, Height = height } });
+        try
+        {
+            foreach (var path in new[] { "/signed-out", "/signin-error?code=blueid_unreachable" }) await CheckAsync(outside, path);
+        }
+        finally
+        {
+            await outside.Context.CloseAsync();
+        }
+        wide.Should().BeEmpty($"every page fits {width} px wide");
+        inaccessible.Should().BeEmpty($"WCAG 2.1 AA at {width} px");
+    }
+
+    // A call from inside the signed-in page, with the CSRF header the web client sends.
+    private static async Task<JsonElement> SendJsonAsync(IPage page, string method, string path, object? body = null)
+    {
+        var result = await page.EvaluateAsync<JsonElement>("""
+            async ([method, path, body]) => {
+              const csrf = document.cookie.split('; ').find(c => c.startsWith('__Host-ba-csrf='))?.split('=')[1];
+              const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-BA-CSRF': csrf } : {}) },
+                body: body === null ? undefined : JSON.stringify(body) });
+              return { status: r.status, body: await r.text() };
+            }
+            """, new object?[] { method, path, body });
+        var status = result.GetProperty("status").GetInt32();
+        var text = result.GetProperty("body").GetString()!;
+        status.Should().BeInRange(200, 299, $"{method} {path}: {text}");
+        return JsonDocument.Parse(text).RootElement.Clone();
     }
 
     [Theory]
