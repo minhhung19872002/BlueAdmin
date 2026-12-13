@@ -75,7 +75,6 @@ public sealed class DownstreamSettings
 {
     public int ReadTimeoutMs { get; set; } = 3000;
     public int WriteTimeoutMs { get; set; } = 10000;
-    public int DefaultCacheSeconds { get; set; } = 30;
 }
 
 public sealed class BlueAdminOptions
