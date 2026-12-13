@@ -473,6 +473,39 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         return form;
     }
 
+    /// <summary>Spec 6.2.1 / lesson 5: the count of a view equals the rows got by walking every page of it — no row twice, none lost.</summary>
+    [BlueIdDevFact]
+    public async Task Every_user_view_counts_the_rows_its_pages_give()
+    {
+        var page = await SignInAsync("admin@bluemail.test");
+        var api = page.APIRequest;
+        foreach (var view in new[] { "active", "members", "guests", "resources", "rooms", "blocked", "admins", "licensed", "unlicensed" })
+        {
+            var ids = new List<string>();
+            long? count = null;
+            string? cursor = null;
+            var pages = 0;
+            do
+            {
+                var path = $"/api/users?view={view}&top=2&count=true" + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor));
+                var r = await api.GetAsync(BaseUrl + path);
+                var text = await r.TextAsync();
+                r.Status.Should().Be(200, path + " " + text);
+                var body = (await r.JsonAsync())!.Value;
+                body.GetProperty("users").GetProperty("state").GetString().Should().Be("Ok", path + " " + text);
+                ids.AddRange(body.GetProperty("users").GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()!));
+                if (pages == 0 && body.GetProperty("count").ValueKind == JsonValueKind.Number) count = body.GetProperty("count").GetInt64();
+                cursor = body.GetProperty("nextCursor").ValueKind == JsonValueKind.String ? body.GetProperty("nextCursor").GetString() : null;
+                (++pages).Should().BeLessThan(500, view + ": the cursor never ends");
+            }
+            while (cursor is not null);
+            output.WriteLine($"view {view}: count {count?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}, {ids.Count} rows in {pages} pages");
+            ids.Should().OnlyHaveUniqueItems(view + ": a row came on two pages");
+            count.Should().NotBeNull(view + ": count=true asks for the count");
+            ids.Count.Should().Be((int)count!.Value, view + ": the count is the rows of the pages");
+        }
+    }
+
     [BlueIdDevFact]
     public async Task Groups_seats_and_deleted_users_come_from_BlueID_admin_api()
     {
