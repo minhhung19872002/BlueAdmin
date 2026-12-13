@@ -77,6 +77,21 @@ BlueAdmin kiểm vai trò quản trị ở phía mình, nhưng **sản phẩm PH
 
 ---
 
+### 2.5. Chiều ngược lại: ô ứng dụng tuỳ chỉnh — sản phẩm gọi BlueAdmin (thêm 2026-12-13, tuỳ chọn)
+
+Quản trị viên đặt tối đa 24 ô ứng dụng của tổ chức (Cài đặt › Hồ sơ tổ chức). Sản phẩm có trình chuyển ứng dụng NÊN hiện chúng cho
+thành viên (P-MAIL-18, P-CHAT-15, P-DRIVE-15, P-OFFICE-14).
+
+- Thẻ: máy chủ sản phẩm đổi thẻ của người đang đăng nhập (Token Exchange bằng ứng dụng first-party của sản phẩm) lấy thẻ cho
+  `BID_RESOURCE_ADMIN` với phạm vi `launcher.read` — hợp đồng BlueID **1.38**, mục 3.5 "Ô ứng dụng tuỳ chỉnh". Khách không có thẻ này
+  (`invalid_grant`): sản phẩm không hiện mục.
+- `GET {BlueAdmin}/api/launcher/tiles` với `Authorization: Bearer <thẻ>` →
+  `200 { "items": [{ "id", "name", "url", "description", "iconUrl" }] }` — ô của `tid` trong thẻ, theo thứ tự quản trị viên đặt;
+  `url`/`iconUrl` luôn https, `description`/`iconUrl` có thể `null`; `Cache-Control: private, max-age=3600`.
+- Không có thẻ hoặc thẻ không hợp lệ → `401 unauthenticated`; thẻ cho BlueAdmin nhưng không có `launcher.read`, hoặc của khách →
+  `403 forbidden`. Thẻ `launcher.read` không mở endpoint quản trị nào khác của BlueAdmin.
+- BlueAdmin không trả lời → sản phẩm ẩn mục, không chặn trình chuyển ứng dụng; đệm phía sản phẩm tối đa 1 giờ.
+
 ## 3. Khuôn chung
 
 ### 3.1. Khuôn trả lời
@@ -570,3 +585,4 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 | 2026-12-06 | Bản đầu (Phase 0). Chờ chủ sản phẩm duyệt; yêu cầu tới từng sản phẩm: `docs/yeu-cau/` |
 | 1.0 (mở rộng) | 2026-12-07 | Thêm 10.3 báo cáo `adoption` (tuỳ chọn, thiếu → `404 report_not_found`). Không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-07 | Thêm 9.1 `POST /notifications/mail` (tuỳ chọn, chỉ MAIL, thiếu → `404`): thư thông báo từ tên miền của tổ chức. Không đổi nghĩa gì sẵn có |
+| 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |

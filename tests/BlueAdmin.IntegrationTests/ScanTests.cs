@@ -99,6 +99,14 @@ public sealed class ScanTests(BlueAdminFixture fx)
             .Order(StringComparer.Ordinal)
             .ToList();
         openToEveryone.Should().Equal("GET /api/me", "POST /api/session/signout", "PUT /api/me/prefs");
+
+        // Endpoints under /api that skip the admin session altogether check their caller themselves; each is listed on purpose.
+        var anonymousApi = fx.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null && ("/" + e.RoutePattern.RawText!.TrimStart('/')).StartsWith("/api/", StringComparison.Ordinal))
+            .SelectMany(e => (e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["GET"]).Select(m => $"{m} /{e.RoutePattern.RawText!.TrimStart('/')}"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        anonymousApi.Should().Equal("GET /api/launcher/tiles");
     }
 
     private static string Segment(RoutePatternPathSegment s) => string.Concat(s.Parts.Select(p => p switch

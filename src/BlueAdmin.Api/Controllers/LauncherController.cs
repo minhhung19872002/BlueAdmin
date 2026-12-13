@@ -1,0 +1,51 @@
+using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.Settings;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+
+namespace BlueAdmin.Api.Controllers;
+
+/// <summary>
+/// The organisation's custom tiles for every Blue product's app launcher (A-062/A-068). Called by a product's server with the token it
+/// got by exchanging its member's token for BlueAdmin's <c>launcher.read</c> (BlueID contract 1.38, 3.5). No admin session: the
+/// token opens only this endpoint, and <see cref="CurrentAdmin"/> never takes it for an admin.
+/// </summary>
+[ApiController]
+[Route("api/launcher")]
+[AllowAnonymous]
+public sealed class LauncherController(ISender mediator) : ControllerBase
+{
+    [HttpGet("tiles")]
+    [RequireLauncherToken]
+    public async Task<LauncherTilesDto> Tiles(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return await mediator.Send(new GetLauncherTiles(User.FindFirst(BaClaims.Tid)!.Value), ct);
+    }
+}
+
+/// <summary>401 without a valid BlueID bearer token for BlueAdmin; 403 unless it carries <c>launcher.read</c> for a member (not a guest).</summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
+public sealed class RequireLauncherTokenAttribute : Attribute, IAsyncAuthorizationFilter
+{
+    public const string Scope = "launcher.read";
+
+    public Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    {
+        var http = context.HttpContext;
+        var user = http.User;
+        if (AuthSetup.BearerOf(http.Request) is null || user.Identity?.IsAuthenticated != true)
+        {
+            context.Result = new ObjectResult(new { code = "unauthenticated" }) { StatusCode = 401 };
+        }
+        else if (!(user.FindFirst("scp")?.Value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(Scope, StringComparer.Ordinal)
+                 || user.FindFirst("acct")?.Value == "guest"
+                 || string.IsNullOrEmpty(user.FindFirst(BaClaims.Tid)?.Value) || string.IsNullOrEmpty(user.FindFirst(BaClaims.Sub)?.Value))
+        {
+            context.Result = new ObjectResult(new { code = "forbidden", scope = Scope }) { StatusCode = 403 };
+        }
+        return Task.CompletedTask;
+    }
+}

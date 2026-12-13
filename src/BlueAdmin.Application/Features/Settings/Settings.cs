@@ -367,3 +367,19 @@ public sealed class UpdateOrgPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
     private static bool IsHttps(string url) =>
         url.Length <= 2048 && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && !string.IsNullOrEmpty(u.Host);
 }
+
+// ---------- custom tiles in every product's app launcher (A-062/A-068, BlueID contract 1.38, B-31) ----------
+
+public sealed record LauncherTilesDto(IReadOnlyList<TileDto> Items);
+
+/// <summary>The custom tiles of <paramref name="TenantId"/> — the organisation of a verified <c>launcher.read</c> token, not of an admin.</summary>
+public sealed record GetLauncherTiles(string TenantId) : IRequest<LauncherTilesDto>;
+
+public sealed class GetLauncherTilesHandler(IBlueAdminDb db) : IRequestHandler<GetLauncherTiles, LauncherTilesDto>
+{
+    public async Task<LauncherTilesDto> Handle(GetLauncherTiles r, CancellationToken ct)
+    {
+        var tiles = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == r.TenantId).Select(o => o.LauncherTiles).FirstOrDefaultAsync(ct) ?? [];
+        return new LauncherTilesDto(tiles.Select(t => new TileDto(t.Id, t.Name, t.Url, t.Description, t.IconUrl)).ToList());
+    }
+}

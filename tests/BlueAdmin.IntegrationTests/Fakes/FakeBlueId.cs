@@ -494,6 +494,18 @@ public sealed class FakeBlueId : IAsyncDisposable
         return Sign(claims, AdminResource, "at+jwt");
     }
 
+    /// <summary>What a Blue product's server gets by exchanging its member's token for BlueAdmin's <c>launcher.read</c> (contract 1.38, 3.5).</summary>
+    public string LauncherToken(FakeUser user, string scope = "launcher.read", string acct = "member", string productClient = "bluemail-web")
+    {
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = user.Id, ["tid"] = user.TenantId, ["idtyp"] = "user", ["acct"] = acct, ["sid"] = "mail-" + user.Id,
+            ["amr"] = new[] { "pwd" }, ["client_id"] = productClient, ["act"] = new Dictionary<string, object> { ["client_id"] = productClient },
+            ["scp"] = scope, ["ver"] = "1.0",
+        };
+        return Sign(claims, AdminResource, "at+jwt");
+    }
+
     public string AccessToken(FakeUser user, string resource, string scope, string sid, long authTime)
     {
         var claims = new Dictionary<string, object>
