@@ -1,0 +1,130 @@
+using FluentAssertions;
+using Microsoft.Playwright;
+
+namespace BlueAdmin.IntegrationTests.E2E;
+
+/// <summary>
+/// Layout on the four screen sizes the product owner asked for (phone 375×812, tablet 768×1024, laptop 1366×768, desktop 1920×1080),
+/// light and dark: no page scrolls sideways, nothing sticks out of the window (unless it sits in its own scrolling box), no button,
+/// tag or menu entry spills its text, the page heading is not hidden under the top bar, and the menu collapses on narrow screens.
+/// Set BA_E2E_SHOTS to a folder to keep a full-page screenshot of every page.
+/// </summary>
+[Collection(E2ECollection.Name)]
+[Trait("Category", "E2E")]
+public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
+{
+    private static readonly string[] Paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+
+    /// <summary>Layout faults on the page as it is now, each "what: where".</summary>
+    internal const string MeasureScript = """
+        () => {
+          const vw = document.documentElement.clientWidth;
+          const faults = [];
+          const name = (el) => {
+            const id = el.id ? '#' + el.id : '';
+            const cls = [...el.classList].filter((c) => !c.startsWith('css-')).slice(0, 2).map((c) => '.' + c).join('');
+            const text = (el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+            return `${el.tagName.toLowerCase()}${id}${cls}${text ? ' "' + text + '"' : ''}`;
+          };
+          const visible = (el, r) => {
+            if (r.width < 2 || r.height < 2) return false;
+            const s = getComputedStyle(el);
+            return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0' && s.clipPath === 'none' && s.clip === 'auto';
+          };
+          // Inside a box that scrolls or clips sideways (a table, a tab bar, a drawer): that box handles the overflow.
+          const boxed = (el) => {
+            for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+              if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(p).overflowX)) return true;
+            }
+            return false;
+          };
+          if (document.documentElement.scrollWidth > vw) faults.push(`page scrolls sideways: ${document.documentElement.scrollWidth}px in ${vw}px`);
+          for (const el of document.querySelectorAll('body *')) {
+            const r = el.getBoundingClientRect();
+            if (!visible(el, r)) continue;
+            // Partly on screen and partly off (wholly off-screen content, like the skip link, is hidden on purpose).
+            if ((r.right > vw + 1 || r.left < -1) && r.right > 0 && r.left < vw && !boxed(el)) faults.push(`outside the window (${Math.round(r.left)}–${Math.round(r.right)}px): ${name(el)}`);
+            if (el.matches('button, .ant-btn, .ant-tag, .ant-menu-title-content, .ant-segmented-item-label, .ant-tabs-tab-btn, .ant-badge, .ant-statistic-title')) {
+              const s = getComputedStyle(el);
+              if (s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) faults.push(`text spills out of: ${name(el)}`);
+            }
+          }
+          // The page heading must not sit under the top bar.
+          const h1 = document.querySelector('h1');
+          const bar = document.querySelector('header');
+          if (h1 && bar) {
+            const a = h1.getBoundingClientRect(), b = bar.getBoundingClientRect();
+            const s = getComputedStyle(bar);
+            if ((s.position === 'fixed' || s.position === 'sticky') && a.top < b.bottom - 1 && a.bottom > b.top && a.right > b.left && a.left < b.right) faults.push(`heading under the top bar: ${name(h1)}`);
+          }
+          return [...new Set(faults)].slice(0, 20);
+        }
+        """;
+
+    [Theory]
+    [InlineData(375, 812, false)]
+    [InlineData(375, 812, true)]
+    [InlineData(768, 1024, false)]
+    [InlineData(768, 1024, true)]
+    [InlineData(1366, 768, false)]
+    [InlineData(1366, 768, true)]
+    [InlineData(1920, 1080, false)]
+    [InlineData(1920, 1080, true)]
+    public async Task Every_page_fits_the_screen(int width, int height, bool dark)
+    {
+        var shots = Environment.GetEnvironmentVariable("BA_E2E_SHOTS");
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height, dark);
+        try
+        {
+            var faults = new List<string>();
+            foreach (var path in Paths)
+            {
+                await page.GotoAsync(fx.BaseUrl + path);
+                await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
+                await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+                await page.WaitForTimeoutAsync(250); // entry animations
+                foreach (var f in await page.EvaluateAsync<string[]>(MeasureScript)) faults.Add($"{path}: {f}");
+                if (!string.IsNullOrEmpty(shots))
+                {
+                    Directory.CreateDirectory(shots);
+                    var file = $"{width}x{height}{(dark ? "-dark" : "")}{(path == "/" ? "-home" : path.Replace('/', '-'))}.png";
+                    await page.ScreenshotAsync(new() { Path = Path.Combine(shots, file), FullPage = true });
+                }
+            }
+            faults.Should().BeEmpty($"every page fits {width}×{height}{(dark ? " dark" : "")}; found:\n{string.Join("\n", faults)}\n");
+
+            // As in the Microsoft 365 admin center: phones open the menu as a drawer from the top bar; tablets show a rail of icons
+            // that expands; wide screens show the whole menu, which folds to the rail.
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
+            var nav = page.GetByRole(AriaRole.Navigation, new() { Name = "Navigation" });
+            async Task<int> NavWidthAsync() => await page.EvaluateAsync<int>("Math.round(document.querySelector('nav[aria-label=\"Navigation\"]').getBoundingClientRect().width)");
+            if (width < 768)
+            {
+                (await nav.IsVisibleAsync()).Should().BeFalse($"the menu is folded away at {width} px");
+                await page.GetByRole(AriaRole.Button, new() { Name = "Open navigation" }).ClickAsync();
+                await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Home" }).ClickAsync();
+                await page.WaitForURLAsync(fx.BaseUrl + "/");
+                await nav.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            }
+            else if (width < 992)
+            {
+                (await NavWidthAsync()).Should().BeLessThan(64, $"a rail of icons at {width} px");
+                await page.GetByRole(AriaRole.Button, new() { Name = "Expand navigation" }).ClickAsync();
+                await page.WaitForFunctionAsync("() => document.querySelector('nav[aria-label=\"Navigation\"]').getBoundingClientRect().width > 200");
+            }
+            else
+            {
+                (await NavWidthAsync()).Should().BeGreaterThan(200, $"the whole menu at {width} px");
+                await page.GetByRole(AriaRole.Button, new() { Name = "Collapse navigation" }).ClickAsync();
+                await page.WaitForFunctionAsync("() => document.querySelector('nav[aria-label=\"Navigation\"]').getBoundingClientRect().width < 64");
+                (await page.EvaluateAsync<int>("document.querySelector('h1').getBoundingClientRect().left")).Should().BeLessThan(120, "the page takes the room of the folded menu");
+                await page.GetByRole(AriaRole.Button, new() { Name = "Expand navigation" }).ClickAsync();
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+}

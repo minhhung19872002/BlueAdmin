@@ -10,6 +10,8 @@ body,
 
 .ba-root {
   min-height: 100%;
+  /* The side menu reaches the bottom of the window on short pages too. */
+  min-height: 100vh;
 }
 
 .ba-skip {
@@ -32,6 +34,55 @@ body,
   align-items: center;
   gap: 16px;
   padding-inline: 16px;
+}
+
+/* The top bar keeps one line: its own line height, not the 64 px of Ant Design's Header, so the search box stays a normal height. */
+.ba-header {
+  line-height: normal;
+  /* A slim bar, as in the Microsoft 365 admin center. */
+  height: 48px;
+}
+
+/* The search sits in the middle of the bar. */
+.ba-header-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* The menu button at the top of the side menu (folds it to a rail of icons). */
+.ba-nav-toggle {
+  width: 48px;
+  height: 40px;
+  margin-block: 4px;
+}
+
+.ba-header-left {
+  flex-shrink: 0;
+}
+
+.ba-brand {
+  white-space: nowrap;
+}
+
+.ba-header-actions {
+  flex-shrink: 0;
+}
+
+/* Phones: the search opens in its own row under the top bar. */
+.ba-search-row {
+  padding: 8px;
+  background: var(--ba-surface);
+  border-block-end: 1px solid var(--ba-border);
+}
+
+.ba-search-row .ba-search-top {
+  width: 100%;
+}
+
+.ba-nav-drawer .ant-drawer-body {
+  padding: 0;
 }
 
 .ba-brand,
@@ -332,6 +383,26 @@ body,
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* A number and its unit stay together at the end of the row ("83.3 %"). */
+.ba-metric > :last-child {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Card titles wrap rather than run under the card's link ("Recommended actions" next to "Open" on a tablet). */
+.ant-card-head-wrapper {
+  gap: 8px;
+}
+
+.ant-card-head-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ant-card-extra {
+  flex-shrink: 0;
 }
 
 .ba-search-top {

@@ -1,7 +1,25 @@
 import { AdminSearch } from './AdminSearch';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, Button, Dropdown, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
-import { MenuFoldOutlined, MenuUnfoldOutlined, PushpinFilled, PushpinOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
+import {
+  AppstoreOutlined,
+  BarChartOutlined,
+  BulbOutlined,
+  CreditCardOutlined,
+  CustomerServiceOutlined,
+  HeartOutlined,
+  HomeOutlined,
+  IdcardOutlined,
+  MenuOutlined,
+  PushpinFilled,
+  PushpinOutlined,
+  SafetyOutlined,
+  SearchOutlined,
+  SettingOutlined,
+  TeamOutlined,
+  ToolOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSavePrefs, type Me, type NavItem } from '../api/me';
@@ -21,6 +39,25 @@ const { Header, Sider, Content } = Layout;
 function flatten(items: NavItem[]): NavItem[] {
   return items.flatMap((i) => [i, ...flatten(i.children)]);
 }
+
+/** Icon of each top-level entry: the folded menu is a rail of these icons, like the Microsoft 365 admin center. */
+const navIcons: Record<string, ReactNode> = {
+  home: <HomeOutlined />,
+  recommendations: <BulbOutlined />,
+  users: <UserOutlined />,
+  teams: <TeamOutlined />,
+  roles: <IdcardOutlined />,
+  billing: <CreditCardOutlined />,
+  setup: <ToolOutlined />,
+  settings: <SettingOutlined />,
+  health: <HeartOutlined />,
+  reports: <BarChartOutlined />,
+  support: <CustomerServiceOutlined />,
+  admincenters: <AppstoreOutlined />,
+  operator: <SafetyOutlined />,
+};
+
+const matches = (query: string) => typeof window !== 'undefined' && window.matchMedia(query).matches;
 
 /** Top bar + left navigation (spec 6 layout): navigation comes from the server, already pruned by role. */
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
@@ -44,9 +81,24 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   }, [t]);
   const savePrefs = useSavePrefs();
   const { mode, setMode } = useUiPrefs();
-  // Narrow screens start with the navigation folded so the page keeps its width (it opens with the fold button).
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  // As in the Microsoft 365 admin center: wide screens (≥ 992 px) show the menu beside the page, folding to a rail of icons with its
+  // menu button; tablets (768–991 px) start with the rail; phones keep the whole width for the page and open the menu as a drawer
+  // from the top bar. The first render, before Grid measures, asks the media query.
+  const screens = Grid.useBreakpoint();
+  const wide = screens.lg ?? matches('(min-width: 992px)');
+  const roomy = screens.md ?? matches('(min-width: 768px)');
+  const [collapsed, setCollapsed] = useState(!wide);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Phones: the search is a button that opens its own row under the top bar.
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => setCollapsed(!wide), [wide]);
+  useEffect(() => {
+    if (roomy) {
+      setDrawerOpen(false);
+      setSearchOpen(false);
+    }
+  }, [roomy]);
   const [customizing, setCustomizing] = useState(false);
   const prefs = me.prefs;
   const simplified = prefs.simplifiedView;
@@ -63,6 +115,12 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   }, [me.navigation, simplified]);
 
   const all = useMemo(() => flatten(me.navigation), [me.navigation]);
+  // The icon of an entry's top-level section (pinned entries show it in the rail too).
+  const iconOf = useMemo(() => {
+    const map = new Map<string, ReactNode>();
+    for (const top of me.navigation) for (const n of flatten([top])) map.set(n.key, navIcons[top.key] ?? navIcons[n.key]);
+    return (key: string) => map.get(key);
+  }, [me.navigation]);
   const pinned = prefs.pinnedNav.map((k) => all.find((n) => n.key === k)).filter((n): n is NavItem => !!n);
 
   const togglePin = (key: string) => {
@@ -73,7 +131,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const label = (n: NavItem) => (
     <span className="ba-nav-item">
       <span>{t(`nav.${n.key}`)}</span>
-      {n.children.length === 0 && !collapsed && (
+      {n.children.length === 0 && (!roomy || !collapsed) && (
         <Tooltip title={prefs.pinnedNav.includes(n.key) ? t('nav.unpin') : t('nav.pin')}>
           <Button
             type="text"
@@ -90,9 +148,11 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     </span>
   );
 
-  const toItems = (items: NavItem[]): MenuProps['items'] =>
+  const toItems = (items: NavItem[], top = true): MenuProps['items'] =>
     items.map((n) =>
-      n.children.length > 0 ? { key: n.key, label: t(`nav.${n.key}`), children: toItems(n.children) } : { key: n.key, label: label(n) },
+      n.children.length > 0
+        ? { key: n.key, icon: top ? navIcons[n.key] : undefined, label: t(`nav.${n.key}`), children: toItems(n.children, false) }
+        : { key: n.key, icon: top ? iconOf(n.key) : undefined, label: label(n) },
     );
 
   // "Show pinned" (A-007): only the pinned entries, Home first; "Show all" brings back the whole rail.
@@ -100,11 +160,11 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const menuItems: MenuProps['items'] = pinnedOnly
     ? [
         ...(pinned.some((n) => n.key === 'home') ? [] : (toItems(visible.filter((n) => n.key === 'home')) ?? [])),
-        ...pinned.map((n) => ({ key: `pin:${n.key}`, label: label(n) })),
+        ...pinned.map((n) => ({ key: `pin:${n.key}`, icon: iconOf(n.key), label: label(n) })),
       ]
     : [
         ...(pinned.length > 0
-          ? [{ type: 'group' as const, key: 'pinned', label: t('nav.pinned'), children: pinned.map((n) => ({ key: `pin:${n.key}`, label: t(`nav.${n.key}`) })) }]
+          ? [{ type: 'group' as const, key: 'pinned', label: t('nav.pinned'), children: pinned.map((n) => ({ key: `pin:${n.key}`, icon: iconOf(n.key), label: t(`nav.${n.key}`) })) }]
           : []),
         ...(toItems(visible) ?? []),
       ];
@@ -120,6 +180,14 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
 
   const accountMenu: MenuProps = {
     items: [
+      // Phones: the two switches of the top bar live here, so the bar fits 320 px.
+      ...(roomy
+        ? []
+        : [
+            { key: 'simplified', label: `${t('top.simplified')}: ${simplified ? t('common.yes') : t('common.no')}` },
+            { key: 'theme', label: `${t('top.theme')}: ${mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}` },
+            { type: 'divider' as const },
+          ]),
       ...supportedLocales.map((l) => ({ key: `lang:${l}`, label: `${t('top.language')}: ${l.toUpperCase()}` })),
       { key: 'shortcuts', label: t('shortcuts.title') },
       { key: 'api', label: t('top.api') },
@@ -130,9 +198,44 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       if (key === 'signout') void signOut();
       else if (key === 'shortcuts') setShortcutsOpen(true);
       else if (key === 'api') navigate('/api-access');
+      else if (key === 'simplified') savePrefs.mutate({ ...prefs, simplifiedView: !simplified });
+      else if (key === 'theme') setMode(mode === 'dark' ? 'light' : 'dark');
       else if (key.startsWith('lang:')) savePrefs.mutate({ ...prefs, locale: key.slice(5) });
     },
   };
+
+  const navigation = (
+    <>
+      <nav aria-label={t('nav.label')}>
+        <Menu
+          mode="inline"
+          items={menuItems}
+          selectedKeys={selected ? [selected.key] : []}
+          onClick={({ key }) => {
+            const k = key.startsWith('pin:') ? key.slice(4) : key;
+            const item = all.find((n) => n.key === k);
+            if (!item) return;
+            navigate(item.path);
+            setDrawerOpen(false);
+            // Like a page load: keyboard and screen-reader users continue in the new page, not in the menu.
+            requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
+          }}
+        />
+      </nav>
+      {(!roomy || !collapsed) && (
+        <Space orientation="vertical" className="ba-nav-tools">
+          {pinned.length > 0 && (
+            <Button type="link" size="small" onClick={() => savePrefs.mutate({ ...prefs, navPinnedOnly: !pinnedOnly })}>
+              {pinnedOnly ? t('nav.showAll') : t('nav.showPinned')}
+            </Button>
+          )}
+          <Button type="link" size="small" icon={<SettingOutlined />} onClick={() => setCustomizing(true)}>
+            {t('nav.customize')}
+          </Button>
+        </Space>
+      )}
+    </>
+  );
 
   return (
     <Layout className="ba-root">
@@ -140,27 +243,44 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         {t('app.skipToContent')}
       </a>
       <Header className="ba-header">
-        <Space size="middle" className="ba-header-left">
+        <Space size="small" className="ba-header-left">
+          {!roomy && (
+            <Button type="text" className="ba-header-text" icon={<MenuOutlined />} aria-expanded={drawerOpen} aria-label={t('top.openNav')} onClick={() => setDrawerOpen(true)} />
+          )}
           <Typography.Text strong className="ba-brand">
             {t('app.name')}
           </Typography.Text>
           <Typography.Text className="ba-header-text ba-hide-narrow">{t('app.title')}</Typography.Text>
         </Space>
-        <AdminSearch me={me} />
+        <div className="ba-header-center">{roomy && <AdminSearch me={me} />}</div>
         <Space size="middle" className="ba-header-actions">
-          <label className="ba-header-text">
-            <Switch
-              size="small"
-              checked={simplified}
-              onChange={(v) => savePrefs.mutate({ ...prefs, simplifiedView: v })}
-              aria-label={t('top.simplified')}
-            />{' '}
-            <span className="ba-hide-narrow">{simplified ? t('top.simplified') : t('top.dashboard')}</span>
-          </label>
-          <label className="ba-header-text">
-            <Switch size="small" checked={mode === 'dark'} onChange={(v) => setMode(v ? 'dark' : 'light')} aria-label={t('top.theme')} />{' '}
-            <span className="ba-hide-narrow">{mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}</span>
-          </label>
+          {!roomy && (
+            <Button
+              type="text"
+              className="ba-header-text"
+              icon={<SearchOutlined />}
+              aria-expanded={searchOpen}
+              aria-label={t('top.openSearch')}
+              onClick={() => setSearchOpen(!searchOpen)}
+            />
+          )}
+          {roomy && (
+            <>
+            <label className="ba-header-text">
+              <Switch
+                size="small"
+                checked={simplified}
+                onChange={(v) => savePrefs.mutate({ ...prefs, simplifiedView: v })}
+                aria-label={t('top.simplified')}
+              />{' '}
+              <span className="ba-hide-narrow">{simplified ? t('top.simplified') : t('top.dashboard')}</span>
+            </label>
+            <label className="ba-header-text">
+              <Switch size="small" checked={mode === 'dark'} onChange={(v) => setMode(v ? 'dark' : 'light')} aria-label={t('top.theme')} />{' '}
+              <span className="ba-hide-narrow">{mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}</span>
+            </label>
+            </>
+          )}
           <InstallAppButton />
           <NotificationBell />
           <HelpPanel me={me} />
@@ -173,56 +293,43 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           </Dropdown>
         </Space>
       </Header>
+      {!roomy && searchOpen && (
+        <div className="ba-search-row">
+          <AdminSearch me={me} />
+        </div>
+      )}
       {me.isSupportSession && <Alert banner type="warning" title={t('top.supportSession')} />}
       <Layout>
-        <Sider collapsible collapsed={collapsed} trigger={null} width={264} breakpoint="md" onBreakpoint={setCollapsed} className="ba-sider" aria-label={t('nav.label')}>
-          <Button
-            type="text"
-            block
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? t('top.expand') : t('top.collapse')}
+        {roomy && (
+          <Sider collapsible collapsed={collapsed} collapsedWidth={48} trigger={null} width={264} className="ba-sider" aria-label={t('nav.label')}>
+            <Button
+              type="text"
+              className="ba-nav-toggle"
+              icon={<MenuOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? t('top.expand') : t('top.collapse')}
+            />
+            {navigation}
+          </Sider>
+        )}
+        {!roomy && (
+          <Drawer placement="left" open={drawerOpen} onClose={() => setDrawerOpen(false)} size={280} title={t('app.name')} className="ba-nav-drawer">
+            {navigation}
+          </Drawer>
+        )}
+        {customizing && (
+          <CustomizeNav
+            navigation={visible}
+            pinned={prefs.pinnedNav.filter((k) => all.some((n) => n.key === k))}
+            pinnedOnly={prefs.navPinnedOnly}
+            onClose={() => setCustomizing(false)}
+            onSave={(pinnedNav, navPinnedOnly) => {
+              savePrefs.mutate({ ...prefs, pinnedNav, navPinnedOnly });
+              setCustomizing(false);
+            }}
           />
-          <nav aria-label={t('nav.label')}>
-            <Menu
-              mode="inline"
-              items={menuItems}
-              selectedKeys={selected ? [selected.key] : []}
-              onClick={({ key }) => {
-                const k = key.startsWith('pin:') ? key.slice(4) : key;
-                const item = all.find((n) => n.key === k);
-                if (!item) return;
-                navigate(item.path);
-                // Like a page load: keyboard and screen-reader users continue in the new page, not in the menu.
-                requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
-              }}
-            />
-          </nav>
-          {!collapsed && (
-            <Space orientation="vertical" className="ba-nav-tools">
-              {pinned.length > 0 && (
-                <Button type="link" size="small" onClick={() => savePrefs.mutate({ ...prefs, navPinnedOnly: !pinnedOnly })}>
-                  {pinnedOnly ? t('nav.showAll') : t('nav.showPinned')}
-                </Button>
-              )}
-              <Button type="link" size="small" icon={<SettingOutlined />} onClick={() => setCustomizing(true)}>
-                {t('nav.customize')}
-              </Button>
-            </Space>
-          )}
-          {customizing && (
-            <CustomizeNav
-              navigation={visible}
-              pinned={prefs.pinnedNav.filter((k) => all.some((n) => n.key === k))}
-              pinnedOnly={prefs.navPinnedOnly}
-              onClose={() => setCustomizing(false)}
-              onSave={(pinnedNav, navPinnedOnly) => {
-                savePrefs.mutate({ ...prefs, pinnedNav, navPinnedOnly });
-                setCustomizing(false);
-              }}
-            />
-          )}
-        </Sider>
+        )}
         <Content id="main" tabIndex={-1} className="ba-content">
           <OfflineNotice />
           {children}

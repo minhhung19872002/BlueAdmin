@@ -20,6 +20,8 @@
     "supportSession": "Support session — actions are recorded under the support engineer",
     "collapse": "Collapse navigation",
     "expand": "Expand navigation",
+    "openNav": "Open navigation",
+    "openSearch": "Open search",
     "accountOf": "{{name}}, my account",
     "api": "Admin API"
   },

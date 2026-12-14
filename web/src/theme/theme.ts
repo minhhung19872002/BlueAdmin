@@ -48,7 +48,7 @@ export function themeFor(mode: Mode): ThemeConfig {
       fontFamily: "'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif",
     },
     components: {
-      Layout: { headerBg: p.topBar, headerColor: p.topBarText, siderBg: p.surface, bodyBg: p.bg },
+      Layout: { headerBg: p.topBar, headerColor: p.topBarText, siderBg: p.surface, bodyBg: p.bg, headerHeight: 48 },
       Menu: { itemSelectedBg: p.navSelectedBg, itemSelectedColor: p.navSelectedText, subMenuItemSelectedColor: p.navSelectedText },
     },
   };
