@@ -25,6 +25,7 @@ public static class OperationKinds
     public const string Delete = "users.bulk.delete";
     public const string Block = "users.bulk.block";
     public const string Restore = "users.bulk.restore";
+    public const string ChangeDomain = "users.bulk.changeDomain";
     public const string Import = "users.import";
     public const string Offboarding = "users.offboarding";
 }
@@ -77,13 +78,17 @@ public static class OperationRunner
 
 // ---------- bulk actions (spec 6.2.1) ----------
 
-/// <summary>A bulk action on users; <c>replaceLicense</c> moves them from <c>FromSku</c> to <c>Sku</c> (as "Replace" in the Microsoft 365 admin center).</summary>
-public sealed record BulkUserAction(string Action, IReadOnlyList<string> UserIds, string? Sku, string? FromSku = null) : IRequest<OperationDto>
+/// <summary>
+/// A bulk action on users; <c>replaceLicense</c> moves them from <c>FromSku</c> to <c>Sku</c> (as "Replace" in the Microsoft 365 admin center);
+/// <c>changeDomain</c> gives each person the same user name on <c>Domain</c> ("Change domains", docs/11 M-072).
+/// </summary>
+public sealed record BulkUserAction(string Action, IReadOnlyList<string> UserIds, string? Sku, string? FromSku = null, string? Domain = null) : IRequest<OperationDto>
 {
     public const int Max = 500;
 }
 
-public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session, IProductAdmin products, IBlueIdAdmin blueIdAdmin)
+public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session, IProductAdmin products, IBlueIdAdmin blueIdAdmin,
+    IBlueIdDirectory blueIdDirectory)
     : IRequestHandler<BulkUserAction, OperationDto>
 {
     public async Task<OperationDto> Handle(BulkUserAction r, CancellationToken ct)
@@ -99,6 +104,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             "delete" => (OperationKinds.Delete, Security.Permission.UsersWrite),
             "block" => (OperationKinds.Block, Security.Permission.UsersWrite),
             "restore" => (OperationKinds.Restore, Security.Permission.UsersDelete),
+            "changeDomain" => (OperationKinds.ChangeDomain, Security.Permission.UsersWrite),
             _ => throw AppException.Invalid("action_unknown", "action"),
         };
         if (!admin.Has(permission)) throw AppException.Forbidden();
@@ -113,11 +119,22 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             if (string.IsNullOrEmpty(r.FromSku) || !knownSkus.Contains(r.FromSku)) throw AppException.Invalid("license_sku_unknown", "fromSku");
             if (r.FromSku == r.Sku) throw AppException.Invalid("license_same_sku", "fromSku");
         }
-        if (kind is OperationKinds.Block or OperationKinds.Restore && !blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
+        var parameters = r.Sku is null ? new Dictionary<string, string>() : kind == OperationKinds.ReplaceLicense
+            ? new Dictionary<string, string> { ["sku"] = r.Sku, ["fromSku"] = r.FromSku! }
+            : new Dictionary<string, string> { ["sku"] = r.Sku };
+        if (kind == OperationKinds.ChangeDomain)
+        {
+            // Only a verified domain of the tenant, as the single rename (A-013).
+            var domain = (await blueIdDirectory.ListDomainsAsync(ct)).OrThrow().Items
+                .FirstOrDefault(d => string.Equals(d.Name, r.Domain?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (domain is null || !domain.Verified) throw AppException.Invalid("domain_not_verified", "domain");
+            parameters = new Dictionary<string, string> { ["domain"] = domain.Name };
+        }
+        if (kind is OperationKinds.Block or OperationKinds.Restore or OperationKinds.ChangeDomain && !blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
         if (kind is OperationKinds.Delete or OperationKinds.Block && ids.Contains(admin.Sub)) throw AppException.Invalid("cannot_include_self", "userIds");
 
         var op = await OperationRunner.StartAsync(db, admin, queue, session, kind, ids.Select(i => new OperationItem { Key = i }).ToList(),
-            r.Sku is null ? [] : kind == OperationKinds.ReplaceLicense ? new Dictionary<string, string> { ["sku"] = r.Sku, ["fromSku"] = r.FromSku! } : new Dictionary<string, string> { ["sku"] = r.Sku },
+            parameters,
             async (sp, operation, item, token) =>
             {
                 var directory = sp.GetRequiredService<IBlueIdDirectory>();
@@ -129,6 +146,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                     OperationKinds.ReplaceLicense => await ReplaceAsync(directory, item.Key, operation.Parameters["fromSku"], sku, token),
                     OperationKinds.Delete => await directory.DeleteUserAsync(item.Key, null, token),
                     OperationKinds.Restore => (await sp.GetRequiredService<IBlueIdAdmin>().RestoreUserAsync(item.Key, null, token)).Map(_ => true),
+                    OperationKinds.ChangeDomain => await ChangeDomainAsync(directory, sp.GetRequiredService<IBlueIdAdmin>(), item.Key, operation.Parameters["domain"], token),
                     _ => await sp.GetRequiredService<IBlueIdAdmin>().DisableUserAsync(item.Key, null, token),
                 };
                 item.State = result.IsOk ? "Succeeded" : "Failed";
@@ -136,6 +154,18 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                 item.Request = result.State == SourceState.AwaitingBlueId ? result.Reason : null;
             }, ct);
         return OperationDto.From(op);
+    }
+
+    /// <summary>Same user name on the new domain; someone already on it is left as they are (one audited rename each, A-013).</summary>
+    private static async Task<SourceResult<bool>> ChangeDomainAsync(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, string userId, string domain, CancellationToken ct)
+    {
+        var user = await directory.GetUserAsync(userId, ct);
+        if (!user.IsOk) return user.Map(_ => false);
+        var upn = user.Value!.UserPrincipalName;
+        var at = upn.LastIndexOf('@');
+        var target = (at < 0 ? upn : upn[..at]) + "@" + domain;
+        if (string.Equals(target, upn, StringComparison.OrdinalIgnoreCase)) return SourceResult<bool>.Ok(true);
+        return (await blueIdAdmin.RenameUserAsync(userId, target, upn, user.Value.DisplayName, ct)).Map(_ => true);
     }
 
     /// <summary>The new license first, then the old one goes: if the new one cannot be assigned the person keeps what they had.</summary>

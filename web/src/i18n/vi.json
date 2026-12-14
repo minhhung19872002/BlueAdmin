@@ -537,6 +537,9 @@
       "replaceHelp": "Mỗi người được gán giấy phép mới trước; giấy phép cũ chỉ bị gỡ khi giấy phép mới đã có.",
       "replaceFrom": "Giấy phép bỏ đi",
       "replaceTo": "Giấy phép gán mới",
+      "changeDomain": "Đổi tên miền",
+      "changeDomainHelp": "{{count}} người giữ phần tên đăng nhập và chuyển sang tên miền bạn chọn. Từ đó họ đăng nhập bằng tên mới.",
+      "newDomain": "Tên miền mới",
       "deleteTitle": "Xoá {{count}} người dùng?",
       "deleteBody": "Có thể khôi phục trong 30 ngày."
     },
@@ -746,6 +749,7 @@
       "users.bulk.replaceLicense": "Thay giấy phép",
       "users.bulk.delete": "Xoá người dùng",
       "users.bulk.block": "Chặn đăng nhập",
+      "users.bulk.changeDomain": "Đổi tên miền",
       "users.bulk.restore": "Khôi phục người dùng",
       "users.import": "Thêm nhiều người dùng",
       "users.offboarding": "Cho nghỉ việc"

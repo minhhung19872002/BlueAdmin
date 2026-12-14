@@ -91,6 +91,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   (phân công vai trò của BlueID + danh sách quản trị của `/admin/v1/users`, cùng tìm kiếm và bộ lọc; tối đa 1000 người một vai trò).
 - Nhóm không có chủ (2026-12-14, docs/11 M-108): công tắc **Only groups without an owner** ở Active teams & groups — hợp đồng không có số chủ
   trong danh sách nhóm, nên BlueAdmin đọc `owners` của từng nhóm (4 nhóm một lúc, tối đa 500 nhóm), một danh sách không phân trang.
+- Đổi tên miền hàng loạt (2026-12-14, docs/11 M-072): Actions › **Change domains** ở Active users — chạy nền, mỗi người giữ phần tên đăng nhập
+  và chuyển sang tên miền đã xác minh đã chọn (`POST /admin/v1/users/{id}/rename`, tên cũ thành bí danh); người đã ở tên miền đó được bỏ qua.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

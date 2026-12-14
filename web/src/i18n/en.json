@@ -537,6 +537,9 @@
       "replaceHelp": "Each person gets the new license first; the old one is removed only once the new one is in place.",
       "replaceFrom": "License to remove",
       "replaceTo": "License to assign",
+      "changeDomain": "Change domains",
+      "changeDomainHelp": "Each of the {{count}} people keeps their user name and moves to the domain you choose. They sign in with the new name from then on.",
+      "newDomain": "New domain",
       "deleteTitle": "Delete {{count}} users?",
       "deleteBody": "They can be restored for 30 days."
     },
@@ -746,6 +749,7 @@
       "users.bulk.replaceLicense": "Replace a license",
       "users.bulk.delete": "Delete users",
       "users.bulk.block": "Block sign-in",
+      "users.bulk.changeDomain": "Change domains",
       "users.bulk.restore": "Restore users",
       "users.import": "Add multiple users",
       "users.offboarding": "Offboard user"

@@ -50,6 +50,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const templates = useUserTemplates();
   const [operationId, setOperationId] = useState<string | null>(null);
   const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' | 'replaceLicense' } | null>(null);
+  // "Change domains" (docs/11 M-072): the same user names on another verified domain.
+  const [changingDomain, setChangingDomain] = useState(false);
+  const [newDomain, setNewDomain] = useState<string>();
   const [sku, setSku] = useState<string>();
   const [fromSku, setFromSku] = useState<string>();
 
@@ -107,9 +110,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     return [...base, ...columns.map((c) => extra[c])];
   }, [columns, me.locale, me.timeZone, navigate, t]);
 
-  const runBulk = async (action: string, extraSku?: string, oldSku?: string) => {
+  const runBulk = async (action: string, extraSku?: string, oldSku?: string, toDomain?: string) => {
     try {
-      const op = await m.bulk.mutateAsync({ action, userIds: selected, sku: extraSku, fromSku: oldSku });
+      const op = await m.bulk.mutateAsync({ action, userIds: selected, sku: extraSku, fromSku: oldSku, domain: toDomain });
       setOperationId(op.id);
       setSelected([]);
     } catch (e) {
@@ -203,6 +206,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 { key: 'assignLicense', label: t('users.bulk.assignLicense'), disabled: !can(me, 'LicensesWrite') },
                 { key: 'removeLicense', label: t('users.bulk.removeLicense'), disabled: !can(me, 'LicensesWrite') },
                 { key: 'replaceLicense', label: t('users.bulk.replaceLicense'), disabled: !can(me, 'LicensesWrite') },
+                { key: 'changeDomain', label: t('users.bulk.changeDomain'), disabled: !writable },
                 {
                   key: 'block',
                   label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
@@ -221,6 +225,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
               ],
               onClick: ({ key }) => {
                 if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') setBulkSku({ action: key });
+                else if (key === 'changeDomain') setChangingDomain(true);
                 else if (key === 'delete') confirmDelete();
                 else if (key === 'block') void runBulk('block');
                 else if (key === 'resetPassword') setResettingPasswords(true);
@@ -342,6 +347,28 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           value={sku}
           onChange={setSku}
           options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+        />
+      </Modal>
+      <Modal
+        open={changingDomain}
+        title={t('users.bulk.changeDomain')}
+        okText={t('common.apply')}
+        cancelText={t('home.cancel')}
+        okButtonProps={{ disabled: !newDomain }}
+        onCancel={() => setChangingDomain(false)}
+        onOk={() => {
+          void runBulk('changeDomain', undefined, undefined, newDomain);
+          setChangingDomain(false);
+        }}
+      >
+        <Typography.Paragraph type="secondary">{t('users.bulk.changeDomainHelp', { count: selected.length })}</Typography.Paragraph>
+        <Select
+          className="ba-full"
+          aria-label={t('users.bulk.newDomain')}
+          placeholder={t('users.bulk.newDomain')}
+          value={newDomain}
+          onChange={setNewDomain}
+          options={(domains.data?.ok ? (domains.data.value ?? []) : []).filter((d) => d.verified).map((d) => ({ value: d.name, label: d.unicodeName ?? d.name }))}
         />
       </Modal>
       {adding && (

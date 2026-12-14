@@ -380,6 +380,32 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Bulk_change_domain_keeps_user_names_and_moves_them_to_the_new_domain()
+    {
+        // "Change domains" for selected people in the Microsoft 365 admin center (docs/11 M-072).
+        var newDomain = Unique("move") + ".test";
+        fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Domains.Add((newDomain, false, ["email"]));
+        var locals = Enumerable.Range(0, 2).Select(_ => Unique("dom")).ToList();
+        var users = locals.Select(l => fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, l + "@acme.test", "Domain " + l)).ToList();
+        var already = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("dom") + "@" + newDomain, "Already there");
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "changeDomain", domain = newDomain, userIds = new[] { users[0].Id } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "changeDomain", domain = "other.test", userIds = new[] { users[0].Id } })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "only a verified domain of the tenant");
+        var r = await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "changeDomain", domain = newDomain.ToUpperInvariant(), userIds = users.Select(u => u.Id).Append(already.Id).ToArray() });
+        r.StatusCode.Should().Be(HttpStatusCode.Accepted, await r.Content.ReadAsStringAsync());
+        var op = await WaitOperationAsync(b, (await Json(r)).GetProperty("id").GetString()!);
+        op.GetProperty("kind").GetString().Should().Be("users.bulk.changeDomain");
+        op.GetProperty("failed").GetInt32().Should().Be(0);
+        users.Select(u => u.Upn).Should().Equal(locals.Select(l => l + "@" + newDomain));
+        users.Should().OnlyContain(u => u.Aliases.Contains(u.Upn.Split('@')[0] + "@acme.test"), "the old name keeps receiving mail");
+        (await fx.AuditCountAsync("user.rename", users[0].Id)).Should().Be(1);
+        (await fx.AuditCountAsync("user.rename", already.Id)).Should().Be(0, "someone already on the domain is left as they are");
+    }
+
+    [Fact]
     public async Task Csv_import_validates_rows_then_creates_in_background()
     {
         using var b = await fx.SignInAsync(fx.UserAdmin);

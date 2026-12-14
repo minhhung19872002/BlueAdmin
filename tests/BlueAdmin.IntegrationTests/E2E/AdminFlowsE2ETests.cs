@@ -262,6 +262,38 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Moves_selected_people_to_another_domain()
+    {
+        // "Change domains" for selected people in the Microsoft 365 admin center (docs/11 M-072).
+        var tag = "domui" + Guid.NewGuid().ToString("N")[..6];
+        var newDomain = tag + ".test";
+        fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA].Domains.Add((newDomain, false, ["email"]));
+        var people = Enumerable.Range(0, 2).Select(i => fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"{tag}{i}@acme.test", $"Move {tag} {i}")).ToList();
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            await page.GetByPlaceholder("Search by name or user name").FillAsync(tag);
+            await page.Keyboard.PressAsync("Enter");
+            foreach (var p in people) await page.GetByRole(AriaRole.Checkbox, new() { Name = "Select " + p.DisplayName }).CheckAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Actions for 2 selected" }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Change domains" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Change domains" });
+            await dialog.GetByRole(AriaRole.Combobox, new() { Name = "New domain" }).ClickAsync();
+            await page.Keyboard.TypeAsync(tag);
+            await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText(newDomain).First.ClickAsync();
+            await AssertAccessibleAsync(page, "change domains");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Apply" }).ClickAsync();
+            await page.GetByRole(AriaRole.Status).GetByText("Completed").WaitForAsync(new() { Timeout = 30_000 });
+            people.Select(p => p.Upn).Should().Equal(people.Select((_, i) => $"{tag}{i}@{newDomain}"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Resets_a_password_shown_once_and_adds_and_verifies_a_domain()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "pw." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Password Person");
