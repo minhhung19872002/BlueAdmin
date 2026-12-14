@@ -561,6 +561,12 @@
       "rolesAwaiting": "Admin roles wait for BlueID ({{request}}).",
       "finish": "Finish adding",
       "created": "{{name}} was added",
+      "print": "Print",
+      "saveTemplate": "Save as template",
+      "saveTemplateHelp": "Saves the domain, licenses and profile you chose, so the next person can start from them. Names and passwords are not saved.",
+      "templateName": "Template name",
+      "templateSaved": "Template {{name}} was saved",
+      "addAnother": "Add another user",
       "result": {
         "account": "Account",
         "password": "Password",

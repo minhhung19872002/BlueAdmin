@@ -532,3 +532,23 @@ body,
   align-items: center;
   gap: 8px;
 }
+
+/* Printing the done page of Add a user (docs/11 M-063): only its result, without the buttons. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .ba-print-area,
+  .ba-print-area * {
+    visibility: visible;
+  }
+  .ba-print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  .ba-print-area .ba-no-print,
+  .ba-print-area .ba-no-print * {
+    visibility: hidden;
+  }
+}

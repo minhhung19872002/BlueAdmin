@@ -934,6 +934,35 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var created = fx.BlueId.Data.Users.Values.Single(u => u.Upn.StartsWith(tag + "@", StringComparison.Ordinal));
         created.Licenses.Should().Contain("mail.standard");
         created.JobTitle.Should().Be("Sales rep");
+
+        // Done page as in the Microsoft 365 admin center (docs/11 M-063): print, save as template, add another.
+        await page.EvaluateAsync("() => { window.__printed = 0; window.print = () => { window.__printed++; }; }");
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Print" }).ClickAsync();
+        (await page.EvaluateAsync<int>("() => window.__printed")).Should().Be(1);
+        await page.EmulateMediaAsync(new() { Media = Media.Print });
+        // The drawer itself is hidden when printing (role queries skip it): look at the printed part directly.
+        var printed = page.Locator(".ba-print-area");
+        (await printed.GetByText($"From {tag} was added").IsVisibleAsync()).Should().BeTrue("the result is printed");
+        (await printed.Locator("button", new() { HasText = "Add another user" }).CountAsync()).Should().Be(1);
+        (await printed.Locator("button", new() { HasText = "Add another user" }).IsVisibleAsync()).Should().BeFalse("buttons are not printed");
+        await page.EmulateMediaAsync(new() { Media = Media.Screen });
+
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Save as template" }).ClickAsync();
+        var save = page.GetByRole(AriaRole.Dialog, new() { Name = "Save as template" });
+        await save.GetByLabel("Template name").FillAsync("Again " + tag);
+        await AssertAccessibleAsync(page, $"save as template {width}x{height}");
+        await save.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByText($"Template Again {tag} was saved").WaitForAsync(new() { Timeout = 20_000 });
+        var templates = await page.EvaluateAsync<string>("async () => JSON.stringify(await (await fetch('/api/users/templates')).json())");
+        using (var doc = JsonDocument.Parse(templates))
+        {
+            var saved = doc.RootElement.EnumerateArray().Single(x => x.GetProperty("name").GetString() == "Again " + tag);
+            saved.GetProperty("jobTitle").GetString().Should().Be("Sales rep");
+            saved.GetProperty("licenses").EnumerateArray().Select(x => x.GetString()).Should().Contain("mail.standard");
+        }
+
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Add another user" }).ClickAsync();
+        (await wizard.GetByLabel("Display name").InputValueAsync()).Should().BeEmpty("a new person starts from the first step");
         await page.Context.CloseAsync();
     }
 

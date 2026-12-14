@@ -561,6 +561,12 @@
       "rolesAwaiting": "Vai trò quản trị đang chờ BlueID ({{request}}).",
       "finish": "Hoàn tất",
       "created": "Đã thêm {{name}}",
+      "print": "In",
+      "saveTemplate": "Lưu thành mẫu",
+      "saveTemplateHelp": "Lưu tên miền, giấy phép và hồ sơ vừa chọn để người sau bắt đầu từ đó. Không lưu tên và mật khẩu.",
+      "templateName": "Tên mẫu",
+      "templateSaved": "Đã lưu mẫu {{name}}",
+      "addAnother": "Thêm người khác",
       "result": {
         "account": "Tài khoản",
         "password": "Mật khẩu",

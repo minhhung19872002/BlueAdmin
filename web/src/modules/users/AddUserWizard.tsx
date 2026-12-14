@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Checkbox, Descriptions, Drawer, Form, Input, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Descriptions, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, type CreateUserResult, type UserTemplate } from '../../api/users';
+import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, useUserTemplates, type CreateUserResult, type UserTemplate } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
@@ -40,6 +40,10 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
     usageLocation: template?.usageLocation ?? undefined,
   }));
   const [result, setResult] = useState<CreateUserResult>();
+  // Done page of the Microsoft 365 admin center (docs/11 M-063): print the details, save the choices as a template, add another person.
+  const [templateName, setTemplateName] = useState<string | null>(null);
+  const templates = useUserTemplates();
+  const { message } = App.useApp();
   const [basicsForm] = Form.useForm<Basics>();
   const [profileForm] = Form.useForm<Profile>();
   const domains = useDomains();
@@ -73,6 +77,32 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
     });
     setResult(r);
     setStep(4);
+  };
+
+  const addAnother = () => {
+    setResult(undefined);
+    setBasics(undefined);
+    basicsForm.resetFields();
+    setStep(0);
+  };
+
+  const saveTemplate = async () => {
+    if (!templateName?.trim() || !basics) return;
+    try {
+      await templates.create.mutateAsync({
+        name: templateName.trim(),
+        domain: basics.domain,
+        licenses,
+        usageLocation: profile.usageLocation ?? null,
+        jobTitle: profile.jobTitle ?? null,
+        department: profile.department ?? null,
+        office: profile.office ?? null,
+      });
+      void message.success(t('users.wizard.templateSaved', { name: templateName.trim() }));
+      setTemplateName(null);
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
   };
 
   const steps = ['basics', 'licenses', 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
@@ -234,6 +264,7 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
       )}
       {step === 4 && result && (
         <Result
+          className="ba-print-area"
           status="success"
           title={t('users.wizard.created', { name: result.user.displayName })}
           subTitle={result.user.userPrincipalName}
@@ -260,7 +291,10 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
               {notYet.length > 0 && (
                 <Alert type="info" showIcon title={t('users.provisioning.notYet', { names: notYet.map((p) => p.name).join(', ') })} />
               )}
-              <Space>
+              <Space wrap className="ba-no-print">
+                <Button onClick={() => window.print()}>{t('users.wizard.print')}</Button>
+                <Button onClick={() => setTemplateName('')}>{t('users.wizard.saveTemplate')}</Button>
+                <Button onClick={addAnother}>{t('users.wizard.addAnother')}</Button>
                 <Button onClick={() => onOpenUser(result.user.id)}>{t('users.openUser')}</Button>
                 <Button type="primary" onClick={onClose}>
                   {t('common.close')}
@@ -270,6 +304,24 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
           }
         />
       )}
+      <Modal
+        open={templateName !== null}
+        title={t('users.wizard.saveTemplate')}
+        okText={t('common.save')}
+        cancelText={t('home.cancel')}
+        okButtonProps={{ disabled: !templateName?.trim(), loading: templates.create.isPending }}
+        onCancel={() => setTemplateName(null)}
+        onOk={() => void saveTemplate()}
+      >
+        <Typography.Paragraph type="secondary">{t('users.wizard.saveTemplateHelp')}</Typography.Paragraph>
+        <Input
+          aria-label={t('users.wizard.templateName')}
+          placeholder={t('users.wizard.templateName')}
+          maxLength={100}
+          value={templateName ?? ''}
+          onChange={(e) => setTemplateName(e.target.value)}
+        />
+      </Modal>
     </Drawer>
   );
 }
