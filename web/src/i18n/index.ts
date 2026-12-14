@@ -12,7 +12,8 @@ export function normalizeLocale(value: string | null | undefined): Locale {
 
 void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, vi: { translation: vi } },
-  lng: normalizeLocale(navigator.language),
+  // English until the admin picks a language in settings (the saved preference arrives with /api/me); the browser language is not used.
+  lng: 'en',
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
   returnNull: false,

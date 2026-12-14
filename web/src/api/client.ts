@@ -1,4 +1,5 @@
 // BFF client (D1/D2): cookie session, CSRF header on writes, stable error codes (spec 0.7).
+import i18n from '../i18n';
 
 export class ApiError extends Error {
   constructor(
@@ -33,7 +34,8 @@ export interface RequestOptions {
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET';
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  // The language on screen, so server-resolved text (messages, health) matches it; English by default.
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-BA-Locale': i18n.language || 'en' };
   const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') {

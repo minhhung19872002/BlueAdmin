@@ -53,7 +53,7 @@ export function useSavePrefs() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (p: Prefs) => http.put<Prefs>('/api/me/prefs', p),
-    onSuccess: (prefs) => qc.setQueryData<Me>(meKey, (me) => (me ? { ...me, prefs, locale: prefs.locale ?? me.locale, timeZone: prefs.timeZone ?? me.timeZone } : me)),
+    onSuccess: (prefs) => qc.setQueryData<Me>(meKey, (me) => (me ? { ...me, prefs, locale: prefs.locale ?? 'en', timeZone: prefs.timeZone ?? me.timeZone } : me)),
   });
 }
 

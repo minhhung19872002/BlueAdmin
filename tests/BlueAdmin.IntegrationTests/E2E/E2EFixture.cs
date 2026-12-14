@@ -50,6 +50,19 @@ public sealed class E2EFixture : BlueAdminFixture
         var page = await context.NewPageAsync();
         await page.GotoAsync(BaseUrl + "/");
         await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+        if (user.Locale?.StartsWith("vi", StringComparison.Ordinal) == true)
+        {
+            // English is the default whatever the browser or BlueID profile says; a Vietnamese admin picks Vietnamese in settings.
+            await page.EvaluateAsync(@"async () => {
+                const csrf = document.cookie.split('; ').find(c => c.startsWith('__Host-ba-csrf='))?.split('=')[1];
+                const me = await (await fetch('/api/me')).json();
+                const r = await fetch('/api/me/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-BA-CSRF': csrf },
+                  body: JSON.stringify({ ...me.prefs, locale: 'vi' }) });
+                if (!r.ok) throw new Error('prefs ' + r.status);
+            }");
+            await page.ReloadAsync();
+            await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+        }
         return page;
     }
 }

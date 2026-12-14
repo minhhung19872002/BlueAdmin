@@ -71,6 +71,9 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   được gọi thật (401 khi chưa đăng nhập, 403 khi thiếu quyền); số đếm danh sách người dùng khớp số dòng đi hết các trang với BlueID dev.
 - Trợ năng: mọi trang (39) qua axe WCAG 2.1 AA và không cuộn ngang ở 375 px, 1366 px, 1366 px tối, 375 px tiếng Việt sáng và tối,
   320 px tiếng Việt (1.4.10); mỗi trang có tiêu đề tab riêng (2.4.2); chọn trang bằng bàn phím đưa tiêu điểm tới nội dung.
+- Ngôn ngữ (2026-12-14, yêu cầu của chủ sản phẩm): mặc định **tiếng Anh** cho giao diện, nội dung máy chủ dịch sẵn (thông báo, sức khoẻ) và thư —
+  không còn lấy theo trình duyệt, claim `locale` của BlueID hay ngôn ngữ mặc định của tenant; tiếng Việt là lựa chọn trong cài đặt cá nhân
+  (`prefs.locale`), web gửi ngôn ngữ đang hiện qua `X-BA-Locale` (`Phase11EnglishDefaultTests`, `client.test.ts`).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

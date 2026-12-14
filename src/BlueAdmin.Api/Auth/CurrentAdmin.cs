@@ -44,7 +44,11 @@ public sealed class CurrentAdmin(IHttpContextAccessor accessor, IOptions<BlueAdm
 
     public IReadOnlySet<string> Roles => Ambient?.Roles ?? ReadRoles(User);
 
-    public string Locale => Ambient?.Locale ?? NormalizeLocale(Claim(BaClaims.Locale));
+    /// <summary>English unless the admin chose another language: the web sends the language it shows (header
+    /// <see cref="LocaleHeader"/>, which follows the saved preference). The BlueID <c>locale</c> claim and the browser's language are not used.</summary>
+    public string Locale => Ambient?.Locale ?? NormalizeLocale(accessor.HttpContext?.Request.Headers[LocaleHeader].ToString());
+
+    public const string LocaleHeader = "X-BA-Locale";
     public string TimeZone => Ambient?.TimeZone ?? Claim(BaClaims.ZoneInfo) ?? "UTC";
     public string? Ip => Ambient is { } a ? a.Ip : accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 

@@ -172,7 +172,7 @@ public static class ImportTemplate
     public const int MaxRows = 1000;
 
     public static string Csv() => Users.Csv.Bom + string.Join(',', Columns) + "\r\n" +
-        "lan.nguyen@example.test,Nguyễn Thị Lan,Lan,Nguyễn,Accountant,Finance,HN-3,,VN,mail.standard;chat.standard,\r\n";
+        "lan.nguyen@example.test,Lan Nguyen,Lan,Nguyen,Accountant,Finance,HN-3,,VN,mail.standard;chat.standard,\r\n";
 }
 
 /// <summary>Checks every row (spec 6.2.3 "kiểm từng dòng"); the UI fixes rows in place and validates again.</summary>

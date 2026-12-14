@@ -48,7 +48,8 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
             PermissionMap.All(roles).Select(p => p.ToString()).ToList(),
             Navigation.For(roles).Select(NavItemDto.From).ToList(),
             ToDto(prefs),
-            prefs?.Locale ?? admin.Locale,
+            // English until the admin picks a language in settings (not the browser, not the BlueID profile or tenant).
+            prefs?.Locale ?? "en",
             prefs?.TimeZone ?? admin.TimeZone,
             admin.IsSupportSession,
             AdminRoles.IsAnyTenantAdmin(roles),

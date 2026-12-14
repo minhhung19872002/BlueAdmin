@@ -16,4 +16,9 @@ describe('api client', () => {
     await expect(api('/api/x')).rejects.toMatchObject({ status: 412, code: 'etag_mismatch', field: 'x' });
     await expect(api('/api/x')).rejects.toBeInstanceOf(ApiError);
   });
+  it('tells the server the language on screen, English by default', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+    await api('/api/x');
+    expect((fetchMock.mock.calls[0][1]!.headers as Record<string, string>)['X-BA-Locale']).toBe('en');
+  });
 });
