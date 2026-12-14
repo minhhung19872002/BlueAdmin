@@ -1,0 +1,22 @@
+# Overlay for a shared host whose own Caddy (~/proxy on the BlueStar VM) owns ports 80/443 and the certificates:
+#   docker compose -p blueadmin --env-file deploy/.env -f deploy/docker-compose.yml -f deploy/docker-compose.vm.yml up -d --no-build
+# The stack's Caddy does not run (profile "own-caddy"); the shared Caddy joins network blueadmin_default and proxies to
+# blueadmin-api-1:8080 (site file: deploy/vm/blueadmin.caddy). Memory limits keep the stack small on a host without swap.
+services:
+  caddy:
+    profiles: ["own-caddy"]
+    ports: !reset []
+
+  api:
+    image: ${BA_IMAGE:-blueadmin/api:latest}
+    mem_limit: 512m
+    cpus: 1.0
+
+  postgres:
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40", "-c", "work_mem=4MB"]
+    mem_limit: 256m
+    shm_size: 128m
+
+  valkey:
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 96m

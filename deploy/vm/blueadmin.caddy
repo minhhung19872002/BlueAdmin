@@ -1,0 +1,23 @@
+# BlueAdmin behind the shared Caddy of the BlueStar VM (~/proxy/sites/blueadmin.caddy; overlay deploy/docker-compose.vm.yml).
+# Full container name: the shared Caddy sits in many networks. The api only answers BA_SITE (AllowedHosts), so the second name —
+# the BlueAdmin resource identifier products call for launcher tiles — is forwarded with the site's Host header.
+admin.bluestar.com.vn {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy blueadmin-api-1:8080
+}
+
+api.admin.bluestar.com.vn {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy blueadmin-api-1:8080 {
+		header_up Host admin.bluestar.com.vn
+		header_up X-Forwarded-Host admin.bluestar.com.vn
+	}
+}

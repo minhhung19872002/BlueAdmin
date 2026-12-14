@@ -129,6 +129,30 @@ deploy/upgrade.sh rollback <mốc>   # dừng api, khôi phục bản sao lưu c
   5. Thêm một migration "của bản mới hơn" vào CSDL → `api` từ chối khởi động với thông báo trên, `migrations` trả mã 3; gỡ dòng đó → `api` tự lên lại.
   Lỗi tìm được khi diễn tập và đã sửa: `BA_CLIENT_KEY_FILE` dạng `D:/…` bị coi là đường dẫn tương đối.
 
+### Bản thật trên máy dùng chung BlueStar (2026-12-14)
+
+Máy dùng chung có Caddy riêng (`~/proxy`, giữ cổng 80/443 và chứng chỉ), không swap, RAM trống ít. Vì vậy BlueAdmin chạy theo cách sau:
+
+- Mã nguồn: `~/BlueAdmin` (bản clone của repo). Lớp phủ `deploy/docker-compose.vm.yml` tắt Caddy của stack và giới hạn RAM
+  (api 512 MB, postgres 256 MB, valkey 96 MB; lúc chạy dùng khoảng 170 MB). Lệnh compose gói trong `~/BlueAdmin/ba.sh`.
+- Bí mật chỉ có trên máy: `deploy/.env` (600) và `deploy/secrets/` (thư mục 700). Tệp khoá ở 644 vì api không chạy bằng root.
+  Khoá công khai (kid `blueadmin-prod-1`) đã gửi cho người vận hành BlueID (B-01 bản thật).
+- Tên miền: `admin.bluestar.com.vn` (`BA_SITE`) và `api.admin.bluestar.com.vn` (identifier `BA_BLUEID_RESOURCE`; sản phẩm gọi
+  `/api/launcher/tiles` ở đây). Hai tên vào cùng api; tên thứ hai được đổi `Host` sang `BA_SITE` (`deploy/vm/blueadmin.caddy`).
+- Caddy chung: mạng `blueadmin_default` có trong `~/proxy/docker-compose.yml` (bản sao lưu `docker-compose.yml.bak-truoc-them-blueadmin-*`)
+  và được nối bằng `docker network connect`, không tạo lại Caddy. Khi bản ghi DNS đã trỏ về máy thì bật site:
+  `mv ~/proxy/sites/blueadmin.caddy.cho-dns ~/proxy/sites/blueadmin.caddy`, rồi `caddy validate` và `caddy reload` trong `proxy-caddy`.
+- Không build trên máy dùng chung. Build ảnh ở máy dev rồi chuyển sang:
+  `docker save blueadmin/api:<sha> | gzip | ssh … 'gunzip | docker load'`, gắn tag `latest`.
+  Trước khi chạy ảnh mới, sao lưu CSDL: `./ba.sh exec -T postgres pg_dump -U blueadmin -Fc blueadmin > deploy/backups/<mốc>.dump`.
+  Sau đó chạy `./ba.sh up -d --no-build api`.
+  Kiểm tra: `docker exec proxy-caddy wget -qO- --header "Host: admin.bluestar.com.vn" http://blueadmin-api-1:8080/healthz`.
+- Quay lui:
+  - Về ảnh trước: `docker tag blueadmin/api:<sha cũ> blueadmin/api:latest && ./ba.sh up -d --no-build api`. Nếu có migration mới,
+    khôi phục bản sao lưu như mục 6.
+  - Gỡ hẳn: đổi tên tệp site về `.cho-dns` rồi `caddy reload`, `docker network disconnect blueadmin_default proxy-caddy`, chép bản sao
+    lưu đè lên `~/proxy/docker-compose.yml`, rồi `./ba.sh down`. Không dùng `-v` nếu còn muốn giữ dữ liệu.
+
 ## 7. Bảo mật đã rà (Phase 9)
 
 - BFF: trình duyệt chỉ có cookie `__Host-` HttpOnly SameSite=Lax; thẻ BlueID ở máy chủ (Valkey).
