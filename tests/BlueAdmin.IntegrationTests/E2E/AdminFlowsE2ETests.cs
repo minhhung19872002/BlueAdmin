@@ -153,8 +153,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Groups for Group Person" });
             await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Find a group" }).ClickAsync();
             await page.Keyboard.TypeAsync(group.DisplayName);
-            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(group.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
-            await page.Keyboard.PressAsync("Enter");
+            // Click this group's own option: Enter could pick another group still listed from before the search came back.
+            await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText(group.DisplayName).First.ClickAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, $"manage groups {width}x{height}");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Add to group" }).ClickAsync();
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).WaitForAsync(new() { Timeout = 20_000 });
