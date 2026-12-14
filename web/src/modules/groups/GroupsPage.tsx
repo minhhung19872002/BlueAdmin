@@ -24,7 +24,9 @@ export function GroupsPage() {
   const [params] = useSearchParams();
   // ?add=1 opens the form directly (home quick actions, A-008).
   const [creating, setCreating] = useState(params.get('add') === '1');
-  const list = useGroups(type, search, cursors[cursors.length - 1]);
+  // Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center, docs/11 M-108): one list, no paging.
+  const [ownerless, setOwnerless] = useState(false);
+  const list = useGroups(type, search, cursors[cursors.length - 1], ownerless);
   const data = list.data;
 
   return (
@@ -60,6 +62,18 @@ export function GroupsPage() {
             setCursors([null]);
           }}
         />
+        <label className="ba-switch-label">
+          <Switch
+            size="small"
+            checked={ownerless}
+            aria-label={t('groups.ownerless')}
+            onChange={(v) => {
+              setOwnerless(v);
+              setCursors([null]);
+            }}
+          />{' '}
+          {t('groups.ownerless')}
+        </label>
       </Space>
       {data && !data.groups.ok && <SourceState result={data.groups} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.groups.active')}>

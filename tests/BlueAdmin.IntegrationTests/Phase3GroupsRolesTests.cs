@@ -13,6 +13,21 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
     private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
 
     [Fact]
+    public async Task Ownerless_filter_lists_only_groups_nobody_owns()
+    {
+        // "Ownerless groups" in the Microsoft 365 admin center (docs/11 M-108): BlueAdmin reads each group's owners.
+        var tag = "Orphan" + Guid.NewGuid().ToString("N")[..6];
+        var owned = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, tag + " owned");
+        owned.Owners.Add(fx.UserAdmin.Id);
+        var orphan = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, tag + " orphan");
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var list = await b.GetJsonAsync<JsonElement>($"/api/groups?ownerless=true&search={tag}");
+        list.GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(orphan.Id);
+        list.GetProperty("nextCursor").ValueKind.Should().Be(JsonValueKind.Null);
+        (await b.GetJsonAsync<JsonElement>($"/api/groups?search={tag}")).GetProperty("groups").GetProperty("value").GetArrayLength().Should().Be(2);
+    }
+
+    [Fact]
     public async Task Groups_list_filters_by_type_at_BlueID_and_names_pending_requests()
     {
         var tag = Unique("Grp");

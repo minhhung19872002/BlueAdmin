@@ -16,8 +16,11 @@ public sealed record GroupDetailDto(DirectoryGroup Group, SourceDto<IReadOnlyLis
     SourceDto<IReadOnlyList<GroupMember>> Owners, SourceDto<IReadOnlyList<string>> Licenses, GroupCapabilities Capabilities);
 
 /// <summary>Teams and groups list (spec 6.3): security, distribution, mail-enabled security, dynamic — filtered at BlueID (contract 8.2).</summary>
-public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor) : IRequest<GroupListDto>
+public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor, bool Ownerless = false) : IRequest<GroupListDto>
 {
+    /// <summary>Most groups the ownerless filter looks through: BlueID's list has no owner count, so each group's owners are read.</summary>
+    public const int MaxOwnerlessScan = 500;
+
     public static readonly IReadOnlySet<string> Types = new HashSet<string>(StringComparer.Ordinal) { "SECURITY", "DISTRIBUTION", "MAIL_SECURITY", "DYNAMIC" };
 
     public static string? BuildFilter(string? type, string? search)
@@ -59,8 +62,36 @@ public sealed class ListGroupsHandler(IBlueIdDirectory directory, IBlueIdAdmin b
     public async Task<GroupListDto> Handle(ListGroups r, CancellationToken ct)
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
+        if (r.Ownerless) return await OwnerlessAsync(r, ct);
         var result = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(r.Type, r.Search), Top = Math.Clamp(r.Top, 1, 200), Cursor = r.Cursor }, ct);
         return new GroupListDto(SourceDto.From(Systems.BlueId, result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)), result.Value?.NextCursor, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
+    }
+
+    /// <summary>
+    /// Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center): no one gets the expiry notices or can manage members
+    /// on their own. Looks through the first <see cref="ListGroups.MaxOwnerlessScan"/> groups of the type and search, four at a time.
+    /// </summary>
+    private async Task<GroupListDto> OwnerlessAsync(ListGroups r, CancellationToken ct)
+    {
+        var groups = new List<DirectoryGroup>();
+        string? cursor = null;
+        do
+        {
+            var page = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(r.Type, r.Search), Top = 200, Cursor = cursor }, ct);
+            if (!page.IsOk) return new GroupListDto(SourceDto.From(Systems.BlueId, page.Map<IReadOnlyList<DirectoryGroup>>(_ => [])), null, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
+            groups.AddRange(page.Value!.Items);
+            cursor = page.Value.NextCursor;
+        }
+        while (cursor is not null && groups.Count < ListGroups.MaxOwnerlessScan);
+
+        var ownerless = new System.Collections.Concurrent.ConcurrentBag<DirectoryGroup>();
+        await Parallel.ForEachAsync(groups.Take(ListGroups.MaxOwnerlessScan), new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (g, token) =>
+        {
+            var owners = await directory.GroupOwnersAsync(g.Id, token);
+            if (owners.IsOk && owners.Value!.Items.Count == 0) ownerless.Add(g);
+        });
+        IReadOnlyList<DirectoryGroup> list = ownerless.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return new GroupListDto(SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<DirectoryGroup>>.Ok(list)), null, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
     }
 }
 

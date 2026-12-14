@@ -770,6 +770,7 @@
     },
     "add": "Add a group",
     "search": "Search groups",
+    "ownerless": "Only groups without an owner",
     "edit": "Edit group",
     "delete": "Delete group",
     "members": "Members",

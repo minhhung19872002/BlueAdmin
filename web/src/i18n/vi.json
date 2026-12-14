@@ -770,6 +770,7 @@
     },
     "add": "Thêm nhóm",
     "search": "Tìm nhóm",
+    "ownerless": "Chỉ nhóm chưa có chủ",
     "edit": "Sửa nhóm",
     "delete": "Xoá nhóm",
     "members": "Thành viên",

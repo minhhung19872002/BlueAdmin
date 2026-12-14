@@ -16,8 +16,8 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
 {
     [HttpGet]
     [RequirePermission(Permission.GroupsRead)]
-    public Task<GroupListDto> List([FromQuery] string? type = null, [FromQuery] string? search = null, [FromQuery] int top = 50, [FromQuery] string? cursor = null, CancellationToken ct = default) =>
-        mediator.Send(new ListGroups(type, search, top, cursor), ct);
+    public Task<GroupListDto> List([FromQuery] string? type = null, [FromQuery] string? search = null, [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool ownerless = false, CancellationToken ct = default) =>
+        mediator.Send(new ListGroups(type, search, top, cursor, ownerless), ct);
 
     [HttpGet("export")]
     [RequirePermission(Permission.GroupsRead)]

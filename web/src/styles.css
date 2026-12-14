@@ -525,3 +525,10 @@ body,
   line-height: inherit;
   color: inherit;
 }
+
+/* A switch with its words beside it in a toolbar (Ownerless groups). */
+.ba-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

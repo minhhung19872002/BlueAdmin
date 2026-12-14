@@ -101,12 +101,13 @@ export function useRoleAdmin() {
   };
 }
 
-export function useGroups(type: string, search: string, cursor: string | null) {
+export function useGroups(type: string, search: string, cursor: string | null, ownerless = false) {
   const q = new URLSearchParams({ top: '50' });
   if (type) q.set('type', type);
   if (search) q.set('search', search);
   if (cursor) q.set('cursor', cursor);
-  return useQuery({ queryKey: ['groups', type, search, cursor], queryFn: ({ signal }) => http.get<GroupList>(`/api/groups?${q.toString()}`, signal), placeholderData: keepPreviousData });
+  if (ownerless) q.set('ownerless', 'true');
+  return useQuery({ queryKey: ['groups', type, search, cursor, ownerless], queryFn: ({ signal }) => http.get<GroupList>(`/api/groups?${q.toString()}`, signal), placeholderData: keepPreviousData });
 }
 
 export function useGroup(id: string | null) {
