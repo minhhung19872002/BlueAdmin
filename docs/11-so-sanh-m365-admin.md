@@ -30,7 +30,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 28 | 17 | 5 | 2 | 0 | 52 |
+| 3. Users | 29 | 16 | 5 | 2 | 0 | 52 |
 | 4. Teams & groups | 15 | 8 | 7 | 3 | 0 | 33 |
 | 5. Roles | 5 | 4 | 1 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
 | 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **109** | **62** | **29** | **31** | **72** | **303** |
+| **Tổng** | **110** | **61** | **29** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -130,7 +130,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-068 | Users > Active users — User templates > pick a template / Manage templates > Use template | Có | A-018 (thêm người theo mẫu) | L/microsoft-365/admin/add-users/create-and-use-a-template-to-add-users |
 | M-069 | Users > Active users — Manage templates > Delete / Delete template | Có | A-018; `Phase2UsersTests.User_templates_are_saved_edited_and_deleted_with_audit` | L/microsoft-365/admin/add-users/create-and-use-a-template-to-add-users |
 | M-070 | Users > Active users (multi-select) — Reset password (up to 40 users) | Có | A-008: tối đa 20 người/lần, BlueID tạo mật khẩu; `Passwords_of_several_people_are_reset_at_once_…` | L/microsoft-365/admin/add-users/reset-passwords |
-| M-071 | Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove | Một phần | Gán/gỡ hàng loạt chạy nền (A-010); chưa có "thay giấy phép" một bước | L/microsoft-365/admin/manage/assign-licenses-to-users |
+| M-071 | Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove | Có | Thao tác hàng loạt Gán / Gỡ / **Thay** giấy phép chạy nền, kết quả từng người; Thay gán gói mới trước rồi mới gỡ gói cũ; `Bulk_replace_license_gives_the_new_one_before_taking_the_old_one`, E2E `Replaces_a_license_for_selected_people_in_one_step` (2026-12-14) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-072 | Users > Active users (multi-select) — Change domains | Chưa | Chưa đổi tên miền hàng loạt | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
 | M-073 | Users > Active users (multi-select) — ⋯ > Delete user | Có | Xoá hàng loạt chạy nền (A-010) | L/microsoft-365/admin/add-users/delete-a-user |
 | M-074 | Users > Active users — Priority accounts page (Tag accounts / Remove tag) | Chưa | Không có tài khoản ưu tiên — cần yêu cầu mới sang BlueID; cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/security-and-compliance/priority-accounts |
@@ -437,7 +437,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 
 1. ~~**M-082**~~ (Users, Xong 2026-12-14) — User pane > Account tab — Groups > Manage groups > Assign memberships: Nút "Quản lý nhóm" trong khung người (thêm/gỡ thành viên qua API sẵn có).
 2. ~~**M-083**~~ (Users, Xong 2026-12-14) — User pane > Account tab — Roles > Manage roles: Liên kết "Quản lý vai trò" mở hộp gán vai trò sẵn có cho đúng người.
-3. **M-071** (Users, Một phần) — Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove: Thao tác hàng loạt "Thay" = gỡ SKU cũ + gán SKU mới trong một thao tác nền.
+3. ~~**M-071**~~ (Users, Xong 2026-12-14) — Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove: Thao tác hàng loạt "Thay" = gỡ SKU cũ + gán SKU mới trong một thao tác nền.
 4. **M-100** (Users, Một phần) — Users > Deleted users — Restore user (single or multi): Chọn nhiều người đã xoá + tuỳ chọn đặt lại mật khẩu sau khôi phục (API sẵn có).
 5. **M-054** (Users, Một phần) — Users > Active users — Filter set: standard filters: Thêm chế độ xem theo vai trò (từ `admin-role-assignments`); "có lỗi" cần BlueID trả lỗi giấy phép.
 6. **M-072** (Users, Chưa) — Users > Active users (multi-select) — Change domains: Thao tác nền gọi đổi tên đăng nhập (A-013) cho từng người đã chọn.

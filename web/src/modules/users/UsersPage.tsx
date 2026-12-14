@@ -46,8 +46,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [resettingPasswords, setResettingPasswords] = useState(false);
   const templates = useUserTemplates();
   const [operationId, setOperationId] = useState<string | null>(null);
-  const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' } | null>(null);
+  const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' | 'replaceLicense' } | null>(null);
   const [sku, setSku] = useState<string>();
+  const [fromSku, setFromSku] = useState<string>();
 
   const cursor = cursors[cursors.length - 1];
   const list = useUsers({ view, search, orderBy, top: 50, cursor, domain, location: location || undefined });
@@ -101,9 +102,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     return [...base, ...columns.map((c) => extra[c])];
   }, [columns, me.locale, me.timeZone, navigate, t]);
 
-  const runBulk = async (action: string, extraSku?: string) => {
+  const runBulk = async (action: string, extraSku?: string, oldSku?: string) => {
     try {
-      const op = await m.bulk.mutateAsync({ action, userIds: selected, sku: extraSku });
+      const op = await m.bulk.mutateAsync({ action, userIds: selected, sku: extraSku, fromSku: oldSku });
       setOperationId(op.id);
       setSelected([]);
     } catch (e) {
@@ -196,6 +197,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
               items: [
                 { key: 'assignLicense', label: t('users.bulk.assignLicense'), disabled: !can(me, 'LicensesWrite') },
                 { key: 'removeLicense', label: t('users.bulk.removeLicense'), disabled: !can(me, 'LicensesWrite') },
+                { key: 'replaceLicense', label: t('users.bulk.replaceLicense'), disabled: !can(me, 'LicensesWrite') },
                 {
                   key: 'block',
                   label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
@@ -213,7 +215,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 { key: 'delete', label: t('users.delete'), danger: true, disabled: !writable },
               ],
               onClick: ({ key }) => {
-                if (key === 'assignLicense' || key === 'removeLicense') setBulkSku({ action: key });
+                if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') setBulkSku({ action: key });
                 else if (key === 'delete') confirmDelete();
                 else if (key === 'block') void runBulk('block');
                 else if (key === 'resetPassword') setResettingPasswords(true);
@@ -292,16 +294,30 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         title={bulkSku ? t(`users.bulk.${bulkSku.action}`) : ''}
         okText={t('common.apply')}
         cancelText={t('home.cancel')}
-        okButtonProps={{ disabled: !sku }}
+        okButtonProps={{ disabled: !sku || (bulkSku?.action === 'replaceLicense' && (!fromSku || fromSku === sku)) }}
         onCancel={() => setBulkSku(null)}
         onOk={() => {
-          void runBulk(bulkSku!.action, sku);
+          void runBulk(bulkSku!.action, sku, bulkSku!.action === 'replaceLicense' ? fromSku : undefined);
           setBulkSku(null);
         }}
       >
+        {bulkSku?.action === 'replaceLicense' && (
+          <>
+            <Typography.Paragraph type="secondary">{t('users.bulk.replaceHelp')}</Typography.Paragraph>
+            <Typography.Text strong>{t('users.bulk.replaceFrom')}</Typography.Text>
+            <Select
+              className="ba-full ba-gap"
+              aria-label={t('users.bulk.replaceFrom')}
+              value={fromSku}
+              onChange={setFromSku}
+              options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+            />
+            <Typography.Text strong>{t('users.bulk.replaceTo')}</Typography.Text>
+          </>
+        )}
         <Select
           className="ba-full"
-          aria-label={t('users.license')}
+          aria-label={bulkSku?.action === 'replaceLicense' ? t('users.bulk.replaceTo') : t('users.license')}
           value={sku}
           onChange={setSku}
           options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}

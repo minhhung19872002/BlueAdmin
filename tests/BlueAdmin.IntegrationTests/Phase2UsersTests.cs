@@ -341,6 +341,31 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Bulk_replace_license_gives_the_new_one_before_taking_the_old_one()
+    {
+        // "Replace" of Manage product licenses in the Microsoft 365 admin center (docs/11 M-071).
+        var users = Enumerable.Range(0, 2).Select(i => fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("swap") + "@acme.test", "Swap " + i)).ToList();
+        users.ForEach(u => u.Licenses.Add("mail.standard"));
+        users[1].Licenses.Add("chat.standard"); // already has the new one: only the old one goes
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "replaceLicense", sku = "mail.standard", fromSku = "mail.standard", userIds = users.Select(u => u.Id).ToArray() }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var r = await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "replaceLicense", sku = "chat.standard", fromSku = "mail.standard", userIds = users.Select(u => u.Id).Append("missing-user").ToArray() });
+        r.StatusCode.Should().Be(HttpStatusCode.Accepted, await r.Content.ReadAsStringAsync());
+        var op = await WaitOperationAsync(b, (await Json(r)).GetProperty("id").GetString()!);
+        op.GetProperty("kind").GetString().Should().Be("users.bulk.replaceLicense");
+        op.GetProperty("failed").GetInt32().Should().Be(1, "the missing user fails and keeps nothing changed");
+        users.Should().OnlyContain(u => u.Licenses.Contains("chat.standard") && !u.Licenses.Contains("mail.standard"));
+
+        await using var conn = new NpgsqlConnection(fx.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM audit.admin_actions WHERE actor_sub = @a AND action = 'license.remove' AND details->>'sku' = 'mail.standard' AND target = ANY(@ids)", conn);
+        cmd.Parameters.AddWithValue("a", fx.UserAdmin.Id);
+        cmd.Parameters.AddWithValue("ids", users.Select(u => u.Id).ToArray());
+        ((long)(await cmd.ExecuteScalarAsync())!).Should().Be(2, "every removal is audited");
+    }
+
+    [Fact]
     public async Task Csv_import_validates_rows_then_creates_in_background()
     {
         using var b = await fx.SignInAsync(fx.UserAdmin);

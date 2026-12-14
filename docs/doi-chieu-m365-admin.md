@@ -82,6 +82,9 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Khung một người (2026-12-14, theo docs/11 M-082, M-083): **Manage groups** — thêm vào/bỏ khỏi nhóm ngay trong khung (trừ nhóm động),
   **Manage roles** — gán/bỏ vai trò quản trị toàn tenant (không với chính mình); qua API thành viên nhóm và vai trò sẵn có, có kiểm toán
   (E2E `Adds_a_person_to_a_group_and_takes_them_out_from_their_panel` 1366/375, `Assigns_and_removes_an_admin_role_from_the_persons_panel`).
+- Thay giấy phép hàng loạt (2026-12-14, docs/11 M-071): chọn nhiều người → Actions → **Replace a license** (giấy phép bỏ đi, giấy phép gán mới);
+  chạy nền, mỗi người được gán gói mới trước, gói cũ chỉ bị gỡ khi gói mới đã có; mỗi lần gán/gỡ một dòng kiểm toán
+  (`Bulk_replace_license_gives_the_new_one_before_taking_the_old_one`, E2E `Replaces_a_license_for_selected_people_in_one_step`).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

@@ -245,6 +245,7 @@
     "awaiting_blueid": "Waiting for BlueID.",
     "domain_not_verified": "The domain is not verified.",
     "license_sku_unknown": "Unknown license.",
+    "license_same_sku": "Choose two different licenses.",
     "license_seats_in_use": "No seats left for this license.",
     "license_already_assigned": "The license is already assigned.",
     "resource_account_unlicensed": "Resource accounts can't have licenses.",
@@ -532,6 +533,10 @@
       "actions": "Actions for {{count}} selected",
       "assignLicense": "Assign a license",
       "removeLicense": "Remove a license",
+      "replaceLicense": "Replace a license",
+      "replaceHelp": "Each person gets the new license first; the old one is removed only once the new one is in place.",
+      "replaceFrom": "License to remove",
+      "replaceTo": "License to assign",
       "deleteTitle": "Delete {{count}} users?",
       "deleteBody": "They can be restored for 30 days."
     },
@@ -735,6 +740,7 @@
     "kind": {
       "users.bulk.assignLicense": "Assign a license",
       "users.bulk.removeLicense": "Remove a license",
+      "users.bulk.replaceLicense": "Replace a license",
       "users.bulk.delete": "Delete users",
       "users.bulk.block": "Block sign-in",
       "users.import": "Add multiple users",

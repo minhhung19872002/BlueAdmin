@@ -21,6 +21,7 @@ public static class OperationKinds
 {
     public const string AssignLicense = "users.bulk.assignLicense";
     public const string RemoveLicense = "users.bulk.removeLicense";
+    public const string ReplaceLicense = "users.bulk.replaceLicense";
     public const string Delete = "users.bulk.delete";
     public const string Block = "users.bulk.block";
     public const string Import = "users.import";
@@ -75,7 +76,8 @@ public static class OperationRunner
 
 // ---------- bulk actions (spec 6.2.1) ----------
 
-public sealed record BulkUserAction(string Action, IReadOnlyList<string> UserIds, string? Sku) : IRequest<OperationDto>
+/// <summary>A bulk action on users; <c>replaceLicense</c> moves them from <c>FromSku</c> to <c>Sku</c> (as "Replace" in the Microsoft 365 admin center).</summary>
+public sealed record BulkUserAction(string Action, IReadOnlyList<string> UserIds, string? Sku, string? FromSku = null) : IRequest<OperationDto>
 {
     public const int Max = 500;
 }
@@ -92,21 +94,28 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         {
             "assignLicense" => (OperationKinds.AssignLicense, Security.Permission.LicensesWrite),
             "removeLicense" => (OperationKinds.RemoveLicense, Security.Permission.LicensesWrite),
+            "replaceLicense" => (OperationKinds.ReplaceLicense, Security.Permission.LicensesWrite),
             "delete" => (OperationKinds.Delete, Security.Permission.UsersWrite),
             "block" => (OperationKinds.Block, Security.Permission.UsersWrite),
             _ => throw AppException.Invalid("action_unknown", "action"),
         };
         if (!admin.Has(permission)) throw AppException.Forbidden();
-        if (kind is OperationKinds.AssignLicense or OperationKinds.RemoveLicense
-            && (string.IsNullOrEmpty(r.Sku) || !products.Products.SelectMany(p => p.Skus).Contains(r.Sku, StringComparer.Ordinal)))
+        var knownSkus = products.Products.SelectMany(p => p.Skus).ToHashSet(StringComparer.Ordinal);
+        if (kind is OperationKinds.AssignLicense or OperationKinds.RemoveLicense or OperationKinds.ReplaceLicense
+            && (string.IsNullOrEmpty(r.Sku) || !knownSkus.Contains(r.Sku)))
         {
             throw AppException.Invalid("license_sku_unknown", "sku");
+        }
+        if (kind == OperationKinds.ReplaceLicense)
+        {
+            if (string.IsNullOrEmpty(r.FromSku) || !knownSkus.Contains(r.FromSku)) throw AppException.Invalid("license_sku_unknown", "fromSku");
+            if (r.FromSku == r.Sku) throw AppException.Invalid("license_same_sku", "fromSku");
         }
         if (kind == OperationKinds.Block && !blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
         if (kind is OperationKinds.Delete or OperationKinds.Block && ids.Contains(admin.Sub)) throw AppException.Invalid("cannot_include_self", "userIds");
 
         var op = await OperationRunner.StartAsync(db, admin, queue, session, kind, ids.Select(i => new OperationItem { Key = i }).ToList(),
-            r.Sku is null ? [] : new Dictionary<string, string> { ["sku"] = r.Sku },
+            r.Sku is null ? [] : kind == OperationKinds.ReplaceLicense ? new Dictionary<string, string> { ["sku"] = r.Sku, ["fromSku"] = r.FromSku! } : new Dictionary<string, string> { ["sku"] = r.Sku },
             async (sp, operation, item, token) =>
             {
                 var directory = sp.GetRequiredService<IBlueIdDirectory>();
@@ -115,6 +124,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                 {
                     OperationKinds.AssignLicense => (await directory.AssignLicenseAsync(item.Key, sku, null, token)).Map(_ => true),
                     OperationKinds.RemoveLicense => (await directory.RemoveLicenseAsync(item.Key, sku, null, token)).Map(_ => true),
+                    OperationKinds.ReplaceLicense => await ReplaceAsync(directory, item.Key, operation.Parameters["fromSku"], sku, token),
                     OperationKinds.Delete => await directory.DeleteUserAsync(item.Key, null, token),
                     _ => await sp.GetRequiredService<IBlueIdAdmin>().DisableUserAsync(item.Key, null, token),
                 };
@@ -123,6 +133,14 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                 item.Request = result.State == SourceState.AwaitingBlueId ? result.Reason : null;
             }, ct);
         return OperationDto.From(op);
+    }
+
+    /// <summary>The new license first, then the old one goes: if the new one cannot be assigned the person keeps what they had.</summary>
+    private static async Task<SourceResult<bool>> ReplaceAsync(IBlueIdDirectory directory, string userId, string fromSku, string toSku, CancellationToken ct)
+    {
+        var assigned = await directory.AssignLicenseAsync(userId, toSku, null, ct);
+        if (!assigned.IsOk && assigned.ErrorCode != "license_already_assigned") return assigned.Map(_ => false);
+        return (await directory.RemoveLicenseAsync(userId, fromSku, null, ct)).Map(_ => true);
     }
 }
 

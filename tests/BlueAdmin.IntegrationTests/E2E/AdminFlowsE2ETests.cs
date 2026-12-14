@@ -205,6 +205,41 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Replaces_a_license_for_selected_people_in_one_step()
+    {
+        // "Manage product licenses > Replace" of the Microsoft 365 admin center (docs/11 M-071).
+        var tag = "swapui" + Guid.NewGuid().ToString("N")[..6];
+        var people = Enumerable.Range(0, 2).Select(i => fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"{tag}{i}@acme.test", $"Swap {tag} {i}")).ToList();
+        people.ForEach(p => p.Licenses.Add("mail.standard"));
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            await page.GetByPlaceholder("Search by name or user name").FillAsync(tag);
+            await page.Keyboard.PressAsync("Enter");
+            foreach (var p in people) await page.GetByRole(AriaRole.Checkbox, new() { Name = "Select " + p.DisplayName }).CheckAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Actions for 2 selected" }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Replace a license" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Replace a license" });
+            await AssertAccessibleAsync(page, "replace a license");
+            async Task PickAsync(string label, string sku)
+            {
+                await dialog.GetByRole(AriaRole.Combobox, new() { Name = label }).ClickAsync();
+                await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText(new Regex(Regex.Escape(sku))).First.ClickAsync();
+            }
+            await PickAsync("License to remove", "mail.standard");
+            await PickAsync("License to assign", "chat.standard");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Apply" }).ClickAsync();
+            await page.GetByRole(AriaRole.Status).GetByText("Completed").WaitForAsync(new() { Timeout = 30_000 });
+            people.Should().OnlyContain(p => p.Licenses.Contains("chat.standard") && !p.Licenses.Contains("mail.standard"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Resets_a_password_shown_once_and_adds_and_verifies_a_domain()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "pw." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Password Person");

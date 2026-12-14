@@ -368,7 +368,7 @@ export function useUserMutations() {
           : http.del<LicenseAssignment[]>(`/api/users/${encodeURIComponent(v.id)}/licenses/${encodeURIComponent(v.sku)}`),
       onSuccess: (_, v) => refresh(v.id),
     }),
-    bulk: useMutation({ mutationFn: (body: { action: string; userIds: string[]; sku?: string }) => http.post<Operation>('/api/users/bulk', body) }),
+    bulk: useMutation({ mutationFn: (body: { action: string; userIds: string[]; sku?: string; fromSku?: string }) => http.post<Operation>('/api/users/bulk', body) }),
     validateImport: useMutation({
       mutationFn: (body: { csv?: string; rows?: ImportRow[] }) => http.post<{ rows: ImportRow[]; issues: ImportIssue[] }>('/api/users/import/validate', body),
     }),

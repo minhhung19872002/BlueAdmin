@@ -245,6 +245,7 @@
     "awaiting_blueid": "Đang chờ BlueID.",
     "domain_not_verified": "Tên miền chưa được xác minh.",
     "license_sku_unknown": "Giấy phép không tồn tại.",
+    "license_same_sku": "Hãy chọn hai giấy phép khác nhau.",
     "license_seats_in_use": "Giấy phép này đã hết ghế.",
     "license_already_assigned": "Giấy phép đã được gán.",
     "resource_account_unlicensed": "Tài khoản tài nguyên không nhận giấy phép.",
@@ -532,6 +533,10 @@
       "actions": "Thao tác cho {{count}} người đã chọn",
       "assignLicense": "Gán giấy phép",
       "removeLicense": "Gỡ giấy phép",
+      "replaceLicense": "Thay giấy phép",
+      "replaceHelp": "Mỗi người được gán giấy phép mới trước; giấy phép cũ chỉ bị gỡ khi giấy phép mới đã có.",
+      "replaceFrom": "Giấy phép bỏ đi",
+      "replaceTo": "Giấy phép gán mới",
       "deleteTitle": "Xoá {{count}} người dùng?",
       "deleteBody": "Có thể khôi phục trong 30 ngày."
     },
@@ -735,6 +740,7 @@
     "kind": {
       "users.bulk.assignLicense": "Gán giấy phép",
       "users.bulk.removeLicense": "Gỡ giấy phép",
+      "users.bulk.replaceLicense": "Thay giấy phép",
       "users.bulk.delete": "Xoá người dùng",
       "users.bulk.block": "Chặn đăng nhập",
       "users.import": "Thêm nhiều người dùng",
