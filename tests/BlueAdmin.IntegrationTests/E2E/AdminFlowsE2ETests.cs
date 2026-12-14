@@ -136,6 +136,74 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_a_person_to_a_group_and_takes_them_out_from_their_panel(int width, int height)
+    {
+        // As "Manage groups" on the user's Account tab in the Microsoft 365 admin center: no trip to each group's page.
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "grp." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Group Person");
+        var group = fx.BlueId.Data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, "Panel Group " + Guid.NewGuid().ToString("N")[..4]);
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Group Person" });
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Manage groups" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Groups for Group Person" });
+            await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Find a group" }).ClickAsync();
+            await page.Keyboard.TypeAsync(group.DisplayName);
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(group.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Enter");
+            await AssertAccessibleAsync(page, $"manage groups {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Add to group" }).ClickAsync();
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).WaitForAsync(new() { Timeout = 20_000 });
+            group.Members.Should().Contain(m => m.Id == person.Id, "BlueID holds the membership; BlueAdmin only asked for it");
+
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).ClickAsync();
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            group.Members.Should().NotContain(m => m.Id == person.Id);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Close" }).First.ClickAsync();
+            await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Assigns_and_removes_an_admin_role_from_the_persons_panel()
+    {
+        // As "Manage roles" on the user's Account tab in the Microsoft 365 admin center.
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "role." + Guid.NewGuid().ToString("N")[..8] + "@acme.test", "Role Person");
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Role Person" });
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Manage roles" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Admin roles for Role Person" });
+            await AssertAccessibleAsync(page, "manage roles");
+            await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Choose a role" }).ClickAsync();
+            await page.Keyboard.TypeAsync("Helpdesk");
+            await page.Locator(".ant-select-item-option-content").GetByText(new Regex("Helpdesk")).First.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Enter");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Assign" }).ClickAsync();
+            var remove = dialog.GetByRole(AriaRole.Button, new() { Name = "Remove the role Helpdesk administrator" });
+            await remove.WaitForAsync(new() { Timeout = 20_000 });
+            person.AdminRoles.Should().Equal("HELPDESK_ADMIN");
+
+            await remove.ClickAsync();
+            await remove.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            person.AdminRoles.Should().BeEmpty();
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Resets_a_password_shown_once_and_adds_and_verifies_a_domain()
     {

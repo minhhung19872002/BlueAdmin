@@ -13,6 +13,8 @@ import { ProductCardTab } from './ProductCardTab';
 import { OffboardingWizard } from './OffboardingWizard';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { RenameDialog } from './RenameDialog';
+import { UserGroupsDialog } from './UserGroupsDialog';
+import { UserRolesDialog } from './UserRolesDialog';
 import { ApiError, signInUrl } from '../../api/client';
 
 const profileFields = [
@@ -95,6 +97,10 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
   const [form] = Form.useForm<Record<ProfileField, string>>();
   const u = detail.user;
   const writable = can(me, 'UsersWrite');
+  const groupsWritable = can(me, 'GroupsWrite');
+  const [managingGroups, setManagingGroups] = useState(false);
+  const rolesWritable = can(me, 'RolesWrite');
+  const [managingRoles, setManagingRoles] = useState(false);
   const self = u.id === me.sub;
   const [offboarding, setOffboarding] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -206,14 +212,30 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
         </Descriptions.Item>
         <Descriptions.Item label={t('users.panel.groups')}>
           {detail.groups.ok ? (
-            (detail.groups.value ?? []).length === 0 ? t('common.none') : (detail.groups.value ?? []).map((g) => <Tag key={g.id}>{g.displayName}</Tag>)
+            <>
+              {(detail.groups.value ?? []).length === 0 ? t('common.none') : (detail.groups.value ?? []).map((g) => <Tag key={g.id}>{g.displayName}</Tag>)}
+              {groupsWritable && (
+                <Button size="small" type="link" onClick={() => setManagingGroups(true)}>
+                  {t('users.panel.manageGroups')}
+                </Button>
+              )}
+              {managingGroups && <UserGroupsDialog userId={u.id} userName={u.displayName ?? u.userPrincipalName} groups={detail.groups.value ?? []} onClose={() => setManagingGroups(false)} />}
+            </>
           ) : (
             <SourceState result={detail.groups} systemName={t('systems.ID')} onRetry={onRetry} />
           )}
         </Descriptions.Item>
         <Descriptions.Item label={t('users.panel.roles')}>
           {detail.roles.ok ? (
-            (detail.roles.value ?? []).length === 0 ? t('common.none') : (detail.roles.value ?? []).map((r) => <Tag key={r.id}>{t(`roles.name.${r.role}`, { defaultValue: r.role })}</Tag>)
+            <>
+              {(detail.roles.value ?? []).length === 0 ? t('common.none') : (detail.roles.value ?? []).map((r) => <Tag key={r.id}>{t(`roles.name.${r.role}`, { defaultValue: r.role })}</Tag>)}
+              {rolesWritable && !self && (
+                <Button size="small" type="link" onClick={() => setManagingRoles(true)}>
+                  {t('users.panel.manageRoles')}
+                </Button>
+              )}
+              {managingRoles && <UserRolesDialog userId={u.id} userName={u.displayName ?? u.userPrincipalName} held={detail.roles.value ?? []} onClose={() => setManagingRoles(false)} />}
+            </>
           ) : (
             <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
           )}

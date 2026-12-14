@@ -79,6 +79,9 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   ô tìm kiếm thành nút mở hàng tìm kiếm, công tắc giao diện tối và chế độ đơn giản chuyển vào menu tài khoản. E2E `ResponsiveLayoutE2ETests`:
   39 trang × 375×812, 768×1024, 1366×768, 1920×1080, sáng và tối, và 320×640 tiếng Việt — không cuộn ngang, không phần tử nửa trong nửa ngoài màn, không chữ tràn
   khỏi nút/thẻ/mục menu/tab, tiêu đề trang không bị thanh trên che; kiểm cả ba chế độ menu (320 px tìm ra nút tài khoản bị đẩy ra ngoài: nhãn ẩn vẫn cho nút phần đệm của nút chữ → điện thoại chỉ còn biểu tượng).
+- Khung một người (2026-12-14, theo docs/11 M-082, M-083): **Manage groups** — thêm vào/bỏ khỏi nhóm ngay trong khung (trừ nhóm động),
+  **Manage roles** — gán/bỏ vai trò quản trị toàn tenant (không với chính mình); qua API thành viên nhóm và vai trò sẵn có, có kiểm toán
+  (E2E `Adds_a_person_to_a_group_and_takes_them_out_from_their_panel` 1366/375, `Assigns_and_removes_an_admin_role_from_the_persons_panel`).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

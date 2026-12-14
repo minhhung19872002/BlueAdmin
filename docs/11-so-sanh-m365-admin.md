@@ -30,7 +30,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 26 | 19 | 5 | 2 | 0 | 52 |
+| 3. Users | 28 | 17 | 5 | 2 | 0 | 52 |
 | 4. Teams & groups | 15 | 8 | 7 | 3 | 0 | 33 |
 | 5. Roles | 5 | 4 | 1 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
 | 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **107** | **64** | **29** | **31** | **72** | **303** |
+| **Tổng** | **109** | **62** | **29** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -141,8 +141,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-079 | User pane > Account tab — Manage username and email | Một phần | Đổi tên đăng nhập (A-013 `RenameDialog`); chưa thêm/xoá bí danh, đặt địa chỉ chính — bí danh ở BlueID (P-MAIL-04) — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/change-a-user-name-and-email-address |
 | M-080 | User pane > Account tab — Manage contact information | Có | Hồ sơ sửa có ETag (A-013) | L/microsoft-365/admin/add-users/change-a-user-name-and-email-address |
 | M-081 | User pane > Account tab — Sign out of all sessions | Có | A-013 "Sign out of all sessions" | L/microsoft-365/admin/add-users/remove-former-employee-step-1 |
-| M-082 | User pane > Account tab — Groups > Manage groups > Assign memberships | Một phần | Khung người chỉ liệt kê nhóm; thêm vào nhóm ở trang Nhóm | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
-| M-083 | User pane > Account tab — Roles > Manage roles | Một phần | Khung người hiện vai trò (A-013); gán ở trang Vai trò (A-030) | L/microsoft-365/admin/add-users/admin-roles-page |
+| M-082 | User pane > Account tab — Groups > Manage groups > Assign memberships | Có | Nút "Manage groups" trong khung người: thêm vào/bỏ khỏi nhóm (trừ nhóm động) qua API thành viên nhóm, có kiểm toán; E2E `Adds_a_person_to_a_group_and_takes_them_out_from_their_panel` (2026-12-14) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
+| M-083 | User pane > Account tab — Roles > Manage roles | Có | Nút "Manage roles" trong khung người: gán/bỏ vai trò toàn tenant (vai trò theo đơn vị tổ chức đổi ở trang Vai trò), BlueID quyết định ai được gán gì; E2E `Assigns_and_removes_an_admin_role_from_the_persons_panel` (2026-12-14) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-084 | User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes | Một phần | Gán/gỡ giấy phép (A-013, A-041); không bật/tắt ứng dụng trong gói — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-085 | User pane > Mail tab — Read and manage permissions | Một phần | Quyền hộp thư chỉ cho tài khoản tài nguyên (thẻ BlueMail, P-MAIL-04) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
 | M-086 | User pane > Mail tab — Send as permissions | Một phần | Như trên: "gửi với tư cách" chỉ cho tài nguyên (P-MAIL-04) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
@@ -435,8 +435,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → Reports → Health/Message center → phần còn lại. Dòng có cả phần của sản phẩm khác: BlueAdmin làm phần giao diện/gộp, phần còn lại ở danh sách dưới.
 
-1. **M-082** (Users, Một phần) — User pane > Account tab — Groups > Manage groups > Assign memberships: Nút "Quản lý nhóm" trong khung người (thêm/gỡ thành viên qua API sẵn có).
-2. **M-083** (Users, Một phần) — User pane > Account tab — Roles > Manage roles: Liên kết "Quản lý vai trò" mở hộp gán vai trò sẵn có cho đúng người.
+1. ~~**M-082**~~ (Users, Xong 2026-12-14) — User pane > Account tab — Groups > Manage groups > Assign memberships: Nút "Quản lý nhóm" trong khung người (thêm/gỡ thành viên qua API sẵn có).
+2. ~~**M-083**~~ (Users, Xong 2026-12-14) — User pane > Account tab — Roles > Manage roles: Liên kết "Quản lý vai trò" mở hộp gán vai trò sẵn có cho đúng người.
 3. **M-071** (Users, Một phần) — Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove: Thao tác hàng loạt "Thay" = gỡ SKU cũ + gán SKU mới trong một thao tác nền.
 4. **M-100** (Users, Một phần) — Users > Deleted users — Restore user (single or multi): Chọn nhiều người đã xoá + tuỳ chọn đặt lại mật khẩu sau khôi phục (API sẵn có).
 5. **M-054** (Users, Một phần) — Users > Active users — Filter set: standard filters: Thêm chế độ xem theo vai trò (từ `admin-role-assignments`); "có lỗi" cần BlueID trả lỗi giấy phép.
