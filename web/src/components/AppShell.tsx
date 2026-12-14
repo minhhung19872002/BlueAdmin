@@ -250,7 +250,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           <Typography.Text strong className="ba-brand">
             {t('app.name')}
           </Typography.Text>
-          <Typography.Text className="ba-header-text ba-hide-narrow">{t('app.title')}</Typography.Text>
+          {roomy && <Typography.Text className="ba-header-text ba-hide-narrow">{t('app.title')}</Typography.Text>}
         </Space>
         <div className="ba-header-center">{roomy && <AdminSearch me={me} />}</div>
         <Space size="middle" className="ba-header-actions">
@@ -288,7 +288,8 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           <KeyboardShortcuts me={me} open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
           <Dropdown menu={accountMenu} trigger={['click']}>
             <Button type="text" className="ba-header-text" icon={<UserOutlined />} aria-label={t('top.accountOf', { name: me.displayName ?? me.userPrincipalName })}>
-              <span className="ba-hide-narrow">{me.displayName ?? me.userPrincipalName}</span>
+              {/* Icon only on phones: a hidden label would still give the button text padding. */}
+              {roomy && <span className="ba-hide-narrow">{me.displayName ?? me.userPrincipalName}</span>}
             </Button>
           </Dropdown>
         </Space>

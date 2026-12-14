@@ -62,18 +62,21 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
         """;
 
     [Theory]
-    [InlineData(375, 812, false)]
-    [InlineData(375, 812, true)]
-    [InlineData(768, 1024, false)]
-    [InlineData(768, 1024, true)]
-    [InlineData(1366, 768, false)]
-    [InlineData(1366, 768, true)]
-    [InlineData(1920, 1080, false)]
-    [InlineData(1920, 1080, true)]
-    public async Task Every_page_fits_the_screen(int width, int height, bool dark)
+    [InlineData(375, 812, false, "en")]
+    [InlineData(375, 812, true, "en")]
+    [InlineData(768, 1024, false, "en")]
+    [InlineData(768, 1024, true, "en")]
+    [InlineData(1366, 768, false, "en")]
+    [InlineData(1366, 768, true, "en")]
+    [InlineData(1920, 1080, false, "en")]
+    [InlineData(1920, 1080, true, "en")]
+    [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow, with the longer Vietnamese labels
+    public async Task Every_page_fits_the_screen(int width, int height, bool dark, string lang)
     {
         var shots = Environment.GetEnvironmentVariable("BA_E2E_SHOTS");
-        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height, dark);
+        var vi = lang == "vi";
+        var navLabel = vi ? "Điều hướng" : "Navigation";
+        var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
             var faults = new List<string>();
@@ -87,23 +90,23 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
                 if (!string.IsNullOrEmpty(shots))
                 {
                     Directory.CreateDirectory(shots);
-                    var file = $"{width}x{height}{(dark ? "-dark" : "")}{(path == "/" ? "-home" : path.Replace('/', '-'))}.png";
+                    var file = $"{width}x{height}{(dark ? "-dark" : "")}{(lang == "en" ? "" : "-" + lang)}{(path == "/" ? "-home" : path.Replace('/', '-'))}.png";
                     await page.ScreenshotAsync(new() { Path = Path.Combine(shots, file), FullPage = true });
                 }
             }
-            faults.Should().BeEmpty($"every page fits {width}×{height}{(dark ? " dark" : "")}; found:\n{string.Join("\n", faults)}\n");
+            faults.Should().BeEmpty($"every page fits {width}×{height}{(dark ? " dark" : "")} ({lang}); found:\n{string.Join("\n", faults)}\n");
 
             // As in the Microsoft 365 admin center: phones open the menu as a drawer from the top bar; tablets show a rail of icons
             // that expands; wide screens show the whole menu, which folds to the rail.
             await page.GotoAsync(fx.BaseUrl + "/users");
             await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
-            var nav = page.GetByRole(AriaRole.Navigation, new() { Name = "Navigation" });
-            async Task<int> NavWidthAsync() => await page.EvaluateAsync<int>("Math.round(document.querySelector('nav[aria-label=\"Navigation\"]').getBoundingClientRect().width)");
+            var nav = page.GetByRole(AriaRole.Navigation, new() { Name = vi ? "Điều hướng" : "Navigation", Exact = true });
+            async Task<int> NavWidthAsync() => await page.EvaluateAsync<int>($"Math.round(document.querySelector('nav[aria-label=\"{navLabel}\"]').getBoundingClientRect().width)");
             if (width < 768)
             {
                 (await nav.IsVisibleAsync()).Should().BeFalse($"the menu is folded away at {width} px");
-                await page.GetByRole(AriaRole.Button, new() { Name = "Open navigation" }).ClickAsync();
-                await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Home" }).ClickAsync();
+                await page.GetByRole(AriaRole.Button, new() { Name = vi ? "Mở thanh điều hướng" : "Open navigation" }).ClickAsync();
+                await nav.GetByRole(AriaRole.Menuitem, new() { Name = vi ? "Trang chủ" : "Home" }).ClickAsync();
                 await page.WaitForURLAsync(fx.BaseUrl + "/");
                 await nav.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
             }
@@ -111,13 +114,13 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
             {
                 (await NavWidthAsync()).Should().BeLessThan(64, $"a rail of icons at {width} px");
                 await page.GetByRole(AriaRole.Button, new() { Name = "Expand navigation" }).ClickAsync();
-                await page.WaitForFunctionAsync("() => document.querySelector('nav[aria-label=\"Navigation\"]').getBoundingClientRect().width > 200");
+                await page.WaitForFunctionAsync($"() => document.querySelector('nav[aria-label=\"{navLabel}\"]').getBoundingClientRect().width > 200");
             }
             else
             {
                 (await NavWidthAsync()).Should().BeGreaterThan(200, $"the whole menu at {width} px");
                 await page.GetByRole(AriaRole.Button, new() { Name = "Collapse navigation" }).ClickAsync();
-                await page.WaitForFunctionAsync("() => document.querySelector('nav[aria-label=\"Navigation\"]').getBoundingClientRect().width < 64");
+                await page.WaitForFunctionAsync($"() => document.querySelector('nav[aria-label=\"{navLabel}\"]').getBoundingClientRect().width < 64");
                 (await page.EvaluateAsync<int>("document.querySelector('h1').getBoundingClientRect().left")).Should().BeLessThan(120, "the page takes the room of the folded menu");
                 await page.GetByRole(AriaRole.Button, new() { Name = "Expand navigation" }).ClickAsync();
             }

@@ -77,8 +77,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Bố cục theo trung tâm quản trị Microsoft 365 (2026-12-14): thanh trên 48 px, ô tìm kiếm ở giữa; menu trái có biểu tượng cho mục cấp đầu,
   nút ☰ thu menu thành dải biểu tượng 48 px (≥992 px mở sẵn, 768–991 px thu sẵn); dưới 768 px menu là ngăn kéo mở từ ☰ trên thanh trên,
   ô tìm kiếm thành nút mở hàng tìm kiếm, công tắc giao diện tối và chế độ đơn giản chuyển vào menu tài khoản. E2E `ResponsiveLayoutE2ETests`:
-  39 trang × 375×812, 768×1024, 1366×768, 1920×1080, sáng và tối — không cuộn ngang, không phần tử nửa trong nửa ngoài màn, không chữ tràn
-  khỏi nút/thẻ/mục menu/tab, tiêu đề trang không bị thanh trên che; kiểm cả ba chế độ menu.
+  39 trang × 375×812, 768×1024, 1366×768, 1920×1080, sáng và tối, và 320×640 tiếng Việt — không cuộn ngang, không phần tử nửa trong nửa ngoài màn, không chữ tràn
+  khỏi nút/thẻ/mục menu/tab, tiêu đề trang không bị thanh trên che; kiểm cả ba chế độ menu (320 px tìm ra nút tài khoản bị đẩy ra ngoài: nhãn ẩn vẫn cho nút phần đệm của nút chữ → điện thoại chỉ còn biểu tượng).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 
