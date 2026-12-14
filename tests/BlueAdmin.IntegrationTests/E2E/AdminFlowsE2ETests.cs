@@ -205,6 +205,28 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Lists_the_holders_of_one_admin_role()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            await page.GetByRole(AriaRole.Tab, new() { Name = "Admins" }).ClickAsync();
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Admin role" }).ClickAsync();
+            await page.Keyboard.TypeAsync("Billing");
+            await page.Locator(".ant-select-item-option-content").GetByText(new Regex("Billing administrator")).First.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Enter");
+            await page.GetByRole(AriaRole.Row).Filter(new() { HasText = fx.BillingAdmin.Upn }).WaitForAsync(new() { Timeout = 20_000 });
+            (await page.GetByRole(AriaRole.Row).Filter(new() { HasText = fx.GlobalAdmin.Upn }).CountAsync()).Should().Be(0);
+            await AssertAccessibleAsync(page, "admins by role");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Replaces_a_license_for_selected_people_in_one_step()
     {
         // "Manage product licenses > Replace" of the Microsoft 365 admin center (docs/11 M-071).

@@ -87,6 +87,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   (`Bulk_replace_license_gives_the_new_one_before_taking_the_old_one`, E2E `Replaces_a_license_for_selected_people_in_one_step`).
 - Khôi phục nhiều người đã xoá (2026-12-14, docs/11 M-100): chọn nhiều dòng ở Deleted users → **Restore N users**, chạy nền với kết quả từng người
   (cùng quyền với khôi phục một người; E2E `Restores_several_deleted_users_in_one_go`).
+- Quản trị theo vai trò (2026-12-14, docs/11 M-054): ở chế độ Admins của Active users, ô **Admin role** chỉ hiện người giữ một vai trò
+  (phân công vai trò của BlueID + danh sách quản trị của `/admin/v1/users`, cùng tìm kiếm và bộ lọc; tối đa 1000 người một vai trò).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

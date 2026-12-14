@@ -19,8 +19,8 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersRead)]
     public Task<UserListDto> List([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? orderBy = null,
         [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool count = false, [FromQuery] string? domain = null,
-        [FromQuery] string? location = null, CancellationToken ct = default) =>
-        mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count, domain, location), ct);
+        [FromQuery] string? location = null, [FromQuery] string? role = null, CancellationToken ct = default) =>
+        mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count, domain, location, role), ct);
 
     [HttpGet("export")]
     [RequirePermission(Permission.UsersRead)]

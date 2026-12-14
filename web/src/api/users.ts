@@ -189,6 +189,7 @@ export interface UserQuery {
   cursor: string | null;
   domain?: string;
   location?: string;
+  role?: string;
 }
 
 const qs = (o: Record<string, string | number | boolean | null | undefined>) =>

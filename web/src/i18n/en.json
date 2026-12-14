@@ -693,6 +693,7 @@
     },
     "filter": {
       "domain": "Domain",
+      "role": "Admin role",
       "location": "Country (code)"
     },
     "viewLabel": "View",

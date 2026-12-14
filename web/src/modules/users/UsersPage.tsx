@@ -13,6 +13,7 @@ import { formatDateTime } from '../../lib/format';
 import { AddUserWizard } from './AddUserWizard';
 import { ImportUsers } from './ImportUsers';
 import { UserPanel } from './UserPanel';
+import { useRoles } from '../../api/groups';
 import { FittingTabs } from '../../components/FittingTabs';
 import { OperationProgress } from './OperationProgress';
 import { useLabelledSelection } from '../../components/labelledSelection';
@@ -31,6 +32,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [search, setSearch] = useState('');
   const [domain, setDomain] = useState<string>();
   const [location, setLocation] = useState('');
+  // One admin role at a time on the admins view ("Global admins", "Billing admins"… in the Microsoft 365 admin center).
+  const [role, setRole] = useState<string>();
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -51,7 +54,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [fromSku, setFromSku] = useState<string>();
 
   const cursor = cursors[cursors.length - 1];
-  const list = useUsers({ view, search, orderBy, top: 50, cursor, domain, location: location || undefined });
+  const roleFilter = view === 'admins' ? role : undefined;
+  const list = useUsers({ view, search, orderBy, top: 50, cursor, domain, location: location || undefined, role: roleFilter });
+  const roles = useRoles(view === 'admins' && can(me, 'RolesRead'));
   const domains = useDomains();
   const caps = useCapabilities();
   const licenseOptions = useLicenseOptions();
@@ -247,6 +252,22 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           }}
           options={(domains.data?.ok ? (domains.data.value ?? []) : []).map((d) => ({ value: d.name, label: d.name }))}
         />
+        {view === 'admins' && roles.data && (
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            className="ba-filter-select"
+            aria-label={t('users.filter.role')}
+            placeholder={t('users.filter.role')}
+            value={role}
+            onChange={(v?: string) => {
+              setRole(v);
+              resetPaging();
+            }}
+            options={roles.data.roles.map((r) => ({ value: r.code, label: t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code }) }))}
+          />
+        )}
         <Input
           allowClear
           className="ba-filter-code"

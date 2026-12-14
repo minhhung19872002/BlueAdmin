@@ -693,6 +693,7 @@
     },
     "filter": {
       "domain": "Tên miền",
+      "role": "Vai trò quản trị",
       "location": "Quốc gia (mã)"
     },
     "viewLabel": "Chế độ xem",

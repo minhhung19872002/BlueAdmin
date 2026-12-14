@@ -178,8 +178,8 @@ export function useCreateResource() {
   });
 }
 
-export function useRoles() {
-  return useQuery({ queryKey: ['roles'], queryFn: ({ signal }) => http.get<Roles>('/api/roles', signal), staleTime: 300_000 });
+export function useRoles(enabled = true) {
+  return useQuery({ queryKey: ['roles'], queryFn: ({ signal }) => http.get<Roles>('/api/roles', signal), staleTime: 300_000, enabled });
 }
 
 /** A deleted group BlueID keeps for 30 days (contract 1.25, B-19). */

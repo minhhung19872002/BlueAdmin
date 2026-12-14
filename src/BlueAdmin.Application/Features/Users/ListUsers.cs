@@ -8,8 +8,11 @@ using MediatR;
 namespace BlueAdmin.Application.Features.Users;
 
 /// <summary>Active users list (spec 6.2.1): view, search, sort, cursor paging; licenses and sign-in state come with each row.</summary>
-public sealed record ListUsers(string View, string? Search, string? OrderBy, int Top, string? Cursor, bool Count, string? Domain = null, string? Location = null) : IRequest<UserListDto>
+public sealed record ListUsers(string View, string? Search, string? OrderBy, int Top, string? Cursor, bool Count, string? Domain = null, string? Location = null, string? Role = null) : IRequest<UserListDto>
 {
+    /// <summary>Most admins one role view lists (people holding one admin role are few; BlueID has no role filter on users).</summary>
+    public const int MaxRoleHolders = 1000;
+
     /// <summary>View, search, and the Domain and Location filters of the admin center (sign-in name on a domain; usage location, ISO 3166 alpha-2).</summary>
     public static string BuildFilter(string view, string? search, string? domain = null, string? location = null)
     {
@@ -60,6 +63,7 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
     public async Task<UserListDto> Handle(ListUsers r, CancellationToken ct)
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
+        if (!string.IsNullOrEmpty(r.Role)) return await ByRoleAsync(r, ct);
         var result = await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
         {
             Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location),
@@ -72,6 +76,38 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
             SourceDto.From<IReadOnlyList<UserRow>>(Systems.BlueId, result.Map<IReadOnlyList<UserRow>>(p => p.Items.Select(UserRow.From).ToList())),
             result.Value?.NextCursor,
             result.Value?.Count);
+    }
+
+    /// <summary>
+    /// The admins holding one role ("Billing admins", "Global admins"… as in the Microsoft 365 admin center): BlueID's role assignments
+    /// say who, the admin view of /admin/v1/users gives the rows, with the same search and filters; one page, no cursor.
+    /// </summary>
+    private async Task<UserListDto> ByRoleAsync(ListUsers r, CancellationToken ct)
+    {
+        if (r.View != UserViews.Admins) throw AppException.Invalid("role_needs_admins_view", "role");
+        if (r.Role!.Length > 64 || !r.Role.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')) throw AppException.Invalid("role_invalid", "role");
+        var assignments = await blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
+        if (!assignments.IsOk)
+            return new UserListDto(SourceDto.From<IReadOnlyList<UserRow>>(Systems.BlueId, assignments.Map<IReadOnlyList<UserRow>>(_ => [])), null, null);
+        var holders = assignments.Value!.Where(a => a.Role == r.Role && a.UserId is not null).Select(a => a.UserId!).ToHashSet(StringComparer.Ordinal);
+        var rows = new List<UserRow>();
+        string? cursor = null;
+        do
+        {
+            var page = await UserPages.FetchAsync(directory, blueIdAdmin, UserViews.Admins, new UserQuery
+            {
+                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location),
+                OrderBy = ListUsers.Order(r.OrderBy),
+                Top = 200,
+                Cursor = cursor,
+            }, ct);
+            if (!page.IsOk) return new UserListDto(SourceDto.From<IReadOnlyList<UserRow>>(Systems.BlueId, page.Map<IReadOnlyList<UserRow>>(_ => [])), null, null);
+            rows.AddRange(page.Value!.Items.Where(u => holders.Contains(u.Id)).Select(UserRow.From));
+            cursor = page.Value.NextCursor;
+        }
+        while (cursor is not null && rows.Count < ListUsers.MaxRoleHolders);
+        IReadOnlyList<UserRow> list = rows.Take(ListUsers.MaxRoleHolders).ToList();
+        return new UserListDto(SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<UserRow>>.Ok(list)), null, list.Count);
     }
 }
 

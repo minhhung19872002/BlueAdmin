@@ -341,6 +341,20 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Admins_view_lists_the_holders_of_one_role()
+    {
+        // "Billing admins", "Global admins"… filters of Active users in the Microsoft 365 admin center (docs/11 M-054).
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var ids = (await b.GetJsonAsync<JsonElement>("/api/users?view=admins&role=BILLING_ADMIN")).GetProperty("users").GetProperty("value").EnumerateArray()
+            .Select(r => r.GetProperty("id").GetString()).ToList();
+        ids.Should().Contain(fx.BillingAdmin.Id).And.NotContain(fx.GlobalAdmin.Id).And.NotContain(fx.PlainUser.Id);
+        (await b.GetJsonAsync<JsonElement>("/api/users?view=admins&role=GLOBAL_ADMIN")).GetProperty("users").GetProperty("value").EnumerateArray()
+            .Select(r => r.GetProperty("id").GetString()).Should().Contain(fx.GlobalAdmin.Id).And.NotContain(fx.BillingAdmin.Id);
+        (await b.GetAsync("/api/users?view=active&role=BILLING_ADMIN")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "a role filter belongs to the admins view");
+        (await b.GetAsync("/api/users?view=admins&role=bad%20role")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Bulk_replace_license_gives_the_new_one_before_taking_the_old_one()
     {
         // "Replace" of Manage product licenses in the Microsoft 365 admin center (docs/11 M-071).
