@@ -141,7 +141,8 @@ Máy dùng chung có Caddy riêng (`~/proxy`, giữ cổng 80/443 và chứng ch
   `/api/launcher/tiles` ở đây). Hai tên vào cùng api; tên thứ hai được đổi `Host` sang `BA_SITE` (`deploy/vm/blueadmin.caddy`).
 - Caddy chung: mạng `blueadmin_default` có trong `~/proxy/docker-compose.yml` (bản sao lưu `docker-compose.yml.bak-truoc-them-blueadmin-*`)
   và được nối bằng `docker network connect`, không tạo lại Caddy. Khi bản ghi DNS đã trỏ về máy thì bật site:
-  `mv ~/proxy/sites/blueadmin.caddy.cho-dns ~/proxy/sites/blueadmin.caddy`, rồi `caddy validate` và `caddy reload` trong `proxy-caddy`.
+  `mv ~/proxy/sites/blueadmin.caddy.cho-dns ~/proxy/sites/blueadmin.caddy`, rồi `caddy validate` và `caddy reload` trong `proxy-caddy`
+  (đã bật 2026-12-14: chứng chỉ Let's Encrypt cho cả hai tên, `/healthz` OPERATIONAL từ ngoài).
 - Không build trên máy dùng chung. Build ảnh ở máy dev rồi chuyển sang:
   `docker save blueadmin/api:<sha> | gzip | ssh … 'gunzip | docker load'`, gắn tag `latest`.
   Trước khi chạy ảnh mới, sao lưu CSDL: `./ba.sh exec -T postgres pg_dump -U blueadmin -Fc blueadmin > deploy/backups/<mốc>.dump`.
