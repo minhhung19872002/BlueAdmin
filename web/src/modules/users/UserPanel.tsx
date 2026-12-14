@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { App, Button, Descriptions, Drawer, Form, Grid, Input, List, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { App, Button, Descriptions, Drawer, Form, Input, List, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
+import { FittingTabs } from '../../components/FittingTabs';
 import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
@@ -27,7 +28,6 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
   const { t } = useTranslation();
   const user = useUser(id);
   const d = user.data;
-  const screens = Grid.useBreakpoint();
   const [section, setSection] = useState('account');
   return (
     <Drawer open size={760} onClose={onClose} title={d?.user.displayName ?? t('app.loading')} destroyOnHidden>
@@ -40,10 +40,9 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
             {d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
             <Tag>{t(`users.type.${d.user.accountType}`, { defaultValue: d.user.accountType })}</Tag>
           </Space>
-          <PanelSections
-            narrow={screens.md === false}
+          <FittingTabs
             label={t('users.panel.section')}
-            active={section}
+            activeKey={section}
             onChange={setSection}
             items={[
               { key: 'account', label: t('users.panel.account'), children: <AccountTab me={me} detail={d} onDeleted={onClose} onRetry={() => void user.refetch()} /> },
@@ -289,19 +288,3 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   );
 }
 
-type Section = { key: string; label: string; children: ReactNode };
-
-/**
- * The panel's sections: tabs, and on a phone a labelled select — Ant Design would fold the tabs into a "more" button inside the
- * tablist, which screen readers cannot use (axe aria-required-children), as on the users list.
- */
-function PanelSections({ narrow, label, active, onChange, items }: { narrow: boolean; label: string; active: string; onChange: (key: string) => void; items: Section[] }) {
-  const current = items.some((i) => i.key === active) ? active : items[0].key;
-  if (!narrow) return <Tabs activeKey={current} onChange={onChange} items={items} />;
-  return (
-    <>
-      <Select className="ba-view-select ba-gap" aria-label={label} value={current} onChange={onChange} options={items.map((i) => ({ value: i.key, label: i.label }))} />
-      {items.find((i) => i.key === current)?.children}
-    </>
-  );
-}

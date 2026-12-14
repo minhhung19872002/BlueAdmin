@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Checkbox, Dropdown, Grid, Input, Modal, Popover, Select, Space, Table, Tabs, Tag, Typography, type TableColumnsType } from 'antd';
+import { App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd';
 import { DownloadOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { formatDateTime } from '../../lib/format';
 import { AddUserWizard } from './AddUserWizard';
 import { ImportUsers } from './ImportUsers';
 import { UserPanel } from './UserPanel';
+import { FittingTabs } from '../../components/FittingTabs';
 import { OperationProgress } from './OperationProgress';
 import { useLabelledSelection } from '../../components/labelledSelection';
 
@@ -64,7 +65,6 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     setView(v);
     resetPaging();
   };
-  const screens = Grid.useBreakpoint();
 
   const cols: TableColumnsType<UserRow> = useMemo(() => {
     const base: TableColumnsType<UserRow> = [
@@ -132,18 +132,12 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           {t(view === 'guests' ? 'nav.users.guests' : 'nav.users.active')}
         </Typography.Title>
       </Space>
-      {/* Narrow screens: Ant Design would fold the tabs into a "more" button inside the tablist (axe aria-required-children). */}
-      {screens.md === false ? (
-        <Select
-          className="ba-view-select"
-          aria-label={t('users.viewLabel')}
-          value={view}
-          onChange={changeView}
-          options={userViews.map((v) => ({ value: v, label: t(`users.view.${v}`) }))}
-        />
-      ) : (
-        <Tabs activeKey={view} onChange={changeView} items={userViews.map((v) => ({ key: v, label: t(`users.view.${v}`) }))} />
-      )}
+      <FittingTabs
+        label={t('users.viewLabel')}
+        activeKey={view}
+        onChange={changeView}
+        items={userViews.map((v) => ({ key: v, label: t(`users.view.${v}`) }))}
+      />
       <Space wrap className="ba-toolbar">
         {writable && (
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.create} onClick={() => setAdding(true)}>

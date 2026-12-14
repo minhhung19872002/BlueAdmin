@@ -15,7 +15,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         (await SeriousAxeViolationsAsync(page)).Should().BeEmpty($"WCAG 2.1 AA on {where}");
 
     /// <summary>Serious and critical WCAG 2.1 AA violations axe finds on the page once it has settled.</summary>
-    private static async Task<List<string>> SeriousAxeViolationsAsync(IPage page)
+    internal static async Task<List<string>> SeriousAxeViolationsAsync(IPage page)
     {
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.WaitForTimeoutAsync(400); // let entry animations settle so colours are final

@@ -106,6 +106,8 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
             {
                 (await nav.IsVisibleAsync()).Should().BeFalse($"the menu is folded away at {width} px");
                 await page.GetByRole(AriaRole.Button, new() { Name = vi ? "Mở thanh điều hướng" : "Open navigation" }).ClickAsync();
+                await nav.WaitForAsync();
+                (await AdminFlowsE2ETests.SeriousAxeViolationsAsync(page)).Should().BeEmpty($"WCAG 2.1 AA with the menu drawer open at {width} px");
                 await nav.GetByRole(AriaRole.Menuitem, new() { Name = vi ? "Trang chủ" : "Home" }).ClickAsync();
                 await page.WaitForURLAsync(fx.BaseUrl + "/");
                 await nav.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
@@ -113,6 +115,7 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
             else if (width < 992)
             {
                 (await NavWidthAsync()).Should().BeLessThan(64, $"a rail of icons at {width} px");
+                (await AdminFlowsE2ETests.SeriousAxeViolationsAsync(page)).Should().BeEmpty($"WCAG 2.1 AA with the rail of icons at {width} px");
                 await page.GetByRole(AriaRole.Button, new() { Name = "Expand navigation" }).ClickAsync();
                 await page.WaitForFunctionAsync($"() => document.querySelector('nav[aria-label=\"{navLabel}\"]').getBoundingClientRect().width > 200");
             }
