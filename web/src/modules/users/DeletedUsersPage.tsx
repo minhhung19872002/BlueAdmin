@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { App, Button, Space, Table, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import type { Me } from '../../api/me';
+import { can, type Me } from '../../api/me';
 import { ApiError, signInUrl } from '../../api/client';
-import { useCapabilities, useDeletedUsers, type DeletedUser } from '../../api/users';
+import { useCapabilities, useDeletedUsers, useUserMutations, type DeletedUser } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
+import { useLabelledSelection } from '../../components/labelledSelection';
+import { OperationProgress } from './OperationProgress';
 
 /** Deleted users (spec 6.2.5): BlueID keeps them for a while (restoreUntil); restore or delete for good (contract 1.23, 8.7). */
 export function DeletedUsersPage({ me }: { me: Me }) {
@@ -15,6 +18,12 @@ export function DeletedUsersPage({ me }: { me: Me }) {
   const caps = useCapabilities();
   const cap = caps.data?.deletedUsers;
   const d = useDeletedUsers(cap?.available === true);
+  const m = useUserMutations();
+  const rows = d.list.data?.value ?? [];
+  const [selected, setSelected] = useState<string[]>([]);
+  const [operationId, setOperationId] = useState<string>();
+  const selection = useLabelledSelection(rows, (u) => u.id, (u) => u.displayName, selected, setSelected);
+  const canRestore = can(me, 'UsersDelete');
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.code === 'reauth_required') window.location.assign(signInUrl(undefined, true));
@@ -22,6 +31,14 @@ export function DeletedUsersPage({ me }: { me: Me }) {
   };
   const restore = (u: DeletedUser) =>
     void d.restore.mutateAsync(u.id).then(() => void message.success(t('users.deleted.restored', { name: u.displayName })), fail);
+  // Several at once, in the background, with a result per person (as in the Microsoft 365 admin center, docs/11 M-100).
+  const restoreSelected = () =>
+    void m.bulk
+      .mutateAsync({ action: 'restore', userIds: selected })
+      .then((op) => {
+        setOperationId(op.id);
+        setSelected([]);
+      }, fail);
   const purge = (u: DeletedUser) =>
     modal.confirm({
       title: t('users.deleted.purgeTitle', { name: u.displayName }),
@@ -40,6 +57,11 @@ export function DeletedUsersPage({ me }: { me: Me }) {
       <Typography.Paragraph>{t('users.deleted.help')}</Typography.Paragraph>
       {cap?.available && (
         <Space className="ba-toolbar">
+          {canRestore && (
+            <Button type="primary" disabled={selected.length === 0} loading={m.bulk.isPending} onClick={restoreSelected}>
+              {selected.length > 0 ? t('users.deleted.restoreSelected', { count: selected.length }) : t('users.deleted.restoreNone')}
+            </Button>
+          )}
           <Button icon={<DownloadOutlined />} href="/api/users/deleted/export">
             {t('users.deleted.export')}
           </Button>
@@ -52,7 +74,8 @@ export function DeletedUsersPage({ me }: { me: Me }) {
         <Table<DeletedUser>
           rowKey="id"
           loading={d.list.isPending}
-          dataSource={d.list.data?.value ?? []}
+          rowSelection={canRestore ? selection : undefined}
+          dataSource={rows}
           locale={{ emptyText: t('users.deleted.empty') }}
           pagination={{ pageSize: 50, hideOnSinglePage: true }}
           columns={[
@@ -74,6 +97,15 @@ export function DeletedUsersPage({ me }: { me: Me }) {
           ]}
         />
         </div>
+      )}
+      {operationId && (
+        <OperationProgress
+          id={operationId}
+          onClose={() => {
+            setOperationId(undefined);
+            void d.list.refetch();
+          }}
+        />
       )}
     </div>
   );

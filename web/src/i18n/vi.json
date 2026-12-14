@@ -633,6 +633,8 @@
     "deleted": {
       "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn.",
       "restore": "Khôi phục",
+      "restoreSelected": "Khôi phục {{count}} người",
+      "restoreNone": "Khôi phục người đã chọn",
       "purge": "Xoá vĩnh viễn",
       "purgeTitle": "Xoá vĩnh viễn {{name}}?",
       "purgeBody": "Tài khoản và dữ liệu BlueID của người này bị xoá và không khôi phục được.",
@@ -743,6 +745,7 @@
       "users.bulk.replaceLicense": "Thay giấy phép",
       "users.bulk.delete": "Xoá người dùng",
       "users.bulk.block": "Chặn đăng nhập",
+      "users.bulk.restore": "Khôi phục người dùng",
       "users.import": "Thêm nhiều người dùng",
       "users.offboarding": "Cho nghỉ việc"
     },

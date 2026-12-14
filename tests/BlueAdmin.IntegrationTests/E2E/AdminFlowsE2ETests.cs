@@ -2069,6 +2069,29 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Restores_several_deleted_users_in_one_go()
+    {
+        // Select several on Deleted users and restore them together, with a result per person (docs/11 M-100).
+        var tag = "undel" + Guid.NewGuid().ToString("N")[..6];
+        var people = Enumerable.Range(0, 2).Select(i => fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"{tag}{i}@acme.test", $"Gone {tag} {i}")).ToList();
+        people.ForEach(p => p.DeletedAt = DateTimeOffset.UtcNow);
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/deleted");
+            foreach (var p in people) await page.GetByRole(AriaRole.Checkbox, new() { Name = "Select " + p.DisplayName }).CheckAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, "deleted users selected");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Restore 2 users" }).ClickAsync();
+            await page.GetByRole(AriaRole.Status).GetByText("Completed").WaitForAsync(new() { Timeout = 30_000 });
+            people.Should().OnlyContain(p => p.DeletedAt == null);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Offboards_a_user_with_preview_then_run()
     {
         var leaver = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "leaver" + Guid.NewGuid().ToString("N")[..4] + "@acme.test", "Leaving Person");

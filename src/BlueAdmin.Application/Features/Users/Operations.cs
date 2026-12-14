@@ -24,6 +24,7 @@ public static class OperationKinds
     public const string ReplaceLicense = "users.bulk.replaceLicense";
     public const string Delete = "users.bulk.delete";
     public const string Block = "users.bulk.block";
+    public const string Restore = "users.bulk.restore";
     public const string Import = "users.import";
     public const string Offboarding = "users.offboarding";
 }
@@ -97,6 +98,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             "replaceLicense" => (OperationKinds.ReplaceLicense, Security.Permission.LicensesWrite),
             "delete" => (OperationKinds.Delete, Security.Permission.UsersWrite),
             "block" => (OperationKinds.Block, Security.Permission.UsersWrite),
+            "restore" => (OperationKinds.Restore, Security.Permission.UsersDelete),
             _ => throw AppException.Invalid("action_unknown", "action"),
         };
         if (!admin.Has(permission)) throw AppException.Forbidden();
@@ -111,7 +113,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             if (string.IsNullOrEmpty(r.FromSku) || !knownSkus.Contains(r.FromSku)) throw AppException.Invalid("license_sku_unknown", "fromSku");
             if (r.FromSku == r.Sku) throw AppException.Invalid("license_same_sku", "fromSku");
         }
-        if (kind == OperationKinds.Block && !blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
+        if (kind is OperationKinds.Block or OperationKinds.Restore && !blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
         if (kind is OperationKinds.Delete or OperationKinds.Block && ids.Contains(admin.Sub)) throw AppException.Invalid("cannot_include_self", "userIds");
 
         var op = await OperationRunner.StartAsync(db, admin, queue, session, kind, ids.Select(i => new OperationItem { Key = i }).ToList(),
@@ -126,6 +128,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                     OperationKinds.RemoveLicense => (await directory.RemoveLicenseAsync(item.Key, sku, null, token)).Map(_ => true),
                     OperationKinds.ReplaceLicense => await ReplaceAsync(directory, item.Key, operation.Parameters["fromSku"], sku, token),
                     OperationKinds.Delete => await directory.DeleteUserAsync(item.Key, null, token),
+                    OperationKinds.Restore => (await sp.GetRequiredService<IBlueIdAdmin>().RestoreUserAsync(item.Key, null, token)).Map(_ => true),
                     _ => await sp.GetRequiredService<IBlueIdAdmin>().DisableUserAsync(item.Key, null, token),
                 };
                 item.State = result.IsOk ? "Succeeded" : "Failed";

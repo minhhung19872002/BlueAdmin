@@ -85,6 +85,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Thay giấy phép hàng loạt (2026-12-14, docs/11 M-071): chọn nhiều người → Actions → **Replace a license** (giấy phép bỏ đi, giấy phép gán mới);
   chạy nền, mỗi người được gán gói mới trước, gói cũ chỉ bị gỡ khi gói mới đã có; mỗi lần gán/gỡ một dòng kiểm toán
   (`Bulk_replace_license_gives_the_new_one_before_taking_the_old_one`, E2E `Replaces_a_license_for_selected_people_in_one_step`).
+- Khôi phục nhiều người đã xoá (2026-12-14, docs/11 M-100): chọn nhiều dòng ở Deleted users → **Restore N users**, chạy nền với kết quả từng người
+  (cùng quyền với khôi phục một người; E2E `Restores_several_deleted_users_in_one_go`).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

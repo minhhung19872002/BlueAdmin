@@ -30,7 +30,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 29 | 16 | 5 | 2 | 0 | 52 |
+| 3. Users | 30 | 15 | 5 | 2 | 0 | 52 |
 | 4. Teams & groups | 15 | 8 | 7 | 3 | 0 | 33 |
 | 5. Roles | 5 | 4 | 1 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
 | 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **110** | **61** | **29** | **31** | **72** | **303** |
+| **Tổng** | **111** | **60** | **29** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -159,7 +159,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-097 | Users > Contacts — Mail contacts list | Có | `/users/contacts` (A-019, P-MAIL-12) | L/microsoft-365/admin/email/add-user-or-contact-to-distribution-list |
 | M-098 | Users > Guest users — Guest list | Có | `/users/guests` (A-016) | L/microsoft-365/admin/add-users/about-guest-users |
 | M-099 | Users > Guest users — Delete a user (remove guest) | Có | Gỡ khách (A-016) | L/microsoft-365/admin/create-groups/manage-guest-access-in-groups |
-| M-100 | Users > Deleted users — Restore user (single or multi) | Một phần | Khôi phục từng người (A-015); chưa đặt mật khẩu mới/khôi phục nhiều người trong một bước | L/microsoft-365/admin/add-users/restore-user |
+| M-100 | Users > Deleted users — Restore user (single or multi) | Có | Khôi phục từng người hoặc chọn nhiều người rồi **Restore N users** (chạy nền, kết quả từng người); khác: đặt mật khẩu mới là bước riêng (Reset password, tối đa 20 người) vì khôi phục ở BlueID không nhận mật khẩu; E2E `Restores_several_deleted_users_in_one_go` (2026-12-14) | L/microsoft-365/admin/add-users/restore-user |
 | M-101 | Users > Deleted users — Username conflict handling | Một phần | BlueID xử lý; BlueAdmin chỉ hiện lỗi — chưa có bước đổi tên khi trùng — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/restore-user |
 | M-102 | Users > Deleted users — Proxy-address conflict handling | Một phần | Như trên; chưa kiểm được cách BlueID gỡ địa chỉ trùng — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/restore-user |
 | M-103 | Users (sync) — Microsoft Entra preparation page / directory sync link | Có | `/health/directory-sync` (A-069); cài đặt ở cổng BlueID | L/microsoft-365/enterprise/set-up-directory-synchronization |
@@ -438,7 +438,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 1. ~~**M-082**~~ (Users, Xong 2026-12-14) — User pane > Account tab — Groups > Manage groups > Assign memberships: Nút "Quản lý nhóm" trong khung người (thêm/gỡ thành viên qua API sẵn có).
 2. ~~**M-083**~~ (Users, Xong 2026-12-14) — User pane > Account tab — Roles > Manage roles: Liên kết "Quản lý vai trò" mở hộp gán vai trò sẵn có cho đúng người.
 3. ~~**M-071**~~ (Users, Xong 2026-12-14) — Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove: Thao tác hàng loạt "Thay" = gỡ SKU cũ + gán SKU mới trong một thao tác nền.
-4. **M-100** (Users, Một phần) — Users > Deleted users — Restore user (single or multi): Chọn nhiều người đã xoá + tuỳ chọn đặt lại mật khẩu sau khôi phục (API sẵn có).
+4. ~~**M-100**~~ (Users, Xong 2026-12-14) — Users > Deleted users — Restore user (single or multi): Chọn nhiều người đã xoá + tuỳ chọn đặt lại mật khẩu sau khôi phục (API sẵn có).
 5. **M-054** (Users, Một phần) — Users > Active users — Filter set: standard filters: Thêm chế độ xem theo vai trò (từ `admin-role-assignments`); "có lỗi" cần BlueID trả lỗi giấy phép.
 6. **M-072** (Users, Chưa) — Users > Active users (multi-select) — Change domains: Thao tác nền gọi đổi tên đăng nhập (A-013) cho từng người đã chọn.
 7. **M-063** (Users, Một phần) — Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user: Trang Xong: nút In (trang in không lưu), Lưu thành mẫu (A-018), Thêm người khác.

@@ -633,6 +633,8 @@
     "deleted": {
       "help": "Deleted users can be restored for 30 days, then they are removed for good.",
       "restore": "Restore",
+      "restoreSelected": "Restore {{count}} users",
+      "restoreNone": "Restore selected",
       "purge": "Delete for good",
       "purgeTitle": "Delete {{name}} for good?",
       "purgeBody": "Their account and BlueID data are removed and cannot be restored.",
@@ -743,6 +745,7 @@
       "users.bulk.replaceLicense": "Replace a license",
       "users.bulk.delete": "Delete users",
       "users.bulk.block": "Block sign-in",
+      "users.bulk.restore": "Restore users",
       "users.import": "Add multiple users",
       "users.offboarding": "Offboard user"
     },
