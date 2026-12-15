@@ -361,8 +361,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await search.FillAsync("billing");
             await page.GetByRole(AriaRole.Cell, new() { Name = "Billing administrator", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
             (await page.GetByRole(AriaRole.Cell, new() { Name = "Helpdesk administrator", Exact = true }).CountAsync()).Should().Be(0);
+            await search.FillAsync(fx.GlobalAdmin.Upn);
+            await page.GetByRole(AriaRole.Cell, new() { Name = "Global administrator", Exact = true }).WaitForAsync();
+            (await page.GetByRole(AriaRole.Cell, new() { Name = "Billing administrator", Exact = true }).CountAsync()).Should().Be(0, "a role is also found by who holds it");
             await search.FillAsync("");
-            await page.GetByRole(AriaRole.Cell, new() { Name = "Helpdesk administrator", Exact = true }).WaitForAsync();
+            await page.GetByRole(AriaRole.Cell, new() { Name = "Billing administrator", Exact = true }).WaitForAsync();
 
             var compare = page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Compare roles") });
             (await compare.IsDisabledAsync()).Should().BeTrue("two roles at least");

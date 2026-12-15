@@ -29,8 +29,21 @@ export function RolesPage() {
 
   const q = query.trim().toLocaleLowerCase();
   const matches = (...texts: (string | null | undefined)[]) => q === '' || texts.some((x) => x?.toLocaleLowerCase().includes(q));
-  const shownRoles = (d?.roles ?? []).filter((r) => matches(roleName(r), r.code, t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' })));
-  const shownProductRoles = (d?.productRoles.value ?? []).filter((r) => matches(r.displayName, r.code, r.description, r.product ? t(`systems.${r.product}`, { defaultValue: r.product }) : null));
+  // Holders count too: a role is found by the sign-in name of who holds it.
+  const holderNames = (h: Source<RoleHolder[]>) => (h.value ?? []).map((x) => x.name);
+  const shownRoles = (d?.roles ?? []).filter((r) =>
+    matches(
+      roleName(r),
+      r.code,
+      t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' }),
+      ...holderNames(r.holders),
+      // Global administrators are listed apart, above the table.
+      ...(r.code === 'GLOBAL_ADMIN' && d ? holderNames(d.globalAdmins) : []),
+    ),
+  );
+  const shownProductRoles = (d?.productRoles.value ?? []).filter((r) =>
+    matches(r.displayName, r.code, r.description, r.product ? t(`systems.${r.product}`, { defaultValue: r.product }) : null, ...holderNames(r.holders)),
+  );
   const compared = (d?.roles ?? []).filter((r) => comparing.includes(r.code));
 
   const fail = (e: unknown) => {
