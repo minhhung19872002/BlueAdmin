@@ -21,6 +21,9 @@ public sealed class FakeUser
     public string? ManagerId { get; set; }
     public string? OrgUnitId { get; set; }
     public string AccountType { get; set; } = "MEMBER";
+
+    /// <summary>Contract 8.3: LOCAL, SCIM, LDAP_SYNC or JIT.</summary>
+    public string Source { get; set; } = "LOCAL";
     public string Status { get; set; } = "ACTIVE";
     public bool AccountEnabled { get; set; } = true;
     public string Locale { get; set; } = "en";

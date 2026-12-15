@@ -48,6 +48,22 @@ public sealed class UserTemplate
     public DateTimeOffset? UpdatedAt { get; set; }
 }
 
+/// <summary>A saved filter of Active users (admin center "Filter set > New filter", docs/11 M-055, M-057): shared by the organization's admins.</summary>
+public sealed class UserFilter
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string View { get; set; } = "active";
+    public string? Search { get; set; }
+    public string? Domain { get; set; }
+    public string? Location { get; set; }
+    public string? Department { get; set; }
+    public string? JobTitle { get; set; }
+    public string? Source { get; set; }
+    public string? Role { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+}
+
 public sealed class ReportPrivacy
 {
     /// <summary>Show pseudonyms instead of person and site names in usage reports (spec 6.7).</summary>
@@ -98,6 +114,7 @@ public sealed class OrgPrefs : Entity
     public List<LauncherTile> LauncherTiles { get; set; } = [];
     public ReportPrivacy ReportPrivacy { get; set; } = new();
     public List<UserTemplate> UserTemplates { get; set; } = [];
+    public List<UserFilter> UserFilters { get; set; } = [];
 
     /// <summary>Secret of the pseudonyms; changes the pseudonyms when rotated.</summary>
     public string ConcealSalt { get; set; } = Convert.ToHexString(Guid.NewGuid().ToByteArray());

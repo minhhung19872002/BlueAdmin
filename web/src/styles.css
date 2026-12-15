@@ -179,6 +179,11 @@ body,
   width: 140px;
 }
 
+.ba-filter-text {
+  width: 180px;
+  max-width: 100%;
+}
+
 .ba-search-inline {
   width: 280px;
   max-width: 100%;

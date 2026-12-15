@@ -8,13 +8,21 @@ using MediatR;
 namespace BlueAdmin.Application.Features.Users;
 
 /// <summary>Active users list (spec 6.2.1): view, search, sort, cursor paging; licenses and sign-in state come with each row.</summary>
-public sealed record ListUsers(string View, string? Search, string? OrderBy, int Top, string? Cursor, bool Count, string? Domain = null, string? Location = null, string? Role = null) : IRequest<UserListDto>
+public sealed record ListUsers(string View, string? Search, string? OrderBy, int Top, string? Cursor, bool Count, string? Domain = null, string? Location = null, string? Role = null,
+    string? Department = null, string? JobTitle = null, string? Source = null) : IRequest<UserListDto>
 {
     /// <summary>Most admins one role view lists (people holding one admin role are few; BlueID has no role filter on users).</summary>
     public const int MaxRoleHolders = 1000;
 
-    /// <summary>View, search, and the Domain and Location filters of the admin center (sign-in name on a domain; usage location, ISO 3166 alpha-2).</summary>
-    public static string BuildFilter(string view, string? search, string? domain = null, string? location = null)
+    /// <summary>Where a person's account comes from (contract 8.3): created here, SCIM or LDAP sync, or first sign-in (JIT).</summary>
+    public static readonly IReadOnlySet<string> Sources = new HashSet<string>(StringComparer.Ordinal) { "LOCAL", "SCIM", "LDAP_SYNC", "JIT" };
+
+    /// <summary>
+    /// View, search, and the filters of the admin center: Domain (sign-in name on a domain), Location (usage location, ISO 3166 alpha-2),
+    /// Department and Job title (exact, any case), and Source (synced or not, docs/11 M-055, M-056).
+    /// </summary>
+    public static string BuildFilter(string view, string? search, string? domain = null, string? location = null,
+        string? department = null, string? jobTitle = null, string? source = null)
     {
         var parts = new List<string>();
         var viewFilter = UserViews.Filter(view) ?? throw AppException.Invalid("view_unknown", "view");
@@ -35,6 +43,17 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
             var l = location.Trim().ToUpperInvariant();
             if (l.Length != 2 || !l.All(char.IsAsciiLetterUpper)) throw AppException.Invalid("location_invalid", "location");
             parts.Add($"usageLocation eq {DirectoryFilter.Quote(l)}");
+        }
+        foreach (var (value, attr) in new[] { (department, "department"), (jobTitle, "jobTitle") })
+        {
+            if (string.IsNullOrWhiteSpace(value)) continue;
+            if (value.Trim().Length > 128) throw AppException.Invalid("too_long", attr);
+            parts.Add($"{attr} eq {DirectoryFilter.Quote(value.Trim())}");
+        }
+        if (!string.IsNullOrWhiteSpace(source))
+        {
+            if (!Sources.Contains(source)) throw AppException.Invalid("source_invalid", "source");
+            parts.Add($"source eq {DirectoryFilter.Quote(source)}");
         }
         return string.Join(" and ", parts);
     }
@@ -66,7 +85,7 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
         if (!string.IsNullOrEmpty(r.Role)) return await ByRoleAsync(r, ct);
         var result = await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
         {
-            Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location),
+            Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
             OrderBy = ListUsers.Order(r.OrderBy),
             Top = Math.Clamp(r.Top, 1, 200),
             Cursor = r.Cursor,
@@ -96,7 +115,7 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
         {
             var page = await UserPages.FetchAsync(directory, blueIdAdmin, UserViews.Admins, new UserQuery
             {
-                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location),
+                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
                 OrderBy = ListUsers.Order(r.OrderBy),
                 Top = 200,
                 Cursor = cursor,
@@ -112,7 +131,8 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
 }
 
 /// <summary>CSV export of a whole view (spec 6.2.1), all pages, UTF-8 with BOM so spreadsheet tools read Vietnamese.</summary>
-public sealed record ExportUsers(string View, string? Search, IReadOnlyList<string> Columns, string? Domain = null, string? Location = null) : IRequest<string>
+public sealed record ExportUsers(string View, string? Search, IReadOnlyList<string> Columns, string? Domain = null, string? Location = null,
+    string? Department = null, string? JobTitle = null, string? Source = null) : IRequest<string>
 {
     public static readonly IReadOnlyList<string> AllColumns =
         ["displayName", "userPrincipalName", "mail", "accountType", "accountEnabled", "licenses", "jobTitle", "department", "office", "usageLocation", "createdAt", "lastSignInAt", "id"];
@@ -135,7 +155,7 @@ public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin 
         {
             var page = (await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
             {
-                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location), OrderBy = "displayName", Top = 999, Cursor = cursor,
+                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).OrThrow();
             foreach (var u in page.Items)
             {

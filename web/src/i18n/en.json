@@ -418,7 +418,11 @@
     "relevance_unknown": "That relevance isn't one of the choices.",
     "timing_unknown": "That timing isn't one of the choices.",
     "csv_column_unknown": "The file has a column that contacts don't have.",
-    "csv_columns_missing": "The file needs the displayName and email columns."
+    "csv_columns_missing": "The file needs the displayName and email columns.",
+    "filter_name_taken": "A filter with this name already exists",
+    "filter_name_invalid": "Give the filter a name of up to 64 characters",
+    "source_invalid": "Choose a source from the list",
+    "too_many_filters": "Your organization already has 50 saved filters. Delete one first."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -703,7 +707,10 @@
     "filter": {
       "domain": "Domain",
       "role": "Admin role",
-      "location": "Country (code)"
+      "location": "Country (code)",
+      "department": "Department",
+      "jobTitle": "Job title",
+      "source": "Source"
     },
     "viewLabel": "View",
     "templates": {
@@ -727,6 +734,25 @@
       "copyAll": "Copy all names and passwords",
       "copied": "Copied",
       "max": "up to 20 at a time"
+    },
+    "source": {
+      "LOCAL": "Created here",
+      "SCIM": "Synced (SCIM)",
+      "LDAP_SYNC": "Synced (LDAP)",
+      "JIT": "First sign-in"
+    },
+    "filters": {
+      "title": "Filters",
+      "active": "Filter: {{name}}",
+      "clear": "Show all (no saved filter)",
+      "saveNew": "Save as a new filter",
+      "edit": "Update {{name}} with the current filter",
+      "delete": "Delete this filter",
+      "deleteTitle": "Delete the filter {{name}}?",
+      "deleteBody": "Other admins in your organization will no longer see it. The people it listed are not changed.",
+      "help": "Saves the view, search and filters you have now. Every admin in your organization can use it.",
+      "name": "Filter name",
+      "saved": "Filter {{name}} was saved"
     }
   },
   "operation": {

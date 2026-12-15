@@ -95,6 +95,9 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   và chuyển sang tên miền đã xác minh đã chọn (`POST /admin/v1/users/{id}/rename`, tên cũ thành bí danh); người đã ở tên miền đó được bỏ qua.
 - Trang Xong của Add a user (2026-12-14, docs/11 M-063): **Print** (chỉ in phần kết quả, không in nút), **Save as template** (tên miền, giấy phép, hồ sơ
   thành mẫu người dùng), **Add another user** (về bước đầu). Gửi thông tin đăng nhập qua thư: không làm, như BlueID (D56).
+- Bộ lọc Active users (2026-12-15, docs/11 M-055, M-056, M-057): ô **Department**, **Job title** (khớp đúng, không phân biệt hoa thường) và **Source**
+  (tạo tại đây / SCIM / LDAP / lần đăng nhập đầu) — `filter` của BlueID; nút **Filters** lưu chế độ xem + tìm kiếm + bộ lọc thành bộ lọc dùng chung
+  cho mọi quản trị viên của tổ chức, áp dụng lại, cập nhật, xoá (bảng `prefs.org_prefs`, cột `user_filters`; ghi `user.filter.*` vào nhật ký). Xuất CSV theo cùng bộ lọc.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

@@ -418,7 +418,11 @@
     "relevance_unknown": "Mức liên quan này không có trong danh sách.",
     "timing_unknown": "Thời điểm này không có trong danh sách.",
     "csv_column_unknown": "Tệp có cột mà liên hệ không có.",
-    "csv_columns_missing": "Tệp cần có cột displayName và email."
+    "csv_columns_missing": "Tệp cần có cột displayName và email.",
+    "filter_name_taken": "Đã có bộ lọc trùng tên",
+    "filter_name_invalid": "Đặt tên bộ lọc, tối đa 64 ký tự",
+    "source_invalid": "Chọn nguồn trong danh sách",
+    "too_many_filters": "Tổ chức đã có 50 bộ lọc. Xoá bớt một bộ trước."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -703,7 +707,10 @@
     "filter": {
       "domain": "Tên miền",
       "role": "Vai trò quản trị",
-      "location": "Quốc gia (mã)"
+      "location": "Quốc gia (mã)",
+      "department": "Phòng ban",
+      "jobTitle": "Chức danh",
+      "source": "Nguồn"
     },
     "viewLabel": "Chế độ xem",
     "templates": {
@@ -727,6 +734,25 @@
       "copyAll": "Chép mọi tên và mật khẩu",
       "copied": "Đã chép",
       "max": "tối đa 20 người mỗi lần"
+    },
+    "source": {
+      "LOCAL": "Tạo tại đây",
+      "SCIM": "Đồng bộ (SCIM)",
+      "LDAP_SYNC": "Đồng bộ (LDAP)",
+      "JIT": "Lần đăng nhập đầu"
+    },
+    "filters": {
+      "title": "Bộ lọc",
+      "active": "Bộ lọc: {{name}}",
+      "clear": "Hiện tất cả (bỏ bộ lọc đã lưu)",
+      "saveNew": "Lưu thành bộ lọc mới",
+      "edit": "Cập nhật {{name}} theo bộ lọc hiện tại",
+      "delete": "Xoá bộ lọc này",
+      "deleteTitle": "Xoá bộ lọc {{name}}?",
+      "deleteBody": "Các quản trị viên khác trong tổ chức sẽ không thấy bộ lọc này nữa. Người trong danh sách không bị thay đổi.",
+      "help": "Lưu chế độ xem, ô tìm và các bộ lọc đang chọn. Mọi quản trị viên trong tổ chức đều dùng được.",
+      "name": "Tên bộ lọc",
+      "saved": "Đã lưu bộ lọc {{name}}"
     }
   },
   "operation": {

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd';
-import { DownloadOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
+import { DownloadOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
-import { useCapabilities, useDomains, useLicenseOptions, useUserMutations, useUsers, useUserTemplates, type UserRow, type UserTemplate } from '../../api/users';
+import { useCapabilities, useDomains, useLicenseOptions, useUserFilters, useUserMutations, useUsers, useUserTemplates, type UserFilter, type UserRow, type UserTemplate } from '../../api/users';
 import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
 import { SourceState } from '../../components/SourceState';
@@ -20,6 +20,7 @@ import { useLabelledSelection } from '../../components/labelledSelection';
 
 const optionalColumns = ['jobTitle', 'department', 'office', 'usageLocation', 'accountType', 'createdAt', 'lastSignInAt'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
+const userSources = ['LOCAL', 'SCIM', 'LDAP_SYNC', 'JIT'];
 const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'];
 
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
@@ -34,6 +35,15 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [location, setLocation] = useState('');
   // One admin role at a time on the admins view ("Global admins", "Billing admins"… in the Microsoft 365 admin center).
   const [role, setRole] = useState<string>();
+  // Department, job title and source (synced or not) filters, and saved filters shared by the organization (docs/11 M-055, M-056, M-057).
+  const [department, setDepartment] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [source, setSource] = useState<string>();
+  const [activeFilter, setActiveFilter] = useState<UserFilter>();
+  const [filterForm, setFilterForm] = useState<{ id?: string; name: string } | null>(null);
+  // Text boxes keep their own typing; a new key shows the values of an applied saved filter.
+  const [inputsKey, setInputsKey] = useState(0);
+  const savedFilters = useUserFilters();
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -58,7 +68,58 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
 
   const cursor = cursors[cursors.length - 1];
   const roleFilter = view === 'admins' ? role : undefined;
-  const list = useUsers({ view, search, orderBy, top: 50, cursor, domain, location: location || undefined, role: roleFilter });
+  const list = useUsers({
+    view, search, orderBy, top: 50, cursor, domain, location: location || undefined, role: roleFilter,
+    department: department || undefined, jobTitle: jobTitle || undefined, source,
+  });
+  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location, department, jobTitle, source: source ?? '' }).toString();
+
+  const applyFilter = (f?: UserFilter) => {
+    setActiveFilter(f);
+    setView(f?.view ?? view);
+    setSearch(f?.search ?? '');
+    setDomain(f?.domain ?? undefined);
+    setLocation(f?.location ?? '');
+    setDepartment(f?.department ?? '');
+    setJobTitle(f?.jobTitle ?? '');
+    setSource(f?.source ?? undefined);
+    setRole(f?.role ?? undefined);
+    setInputsKey((k) => k + 1);
+    resetPaging();
+  };
+
+  const saveFilter = async () => {
+    if (!filterForm?.name.trim()) return;
+    const body = {
+      name: filterForm.name.trim(), view, search: search || null, domain: domain ?? null, location: location || null,
+      department: department || null, jobTitle: jobTitle || null, source: source ?? null, role: roleFilter ?? null,
+    };
+    try {
+      const saved = filterForm.id ? await savedFilters.update.mutateAsync({ id: filterForm.id, ...body }) : await savedFilters.create.mutateAsync(body);
+      setActiveFilter(saved);
+      setFilterForm(null);
+      void message.success(t('users.filters.saved', { name: saved.name }));
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  const confirmDeleteFilter = (f: UserFilter) =>
+    modal.confirm({
+      title: t('users.filters.deleteTitle', { name: f.name }),
+      content: t('users.filters.deleteBody'),
+      okText: t('users.filters.delete'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: async () => {
+        try {
+          await savedFilters.remove.mutateAsync(f.id);
+          applyFilter(undefined);
+        } catch (e) {
+          void message.error(errorText(t, e));
+        }
+      },
+    });
   const roles = useRoles(view === 'admins' && can(me, 'RolesRead'));
   const domains = useDomains();
   const caps = useCapabilities();
@@ -178,7 +239,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             {t('users.import.title')}
           </Button>
         )}
-        <Button icon={<DownloadOutlined />} href={`/api/users/export?view=${view}&search=${encodeURIComponent(search)}&domain=${encodeURIComponent(domain ?? '')}&location=${encodeURIComponent(location)}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
+        <Button icon={<DownloadOutlined />} href={`/api/users/export?${exportQuery}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
           {t('users.export')}
         </Button>
         <Button icon={<ReloadOutlined />} onClick={() => void list.refetch()} aria-label={t('users.refresh')} />
@@ -235,7 +296,38 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             <Button>{t('users.bulk.actions', { count: selected.length })}</Button>
           </Dropdown>
         )}
+        <Dropdown
+          menu={{
+            items: [
+              ...(savedFilters.list.data ?? []).map((f) => ({ key: f.id, label: f.name })),
+              ...((savedFilters.list.data ?? []).length > 0 ? [{ type: 'divider' as const }] : []),
+              ...(activeFilter ? [{ key: '__clear', label: t('users.filters.clear') }] : []),
+              ...(writable
+                ? [
+                    { key: '__new', label: t('users.filters.saveNew') },
+                    ...(activeFilter
+                      ? [
+                          { key: '__edit', label: t('users.filters.edit', { name: activeFilter.name }) },
+                          { key: '__delete', label: t('users.filters.delete'), danger: true },
+                        ]
+                      : []),
+                  ]
+                : []),
+            ],
+            onClick: ({ key }) => {
+              if (key === '__clear') applyFilter(undefined);
+              else if (key === '__new') setFilterForm({ name: '' });
+              else if (key === '__edit' && activeFilter) setFilterForm({ id: activeFilter.id, name: activeFilter.name });
+              else if (key === '__delete' && activeFilter) confirmDeleteFilter(activeFilter);
+              else applyFilter(savedFilters.list.data?.find((f) => f.id === key));
+            },
+          }}
+        >
+          <Button icon={<FilterOutlined />}>{activeFilter ? t('users.filters.active', { name: activeFilter.name }) : t('users.filters.title')}</Button>
+        </Dropdown>
         <Input.Search
+          key={`search-${inputsKey}`}
+          defaultValue={search}
           allowClear
           className="ba-search-inline"
           placeholder={t('users.search')}
@@ -273,6 +365,44 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             options={roles.data.roles.map((r) => ({ value: r.code, label: t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code }) }))}
           />
         )}
+        <Input.Search
+          key={`department-${inputsKey}`}
+          defaultValue={department}
+          allowClear
+          className="ba-filter-text"
+          maxLength={128}
+          aria-label={t('users.filter.department')}
+          placeholder={t('users.filter.department')}
+          onSearch={(v) => {
+            setDepartment(v.trim());
+            resetPaging();
+          }}
+        />
+        <Input.Search
+          key={`jobTitle-${inputsKey}`}
+          defaultValue={jobTitle}
+          allowClear
+          className="ba-filter-text"
+          maxLength={128}
+          aria-label={t('users.filter.jobTitle')}
+          placeholder={t('users.filter.jobTitle')}
+          onSearch={(v) => {
+            setJobTitle(v.trim());
+            resetPaging();
+          }}
+        />
+        <Select
+          allowClear
+          className="ba-filter-select"
+          aria-label={t('users.filter.source')}
+          placeholder={t('users.filter.source')}
+          value={source}
+          onChange={(v?: string) => {
+            setSource(v);
+            resetPaging();
+          }}
+          options={userSources.map((v) => ({ value: v, label: t(`users.source.${v}`) }))}
+        />
         <Input
           allowClear
           className="ba-filter-code"
@@ -369,6 +499,24 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           value={newDomain}
           onChange={setNewDomain}
           options={(domains.data?.ok ? (domains.data.value ?? []) : []).filter((d) => d.verified).map((d) => ({ value: d.name, label: d.unicodeName ?? d.name }))}
+        />
+      </Modal>
+      <Modal
+        open={filterForm !== null}
+        title={filterForm?.id ? t('users.filters.edit', { name: activeFilter?.name ?? '' }) : t('users.filters.saveNew')}
+        okText={t('common.save')}
+        cancelText={t('home.cancel')}
+        okButtonProps={{ disabled: !filterForm?.name.trim(), loading: savedFilters.create.isPending || savedFilters.update.isPending }}
+        onCancel={() => setFilterForm(null)}
+        onOk={() => void saveFilter()}
+      >
+        <Typography.Paragraph type="secondary">{t('users.filters.help')}</Typography.Paragraph>
+        <Input
+          aria-label={t('users.filters.name')}
+          placeholder={t('users.filters.name')}
+          maxLength={64}
+          value={filterForm?.name ?? ''}
+          onChange={(e) => setFilterForm((f) => (f ? { ...f, name: e.target.value } : f))}
         />
       </Modal>
       {adding && (

@@ -30,7 +30,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 31 | 15 | 4 | 2 | 0 | 52 |
+| 3. Users | 33 | 14 | 3 | 2 | 0 | 52 |
 | 4. Teams & groups | 16 | 8 | 6 | 3 | 0 | 33 |
 | 5. Roles | 5 | 4 | 1 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
 | 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **113** | **60** | **27** | **31** | **72** | **303** |
+| **Tổng** | **115** | **59** | **26** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -114,9 +114,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-052 | Users > Active users — User list with sortable columns | Có | `/users` (A-010), sắp xếp `users.sort` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-053 | Users > Active users — Choose columns | Có | "Choose columns" (A-010) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-054 | Users > Active users — Filter set: standard filters | Một phần | Chế độ xem tất cả/thành viên/khách/tài nguyên/bị chặn/quản trị/có-không giấy phép (A-010); **lọc theo từng vai trò** ở chế độ Admins (2026-12-14, `Admins_view_lists_the_holders_of_one_role`, E2E `Lists_the_holders_of_one_admin_role`); còn thiếu "Users with errors" — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/add-users |
-| M-055 | Users > Active users — Filter set > New filter (custom filter pane) | Một phần | Lọc tên miền, quốc gia (A-010); chưa có chế độ xem tuỳ chỉnh lưu lại, lọc phòng ban/chức danh/thành phố | L/microsoft-365/admin/add-users/add-users |
-| M-056 | Users > Active users — Custom filter "Other conditions" | Một phần | Có "không giấy phép"; chưa có "chỉ người đồng bộ", "có lỗi", "không giấy phép nhưng còn hộp thư" — cần yêu cầu mới sang BlueID; cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/add-users |
-| M-057 | Users > Active users — Edit filter / ⋯ > Delete (custom view) | Chưa | Chưa có chế độ xem tuỳ chỉnh | L/microsoft-365/admin/add-users/add-users |
+| M-055 | Users > Active users — Filter set > New filter (custom filter pane) | Có | Lọc tên miền, quốc gia (A-010), **phòng ban, chức danh, nguồn** (`filter` của BlueID, mục 8.3); **lưu bộ lọc** cho cả tổ chức (nút Filters, `prefs.org_prefs.user_filters`, mỗi lần ghi một dòng kiểm toán); `Department_job_title_and_source_filter_the_list_and_filters_are_saved_for_the_organization`, E2E `Saves_a_filter_of_active_users_and_applies_it_again` (2026-12-15). Thành phố: BlueID chưa có thuộc tính lọc `city` — chỉ lọc được văn phòng | L/microsoft-365/admin/add-users/add-users |
+| M-056 | Users > Active users — Custom filter "Other conditions" | Một phần | Có "không giấy phép" và **"chỉ người đồng bộ"** (lọc Nguồn: SCIM, LDAP, đăng nhập lần đầu; 2026-12-15); chưa có "có lỗi", "không giấy phép nhưng còn hộp thư" — cần yêu cầu mới sang BlueID; cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/add-users |
+| M-057 | Users > Active users — Edit filter / ⋯ > Delete (custom view) | Có | Filters › "Update … with the current filter" và "Delete this filter" (đổi tên qua cùng hộp lưu); 2026-12-15, cùng phép thử với M-055 | L/microsoft-365/admin/add-users/add-users |
 | M-058 | Users > Active users — Search (list > 2,000 users) | Có | Ô tìm `users.search` (A-010) | L/microsoft-365/admin/add-users/add-users |
 | M-059 | Users > Add a user (wizard) — Step 1 Set up the basics | Có | A-011; `Phase2UsersTests.Add_user_with_license_end_to_end_and_products_provision` | L/microsoft-365/admin/add-users/add-users |
 | M-060 | Users > Add a user (wizard) — Step 2 Assign product licenses | Một phần | Chọn giấy phép, ghế còn lại (A-011); không tắt từng ứng dụng trong gói — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/add-users |
@@ -442,8 +442,8 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 5. **M-054** (Users, Một phần) — Users > Active users — Filter set: standard filters: Thêm chế độ xem theo vai trò (từ `admin-role-assignments`); "có lỗi" cần BlueID trả lỗi giấy phép.
 6. ~~**M-072**~~ (Users, Xong 2026-12-14) — Users > Active users (multi-select) — Change domains: Thao tác nền gọi đổi tên đăng nhập (A-013) cho từng người đã chọn.
 7. **M-063** (Users, Một phần) — Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user: Trang Xong: nút In (trang in không lưu), Lưu thành mẫu (A-018), Thêm người khác.
-8. **M-055** (Users, Một phần) — Users > Active users — Filter set > New filter (custom filter pane): Lưu bộ lọc theo tổ chức trong `prefs.org_prefs`; thêm lọc phòng ban/chức danh nếu `filter` của BlueID nhận.
-9. **M-057** (Users, Chưa) — Users > Active users — Edit filter / ⋯ > Delete (custom view): Sửa/xoá chế độ xem tuỳ chỉnh (cùng việc lưu bộ lọc).
+8. ~~**M-055**~~ (Users, Xong 2026-12-14) — Users > Active users — Filter set > New filter (custom filter pane): Lưu bộ lọc theo tổ chức trong `prefs.org_prefs`; thêm lọc phòng ban/chức danh nếu `filter` của BlueID nhận.
+9. ~~**M-057**~~ (Users, Xong 2026-12-14) — Users > Active users — Edit filter / ⋯ > Delete (custom view): Sửa/xoá chế độ xem tuỳ chỉnh (cùng việc lưu bộ lọc).
 10. **M-064** (Users, Một phần) — Users > Add multiple users — Add users via rows on the page: Lưới nhập trực tiếp dùng chung bộ kiểm dòng của A-012.
 11. **M-066** (Users, Một phần) — Users > Add multiple users — Licenses step + Review > Add users: Bước "Giấy phép cho mọi dòng" trước khi chạy nhập CSV.
 12. **M-056** (Users, Một phần) — Users > Active users — Custom filter "Other conditions": Chế độ xem "đồng bộ" theo nguồn SCIM khi BlueID trả trường nguồn.

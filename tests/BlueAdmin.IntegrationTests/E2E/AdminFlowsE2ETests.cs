@@ -262,6 +262,58 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Saves_a_filter_of_active_users_and_applies_it_again()
+    {
+        // "Filter set > New filter", then pick, edit or delete the custom view (docs/11 M-055, M-057).
+        var tag = "fui" + Guid.NewGuid().ToString("N")[..6];
+        var inDept = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "a@acme.test", "Dept " + tag + " A");
+        inDept.Department = "Finance " + tag;
+        var outside = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "b@acme.test", "Dept " + tag + " B");
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            var department = page.GetByRole(AriaRole.Searchbox, new() { Name = "Department" });
+            await department.FillAsync("Finance " + tag);
+            await department.PressAsync("Enter");
+            var rowA = page.GetByRole(AriaRole.Row).Filter(new() { HasText = inDept.DisplayName });
+            var rowB = page.GetByRole(AriaRole.Row).Filter(new() { HasText = outside.DisplayName });
+            await rowA.WaitForAsync(new() { Timeout = 20_000 });
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Filters" }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Save as a new filter" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Save as a new filter" });
+            await dialog.GetByLabel("Filter name").FillAsync("Finance " + tag);
+            await AssertAccessibleAsync(page, "save a filter");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            var active = page.GetByRole(AriaRole.Button, new() { Name = "Filter: Finance " + tag });
+            await active.WaitForAsync(new() { Timeout = 20_000 });
+
+            await active.ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Show all (no saved filter)" }).ClickAsync();
+            (await department.InputValueAsync()).Should().BeEmpty();
+            await page.GetByPlaceholder("Search by name or user name").FillAsync("Dept " + tag);
+            await page.Keyboard.PressAsync("Enter");
+            await rowB.WaitForAsync(new() { Timeout = 20_000 });
+
+            await page.GetByRole(AriaRole.Button, new() { Name = "Filters" }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Finance " + tag }).ClickAsync();
+            await rowB.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            await rowA.WaitForAsync(new() { Timeout = 20_000 });
+            (await department.InputValueAsync()).Should().Be("Finance " + tag);
+
+            await active.ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Delete this filter" }).ClickAsync();
+            await page.GetByRole(AriaRole.Dialog, new() { Name = $"Delete the filter Finance {tag}?" }).GetByRole(AriaRole.Button, new() { Name = "Delete this filter" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Filters" }).WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Moves_selected_people_to_another_domain()
     {
         // "Change domains" for selected people in the Microsoft 365 admin center (docs/11 M-072).

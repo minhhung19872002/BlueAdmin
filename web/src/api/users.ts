@@ -190,6 +190,9 @@ export interface UserQuery {
   domain?: string;
   location?: string;
   role?: string;
+  department?: string;
+  jobTitle?: string;
+  source?: string;
 }
 
 const qs = (o: Record<string, string | number | boolean | null | undefined>) =>
@@ -315,6 +318,35 @@ export interface UserTemplateInput {
 export interface UserTemplate extends UserTemplateInput {
   id: string;
   updatedAt: string | null;
+}
+
+export interface UserFilterInput {
+  name: string;
+  view: string;
+  search: string | null;
+  domain: string | null;
+  location: string | null;
+  department: string | null;
+  jobTitle: string | null;
+  source: string | null;
+  role: string | null;
+}
+
+export interface UserFilter extends UserFilterInput {
+  id: string;
+  updatedAt: string | null;
+}
+
+/** Saved filters of Active users, shared by the organization's admins (docs/11 M-055, M-057). */
+export function useUserFilters() {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['userFilters'] });
+  return {
+    list: useQuery({ queryKey: ['userFilters'], queryFn: ({ signal }) => http.get<UserFilter[]>('/api/users/filters', signal) }),
+    create: useMutation({ mutationFn: (v: UserFilterInput) => http.post<UserFilter>('/api/users/filters', v), onSuccess: refresh }),
+    update: useMutation({ mutationFn: ({ id, ...v }: UserFilterInput & { id: string }) => http.put<UserFilter>(`/api/users/filters/${encodeURIComponent(id)}`, v), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/filters/${encodeURIComponent(id)}`), onSuccess: refresh }),
+  };
 }
 
 /** User templates (admin center "User templates"): BlueAdmin's own saved defaults for adding people. */

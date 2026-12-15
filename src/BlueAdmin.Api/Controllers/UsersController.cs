@@ -19,15 +19,18 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersRead)]
     public Task<UserListDto> List([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? orderBy = null,
         [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool count = false, [FromQuery] string? domain = null,
-        [FromQuery] string? location = null, [FromQuery] string? role = null, CancellationToken ct = default) =>
-        mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count, domain, location, role), ct);
+        [FromQuery] string? location = null, [FromQuery] string? role = null, [FromQuery] string? department = null, [FromQuery] string? jobTitle = null,
+        [FromQuery] string? source = null, CancellationToken ct = default) =>
+        mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count, domain, location, role, department, jobTitle, source), ct);
 
     [HttpGet("export")]
     [RequirePermission(Permission.UsersRead)]
     public async Task<IActionResult> Export([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? columns = null,
-        [FromQuery] string? domain = null, [FromQuery] string? location = null, CancellationToken ct = default)
+        [FromQuery] string? domain = null, [FromQuery] string? location = null, [FromQuery] string? department = null, [FromQuery] string? jobTitle = null,
+        [FromQuery] string? source = null, CancellationToken ct = default)
     {
-        var csv = await mediator.Send(new ExportUsers(view, search, (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), domain, location), ct);
+        var csv = await mediator.Send(new ExportUsers(view, search, (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), domain, location,
+            department, jobTitle, source), ct);
         return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{view}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
@@ -90,6 +93,27 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     public async Task<IActionResult> DeleteTemplate(Guid id, CancellationToken ct)
     {
         await mediator.Send(new DeleteUserTemplate(id), ct);
+        return NoContent();
+    }
+
+    /// <summary>Saved filters of Active users, shared by the organization's admins (docs/11 M-055, M-057).</summary>
+    [HttpGet("filters")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<IReadOnlyList<UserFilterDto>> Filters(CancellationToken ct) => mediator.Send(new GetUserFilters(), ct);
+
+    [HttpPost("filters")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<UserFilterDto> CreateFilter([FromBody] UserFilterInput body, CancellationToken ct) => mediator.Send(new SaveUserFilter(null, body), ct);
+
+    [HttpPut("filters/{id:guid}")]
+    [RequirePermission(Permission.UsersWrite)]
+    public Task<UserFilterDto> UpdateFilter(Guid id, [FromBody] UserFilterInput body, CancellationToken ct) => mediator.Send(new SaveUserFilter(id, body), ct);
+
+    [HttpDelete("filters/{id:guid}")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> DeleteFilter(Guid id, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteUserFilter(id), ct);
         return NoContent();
     }
 

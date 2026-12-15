@@ -406,6 +406,57 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Department_job_title_and_source_filter_the_list_and_filters_are_saved_for_the_organization()
+    {
+        // "Filter set > New filter" of Active users in the Microsoft 365 admin center (docs/11 M-055, M-056, M-057).
+        var tag = Unique("flt");
+        var sales = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "a@acme.test", "Filter A " + tag);
+        sales.Department = "Sales " + tag;
+        sales.JobTitle = "Rep";
+        var synced = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "b@acme.test", "Filter B " + tag);
+        synced.Department = "Sales " + tag;
+        synced.JobTitle = "Lead";
+        synced.Source = "SCIM";
+        fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "c@acme.test", "Filter C " + tag).Department = "Ops " + tag;
+
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        async Task<List<string?>> IdsAsync(string query) =>
+            (await b.GetJsonAsync<JsonElement>("/api/users?view=active&top=200&search=" + Uri.EscapeDataString("Filter ") + "&" + query)).GetProperty("users").GetProperty("value")
+                .EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToList();
+        (await IdsAsync("department=" + Uri.EscapeDataString("sales " + tag))).Should().BeEquivalentTo([sales.Id, synced.Id], "department matches whatever the case");
+        (await IdsAsync("department=" + Uri.EscapeDataString("Sales " + tag) + "&jobTitle=Lead")).Should().Equal(synced.Id);
+        (await IdsAsync("department=" + Uri.EscapeDataString("Sales " + tag) + "&source=SCIM")).Should().Equal(synced.Id);
+        (await b.GetAsync("/api/users?view=active&source=ldap")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var csv = await (await b.GetAsync("/api/users/export?view=active&columns=displayName&department=" + Uri.EscapeDataString("Ops " + tag))).Content.ReadAsStringAsync();
+        csv.Should().Contain("Filter C " + tag).And.NotContain("Filter A " + tag);
+
+        var name = "Sales " + tag;
+        var created = await b.SendAsync(HttpMethod.Post, "/api/users/filters", new { name, view = "active", department = "Sales " + tag, source = "SCIM" });
+        created.StatusCode.Should().Be(HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+        var id = (await Json(created)).GetProperty("id").GetString()!;
+        (await b.SendAsync(HttpMethod.Post, "/api/users/filters", new { name = name.ToUpperInvariant(), view = "active" })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/filters", new { name = tag + "x", view = "nope" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/filters", new { name = tag + "y", view = "active", role = "GLOBAL_ADMIN" })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "a role belongs to the admins view");
+        var updated = await b.SendAsync(HttpMethod.Put, $"/api/users/filters/{id}", new { name, view = "active", department = "Sales " + tag, jobTitle = "Rep" });
+        updated.StatusCode.Should().Be(HttpStatusCode.OK, await updated.Content.ReadAsStringAsync());
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var seen = (await helpdesk.GetJsonAsync<JsonElement>("/api/users/filters")).EnumerateArray().Single(f => f.GetProperty("id").GetString() == id);
+        seen.GetProperty("jobTitle").GetString().Should().Be("Rep", "every admin of the organization sees the saved filter");
+        seen.GetProperty("source").ValueKind.Should().Be(JsonValueKind.Null);
+        (await helpdesk.SendAsync(HttpMethod.Delete, $"/api/users/filters/{id}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using (var other = await fx.SignInAsync(fx.OtherTenantAdmin))
+        {
+            (await other.GetJsonAsync<JsonElement>("/api/users/filters")).EnumerateArray().Should().NotContain(f => f.GetProperty("id").GetString() == id);
+        }
+
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/filters/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await fx.AuditCountAsync("user.filter.create", id)).Should().Be(1);
+        (await fx.AuditCountAsync("user.filter.update", id)).Should().Be(1);
+        (await fx.AuditCountAsync("user.filter.delete", id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Csv_import_validates_rows_then_creates_in_background()
     {
         using var b = await fx.SignInAsync(fx.UserAdmin);
