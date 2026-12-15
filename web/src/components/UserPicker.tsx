@@ -19,6 +19,8 @@ export function UserPicker(props: {
   multiple?: boolean;
   disabled?: boolean;
   initialOptions?: UserOption[];
+  /** Names of people already chosen (shown on their tags only, never listed again). */
+  labels?: UserOption[];
   /** The chosen people with their names (multiple mode), for a summary elsewhere. */
   onChangeOptions?: (options: UserOption[]) => void;
 }) {
@@ -32,10 +34,8 @@ export function UserPicker(props: {
     enabled: search.length >= 2,
   });
   const fresh = (found.data?.users.value ?? []).map((u) => ({ value: u.id, label: `${u.displayName} (${u.userPrincipalName})` }));
-  const chosen = (Array.isArray(props.value) ? props.value : props.value ? [props.value] : [])
-    .filter((id) => known[id])
-    .map((id) => ({ value: id, label: known[id] }));
-  const options: UserOption[] = [...(props.initialOptions ?? []), ...chosen, ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
+  // Chosen people are not put back in the list: Enter on the first option would take them out again.
+  const options: UserOption[] = [...(props.initialOptions ?? []), ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
   return (
     <Select
       showSearch
@@ -47,9 +47,10 @@ export function UserPicker(props: {
       value={props.value}
       disabled={props.disabled}
       filterOption={false}
+      labelRender={(l) => known[String(l.value)] ?? props.labels?.find((o) => o.value === l.value)?.label ?? l.label ?? String(l.value)}
       onSearch={setSearch}
       onChange={(v: string | string[] | undefined) => {
-        const labels = { ...known, ...Object.fromEntries(options.map((o) => [o.value, o.label])) };
+        const labels = { ...Object.fromEntries((props.labels ?? []).map((o) => [o.value, o.label])), ...known, ...Object.fromEntries(options.map((o) => [o.value, o.label])) };
         setKnown(labels);
         if (Array.isArray(v)) {
           props.onChangeMany?.(v);

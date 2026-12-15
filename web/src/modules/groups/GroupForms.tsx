@@ -113,7 +113,7 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
               multiple
               label={t('groups.wizard.owners')}
               value={owners.map((o) => o.value)}
-              initialOptions={owners}
+              labels={owners}
               onChange={() => undefined}
               onChangeOptions={setOwners}
             />
@@ -128,7 +128,7 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
                 multiple
                 label={t('groups.wizard.members')}
                 value={people.map((o) => o.value)}
-                initialOptions={people}
+                labels={people}
                 onChange={() => undefined}
                 onChangeOptions={setPeople}
               />
