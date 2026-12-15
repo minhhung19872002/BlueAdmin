@@ -350,6 +350,40 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Searches_roles_and_compares_up_to_three()
+    {
+        // Search and "Compare roles" of Role assignments in the Microsoft 365 admin center (docs/11 M-139, M-141).
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/roles");
+            var search = page.GetByRole(AriaRole.Searchbox, new() { Name = "Search roles" });
+            await search.FillAsync("billing");
+            await page.GetByRole(AriaRole.Cell, new() { Name = "Billing administrator", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            (await page.GetByRole(AriaRole.Cell, new() { Name = "Helpdesk administrator", Exact = true }).CountAsync()).Should().Be(0);
+            await search.FillAsync("");
+            await page.GetByRole(AriaRole.Cell, new() { Name = "Helpdesk administrator", Exact = true }).WaitForAsync();
+
+            var compare = page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Compare roles") });
+            (await compare.IsDisabledAsync()).Should().BeTrue("two roles at least");
+            await page.GetByRole(AriaRole.Checkbox, new() { Name = "Compare Global administrator" }).CheckAsync();
+            await page.GetByRole(AriaRole.Checkbox, new() { Name = "Compare Billing administrator" }).CheckAsync();
+            await page.GetByRole(AriaRole.Checkbox, new() { Name = "Compare Helpdesk administrator" }).CheckAsync();
+            (await page.GetByRole(AriaRole.Checkbox, new() { Name = "Compare User administrator" }).IsDisabledAsync()).Should().BeTrue("three at most");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Compare roles (3 of 3)" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Compare roles" });
+            await dialog.GetByRole(AriaRole.Columnheader, new() { Name = "Billing administrator" }).WaitForAsync();
+            (await dialog.GetByRole(AriaRole.Img, new() { Name = "Allowed" }).CountAsync()).Should().BeGreaterThan(0);
+            (await dialog.GetByRole(AriaRole.Cell, new() { Name = "—", Exact = true }).CountAsync()).Should().BeGreaterThan(0, "Billing administrator cannot do everything the Global administrator can");
+            await AssertAccessibleAsync(page, "compare roles");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Moves_selected_people_to_another_domain()
     {
         // "Change domains" for selected people in the Microsoft 365 admin center (docs/11 M-072).

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, App, Button, Form, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
-import { CloseOutlined, DownloadOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Form, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { CheckOutlined, CloseOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles, type ProductRole, type Role, type RoleHolder } from '../../api/groups';
@@ -18,10 +18,20 @@ export function RolesPage() {
   const admin = useRoleAdmin();
   const [assigning, setAssigning] = useState<{ role?: string; product?: ProductRole }>();
   const [tab, setTab] = useState<'blueid' | 'products'>('blueid');
+  // Search and "Compare roles" (up to three) of Role assignments in the Microsoft 365 admin center (docs/11 M-139, M-141).
+  const [query, setQuery] = useState('');
+  const [comparing, setComparing] = useState<string[]>([]);
+  const [showCompare, setShowCompare] = useState(false);
   if (roles.isError) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
   const d = roles.data;
   const canAssign = !!d?.assign.available;
   const roleName = (r: Pick<Role, 'code' | 'displayName'>) => t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code });
+
+  const q = query.trim().toLocaleLowerCase();
+  const matches = (...texts: (string | null | undefined)[]) => q === '' || texts.some((x) => x?.toLocaleLowerCase().includes(q));
+  const shownRoles = (d?.roles ?? []).filter((r) => matches(roleName(r), r.code, t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' })));
+  const shownProductRoles = (d?.productRoles.value ?? []).filter((r) => matches(r.displayName, r.code, r.description, r.product ? t(`systems.${r.product}`, { defaultValue: r.product }) : null));
+  const compared = (d?.roles ?? []).filter((r) => comparing.includes(r.code));
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.code === 'reauth_required') window.location.assign(signInUrl(undefined, true));
@@ -89,6 +99,21 @@ export function RolesPage() {
           </Space>
           {/* By where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031).
               Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
+          <Space wrap className="ba-toolbar">
+            <Input.Search
+              allowClear
+              className="ba-search-inline"
+              placeholder={t('roles.search')}
+              aria-label={t('roles.search')}
+              onChange={(e) => setQuery(e.target.value)}
+              onSearch={setQuery}
+            />
+            {tab === 'blueid' && (
+              <Button disabled={comparing.length < 2} onClick={() => setShowCompare(true)}>
+                {t('roles.compare.button', { count: comparing.length })}
+              </Button>
+            )}
+          </Space>
           <Segmented
             className="ba-gap"
             aria-label={t('roles.sourceLabel')}
@@ -107,7 +132,17 @@ export function RolesPage() {
                     rowKey="code"
                     loading={roles.isFetching}
                     pagination={false}
-                    dataSource={d.roles}
+                    dataSource={shownRoles}
+                    rowSelection={{
+                      selectedRowKeys: comparing,
+                      hideSelectAll: true,
+                      onChange: (k) => setComparing((k as string[]).slice(0, 3)),
+                      getCheckboxProps: (r: Role) =>
+                        ({
+                          'aria-label': t('roles.compare.pick', { name: roleName(r) }),
+                          disabled: comparing.length >= 3 && !comparing.includes(r.code),
+                        }) as Record<string, string | boolean>,
+                    }}
                     expandable={{
                       expandedRowRender: (r) => (
                         <Space wrap>
@@ -147,7 +182,7 @@ export function RolesPage() {
                     <Table<ProductRole>
                       rowKey={(r) => r.resourceId + '/' + r.code}
                       pagination={false}
-                      dataSource={d.productRoles.value ?? []}
+                      dataSource={shownProductRoles}
                       columns={[
                         { title: t('billing.col.product'), dataIndex: 'product', render: (v: string | null) => (v ? t(`systems.${v}`, { defaultValue: v }) : '') },
                         { title: t('roles.col.name'), key: 'name', render: (_, r) => r.displayName ?? r.code },
@@ -179,6 +214,36 @@ export function RolesPage() {
                 ),
               },
           ].find((section) => section.key === tab)?.children}
+          <Modal
+            open={showCompare}
+            width={880}
+            title={t('roles.compare.title')}
+            footer={<Button onClick={() => setShowCompare(false)}>{t('common.close')}</Button>}
+            onCancel={() => setShowCompare(false)}
+          >
+            <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('roles.compare.title')}>
+              <Table<{ permission: string }>
+                size="small"
+                rowKey="permission"
+                pagination={false}
+                dataSource={[...new Set(compared.flatMap((r) => r.permissions))].sort().map((permission) => ({ permission }))}
+                columns={[
+                  { title: t('roles.compare.permission'), key: 'permission', render: (_, x) => t(`roles.permission.${x.permission}`, { defaultValue: x.permission }) },
+                  ...compared.map((r) => ({
+                    title: roleName(r),
+                    key: r.code,
+                    align: 'center' as const,
+                    render: (_: unknown, x: { permission: string }) =>
+                      r.permissions.includes(x.permission) ? (
+                        <CheckOutlined aria-label={t('roles.compare.yes')} />
+                      ) : (
+                        <Typography.Text type="secondary">{t('roles.compare.no')}</Typography.Text>
+                      ),
+                  })),
+                ]}
+              />
+            </div>
+          </Modal>
           {assigning && (
             <AssignRoleModal
               roles={d.roles}

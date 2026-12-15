@@ -999,7 +999,16 @@
       "blueid": "BlueID roles",
       "products": "Product roles"
     },
-    "export": "Export admin list"
+    "export": "Export admin list",
+    "search": "Search roles",
+    "compare": {
+      "button": "Compare roles ({{count}} of 3)",
+      "pick": "Compare {{name}}",
+      "title": "Compare roles",
+      "permission": "What the role allows",
+      "yes": "Allowed",
+      "no": "—"
+    }
   },
   "billing": {
     "help": "Products your organization uses and their licenses. Seats bought and used come from BlueID.",

@@ -32,7 +32,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
 | 4. Teams & groups | 17 | 7 | 6 | 3 | 0 | 33 |
-| 5. Roles | 5 | 4 | 1 | 0 | 1 | 11 |
+| 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
 | 7. Billing | 6 | 5 | 5 | 14 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
 | 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **118** | **56** | **26** | **31** | **72** | **303** |
+| **Tổng** | **120** | **55** | **25** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -173,7 +173,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-106 | Active teams & groups — Tab: Security groups | Có | Tab Bảo mật (A-022) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-107 | Active teams & groups — Mail-enabled security group type | Có | Loại "Mail-enabled security" (A-020) | L/microsoft-365/admin/create-groups/compare-groups |
 | M-108 | Active teams & groups — Filter > Ownerless groups | Có | Công tắc "Only groups without an owner" ở Active teams & groups: BlueAdmin đọc chủ của từng nhóm (tối đa 500 nhóm theo loại và tìm kiếm); `Ownerless_filter_lists_only_groups_nobody_owns` (2026-12-14) | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
-| M-109 | Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group | Có | Trình 5 bước: Cơ bản (loại, tên, mô tả, kiểu thành viên/luật) → Chủ nhóm → Thành viên (bỏ qua với nhóm động) → Cài đặt (địa chỉ thư, quyền riêng tư) → Xem lại; tạo nhóm ở BlueID rồi thêm từng chủ/thành viên qua API có kiểm toán; E2E `Creates_a_group_gives_it_a_licence_and_deletes_it` (2026-12-15) | L/microsoft-365/admin/create-groups/create-groups |
+| M-109 | Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group | Có | Trình 5 bước: Cơ bản (loại, tên, mô tả, kiểu thành viên/luật) → Chủ nhóm → Thành viên (bỏ qua với nhóm động) → Cài đặt (địa chỉ thư, quyền riêng tư) → Xem lại; tạo nhóm ở BlueID rồi thêm từng chủ/thành viên qua API có kiểm toán; E2E `Creates_a_group_gives_it_a_licence_and_deletes_it` (2026-12-15); không tạo không gian BlueChat kèm (A-022) | L/microsoft-365/admin/create-groups/create-groups |
 | M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Một phần | Tạo nhóm phân phối (A-020); thiếu "cho người ngoài gửi thư" — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/setup/create-distribution-lists |
 | M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Một phần | Tạo nhóm bảo mật (A-020); thiếu tuỳ chọn "gán được vai trò" — BlueID: B-10 | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-112 | Group pane > General tab — Edit name and description | Có | Sửa tên/mô tả (A-020) | L/microsoft-365/admin/create-groups/manage-groups |
@@ -208,9 +208,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|
 | M-137 | Roles > Role assignments — Tabs: Microsoft Entra ID, Exchange, Intune, Billing | Có | Tab nguồn BlueID / sản phẩm (A-031) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-138 | Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups | Một phần | Gán cho người (A-030); vai trò sản phẩm cho nhóm; vai trò BlueID cho nhóm chưa — BlueID: B-10 | L/microsoft-365/admin/add-users/admin-roles-page |
-| M-139 | Roles > Role assignments — Compare roles (up to 3) | Chưa | Chưa so sánh vai trò | L/microsoft-365/admin/add-users/admin-roles-page |
+| M-139 | Roles > Role assignments — Compare roles (up to 3) | Có | Chọn tối đa 3 vai trò (ô chọn ở bảng vai trò BlueID) → **Compare roles**: bảng từng quyền BlueAdmin (`roles.permission`) × vai trò; E2E `Searches_roles_and_compares_up_to_three` (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-140 | Roles > Role assignments — Export admin list | Có | A-031 "Xuất danh sách quản trị" | L/microsoft-365/admin/add-users/admin-roles-page |
-| M-141 | Roles > Role assignments — Search / Filter | Một phần | Chuyển theo nguồn; chưa có ô tìm vai trò/người giữ | L/microsoft-365/admin/add-users/admin-roles-page |
+| M-141 | Roles > Role assignments — Search / Filter | Có | Ô **Search roles** lọc cả vai trò BlueID và vai trò sản phẩm theo tên, mã, mô tả, sản phẩm (phía máy khách); cùng phép thử với M-139 (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-142 | Roles > Role assignments — Role descriptions (built-in roles list) | Có | `roles.description` (A-030) | L/microsoft-365/admin/add-users/about-admin-roles |
 | M-143 | Roles > Administrative units — Create or delete administrative units | Có | `/roles/org-units` (A-032) | L/entra/identity/role-based-access-control/administrative-units |
 | M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — cần yêu cầu mới sang BlueID | L/entra/identity/role-based-access-control/administrative-units |
@@ -454,8 +454,8 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 17. ~~**M-109**~~ (Teams & groups, Xong 2026-12-14) — Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group: Tách biểu mẫu tạo nhóm thành các bước Cơ bản → Chủ → Thành viên → Cài đặt → Xem lại.
 18. **M-123** (Teams & groups, Một phần) — Shared mailbox pane — Basic information > Edit: Kiểm `PATCH` tài khoản tài nguyên của BlueID; thêm "Sửa tên" ở khung hộp thư dùng chung.
 19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
-20. **M-139** (Roles, Chưa) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
-21. **M-141** (Roles, Một phần) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
+20. ~~**M-139**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
+21. ~~**M-141**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
 22. **M-146** (Roles, Một phần) — Roles > Administrative units — AU-scoped admin abilities: Ẩn/khóa thao tác ngoài đơn vị khi người dùng chỉ có vai trò theo đơn vị.
 23. **M-205** (Domains / Integrated apps, Một phần) — Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents): Bảng "điều khiển được gì" theo loại ứng dụng trong trang trợ giúp của Ứng dụng tích hợp.
 24. **M-215** (Org settings, Một phần) — Org settings > Services — Adoption Score: Công tắc "Điểm áp dụng" ở Cài đặt › Dịch vụ (lưu `org_prefs`, ẩn trang khi tắt).

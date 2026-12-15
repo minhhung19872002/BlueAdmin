@@ -102,6 +102,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   gán cùng giấy phép cho mọi dòng; dòng gõ tay hay đã sửa phải **Check again** trước khi **Add N users**.
 - Add a group thành trình 5 bước (2026-12-15, docs/11 M-109): Basics → Owners → Members → Settings → Review → **Create group**; chủ và thành viên
   được thêm sau khi BlueID tạo nhóm (mỗi người một lời gọi có kiểm toán; lỗi từng người báo lại, thêm tiếp ở khung nhóm).
+- Vai trò (2026-12-15, docs/11 M-139, M-141): ô **Search roles** và **Compare roles** (tối đa 3 vai trò, bảng quyền × vai trò) trên trang Roles.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

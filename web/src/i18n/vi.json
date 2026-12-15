@@ -999,7 +999,16 @@
       "blueid": "Vai trò BlueID",
       "products": "Vai trò sản phẩm"
     },
-    "export": "Xuất danh sách quản trị"
+    "export": "Xuất danh sách quản trị",
+    "search": "Tìm vai trò",
+    "compare": {
+      "button": "So sánh vai trò ({{count}}/3)",
+      "pick": "So sánh {{name}}",
+      "title": "So sánh vai trò",
+      "permission": "Vai trò được làm gì",
+      "yes": "Được phép",
+      "no": "—"
+    }
   },
   "billing": {
     "help": "Sản phẩm tổ chức đang dùng và giấy phép. Số ghế đã mua, đã dùng lấy từ BlueID.",
