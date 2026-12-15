@@ -31,7 +31,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
-| 4. Teams & groups | 16 | 8 | 6 | 3 | 0 | 33 |
+| 4. Teams & groups | 17 | 7 | 6 | 3 | 0 | 33 |
 | 5. Roles | 5 | 4 | 1 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
 | 7. Billing | 6 | 5 | 5 | 14 | 3 | 33 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
 | 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **117** | **57** | **26** | **31** | **72** | **303** |
+| **Tổng** | **118** | **56** | **26** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -173,7 +173,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-106 | Active teams & groups — Tab: Security groups | Có | Tab Bảo mật (A-022) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-107 | Active teams & groups — Mail-enabled security group type | Có | Loại "Mail-enabled security" (A-020) | L/microsoft-365/admin/create-groups/compare-groups |
 | M-108 | Active teams & groups — Filter > Ownerless groups | Có | Công tắc "Only groups without an owner" ở Active teams & groups: BlueAdmin đọc chủ của từng nhóm (tối đa 500 nhóm theo loại và tìm kiếm); `Ownerless_filter_lists_only_groups_nobody_owns` (2026-12-14) | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
-| M-109 | Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group | Một phần | Tạo nhóm một biểu mẫu (A-020); không tạo không gian BlueChat kèm (A-022) | L/microsoft-365/admin/create-groups/create-groups |
+| M-109 | Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group | Có | Trình 5 bước: Cơ bản (loại, tên, mô tả, kiểu thành viên/luật) → Chủ nhóm → Thành viên (bỏ qua với nhóm động) → Cài đặt (địa chỉ thư, quyền riêng tư) → Xem lại; tạo nhóm ở BlueID rồi thêm từng chủ/thành viên qua API có kiểm toán; E2E `Creates_a_group_gives_it_a_licence_and_deletes_it` (2026-12-15) | L/microsoft-365/admin/create-groups/create-groups |
 | M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Một phần | Tạo nhóm phân phối (A-020); thiếu "cho người ngoài gửi thư" — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/setup/create-distribution-lists |
 | M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Một phần | Tạo nhóm bảo mật (A-020); thiếu tuỳ chọn "gán được vai trò" — BlueID: B-10 | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-112 | Group pane > General tab — Edit name and description | Có | Sửa tên/mô tả (A-020) | L/microsoft-365/admin/create-groups/manage-groups |
@@ -451,7 +451,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 14. **M-101** (Users, Một phần) — Users > Deleted users — Username conflict handling: Khi BlueID báo trùng tên, hỏi tên mới rồi khôi phục lại.
 15. ~~**M-108**~~ (Teams & groups, Xong 2026-12-14) — Active teams & groups — Filter > Ownerless groups: Lọc "không có chủ" (đếm chủ từ BlueID; nếu BlueID không lọc được thì lọc phía BlueAdmin theo trang).
 16. **M-133** (Teams & groups, Chưa) — Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard): Việc nền: tìm nhóm không chủ, thư mời thành viên làm chủ (người gửi A-068), cấu hình ở Nhóm › Chính sách.
-17. **M-109** (Teams & groups, Một phần) — Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group: Tách biểu mẫu tạo nhóm thành các bước Cơ bản → Chủ → Thành viên → Cài đặt → Xem lại.
+17. ~~**M-109**~~ (Teams & groups, Xong 2026-12-14) — Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group: Tách biểu mẫu tạo nhóm thành các bước Cơ bản → Chủ → Thành viên → Cài đặt → Xem lại.
 18. **M-123** (Teams & groups, Một phần) — Shared mailbox pane — Basic information > Edit: Kiểm `PATCH` tài khoản tài nguyên của BlueID; thêm "Sửa tên" ở khung hộp thư dùng chung.
 19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 20. **M-139** (Roles, Chưa) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.

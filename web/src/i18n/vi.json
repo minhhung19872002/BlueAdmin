@@ -859,7 +859,24 @@
       "ASSIGNED": "Chỉ định",
       "DYNAMIC": "Động"
     },
-    "export": "Xuất CSV"
+    "export": "Xuất CSV",
+    "wizard": {
+      "step": {
+        "basics": "Cơ bản",
+        "owners": "Chủ nhóm",
+        "members": "Thành viên",
+        "settings": "Cài đặt",
+        "review": "Xem lại"
+      },
+      "owners": "Chủ nhóm",
+      "ownersHelp": "Chủ nhóm quản lý thành viên và nhận thông báo của nhóm. Nhóm không có chủ sẽ hiện ở bộ lọc \"Chỉ nhóm chưa có chủ\".",
+      "members": "Thành viên",
+      "membersHelp": "Có thể thêm thành viên sau ở khung của nhóm.",
+      "dynamicMembers": "Thành viên của nhóm động lấy theo luật; không thêm tay.",
+      "none": "Không có",
+      "create": "Tạo nhóm",
+      "partly": "Đã tạo {{name}}, nhưng không thêm được {{count}} chủ nhóm hoặc thành viên. Hãy thêm ở khung của nhóm."
+    }
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",

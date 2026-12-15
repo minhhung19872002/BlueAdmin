@@ -928,12 +928,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var drawer = page.GetByRole(AriaRole.Dialog);
         await drawer.GetByLabel("Group name").FillAsync(name);
         await AssertAccessibleAsync(page, "add group");
-        await drawer.GetByRole(AriaRole.Button, new() { Name = "Add a group" }).ClickAsync();
+        // Basics → Owners → Members → Settings → Review, as in the Microsoft 365 admin center (docs/11 M-109).
+        async Task PickPersonAsync(string label, Fakes.FakeUser person)
+        {
+            await drawer.GetByRole(AriaRole.Combobox, new() { Name = label }).ClickAsync();
+            await page.Keyboard.TypeAsync(person.Upn[..person.Upn.IndexOf('@', StringComparison.Ordinal)]);
+            await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText(person.Upn).First.ClickAsync(new() { Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Escape");
+        }
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await PickPersonAsync("Owners", fx.UserAdmin);
+        await AssertAccessibleAsync(page, "add group owners");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await PickPersonAsync("Members", fx.PlainUser);
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await drawer.GetByText(fx.UserAdmin.Upn).WaitForAsync();
+        await AssertAccessibleAsync(page, "add group review");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Create group" }).ClickAsync();
 
         // The new group opens in its panel.
         var panel = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Licenses" });
         await panel.WaitForAsync(new() { Timeout = 20_000 });
         var group = fx.BlueId.Data.Groups.Values.Single(g => g.DisplayName == name);
+        group.Owners.Should().Equal(fx.UserAdmin.Id);
+        group.Members.Should().Contain(m => m.Id == fx.PlainUser.Id);
         await panel.GetByRole(AriaRole.Switch, new() { Name = "BlueMail mail.standard" }).ClickAsync();
         for (var i = 0; i < 50 && group.Licenses.Count == 0; i++) await Task.Delay(100);
         group.Licenses.Should().Equal("mail.standard");

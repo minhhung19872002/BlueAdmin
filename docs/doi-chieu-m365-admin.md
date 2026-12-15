@@ -100,6 +100,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   cho mọi quản trị viên của tổ chức, áp dụng lại, cập nhật, xoá (bảng `prefs.org_prefs`, cột `user_filters`; ghi `user.filter.*` vào nhật ký). Xuất CSV theo cùng bộ lọc.
 - Add multiple users (2026-12-15, docs/11 M-064, M-066): **Add a row** để gõ người mới ngay trên lưới (không cần tệp CSV), ô **Licenses for every row**
   gán cùng giấy phép cho mọi dòng; dòng gõ tay hay đã sửa phải **Check again** trước khi **Add N users**.
+- Add a group thành trình 5 bước (2026-12-15, docs/11 M-109): Basics → Owners → Members → Settings → Review → **Create group**; chủ và thành viên
+  được thêm sau khi BlueID tạo nhóm (mỗi người một lời gọi có kiểm toán; lỗi từng người báo lại, thêm tiếp ở khung nhóm).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

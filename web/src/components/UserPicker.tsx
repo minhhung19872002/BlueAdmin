@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { http } from '../api/client';
 import type { UserList } from '../api/users';
 
-interface Option {
+export interface UserOption {
   value: string;
   label: string;
 }
@@ -18,19 +18,24 @@ export function UserPicker(props: {
   label: string;
   multiple?: boolean;
   disabled?: boolean;
-  initialOptions?: Option[];
+  initialOptions?: UserOption[];
+  /** The chosen people with their names (multiple mode), for a summary elsewhere. */
+  onChangeOptions?: (options: UserOption[]) => void;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
+  // Names of everyone seen so far: chosen people keep their label after the next search.
+  const [known, setKnown] = useState<Record<string, string>>({});
   const found = useQuery({
     queryKey: ['user-picker', search],
     queryFn: ({ signal }) => http.get<UserList>(`/api/users?view=active&top=20&search=${encodeURIComponent(search)}`, signal),
     enabled: search.length >= 2,
   });
-  const options: Option[] = [
-    ...(props.initialOptions ?? []),
-    ...(found.data?.users.value ?? []).map((u) => ({ value: u.id, label: `${u.displayName} (${u.userPrincipalName})` })),
-  ].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
+  const fresh = (found.data?.users.value ?? []).map((u) => ({ value: u.id, label: `${u.displayName} (${u.userPrincipalName})` }));
+  const chosen = (Array.isArray(props.value) ? props.value : props.value ? [props.value] : [])
+    .filter((id) => known[id])
+    .map((id) => ({ value: id, label: known[id] }));
+  const options: UserOption[] = [...(props.initialOptions ?? []), ...chosen, ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
   return (
     <Select
       showSearch
@@ -44,8 +49,12 @@ export function UserPicker(props: {
       filterOption={false}
       onSearch={setSearch}
       onChange={(v: string | string[] | undefined) => {
-        if (Array.isArray(v)) props.onChangeMany?.(v);
-        else props.onChange(v);
+        const labels = { ...known, ...Object.fromEntries(options.map((o) => [o.value, o.label])) };
+        setKnown(labels);
+        if (Array.isArray(v)) {
+          props.onChangeMany?.(v);
+          props.onChangeOptions?.(v.map((id) => ({ value: id, label: labels[id] ?? id })));
+        } else props.onChange(v);
       }}
       loading={found.isFetching}
       notFoundContent={search.length < 2 ? t('common.typeToSearch') : t('common.noResults')}

@@ -859,7 +859,24 @@
       "ASSIGNED": "Assigned",
       "DYNAMIC": "Dynamic"
     },
-    "export": "Export"
+    "export": "Export",
+    "wizard": {
+      "step": {
+        "basics": "Basics",
+        "owners": "Owners",
+        "members": "Members",
+        "settings": "Settings",
+        "review": "Review"
+      },
+      "owners": "Owners",
+      "ownersHelp": "Owners manage the group's members and get its notices. A group without an owner is listed by \"Only groups without an owner\".",
+      "members": "Members",
+      "membersHelp": "You can also add members later from the group's panel.",
+      "dynamicMembers": "Members of a dynamic group come from its rule; nobody is added by hand.",
+      "none": "None",
+      "create": "Create group",
+      "partly": "{{name}} was created, but {{count}} owners or members could not be added. Add them from the group's panel."
+    }
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",
