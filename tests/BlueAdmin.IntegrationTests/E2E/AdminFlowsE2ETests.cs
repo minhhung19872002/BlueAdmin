@@ -216,8 +216,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.Keyboard.TypeAsync("Billing");
             await page.Locator(".ant-select-item-option-content").GetByText(new Regex("Billing administrator")).First.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
             await page.Keyboard.PressAsync("Enter");
-            await page.GetByRole(AriaRole.Row).Filter(new() { HasText = fx.BillingAdmin.Upn }).WaitForAsync(new() { Timeout = 20_000 });
-            (await page.GetByRole(AriaRole.Row).Filter(new() { HasText = fx.GlobalAdmin.Upn }).CountAsync()).Should().Be(0);
+            // Exact cells: one sign-in name can be part of another; and wait for the filtered list to replace the whole admins view.
+            await page.GetByRole(AriaRole.Cell, new() { Name = fx.GlobalAdmin.Upn, Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Cell, new() { Name = fx.BillingAdmin.Upn, Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, "admins by role");
         }
         finally
@@ -966,8 +967,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "h@acme.test", "Home " + tag);
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height);
         await page.GotoAsync(fx.BaseUrl + "/users");
-        await page.GetByRole(AriaRole.Searchbox).FillAsync(tag);
-        await page.GetByRole(AriaRole.Searchbox).PressAsync("Enter");
+        var search = page.GetByRole(AriaRole.Searchbox, new() { Name = lang == "vi" ? "Tìm theo tên hoặc tên đăng nhập" : "Search by name or user name" });
+        await search.FillAsync(tag);
+        await search.PressAsync("Enter");
         await page.GetByRole(AriaRole.Cell, new() { Name = "Home " + tag, Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
         await page.GetByRole(AriaRole.Textbox, new() { Name = lang == "vi" ? "Quốc gia (mã)" : "Country (code)" }).FillAsync("sg");
         await page.GetByRole(AriaRole.Cell, new() { Name = "Home " + tag, Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
