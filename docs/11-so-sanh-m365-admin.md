@@ -429,6 +429,23 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-302 | Admin centers — Microsoft 365 Apps admin center (inventory, servicing) | Ngoài phạm vi | Ứng dụng Microsoft 365 trên máy | L/microsoft-365-apps/admin-center/inventory |
 | M-303 | Admin centers — Availability depends on plan and region | Có | A-095 (sản phẩm từ chối thì ẩn), A-001 (điều hướng theo vai trò) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 
+## Trạng thái phiên (tạm dừng 2026-12-15)
+
+Tạm dừng theo yêu cầu của người dùng, chờ lệnh mới.
+
+- **Đã xong và đang chạy production** (`04c4007`, admin.bluestar.com.vn):
+  - Users: M-054, M-055/056/057 (bộ lọc lưu), M-063, M-064/066, M-071, M-072.
+  - Groups: M-100, M-108, M-109 (trình tạo nhóm 5 bước).
+  - Roles: M-139, M-141.
+  - Migration `UserFilters` đã chạy; bản sao lưu ở `deploy/backups/truoc-04c4007-202612150352.dump`.
+- **Đang dở:** không có. Cây làm việc sạch, `main` đã push.
+- **Việc tiếp theo**, theo hàng đợi bên dưới:
+  1. Domains / Integrated apps: M-205.
+  2. Org settings: M-215, M-218/M-133.
+  3. Reports: M-250, M-268, M-271.
+  4. Health: M-279, M-280, M-282, M-284, M-285, M-290, M-292.
+- **Chờ người dùng:** mỗi lần deploy production cần người dùng đồng ý; hiện chưa có đợt nào chờ deploy.
+
 ## Việc tiếp theo của BlueAdmin
 
 ### Việc của BlueAdmin (theo mức dùng hằng ngày)
