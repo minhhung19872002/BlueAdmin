@@ -614,7 +614,11 @@
         "password": "Mật khẩu ban đầu"
       },
       "passwordSet": "Có, đổi ở lần đăng nhập đầu",
-      "passwordNone": "Không"
+      "passwordNone": "Không",
+      "addRow": "Thêm dòng",
+      "commonLicenses": "Giấy phép cho mọi dòng",
+      "applyLicenses": "Gán cho cả {{count}} dòng",
+      "notChecked": "Kiểm tra các dòng trước khi thêm"
     },
     "panel": {
       "section": "Mục",

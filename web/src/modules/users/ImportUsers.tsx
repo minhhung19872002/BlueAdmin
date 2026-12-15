@@ -1,14 +1,25 @@
 import { useState } from 'react';
-import { Alert, Button, Drawer, Input, Space, Steps, Table, Typography, Upload } from 'antd';
-import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
+import { Alert, Button, Drawer, Input, Select, Space, Steps, Table, Typography, Upload } from 'antd';
+import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useUserMutations, type ImportIssue, type ImportRow } from '../../api/users';
+import { useLicenseOptions, useUserMutations, type ImportIssue, type ImportRow } from '../../api/users';
 import { errorText } from '../../components/Gated';
 import { OperationProgress } from './OperationProgress';
 
 const editable = ['userPrincipalName', 'displayName', 'jobTitle', 'department'] as const;
 
-/** Add many users from CSV (spec 6.2.3): template, row checks, fix in place, run in the background, download results. */
+/** Most rows of one import (spec 6.2.3), the same for typed rows and a CSV file. */
+const maxRows = 1000;
+
+const emptyRow = (row: number): ImportRow => ({
+  row, userPrincipalName: '', displayName: '', givenName: null, familyName: null, jobTitle: null, department: null,
+  office: null, mobilePhone: null, usageLocation: null, licenses: [], password: null,
+});
+
+/**
+ * Add many users (spec 6.2.3): from a CSV file or typed as rows on the page (docs/11 M-064), licenses for every row before adding
+ * (M-066), row checks, fix in place, run in the background, download results.
+ */
 export function ImportUsers({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const m = useUserMutations();
@@ -16,6 +27,10 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
   const [issues, setIssues] = useState<ImportIssue[]>([]);
   const [operationId, setOperationId] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [commonSkus, setCommonSkus] = useState<string[]>([]);
+  // Rows typed or changed since the last check must be checked again before adding.
+  const [checked, setChecked] = useState(false);
+  const licenseOptions = useLicenseOptions();
 
   const validate = async (body: { csv?: string; rows?: ImportRow[] }) => {
     setError(null);
@@ -23,13 +38,30 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
       const r = await m.validateImport.mutateAsync(body);
       setRows(r.rows);
       setIssues(r.issues);
+      setChecked(true);
     } catch (e) {
       setError(e);
     }
   };
 
   const issuesOf = (row: number, field?: string) => issues.filter((i) => i.row === row && (!field || i.field === field));
-  const update = (row: number, field: (typeof editable)[number], value: string) => setRows(rows.map((r) => (r.row === row ? { ...r, [field]: value } : r)));
+  const update = (row: number, field: (typeof editable)[number], value: string) => {
+    setRows(rows.map((r) => (r.row === row ? { ...r, [field]: value } : r)));
+    setChecked(false);
+  };
+
+  const addRow = () => {
+    setRows([...rows, emptyRow(rows.reduce((n, r) => Math.max(n, r.row), 1) + 1)]);
+    setChecked(false);
+  };
+
+  // Licenses for every row ("Licenses" step of Add multiple users): added to what each row already has, then checked again.
+  const applyCommonLicenses = () => {
+    const next = rows.map((r) => ({ ...r, licenses: [...new Set([...r.licenses, ...commonSkus])] }));
+    setRows(next);
+    setCommonSkus([]);
+    void validate({ rows: next });
+  };
 
   const run = async () => {
     try {
@@ -59,16 +91,40 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
         >
           <Button icon={<UploadOutlined />}>{t('users.import.choose')}</Button>
         </Upload>
+        <Button icon={<PlusOutlined />} disabled={rows.length >= maxRows} onClick={addRow}>
+          {t('users.import.addRow')}
+        </Button>
       </Space>
-      <Typography.Paragraph type="secondary">{t('users.import.help', { max: 1000 })}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{t('users.import.help', { max: maxRows })}</Typography.Paragraph>
       {error != null && <Alert type="error" showIcon title={errorText(t, error)} className="ba-gap" />}
       {rows.length > 0 && (
         <>
+          <Space wrap className="ba-toolbar">
+            <Select
+              mode="multiple"
+              allowClear
+              className="ba-filter-wide"
+              aria-label={t('users.import.commonLicenses')}
+              placeholder={t('users.import.commonLicenses')}
+              value={commonSkus}
+              onChange={setCommonSkus}
+              options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+            />
+            <Button disabled={commonSkus.length === 0} loading={m.validateImport.isPending} onClick={applyCommonLicenses}>
+              {t('users.import.applyLicenses', { count: rows.length })}
+            </Button>
+          </Space>
           <Alert
             className="ba-gap"
-            type={issues.length > 0 ? 'warning' : 'success'}
+            type={issues.length > 0 ? 'warning' : checked ? 'success' : 'info'}
             showIcon
-            title={issues.length > 0 ? t('users.import.issues', { count: issues.length }) : t('users.import.ready', { count: rows.length })}
+            title={
+              issues.length > 0
+                ? t('users.import.issues', { count: issues.length })
+                : checked
+                  ? t('users.import.ready', { count: rows.length })
+                  : t('users.import.notChecked')
+            }
           />
           <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table<ImportRow>
@@ -149,7 +205,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
             <Button loading={m.validateImport.isPending} onClick={() => void validate({ rows })}>
               {t('users.import.recheck')}
             </Button>
-            <Button type="primary" disabled={issues.length > 0} loading={m.runImport.isPending} onClick={() => void run()}>
+            <Button type="primary" disabled={issues.length > 0 || !checked} loading={m.runImport.isPending} onClick={() => void run()}>
               {t('users.import.run', { count: rows.length })}
             </Button>
           </Space>

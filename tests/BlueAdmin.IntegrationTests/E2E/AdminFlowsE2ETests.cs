@@ -314,6 +314,41 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     [Fact]
+    public async Task Adds_people_typed_as_rows_with_licenses_for_every_row()
+    {
+        // "Add multiple users": rows typed on the page and a Licenses step for all of them (docs/11 M-064, M-066).
+        var tag = "rows" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add multiple users" }).ClickAsync();
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Add multiple users" });
+            for (var i = 0; i < 2; i++) await drawer.GetByRole(AriaRole.Button, new() { Name = "Add a row" }).ClickAsync();
+            await drawer.GetByLabel("User name 2", new() { Exact = true }).FillAsync($"{tag}a@acme.test");
+            await drawer.GetByLabel("Display name 2", new() { Exact = true }).FillAsync($"Row {tag} A");
+            await drawer.GetByLabel("User name 3", new() { Exact = true }).FillAsync($"{tag}b@acme.test");
+            await drawer.GetByLabel("Display name 3", new() { Exact = true }).FillAsync($"Row {tag} B");
+            (await drawer.GetByRole(AriaRole.Button, new() { Name = "Add 2 users" }).IsDisabledAsync()).Should().BeTrue("typed rows are checked first");
+
+            await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Licenses for every row" }).ClickAsync();
+            await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText(new Regex(@"mail\.standard")).First.ClickAsync();
+            await page.Keyboard.PressAsync("Escape");
+            await AssertAccessibleAsync(page, "typed rows");
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Give to all 2 rows" }).ClickAsync();
+            await drawer.GetByText("2 rows ready").WaitForAsync(new() { Timeout = 20_000 });
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Add 2 users" }).ClickAsync();
+            await page.GetByRole(AriaRole.Status).GetByText("Completed").WaitForAsync(new() { Timeout = 30_000 });
+            var created = fx.BlueId.Data.Users.Values.Where(u => u.Upn.StartsWith(tag, StringComparison.Ordinal)).ToList();
+            created.Should().HaveCount(2).And.OnlyContain(u => u.Licenses.Contains("mail.standard"));
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Moves_selected_people_to_another_domain()
     {
         // "Change domains" for selected people in the Microsoft 365 admin center (docs/11 M-072).

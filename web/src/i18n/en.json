@@ -614,7 +614,11 @@
         "password": "First password"
       },
       "passwordSet": "Set, changed at first sign-in",
-      "passwordNone": "None"
+      "passwordNone": "None",
+      "addRow": "Add a row",
+      "commonLicenses": "Licenses for every row",
+      "applyLicenses": "Give to all {{count}} rows",
+      "notChecked": "Check the rows before adding them"
     },
     "panel": {
       "section": "Section",

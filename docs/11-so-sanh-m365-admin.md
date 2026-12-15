@@ -30,7 +30,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 33 | 14 | 3 | 2 | 0 | 52 |
+| 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
 | 4. Teams & groups | 16 | 8 | 6 | 3 | 0 | 33 |
 | 5. Roles | 5 | 4 | 1 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
 | 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **115** | **59** | **26** | **31** | **72** | **303** |
+| **Tổng** | **117** | **57** | **26** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -123,9 +123,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-061 | Users > Add a user (wizard) — Step 3 Optional settings: Roles, Profile info | Cố ý khác | Hồ sơ có; vai trò gán ở trang Vai trò vì cần xác thực lại (A-011, A-018) | L/microsoft-365/admin/add-users/add-users |
 | M-062 | Users > Add a user (wizard) — Step 4 Review and finish > Finish adding | Có | Bước Xem lại → Xong (A-011) | L/microsoft-365/admin/add-users/add-users |
 | M-063 | Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user | Một phần | Trang Xong có **In** (chỉ in phần kết quả, kể cả mật khẩu hiện một lần), **Lưu thành mẫu** (tên miền, giấy phép, hồ sơ; A-018), **Thêm người khác**, Mở người dùng; E2E `Saves_a_user_template_and_adds_a_person_from_it` (2026-12-14). Còn thiếu gửi thông tin qua thư — Cố ý khác: BlueAdmin không gửi mật khẩu qua thư (D56/B-15) | L/microsoft-365/admin/add-users/add-users |
-| M-064 | Users > Add multiple users — Add users via rows on the page | Một phần | CSV sửa tại chỗ (A-012); chưa nhập nhiều dòng không cần tệp | L/microsoft-365/admin/add-users/add-users |
+| M-064 | Users > Add multiple users — Add users via rows on the page | Có | Nút **Add a row** ở Add multiple users: gõ từng người trên lưới (không cần CSV), cùng bộ kiểm dòng của A-012; phải kiểm lại sau mỗi lần sửa mới được thêm; E2E `Adds_people_typed_as_rows_with_licenses_for_every_row` (2026-12-15) | L/microsoft-365/admin/add-users/add-users |
 | M-065 | Users > Add multiple users — Upload a CSV (blank or sample template, Browse) | Có | A-012; `Phase2UsersTests.Csv_import_validates_rows_then_creates_in_background` | L/microsoft-365/admin/add-users/add-users |
-| M-066 | Users > Add multiple users — Licenses step + Review > Add users | Một phần | Giấy phép khai từng dòng CSV (A-012); chưa có bước chọn chung cho mọi dòng | L/microsoft-365/admin/add-users/add-users |
+| M-066 | Users > Add multiple users — Licenses step + Review > Add users | Có | Ô **Licenses for every row** + "Give to all N rows": thêm giấy phép cho mọi dòng rồi kiểm lại (chỗ ngồi, SKU), sau đó Add N users chạy nền; cùng phép thử với M-064 (2026-12-15) | L/microsoft-365/admin/add-users/add-users |
 | M-067 | Users > Active users — User templates > Add a template | Có | A-018; E2E `Saves_a_user_template_and_adds_a_person_from_it` (mẫu theo tổ chức) | L/microsoft-365/admin/add-users/create-and-use-a-template-to-add-users |
 | M-068 | Users > Active users — User templates > pick a template / Manage templates > Use template | Có | A-018 (thêm người theo mẫu) | L/microsoft-365/admin/add-users/create-and-use-a-template-to-add-users |
 | M-069 | Users > Active users — Manage templates > Delete / Delete template | Có | A-018; `Phase2UsersTests.User_templates_are_saved_edited_and_deleted_with_audit` | L/microsoft-365/admin/add-users/create-and-use-a-template-to-add-users |
@@ -444,8 +444,8 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 7. **M-063** (Users, Một phần) — Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user: Trang Xong: nút In (trang in không lưu), Lưu thành mẫu (A-018), Thêm người khác.
 8. ~~**M-055**~~ (Users, Xong 2026-12-14) — Users > Active users — Filter set > New filter (custom filter pane): Lưu bộ lọc theo tổ chức trong `prefs.org_prefs`; thêm lọc phòng ban/chức danh nếu `filter` của BlueID nhận.
 9. ~~**M-057**~~ (Users, Xong 2026-12-14) — Users > Active users — Edit filter / ⋯ > Delete (custom view): Sửa/xoá chế độ xem tuỳ chỉnh (cùng việc lưu bộ lọc).
-10. **M-064** (Users, Một phần) — Users > Add multiple users — Add users via rows on the page: Lưới nhập trực tiếp dùng chung bộ kiểm dòng của A-012.
-11. **M-066** (Users, Một phần) — Users > Add multiple users — Licenses step + Review > Add users: Bước "Giấy phép cho mọi dòng" trước khi chạy nhập CSV.
+10. ~~**M-064**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Add users via rows on the page: Lưới nhập trực tiếp dùng chung bộ kiểm dòng của A-012.
+11. ~~**M-066**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Licenses step + Review > Add users: Bước "Giấy phép cho mọi dòng" trước khi chạy nhập CSV.
 12. **M-056** (Users, Một phần) — Users > Active users — Custom filter "Other conditions": Chế độ xem "đồng bộ" theo nguồn SCIM khi BlueID trả trường nguồn.
 13. **M-079** (Users, Một phần) — User pane > Account tab — Manage username and email: Phần bí danh trong khung người khi BlueID có API.
 14. **M-101** (Users, Một phần) — Users > Deleted users — Username conflict handling: Khi BlueID báo trùng tên, hỏi tên mới rồi khôi phục lại.

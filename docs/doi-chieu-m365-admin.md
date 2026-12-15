@@ -98,6 +98,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Bộ lọc Active users (2026-12-15, docs/11 M-055, M-056, M-057): ô **Department**, **Job title** (khớp đúng, không phân biệt hoa thường) và **Source**
   (tạo tại đây / SCIM / LDAP / lần đăng nhập đầu) — `filter` của BlueID; nút **Filters** lưu chế độ xem + tìm kiếm + bộ lọc thành bộ lọc dùng chung
   cho mọi quản trị viên của tổ chức, áp dụng lại, cập nhật, xoá (bảng `prefs.org_prefs`, cột `user_filters`; ghi `user.filter.*` vào nhật ký). Xuất CSV theo cùng bộ lọc.
+- Add multiple users (2026-12-15, docs/11 M-064, M-066): **Add a row** để gõ người mới ngay trên lưới (không cần tệp CSV), ô **Licenses for every row**
+  gán cùng giấy phép cho mọi dòng; dòng gõ tay hay đã sửa phải **Check again** trước khi **Add N users**.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 
