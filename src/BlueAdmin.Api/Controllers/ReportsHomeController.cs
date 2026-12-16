@@ -25,7 +25,8 @@ public sealed partial class ReportsController(ISender mediator) : ControllerBase
 
     [HttpGet("adoption")]
     [RequirePermission(Permission.ReportsRead)]
-    public Task<AdoptionDto> Adoption([FromQuery] string period = "D30", CancellationToken ct = default) => mediator.Send(new GetAdoption(period), ct);
+    public Task<AdoptionDto> Adoption([FromQuery] string period = "D30", [FromQuery] string? groupId = null, CancellationToken ct = default) =>
+        mediator.Send(new GetAdoption(period, string.IsNullOrWhiteSpace(groupId) ? null : groupId), ct);
 
     [HttpGet("{product}/{name}")]
     [RequirePermission(Permission.ReportsRead)]

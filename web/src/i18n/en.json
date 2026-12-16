@@ -87,7 +87,8 @@
     "settings.crossTenant": "Cross-tenant access",
     "health.feedback": "Product feedback",
     "health.directorySync": "Directory sync status",
-    "reports.adoption": "Adoption score"
+    "reports.adoption": "Adoption score",
+    "health.network": "Network connectivity"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -422,7 +423,17 @@
     "filter_name_taken": "A filter with this name already exists",
     "filter_name_invalid": "Give the filter a name of up to 64 characters",
     "source_invalid": "Choose a source from the list",
-    "too_many_filters": "Your organization already has 50 saved filters. Delete one first."
+    "too_many_filters": "Your organization already has 50 saved filters. Delete one first.",
+    "adoption_score_off": "The adoption score is turned off for your organization. An admin who can edit the organization profile turns it on under Settings › Organization profile › Report privacy.",
+    "no_ownerless_groups": "Every group has an owner",
+    "members_to_notify_invalid": "Enter a number from 1 to 90",
+    "too_many_watched": "You follow 50 incidents already",
+    "location_name_invalid": "Each location needs a name of up to 100 characters",
+    "location_name_taken": "Two locations have the same name",
+    "subnet_invalid": "An address range is not valid CIDR (for example 10.1.0.0/16)",
+    "subnet_in_two_locations": "The same subnet is listed for two locations",
+    "too_many_locations": "Up to 500 locations",
+    "too_many_subnets": "Up to 100 address ranges per location"
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -645,7 +656,8 @@
       "removeRole": "Remove the role {{role}}",
       "roleAssigned": "{{role}} assigned",
       "roleRemoved": "{{role}} removed",
-      "scoped": "Limited to an organizational unit — change it on the Roles page"
+      "scoped": "Limited to an organizational unit — change it on the Roles page",
+      "usage": "Usage"
     },
     "deleted": {
       "help": "Deleted users can be restored for 30 days, then they are removed for good.",
@@ -757,6 +769,11 @@
       "help": "Saves the view, search and filters you have now. Every admin in your organization can use it.",
       "name": "Filter name",
       "saved": "Filter {{name}} was saved"
+    },
+    "usage": {
+      "concealed": "Names are hidden in usage reports for your organization, so one person's usage is not shown.",
+      "noRow": "No activity in this period",
+      "none": "No product has per-person usage reports"
     }
   },
   "operation": {
@@ -788,7 +805,8 @@
       "users.bulk.changeDomain": "Change domains",
       "users.bulk.restore": "Restore users",
       "users.import": "Add multiple users",
-      "users.offboarding": "Offboard user"
+      "users.offboarding": "Offboard user",
+      "groups.ownerless.notify": "Email members of ownerless groups"
     },
     "progress": "Progress"
   },
@@ -1329,7 +1347,9 @@
       "helpdesk": "Help desk",
       "helpdeskHelp": "Every Blue app shows this contact instead of the provider’s support. Leave all fields empty to remove it.",
       "helpdeskNone": "Not set: people see the provider’s support",
-      "httpsRule": "Use an https:// address"
+      "httpsRule": "Use an https:// address",
+      "adoptionScore": "Adoption score",
+      "adoptionScoreHelp": "Off: nobody sees the adoption score page and BlueAdmin stops reading adoption data from the products. Usage reports stay."
     },
     "sender": {
       "title": "Email notifications from your domain",
@@ -1419,6 +1439,18 @@
       "tab": "Reported issues",
       "none": "Your organization has not reported any issue",
       "reported": "Reported"
+    },
+    "customize": {
+      "button": "Customize",
+      "title": "Customize service health",
+      "help": "Choose the services you see on this page and get incident emails about. Other admins keep their own choice.",
+      "showing": "Showing {{count}} of {{total}} services"
+    },
+    "watch": {
+      "start": "Email me about updates",
+      "stop": "Stop emailing me",
+      "started": "You will get an email at every update",
+      "stopped": "No more emails about this incident"
     }
   },
   "email": {
@@ -1452,6 +1484,10 @@
     "senderTest": {
       "subject": "[BlueAdmin] Test notification",
       "body": "This is a test of the notification sender of your organization in BlueAdmin.\n\nIf it came from your own address, BlueMail sends your notifications."
+    },
+    "ownerless": {
+      "subject": "[BlueAdmin] The group {{group}} has no owner",
+      "body": "The group {{group}} you are a member of has no owner, so nobody can manage its members or renew it.\n\nWould you take it on? Reply to your administrators ({{from}}) and they will make you an owner.\n\n{{note}}"
     }
   },
   "messages": {
@@ -1485,7 +1521,10 @@
       "services": "Services",
       "category": "Category",
       "actBy": "Act by",
-      "published": "Published"
+      "published": "Published",
+      "messageId": "Message ID",
+      "tags": "Tags",
+      "state": "Status for you"
     },
     "actByDate": "Act by {{date}}",
     "archive": "Archive",
@@ -1520,7 +1559,20 @@
       "later": "Act later",
       "none": "No action date"
     },
-    "viewLabel": "Show posts"
+    "viewLabel": "Show posts",
+    "columns": "Choose columns",
+    "state": {
+      "read": "Read",
+      "unread": "Unread",
+      "favorite": "Favorite",
+      "archived": "Archived"
+    },
+    "helpful": {
+      "question": "Was this helpful?",
+      "yes": "Yes",
+      "no": "No",
+      "thanks": "Thanks for your feedback"
+    }
   },
   "support": {
     "filterLabel": "Request status",
@@ -1604,7 +1656,8 @@
     "col": {
       "title": "Title",
       "tenants": "Organizations",
-      "updated": "Last update"
+      "updated": "Last update",
+      "helpful": "Helpful"
     },
     "addUpdate": "Add update",
     "allTenants": "All organizations",
@@ -1646,7 +1699,8 @@
       "SUSPENDED": "Suspended",
       "TRIAL": "Trial",
       "DELETED": "Deleted"
-    }
+    },
+    "helpfulCounts": "{{yes}} yes · {{no}} no"
   },
   "search": {
     "prefix": {
@@ -1705,7 +1759,8 @@
         "percent": "Coverage",
         "required": "Required"
       }
-    }
+    },
+    "columns": "Choose columns"
   },
   "recommended": {
     "severity": {
@@ -2086,7 +2141,19 @@
     "since": "Expiry settings last changed on {{date}}; no group expires sooner than 30 days after that.",
     "expiresOn": "Expires on {{date}}",
     "renew": "Renew",
-    "renewed": "Group renewed"
+    "renewed": "Group renewed",
+    "ownerless": {
+      "title": "Ownerless groups",
+      "help": "A group without an owner has nobody to manage its members or renew it. Choose how many members of each such group get an email asking them to take it on. When someone agrees, make them an owner in the group panel.",
+      "members": "Members to email per group",
+      "membersRule": "Enter a number from 1 to 90",
+      "note": "Note from the admins (optional)",
+      "save": "Save ownerless settings",
+      "notify": "Email members now",
+      "never": "Members have not been emailed yet",
+      "last": "Last emailed {{date}} about {{count}} groups",
+      "noEmail": "Email is not set up for BlueAdmin, so members cannot be emailed."
+    }
   },
   "marketplace": {
     "help": "Blue products for your organization. Buying sends a request to the platform operator, who sets up the subscription; there is no online payment here.",
@@ -2143,6 +2210,15 @@
       "rating": "Rating",
       "text": "Feedback",
       "from": "From"
+    },
+    "summary": {
+      "title": "Summary by product and area",
+      "help": "Counts the feedback loaded on this page: load more below to include older items.",
+      "noArea": "No area",
+      "product": "Product",
+      "area": "Area",
+      "count": "Feedback",
+      "average": "Average rating"
     }
   },
   "catalogReview": {
@@ -2401,6 +2477,44 @@
       "revokeOf": "Revoke permissions of {{name}}",
       "revokeConfirm": "Revoke the permissions of {{name}}?",
       "grantButton": "Grant for the organization: {{name}}"
+    },
+    "controls": {
+      "title": "What you can control",
+      "help": "Which controls on this page work for each kind of app. The Blue products are always there for the people who hold a licence.",
+      "control": "Control",
+      "kind": {
+        "SAML": "SAML apps you added",
+        "OIDC": "Your OpenID Connect apps",
+        "EXTERNAL": "Apps from other publishers",
+        "BLUE": "Blue products"
+      },
+      "cell": {
+        "YES": "Yes",
+        "NO": "No",
+        "LICENSES": "Through licences"
+      },
+      "row": {
+        "add": "Add from this page",
+        "assign": "Choose who may sign in",
+        "required": "Only assigned people may sign in",
+        "turnOff": "Turn sign-in off and on",
+        "block": "Block for everyone",
+        "consent": "Grant or review permissions",
+        "provisioning": "Create accounts in the app (SCIM)",
+        "certificates": "Signing and encryption certificates",
+        "listing": "Show in the catalog for other organizations"
+      },
+      "where": {
+        "add": "\"Add a SAML app\" or \"Get apps\"",
+        "assign": "Open the app › Users and groups",
+        "required": "Open the app › switch",
+        "turnOff": "Open the app › Edit",
+        "block": "Apps from other publishers › Block",
+        "consent": "Permissions granted to apps; Requested apps",
+        "provisioning": "Open the app › Provisioning",
+        "certificates": "Open the app › Edit",
+        "listing": "Open the app › Catalog listing"
+      }
     }
   },
   "crossTenant": {
@@ -2540,7 +2654,9 @@
       "contentCollaboration": "Encourage sharing files in BlueDrive or BlueOffice instead of sending attachments.",
       "teamwork": "Create teams for working groups and move their conversations into team channels.",
       "mobility": "Share the Blue mobile app links and check that sign-in from phones is allowed."
-    }
+    },
+    "group": "Group",
+    "wholeOrganization": "Whole organization"
   },
   "apiAccess": {
     "title": "Admin API",
@@ -2559,5 +2675,33 @@
     "reference": "Reference",
     "referenceHelp": "Every endpoint, its parameters and answers, as OpenAPI 3.1.",
     "openApi": "Open the OpenAPI description"
+  },
+  "network": {
+    "intro": "Add your offices and the address ranges they use, so connection quality can be shown per office.",
+    "qualityPending": "Connection quality per office appears here once the products report it by address range.",
+    "locations": "Locations",
+    "add": "Add location",
+    "save": "Save",
+    "delete": "Delete location",
+    "saved": "Location saved",
+    "deleted": "Location deleted",
+    "none": "No locations yet",
+    "nameRequired": "Enter a name",
+    "subnetsHelp": "Address ranges in CIDR form, such as 10.1.0.0/16. Press Enter after each.",
+    "egressHelp": "Public addresses this office reaches the internet from (optional).",
+    "col": {
+      "name": "Name",
+      "city": "City",
+      "country": "Country or region",
+      "subnets": "Subnets",
+      "egress": "Egress addresses"
+    },
+    "import": {
+      "button": "Import CSV or TSV",
+      "template": "Download a sample file",
+      "empty": "The file has no locations with a name",
+      "done": "{{count}} locations imported",
+      "skipped": "Skipped lines without a name: {{lines}}"
+    }
   }
 }

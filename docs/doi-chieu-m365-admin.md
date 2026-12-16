@@ -103,6 +103,20 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Add a group thành trình 5 bước (2026-12-15, docs/11 M-109): Basics → Owners → Members → Settings → Review → **Create group**; chủ và thành viên
   được thêm sau khi BlueID tạo nhóm (mỗi người một lời gọi có kiểm toán; lỗi từng người báo lại, thêm tiếp ở khung nhóm).
 - Vai trò (2026-12-15, docs/11 M-139, M-141): ô **Search roles** và **Compare roles** (tối đa 3 vai trò, bảng quyền × vai trò) trên trang Roles.
+- Ứng dụng tích hợp (2026-12-16, docs/11 M-205): thẻ **What you can control** — mỗi điều khiển (thêm, gán, chỉ người được gán, tắt, chặn, quyền, SCIM,
+  chứng chỉ, danh mục) dùng được cho loại nào: ứng dụng SAML, OpenID Connect của tổ chức, của nhà phát hành khác, sản phẩm Blue (qua giấy phép). Không có SPFx/Teams app.
+- Điểm áp dụng (2026-12-16, docs/11 M-215): công tắc **Adoption score** trong thẻ Quyền riêng tư của báo cáo (Hồ sơ tổ chức; `prefs.org_prefs.report_privacy`,
+  mặc định bật). Tắt: mục Adoption score rời thanh điều hướng, `/api/reports/adoption` trả 409 `adoption_score_off`, không đọc sản phẩm; nhật ký `org.adoptionScore.update`.
+- Nhóm không có chủ (2026-12-16, docs/11 M-133, M-218): thẻ **Ownerless groups** ở Nhóm › Chính sách — số thành viên nhận thư mỗi nhóm (1–90, mặc định 2),
+  lời nhắn; **Email members now** tìm nhóm không chủ (≤ 500 nhóm) và gửi thư qua địa chỉ gửi của tổ chức, một mục việc nền mỗi nhóm (`prefs.org_prefs.ownerless_groups`;
+  nhật ký `group.ownerlessPolicy.update`, `group.ownerless.notify`). Quản trị viên đặt người trả lời làm chủ ở khung nhóm; chưa gửi định kỳ.
+- Báo cáo (2026-12-16, docs/11 M-250, M-268, M-271): **Choose columns** cho bảng báo cáo sản phẩm (nhớ theo báo cáo trong trình duyệt); tab **Usage**
+  trong khung người (dòng của người đó trong các báo cáo `PER_USER`, không hiện khi che tên); Adoption score lọc theo **một nhóm** (thành viên đọc ở BlueID).
+- Health và Message center (2026-12-16, docs/11 M-279, M-280, M-282, M-284, M-285, M-290): **Customize** chọn dịch vụ cho trang Service health và thư
+  báo sự cố; **Email me about updates** trên từng sự cố; danh sách bài có cột **Message ID** (tìm theo mã), Tags, trạng thái và **Choose columns**; **Was this helpful?**
+  trên bài, người điều hành thấy tổng; trang Product feedback có bảng **tổng hợp theo sản phẩm và khu vực**. Migration `HealthPrefs`, `PostFeedback`.
+- Network connectivity › **Locations** (2026-12-16, docs/11 M-292): `/health/network` giữ văn phòng và subnet (CIDR IPv4/IPv6) trong `prefs.org_prefs.network_locations`,
+  thêm/sửa/xoá và nhập CSV/TSV; chỉ quản trị viên toàn cục sửa. Chất lượng kết nối theo văn phòng chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

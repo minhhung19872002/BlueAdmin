@@ -6,6 +6,7 @@ import {
   Progress,
   Row,
   Segmented,
+  Select,
   Space,
   Spin,
   Statistic,
@@ -15,6 +16,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAdoption, type Adoption } from "../../api/insights";
+import { useGroups } from "../../api/groups";
 import { adoptionActions } from "../../lib/adoptionActions";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
@@ -24,7 +26,10 @@ export function AdoptionPage() {
   const { t } = useTranslation();
   const [period, setPeriod] = useState("D30");
   const [view, setView] = useState<"overview" | "actions">("overview");
-  const adoption = useAdoption(period);
+  const [groupId, setGroupId] = useState<string>();
+  const [groupSearch, setGroupSearch] = useState("");
+  const groups = useGroups("", groupSearch, null);
+  const adoption = useAdoption(period, groupId);
   const d = adoption.data;
   return (
     <div className="ba-page">
@@ -52,6 +57,18 @@ export function AdoptionPage() {
             value: p,
             label: t(`reports.periods.${p}`),
           }))}
+        />
+        <Select
+          className="ba-filter-wide"
+          showSearch
+          allowClear
+          filterOption={false}
+          onSearch={setGroupSearch}
+          value={groupId}
+          onChange={(v?: string) => setGroupId(v)}
+          aria-label={t("adoption.group")}
+          placeholder={t("adoption.wholeOrganization")}
+          options={(groups.data?.groups.value ?? []).map((g) => ({ value: g.id, label: g.displayName }))}
         />
       </Space>
       {adoption.isError && (

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using BlueAdmin.IntegrationTests.Infrastructure;
 using FluentAssertions;
@@ -9,6 +10,68 @@ namespace BlueAdmin.IntegrationTests;
 [Collection(BlueAdminCollection.Name)]
 public sealed class Phase11AdoptionTests(BlueAdminFixture fx)
 {
+    [Fact]
+    public async Task Scores_only_the_members_of_a_group_when_one_is_chosen()
+    {
+        // docs/11 M-271: BlueAdmin reads the group's members at BlueID and counts only them.
+        var tid = BlueAdminFixture.TenantA;
+        fx.Mail.Adoption[tid] = (["communication"], new() { ["g1"] = new() { ["communication"] = 2 }, ["g2"] = new() { ["communication"] = 1 }, ["g9"] = new() { ["communication"] = 4 } });
+        fx.Chat.Adoption[tid] = (["communication", "meetings", "teamwork", "mobility"], new() { ["g3"] = new() { ["meetings"] = 1 }, ["g9"] = new() { ["mobility"] = 2 } });
+        var group = fx.BlueId.Data.AddGroup(tid, "Adoption " + Guid.NewGuid().ToString("N")[..6]);
+        group.Members.Add(("user", "g1"));
+        group.Members.Add(("user", "g3"));
+        group.Members.Add(("user", "g4"));
+        try
+        {
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            var d = await a.GetJsonAsync<JsonElement>($"/api/reports/adoption?period=D30&groupId={group.Id}");
+            d.GetProperty("people").GetProperty("value").GetInt32().Should().Be(3);
+            var cats = d.GetProperty("categories").EnumerateArray().ToDictionary(c => c.GetProperty("key").GetString()!);
+            cats["communication"].GetProperty("activeUsers").GetInt32().Should().Be(1, "g1 only — g2 and g9 are not in the group");
+            cats["meetings"].GetProperty("activeUsers").GetInt32().Should().Be(1);
+            cats["mobility"].GetProperty("activeUsers").GetInt32().Should().Be(0);
+            cats["communication"].GetProperty("percent").GetDouble().Should().Be(33.3);
+            var whole = await a.GetJsonAsync<JsonElement>("/api/reports/adoption?period=D30");
+            whole.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("key").GetString() == "communication").GetProperty("activeUsers").GetInt32().Should().Be(3);
+        }
+        finally
+        {
+            fx.Mail.Adoption.TryRemove(tid, out _);
+            fx.Chat.Adoption.TryRemove(tid, out _);
+        }
+    }
+
+    [Fact]
+    public async Task Turning_the_adoption_score_off_hides_its_page_and_stops_reading_it()
+    {
+        // docs/11 M-215: an organization may turn the adoption score off; the page leaves the navigation and the API refuses it.
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        static bool HasAdoption(JsonElement me) => me.GetProperty("navigation").EnumerateArray()
+            .SelectMany(n => n.GetProperty("children").EnumerateArray().Prepend(n)).Any(n => n.GetProperty("key").GetString() == "reports.adoption");
+        try
+        {
+            HasAdoption(await a.GetJsonAsync<JsonElement>("/api/me")).Should().BeTrue();
+            var conceal = (await a.GetJsonAsync<JsonElement>("/api/settings/profile")).GetProperty("concealNames").GetBoolean();
+            var off = await a.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { adoptionScore = false });
+            off.StatusCode.Should().Be(HttpStatusCode.OK);
+            var saved = await off.Content.ReadFromJsonAsync<JsonElement>();
+            saved.GetProperty("adoptionScore").GetBoolean().Should().BeFalse();
+            saved.GetProperty("concealNames").GetBoolean().Should().Be(conceal, "the other report setting is kept");
+            HasAdoption(await a.GetJsonAsync<JsonElement>("/api/me")).Should().BeFalse();
+            var refused = await a.GetAsync("/api/reports/adoption?period=D30");
+            refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("adoption_score_off");
+            var audit = await a.GetJsonAsync<JsonElement>("/api/audit/actions?action=org.adoptionScore.update");
+            audit.GetProperty("items").EnumerateArray().Should().NotBeEmpty();
+        }
+        finally
+        {
+            (await a.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { adoptionScore = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+        HasAdoption(await a.GetJsonAsync<JsonElement>("/api/me")).Should().BeTrue();
+        (await a.GetAsync("/api/reports/adoption?period=D30")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task Counts_each_person_once_per_category_across_products_and_pages()
     {

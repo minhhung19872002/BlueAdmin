@@ -31,20 +31,20 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
-| 4. Teams & groups | 17 | 7 | 6 | 3 | 0 | 33 |
+| 4. Teams & groups | 17 | 8 | 5 | 3 | 0 | 33 |
 | 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
 | 7. Billing | 6 | 5 | 5 | 14 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
-| 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 7 | 1 | 3 | 5 | 9 | 25 |
+| 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 5 | 0 | 1 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 2 | 2 | 0 | 1 | 0 | 5 |
 | 13. Setup | 2 | 2 | 0 | 0 | 2 | 6 |
-| 14. Reports | 9 | 5 | 3 | 1 | 10 | 28 |
-| 15. Health | 5 | 7 | 2 | 1 | 5 | 20 |
+| 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
+| 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **120** | **55** | **25** | **31** | **72** | **303** |
+| **Tổng** | **128** | **49** | **23** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -197,7 +197,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-130 | Shared mailbox pane — Email apps > Edit | Chưa | Chưa có ứng dụng thư được phép cho hộp dùng chung — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-131 | Settings > Org settings > Microsoft 365 Groups — Let group members outside your organization access group content | Cố ý khác | A-022: không có nội dung nhóm Microsoft 365; chia sẻ ngoài theo sản phẩm (A-064) | L/microsoft-365/solutions/microsoft-365-guest-settings |
 | M-132 | Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups | Một phần | Ai được mời khách (A-064); chưa tách riêng quyền của chủ nhóm — cần yêu cầu mới sang BlueID | L/microsoft-365/solutions/microsoft-365-guest-settings |
-| M-133 | Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard) | Chưa | Chưa có chính sách nhóm không chủ | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
+| M-133 | Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard) | Một phần | Nhóm › Chính sách › "Ownerless groups": số thành viên nhận thư mỗi nhóm (1–90), lời nhắn, "Email members now" chạy việc nền gửi thư cho thành viên các nhóm không chủ (`group.ownerless.notify`); thành viên chưa tự nhận làm chủ được (BlueID không có), chưa gửi định kỳ — `Ownerless_policy_is_saved_and_emails_members_of_groups_nobody_owns`, E2E `Emails_members_of_groups_nobody_owns` | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
 | M-134 | Group policies (Entra) — Expiration policy | Có | A-023 (B-22) | L/microsoft-365/admin/create-groups/office-365-groups-expiration-policy |
 | M-135 | Group policies (Entra) — Naming policy (prefix/suffix, blocked words) | Có | A-023; không có biến theo thuộc tính | L/microsoft-365/admin/create-groups/groups-naming-policy |
 | M-136 | Billing > Licenses — Group-based licensing (Assign licenses to a group, Unassign, Reprocess) | Có | A-041 (B-12); chưa có "xử lý lại" | L/microsoft-365/admin/manage/manage-group-licenses |
@@ -294,7 +294,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-202 | Settings > Integrated apps — Available apps / Blocked apps lists | Có | Danh mục, bị chặn (A-066, B-29, B-30) | L/microsoft-365/admin/manage/teams-apps-work-on-outlook-and-m365 |
 | M-203 | Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) | Chưa | BlueOffice chỉ bật/tắt add-in cấp tổ chức (P-OFFICE-08) — cần yêu cầu mới sang BlueOffice | L/microsoft-365/admin/manage/manage-deployment-of-add-ins |
 | M-204 | Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update | Chưa | Như trên — cần yêu cầu mới sang BlueOffice | L/microsoft-365/admin/manage/manage-addins-in-the-admin-center |
-| M-205 | Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents) | Một phần | Gán, chặn, đồng ý theo ứng dụng (A-066); không có loại SPFx/Teams app | L/microsoft-365/admin/manage/test-and-deploy-microsoft-365-apps |
+| M-205 | Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents) | Có | Thẻ "What you can control": điều khiển × loại ứng dụng (SAML, OIDC, nhà phát hành khác, sản phẩm Blue) trên `/settings/apps` (A-066); nền tảng Blue không có loại SPFx/Teams app; E2E `Adds_an_app_of_another_publisher_and_grants_it_permissions` | L/microsoft-365/admin/manage/test-and-deploy-microsoft-365-apps |
 | M-206 | Settings > Partner relationships — Partner list (Relationship type, Roles) | Cố ý khác | A-067, D16: GDAP để đợt sau | L/microsoft-365/commerce/review-partner-admin-privileges |
 | M-207 | Partner relationships — Partner detail > Remove roles | Cố ý khác | Như trên | L/microsoft-365/commerce/manage-partners |
 | M-208 | Partner relationships — Accept & Authorize (partner invite) | Cố ý khác | Như trên | L/microsoft-365/commerce/manage-partners |
@@ -309,10 +309,10 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-215 | Org settings > Services — Adoption Score | Một phần | Điểm áp dụng luôn tính (A-082); chưa có công tắc, không có organizational messages | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
+| M-215 | Org settings > Services — Adoption Score | Một phần | Công tắc "Adoption score" ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo: tắt thì ẩn trang, API trả `adoption_score_off`, ghi `org.adoptionScore.update` (A-082, `Turning_the_adoption_score_off_hides_its_page_and_stops_reading_it`, E2E `Turns_the_adoption_score_off_and_on`); không có organizational messages | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
 | M-216 | Org settings > Services — Calendar | Chưa | Cài đặt BlueMail (P-MAIL-08) không có chia sẻ lịch ra ngoài — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/manage/share-calendars-with-external-users |
 | M-217 | Org settings > Services — Loop | Ngoài phạm vi | Microsoft Loop | L/microsoft-365/loop/loop-components-configuration |
-| M-218 | Org settings > Services — Microsoft 365 Groups | Một phần | Khách (A-064); nhóm không chủ chưa (xem Teams & groups) | L/microsoft-365/solutions/microsoft-365-guest-settings |
+| M-218 | Org settings > Services — Microsoft 365 Groups | Một phần | Khách (A-064); chính sách nhóm không chủ ở Nhóm › Chính sách (M-133) | L/microsoft-365/solutions/microsoft-365-guest-settings |
 | M-219 | Org settings > Services — Microsoft 365 installation options | Cố ý khác | A-099 (D16): không cài ứng dụng máy | L/microsoft-365-apps/deploy/manage-software-download-settings-office-365 |
 | M-220 | Org settings > Services — Microsoft Edge site lists | Ngoài phạm vi | Microsoft Edge | L/deployedge/edge-ie-mode-cloud-site-list-mgmt |
 | M-221 | Org settings > Services — Microsoft Forms | Ngoài phạm vi | Microsoft Forms | L/microsoft-forms/administrator-settings-microsoft-forms |
@@ -364,7 +364,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|
 | M-248 | Reports > Usage — Usage dashboard; at-a-glance cards > View more | Có | `/reports` (A-080) | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-249 | Reports > Usage — Period selector: 7, 30, 90, 180 days | Có | 7/30/90/180 ngày (A-080) | L/microsoft-365/admin/activity-reports/active-users-ww |
-| M-250 | Reports > Usage — Choose columns; legend filters; table export | Một phần | Xuất CSV có (A-080); chưa chọn cột | L/microsoft-365/admin/activity-reports/active-users-ww |
+| M-250 | Reports > Usage — Choose columns; legend filters; table export | Có | Xuất CSV (A-080); "Choose columns" cho bảng báo cáo của từng sản phẩm, nhớ theo báo cáo trong trình duyệt; chú giải biểu đồ có sẵn — E2E `Chooses_the_columns_of_a_product_report` | L/microsoft-365/admin/activity-reports/active-users-ww |
 | M-251 | Reports > Usage — Microsoft 365 apps > Active users | Có | Biểu đồ người hoạt động mọi sản phẩm (A-080) | L/microsoft-365/admin/activity-reports/active-users-ww |
 | M-252 | Reports > Usage — Microsoft browser usage | Ngoài phạm vi | Microsoft Edge | L/microsoft-365/admin/activity-reports/browser-usage-report |
 | M-253 | Reports > Usage — Microsoft Copilot readiness | Ngoài phạm vi | D16, A-096/A-097: Copilot/Agents để cho một sản phẩm AI sau này | L/microsoft-365/admin/activity-reports/microsoft-365-copilot-readiness |
@@ -382,10 +382,10 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-265 | Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity | Một phần | BlueChat `chatActivity`, `meetingActivity` (P-CHAT-07); chưa có thiết bị — cần yêu cầu mới sang BlueChat | L/microsoft-365/admin/activity-reports/microsoft-teams-user-activity-preview |
 | M-266 | Reports > Usage — Viva Engage activity / device usage / groups activity | Ngoài phạm vi | Viva Engage | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-267 | Reports > Usage — Forms activity / Dynamics 365 Customer Voice activity | Ngoài phạm vi | Microsoft Forms | L/microsoft-365/admin/activity-reports/forms-activity-ww |
-| M-268 | Reports > Usage — View usage for a specific user; licensing info | Một phần | Báo cáo theo người của từng sản phẩm (A-080); chưa có trang gộp một người | L/microsoft-365/admin/activity-reports/activity-reports |
+| M-268 | Reports > Usage — View usage for a specific user; licensing info | Có | Tab "Usage" trong khung người: dòng của người đó trong mọi báo cáo `PER_USER` của sản phẩm (kỳ D7–D180); ẩn khi tổ chức che tên trong báo cáo; giấy phép ở tab Licenses — `Usage_of_one_person_shows_their_row_of_each_product_unless_names_are_concealed` | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-269 | Reports > Usage — Show/conceal user, group and site names | Có | A-080, A-062 | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-270 | Reports > Adoption Score — Org score + categories: Communication, Meetings, Content collaboration, Teamwork, Mobility, AI adoption | Có | `/reports/adoption` (A-082) | L/microsoft-365/admin/adoption/adoption-score |
-| M-271 | Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health | Một phần | Hành động, chất lượng kết nối (A-082); chưa tổng hợp theo nhóm; sức khoẻ thiết bị không có | L/microsoft-365/admin/adoption/adoption-score |
+| M-271 | Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health | Một phần | Hành động, chất lượng kết nối (A-082); lọc theo một nhóm BlueID (BlueAdmin đếm thành viên, `Scores_only_the_members_of_a_group_when_one_is_chosen`); sức khoẻ thiết bị không có | L/microsoft-365/admin/adoption/adoption-score |
 | M-272 | Reports > Adoption Score — AI adoption score | Ngoài phạm vi | D16, A-096/A-097: Copilot/Agents để cho một sản phẩm AI sau này | L/microsoft-365/admin/adoption/ai-adoption-score |
 | M-273 | Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery | Chưa | Chưa có thông điệp trong sản phẩm tới người dùng — cần yêu cầu mới sang BlueMail; cần yêu cầu mới sang BlueChat; cần yêu cầu mới sang BlueDrive; cần yêu cầu mới sang BlueOffice | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
 | M-274 | Reports > Organizational messages — Review activity + export performance | Chưa | Như trên | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
@@ -398,20 +398,20 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-276 | Health > Service health — Overview tab | Có | `/health` (A-070) | L/microsoft-365/enterprise/view-service-health |
 | M-277 | Health > Service health — Issue history tab (7 or 30 days) | Có | Lịch sử 30 ngày (A-070) | L/microsoft-365/enterprise/view-service-health |
 | M-278 | Health > Service health — Report an issue | Có | A-072; E2E `Reports_a_service_issue_from_service_health` | L/microsoft-365/enterprise/view-service-health |
-| M-279 | Health > Service health — Customize > Custom view / Email | Một phần | Thư báo sự cố có (`health.emailMe`); chưa chọn dịch vụ cho chế độ xem/thư | L/microsoft-365/enterprise/view-service-health |
-| M-280 | Health > Service health — Issue detail page (feed, Manage notifications, translate) | Một phần | `/health/incidents/:id`, song ngữ; chưa đăng ký theo từng sự cố | L/microsoft-365/enterprise/view-service-health |
+| M-279 | Health > Service health — Customize > Custom view / Email | Có | Nút "Customize": chọn dịch vụ hiện trên trang và nhận thư báo sự cố, lưu theo quản trị viên (`messages.digest_prefs.health_services`) — `Admins_choose_the_services_of_incident_emails_and_follow_one_incident` | L/microsoft-365/enterprise/view-service-health |
+| M-280 | Health > Service health — Issue detail page (feed, Manage notifications, translate) | Có | `/health/incidents/:id`, song ngữ; nút "Email me about updates" theo dõi từng sự cố (gửi thư mỗi lần cập nhật kể cả khi tắt thư sự cố; nhật ký `health.incident.watch`) | L/microsoft-365/enterprise/view-service-health |
 | M-281 | Health > Service health — Status values (Investigating, Service degradation, Service interruption, Restoring service, …) | Có | `health.incidentStatus` (6 trạng thái) | L/microsoft-365/enterprise/view-service-health |
-| M-282 | Health > Message center — Message list (columns: title, Service, Platform, Last updated, Message ID, Act by, Relevance, Status for your org, Tag, Category, Timing of change) | Một phần | Lọc dịch vụ, nhãn, mức liên quan, thời điểm (A-071); cột Platform/Message ID chưa xác nhận | L/microsoft-365/admin/manage/message-center |
+| M-282 | Health > Message center — Message list (columns: title, Service, Platform, Last updated, Message ID, Act by, Relevance, Status for your org, Tag, Category, Timing of change) | Có | Lọc dịch vụ, nhãn, mức liên quan, thời điểm (A-071); cột Message ID ("MC" + 8 ký tự, tìm được theo mã), Tags, trạng thái với bạn; Platform không áp dụng (sản phẩm web) — `Posts_are_found_by_message_ID_and_operators_see_how_helpful_they_were` | L/microsoft-365/admin/manage/message-center |
 | M-283 | Health > Message center — Preferences (Custom View, Email digest, language) | Có | Thư tóm tắt theo dịch vụ, ngôn ngữ (A-071) | L/microsoft-365/admin/manage/message-center |
-| M-284 | Health > Message center — Choose columns, filters (Tags e.g. Major update, Message state) | Một phần | Lọc có (A-071); chưa chọn cột | L/microsoft-365/admin/manage/message-center |
-| M-285 | Health > Message center — Favorites, Read/unread, Archive/restore, Share, Get a link, Give feedback | Một phần | Yêu thích, đã đọc, lưu trữ, chia sẻ qua thư, liên kết `/messages/:id` (A-071); chưa có góp ý trên bài | L/microsoft-365/admin/manage/message-center |
+| M-284 | Health > Message center — Choose columns, filters (Tags e.g. Major update, Message state) | Có | Lọc (A-071); "Choose columns" cho danh sách bài, nhớ trong trình duyệt | L/microsoft-365/admin/manage/message-center |
+| M-285 | Health > Message center — Favorites, Read/unread, Archive/restore, Share, Get a link, Give feedback | Có | Yêu thích, đã đọc, lưu trữ, chia sẻ qua thư, liên kết `/messages/:id` (A-071); "Was this helpful?" trên bài, người điều hành thấy tổng có/không (`messages.feedback`) | L/microsoft-365/admin/manage/message-center |
 | M-286 | Health > Message center — Sync to Planner | Ngoài phạm vi | Microsoft Planner | L/microsoft-365/admin/manage/message-center |
 | M-287 | Health > Windows release health — All versions tab / History tab (6 months) | Ngoài phạm vi | Windows release health (A-099) | L/windows/deployment/update/check-release-health |
 | M-288 | Health > Windows release health — Preferences > Email | Ngoài phạm vi | Windows release health (A-099) | L/windows/deployment/update/check-release-health |
 | M-289 | Health > Windows release health — Issue detail / View history | Ngoài phạm vi | Windows release health (A-099) | L/windows/deployment/update/check-release-health |
-| M-290 | Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic) | Một phần | Góp ý gộp mọi sản phẩm (A-103); chưa có NPS/cảm nhận theo chủ đề | L/microsoft-365/admin/whats-new-in-preview |
+| M-290 | Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic) | Một phần | Góp ý gộp mọi sản phẩm (A-103); bảng tổng hợp theo sản phẩm và khu vực (số góp ý, điểm trung bình, vấn đề/đề xuất/khen) trên các góp ý đã tải; chưa có khảo sát NPS (cần sản phẩm gửi) | L/microsoft-365/admin/whats-new-in-preview |
 | M-291 | Health > Network connectivity — Overview (network assessment, insights) | Một phần | Chất lượng kết nối ở Điểm áp dụng (A-082, P-CHAT-13); chưa theo văn phòng — cần yêu cầu mới sang BlueChat | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
-| M-292 | Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) | Chưa | Chưa có địa điểm văn phòng/subnet — cần yêu cầu mới sang BlueChat | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
+| M-292 | Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) | Một phần | `/health/network`: địa điểm văn phòng (tên, thành phố, quốc gia, subnet, địa chỉ ra Internet) lưu ở BlueAdmin, thêm/sửa/xoá và nhập CSV/TSV (`network.locations.update`) — `Office_locations_keep_valid_address_ranges_and_only_global_admins_change_them`; số đo chất lượng theo subnet cần BlueChat (yêu cầu mới) | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
 | M-293 | Health > Network connectivity — Location detail page (details tab) | Chưa | Như trên — cần yêu cầu mới sang BlueChat | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
 | M-294 | Health > Network connectivity — Microsoft 365 network connectivity test tool | Ngoài phạm vi | Công cụ đo mạng của Microsoft | L/microsoft-365/enterprise/office-365-network-mac-perf-onboarding-tool |
 | M-295 | Health > Software updates — Microsoft 365 Apps update status | Cố ý khác | A-099 (D16) | — |
@@ -467,30 +467,30 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 13. **M-079** (Users, Một phần) — User pane > Account tab — Manage username and email: Phần bí danh trong khung người khi BlueID có API.
 14. **M-101** (Users, Một phần) — Users > Deleted users — Username conflict handling: Khi BlueID báo trùng tên, hỏi tên mới rồi khôi phục lại.
 15. ~~**M-108**~~ (Teams & groups, Xong 2026-12-14) — Active teams & groups — Filter > Ownerless groups: Lọc "không có chủ" (đếm chủ từ BlueID; nếu BlueID không lọc được thì lọc phía BlueAdmin theo trang).
-16. **M-133** (Teams & groups, Chưa) — Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard): Việc nền: tìm nhóm không chủ, thư mời thành viên làm chủ (người gửi A-068), cấu hình ở Nhóm › Chính sách.
+16. ~~**M-133**~~ (Teams & groups, Xong phần BlueAdmin 2026-12-16) — Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard): Việc nền: tìm nhóm không chủ, thư mời thành viên làm chủ (người gửi A-068), cấu hình ở Nhóm › Chính sách.
 17. ~~**M-109**~~ (Teams & groups, Xong 2026-12-14) — Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group: Tách biểu mẫu tạo nhóm thành các bước Cơ bản → Chủ → Thành viên → Cài đặt → Xem lại.
 18. **M-123** (Teams & groups, Một phần) — Shared mailbox pane — Basic information > Edit: Kiểm `PATCH` tài khoản tài nguyên của BlueID; thêm "Sửa tên" ở khung hộp thư dùng chung.
 19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 20. ~~**M-139**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
 21. ~~**M-141**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
 22. **M-146** (Roles, Một phần) — Roles > Administrative units — AU-scoped admin abilities: Ẩn/khóa thao tác ngoài đơn vị khi người dùng chỉ có vai trò theo đơn vị.
-23. **M-205** (Domains / Integrated apps, Một phần) — Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents): Bảng "điều khiển được gì" theo loại ứng dụng trong trang trợ giúp của Ứng dụng tích hợp.
-24. **M-215** (Org settings, Một phần) — Org settings > Services — Adoption Score: Công tắc "Điểm áp dụng" ở Cài đặt › Dịch vụ (lưu `org_prefs`, ẩn trang khi tắt).
-25. **M-218** (Org settings, Một phần) — Org settings > Services — Microsoft 365 Groups: Như chính sách nhóm không chủ.
+23. ~~**M-205**~~ (Domains / Integrated apps, Xong 2026-12-16) — Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents): Bảng "điều khiển được gì" theo loại ứng dụng trong trang trợ giúp của Ứng dụng tích hợp.
+24. ~~**M-215**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Adoption Score: Công tắc "Điểm áp dụng" ở Cài đặt › Dịch vụ (lưu `org_prefs`, ẩn trang khi tắt).
+25. ~~**M-218**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Microsoft 365 Groups: Như chính sách nhóm không chủ.
 26. **M-231** (Org settings, Chưa) — Org settings > Security & privacy — Customer Lockbox: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
-27. **M-250** (Reports, Một phần) — Reports > Usage — Choose columns; legend filters; table export: Chọn cột cho bảng báo cáo theo bộ mô tả cột (hợp đồng 10).
-28. **M-268** (Reports, Một phần) — Reports > Usage — View usage for a specific user; licensing info: Tab "Sử dụng" trong khung người gộp báo cáo theo người của các sản phẩm.
-29. **M-271** (Reports, Một phần) — Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health: Lọc Điểm áp dụng theo nhóm BlueID (đếm thành viên phía BlueAdmin).
+27. ~~**M-250**~~ (Reports, Xong 2026-12-16) — Reports > Usage — Choose columns; legend filters; table export: Chọn cột cho bảng báo cáo theo bộ mô tả cột (hợp đồng 10).
+28. ~~**M-268**~~ (Reports, Xong 2026-12-16) — Reports > Usage — View usage for a specific user; licensing info: Tab "Sử dụng" trong khung người gộp báo cáo theo người của các sản phẩm.
+29. ~~**M-271**~~ (Reports, Xong phần BlueAdmin 2026-12-16) — Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health: Lọc Điểm áp dụng theo nhóm BlueID (đếm thành viên phía BlueAdmin).
 30. **M-273** (Reports, Chưa) — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery: Soạn/duyệt thông điệp ở BlueAdmin; sản phẩm hiện (cần hợp đồng mới).
 31. **M-274** (Reports, Chưa) — Reports > Organizational messages — Review activity + export performance: Thống kê lượt xem/bấm khi sản phẩm báo về.
-32. **M-279** (Health / Message center, Một phần) — Health > Service health — Customize > Custom view / Email: Chọn dịch vụ theo người trong `user_prefs`, áp cho trang và thư.
-33. **M-280** (Health / Message center, Một phần) — Health > Service health — Issue detail page (feed, Manage notifications, translate): Nút "Báo tôi khi cập nhật" trên trang sự cố.
-34. **M-282** (Health / Message center, Một phần) — Health > Message center — Message list (columns: title, Service, Platform, Last updated, Message ID, Act by, Relevance, Status for your org, Tag, Category, Timing of change): Thêm cột mã bài và nền tảng.
-35. **M-284** (Health / Message center, Một phần) — Health > Message center — Choose columns, filters (Tags e.g. Major update, Message state): Chọn cột cho danh sách bài.
-36. **M-285** (Health / Message center, Một phần) — Health > Message center — Favorites, Read/unread, Archive/restore, Share, Get a link, Give feedback: Nút "Hữu ích?" trên bài, kết quả cho người điều hành (A-101).
-37. **M-290** (Health / Message center, Một phần) — Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic): Tổng hợp đánh giá theo sản phẩm/khu vực trên trang Góp ý.
+32. ~~**M-279**~~ (Health / Message center, Xong 2026-12-16) — Health > Service health — Customize > Custom view / Email: Chọn dịch vụ theo người trong `user_prefs`, áp cho trang và thư.
+33. ~~**M-280**~~ (Health / Message center, Xong 2026-12-16) — Health > Service health — Issue detail page (feed, Manage notifications, translate): Nút "Báo tôi khi cập nhật" trên trang sự cố.
+34. ~~**M-282**~~ (Health / Message center, Xong 2026-12-16) — Health > Message center — Message list (columns: title, Service, Platform, Last updated, Message ID, Act by, Relevance, Status for your org, Tag, Category, Timing of change): Thêm cột mã bài và nền tảng.
+35. ~~**M-284**~~ (Health / Message center, Xong 2026-12-16) — Health > Message center — Choose columns, filters (Tags e.g. Major update, Message state): Chọn cột cho danh sách bài.
+36. ~~**M-285**~~ (Health / Message center, Xong 2026-12-16) — Health > Message center — Favorites, Read/unread, Archive/restore, Share, Get a link, Give feedback: Nút "Hữu ích?" trên bài, kết quả cho người điều hành (A-101).
+37. ~~**M-290**~~ (Health / Message center, Xong phần BlueAdmin 2026-12-16) — Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic): Tổng hợp đánh giá theo sản phẩm/khu vực trên trang Góp ý.
 38. **M-291** (Health / Message center, Một phần) — Health > Network connectivity — Overview (network assessment, insights): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
-39. **M-292** (Health / Message center, Chưa) — Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations): Trang địa điểm (tên, subnet) lưu ở BlueAdmin; số đo theo subnet cần BlueChat.
+39. ~~**M-292**~~ (Health / Message center, Xong phần BlueAdmin 2026-12-16) — Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations): Trang địa điểm (tên, subnet) lưu ở BlueAdmin; số đo theo subnet cần BlueChat.
 40. **M-005** (Shell / Home, Một phần) — Home (simplified) — Teams tab: Thêm nút "tạo không gian" dẫn sang trang quản trị BlueChat (liên kết `links`) trong tab Nhóm.
 41. **M-011** (Shell / Home, Một phần) — Home (dashboard) — Data location card: Thêm thẻ "Vùng dữ liệu" trên trang chủ đọc từ `GET /admin/v1/tenant`.
 42. **M-012** (Shell / Home, Một phần) — Home — Experience insights (preview) dashboard: Trang "Trải nghiệm" gộp người hoạt động (A-080) và điểm góp ý (A-103) theo sản phẩm.

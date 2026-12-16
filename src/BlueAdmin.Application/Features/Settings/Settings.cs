@@ -192,7 +192,8 @@ public sealed record OrgProfileDto(
     Capability Branding,
     IReadOnlyList<TileDto> Tiles,
     bool ConcealNames,
-    bool CanEdit);
+    bool CanEdit,
+    bool AdoptionScore = true);
 
 public sealed record GetOrgProfile : IRequest<OrgProfileDto>;
 
@@ -210,7 +211,8 @@ public sealed class GetOrgProfileHandler(IBlueIdDirectory directory, IBlueIdAdmi
         return new OrgProfileDto(SourceDto.From(Systems.BlueId, tenant), settings, branding, edit, edit,
             prefs.LauncherTiles.Select(t => new TileDto(t.Id, t.Name, t.Url, t.Description, t.IconUrl)).ToList(),
             prefs.ReportPrivacy.ConcealNames,
-            admin.Has(Permission.OrgProfileWrite));
+            admin.Has(Permission.OrgProfileWrite),
+            prefs.ReportPrivacy.AdoptionScore);
     }
 }
 
@@ -322,7 +324,7 @@ public sealed class SetBrandingImageHandler(IBlueIdAdmin blueIdAdmin, ISender me
 public sealed record TileInput(string Name, string Url, string? Description, string? IconUrl);
 
 /// <summary>Custom app-launcher tiles and report privacy — BlueAdmin's own data (spec 5), one audit row per change.</summary>
-public sealed record UpdateOrgPrefs(IReadOnlyList<TileInput>? Tiles, bool? ConcealNames) : IRequest<OrgProfileDto>;
+public sealed record UpdateOrgPrefs(IReadOnlyList<TileInput>? Tiles, bool? ConcealNames, bool? AdoptionScore = null) : IRequest<OrgProfileDto>;
 
 public sealed class UpdateOrgPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder, ISender mediator) : IRequestHandler<UpdateOrgPrefs, OrgProfileDto>
 {
@@ -330,7 +332,7 @@ public sealed class UpdateOrgPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
 
     public async Task<OrgProfileDto> Handle(UpdateOrgPrefs r, CancellationToken ct)
     {
-        if (r.Tiles is null && r.ConcealNames is null) throw AppException.Invalid("no_changes", null);
+        if (r.Tiles is null && r.ConcealNames is null && r.AdoptionScore is null) throw AppException.Invalid("no_changes", null);
         if (r.Tiles is { Count: > MaxTiles }) throw AppException.Invalid("too_many_tiles", "tiles");
         foreach (var (t, i) in (r.Tiles ?? []).Select((t, i) => (t, i)))
         {
@@ -349,7 +351,14 @@ public sealed class UpdateOrgPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         {
             prefs.LauncherTiles = r.Tiles.Select(t => new LauncherTile { Name = t.Name.Trim(), Url = t.Url.Trim(), Description = t.Description?.Trim(), IconUrl = t.IconUrl?.Trim() }).ToList();
         }
-        if (r.ConcealNames is { } conceal) prefs.ReportPrivacy = new ReportPrivacy { ConcealNames = conceal };
+        if (r.ConcealNames is not null || r.AdoptionScore is not null)
+        {
+            prefs.ReportPrivacy = new ReportPrivacy
+            {
+                ConcealNames = r.ConcealNames ?? prefs.ReportPrivacy.ConcealNames,
+                AdoptionScore = r.AdoptionScore ?? prefs.ReportPrivacy.AdoptionScore,
+            };
+        }
         await db.SaveChangesAsync(ct);
         if (r.Tiles is not null)
         {
@@ -360,6 +369,11 @@ public sealed class UpdateOrgPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         {
             await recorder.RecordAsync("org.reportPrivacy.update", "org", admin.TenantId, null, true,
                 details: new Dictionary<string, string> { ["concealNames"] = c ? "true" : "false" }, ct: ct);
+        }
+        if (r.AdoptionScore is { } a)
+        {
+            await recorder.RecordAsync("org.adoptionScore.update", "org", admin.TenantId, null, true,
+                details: new Dictionary<string, string> { ["enabled"] = a ? "true" : "false" }, ct: ct);
         }
         return await mediator.Send(new GetOrgProfile(), ct);
     }

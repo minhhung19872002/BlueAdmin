@@ -87,7 +87,8 @@
     "settings.crossTenant": "Truy cập liên tổ chức",
     "health.feedback": "Góp ý về sản phẩm",
     "health.directorySync": "Trạng thái đồng bộ thư mục",
-    "reports.adoption": "Điểm áp dụng"
+    "reports.adoption": "Điểm áp dụng",
+    "health.network": "Kết nối mạng"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -422,7 +423,17 @@
     "filter_name_taken": "Đã có bộ lọc trùng tên",
     "filter_name_invalid": "Đặt tên bộ lọc, tối đa 64 ký tự",
     "source_invalid": "Chọn nguồn trong danh sách",
-    "too_many_filters": "Tổ chức đã có 50 bộ lọc. Xoá bớt một bộ trước."
+    "too_many_filters": "Tổ chức đã có 50 bộ lọc. Xoá bớt một bộ trước.",
+    "adoption_score_off": "Điểm áp dụng đang tắt cho tổ chức. Quản trị viên được sửa hồ sơ tổ chức bật lại ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo.",
+    "no_ownerless_groups": "Nhóm nào cũng có chủ",
+    "members_to_notify_invalid": "Nhập số từ 1 đến 90",
+    "too_many_watched": "Bạn đã theo dõi 50 sự cố",
+    "location_name_invalid": "Mỗi địa điểm cần tên dài tối đa 100 ký tự",
+    "location_name_taken": "Hai địa điểm trùng tên",
+    "subnet_invalid": "Có dải địa chỉ không đúng dạng CIDR (ví dụ 10.1.0.0/16)",
+    "subnet_in_two_locations": "Một subnet được khai cho hai địa điểm",
+    "too_many_locations": "Tối đa 500 địa điểm",
+    "too_many_subnets": "Tối đa 100 dải địa chỉ cho mỗi địa điểm"
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -645,7 +656,8 @@
       "removeRole": "Bỏ vai trò {{role}}",
       "roleAssigned": "Đã gán {{role}}",
       "roleRemoved": "Đã bỏ {{role}}",
-      "scoped": "Giới hạn trong một đơn vị tổ chức — đổi ở trang Vai trò"
+      "scoped": "Giới hạn trong một đơn vị tổ chức — đổi ở trang Vai trò",
+      "usage": "Sử dụng"
     },
     "deleted": {
       "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn.",
@@ -757,6 +769,11 @@
       "help": "Lưu chế độ xem, ô tìm và các bộ lọc đang chọn. Mọi quản trị viên trong tổ chức đều dùng được.",
       "name": "Tên bộ lọc",
       "saved": "Đã lưu bộ lọc {{name}}"
+    },
+    "usage": {
+      "concealed": "Tổ chức đang ẩn tên trong báo cáo sử dụng nên không hiện mức dùng của từng người.",
+      "noRow": "Không có hoạt động trong kỳ này",
+      "none": "Chưa sản phẩm nào có báo cáo theo người"
     }
   },
   "operation": {
@@ -788,7 +805,8 @@
       "users.bulk.changeDomain": "Đổi tên miền",
       "users.bulk.restore": "Khôi phục người dùng",
       "users.import": "Thêm nhiều người dùng",
-      "users.offboarding": "Cho nghỉ việc"
+      "users.offboarding": "Cho nghỉ việc",
+      "groups.ownerless.notify": "Gửi thư cho thành viên nhóm không có chủ"
     },
     "progress": "Tiến độ"
   },
@@ -1329,7 +1347,9 @@
       "helpdesk": "Bộ phận hỗ trợ",
       "helpdeskHelp": "Mọi ứng dụng Blue hiện liên hệ này thay cho hỗ trợ của nhà cung cấp. Để trống mọi ô để gỡ.",
       "helpdeskNone": "Chưa đặt: người dùng thấy hỗ trợ của nhà cung cấp",
-      "httpsRule": "Dùng địa chỉ https://"
+      "httpsRule": "Dùng địa chỉ https://",
+      "adoptionScore": "Điểm áp dụng",
+      "adoptionScoreHelp": "Tắt: không ai thấy trang Điểm áp dụng và BlueAdmin ngừng đọc dữ liệu áp dụng từ các sản phẩm. Báo cáo sử dụng vẫn còn."
     },
     "sender": {
       "title": "Thư thông báo từ tên miền của bạn",
@@ -1419,6 +1439,18 @@
       "tab": "Sự cố đã báo",
       "none": "Tổ chức chưa báo sự cố nào",
       "reported": "Ngày báo"
+    },
+    "customize": {
+      "button": "Tuỳ chỉnh",
+      "title": "Tuỳ chỉnh tình trạng dịch vụ",
+      "help": "Chọn các dịch vụ bạn xem trên trang này và nhận thư báo sự cố. Quản trị viên khác giữ lựa chọn riêng.",
+      "showing": "Đang hiện {{count}}/{{total}} dịch vụ"
+    },
+    "watch": {
+      "start": "Gửi thư cho tôi khi có cập nhật",
+      "stop": "Ngừng gửi thư cho tôi",
+      "started": "Bạn sẽ nhận thư ở mỗi lần cập nhật",
+      "stopped": "Không gửi thư về sự cố này nữa"
     }
   },
   "email": {
@@ -1452,6 +1484,10 @@
     "senderTest": {
       "subject": "[BlueAdmin] Thư thông báo thử",
       "body": "Đây là thư thử người gửi thông báo của tổ chức bạn trong BlueAdmin.\n\nNếu thư đi từ địa chỉ của tổ chức, BlueMail đang gửi thư thông báo cho bạn."
+    },
+    "ownerless": {
+      "subject": "[BlueAdmin] Nhóm {{group}} không có chủ",
+      "body": "Nhóm {{group}} mà bạn là thành viên đang không có chủ, nên không ai quản lý thành viên hay gia hạn nhóm.\n\nBạn có nhận làm chủ nhóm không? Hãy trả lời quản trị viên ({{from}}), họ sẽ đặt bạn làm chủ.\n\n{{note}}"
     }
   },
   "messages": {
@@ -1485,7 +1521,10 @@
       "services": "Dịch vụ",
       "category": "Loại",
       "actBy": "Cần làm trước",
-      "published": "Ngày đăng"
+      "published": "Ngày đăng",
+      "messageId": "Mã bài",
+      "tags": "Nhãn",
+      "state": "Trạng thái với bạn"
     },
     "actByDate": "Cần làm trước {{date}}",
     "archive": "Lưu trữ",
@@ -1520,7 +1559,20 @@
       "later": "Làm sau",
       "none": "Không có hạn"
     },
-    "viewLabel": "Hiện bài"
+    "viewLabel": "Hiện bài",
+    "columns": "Chọn cột",
+    "state": {
+      "read": "Đã đọc",
+      "unread": "Chưa đọc",
+      "favorite": "Yêu thích",
+      "archived": "Đã lưu trữ"
+    },
+    "helpful": {
+      "question": "Bài này có hữu ích không?",
+      "yes": "Có",
+      "no": "Không",
+      "thanks": "Cảm ơn góp ý của bạn"
+    }
   },
   "support": {
     "filterLabel": "Trạng thái yêu cầu",
@@ -1604,7 +1656,8 @@
     "col": {
       "title": "Tiêu đề",
       "tenants": "Tổ chức",
-      "updated": "Cập nhật lần cuối"
+      "updated": "Cập nhật lần cuối",
+      "helpful": "Hữu ích"
     },
     "addUpdate": "Thêm cập nhật",
     "allTenants": "Mọi tổ chức",
@@ -1646,7 +1699,8 @@
       "SUSPENDED": "Tạm ngưng",
       "TRIAL": "Dùng thử",
       "DELETED": "Đã xoá"
-    }
+    },
+    "helpfulCounts": "{{yes}} có · {{no}} không"
   },
   "search": {
     "prefix": {
@@ -1705,7 +1759,8 @@
         "percent": "Độ phủ",
         "required": "Bắt buộc"
       }
-    }
+    },
+    "columns": "Chọn cột"
   },
   "recommended": {
     "severity": {
@@ -2086,7 +2141,19 @@
     "since": "Cài đặt hạn dùng đổi lần cuối ngày {{date}}; không nhóm nào hết hạn sớm hơn 30 ngày sau đó.",
     "expiresOn": "Hết hạn ngày {{date}}",
     "renew": "Gia hạn",
-    "renewed": "Đã gia hạn nhóm"
+    "renewed": "Đã gia hạn nhóm",
+    "ownerless": {
+      "title": "Nhóm không có chủ",
+      "help": "Nhóm không có chủ thì không ai quản lý thành viên hay gia hạn nhóm. Chọn số thành viên của mỗi nhóm như vậy sẽ nhận thư mời nhận làm chủ. Ai đồng ý thì đặt họ làm chủ trong khung nhóm.",
+      "members": "Số thành viên nhận thư mỗi nhóm",
+      "membersRule": "Nhập số từ 1 đến 90",
+      "note": "Lời nhắn của quản trị viên (không bắt buộc)",
+      "save": "Lưu cài đặt nhóm không chủ",
+      "notify": "Gửi thư cho thành viên ngay",
+      "never": "Chưa gửi thư cho thành viên lần nào",
+      "last": "Gửi lần cuối {{date}} về {{count}} nhóm",
+      "noEmail": "BlueAdmin chưa cài đặt gửi thư nên không gửi được cho thành viên."
+    }
   },
   "marketplace": {
     "help": "Sản phẩm Blue cho tổ chức. Mua là gửi yêu cầu tới đơn vị vận hành nền tảng để họ lập gói; ở đây không thanh toán trực tuyến.",
@@ -2143,6 +2210,15 @@
       "rating": "Đánh giá",
       "text": "Góp ý",
       "from": "Người gửi"
+    },
+    "summary": {
+      "title": "Tổng hợp theo sản phẩm và khu vực",
+      "help": "Đếm các góp ý đã tải trên trang; tải thêm ở dưới để tính cả góp ý cũ hơn.",
+      "noArea": "Không rõ khu vực",
+      "product": "Sản phẩm",
+      "area": "Khu vực",
+      "count": "Số góp ý",
+      "average": "Điểm trung bình"
     }
   },
   "catalogReview": {
@@ -2401,6 +2477,44 @@
       "revokeOf": "Thu hồi quyền của {{name}}",
       "revokeConfirm": "Thu hồi quyền của {{name}}?",
       "grantButton": "Cấp cho cả tổ chức: {{name}}"
+    },
+    "controls": {
+      "title": "Quản trị được gì",
+      "help": "Mỗi điều khiển trên trang này dùng được cho loại ứng dụng nào. Sản phẩm Blue luôn có sẵn cho người có giấy phép.",
+      "control": "Điều khiển",
+      "kind": {
+        "SAML": "Ứng dụng SAML bạn thêm",
+        "OIDC": "Ứng dụng OpenID Connect của bạn",
+        "EXTERNAL": "Ứng dụng của nhà phát hành khác",
+        "BLUE": "Sản phẩm Blue"
+      },
+      "cell": {
+        "YES": "Có",
+        "NO": "Không",
+        "LICENSES": "Qua giấy phép"
+      },
+      "row": {
+        "add": "Thêm từ trang này",
+        "assign": "Chọn ai được đăng nhập",
+        "required": "Chỉ người được gán mới đăng nhập",
+        "turnOff": "Tắt, bật đăng nhập",
+        "block": "Chặn với mọi người",
+        "consent": "Cấp hoặc xem quyền",
+        "provisioning": "Tạo tài khoản trong ứng dụng (SCIM)",
+        "certificates": "Chứng chỉ ký và mã hoá",
+        "listing": "Hiện trong danh mục cho tổ chức khác"
+      },
+      "where": {
+        "add": "\"Thêm ứng dụng SAML\" hoặc \"Tìm ứng dụng\"",
+        "assign": "Mở ứng dụng › Người dùng và nhóm",
+        "required": "Mở ứng dụng › công tắc",
+        "turnOff": "Mở ứng dụng › Sửa",
+        "block": "Ứng dụng của nhà phát hành khác › Chặn",
+        "consent": "Quyền đã cấp cho ứng dụng; Ứng dụng được yêu cầu",
+        "provisioning": "Mở ứng dụng › Cấp tài khoản",
+        "certificates": "Mở ứng dụng › Sửa",
+        "listing": "Mở ứng dụng › Danh mục ứng dụng"
+      }
     }
   },
   "crossTenant": {
@@ -2540,7 +2654,9 @@
       "contentCollaboration": "Khuyến khích chia sẻ tệp qua BlueDrive hoặc BlueOffice thay vì gửi tệp đính kèm.",
       "teamwork": "Tạo nhóm cho các tổ làm việc và chuyển trao đổi của họ vào kênh nhóm.",
       "mobility": "Gửi liên kết ứng dụng di động Blue và kiểm tra việc đăng nhập từ điện thoại được phép."
-    }
+    },
+    "group": "Nhóm",
+    "wholeOrganization": "Cả tổ chức"
   },
   "apiAccess": {
     "title": "API quản trị",
@@ -2559,5 +2675,33 @@
     "reference": "Tham chiếu",
     "referenceHelp": "Mọi endpoint, tham số và câu trả lời, dạng OpenAPI 3.1.",
     "openApi": "Mở mô tả OpenAPI"
+  },
+  "network": {
+    "intro": "Thêm các văn phòng và dải địa chỉ họ dùng để xem chất lượng kết nối theo từng văn phòng.",
+    "qualityPending": "Chất lượng kết nối theo văn phòng sẽ hiện ở đây khi các sản phẩm báo số đo theo dải địa chỉ.",
+    "locations": "Địa điểm",
+    "add": "Thêm địa điểm",
+    "save": "Lưu",
+    "delete": "Xoá địa điểm",
+    "saved": "Đã lưu địa điểm",
+    "deleted": "Đã xoá địa điểm",
+    "none": "Chưa có địa điểm",
+    "nameRequired": "Nhập tên",
+    "subnetsHelp": "Dải địa chỉ dạng CIDR, ví dụ 10.1.0.0/16. Nhấn Enter sau mỗi dải.",
+    "egressHelp": "Địa chỉ công khai văn phòng dùng để ra Internet (không bắt buộc).",
+    "col": {
+      "name": "Tên",
+      "city": "Thành phố",
+      "country": "Quốc gia hoặc vùng",
+      "subnets": "Subnet",
+      "egress": "Địa chỉ ra Internet"
+    },
+    "import": {
+      "button": "Nhập CSV hoặc TSV",
+      "template": "Tải tệp mẫu",
+      "empty": "Tệp không có địa điểm nào có tên",
+      "done": "Đã nhập {{count}} địa điểm",
+      "skipped": "Đã bỏ các dòng không có tên: {{lines}}"
+    }
   }
 }

@@ -37,7 +37,11 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
     {
         var prefs = await db.UserPrefs.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == admin.TenantId && p.UserSub == admin.Sub, ct);
         var roles = admin.Roles;
-        var idle = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.IdleTimeoutMinutes).FirstOrDefaultAsync(ct);
+        var org = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId)
+            .Select(o => new { o.IdleTimeoutMinutes, o.ReportPrivacy }).FirstOrDefaultAsync(ct);
+        var nav = Navigation.For(roles);
+        // M-215: an organization that turned the adoption score off does not see its page.
+        if (org is { ReportPrivacy.AdoptionScore: false }) nav = Navigation.Without(nav, "reports.adoption");
         return new MeDto(
             admin.Sub,
             admin.TenantId,
@@ -46,14 +50,14 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
             admin.UserPrincipalName,
             roles.OrderBy(r => r, StringComparer.Ordinal).ToList(),
             PermissionMap.All(roles).Select(p => p.ToString()).ToList(),
-            Navigation.For(roles).Select(NavItemDto.From).ToList(),
+            nav.Select(NavItemDto.From).ToList(),
             ToDto(prefs),
             // English until the admin picks a language in settings (not the browser, not the BlueID profile or tenant).
             prefs?.Locale ?? "en",
             prefs?.TimeZone ?? admin.TimeZone,
             admin.IsSupportSession,
             AdminRoles.IsAnyTenantAdmin(roles),
-            idle);
+            org?.IdleTimeoutMinutes);
     }
 
     public static PrefsDto ToDto(UserPrefs? p) => p is null

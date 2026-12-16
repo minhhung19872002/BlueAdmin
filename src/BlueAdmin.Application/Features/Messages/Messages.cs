@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueAdmin.Application.Features.Messages;
 
 public sealed record PostDto(Guid Id, string Title, string Body, string Category, IReadOnlyList<string> Services, IReadOnlyList<string> Tags,
-    DateTimeOffset? ActBy, DateTimeOffset PublishedAt, bool Read, bool Archived, bool Favorite);
+    DateTimeOffset? ActBy, DateTimeOffset PublishedAt, bool Read, bool Archived, bool Favorite, bool? Helpful = null);
 
 public sealed record PostListDto(IReadOnlyList<PostDto> Items, int Total, int Unread);
 
@@ -47,7 +47,7 @@ public static class PostRules
     }
 
     public static PostDto ToDto(Post p, PostRead? r, string? locale) => new(p.Id, p.Title.Resolve(locale), p.Body.Resolve(locale), p.Category.ToString(),
-        p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false);
+        p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false, r?.Helpful);
 }
 
 /// <summary>Message center (spec 6.8): posts by category, service and tag, with the admin's own read/archived/favorite state.</summary>
@@ -88,7 +88,10 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (!string.IsNullOrWhiteSpace(r.Q))
         {
             var term = r.Q.Trim();
-            q = q.Where(p => p.Title.Values.Concat(p.Body.Values).Any(v => v.Contains(term, StringComparison.CurrentCultureIgnoreCase)));
+            // A message ID ("MC" + the first 8 characters of the post id, docs/11 M-282) finds that post.
+            var code = term.StartsWith("MC", StringComparison.OrdinalIgnoreCase) && term.Length == 10 ? term[2..].ToLowerInvariant() : null;
+            q = q.Where(p => (code is not null && p.Id.ToString("N").StartsWith(code, StringComparison.Ordinal))
+                || p.Title.Values.Concat(p.Body.Values).Any(v => v.Contains(term, StringComparison.CurrentCultureIgnoreCase)));
         }
         q = r.View switch
         {
@@ -154,6 +157,29 @@ public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin
     }
 }
 
+/// <summary>"Was this helpful?" on one post (docs/11 M-285): the admin's answer, kept with their read state; null takes it back.</summary>
+public sealed record RatePost(Guid Id, bool? Helpful) : IRequest<Unit>;
+
+public sealed class RatePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<RatePost, Unit>
+{
+    public async Task<Unit> Handle(RatePost r, CancellationToken ct)
+    {
+        var post = await db.Posts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == r.Id, ct);
+        if (post is null || !post.VisibleTo(admin.TenantId, clock.UtcNow)) throw AppException.NotFound("post_not_found");
+        var read = await db.PostReads.FirstOrDefaultAsync(x => x.UserSub == admin.Sub && x.PostId == r.Id, ct);
+        if (read is null)
+        {
+            read = new PostRead { PostId = r.Id, UserSub = admin.Sub, TenantId = admin.TenantId, CreatedBy = admin.Sub, ReadAt = clock.UtcNow };
+            db.PostReads.Add(read);
+        }
+        read.Helpful = r.Helpful;
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync("messages.feedback", "post", post.Id.ToString("D"), post.Title.Resolve("en"), true,
+            details: new Dictionary<string, string> { ["helpful"] = r.Helpful switch { true => "yes", false => "no", null => "cleared" } }, ct: ct);
+        return Unit.Value;
+    }
+}
+
 /// <summary>Shares a post by email with colleagues (spec 6.8); audited.</summary>
 public sealed record SharePost(Guid Id, IReadOnlyList<string> Emails, string? Note) : IRequest<Unit>;
 
@@ -199,7 +225,8 @@ public interface IPublicUrl
     string Value { get; }
 }
 
-public sealed record DigestPrefsDto(string Frequency, IReadOnlyList<string> Services, IReadOnlyList<string> ExtraEmails, bool IncidentEmails, string? Email, bool EmailEnabled);
+public sealed record DigestPrefsDto(string Frequency, IReadOnlyList<string> Services, IReadOnlyList<string> ExtraEmails, bool IncidentEmails, string? Email, bool EmailEnabled,
+    IReadOnlyList<string>? HealthServices = null, IReadOnlyList<Guid>? WatchedIncidents = null);
 
 public sealed record GetDigestPrefs : IRequest<DigestPrefsDto>;
 
@@ -208,12 +235,15 @@ public sealed class GetDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
     public async Task<DigestPrefsDto> Handle(GetDigestPrefs request, CancellationToken ct)
     {
         var p = await db.DigestPrefs.AsNoTracking().FirstOrDefaultAsync(x => x.UserSub == admin.Sub && x.TenantId == admin.TenantId, ct);
-        return new DigestPrefsDto((p?.Frequency ?? DigestFrequency.None).ToString(), p?.Services ?? [], p?.ExtraEmails ?? [], p?.IncidentEmails ?? false, admin.Email, email.Enabled);
+        return new DigestPrefsDto((p?.Frequency ?? DigestFrequency.None).ToString(), p?.Services ?? [], p?.ExtraEmails ?? [], p?.IncidentEmails ?? false, admin.Email, email.Enabled,
+            p?.HealthServices ?? [], p?.WatchedIncidents ?? []);
     }
 }
 
 /// <summary>Daily/weekly digest and incident notices (spec 6.8), sent to the admin's own email from the session.</summary>
-public sealed record SaveDigestPrefs(string Frequency, IReadOnlyList<string>? Services, IReadOnlyList<string>? ExtraEmails, bool IncidentEmails) : IRequest<DigestPrefsDto>;
+/// <summary><paramref name="HealthServices"/> null keeps what was saved (the message center does not send it).</summary>
+public sealed record SaveDigestPrefs(string Frequency, IReadOnlyList<string>? Services, IReadOnlyList<string>? ExtraEmails, bool IncidentEmails,
+    IReadOnlyList<string>? HealthServices = null) : IRequest<DigestPrefsDto>;
 
 public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder, ISender mediator) : IRequestHandler<SaveDigestPrefs, DigestPrefsDto>
 {
@@ -222,6 +252,8 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
         if (!Enum.TryParse<DigestFrequency>(r.Frequency, false, out var freq) || !Enum.IsDefined(freq)) throw AppException.Invalid("frequency_invalid", "frequency");
         var services = (r.Services ?? []).Distinct(StringComparer.Ordinal).ToList();
         if (services.Any(s => !ServiceKeys.IsKnown(s))) throw AppException.Invalid("service_unknown", "services");
+        var health = r.HealthServices?.Distinct(StringComparer.Ordinal).ToList();
+        if (health is not null && health.Any(s => !ServiceKeys.IsKnown(s))) throw AppException.Invalid("service_unknown", "healthServices");
         var extra = (r.ExtraEmails ?? []).Select(e => e.Trim()).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (extra.Count > 10 || extra.Any(e => !EmailRules.IsValid(e))) throw AppException.Invalid("emails_invalid", "extraEmails");
         if ((freq != DigestFrequency.None || r.IncidentEmails) && string.IsNullOrEmpty(admin.Email)) throw AppException.Invalid("no_email_address", null);
@@ -235,12 +267,14 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
         p.Services = services;
         p.ExtraEmails = extra;
         p.IncidentEmails = r.IncidentEmails;
+        if (health is not null) p.HealthServices = health;
         p.Email = admin.Email;
         p.Locale = admin.Locale;
         p.TimeZone = admin.TimeZone;
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("messages.digest.update", "user", admin.Sub, admin.DisplayName, true,
-            details: new Dictionary<string, string> { ["frequency"] = freq.ToString(), ["incidentEmails"] = r.IncidentEmails ? "true" : "false", ["extraEmails"] = extra.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
+            details: new Dictionary<string, string> { ["frequency"] = freq.ToString(), ["incidentEmails"] = r.IncidentEmails ? "true" : "false", ["extraEmails"] = extra.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["healthServices"] = health is null ? "unchanged" : health.Count == 0 ? "all" : string.Join(' ', health) }, ct: ct);
         return await mediator.Send(new GetDigestPrefs(), ct);
     }
 }

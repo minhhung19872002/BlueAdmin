@@ -363,6 +363,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
           },
           { title: t('messages.col.category'), dataIndex: 'category', render: (v: string) => t(`messages.categories.${v}`) },
           { title: t('operator.col.tenants'), dataIndex: 'audience', render: (v: string[] | null) => (v && v.length ? v.join(', ') : t('operator.allTenants')) },
+          { title: t('operator.col.helpful'), key: 'helpful', render: (_, r) => t('operator.helpfulCounts', { yes: r.helpful, no: r.notHelpful }) },
           {
             title: t('messages.col.published'),
             dataIndex: 'publishedAt',

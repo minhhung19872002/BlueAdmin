@@ -39,6 +39,121 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         await admin.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = false });
     }
 
+    [Fact]
+    public async Task Admins_choose_the_services_of_incident_emails_and_follow_one_incident()
+    {
+        // docs/11 M-279 (Customize: services for the page and the emails) and M-280 (email me about this incident's updates).
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        using var op = await fx.SignInAsync(fx.Operator);
+        (await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true, healthServices = new[] { "NOPE" } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var saved = await Json(await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true, healthServices = new[] { "CHAT" } }));
+        saved.GetProperty("healthServices").EnumerateArray().Select(x => x.GetString()).Should().Equal("CHAT");
+        var email = saved.GetProperty("email").GetString()!;
+        var title = Unique("Watched ");
+        async Task<string> OpenAsync(string service, string name) => (await Json(await op.SendAsync(HttpMethod.Post, "/api/operator/incidents", new
+        {
+            service, classification = "Incident", status = "Investigating",
+            title = new Dictionary<string, string> { ["en"] = name }, impact = new Dictionary<string, string> { ["en"] = "Slow." },
+            affectedTenants = new[] { BlueAdminFixture.TenantA },
+        }))).GetProperty("id").GetString()!;
+        string? mail = null, chat = null;
+        try
+        {
+            mail = await OpenAsync("MAIL", title + " mail");
+            chat = await OpenAsync("CHAT", title + " chat");
+            fx.Emails.To(email).Should().Contain(m => m.Subject.Contains(title + " chat", StringComparison.Ordinal));
+            fx.Emails.To(email).Should().NotContain(m => m.Subject.Contains(title + " mail", StringComparison.Ordinal), "MAIL is not among the chosen services");
+
+            // The message center saves its own settings without touching the chosen services.
+            (await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var watched = await Json(await a.SendAsync(HttpMethod.Put, $"/api/health/incidents/{mail}/watch", new { watch = true }));
+            watched.GetProperty("watchedIncidents").EnumerateArray().Select(x => x.GetString()).Should().Equal(mail);
+            watched.GetProperty("healthServices").EnumerateArray().Select(x => x.GetString()).Should().Equal("CHAT");
+            (await op.SendAsync(HttpMethod.Post, $"/api/operator/incidents/{mail}/updates", new { status = "ServiceDegraded", text = new Dictionary<string, string> { ["en"] = "Still slow." } }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            fx.Emails.To(email).Should().Contain(m => m.Subject.Contains(title + " mail", StringComparison.Ordinal), "the admin follows this incident");
+            (await a.GetJsonAsync<JsonElement>("/api/audit/actions?action=health.incident.watch")).GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
+
+            using var other = await fx.SignInAsync(fx.OtherTenantAdmin);
+            (await other.SendAsync(HttpMethod.Put, $"/api/health/incidents/{mail}/watch", new { watch = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            var off = await Json(await a.SendAsync(HttpMethod.Put, $"/api/health/incidents/{mail}/watch", new { watch = false }));
+            off.GetProperty("watchedIncidents").GetArrayLength().Should().Be(0);
+        }
+        finally
+        {
+            await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = false, healthServices = Array.Empty<string>() });
+            foreach (var id in new[] { mail, chat }.Where(x => x is not null))
+            {
+                await op.SendAsync(HttpMethod.Post, $"/api/operator/incidents/{id}/updates", new { status = "Resolved", text = new Dictionary<string, string> { ["en"] = "Fixed." } });
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Posts_are_found_by_message_ID_and_operators_see_how_helpful_they_were()
+    {
+        // docs/11 M-282 (message ID "MC" + 8 characters) and M-285 ("Was this helpful?", totals for operators).
+        using var op = await fx.SignInAsync(fx.Operator);
+        var title = Unique("Helpful ");
+        var id = (await Json(await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new
+        {
+            title = new Dictionary<string, string> { ["en"] = title }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "StayInformed",
+        }))).GetProperty("id").GetString()!;
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        var code = "MC" + Guid.Parse(id).ToString("N")[..8].ToUpperInvariant();
+        var found = await a.GetJsonAsync<JsonElement>($"/api/messages?view=all&q={code}");
+        found.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetString()).Should().Equal(id);
+
+        (await a.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await a.GetJsonAsync<JsonElement>($"/api/messages/{id}")).GetProperty("helpful").GetBoolean().Should().BeTrue();
+        using var b = await fx.SignInAsync(fx.OtherTenantAdmin);
+        (await b.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await a.SendAsync(HttpMethod.Put, $"/api/messages/{Guid.NewGuid()}/feedback", new { helpful = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var listed = (await op.GetJsonAsync<JsonElement>("/api/operator/posts")).EnumerateArray().Single(p => p.GetProperty("id").GetString() == id);
+        listed.GetProperty("helpful").GetInt32().Should().Be(1);
+        listed.GetProperty("notHelpful").GetInt32().Should().Be(1);
+        (await a.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = (bool?)null })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await op.GetJsonAsync<JsonElement>("/api/operator/posts")).EnumerateArray().Single(p => p.GetProperty("id").GetString() == id)
+            .GetProperty("helpful").GetInt32().Should().Be(0);
+        (await a.GetJsonAsync<JsonElement>("/api/audit/actions?action=messages.feedback")).GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task Office_locations_keep_valid_address_ranges_and_only_global_admins_change_them()
+    {
+        // docs/11 M-292: Network connectivity › Locations, kept in BlueAdmin.
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        try
+        {
+            async Task<HttpResponseMessage> Save(AdminBrowser who, object[] locations) => await who.SendAsync(HttpMethod.Put, "/api/health/network/locations", new { locations });
+            (await Save(a, [new { name = "HQ", subnets = new[] { "10.1.0.0/33" } }])).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Save(a, [new { name = "HQ", subnets = new[] { "10.1.0.0/16" } }, new { name = "hq", subnets = Array.Empty<string>() }])).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Save(a, [new { name = "A", subnets = new[] { "10.1.0.0/16" } }, new { name = "B", subnets = new[] { "10.1.0.0/16" } }])).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Save(helpdesk, [new { name = "HQ" }])).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            var saved = await Json(await Save(a, [new { name = " HQ ", city = "Hanoi", country = "VN", subnets = new[] { "10.1.0.0/16", "192.168.1.7", "10.1.0.0/16" }, egressRanges = new[] { "2001:db8::/32" } }]));
+            var hq = saved.GetProperty("locations").EnumerateArray().Single();
+            hq.GetProperty("name").GetString().Should().Be("HQ");
+            hq.GetProperty("subnets").EnumerateArray().Select(x => x.GetString()).Should().Equal("10.1.0.0/16", "192.168.1.7/32");
+            hq.GetProperty("egressRanges").EnumerateArray().Select(x => x.GetString()).Should().Equal("2001:db8::/32");
+            saved.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+
+            var read = await helpdesk.GetJsonAsync<JsonElement>("/api/health/network/locations");
+            read.GetProperty("canEdit").GetBoolean().Should().BeFalse();
+            read.GetProperty("locations").GetArrayLength().Should().Be(1);
+            using var other = await fx.SignInAsync(fx.OtherTenantAdmin);
+            (await other.GetJsonAsync<JsonElement>("/api/health/network/locations")).GetProperty("locations").GetArrayLength().Should().Be(0);
+            (await a.GetJsonAsync<JsonElement>("/api/audit/actions?action=network.locations.update")).GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
+        }
+        finally
+        {
+            await a.SendAsync(HttpMethod.Put, "/api/health/network/locations", new { locations = Array.Empty<object>() });
+        }
+    }
+
     private async Task ProbeScenarioAsync(AdminBrowser admin)
     {
         await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));

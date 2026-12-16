@@ -322,6 +322,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("frequency");
 
+                    b.Property<string>("HealthServices")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("health_services");
+
                     b.Property<bool>("IncidentEmails")
                         .HasColumnType("boolean")
                         .HasColumnName("incident_emails");
@@ -355,6 +360,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("user_sub");
+
+                    b.Property<string>("WatchedIncidents")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("watched_incidents");
 
                     b.HasKey("Id")
                         .HasName("pk_digest_prefs");
@@ -466,6 +476,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Favorite")
                         .HasColumnType("boolean")
                         .HasColumnName("favorite");
+
+                    b.Property<bool?>("Helpful")
+                        .HasColumnType("boolean")
+                        .HasColumnName("helpful");
 
                     b.Property<Guid>("PostId")
                         .HasColumnType("uuid")
@@ -626,10 +640,20 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("launcher_tiles");
 
+                    b.Property<string>("NetworkLocations")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("network_locations");
+
                     b.Property<string>("NotificationSender")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("notification_sender");
+
+                    b.Property<string>("OwnerlessGroups")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ownerless_groups");
 
                     b.Property<string>("ReportPrivacy")
                         .IsRequired()

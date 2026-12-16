@@ -28,6 +28,58 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Ownerless_policy_is_saved_and_emails_members_of_groups_nobody_owns()
+    {
+        // docs/11 M-133: how many members to ask is BlueAdmin's; "notify" emails that many members of each ownerless group.
+        var tag = "NoOwner" + Guid.NewGuid().ToString("N")[..6];
+        var orphan = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, tag + " orphan");
+        var first = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag.ToLowerInvariant() + "1@acme.test", tag + " One");
+        var second = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag.ToLowerInvariant() + "2@acme.test", tag + " Two");
+        orphan.Members.Add(("user", first.Id));
+        orphan.Members.Add(("user", second.Id));
+        var owned = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, tag + " owned");
+        owned.Owners.Add(fx.UserAdmin.Id);
+        owned.Members.Add(("user", second.Id));
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            var policy = await b.GetJsonAsync<JsonElement>("/api/groups/ownerless-policy");
+            policy.GetProperty("membersToNotify").GetInt32().Should().Be(2);
+            (await b.SendAsync(HttpMethod.Put, "/api/groups/ownerless-policy", new { membersToNotify = 0 })).StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+            var saved = await b.SendAsync(HttpMethod.Put, "/api/groups/ownerless-policy", new { membersToNotify = 1, note = "Thanks from IT " + tag });
+            saved.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+
+            var started = await b.SendAsync(HttpMethod.Post, "/api/groups/ownerless-policy/notify");
+            started.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+            var id = JsonDocument.Parse(await started.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
+            JsonElement op = default;
+            for (var i = 0; i < 200; i++)
+            {
+                op = await b.GetJsonAsync<JsonElement>("/api/operations/" + id);
+                if (op.GetProperty("state").GetString() is not ("Queued" or "Running")) break;
+                await Task.Delay(100);
+            }
+            op.GetProperty("kind").GetString().Should().Be("groups.ownerless.notify");
+            var items = op.GetProperty("items").EnumerateArray().ToList();
+            items.Should().Contain(x => x.GetProperty("key").GetString() == orphan.Id && x.GetProperty("state").GetString() == "Succeeded");
+            items.Should().NotContain(x => x.GetProperty("key").GetString() == owned.Id);
+            fx.Emails.To(first.Upn).Should().Contain(m => m.Body.Contains(orphan.DisplayName, StringComparison.Ordinal) && m.Body.Contains("Thanks from IT " + tag, StringComparison.Ordinal));
+            fx.Emails.To(second.Upn).Should().BeEmpty("one member per group was asked");
+
+            var after = await b.GetJsonAsync<JsonElement>("/api/groups/ownerless-policy");
+            after.GetProperty("lastNotifiedAt").ValueKind.Should().Be(JsonValueKind.String);
+            after.GetProperty("membersToNotify").GetInt32().Should().Be(1);
+            (await b.GetJsonAsync<JsonElement>("/api/audit/actions?action=group.ownerless.notify")).GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
+            (await b.GetJsonAsync<JsonElement>("/api/audit/actions?action=group.ownerlessPolicy.update")).GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
+        }
+        finally
+        {
+            orphan.Owners.Add(fx.UserAdmin.Id);
+            await b.SendAsync(HttpMethod.Put, "/api/groups/ownerless-policy", new { membersToNotify = 2 });
+        }
+    }
+
+    [Fact]
     public async Task Groups_list_filters_by_type_at_BlueID_and_names_pending_requests()
     {
         var tag = Unique("Grp");

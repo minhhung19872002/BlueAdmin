@@ -46,6 +46,22 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
         return dto;
     }
 
+    /// <summary>Ownerless group policy (docs/11 M-133): kept by BlueAdmin; "notify" emails members of groups nobody owns.</summary>
+    [HttpGet("ownerless-policy")]
+    [RequirePermission(Permission.GroupsRead)]
+    public Task<OwnerlessPolicyDto> OwnerlessPolicy(CancellationToken ct) => mediator.Send(new GetOwnerlessPolicy(), ct);
+
+    public sealed record OwnerlessPolicyBody(int MembersToNotify, string? Note);
+
+    [HttpPut("ownerless-policy")]
+    [RequirePermission(Permission.GroupPoliciesWrite)]
+    public Task<OwnerlessPolicyDto> SaveOwnerlessPolicy([FromBody] OwnerlessPolicyBody b, CancellationToken ct) =>
+        mediator.Send(new SaveOwnerlessPolicy(b.MembersToNotify, b.Note), ct);
+
+    [HttpPost("ownerless-policy/notify")]
+    [RequirePermission(Permission.GroupPoliciesWrite)]
+    public Task<BlueAdmin.Application.Features.Users.OperationDto> NotifyOwnerless(CancellationToken ct) => mediator.Send(new NotifyOwnerlessGroups(), ct);
+
     [HttpGet("{id}/expiration")]
     [RequirePermission(Permission.GroupsRead)]
     public Task<SourceDto<GroupExpiration>> Expiration(string id, CancellationToken ct) => mediator.Send(new GetGroupExpiration(id), ct);

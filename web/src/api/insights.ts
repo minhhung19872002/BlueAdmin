@@ -204,5 +204,23 @@ export interface Adoption {
   experience: AdoptionExperience;
 }
 
-export const useAdoption = (period: string) =>
-  useQuery({ queryKey: ['adoption', period], queryFn: ({ signal }) => http.get<Adoption>(`/api/reports/adoption?period=${period}`, signal), placeholderData: keepPreviousData });
+export const useAdoption = (period: string, groupId?: string) =>
+  useQuery({
+    queryKey: ['adoption', period, groupId ?? ''],
+    queryFn: ({ signal }) => http.get<Adoption>(`/api/reports/adoption?period=${period}${groupId ? `&groupId=${encodeURIComponent(groupId)}` : ''}`, signal),
+    placeholderData: keepPreviousData,
+  });
+
+/** One person's usage across the products (docs/11 M-268). */
+export interface UserUsage {
+  period: string;
+  concealed: boolean;
+  products: {
+    product: string;
+    name: string;
+    reports: Source<{ name: string; titleKey: string | null; title: string | null; columns: ReportColumn[]; row: Record<string, unknown> | null }[]>;
+  }[];
+}
+
+export const useUserUsage = (id: string, period: string) =>
+  useQuery({ queryKey: ['user-usage', id, period], queryFn: ({ signal }) => http.get<UserUsage>(`/api/users/${encodeURIComponent(id)}/usage?period=${period}`, signal), placeholderData: keepPreviousData });

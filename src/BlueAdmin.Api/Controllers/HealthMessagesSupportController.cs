@@ -36,6 +36,24 @@ public sealed class HealthController(ISender mediator) : ControllerBase
     [HttpGet("incidents/{id:guid}")]
     [RequirePermission(Permission.HealthRead)]
     public Task<IncidentDto> Incident(Guid id, CancellationToken ct) => mediator.Send(new GetIncident(id), ct);
+
+    public sealed record WatchBody(bool Watch);
+
+    /// <summary>Email me at every update of this incident (docs/11 M-280).</summary>
+    [HttpPut("incidents/{id:guid}/watch")]
+    [RequirePermission(Permission.HealthRead)]
+    public Task<DigestPrefsDto> Watch(Guid id, [FromBody] WatchBody body, CancellationToken ct) => mediator.Send(new WatchIncident(id, body.Watch), ct);
+
+    /// <summary>Network connectivity › Locations (docs/11 M-292).</summary>
+    [HttpGet("network/locations")]
+    [RequirePermission(Permission.HealthRead)]
+    public Task<NetworkLocationsDto> Locations(CancellationToken ct) => mediator.Send(new GetNetworkLocations(), ct);
+
+    public sealed record LocationsBody(IReadOnlyList<NetworkLocationInput> Locations);
+
+    [HttpPut("network/locations")]
+    [RequirePermission(Permission.SettingsWrite)]
+    public Task<NetworkLocationsDto> SaveLocations([FromBody] LocationsBody body, CancellationToken ct) => mediator.Send(new SaveNetworkLocations(body.Locations), ct);
 }
 
 /// <summary>Message center (spec 6.8).</summary>
@@ -53,6 +71,17 @@ public sealed class MessagesController(ISender mediator) : ControllerBase
     [HttpGet("{id:guid}")]
     [RequirePermission(Permission.MessagesRead)]
     public Task<PostDto> Get(Guid id, CancellationToken ct) => mediator.Send(new GetPost(id), ct);
+
+    public sealed record FeedbackBody(bool? Helpful);
+
+    /// <summary>"Was this helpful?" (docs/11 M-285).</summary>
+    [HttpPut("{id:guid}/feedback")]
+    [RequirePermission(Permission.MessagesRead)]
+    public async Task<IActionResult> Feedback(Guid id, [FromBody] FeedbackBody body, CancellationToken ct)
+    {
+        await mediator.Send(new RatePost(id, body.Helpful), ct);
+        return NoContent();
+    }
 
     [HttpPost("state")]
     [RequirePermission(Permission.MessagesRead)]

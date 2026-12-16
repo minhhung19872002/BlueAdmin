@@ -25,7 +25,7 @@ export function OrgProfilePage() {
   if (profile.isError) return <ErrorView error={profile.error} onRetry={() => void profile.refetch()} />;
   const tenant = d!.tenant;
 
-  const submit = async (body: { tiles?: Tile[]; concealNames?: boolean }) => {
+  const submit = async (body: { tiles?: Tile[]; concealNames?: boolean; adoptionScore?: boolean }) => {
     try {
       await save.mutateAsync(body);
       void message.success(t('common.saved'));
@@ -136,6 +136,19 @@ export function OrgProfilePage() {
             />
             <Typography.Text>{t('settings.profile.concealNames')}</Typography.Text>
           </Space>
+          <Space className="ba-gap">
+            <Switch
+              checked={d!.adoptionScore}
+              disabled={!d!.canEdit}
+              loading={save.isPending}
+              aria-label={t('settings.profile.adoptionScore')}
+              onChange={(v) => void submit({ adoptionScore: v })}
+            />
+            <Typography.Text>{t('settings.profile.adoptionScore')}</Typography.Text>
+          </Space>
+          <Typography.Paragraph type="secondary" className="ba-gap">
+            {t('settings.profile.adoptionScoreHelp')}
+          </Typography.Paragraph>
         </Card>
         <NotificationSenderCard />
       </Space>

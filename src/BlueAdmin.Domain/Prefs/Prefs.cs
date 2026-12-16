@@ -68,6 +68,21 @@ public sealed class ReportPrivacy
 {
     /// <summary>Show pseudonyms instead of person and site names in usage reports (spec 6.7).</summary>
     public bool ConcealNames { get; set; } = true;
+
+    /// <summary>Work out the adoption score and show its page (docs/11 M-215); off hides it for the whole organization.</summary>
+    public bool AdoptionScore { get; set; } = true;
+}
+
+/// <summary>
+/// Ownerless group policy (docs/11 M-133, like "Microsoft 365 Groups › Ownerless groups" of the Microsoft 365 admin center): how many members
+/// of a group without an owner get an email asking them to take it on, and an optional note from the admins.
+/// </summary>
+public sealed class OwnerlessGroupPolicy
+{
+    public int MembersToNotify { get; set; } = 2;
+    public string? Note { get; set; }
+    public DateTimeOffset? LastNotifiedAt { get; set; }
+    public int LastGroups { get; set; }
 }
 
 /// <summary>Who gets billing emails and when (A-047). BlueAdmin's own setting: the provider and BlueID send none to admins.</summary>
@@ -101,6 +116,21 @@ public sealed class NotificationSender
     public string? LastError { get; set; }
 }
 
+/// <summary>An office of the organization and the networks it uses (docs/11 M-292), so connection quality can be shown per office.</summary>
+public sealed class NetworkLocation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+    public string? City { get; set; }
+    public string? Country { get; set; }
+
+    /// <summary>Address ranges in CIDR form (IPv4 or IPv6), such as 10.1.0.0/16.</summary>
+    public List<string> Subnets { get; set; } = [];
+
+    /// <summary>Public addresses the office reaches the internet from (CIDR), optional.</summary>
+    public List<string> EgressRanges { get; set; } = [];
+}
+
 public sealed class OrgPrefs : Entity
 {
     /// <summary>Sign admins out of BlueAdmin after this many idle minutes (A-063); null = the platform limit (60).</summary>
@@ -115,6 +145,8 @@ public sealed class OrgPrefs : Entity
     public ReportPrivacy ReportPrivacy { get; set; } = new();
     public List<UserTemplate> UserTemplates { get; set; } = [];
     public List<UserFilter> UserFilters { get; set; } = [];
+    public OwnerlessGroupPolicy OwnerlessGroups { get; set; } = new();
+    public List<NetworkLocation> NetworkLocations { get; set; } = [];
 
     /// <summary>Secret of the pseudonyms; changes the pseudonyms when rotated.</summary>
     public string ConcealSalt { get; set; } = Convert.ToHexString(Guid.NewGuid().ToByteArray());

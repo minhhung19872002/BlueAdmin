@@ -4,6 +4,7 @@ using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace BlueAdmin.Application.Features.Reports;
 
@@ -41,18 +42,33 @@ public static class AdoptionRules
     public const int MaxPages = 100;
 }
 
-public sealed record GetAdoption(string Period) : IRequest<AdoptionDto>;
+/// <summary>The score of the organization, or of the members of <paramref name="GroupId"/> (docs/11 M-271: BlueAdmin counts the group's members).</summary>
+public sealed record GetAdoption(string Period, string? GroupId = null) : IRequest<AdoptionDto>
+{
+    /// <summary>Most members of a group read (pages of BlueID's member list).</summary>
+    public const int MaxGroupMembers = 5000;
+}
 
-public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blueId) : IRequestHandler<GetAdoption, AdoptionDto>
+public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blueId, IBlueAdminDb db, ICurrentAdmin admin, IBlueIdDirectory directory) : IRequestHandler<GetAdoption, AdoptionDto>
 {
     public async Task<AdoptionDto> Handle(GetAdoption r, CancellationToken ct)
     {
         if (!AdoptionRules.Periods.Contains(r.Period, StringComparer.Ordinal)) throw AppException.Invalid("period_unsupported", "period");
+        // M-215: turned off in Settings › Org profile › Reports — nothing is read from the products.
+        var privacy = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.ReportPrivacy).FirstOrDefaultAsync(ct);
+        if (privacy is { AdoptionScore: false }) throw AppException.Conflict("adoption_score_off");
         var overviewTask = blueId.GetOverviewAsync(ct);
         var experienceTask = Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadExperienceAsync(p.Key, r.Period, ct))));
         var perProduct = await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadAsync(p.Key, r.Period, ct))));
         var overview = await overviewTask;
         var people = overview.Map(o => Math.Max(0, o.Members - o.Disabled));
+        HashSet<string>? members = null;
+        if (!string.IsNullOrEmpty(r.GroupId))
+        {
+            var read = await GroupMembersAsync(r.GroupId, ct);
+            people = read.Map(m => m.Count);
+            members = read.IsOk ? read.Value : [];
+        }
 
         // Categories → the people active in them, across products (a person counts once however many products saw them).
         var active = AdoptionRules.Categories.ToDictionary(c => c, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
@@ -66,6 +82,7 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
             foreach (var c in result.Value!.Categories) measuredBy[c].Add(product.Name);
             foreach (var (user, cats) in result.Value.Active)
             {
+                if (members is not null && !members.Contains(user)) continue;
                 foreach (var c in cats) active[c].Add(user);
             }
         }
@@ -81,6 +98,22 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
         var scored = categories.Where(c => c.Percent is not null).Select(c => c.Percent!.Value).ToList();
         double? score = scored.Count > 0 ? Math.Round(scored.Average(), 0) : null;
         return new AdoptionDto(r.Period, SourceDto.From(Systems.BlueId, people), score, categories, sources, Experience(await experienceTask));
+    }
+
+    /// <summary>The people (type <c>user</c>) in the group, page by page up to <see cref="GetAdoption.MaxGroupMembers"/>.</summary>
+    private async Task<SourceResult<HashSet<string>>> GroupMembersAsync(string groupId, CancellationToken ct)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+        do
+        {
+            var page = await directory.GroupMembersAsync(groupId, cursor, ct);
+            if (!page.IsOk) return page.Map(_ => set);
+            foreach (var m in page.Value!.Items.Where(m => string.Equals(m.Type, "user", StringComparison.OrdinalIgnoreCase))) set.Add(m.Id);
+            cursor = page.Value.NextCursor;
+        }
+        while (cursor is not null && set.Count < GetAdoption.MaxGroupMembers);
+        return SourceResult<HashSet<string>>.Ok(set);
     }
 
     private static ExperienceDto Experience((ProductInfo Product, SourceResult<(long Sessions, long Poor)> Result)[] perProduct)

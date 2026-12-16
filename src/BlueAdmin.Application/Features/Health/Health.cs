@@ -2,6 +2,7 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Common;
 using BlueAdmin.Domain.Health;
+using BlueAdmin.Domain.Messages;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,6 +91,42 @@ public sealed class GetIncidentHandler(IBlueAdminDb db, IClock clock, ICurrentAd
     }
 }
 
+/// <summary>Follow or stop following one incident (docs/11 M-280, "Manage notifications" on the incident page): an email at every update.</summary>
+public sealed record WatchIncident(Guid Id, bool Watch) : IRequest<Messages.DigestPrefsDto>
+{
+    public const int MaxWatched = 50;
+}
+
+public sealed class WatchIncidentHandler(IBlueAdminDb db, IClock clock, ICurrentAdmin admin, IActionRecorder recorder, ISender mediator)
+    : IRequestHandler<WatchIncident, Messages.DigestPrefsDto>
+{
+    public async Task<Messages.DigestPrefsDto> Handle(WatchIncident r, CancellationToken ct)
+    {
+        var i = await HealthRules.Published(db.Incidents.AsNoTracking(), clock.UtcNow).FirstOrDefaultAsync(x => x.Id == r.Id, ct);
+        if (i is null || !i.AppliesTo(admin.TenantId)) throw AppException.NotFound("incident_not_found");
+        if (r.Watch && string.IsNullOrEmpty(admin.Email)) throw AppException.Invalid("no_email_address", null);
+        var p = await db.DigestPrefs.FirstOrDefaultAsync(x => x.UserSub == admin.Sub && x.TenantId == admin.TenantId, ct);
+        if (p is null)
+        {
+            p = new DigestPrefs { UserSub = admin.Sub, TenantId = admin.TenantId, CreatedBy = admin.Sub };
+            db.DigestPrefs.Add(p);
+        }
+        var watched = p.WatchedIncidents.Where(x => x != r.Id).ToList();
+        if (r.Watch)
+        {
+            if (watched.Count >= WatchIncident.MaxWatched) throw AppException.Invalid("too_many_watched", null);
+            watched.Add(r.Id);
+        }
+        p.WatchedIncidents = watched;
+        p.Email = admin.Email;
+        p.Locale = admin.Locale;
+        p.TimeZone = admin.TimeZone;
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync(r.Watch ? "health.incident.watch" : "health.incident.unwatch", "incident", r.Id.ToString("D"), i.Title.Resolve("en"), true, ct: ct);
+        return await mediator.Send(new Messages.GetDigestPrefs(), ct);
+    }
+}
+
 /// <summary>Settings the features read (from BlueAdmin options).</summary>
 public interface IAppSettings
 {
@@ -114,7 +151,10 @@ public static class IncidentNotices
     public static async Task NotifyAsync(IBlueAdminDb db, IEmailSender email, ITextResources text, string publicUrl, Incident incident, CancellationToken ct)
     {
         if (!email.Enabled) return;
-        var subscribers = await db.DigestPrefs.AsNoTracking().Where(p => p.IncidentEmails && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
+        // Admins who get incident emails for this service (docs/11 M-279: empty = every service), and those who follow this incident (M-280).
+        var prefs = await db.DigestPrefs.AsNoTracking().Where(p => p.Email != null && p.DeletedAt == null).ToListAsync(ct);
+        var subscribers = prefs.Where(p => (p.IncidentEmails && (p.HealthServices.Count == 0 || p.HealthServices.Contains(incident.Service, StringComparer.Ordinal)))
+            || p.WatchedIncidents.Contains(incident.Id));
         foreach (var p in subscribers.Where(p => p.TenantId is not null && incident.AppliesTo(p.TenantId)))
         {
             var args = new Dictionary<string, string>

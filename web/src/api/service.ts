@@ -54,6 +54,8 @@ export interface Post {
   read: boolean;
   archived: boolean;
   favorite: boolean;
+  /** "Was this helpful?" (docs/11 M-285): null = not answered. */
+  helpful: boolean | null;
 }
 
 export interface DigestPrefs {
@@ -63,6 +65,10 @@ export interface DigestPrefs {
   incidentEmails: boolean;
   email: string | null;
   emailEnabled: boolean;
+  /** Services shown on Service health and in incident emails (docs/11 M-279); empty = all. */
+  healthServices: string[];
+  /** Incidents this admin follows (docs/11 M-280). */
+  watchedIncidents: string[];
 }
 
 export interface SupportContact {
@@ -130,6 +136,8 @@ export interface OperatorPost {
   publishedAt: string;
   audience: string[] | null;
   scheduled: boolean;
+  helpful: number;
+  notHelpful: number;
 }
 
 const enc = encodeURIComponent;
@@ -165,6 +173,13 @@ export function usePostActions() {
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['posts'] }),
     }),
     share: useMutation({ mutationFn: (b: { id: string; emails: string[]; note?: string }) => http.post<void>(`/api/messages/${enc(b.id)}/share`, { emails: b.emails, note: b.note }) }),
+    rate: useMutation({
+      mutationFn: (b: { id: string; helpful: boolean | null }) => http.put<void>(`/api/messages/${enc(b.id)}/feedback`, { helpful: b.helpful }),
+      onSuccess: (_d, b) => {
+        void qc.invalidateQueries({ queryKey: ['posts'] });
+        void qc.invalidateQueries({ queryKey: ['post', b.id] });
+      },
+    }),
   };
 }
 
@@ -173,7 +188,16 @@ export const useDigestPrefs = () => useQuery({ queryKey: ['digest'], queryFn: ({
 export function useSaveDigestPrefs() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (b: { frequency: string; services: string[]; extraEmails: string[]; incidentEmails: boolean }) => http.put<DigestPrefs>('/api/messages/prefs', b),
+    mutationFn: (b: { frequency: string; services: string[]; extraEmails: string[]; incidentEmails: boolean; healthServices?: string[] }) => http.put<DigestPrefs>('/api/messages/prefs', b),
+    onSuccess: (d) => qc.setQueryData(['digest'], d),
+  });
+}
+
+/** Follow one incident: an email at every update (docs/11 M-280). */
+export function useWatchIncident() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: { id: string; watch: boolean }) => http.put<DigestPrefs>(`/api/health/incidents/${enc(b.id)}/watch`, { watch: b.watch }),
     onSuccess: (d) => qc.setQueryData(['digest'], d),
   });
 }

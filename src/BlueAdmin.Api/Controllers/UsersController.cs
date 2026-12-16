@@ -125,6 +125,12 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersRead)]
     public Task<SourceDto<IReadOnlyList<DirectoryDomain>>> Domains(CancellationToken ct) => mediator.Send(new GetUserDomains(), ct);
 
+    /// <summary>One person's usage across the products (docs/11 M-268): their row of each product's per-person reports.</summary>
+    [HttpGet("{id}/usage")]
+    [RequirePermission(Permission.ReportsRead)]
+    public Task<BlueAdmin.Application.Features.Reports.UserUsageDto> Usage(string id, [FromQuery] string period = "D30", CancellationToken ct = default) =>
+        mediator.Send(new BlueAdmin.Application.Features.Reports.GetUserUsage(id, period), ct);
+
     [HttpGet("{id}")]
     [RequirePermission(Permission.UsersRead)]
     public Task<UserDetailDto> Get(string id, CancellationToken ct) => mediator.Send(new GetUser(id), ct);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Form, Input, Modal, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography } from 'antd';
-import { StarFilled, StarOutlined } from '@ant-design/icons';
+import { App, Button, Checkbox, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
+import { SettingOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
@@ -14,6 +14,13 @@ const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
 const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'FEATURE_UPDATE', 'RETIREMENT'];
 const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN'];
+/** Columns an admin may show or hide (docs/11 M-282, M-284), kept in this browser; the title always shows. */
+const optionalColumns = ['messageId', 'services', 'tags', 'category', 'actBy', 'published', 'state'] as const;
+type OptionalColumn = (typeof optionalColumns)[number];
+const COLUMNS_KEY = 'ba-message-columns';
+const defaultColumns: OptionalColumn[] = ['messageId', 'services', 'category', 'actBy', 'published'];
+/** Short message ID shown and searched like the Microsoft 365 "MC" numbers: the first 8 characters of the post id. */
+export const messageId = (id: string) => `MC${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
 /** Message center (spec 6.8). */
 export function MessagesPage({ me }: { me: Me }) {
@@ -24,6 +31,14 @@ export function MessagesPage({ me }: { me: Me }) {
   const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '' });
   const [selected, setSelected] = useState<string[]>([]);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [columns, setColumns] = useState<OptionalColumn[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLUMNS_KEY) ?? 'null') as OptionalColumn[] | null;
+      return saved ? saved.filter((c) => optionalColumns.includes(c)) : defaultColumns;
+    } catch {
+      return defaultColumns;
+    }
+  });
   const posts = usePosts(f);
   const selection = useLabelledSelection(posts.data?.items ?? [], (p) => p.id, (p) => p.title, selected, setSelected);
   const actions = usePostActions();
@@ -33,6 +48,31 @@ export function MessagesPage({ me }: { me: Me }) {
       () => setSelected([]),
       (e: unknown) => void message.error(errorText(t, e)),
     );
+  const optional: Record<OptionalColumn, TableColumnsType<Post>[number]> = {
+    messageId: { title: t('messages.col.messageId'), key: 'messageId', render: (_, r) => messageId(r.id) },
+    services: { title: t('messages.col.services'), dataIndex: 'services', render: (v: string[]) => v.map((s) => <Tag key={s}>{t(`systems.${s}`)}</Tag>) },
+    tags: { title: t('messages.col.tags'), dataIndex: 'tags', render: (v: string[]) => v.map((x) => <Tag key={x}>{t(`messages.tags.${x}`)}</Tag>) },
+    category: { title: t('messages.col.category'), dataIndex: 'category', render: (v: string) => t(`messages.categories.${v}`) },
+    actBy: { title: t('messages.col.actBy'), dataIndex: 'actBy', render: (v: string | null) => (v ? formatDate(v, me.locale, me.timeZone) : '') },
+    published: { title: t('messages.col.published'), dataIndex: 'publishedAt', render: (v: string) => formatDate(v, me.locale, me.timeZone) },
+    state: {
+      title: t('messages.col.state'),
+      key: 'state',
+      render: (_, r) => [r.read ? t('messages.state.read') : t('messages.state.unread'), r.favorite ? t('messages.state.favorite') : null, r.archived ? t('messages.state.archived') : null].filter(Boolean).join(' · '),
+    },
+  };
+  const tableColumns: TableColumnsType<Post> = [
+    {
+      title: t('messages.col.title'),
+      dataIndex: 'title',
+      render: (v: string, r) => (
+        <Button type="link" className={r.read ? 'ba-link-cell' : 'ba-link-cell ba-unread'} onClick={() => navigate(`/messages/${r.id}`)}>
+          {v}
+        </Button>
+      ),
+    },
+    ...columns.map((c) => optional[c]),
+  ];
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
@@ -59,6 +99,24 @@ export function MessagesPage({ me }: { me: Me }) {
         <Select allowClear className="ba-domain-select" placeholder={t('messages.timing.label')} aria-label={t('messages.timing.label')} value={f.timing || undefined} onChange={(v?: string) => set({ timing: v ?? '' })}
           options={['overdue', 'soon', 'later', 'none'].map((c) => ({ value: c, label: t(`messages.timing.${c}`) }))} />
         <Button onClick={() => setPrefsOpen(true)}>{t('messages.prefs')}</Button>
+        <Popover
+          trigger="click"
+          title={t('messages.columns')}
+          content={
+            <Checkbox.Group
+              className="ba-vertical"
+              value={columns}
+              onChange={(v) => {
+                const next = optionalColumns.filter((c) => (v as string[]).includes(c));
+                setColumns(next);
+                localStorage.setItem(COLUMNS_KEY, JSON.stringify(next));
+              }}
+              options={optionalColumns.map((c) => ({ value: c, label: t(`messages.col.${c}`) }))}
+            />
+          }
+        >
+          <Button icon={<SettingOutlined />}>{t('messages.columns')}</Button>
+        </Popover>
       </Space>
       {selected.length > 0 && (
         <Space wrap className="ba-toolbar">
@@ -75,21 +133,7 @@ export function MessagesPage({ me }: { me: Me }) {
         dataSource={posts.data?.items ?? []}
         rowSelection={selection}
         pagination={{ current: f.skip / 50 + 1, pageSize: 50, total: posts.data?.total ?? 0, onChange: (p) => setF({ ...f, skip: (p - 1) * 50 }), showSizeChanger: false }}
-        columns={[
-          {
-            title: t('messages.col.title'),
-            dataIndex: 'title',
-            render: (v: string, r) => (
-              <Button type="link" className={r.read ? 'ba-link-cell' : 'ba-link-cell ba-unread'} onClick={() => navigate(`/messages/${r.id}`)}>
-                {v}
-              </Button>
-            ),
-          },
-          { title: t('messages.col.services'), dataIndex: 'services', render: (v: string[]) => v.map((s) => <Tag key={s}>{t(`systems.${s}`)}</Tag>) },
-          { title: t('messages.col.category'), dataIndex: 'category', render: (v: string) => t(`messages.categories.${v}`) },
-          { title: t('messages.col.actBy'), dataIndex: 'actBy', render: (v: string | null) => (v ? formatDate(v, me.locale, me.timeZone) : '') },
-          { title: t('messages.col.published'), dataIndex: 'publishedAt', render: (v: string) => formatDate(v, me.locale, me.timeZone) },
-        ]}
+        columns={tableColumns}
       />
       </div>
       {id && <PostDrawer me={me} id={id} onClose={() => navigate('/messages')} />}
@@ -138,6 +182,26 @@ function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
             {p.actBy && ` · ${t('messages.actByDate', { date: formatDate(p.actBy, me.locale, me.timeZone) })}`}
           </Typography.Text>
           <Typography.Paragraph className="ba-pre">{p.body}</Typography.Paragraph>
+          <Typography.Text type="secondary">{t('messages.col.messageId')}: {messageId(p.id)}</Typography.Text>
+          <Space wrap>
+            <Typography.Text>{t('messages.helpful.question')}</Typography.Text>
+            {([true, false] as const).map((v) => (
+              <Button
+                key={String(v)}
+                aria-pressed={p.helpful === v}
+                type={p.helpful === v ? 'primary' : 'default'}
+                loading={actions.rate.isPending}
+                onClick={() =>
+                  actions.rate
+                    .mutateAsync({ id, helpful: p.helpful === v ? null : v })
+                    .then(() => void message.success(t('messages.helpful.thanks')))
+                    .catch((e: unknown) => void message.error(errorText(t, e)))
+                }
+              >
+                {t(v ? 'messages.helpful.yes' : 'messages.helpful.no')}
+              </Button>
+            ))}
+          </Space>
         </Space>
       )}
       <Modal

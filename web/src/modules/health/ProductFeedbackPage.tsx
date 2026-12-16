@@ -20,6 +20,7 @@ import {
 import { errorText } from "../../components/Gated";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
+import { FeedbackSummary } from "./FeedbackSummary";
 
 const kindColor = {
   PROBLEM: "error",
@@ -127,6 +128,7 @@ export function ProductFeedbackPage() {
             />
           ),
         )}
+      <FeedbackSummary rows={rows} />
       {moreError && (
         <Alert type="error" showIcon className="ba-gap" title={moreError} />
       )}

@@ -592,6 +592,44 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>docs/11 M-215: the organization turns the adoption score off; its page says so and comes back when turned on.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Turns_the_adoption_score_off_and_on(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            var toggle = page.GetByRole(AriaRole.Switch, new() { Name = "Adoption score" });
+            await toggle.WaitForAsync(new() { Timeout = 20_000 });
+            (await toggle.IsCheckedAsync()).Should().BeTrue();
+            await page.RunAndWaitForResponseAsync(() => toggle.ClickAsync(),
+                r => r.Url.EndsWith("/api/settings/profile/prefs", StringComparison.Ordinal) && r.Request.Method == "PUT");
+            await page.Locator("[role=switch][aria-label='Adoption score'][aria-checked='false']").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"adoption score off {width}x{height}");
+
+            await page.GotoAsync(fx.BaseUrl + "/reports/adoption");
+            await page.GetByText("The adoption score is turned off for your organization", new() { Exact = false }).WaitForAsync(new() { Timeout = 20_000 });
+
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            await page.RunAndWaitForResponseAsync(() => page.GetByRole(AriaRole.Switch, new() { Name = "Adoption score" }).ClickAsync(new() { Timeout = 20_000 }),
+                r => r.Url.EndsWith("/api/settings/profile/prefs", StringComparison.Ordinal) && r.Request.Method == "PUT");
+            await page.GotoAsync(fx.BaseUrl + "/reports/adoption");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Adoption score", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            (await page.GetByText("The adoption score is turned off for your organization", new() { Exact = false }).CountAsync()).Should().Be(0);
+        }
+        finally
+        {
+            var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/settings/profile/prefs",
+                new() { DataObject = new { adoptionScore = true }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>A-060: "Search all settings" on Org settings finds a setting on any settings page and opens that page.</summary>
     [Theory]
     [InlineData(1366, 768)]
@@ -630,7 +668,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -920,6 +958,77 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Columnheader, new() { Name = "Failures" }).WaitForAsync(new() { Timeout = 20_000 });
         await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).WaitForAsync();
         await page.Context.CloseAsync();
+    }
+
+    /// <summary>docs/11 M-250: "Choose columns" hides a column of a product report, and the choice stays for that report.</summary>
+    [Fact]
+    public async Task Chooses_the_columns_of_a_product_report()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            async Task OpenAsync()
+            {
+                await page.GotoAsync(fx.BaseUrl + "/reports");
+                await page.GetByRole(AriaRole.Combobox, new() { Name = "Choose a report" }).ClickAsync();
+                await page.Keyboard.TypeAsync("Failed sign");
+                await page.Locator(".ant-select-item-option-content").GetByText("Failed sign-ins", new() { Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+                await page.Keyboard.PressAsync("Enter");
+                await page.GetByRole(AriaRole.Columnheader, new() { Name = "Failures" }).WaitForAsync(new() { Timeout = 20_000 });
+            }
+            await OpenAsync();
+            await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).WaitForAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Choose columns" }).ClickAsync();
+            await page.GetByRole(AriaRole.Checkbox, new() { Name = "IP addresses" }).UncheckAsync();
+            await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            await AssertAccessibleAsync(page, "report columns");
+
+            await OpenAsync();
+            (await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).CountAsync()).Should().Be(0, "the choice is kept for this report");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Choose columns" }).ClickAsync();
+            await page.GetByRole(AriaRole.Checkbox, new() { Name = "IP addresses" }).CheckAsync();
+            await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-268: the "Usage" tab of a person shows their row of each product's per-person reports.</summary>
+    [Fact]
+    public async Task Shows_one_persons_usage_in_their_panel()
+    {
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, "usage." + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Usage Person");
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        var headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf };
+        await page.APIRequest.PutAsync(fx.BaseUrl + "/api/settings/profile/prefs", new() { DataObject = new { concealNames = false }, Headers = headers });
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Usage Person" });
+            await panel.GetByText(person.Upn).First.WaitForAsync(new() { Timeout = 20_000 });
+            var section = panel.GetByRole(AriaRole.Combobox, new() { Name = "Section" });
+            if (await section.CountAsync() > 0)
+            {
+                await section.ClickAsync();
+                await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText("Usage", new() { Exact = true }).ClickAsync();
+            }
+            else
+            {
+                await panel.GetByRole(AriaRole.Tab, new() { Name = "Usage" }).ClickAsync();
+            }
+            await panel.GetByText("Usage per user").First.WaitForAsync(new() { Timeout = 30_000 });
+            await panel.GetByText("Storage").First.WaitForAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, "user usage");
+        }
+        finally
+        {
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/settings/profile/prefs", new() { DataObject = new { concealNames = true }, Headers = headers });
+            await page.Context.CloseAsync();
+        }
     }
 
     [Fact]
@@ -1342,7 +1451,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByLabel("Days a group lasts without renewal").FillAsync("180");
         await page.Mouse.MoveAsync(0, 0);
         await AssertAccessibleAsync(page, $"group policies {width}x{height}");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
         await page.GetByText("New groups are named like: E2E-Group name").WaitForAsync();
 
@@ -1369,6 +1478,138 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
                 DataObject = new { naming = new { prefix = "", suffix = "", blockedWords = Array.Empty<string>() }, expiration = new { enabled = false, days = 365, appliesTo = "ALL", groupIds = Array.Empty<string>() } },
                 Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf, ["If-Match"] = etag },
             });
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-133: the ownerless group policy is saved and members of a group nobody owns are emailed.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Emails_members_of_groups_nobody_owns(int width, int height)
+    {
+        var tag = "Orphan" + Guid.NewGuid().ToString("N")[..6];
+        var orphan = fx.BlueId.Data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, tag + " team");
+        var member = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag.ToLowerInvariant() + "@acme.test", tag + " Member");
+        orphan.Members.Add(("user", member.Id));
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/groups/policies");
+            var members = page.GetByLabel("Members to email per group");
+            await members.WaitForAsync(new() { Timeout = 20_000 });
+            await members.FillAsync("1");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save ownerless settings" }).ClickAsync();
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Email members now" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups" });
+            await dialog.GetByText(orphan.DisplayName).WaitForAsync(new() { Timeout = 30_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"ownerless groups {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Close" }).Last.ClickAsync();
+            await page.GetByText(new Regex("^Last emailed ")).WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            orphan.Owners.Add(fx.UserAdmin.Id);
+            var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/groups/ownerless-policy",
+                new() { DataObject = new { membersToNotify = 2 }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-292: adds an office with its subnets, then imports another from a CSV file.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_office_locations_and_imports_them_from_a_file(int width, int height)
+    {
+        var tag = "Office" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/health/network");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add location" }).ClickAsync();
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Add location" });
+            await drawer.GetByLabel("Name").FillAsync(tag + " HQ");
+            await drawer.GetByLabel("City").FillAsync("Hanoi");
+            var subnets = drawer.GetByRole(AriaRole.Combobox, new() { Name = "Subnets" });
+            await subnets.FillAsync("10.77.0.0/16");
+            await subnets.PressAsync("Enter");
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            var table = page.GetByRole(AriaRole.Region, new() { Name = "Locations" });
+            await table.GetByText(tag + " HQ").WaitForAsync(new() { Timeout = 20_000 });
+            await table.GetByText("10.77.0.0/16").WaitForAsync();
+
+            await page.GetByLabel("Import CSV or TSV").SetInputFilesAsync(new FilePayload
+            {
+                Name = "locations.csv", MimeType = "text/csv",
+                Buffer = System.Text.Encoding.UTF8.GetBytes($"name,city,subnets{'\n'}{tag} Branch,Saigon,10.78.0.0/16;10.79.0.0/16{'\n'}"),
+            });
+            await table.GetByText(tag + " Branch").WaitForAsync(new() { Timeout = 20_000 });
+            await table.GetByText("10.79.0.0/16").WaitForAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"network locations {width}x{height}");
+        }
+        finally
+        {
+            var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/health/network/locations",
+                new() { DataObject = new { locations = Array.Empty<object>() }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-282, M-284, M-285: shows the message ID column, finds a post by it and answers "Was this helpful?".</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Finds_a_message_by_its_ID_and_says_it_helped(int width, int height)
+    {
+        var op = await fx.SignInAsync(fx.Operator);
+        var title = "Helped " + Guid.NewGuid().ToString("N")[..6];
+        string id;
+        try
+        {
+            var csrf = (await op.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var created = await op.APIRequest.PostAsync(fx.BaseUrl + "/api/operator/posts", new()
+            {
+                DataObject = new { title = new Dictionary<string, string> { ["en"] = title }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "StayInformed", tags = new[] { "FEATURE_UPDATE" } },
+                Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf },
+            });
+            created.Ok.Should().BeTrue(await created.TextAsync());
+            id = System.Text.Json.JsonDocument.Parse(await created.TextAsync()).RootElement.GetProperty("id").GetString()!;
+        }
+        finally
+        {
+            await op.Context.CloseAsync();
+        }
+        var code = "MC" + Guid.Parse(id).ToString("N")[..8].ToUpperInvariant();
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/messages");
+            var search = page.GetByPlaceholder("Search messages");
+            await search.WaitForAsync(new() { Timeout = 20_000 });
+            await search.FillAsync(code);
+            await search.PressAsync("Enter");
+            var row = page.GetByRole(AriaRole.Row).Filter(new() { HasText = title });
+            await row.GetByText(code).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Choose columns" }).ClickAsync();
+            await page.GetByRole(AriaRole.Checkbox, new() { Name = "Tags" }).CheckAsync();
+            await row.GetByText("Feature update").WaitForAsync(new() { Timeout = 10_000 });
+            await page.Keyboard.PressAsync("Escape");
+            await row.GetByRole(AriaRole.Button, new() { Name = title }).ClickAsync();
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = title });
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Yes" }).ClickAsync();
+            await drawer.Locator("[aria-pressed='true']").GetByText("Yes").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"message helpful {width}x{height}");
+        }
+        finally
+        {
+            await page.EvaluateAsync("() => localStorage.removeItem('ba-message-columns')");
             await page.Context.CloseAsync();
         }
     }
@@ -1736,6 +1977,12 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         try
         {
             await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            // M-205: which control works for which kind of app — blocking is for apps of other publishers only.
+            var controls = page.GetByRole(AriaRole.Region, new() { Name = "What you can control" });
+            var block = controls.GetByRole(AriaRole.Row).Filter(new() { HasText = "Block for everyone" });
+            await block.GetByRole(AriaRole.Cell).Nth(3).WaitForAsync(new() { Timeout = 20_000 });
+            (await block.GetByRole(AriaRole.Cell).AllInnerTextsAsync()).Skip(1).Should().Equal("No", "No", "Yes", "No");
+            (await controls.GetByRole(AriaRole.Columnheader).AllInnerTextsAsync()).Should().Contain("Apps from other publishers");
             await page.GetByRole(AriaRole.Button, new() { Name = "Add an app by client ID" }).ClickAsync(new() { Timeout = 20_000 });
             var add = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an app by client ID" });
             await add.GetByLabel("Client ID").FillAsync("partner-crm");

@@ -61,6 +61,7 @@ public static class Navigation
             Leaf("health.directorySync", "health", "/health/directory-sync", Permission.DirectorySyncRead, false),
             Leaf("health.messages", "messages", "/messages", Permission.MessagesRead),
             Leaf("health.feedback", "health", "/health/feedback", Permission.FeedbackRead, false),
+            Leaf("health.network", "health", "/health/network", Permission.HealthRead, false),
         ]),
         new("reports", "reports", "/reports", Permission.ReportsRead, false,
         [
@@ -82,6 +83,20 @@ public static class Navigation
 
     /// <summary>The tree pruned to what <paramref name="roles"/> may see; a parent stays when one child stays.</summary>
     public static IReadOnlyList<NavItem> For(IReadOnlySet<string> roles) => Prune(Tree, roles);
+
+    /// <summary><paramref name="items"/> without the entry <paramref name="key"/>; a parent left with no child goes too.</summary>
+    public static IReadOnlyList<NavItem> Without(IReadOnlyList<NavItem> items, string key)
+    {
+        var result = new List<NavItem>();
+        foreach (var item in items)
+        {
+            if (item.Key == key) continue;
+            if (item.Children.Count == 0) { result.Add(item); continue; }
+            var children = Without(item.Children, key);
+            if (children.Count > 0) result.Add(item with { Children = children });
+        }
+        return result;
+    }
 
     private static List<NavItem> Prune(IReadOnlyList<NavItem> items, IReadOnlySet<string> roles)
     {

@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { useGroupPolicy, useGroups, type GroupPolicy } from "../../api/groups";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
+import { OwnerlessPolicyCard } from "./OwnerlessPolicyCard";
 
 interface Values {
   prefix: string;
@@ -218,6 +219,7 @@ export function GroupPoliciesPage() {
           {t("common.save")}
         </Button>
       )}
+      <OwnerlessPolicyCard />
     </div>
   );
 }

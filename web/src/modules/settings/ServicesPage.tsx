@@ -37,6 +37,7 @@ export function ServicesPage({ me }: { me: Me }) {
         'settings.profile.branding',
         'settings.profile.tiles',
         'settings.profile.reportPrivacy',
+        'settings.profile.adoptionScore',
         'settings.sender.title',
       ]),
       ...at('nav.settings.apps', '/settings/apps', ['nav.settings.apps', 'apps.external.title', 'apps.consent.title']),

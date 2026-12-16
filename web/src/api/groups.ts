@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
-import type { Capability, DirectoryUser, Source } from './users';
+import type { Capability, DirectoryUser, Operation, Source } from './users';
 
 export interface Group {
   id: string;
@@ -254,6 +254,34 @@ export function useGroupExpiration(id: string) {
       mutationFn: (displayName: string) =>
         http.post<GroupExpiration>(`/api/groups/${encodeURIComponent(id)}/renew`, { displayName }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ["group-expiration", id] }),
+    }),
+  };
+}
+
+/** Ownerless group policy (docs/11 M-133): kept by BlueAdmin; "notify" emails members of the groups nobody owns. */
+export interface OwnerlessPolicy {
+  membersToNotify: number;
+  note: string | null;
+  lastNotifiedAt: string | null;
+  lastGroups: number;
+  canEdit: boolean;
+  emailEnabled: boolean;
+}
+
+export function useOwnerlessPolicy() {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({
+      queryKey: ['ownerless-policy'],
+      queryFn: ({ signal }) => http.get<OwnerlessPolicy>('/api/groups/ownerless-policy', signal),
+    }),
+    save: useMutation({
+      mutationFn: (v: { membersToNotify: number; note: string | null }) => http.put<OwnerlessPolicy>('/api/groups/ownerless-policy', v),
+      onSuccess: (d) => qc.setQueryData(['ownerless-policy'], d),
+    }),
+    notify: useMutation({
+      mutationFn: () => http.post<Operation>('/api/groups/ownerless-policy/notify'),
+      onSuccess: () => void qc.invalidateQueries({ queryKey: ['ownerless-policy'] }),
     }),
   };
 }

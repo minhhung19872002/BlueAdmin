@@ -34,6 +34,7 @@ import { SourceState } from "../../components/SourceState";
 import { UserPicker } from "../../components/UserPicker";
 import { AppPermissions } from "./AppPermissions";
 import { AppCatalog, CatalogListing } from "./AppCatalog";
+import { AppControls } from "./AppControls";
 import { BlockedApps } from "./BlockedApps";
 import { ConsentRequests } from "./ConsentRequests";
 
@@ -224,6 +225,7 @@ export function IntegratedAppsPage() {
           <ConsentRequests />
           <BlockedApps />
           <AppPermissions />
+          <AppControls />
         </Space>
       )}
       <AppDrawer

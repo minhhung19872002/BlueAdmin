@@ -10,6 +10,7 @@ import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
+import { UserUsageTab } from './UserUsageTab';
 import { OffboardingWizard } from './OffboardingWizard';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { RenameDialog } from './RenameDialog';
@@ -54,6 +55,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 label: p.name,
                 children: <ProductCardTab me={me} userId={d.user.id} product={p.key} name={p.name} adminCenterUrl={p.adminCenterUrl} />,
               })),
+              ...(can(me, 'ReportsRead') ? [{ key: 'usage', label: t('users.panel.usage'), children: <UserUsageTab me={me} userId={d.user.id} /> }] : []),
               {
                 key: 'signins',
                 label: t('users.panel.signIns'),

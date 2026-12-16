@@ -216,7 +216,7 @@ public sealed record PostInput(Dictionary<string, string> Title, Dictionary<stri
     IReadOnlyList<string>? Tags, DateTimeOffset? ActBy, DateTimeOffset? PublishedAt, IReadOnlyList<string>? Audience);
 
 public sealed record OperatorPostDto(Guid Id, Dictionary<string, string> Title, Dictionary<string, string> Body, string Category, IReadOnlyList<string> Services,
-    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled);
+    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled, int Helpful = 0, int NotHelpful = 0);
 
 public static class PostCompose
 {
@@ -244,9 +244,20 @@ public sealed record ListOperatorPosts : IRequest<IReadOnlyList<OperatorPostDto>
 
 public sealed class ListOperatorPostsHandler(IBlueAdminDb db, IClock clock) : IRequestHandler<ListOperatorPosts, IReadOnlyList<OperatorPostDto>>
 {
-    public async Task<IReadOnlyList<OperatorPostDto>> Handle(ListOperatorPosts request, CancellationToken ct) =>
-        (await db.Posts.AsNoTracking().Where(p => p.DeletedAt == null).OrderByDescending(p => p.PublishedAt).Take(500).ToListAsync(ct))
-            .Select(p => PostCompose.ToDto(p, clock.UtcNow)).ToList();
+    public async Task<IReadOnlyList<OperatorPostDto>> Handle(ListOperatorPosts request, CancellationToken ct)
+    {
+        var posts = await db.Posts.AsNoTracking().Where(p => p.DeletedAt == null).OrderByDescending(p => p.PublishedAt).Take(500).ToListAsync(ct);
+        var ids = posts.Select(p => p.Id).ToList();
+        // "Was this helpful?" answers of every organization (docs/11 M-285): totals only, never who answered.
+        var votes = (await db.PostReads.AsNoTracking().Where(x => ids.Contains(x.PostId) && x.Helpful != null)
+                .GroupBy(x => new { x.PostId, x.Helpful }).Select(g => new { g.Key.PostId, g.Key.Helpful, Count = g.Count() }).ToListAsync(ct))
+            .ToLookup(x => x.PostId);
+        return posts.Select(p => PostCompose.ToDto(p, clock.UtcNow) with
+        {
+            Helpful = votes[p.Id].Where(v => v.Helpful == true).Sum(v => v.Count),
+            NotHelpful = votes[p.Id].Where(v => v.Helpful == false).Sum(v => v.Count),
+        }).ToList();
+    }
 }
 
 public sealed record SavePost(Guid? Id, PostInput Input) : IRequest<OperatorPostDto>;

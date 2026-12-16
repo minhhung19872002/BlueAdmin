@@ -13,6 +13,39 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
         (await admin.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { concealNames = conceal })).StatusCode.Should().Be(HttpStatusCode.OK);
 
     [Fact]
+    public async Task Usage_of_one_person_shows_their_row_of_each_product_unless_names_are_concealed()
+    {
+        // docs/11 M-268: the "Usage" tab of a person reads each product's PER_USER reports for that person's row.
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        // A mail admin of its own (reads the MAIL reports): product report catalogs are cached per admin for 10 minutes, and the next test needs a fresh one for the global admin.
+        using var r = await fx.SignInAsync(fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, "usage-reader" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Usage Reader", "MAIL_ADMIN"));
+        var person = fx.UserAdmin;
+        await SetConcealAsync(a, true);
+        var hidden = await r.GetJsonAsync<JsonElement>($"/api/users/{person.Id}/usage?period=D30");
+        hidden.GetProperty("concealed").GetBoolean().Should().BeTrue();
+        hidden.GetProperty("products").GetArrayLength().Should().Be(0, "a per-person view would undo the pseudonyms");
+        await SetConcealAsync(a, false);
+        try
+        {
+            (await r.GetAsync($"/api/users/{person.Id}/usage?period=D365")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var d = await r.GetJsonAsync<JsonElement>($"/api/users/{person.Id}/usage?period=D30");
+            d.GetProperty("concealed").GetBoolean().Should().BeFalse();
+            var mail = d.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL");
+            var usage = mail.GetProperty("reports").GetProperty("value").EnumerateArray().Single(r => r.GetProperty("name").GetString() == "usage");
+            usage.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("key").GetString()).Should().Equal("bytes");
+            usage.GetProperty("row").GetProperty("bytes").GetInt64().Should().Be(1024L * 1024 * person.Upn.Length);
+            mail.GetProperty("reports").GetProperty("value").EnumerateArray().Should().NotContain(r => r.GetProperty("name").GetString() == "activeUsers", "daily reports are not per person");
+            var nobody = await r.GetJsonAsync<JsonElement>("/api/users/no-such-person/usage?period=D7");
+            nobody.GetProperty("products").EnumerateArray().First(p => p.GetProperty("product").GetString() == "MAIL")
+                .GetProperty("reports").GetProperty("value")[0].GetProperty("row").ValueKind.Should().Be(JsonValueKind.Null);
+        }
+        finally
+        {
+            await SetConcealAsync(a, true);
+        }
+    }
+
+    [Fact]
     public async Task Report_catalog_lists_every_product_and_one_broken_product_only_loses_its_entry()
     {
         using var admin = await fx.SignInAsync(fx.GlobalAdmin);

@@ -80,6 +80,8 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.Property(x => x.Frequency).HasConversion<string>().HasMaxLength(16);
             Json(e.Property(x => x.Services));
             Json(e.Property(x => x.ExtraEmails));
+            Json(e.Property(x => x.HealthServices));
+            Json(e.Property(x => x.WatchedIncidents));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
         });
         b.HasSequence<long>("request_number", "support");
@@ -122,6 +124,8 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.ReportPrivacy));
             Json(e.Property(x => x.UserTemplates));
             Json(e.Property(x => x.UserFilters));
+            Json(e.Property(x => x.OwnerlessGroups));
+            Json(e.Property(x => x.NetworkLocations));
             Json(e.Property(x => x.BillingNotifications));
             Json(e.Property(x => x.NotificationSender));
             e.HasIndex(x => x.TenantId).IsUnique();

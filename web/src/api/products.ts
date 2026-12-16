@@ -119,6 +119,7 @@ export interface OrgProfile {
   tiles: Tile[];
   concealNames: boolean;
   canEdit: boolean;
+  adoptionScore: boolean;
 }
 
 const enc = encodeURIComponent;
@@ -190,7 +191,7 @@ export function useOrgAdmin() {
 export function useSaveOrgPrefs() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { tiles?: Tile[]; concealNames?: boolean }) => http.put<OrgProfile>('/api/settings/profile/prefs', body),
+    mutationFn: (body: { tiles?: Tile[]; concealNames?: boolean; adoptionScore?: boolean }) => http.put<OrgProfile>('/api/settings/profile/prefs', body),
     onSuccess: (data) => qc.setQueryData(['org-profile'], data),
   });
 }

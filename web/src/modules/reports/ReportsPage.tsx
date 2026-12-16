@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Alert, Button, Card, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Checkbox, Popover, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { DownloadOutlined, SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
@@ -13,8 +13,18 @@ import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib
 
 const periods = ['D7', 'D30', 'D90', 'D180'];
 
+/** Columns an admin hid, per report ("product/name"), kept in this browser (docs/11 M-250). */
+const HIDDEN_KEY = 'ba-report-hidden-columns';
+const readHidden = (): Record<string, string[]> => {
+  try {
+    return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '{}') as Record<string, string[]>;
+  } catch {
+    return {};
+  }
+};
+
 /** Cell text by the column's declared type (contract 10). Dates are UTC days, shown as dates. */
-function cell(c: ReportColumn, v: unknown, me: Me, t: TFunction): string {
+export function cell(c: ReportColumn, v: unknown, me: Me, t: TFunction): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'boolean') return t(v ? 'common.yes' : 'common.no');
   if (c.type === 'datetime' && typeof v === 'string') return formatDateTime(v, me.locale, me.timeZone);
@@ -34,6 +44,7 @@ export function ReportsPage({ me }: { me: Me }) {
   const [period, setPeriod] = useState('D30');
   const [selected, setSelected] = useState<string | undefined>();
   const [asTable, setAsTable] = useState(false);
+  const [hidden, setHidden] = useState<Record<string, string[]>>(readHidden);
   const catalog = useReportCatalog();
   const active = useActiveUsers(period);
   const day = (v: string) => formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
@@ -52,6 +63,15 @@ export function ReportsPage({ me }: { me: Me }) {
   const def = catalog.data?.products.find((p) => p.product === product)?.reports.value?.find((r) => r.name === name);
   const usablePeriod = def && !def.periods.includes(period) ? (def.periods[0] ?? period) : period;
   const report = useReport(product, name, usablePeriod, null);
+  const allColumns = report.data?.data.columns ?? [];
+  const hiddenHere = selected ? (hidden[selected] ?? []) : [];
+  const shownColumns = allColumns.filter((c) => !hiddenHere.includes(c.key));
+  const chooseColumns = (visible: string[]) => {
+    if (!selected || visible.length === 0) return;
+    const next = { ...hidden, [selected]: allColumns.map((c) => c.key).filter((k) => !visible.includes(k)) };
+    setHidden(next);
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+  };
 
   const okSeries = (active.data?.series ?? []).filter((s) => s.values.ok);
   return (
@@ -127,6 +147,22 @@ export function ReportsPage({ me }: { me: Me }) {
             {t('reports.exportCsv')}
           </Button>
         )}
+        {def && allColumns.length > 0 && (
+          <Popover
+            trigger="click"
+            title={t('reports.columns')}
+            content={
+              <Checkbox.Group
+                className="ba-vertical"
+                value={shownColumns.map((c) => c.key)}
+                onChange={(v) => chooseColumns(v as string[])}
+                options={allColumns.map((c) => ({ value: c.key, label: colLabel(c), disabled: shownColumns.length === 1 && !hiddenHere.includes(c.key) }))}
+              />
+            }
+          >
+            <Button icon={<SettingOutlined />}>{t('reports.columns')}</Button>
+          </Popover>
+        )}
         {def && usablePeriod !== period && <Tag>{t(`reports.periods.${usablePeriod}`)}</Tag>}
       </Space>
       {def?.description && <Typography.Paragraph type="secondary">{def.description}</Typography.Paragraph>}
@@ -153,7 +189,7 @@ export function ReportsPage({ me }: { me: Me }) {
             loading={report.isFetching}
             rowKey={(_, i) => String(i)}
             dataSource={report.data.data.rows}
-            columns={report.data.data.columns.map((c) => ({ title: colLabel(c), key: c.key, render: (_: unknown, r: Record<string, unknown>) => cell(c, r[c.key], me, t) }))}
+            columns={shownColumns.map((c) => ({ title: colLabel(c), key: c.key, render: (_: unknown, r: Record<string, unknown>) => cell(c, r[c.key], me, t) }))}
           />
           </div>
         </>

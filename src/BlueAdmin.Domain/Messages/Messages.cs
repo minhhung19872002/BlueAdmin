@@ -45,6 +45,9 @@ public sealed class PostRead : Entity
     public DateTimeOffset? ReadAt { get; set; }
     public bool Archived { get; set; }
     public bool Favorite { get; set; }
+
+    /// <summary>"Was this helpful?" (docs/11 M-285): null = not answered. Operators see the totals per post.</summary>
+    public bool? Helpful { get; set; }
 }
 
 public enum DigestFrequency
@@ -68,6 +71,12 @@ public sealed class DigestPrefs : Entity
 
     /// <summary>Also send an email when an incident affecting the tenant opens or changes (spec 6.8).</summary>
     public bool IncidentEmails { get; set; }
+
+    /// <summary>Services shown on Service health and sent in incident emails (docs/11 M-279); empty = all.</summary>
+    public List<string> HealthServices { get; set; } = [];
+
+    /// <summary>Incidents this admin follows (docs/11 M-280): emailed on every update, even with <see cref="IncidentEmails"/> off.</summary>
+    public List<Guid> WatchedIncidents { get; set; } = [];
 
     public DateTimeOffset? LastSentAt { get; set; }
 }

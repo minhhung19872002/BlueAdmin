@@ -1,10 +1,10 @@
-import { App, Drawer, List, Segmented, Space, Spin, Switch, Table, Tag, Timeline, Typography } from 'antd';
+import { App, Button, Checkbox, Drawer, List, Modal, Segmented, Space, Spin, Switch, Table, Tag, Timeline, Typography } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { ReportIssueButton, ReportedIssues } from './ReportIssue';
-import { useDigestPrefs, useHealth, useIncident, useSaveDigestPrefs, type Incident, type ServiceHealth } from '../../api/service';
+import { useDigestPrefs, useHealth, useIncident, useSaveDigestPrefs, useWatchIncident, type Incident, type ServiceHealth } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
@@ -16,8 +16,13 @@ export function HealthPage({ me }: { me: Me }) {
   const navigate = useNavigate();
   const { id } = useParams();
   const health = useHealth();
+  const prefs = useDigestPrefs();
+  const [customizing, setCustomizing] = useState(false);
   if (health.isError) return <ErrorView error={health.error} onRetry={() => void health.refetch()} />;
   const d = health.data;
+  // M-279: the services this admin chose to see (empty = all); incidents follow the same choice.
+  const chosen = prefs.data?.healthServices ?? [];
+  const shows = (service: string) => chosen.length === 0 || chosen.includes(service);
   const incidentList = (items: Incident[]) => (
     <List
       bordered
@@ -49,6 +54,7 @@ export function HealthPage({ me }: { me: Me }) {
       </Typography.Title>
       <Space wrap className="ba-toolbar">
         <IncidentEmailSwitch />
+        {d && prefs.data && <Button onClick={() => setCustomizing(true)}>{t('health.customize.button')}</Button>}
         {can(me, 'SupportWrite') && <ReportIssueButton me={me} />}
       </Space>
       {health.isPending && <Spin />}
@@ -64,7 +70,7 @@ export function HealthPage({ me }: { me: Me }) {
                   <Table<ServiceHealth>
                     rowKey="service"
                     pagination={false}
-                    dataSource={d.services}
+                    dataSource={d.services.filter((s) => shows(s.service))}
                     columns={[
                       { title: t('health.col.service'), key: 'name', render: (_, r) => serviceName(t, r) },
                       { title: t('health.col.status'), dataIndex: 'status', render: (v: string) => <Tag color={statusColor[v] ?? 'default'}>{t(`health.status.${v}`)}</Tag> },
@@ -94,16 +100,20 @@ export function HealthPage({ me }: { me: Me }) {
                   <Typography.Title level={2} className="ba-h3">
                     {t('health.open')}
                   </Typography.Title>
-                  {incidentList(d.open)}
+                  {chosen.length > 0 && (
+                    <Typography.Text type="secondary">{t('health.customize.showing', { count: chosen.length, total: d.services.length })}</Typography.Text>
+                  )}
+                  {incidentList(d.open.filter((i) => shows(i.service)))}
                 </Space>
               ),
             },
-            { key: 'history', label: t('health.history'), children: incidentList(d.history) },
+            { key: 'history', label: t('health.history'), children: incidentList(d.history.filter((i) => shows(i.service))) },
             ...(can(me, 'SupportRead') ? [{ key: 'reported', label: t('health.report.tab'), children: <ReportedIssues me={me} /> }] : []),
           ]}
         />
       )}
       {id && <IncidentDrawer me={me} id={id} onClose={() => navigate('/health')} />}
+      {customizing && d && <CustomizeHealth services={d.services} onClose={() => setCustomizing(false)} />}
     </div>
   );
 }
@@ -123,6 +133,7 @@ function IncidentDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () =
             <Tag>{t(`health.classification.${i.classification}`)}</Tag>
             {i.autoDetected && <Tag>{t('health.autoDetected')}</Tag>}
           </Space>
+          <WatchIncidentButton id={i.id} />
           <Typography.Text>
             {t('health.started', { at: formatDateTime(i.startAt, me.locale, me.timeZone) })}
             {i.endAt && ` · ${t('health.ended', { at: formatDateTime(i.endAt, me.locale, me.timeZone) })}`}
@@ -149,6 +160,63 @@ function IncidentDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () =
         </Space>
       )}
     </Drawer>
+  );
+}
+
+/** Customize (docs/11 M-279): the services shown here and sent in incident emails, kept for this admin. */
+function CustomizeHealth({ services, onClose }: { services: ServiceHealth[]; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const prefs = useDigestPrefs();
+  const save = useSaveDigestPrefs();
+  const p = prefs.data;
+  const [value, setValue] = useState<string[]>(p && p.healthServices.length > 0 ? p.healthServices : services.map((s) => s.service));
+  const ok = () => {
+    if (!p) return;
+    const all = value.length === services.length;
+    save
+      .mutateAsync({ frequency: p.frequency, services: p.services, extraEmails: p.extraEmails, incidentEmails: p.incidentEmails, healthServices: all ? [] : value })
+      .then(() => {
+        void message.success(t('common.saved'));
+        onClose();
+      })
+      .catch((e: unknown) => void message.error(errorText(t, e)));
+  };
+  return (
+    <Modal open title={t('health.customize.title')} onCancel={onClose} onOk={ok} okText={t('common.save')} okButtonProps={{ disabled: value.length === 0 }} confirmLoading={save.isPending}>
+      <Typography.Paragraph type="secondary">{t('health.customize.help')}</Typography.Paragraph>
+      <Checkbox.Group
+        className="ba-vertical"
+        value={value}
+        onChange={(v) => setValue(v as string[])}
+        options={services.map((s) => ({ value: s.service, label: serviceName(t, s) }))}
+      />
+    </Modal>
+  );
+}
+
+/** "Email me about updates" on one incident (docs/11 M-280), even when incident emails are off. */
+function WatchIncidentButton({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const prefs = useDigestPrefs();
+  const watch = useWatchIncident();
+  const p = prefs.data;
+  if (!p) return null;
+  const watching = p.watchedIncidents.includes(id);
+  return (
+    <Button
+      disabled={!p.emailEnabled || !p.email}
+      loading={watch.isPending}
+      onClick={() =>
+        watch
+          .mutateAsync({ id, watch: !watching })
+          .then(() => void message.success(t(watching ? 'health.watch.stopped' : 'health.watch.started')))
+          .catch((e: unknown) => void message.error(errorText(t, e)))
+      }
+    >
+      {t(watching ? 'health.watch.stop' : 'health.watch.start')}
+    </Button>
   );
 }
 
