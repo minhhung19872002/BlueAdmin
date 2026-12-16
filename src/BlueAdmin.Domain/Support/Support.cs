@@ -100,3 +100,21 @@ public sealed class SupportAttachmentBlob : Entity
     public Guid RequestId { get; set; }
     public byte[] Content { get; set; } = [];
 }
+
+/// <summary>"Give feedback" about BlueAdmin itself (docs/11 M-018): read by the platform operators.</summary>
+public sealed class AdminFeedback : Entity
+{
+    /// <summary>1–5, or null when the admin only wrote.</summary>
+    public int? Rating { get; set; }
+
+    public string Text { get; set; } = "";
+
+    /// <summary>The page the admin was on (path only).</summary>
+    public string? Page { get; set; }
+
+    /// <summary>The admin allowed the operators to contact them; only then are their name and address kept.</summary>
+    public bool ContactAllowed { get; set; }
+
+    public string? ContactName { get; set; }
+    public string? ContactEmail { get; set; }
+}

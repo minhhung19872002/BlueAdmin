@@ -112,12 +112,16 @@ public sealed class GetHomeSummaryHandler(IProductAdmin products, IBlueIdAdmin b
 
 public sealed record SearchHit(string Kind, string Id, string Title, string? Subtitle, string Path);
 
-public sealed record SearchDto(string Query, SourceDto<IReadOnlyList<SearchHit>>? Users, SourceDto<IReadOnlyList<SearchHit>>? Groups);
+public sealed record SearchDto(string Query, SourceDto<IReadOnlyList<SearchHit>>? Users, SourceDto<IReadOnlyList<SearchHit>>? Groups,
+    SourceDto<IReadOnlyList<SearchHit>>? Domains = null, IReadOnlyList<SearchHit>? Articles = null);
 
-/// <summary>Users and groups matching the text; pages and settings are matched in the browser against the admin's own navigation.</summary>
+/// <summary>
+/// Users, groups, domains (docs/11 M-013) and help articles (message center posts, as Help &amp; support finds them) matching the text;
+/// pages and settings are matched in the browser against the admin's own navigation.
+/// </summary>
 public sealed record AdminSearch(string Q) : IRequest<SearchDto>;
 
-public sealed class AdminSearchHandler(IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<AdminSearch, SearchDto>
+public sealed class AdminSearchHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, ISender mediator) : IRequestHandler<AdminSearch, SearchDto>
 {
     public const int Top = 5;
 
@@ -132,7 +136,8 @@ public sealed class AdminSearchHandler(IBlueIdDirectory directory, ICurrentAdmin
         var groups = admin.Has(Permission.GroupsRead)
             ? directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(null, q), Top = Top }, ct)
             : null;
-        SourceDto<IReadOnlyList<SearchHit>>? u = null, g = null;
+        var domains = admin.Has(Permission.DomainsRead) ? blueIdAdmin.ListDomainsAsync(ct) : null;
+        SourceDto<IReadOnlyList<SearchHit>>? u = null, g = null, d = null;
         if (users is not null)
         {
             u = SourceDto.From(Systems.BlueId, (await users).Map<IReadOnlyList<SearchHit>>(p =>
@@ -143,6 +148,19 @@ public sealed class AdminSearchHandler(IBlueIdDirectory directory, ICurrentAdmin
             g = SourceDto.From(Systems.BlueId, (await groups).Map<IReadOnlyList<SearchHit>>(p =>
                 p.Items.Select(x => new SearchHit("group", x.Id, x.DisplayName, x.Mail, "/groups/" + Uri.EscapeDataString(x.Id))).ToList()));
         }
-        return new SearchDto(q, u, g);
+        if (domains is not null)
+        {
+            d = SourceDto.From(Systems.BlueId, (await domains).Map<IReadOnlyList<SearchHit>>(list => list
+                .Where(x => x.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || (x.UnicodeName?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
+                .OrderBy(x => x.Name, StringComparer.Ordinal).Take(Top)
+                .Select(x => new SearchHit("domain", x.Id, x.UnicodeName ?? x.Name, null, "/setup/domains/" + Uri.EscapeDataString(x.Name))).ToList()));
+        }
+        IReadOnlyList<SearchHit>? articles = null;
+        if (admin.Has(Permission.MessagesRead))
+        {
+            articles = (await mediator.Send(new Support.SuggestArticles(q), ct))
+                .Take(Top).Select(p => new SearchHit("article", p.Id.ToString("D"), p.Title, null, "/messages/" + p.Id.ToString("D"))).ToList();
+        }
+        return new SearchDto(q, u, g, d, articles);
     }
 }

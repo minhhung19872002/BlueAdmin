@@ -154,6 +154,35 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         }
     }
 
+    [Fact]
+    public async Task Admins_give_feedback_about_the_admin_center_and_operators_read_it()
+    {
+        // docs/11 M-018: "Give feedback" at the foot of every page.
+        using var a = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await a.SendAsync(HttpMethod.Post, "/api/feedback", new { rating = 6, text = "x", contactAllowed = false })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await a.SendAsync(HttpMethod.Post, "/api/feedback", new { text = " ", contactAllowed = false })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await a.SendAsync(HttpMethod.Post, "/api/feedback", new { text = "x", page = "https://evil.test/", contactAllowed = false })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var text = Unique("Love the search ");
+        (await a.SendAsync(HttpMethod.Post, "/api/feedback", new { rating = 4, text, page = "/users", contactAllowed = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var quiet = Unique("Anonymous ");
+        (await a.SendAsync(HttpMethod.Post, "/api/feedback", new { text = quiet, contactAllowed = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await a.GetAsync("/api/operator/admin-feedback")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var op = await fx.SignInAsync(fx.Operator);
+        var list = await op.GetJsonAsync<JsonElement>("/api/operator/admin-feedback");
+        var mine = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("text").GetString() == text);
+        mine.GetProperty("rating").GetInt32().Should().Be(4);
+        mine.GetProperty("page").GetString().Should().Be("/users");
+        mine.GetProperty("tenantId").GetString().Should().Be(BlueAdminFixture.TenantA);
+        mine.GetProperty("contactEmail").GetString().Should().NotBeNullOrEmpty();
+        var anon = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("text").GetString() == quiet);
+        anon.GetProperty("contactName").ValueKind.Should().Be(JsonValueKind.Null);
+        anon.GetProperty("contactEmail").ValueKind.Should().Be(JsonValueKind.Null);
+        list.GetProperty("total").GetInt32().Should().BeGreaterThanOrEqualTo(2);
+        using var g = await fx.SignInAsync(fx.GlobalAdmin);
+        (await g.GetJsonAsync<JsonElement>("/api/audit/actions?action=feedback.submit")).GetProperty("items").GetArrayLength().Should().BeGreaterThan(0);
+    }
+
     private async Task ProbeScenarioAsync(AdminBrowser admin)
     {
         await fx.RunJobAsync<HealthProbe>(p => p.RunAsync(default));

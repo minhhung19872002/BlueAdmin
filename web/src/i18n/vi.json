@@ -88,7 +88,9 @@
     "health.feedback": "Góp ý về sản phẩm",
     "health.directorySync": "Trạng thái đồng bộ thư mục",
     "reports.adoption": "Điểm áp dụng",
-    "health.network": "Kết nối mạng"
+    "health.network": "Kết nối mạng",
+    "operator.feedback": "Góp ý của quản trị viên",
+    "reports.experience": "Trải nghiệm"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -151,6 +153,12 @@
       "products": {
         "title": "Trang quản trị sản phẩm",
         "body": "Mở trang quản trị của từng sản phẩm."
+      },
+      "dataLocation": {
+        "title": "Vị trí dữ liệu",
+        "region": "vùng dữ liệu",
+        "help": "Nơi lưu dữ liệu của tổ chức, đặt khi tạo tổ chức.",
+        "body": "Cho biết dữ liệu của tổ chức được lưu ở đâu."
       }
     },
     "id": {
@@ -217,7 +225,8 @@
       "noChanges": "Không có thay đổi sắp tới",
       "actBy": "Cần làm trước {{date}}",
       "setupDone": "Xong {{done}}/{{total}} bước",
-      "openSetup": "Mở hướng dẫn thiết lập"
+      "openSetup": "Mở hướng dẫn thiết lập",
+      "createSpace": "Tạo không gian trò chuyện trong BlueChat"
     }
   },
   "state": {
@@ -433,7 +442,12 @@
     "subnet_invalid": "Có dải địa chỉ không đúng dạng CIDR (ví dụ 10.1.0.0/16)",
     "subnet_in_two_locations": "Một subnet được khai cho hai địa điểm",
     "too_many_locations": "Tối đa 500 địa điểm",
-    "too_many_subnets": "Tối đa 100 dải địa chỉ cho mỗi địa điểm"
+    "too_many_subnets": "Tối đa 100 dải địa chỉ cho mỗi địa điểm",
+    "rating_invalid": "Chọn từ 1 đến 5 sao",
+    "feedback_empty": "Chọn số sao hoặc viết vài chữ",
+    "page_invalid": "Địa chỉ trang không hợp lệ",
+    "target_sku_invalid": "Chọn một gói khác để đổi sang",
+    "cancel_not_confirmed": "Gõ đúng mã gói để xác nhận"
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1040,7 +1054,10 @@
     "kinds": {
       "more": "Thêm ghế",
       "renew": "Gia hạn",
-      "trial_convert": "Chuyển dùng thử thành trả phí"
+      "trial_convert": "Chuyển dùng thử thành trả phí",
+      "fewer": "Giảm ghế",
+      "change": "Đổi sang gói khác",
+      "cancel": "Huỷ gói"
     },
     "seats": "Số ghế",
     "note": "Ghi chú",
@@ -1080,7 +1097,11 @@
     "subscriptionStatus": {
       "SUSPENDED": "Đã treo",
       "EXPIRED": "Hết hạn"
-    }
+    },
+    "targetSku": "Đổi sang",
+    "seatsToRemove": "Số ghế cần giảm",
+    "cancelWarning": "Huỷ gói sẽ dừng gói này cho mọi người đang dùng, từ ngày người điều hành xác nhận.",
+    "cancelConfirm": "Gõ {{sku}} để xác nhận"
   },
   "domains": {
     "add": "Thêm tên miền",
@@ -1700,7 +1721,21 @@
       "TRIAL": "Dùng thử",
       "DELETED": "Đã xoá"
     },
-    "helpfulCounts": "{{yes}} có · {{no}} không"
+    "helpfulCounts": "{{yes}} có · {{no}} không",
+    "feedback": {
+      "summary": "{{count}} góp ý · điểm trung bình {{average}}",
+      "none": "Chưa có góp ý",
+      "stars": "{{count}} trên 5 sao",
+      "noContact": "Không cho phép liên hệ",
+      "col": {
+        "when": "Thời điểm gửi",
+        "tenant": "Tổ chức",
+        "rating": "Đánh giá",
+        "text": "Góp ý",
+        "page": "Trang",
+        "contact": "Liên hệ"
+      }
+    }
   },
   "search": {
     "prefix": {
@@ -1713,7 +1748,9 @@
     "pages": "Trang và cài đặt",
     "users": "Người dùng",
     "groups": "Nhóm",
-    "none": "Không có kết quả"
+    "none": "Không có kết quả",
+    "domains": "Tên miền",
+    "articles": "Bài trợ giúp"
   },
   "reports": {
     "periods": {
@@ -2702,6 +2739,32 @@
       "empty": "Tệp không có địa điểm nào có tên",
       "done": "Đã nhập {{count}} địa điểm",
       "skipped": "Đã bỏ các dòng không có tên: {{lines}}"
+    }
+  },
+  "giveFeedback": {
+    "button": "Góp ý",
+    "title": "Góp ý về trang quản trị",
+    "help": "Cho chúng tôi biết điều gì dùng tốt và điều gì chưa. Đội nền tảng đọc mọi góp ý.",
+    "rating": "Bạn hài lòng đến mức nào?",
+    "text": "Góp ý của bạn",
+    "contact": "Có thể liên hệ tôi về góp ý này",
+    "send": "Gửi",
+    "thanks": "Cảm ơn góp ý của bạn",
+    "empty": "Chọn số sao hoặc viết vài chữ"
+  },
+  "experience": {
+    "intro": "Mức dùng của từng sản phẩm và cảm nhận của người dùng, đặt cạnh nhau.",
+    "period": "Khoảng thời gian",
+    "noFeedbackRole": "Cột góp ý cần vai trò được đọc góp ý về sản phẩm.",
+    "usageLink": "Mở báo cáo sử dụng",
+    "feedbackLink": "Mở góp ý về sản phẩm",
+    "col": {
+      "product": "Sản phẩm",
+      "active": "Người hoạt động (ngày gần nhất)",
+      "change": "Thay đổi trong kỳ",
+      "feedback": "Số góp ý",
+      "rating": "Điểm trung bình",
+      "problems": "Vấn đề được báo"
     }
   }
 }

@@ -33,6 +33,7 @@ import { IdleGuard } from './IdleGuard';
 import { InstallAppButton, OfflineNotice } from './InstallApp';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { NotificationBell } from './NotificationBell';
+import { GiveFeedback } from './GiveFeedback';
 
 const { Header, Sider, Content } = Layout;
 
@@ -334,6 +335,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         <Content id="main" tabIndex={-1} className="ba-content">
           <OfflineNotice />
           {children}
+          <GiveFeedback />
         </Content>
       </Layout>
     </Layout>

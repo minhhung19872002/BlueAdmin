@@ -18,6 +18,7 @@ public interface IBlueAdminDb
     DbSet<SupportRequest> SupportRequests { get; }
     DbSet<SupportMessage> SupportMessages { get; }
     DbSet<SupportAttachmentBlob> SupportAttachmentBlobs { get; }
+    DbSet<AdminFeedback> AdminFeedback { get; }
     DbSet<UserPrefs> UserPrefs { get; }
     DbSet<OrgPrefs> OrgPrefs { get; }
     DbSet<AdminAction> AdminActions { get; }

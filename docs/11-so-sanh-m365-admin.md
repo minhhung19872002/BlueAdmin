@@ -28,13 +28,13 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / Home | 12 | 6 | 1 | 1 | 2 | 22 |
+| 1. Shell / Home | 17 | 2 | 0 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
 | 4. Teams & groups | 17 | 8 | 5 | 3 | 0 | 33 |
 | 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
-| 7. Billing | 6 | 5 | 5 | 14 | 3 | 33 |
+| 7. Billing | 9 | 3 | 4 | 14 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **128** | **49** | **23** | **31** | **72** | **303** |
+| **Tổng** | **136** | **43** | **21** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -54,20 +54,20 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-002 | Shell — Simplified view / Dashboard view switch | Có | A-001, A-008; E2E `Simplified_view_shows_everyday_tabs_on_home` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-003 | Home (simplified) — Top actions for you | Có | `/recommendations` (A-004), dải thao tác nhanh (A-008) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-004 | Home (simplified) — Your organization > Users tab | Có | Tab Người dùng của chế độ rút gọn (A-008) | L/microsoft-365/admin/admin-overview/admin-center-overview |
-| M-005 | Home (simplified) — Teams tab | Một phần | Tab Nhóm (thêm nhóm, A-008); không tạo không gian BlueChat từ đây (A-022) | L/microsoft-365/admin/admin-overview/admin-center-overview |
+| M-005 | Home (simplified) — Teams tab | Có | Tab Nhóm (thêm nhóm, A-008) và liên kết "Create a chat space in BlueChat" sang trang quản trị BlueChat (A-095 `links`) — `Simplified_view_shows_everyday_tabs_on_home` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-006 | Home (simplified) — Products tab | Có | Tab Sản phẩm (A-008), `/billing/bills` (A-044); phương thức thanh toán ở nhà cung cấp (A-046) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-007 | Home (simplified) — Upcoming changes tab | Có | Tab Thay đổi sắp tới (A-008) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-008 | Home (simplified) — Learn tab | Cố ý khác | A-008: BlueAdmin không có nội dung đào tạo | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-009 | Home (dashboard) — Cards: Add card / drag to reorder / ⋯ > Remove | Có | A-002 (thẻ sắp xếp/ẩn, lưu theo người) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-010 | Home (dashboard) — Service health card | Có | Thẻ tình trạng trên trang chủ (A-002) | L/microsoft-365/enterprise/view-service-health |
-| M-011 | Home (dashboard) — Data location card | Một phần | Vùng dữ liệu chỉ đọc ở Hồ sơ tổ chức (A-068, B-25); chưa có thẻ trên trang chủ | L/microsoft-365/enterprise/o365-data-locations |
-| M-012 | Home — Experience insights (preview) dashboard | Một phần | Có Báo cáo sử dụng (A-080) và Góp ý về sản phẩm (A-103) riêng; chưa có trang gộp sử dụng + cảm nhận theo ứng dụng | L/microsoft-365/admin/misc/experience-insights-dashboard |
-| M-013 | Top bar — Search box | Một phần | Tìm trang/cài đặt, người, nhóm, lệnh "đặt lại mật khẩu" (A-003, `AdminSearch`); chưa tìm tên miền, tài liệu | L/microsoft-365/admin/manage/search-in-the-mac |
+| M-011 | Home (dashboard) — Data location card | Có | Thẻ "Data location" trên trang chủ đọc `dataRegion` của BlueID (B-25); bố cục đã lưu tự thêm thẻ mới ở cuối — `A_home_layout_saved_before_the_data_location_card_still_shows_it` | L/microsoft-365/enterprise/o365-data-locations |
+| M-012 | Home — Experience insights (preview) dashboard | Có | `/reports/experience`: mỗi sản phẩm một dòng — người hoạt động ngày gần nhất và thay đổi trong kỳ (A-080) cạnh số góp ý, điểm trung bình, vấn đề (A-103, khi có quyền đọc góp ý); 7/30/90 ngày | L/microsoft-365/admin/misc/experience-insights-dashboard |
+| M-013 | Top bar — Search box | Có | Tìm trang/cài đặt, người, nhóm, lệnh "đặt lại mật khẩu" (A-003, `AdminSearch`), tên miền (BlueID) và bài trợ giúp (bài Message center như Help & support) — `Search_finds_users_and_groups_only_where_the_admin_may_read` | L/microsoft-365/admin/manage/search-in-the-mac |
 | M-014 | Top bar — Search result: user ⋯ > Reset password | Có | A-003: lệnh nhanh mở trang người để đặt lại mật khẩu | L/microsoft-365/admin/manage/search-in-the-mac |
 | M-015 | Top bar — Copilot button (Microsoft 365 Admin agent) | Ngoài phạm vi | D16, A-096/A-097: Copilot/Agents để cho một sản phẩm AI sau này | L/microsoft-365/copilot/copilot-for-microsoft-365-admin |
 | M-016 | Top bar — Account menu > View account / Sign out | Có | Menu tài khoản: My account, ngôn ngữ, giao diện, API, đăng xuất (A-005, A-009) | L/microsoft-365/admin/add-users/reset-passwords |
 | M-017 | Footer — Help & support (Need help?) | Có | A-006; E2E `Sends_a_support_request_from_the_help_panel_on_any_page` | L/microsoft-365/admin/get-help-support |
-| M-018 | Footer — Give feedback | Chưa | Không có nút góp ý về chính BlueAdmin | L/microsoft-365/admin/admin-overview/admin-center-overview |
+| M-018 | Footer — Give feedback | Có | Nút "Give feedback" ở chân mọi trang (số sao, góp ý, cho phép liên hệ, trang đang xem) lưu ở BlueAdmin (`support.admin_feedback`, `feedback.submit`); người điều hành đọc ở `/operator/feedback` — `Admins_give_feedback_about_the_admin_center_and_operators_read_it` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-019 | Global — Keyboard shortcuts (Shift+? shows all) | Có | A-068 phím tắt (`?`, `/`, `g`+chữ); E2E `Keyboard_shortcuts_list_open_pages_and_go_to_search` | L/microsoft-365/admin/admin-overview/admin-center-accessibility-overview |
 | M-020 | Global — 40 UI languages | Một phần | Hai ngôn ngữ EN (mặc định) và VI (`web/src/i18n/*.json`) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-021 | Global — Microsoft 365 Admin mobile app | Một phần | PWA cài được, mở ngoại tuyến (A-094, D16); chưa có thông báo đẩy | L/microsoft-365/admin/admin-overview/admin-mobile-app |
@@ -235,12 +235,12 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-153 | Billing > Your products — Self-service trials tab | Cố ý khác | D17, A-042: không có mua tự phục vụ của người dùng | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-154 | Billing > Your products — Export users | Cố ý khác | Như trên | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-155 | Billing > Your products > Apps — Third-party (SaaS) apps; Manage in publisher's portal | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/manage-saas-apps |
-| M-156 | Subscription details — Buy licenses / Remove licenses | Một phần | Mua thêm ghế bằng yêu cầu (A-042); chưa có yêu cầu giảm ghế | L/microsoft-365/commerce/licenses/buy-licenses |
+| M-156 | Subscription details — Buy licenses / Remove licenses | Có | Yêu cầu mua thêm ghế và **giảm ghế** gửi người điều hành (A-042; BlueAdmin không ghi gói) — `Requests_to_remove_seats_change_or_cancel_a_subscription_reach_the_operator` | L/microsoft-365/commerce/licenses/buy-licenses |
 | M-157 | Subscription details — Add-ons > Find more add-ons in Marketplace | Cố ý khác | A-043: không có add-on ngoài | L/microsoft-365/commerce/buy-or-edit-an-add-on |
 | M-158 | Subscription details — Edit recurring billing (On/Off) | Cố ý khác | D17: gia hạn tự động ở nhà cung cấp; yêu cầu "Renew" (A-042) | L/microsoft-365/commerce/subscriptions/renew-your-subscription |
-| M-159 | Subscription details — Change to a different subscription / View upgrades recommended for your org | Một phần | Yêu cầu "dùng thử → trả phí" (A-042); chưa có yêu cầu đổi gói | L/microsoft-365/commerce/subscriptions/upgrade-to-different-plan |
+| M-159 | Subscription details — Change to a different subscription / View upgrades recommended for your org | Có | Yêu cầu "dùng thử → trả phí" và **đổi sang gói khác** (chọn SKU đích) gửi người điều hành (A-042) | L/microsoft-365/commerce/subscriptions/upgrade-to-different-plan |
 | M-160 | Subscription details — Edit settings (subscription length & billing frequency) / Edit billing frequency | Cố ý khác | D17: kỳ thanh toán ở nhà cung cấp | L/microsoft-365/commerce/billing-and-payments/change-payment-frequency |
-| M-161 | Subscription details — Cancel subscription | Chưa | Chưa có yêu cầu huỷ gói | L/microsoft-365/commerce/subscriptions/cancel-your-subscription |
+| M-161 | Subscription details — Cancel subscription | Có | Yêu cầu **huỷ gói**: cảnh báo và gõ lại mã gói để xác nhận; người điều hành huỷ ở BlueID (`billing.purchase.request`) | L/microsoft-365/commerce/subscriptions/cancel-your-subscription |
 | M-162 | Subscription details — Reactivate (Subscription status) | Một phần | Gói SUSPENDED/EXPIRED hiện trạng thái; yêu cầu gia hạn (A-042) | L/microsoft-365/commerce/subscriptions/reactivate-your-subscription |
 | M-163 | Subscription details — View scheduled changes | Chưa | Chưa có thay đổi đã hẹn của gói — cần yêu cầu mới sang BlueID | L/microsoft-365/commerce/subscriptions/view-scheduled-changes |
 | M-164 | Subscription details — Delete subscription | Cố ý khác | Người điều hành quản gói (`/admin/v1/platform`, A-102) | L/microsoft-365/commerce/close-your-account |
@@ -429,22 +429,19 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-302 | Admin centers — Microsoft 365 Apps admin center (inventory, servicing) | Ngoài phạm vi | Ứng dụng Microsoft 365 trên máy | L/microsoft-365-apps/admin-center/inventory |
 | M-303 | Admin centers — Availability depends on plan and region | Có | A-095 (sản phẩm từ chối thì ẩn), A-001 (điều hướng theo vai trò) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 
-## Trạng thái phiên (tạm dừng 2026-12-15)
+## Trạng thái phiên (tạm dừng 2026-12-16)
 
 Tạm dừng theo yêu cầu của người dùng, chờ lệnh mới.
 
-- **Đã xong và đang chạy production** (`04c4007`, admin.bluestar.com.vn):
-  - Users: M-054, M-055/056/057 (bộ lọc lưu), M-063, M-064/066, M-071, M-072.
-  - Groups: M-100, M-108, M-109 (trình tạo nhóm 5 bước).
-  - Roles: M-139, M-141.
-  - Migration `UserFilters` đã chạy; bản sao lưu ở `deploy/backups/truoc-04c4007-202612150352.dump`.
-- **Đang dở:** không có. Cây làm việc sạch, `main` đã push.
-- **Việc tiếp theo**, theo hàng đợi bên dưới:
-  1. Domains / Integrated apps: M-205.
-  2. Org settings: M-215, M-218/M-133.
-  3. Reports: M-250, M-268, M-271.
-  4. Health: M-279, M-280, M-282, M-284, M-285, M-290, M-292.
-- **Chờ người dùng:** mỗi lần deploy production cần người dùng đồng ý; hiện chưa có đợt nào chờ deploy.
+- **Đang chạy production** (`4a1a6bf`, admin.bluestar.com.vn): M-205, M-215, M-133/M-218, M-250, M-268, M-271, M-279, M-280,
+  M-282, M-284, M-285, M-290, M-292; sao lưu `deploy/backups/truoc-4a1a6bf-20261216-074512.dump`. BlueMail đã nối (người dùng đồng ý):
+  `deploy/products.env` trên VM (chỉ khối MAIL), kiểm tra sức khoẻ BlueMail trả 200.
+- **Đang dở, ở nhánh `wip/home-billing` (chưa vào `main`):** M-005, M-011, M-012, M-013, M-018 (migration `AdminFeedback`), Billing M-156,
+  M-159, M-161. Lượt phép thử cuối: web/vitest 99/99, Release 0 cảnh báo, unit 11, contract 11, integration 133/133, E2E dòng 1–14 xanh;
+  **còn chờ** E2E dòng 15–73 và nhóm axe/bố cục (bị dừng vì tạm dừng phiên).
+- **Việc tiếp theo:** chạy nốt phép thử (`full.sh` hoặc E2E 15–73 + axe/bố cục) trên nhánh wip; xanh thì gộp vào `main`, push, rồi hỏi người
+  dùng trước khi deploy (có migration `AdminFeedback`). Sau đó: hàng đợi bên dưới (M-020, M-021 …).
+- **Chờ người dùng:** OK deploy đợt trên; M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
 
@@ -491,16 +488,16 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 37. ~~**M-290**~~ (Health / Message center, Xong phần BlueAdmin 2026-12-16) — Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic): Tổng hợp đánh giá theo sản phẩm/khu vực trên trang Góp ý.
 38. **M-291** (Health / Message center, Một phần) — Health > Network connectivity — Overview (network assessment, insights): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 39. ~~**M-292**~~ (Health / Message center, Xong phần BlueAdmin 2026-12-16) — Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations): Trang địa điểm (tên, subnet) lưu ở BlueAdmin; số đo theo subnet cần BlueChat.
-40. **M-005** (Shell / Home, Một phần) — Home (simplified) — Teams tab: Thêm nút "tạo không gian" dẫn sang trang quản trị BlueChat (liên kết `links`) trong tab Nhóm.
-41. **M-011** (Shell / Home, Một phần) — Home (dashboard) — Data location card: Thêm thẻ "Vùng dữ liệu" trên trang chủ đọc từ `GET /admin/v1/tenant`.
-42. **M-012** (Shell / Home, Một phần) — Home — Experience insights (preview) dashboard: Trang "Trải nghiệm" gộp người hoạt động (A-080) và điểm góp ý (A-103) theo sản phẩm.
-43. **M-013** (Shell / Home, Một phần) — Top bar — Search box: Thêm kết quả tên miền (danh sách BlueID) và bài trợ giúp vào `AdminSearch`.
-44. **M-018** (Shell / Home, Chưa) — Footer — Give feedback: Nút "Góp ý" ở chân trang, lưu như góp ý hệ thống `ADMIN` và hiện ở A-103 cho người điều hành.
+40. ~~**M-005**~~ (Shell / Home, Xong 2026-12-16) — Home (simplified) — Teams tab: Thêm nút "tạo không gian" dẫn sang trang quản trị BlueChat (liên kết `links`) trong tab Nhóm.
+41. ~~**M-011**~~ (Shell / Home, Xong 2026-12-16) — Home (dashboard) — Data location card: Thêm thẻ "Vùng dữ liệu" trên trang chủ đọc từ `GET /admin/v1/tenant`.
+42. ~~**M-012**~~ (Shell / Home, Xong 2026-12-16) — Home — Experience insights (preview) dashboard: Trang "Trải nghiệm" gộp người hoạt động (A-080) và điểm góp ý (A-103) theo sản phẩm.
+43. ~~**M-013**~~ (Shell / Home, Xong 2026-12-16) — Top bar — Search box: Thêm kết quả tên miền (danh sách BlueID) và bài trợ giúp vào `AdminSearch`.
+44. ~~**M-018**~~ (Shell / Home, Xong 2026-12-16) — Footer — Give feedback: Nút "Góp ý" ở chân trang, lưu như góp ý hệ thống `ADMIN` và hiện ở A-103 cho người điều hành.
 45. **M-020** (Shell / Home, Một phần) — Global — 40 UI languages: Thêm ngôn ngữ khi có nhu cầu thị trường (khung i18n đã sẵn).
 46. **M-021** (Shell / Home, Một phần) — Global — Microsoft 365 Admin mobile app: Web Push cho chuông thông báo (A-005) qua service worker sẵn có.
-47. **M-156** (Billing, Một phần) — Subscription details — Buy licenses / Remove licenses: Thêm loại yêu cầu "Giảm ghế" vào biểu mẫu mua.
-48. **M-159** (Billing, Một phần) — Subscription details — Change to a different subscription / View upgrades recommended for your org: Thêm loại yêu cầu "Đổi gói" (chọn SKU đích).
-49. **M-161** (Billing, Chưa) — Subscription details — Cancel subscription: Thêm loại yêu cầu "Huỷ gói" (xác nhận hai lần).
+47. ~~**M-156**~~ (Billing, Xong 2026-12-16) — Subscription details — Buy licenses / Remove licenses: Thêm loại yêu cầu "Giảm ghế" vào biểu mẫu mua.
+48. ~~**M-159**~~ (Billing, Xong 2026-12-16) — Subscription details — Change to a different subscription / View upgrades recommended for your org: Thêm loại yêu cầu "Đổi gói" (chọn SKU đích).
+49. ~~**M-161**~~ (Billing, Xong 2026-12-16) — Subscription details — Cancel subscription: Thêm loại yêu cầu "Huỷ gói" (xác nhận hai lần).
 50. **M-162** (Billing, Một phần) — Subscription details — Reactivate (Subscription status): Nút "Kích hoạt lại" trên gói đã treo mở sẵn yêu cầu gia hạn.
 51. **M-166** (Billing, Một phần) — Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once): Nút "Gán" trên từng SKU ở `/billing/licenses` (chọn ≤20 người/nhóm).
 52. **M-169** (Billing, Chưa) — Billing > Licenses — Errors & Issues tab (retry, View errors and issues): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).

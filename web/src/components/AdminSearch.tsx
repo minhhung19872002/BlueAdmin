@@ -11,7 +11,7 @@ function flatten(items: NavItem[]): NavItem[] {
   return items.flatMap((n) => (n.children.length > 0 ? flatten(n.children) : [n]));
 }
 
-/** Admin search (spec 6.1): pages of the admin's own navigation, users, groups and quick commands ("reset password for …"). */
+/** Admin search (spec 6.1): pages of the admin's own navigation, users, groups, domains, help articles and quick commands ("reset password for …"). */
 export function AdminSearch({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -41,6 +41,8 @@ export function AdminSearch({ me }: { me: Me }) {
 
   const users = search.data?.users?.value ?? [];
   const groups = search.data?.groups?.value ?? [];
+  const domains = search.data?.domains?.value ?? [];
+  const articles = search.data?.articles ?? [];
   const options = command
     ? [
         {
@@ -52,6 +54,8 @@ export function AdminSearch({ me }: { me: Me }) {
         { label: t('search.pages'), options: pages.map((p) => ({ value: p.n.path, label: p.label })) },
         { label: t('search.users'), options: users.map((u) => ({ value: u.path, label: `${u.title}${u.subtitle ? ` · ${u.subtitle}` : ''}` })) },
         { label: t('search.groups'), options: groups.map((g) => ({ value: g.path, label: `${g.title}${g.subtitle ? ` · ${g.subtitle}` : ''}` })) },
+        { label: t('search.domains'), options: domains.map((d) => ({ value: d.path, label: d.title })) },
+        { label: t('search.articles'), options: articles.map((a) => ({ value: a.path, label: a.title })) },
       ].filter((g) => g.options.length > 0);
 
   return (

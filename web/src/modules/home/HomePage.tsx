@@ -19,6 +19,7 @@ const cardTargets: Record<string, { path: string; permission: string }> = {
   support: { path: '/support', permission: 'SupportRead' },
   setup: { path: '/setup', permission: 'DomainsRead' },
   products: { path: '/admin-centers', permission: 'AdminCenter' },
+  dataLocation: { path: '/settings/profile', permission: 'SettingsRead' },
 };
 
 const defaultLayout: HomeCard[] = Object.keys(cardTargets).map((key) => ({ key, visible: true }));

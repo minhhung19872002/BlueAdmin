@@ -44,7 +44,10 @@ public static class SkuSeats
 }
 
 /// <summary>Buy more / renew (spec 6.5): becomes a commercial support request for the platform operator. No online payment (spec 10).</summary>
-public sealed record CreatePurchaseRequest(string Sku, int Seats, string Kind, string? Note, string ContactName, string ContactEmail, string? ContactPhone)
+/// <param name="Kind">more, renew, trial_convert; (docs/11 M-156, M-159, M-161) fewer (remove seats), change (to <paramref name="TargetSku"/>),
+/// cancel (the admin types the SKU again in <paramref name="Confirm"/>).</param>
+public sealed record CreatePurchaseRequest(string Sku, int Seats, string Kind, string? Note, string ContactName, string ContactEmail, string? ContactPhone,
+    string? TargetSku = null, string? Confirm = null)
     : IRequest<PurchaseRequestDto>;
 
 public sealed record PurchaseRequestDto(Guid Id, string Number, DateTimeOffset ResponseDueAt);
@@ -55,8 +58,15 @@ public sealed class CreatePurchaseRequestHandler(IBlueAdminDb db, ICurrentAdmin 
     public async Task<PurchaseRequestDto> Handle(CreatePurchaseRequest r, CancellationToken ct)
     {
         var product = products.Products.FirstOrDefault(p => p.Skus.Contains(r.Sku, StringComparer.Ordinal)) ?? throw AppException.Invalid("license_sku_unknown", "sku");
-        if (r.Seats is < 1 or > 100_000) throw AppException.Invalid("seats_invalid", "seats");
-        if (r.Kind is not ("more" or "renew" or "trial_convert")) throw AppException.Invalid("purchase_kind_invalid", "kind");
+        // A cancellation is for the whole subscription: no seat count.
+        if (r.Kind != "cancel" && r.Seats is < 1 or > 100_000) throw AppException.Invalid("seats_invalid", "seats");
+        if (r.Kind is not ("more" or "renew" or "trial_convert" or "fewer" or "change" or "cancel")) throw AppException.Invalid("purchase_kind_invalid", "kind");
+        if (r.Kind == "change")
+        {
+            if (string.IsNullOrEmpty(r.TargetSku) || r.TargetSku == r.Sku || !products.Products.Any(p => p.Skus.Contains(r.TargetSku, StringComparer.Ordinal)))
+                throw AppException.Invalid("target_sku_invalid", "targetSku");
+        }
+        if (r.Kind == "cancel" && !string.Equals(r.Confirm?.Trim(), r.Sku, StringComparison.Ordinal)) throw AppException.Invalid("cancel_not_confirmed", "confirm");
         if (string.IsNullOrWhiteSpace(r.ContactName) || r.ContactName.Length > 200) throw AppException.Invalid("contact_name_invalid", "contactName");
         if (string.IsNullOrWhiteSpace(r.ContactEmail) || !r.ContactEmail.Contains('@', StringComparison.Ordinal) || r.ContactEmail.Length > 320) throw AppException.Invalid("contact_email_invalid", "contactEmail");
         if (r.Note is { Length: > 4000 }) throw AppException.Invalid("too_long", "note");
@@ -71,7 +81,12 @@ public sealed class CreatePurchaseRequestHandler(IBlueAdminDb db, ICurrentAdmin 
             Kind = SupportKind.Commercial,
             Severity = SupportSeverity.C,
             Service = product.Key,
-            Title = $"{r.Kind}: {r.Sku} × {r.Seats}",
+            Title = r.Kind switch
+            {
+                "change" => $"change: {r.Sku} → {r.TargetSku} × {r.Seats}",
+                "cancel" => $"cancel: {r.Sku}",
+                _ => $"{r.Kind}: {r.Sku} × {r.Seats}",
+            },
             Description = r.Note?.Trim() ?? "",
             Sku = r.Sku,
             Seats = r.Seats,
@@ -81,7 +96,10 @@ public sealed class CreatePurchaseRequestHandler(IBlueAdminDb db, ICurrentAdmin 
         db.SupportRequests.Add(request);
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("billing.purchase.request", "support", request.Number, request.Title, true,
-            details: new Dictionary<string, string> { ["sku"] = r.Sku, ["seats"] = r.Seats.ToString(CultureInfo.InvariantCulture), ["kind"] = r.Kind }, ct: ct);
+            details: new Dictionary<string, string>
+            {
+                ["sku"] = r.Sku, ["seats"] = r.Seats.ToString(CultureInfo.InvariantCulture), ["kind"] = r.Kind, ["targetSku"] = r.Kind == "change" ? r.TargetSku! : "",
+            }, ct: ct);
         return new PurchaseRequestDto(request.Id, request.Number, request.ResponseDueAt.Value);
     }
 }

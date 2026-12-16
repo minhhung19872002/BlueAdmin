@@ -123,6 +123,13 @@ body,
   align-items: center;
 }
 
+/* "Give feedback" at the foot of every page (docs/11 M-018). */
+.ba-footer {
+  margin-block-start: 32px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--ba-border);
+}
+
 .ba-content {
   padding: 24px;
   outline: none;

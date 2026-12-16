@@ -117,6 +117,12 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   trên bài, người điều hành thấy tổng; trang Product feedback có bảng **tổng hợp theo sản phẩm và khu vực**. Migration `HealthPrefs`, `PostFeedback`.
 - Network connectivity › **Locations** (2026-12-16, docs/11 M-292): `/health/network` giữ văn phòng và subnet (CIDR IPv4/IPv6) trong `prefs.org_prefs.network_locations`,
   thêm/sửa/xoá và nhập CSV/TSV; chỉ quản trị viên toàn cục sửa. Chất lượng kết nối theo văn phòng chờ BlueChat báo số đo theo dải địa chỉ.
+- Trang chủ có thẻ **Data location** (2026-12-16, docs/11 M-011): vùng dữ liệu của tổ chức từ BlueID; bố cục trang chủ đã lưu tự nhận thẻ mới ở cuối.
+- Ô tìm kiếm trên cùng (2026-12-16, docs/11 M-013) thêm **tên miền** và **bài trợ giúp**, theo quyền của quản trị viên.
+- Trang chủ dạng đơn giản, tab Teams & groups (2026-12-16, docs/11 M-005): liên kết tạo không gian trò chuyện ở trang quản trị BlueChat.
+- **Give feedback** ở chân mọi trang (2026-12-16, docs/11 M-018): góp ý về chính BlueAdmin, chỉ giữ tên và địa chỉ khi người gửi cho phép liên hệ; người điều hành xem ở **Admin feedback**. Migration `AdminFeedback`.
+- **Experience insights** (2026-12-16, docs/11 M-012): `/reports/experience` đặt mức dùng (người hoạt động) cạnh góp ý của từng sản phẩm.
+- Billing (2026-12-16, docs/11 M-156, M-159, M-161): yêu cầu **giảm ghế**, **đổi sang gói khác** và **huỷ gói** (gõ lại mã gói để xác nhận) thành yêu cầu thương mại cho người điều hành, có nhật ký.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

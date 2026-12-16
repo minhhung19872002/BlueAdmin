@@ -11,6 +11,7 @@ import {
   type Subscription,
 } from "../../api/billing";
 import { usePosts } from "../../api/service";
+import { useAdminCenters } from "../../api/insights";
 import { SourceState } from "../../components/SourceState";
 
 type View = "users" | "teams" | "products" | "changes" | "setup";
@@ -131,6 +132,9 @@ function TeamsTab({ me }: { me: Me }) {
   const navigate = useNavigate();
   const q = useGroups("", "", null);
   const d = q.data;
+  // docs/11 M-005: chat spaces are made in BlueChat's own admin page; link there when BlueChat publishes one.
+  const centers = useAdminCenters(can(me, "AdminCenter"));
+  const chat = centers.data?.find((c) => c.system === "CHAT")?.links[0];
   return (
     <Space orientation="vertical" className="ba-full">
       <Space wrap>
@@ -140,6 +144,11 @@ function TeamsTab({ me }: { me: Me }) {
           </Button>
         )}
         <Link to="/groups">{t("home.simple.allGroups")}</Link>
+        {chat && (
+          <a href={chat.url} target="_blank" rel="noreferrer">
+            {t("home.simple.createSpace")}
+          </a>
+        )}
       </Space>
       {d && !d.groups.ok && (
         <SourceState

@@ -42,6 +42,10 @@ export interface PurchaseRequestBody {
   contactName: string;
   contactEmail: string;
   contactPhone?: string;
+  /** kind "change" (docs/11 M-159). */
+  targetSku?: string;
+  /** kind "cancel" (docs/11 M-161): the SKU typed again. */
+  confirm?: string;
 }
 
 export interface Domain {

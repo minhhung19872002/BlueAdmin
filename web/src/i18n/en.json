@@ -88,7 +88,9 @@
     "health.feedback": "Product feedback",
     "health.directorySync": "Directory sync status",
     "reports.adoption": "Adoption score",
-    "health.network": "Network connectivity"
+    "health.network": "Network connectivity",
+    "operator.feedback": "Admin feedback",
+    "reports.experience": "Experience insights"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -151,6 +153,12 @@
       "products": {
         "title": "Admin centers",
         "body": "Open the admin page of each product."
+      },
+      "dataLocation": {
+        "title": "Data location",
+        "region": "data region",
+        "help": "Where your organization's data is stored. Set when the organization was created.",
+        "body": "Shows where your organization's data is stored."
       }
     },
     "id": {
@@ -217,7 +225,8 @@
       "noChanges": "No upcoming changes",
       "actBy": "Act by {{date}}",
       "setupDone": "{{done}} of {{total}} steps done",
-      "openSetup": "Open the setup guide"
+      "openSetup": "Open the setup guide",
+      "createSpace": "Create a chat space in BlueChat"
     }
   },
   "state": {
@@ -433,7 +442,12 @@
     "subnet_invalid": "An address range is not valid CIDR (for example 10.1.0.0/16)",
     "subnet_in_two_locations": "The same subnet is listed for two locations",
     "too_many_locations": "Up to 500 locations",
-    "too_many_subnets": "Up to 100 address ranges per location"
+    "too_many_subnets": "Up to 100 address ranges per location",
+    "rating_invalid": "Choose 1 to 5 stars",
+    "feedback_empty": "Choose a rating or write a few words",
+    "page_invalid": "The page address is not valid",
+    "target_sku_invalid": "Choose another subscription to change to",
+    "cancel_not_confirmed": "Type the subscription code exactly to confirm"
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1040,7 +1054,10 @@
     "kinds": {
       "more": "More seats",
       "renew": "Renew",
-      "trial_convert": "Convert trial to paid"
+      "trial_convert": "Convert trial to paid",
+      "fewer": "Remove seats",
+      "change": "Change to another subscription",
+      "cancel": "Cancel subscription"
     },
     "seats": "Seats",
     "note": "Note",
@@ -1080,7 +1097,11 @@
     "subscriptionStatus": {
       "SUSPENDED": "Suspended",
       "EXPIRED": "Expired"
-    }
+    },
+    "targetSku": "Change to",
+    "seatsToRemove": "Seats to remove",
+    "cancelWarning": "Cancelling ends this subscription for everyone who uses it, at the date the operator confirms.",
+    "cancelConfirm": "Type {{sku}} to confirm"
   },
   "domains": {
     "add": "Add domain",
@@ -1700,7 +1721,21 @@
       "TRIAL": "Trial",
       "DELETED": "Deleted"
     },
-    "helpfulCounts": "{{yes}} yes · {{no}} no"
+    "helpfulCounts": "{{yes}} yes · {{no}} no",
+    "feedback": {
+      "summary": "{{count}} messages · average rating {{average}}",
+      "none": "No feedback yet",
+      "stars": "{{count}} of 5 stars",
+      "noContact": "Did not allow contact",
+      "col": {
+        "when": "Sent",
+        "tenant": "Organization",
+        "rating": "Rating",
+        "text": "Feedback",
+        "page": "Page",
+        "contact": "Contact"
+      }
+    }
   },
   "search": {
     "prefix": {
@@ -1713,7 +1748,9 @@
     "pages": "Pages and settings",
     "users": "Users",
     "groups": "Groups",
-    "none": "No results"
+    "none": "No results",
+    "domains": "Domains",
+    "articles": "Help articles"
   },
   "reports": {
     "periods": {
@@ -2702,6 +2739,32 @@
       "empty": "The file has no locations with a name",
       "done": "{{count}} locations imported",
       "skipped": "Skipped lines without a name: {{lines}}"
+    }
+  },
+  "giveFeedback": {
+    "button": "Give feedback",
+    "title": "Give feedback about the admin center",
+    "help": "Tell us what works and what doesn't. The platform team reads every message.",
+    "rating": "How satisfied are you?",
+    "text": "Your feedback",
+    "contact": "You may contact me about this feedback",
+    "send": "Send",
+    "thanks": "Thanks for your feedback",
+    "empty": "Choose a rating or write a few words"
+  },
+  "experience": {
+    "intro": "How much each product is used and how people feel about it, side by side.",
+    "period": "Period",
+    "noFeedbackRole": "Feedback columns need a role that can read product feedback.",
+    "usageLink": "Open usage reports",
+    "feedbackLink": "Open product feedback",
+    "col": {
+      "product": "Product",
+      "active": "Active people (latest day)",
+      "change": "Change over the period",
+      "feedback": "Feedback",
+      "rating": "Average rating",
+      "problems": "Problems reported"
     }
   }
 }

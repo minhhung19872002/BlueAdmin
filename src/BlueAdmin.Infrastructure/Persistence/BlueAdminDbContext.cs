@@ -23,6 +23,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
     public DbSet<SupportRequest> SupportRequests => Set<SupportRequest>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportAttachmentBlob> SupportAttachmentBlobs => Set<SupportAttachmentBlob>();
+    public DbSet<AdminFeedback> AdminFeedback => Set<AdminFeedback>();
     public DbSet<UserPrefs> UserPrefs => Set<UserPrefs>();
     public DbSet<OrgPrefs> OrgPrefs => Set<OrgPrefs>();
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
@@ -129,6 +130,15 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.BillingNotifications));
             Json(e.Property(x => x.NotificationSender));
             e.HasIndex(x => x.TenantId).IsUnique();
+        });
+        b.Entity<AdminFeedback>(e =>
+        {
+            e.ToTable("admin_feedback", "support");
+            e.Property(x => x.Text).HasMaxLength(2000);
+            e.Property(x => x.Page).HasMaxLength(300);
+            e.Property(x => x.ContactName).HasMaxLength(200);
+            e.Property(x => x.ContactEmail).HasMaxLength(320);
+            e.HasIndex(x => x.CreatedAt);
         });
         b.Entity<AdminAction>(e =>
         {

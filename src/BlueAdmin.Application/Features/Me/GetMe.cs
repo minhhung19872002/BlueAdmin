@@ -62,13 +62,17 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
 
     public static PrefsDto ToDto(UserPrefs? p) => p is null
         ? new PrefsDto(DefaultHome, [], false, null, null, [], false, [])
-        : new PrefsDto(p.HomeLayout.Count > 0 ? p.HomeLayout : DefaultHome, p.PinnedNav, p.SimplifiedView, p.Locale, p.TimeZone, p.DismissedActions, p.NavPinnedOnly, p.FavoriteSetupSteps);
+        : new PrefsDto(p.HomeLayout.Count > 0 ? WithNewCards(p.HomeLayout) : DefaultHome, p.PinnedNav, p.SimplifiedView, p.Locale, p.TimeZone, p.DismissedActions, p.NavPinnedOnly, p.FavoriteSetupSteps);
 
     /// <summary>Home cards (spec 6.1) in their default order.</summary>
     public static readonly IReadOnlyList<HomeCard> DefaultHome =
     [
         new() { Key = "users" }, new() { Key = "billing" }, new() { Key = "domains" }, new() { Key = "health" },
         new() { Key = "messages" }, new() { Key = "recommended" }, new() { Key = "support" }, new() { Key = "setup" },
-        new() { Key = "products" },
+        new() { Key = "products" }, new() { Key = "dataLocation" },
     ];
+
+    /// <summary>A layout saved before a card existed shows the new card at the end, so admins find it without resetting.</summary>
+    private static IReadOnlyList<HomeCard> WithNewCards(IReadOnlyList<HomeCard> saved) =>
+        [.. saved, .. DefaultHome.Where(d => saved.All(s => s.Key != d.Key)).Select(d => new HomeCard { Key = d.Key })];
 }

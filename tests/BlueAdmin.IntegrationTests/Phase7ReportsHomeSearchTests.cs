@@ -46,6 +46,21 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_home_layout_saved_before_the_data_location_card_still_shows_it()
+    {
+        // docs/11 M-011: new cards join a saved layout at the end, visible.
+        using var a = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var saved = await a.SendAsync(HttpMethod.Put, "/api/me/prefs", new { homeLayout = new[] { new { key = "health", visible = true }, new { key = "users", visible = false } } });
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        var layout = (await a.GetJsonAsync<JsonElement>("/api/me")).GetProperty("prefs").GetProperty("homeLayout").EnumerateArray()
+            .Select(c => (c.GetProperty("key").GetString(), c.GetProperty("visible").GetBoolean())).ToList();
+        layout.Take(2).Should().Equal(("health", true), ("users", false));
+        layout.Should().Contain(("dataLocation", true));
+        using var g = await fx.SignInAsync(fx.GlobalAdmin);
+        (await g.GetJsonAsync<JsonElement>("/api/settings/profile")).GetProperty("tenant").GetProperty("value").GetProperty("dataRegion").GetString().Should().Be("VN");
+    }
+
+    [Fact]
     public async Task Report_catalog_lists_every_product_and_one_broken_product_only_loses_its_entry()
     {
         using var admin = await fx.SignInAsync(fx.GlobalAdmin);
@@ -234,5 +249,20 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
         var foreign = await other.GetJsonAsync<JsonElement>("/api/search?q=" + Uri.EscapeDataString(group.DisplayName));
         foreign.GetProperty("groups").GetProperty("value").GetArrayLength().Should().Be(0);
         (await admin.GetJsonAsync<JsonElement>("/api/search?q=a")).GetProperty("users").ValueKind.Should().Be(JsonValueKind.Null);
+
+        // docs/11 M-013: domains of the organization and help articles (message center posts).
+        var d = await admin.GetJsonAsync<JsonElement>("/api/search?q=acme.te");
+        d.GetProperty("domains").GetProperty("value").EnumerateArray().Select(h => h.GetProperty("path").GetString()).Should().Contain("/setup/domains/acme.test");
+        limited = await billing.GetJsonAsync<JsonElement>("/api/search?q=acme.te");
+        limited.GetProperty("domains").ValueKind.Should().Be(JsonValueKind.Null);
+        using var op = await fx.SignInAsync(fx.Operator);
+        var word = "Zebrafind" + Guid.NewGuid().ToString("N")[..6];
+        var post = await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new
+        {
+            title = new Dictionary<string, string> { ["en"] = word + " how to" }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "StayInformed",
+        });
+        post.StatusCode.Should().Be(HttpStatusCode.OK);
+        var art = await admin.GetJsonAsync<JsonElement>("/api/search?q=" + word);
+        art.GetProperty("articles").EnumerateArray().Select(h => h.GetProperty("title").GetString()).Should().Contain(word + " how to");
     }
 }

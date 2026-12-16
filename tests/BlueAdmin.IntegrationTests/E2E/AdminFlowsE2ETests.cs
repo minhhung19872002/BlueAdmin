@@ -668,7 +668,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -759,7 +759,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
                 body = new Dictionary<string, string> { ["en"] = "Move devices to modern authentication before the date." },
                 category = "PlanForChange", services = new[] { "MAIL" }, tags = new[] { "RETIREMENT", "ADMIN_IMPACT" }, actBy = DateTimeOffset.UtcNow.AddDays(30).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             })).GetProperty("id").GetString();
-            foreach (var path in new[] { "/operator", "/operator/catalog", "/operator/incidents", "/operator/posts", "/operator/support" }) await CheckAsync(op, path);
+            foreach (var path in new[] { "/operator", "/operator/catalog", "/operator/incidents", "/operator/posts", "/operator/support", "/operator/feedback" }) await CheckAsync(op, path);
             var admin = await fx.SignInAsync(fx.GlobalAdmin, width, height);
             try
             {
@@ -1614,6 +1614,45 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>docs/11 M-018: "Give feedback" at the foot of a page; the operators read it on their own page.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Gives_feedback_from_any_page_and_operators_read_it(int width, int height)
+    {
+        var text = "Footer feedback " + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/groups");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Give feedback" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Give feedback about the admin center" });
+            await dialog.GetByLabel("Your feedback").FillAsync(text);
+            await dialog.GetByRole(AriaRole.Radio).Nth(3).ClickAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"give feedback {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+            await page.GetByText("Thanks for your feedback").WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+        var op = await fx.SignInAsync(fx.Operator, width, height);
+        try
+        {
+            await op.GotoAsync(fx.BaseUrl + "/operator/feedback");
+            var row = op.GetByRole(AriaRole.Row).Filter(new() { HasText = text });
+            await row.GetByText("/groups").WaitForAsync(new() { Timeout = 20_000 });
+            await op.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(op, $"admin feedback list {width}x{height}");
+        }
+        finally
+        {
+            await op.Context.CloseAsync();
+        }
+    }
+
     /// <summary>A-071: the message center filters by relevance and by timing of change.</summary>
     [Theory]
     [InlineData(1366, 768)]
@@ -2302,6 +2341,17 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Button, new() { Name = "Buy", Exact = true }).ClickAsync();
         await page.WaitForURLAsync(new Regex(@"/billing\?buy=chat\.standard"));
         await page.GetByRole(AriaRole.Dialog).GetByText("chat.standard").WaitForAsync(new() { Timeout = 20_000 });
+        // docs/11 M-161: a cancellation asks for the subscription code again.
+        var drawer = page.GetByRole(AriaRole.Dialog);
+        await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Request" }).ClickAsync();
+        await page.Locator(".ant-select-item-option-content").GetByText("Cancel subscription", new() { Exact = true }).ClickAsync();
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Send request" }).ClickAsync();
+        await drawer.GetByText("Type the subscription code exactly to confirm").WaitForAsync(new() { Timeout = 10_000 });
+        await drawer.GetByLabel("Type chat.standard to confirm").FillAsync("chat.standard");
+        await page.Mouse.MoveAsync(0, 0);
+        await AssertAccessibleAsync(page, $"cancel subscription {width}x{height}");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Send request" }).ClickAsync();
+        await drawer.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
         await page.Context.CloseAsync();
     }
 
@@ -2372,6 +2422,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await tasks.GetByText(tab, new() { Exact = true }).ClickAsync();
             await tasks.GetByRole(AriaRole.Link, new() { Name = expect }).WaitForAsync(new() { Timeout = 20_000 });
         }
+        // docs/11 M-005: the Teams tab links to BlueChat's admin page to create a chat space.
+        await tasks.GetByText("Teams & groups", new() { Exact = true }).ClickAsync();
+        await tasks.GetByRole(AriaRole.Link, new() { Name = "Create a chat space in BlueChat" }).WaitForAsync(new() { Timeout = 20_000 });
+        await tasks.GetByText("Setup", new() { Exact = true }).ClickAsync();
         await AssertAccessibleAsync(page, $"simplified setup {width}x{height}");
         await page.Context.CloseAsync();
     }

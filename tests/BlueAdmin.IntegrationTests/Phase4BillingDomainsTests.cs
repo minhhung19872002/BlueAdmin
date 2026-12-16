@@ -75,6 +75,36 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Requests_to_remove_seats_change_or_cancel_a_subscription_reach_the_operator()
+    {
+        // docs/11 M-156, M-159, M-161: the operator acts on BlueID; BlueAdmin records the request.
+        using var b = await fx.SignInAsync(fx.BillingAdmin);
+        async Task<HttpResponseMessage> Send(object body) => await b.SendAsync(HttpMethod.Post, "/api/billing/purchase-requests", body);
+        (await Send(new { sku = "mail.standard", seats = 3, kind = "fewer", contactName = "B", contactEmail = "b@acme.test" })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var noTarget = await Send(new { sku = "mail.standard", seats = 3, kind = "change", contactName = "B", contactEmail = "b@acme.test" });
+        (await Json(noTarget)).GetProperty("code").GetString().Should().Be("target_sku_invalid");
+        var same = await Send(new { sku = "mail.standard", seats = 3, kind = "change", targetSku = "mail.standard", contactName = "B", contactEmail = "b@acme.test" });
+        (await Json(same)).GetProperty("code").GetString().Should().Be("target_sku_invalid");
+        var change = await Send(new { sku = "mail.standard", seats = 3, kind = "change", targetSku = "chat.standard", contactName = "B", contactEmail = "b@acme.test" });
+        change.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var unconfirmed = await Send(new { sku = "mail.standard", seats = 0, kind = "cancel", confirm = "mail", contactName = "B", contactEmail = "b@acme.test" });
+        (await Json(unconfirmed)).GetProperty("code").GetString().Should().Be("cancel_not_confirmed");
+        var cancel = await Send(new { sku = "mail.standard", seats = 0, kind = "cancel", confirm = "mail.standard", contactName = "B", contactEmail = "b@acme.test" });
+        cancel.StatusCode.Should().Be(HttpStatusCode.Created);
+        var number = (await Json(cancel)).GetProperty("number").GetString();
+
+        using var op = await fx.SignInAsync(fx.Operator);
+        var desk = await op.GetJsonAsync<JsonElement>("/api/operator/support");
+        var titles = desk.EnumerateArray().Select(i => i.GetProperty("title").GetString()).ToList();
+        titles.Should().Contain("cancel: mail.standard").And.Contain("change: mail.standard → chat.standard × 3").And.Contain("fewer: mail.standard × 3");
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        (await admin.GetJsonAsync<JsonElement>("/api/audit/actions?action=billing.purchase.request")).GetProperty("items").EnumerateArray()
+            .Should().Contain(a => a.GetProperty("target").GetString() == number);
+    }
+
+    [Fact]
     public async Task Dns_records_of_all_products_merge_into_one_table_and_one_broken_product_is_named()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

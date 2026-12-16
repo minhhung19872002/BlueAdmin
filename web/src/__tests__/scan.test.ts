@@ -43,7 +43,8 @@ describe('translations', () => {
     const missing: string[] = [];
     for (const f of files(src, /\.tsx?$/)) {
       for (const m of readFileSync(f, 'utf8').matchAll(/\bt\('([a-zA-Z0-9_.]+)'/g)) {
-        if (!all.has(m[1]) && ![...all].some((k) => k.startsWith(`${m[1]}.`))) missing.push(`${relative(src, f)}: ${m[1]}`);
+        // A plural key ("x" with { count }) lives as x_one / x_other.
+        if (!all.has(m[1]) && !all.has(`${m[1]}_other`) && ![...all].some((k) => k.startsWith(`${m[1]}.`))) missing.push(`${relative(src, f)}: ${m[1]}`);
       }
     }
     expect(missing).toEqual([]);

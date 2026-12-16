@@ -169,6 +169,20 @@ public sealed class SupportController(ISender mediator) : ControllerBase
     public Task<IReadOnlyList<PostDto>> Suggestions([FromQuery] string q, CancellationToken ct) => mediator.Send(new SuggestArticles(q), ct);
 }
 
+/// <summary>"Give feedback" about BlueAdmin (docs/11 M-018), from any page.</summary>
+[ApiController]
+[Route("api/feedback")]
+public sealed class AdminFeedbackController(ISender mediator) : ControllerBase
+{
+    [HttpPost]
+    [RequirePermission(Permission.SignedIn)]
+    public async Task<IActionResult> Submit([FromBody] SubmitAdminFeedback body, CancellationToken ct)
+    {
+        await mediator.Send(body, ct);
+        return NoContent();
+    }
+}
+
 /// <summary>Platform operator area (spec 7): support desk, incidents, posts, overview.</summary>
 [ApiController]
 [Route("api/operator")]
@@ -177,6 +191,11 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
     [HttpGet("overview")]
     [RequirePermission(Permission.Operator)]
     public Task<PlatformOverviewDto> Overview(CancellationToken ct) => mediator.Send(new GetPlatformOverview(), ct);
+
+    /// <summary>"Give feedback" sent by admins about BlueAdmin (docs/11 M-018).</summary>
+    [HttpGet("admin-feedback")]
+    [RequirePermission(Permission.Operator)]
+    public Task<AdminFeedbackListDto> AdminFeedback(CancellationToken ct) => mediator.Send(new ListAdminFeedback(), ct);
 
     /// <summary>App catalog reviews (B-30): what publishers want other organizations to see.</summary>
     [HttpGet("catalog-reviews")]

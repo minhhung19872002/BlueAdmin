@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -23,6 +23,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const [params] = useSearchParams();
   const [buySku, setBuySku] = useState<string | null>(params.get('buy'));
   const [form] = Form.useForm<PurchaseRequestBody>();
+  const kind = Form.useWatch('kind', form);
   const [status, setStatus] = useState<'all' | SkuStatus>('all');
   if (billing.isError) return <ErrorView error={billing.error} onRetry={() => void billing.refetch()} />;
   const d = billing.data;
@@ -103,17 +104,42 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
           form={form}
           layout="vertical"
           initialValues={{ sku: buySku, seats: 1, kind: 'more', contactName: me.displayName ?? '', contactEmail: me.email ?? '' }}
-          onFinish={(v) => void submit({ ...v, sku: buySku! })}
+          onFinish={(v) => void submit({ ...v, sku: buySku!, seats: v.kind === 'cancel' ? 0 : v.seats })}
         >
           <Form.Item label={t('billing.col.sku')}>
             <Typography.Text code>{buySku}</Typography.Text>
           </Form.Item>
           <Form.Item name="kind" label={t('billing.kind')}>
-            <Select options={['more', 'renew', 'trial_convert'].map((k) => ({ value: k, label: t(`billing.kinds.${k}`) }))} />
+            <Select options={['more', 'fewer', 'renew', 'trial_convert', 'change', 'cancel'].map((k) => ({ value: k, label: t(`billing.kinds.${k}`) }))} />
           </Form.Item>
-          <Form.Item name="seats" label={t('billing.seats')} rules={[{ required: true, message: t('users.required') }]}>
-            <InputNumber min={1} max={100000} />
-          </Form.Item>
+          {kind === 'change' && (
+            <Form.Item name="targetSku" label={t('billing.targetSku')} rules={[{ required: true, message: t('users.required') }]}>
+              <Select
+                showSearch
+                options={rows.filter((r) => r.sku.sku !== buySku).map((r) => ({ value: r.sku.sku, label: `${r.product.name} · ${r.sku.sku}` }))}
+              />
+            </Form.Item>
+          )}
+          {kind === 'cancel' ? (
+            <>
+              <Alert type="warning" showIcon className="ba-gap" title={t('billing.cancelWarning')} />
+              <Form.Item
+                name="confirm"
+                label={t('billing.cancelConfirm', { sku: buySku })}
+                rules={[{ validator: (_, v?: string) => (v?.trim() === buySku ? Promise.resolve() : Promise.reject(new Error(t('error.cancel_not_confirmed')))) }]}
+              >
+                <Input autoComplete="off" />
+              </Form.Item>
+            </>
+          ) : (
+            <Form.Item
+              name="seats"
+              label={t(kind === 'fewer' ? 'billing.seatsToRemove' : 'billing.seats')}
+              rules={[{ required: true, message: t('users.required') }]}
+            >
+              <InputNumber min={1} max={100000} />
+            </Form.Item>
+          )}
           <Form.Item name="note" label={t('billing.note')}>
             <Input.TextArea maxLength={4000} rows={3} />
           </Form.Item>

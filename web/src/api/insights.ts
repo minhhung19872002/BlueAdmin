@@ -93,6 +93,8 @@ export interface SearchResult {
   query: string;
   users: Source<SearchHit[]> | null;
   groups: Source<SearchHit[]> | null;
+  domains?: Source<SearchHit[]> | null;
+  articles?: SearchHit[] | null;
 }
 
 const enc = encodeURIComponent;
@@ -175,7 +177,8 @@ export interface AdminCenter {
   source: Source<boolean>;
 }
 
-export const useAdminCenters = () => useQuery({ queryKey: ['admin-centers'], queryFn: ({ signal }) => http.get<AdminCenter[]>('/api/admin-centers', signal) });
+export const useAdminCenters = (enabled = true) =>
+  useQuery({ queryKey: ['admin-centers'], queryFn: ({ signal }) => http.get<AdminCenter[]>('/api/admin-centers', signal), enabled });
 
 /** Adoption score (A-082): people active per category over the period, from the products' adoption reports (contract 10.3). */
 export interface AdoptionCategory {

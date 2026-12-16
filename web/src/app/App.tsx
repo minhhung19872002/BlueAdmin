@@ -165,6 +165,11 @@ const CatalogReviewsPage = lazy(() =>
     default: m.CatalogReviewsPage,
   })),
 );
+const AdminFeedbackPage = lazy(() =>
+  import("../modules/operator/AdminFeedbackPage").then((m) => ({
+    default: m.AdminFeedbackPage,
+  })),
+);
 const OperatorPostsPage = lazy(() =>
   import("../modules/operator/OperatorPages").then((m) => ({
     default: m.OperatorPostsPage,
@@ -182,6 +187,9 @@ const ReportsPage = lazy(() =>
 );
 const ApiAccessPage = lazy(() =>
   import("../modules/settings/ApiAccessPage").then((m) => ({ default: m.ApiAccessPage })),
+);
+const ExperiencePage = lazy(() =>
+  import("../modules/reports/ExperiencePage").then((m) => ({ default: m.ExperiencePage })),
 );
 const AdoptionPage = lazy(() =>
   import("../modules/reports/AdoptionPage").then((m) => ({ default: m.AdoptionPage })),
@@ -364,6 +372,7 @@ function SignedInApp() {
             <>
               <Route path="/reports" element={<ReportsPage me={data} />} />
               <Route path="/reports/adoption" element={<AdoptionPage />} />
+              <Route path="/reports/experience" element={<ExperiencePage me={data} />} />
             </>
           )}
           {data.permissions.includes("Operator") && (
@@ -386,6 +395,7 @@ function SignedInApp() {
                 element={<OperatorPostsPage me={data} />}
               />
               <Route path="/operator/catalog" element={<CatalogReviewsPage />} />
+              <Route path="/operator/feedback" element={<AdminFeedbackPage me={data} />} />
             </>
           )}
           <Route path="*" element={<NotFoundPage />} />

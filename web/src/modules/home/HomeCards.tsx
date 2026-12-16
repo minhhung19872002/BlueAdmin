@@ -5,6 +5,7 @@ import type { Me } from '../../api/me';
 import { useBilling, useDomainList, useSetupGuide } from '../../api/billing';
 import { useHealth, usePosts, useSupportList } from '../../api/service';
 import { useUsers } from '../../api/users';
+import { useOrgProfile } from '../../api/products';
 import { recText, useHomeSummary, type Metric } from '../../api/insights';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
@@ -34,9 +35,27 @@ export function CardBody({ cardKey, me }: { cardKey: string; me: Me }) {
       return <SetupCard />;
     case 'products':
       return <ProductsCard me={me} />;
+    case 'dataLocation':
+      return <DataLocationCard />;
     default:
       return null;
   }
+}
+
+/** Where the organization's data is kept (docs/11 M-011): BlueID's read-only dataRegion (contract 1.30, B-25). */
+function DataLocationCard() {
+  const { t } = useTranslation();
+  const q = useOrgProfile();
+  if (q.isPending) return <Spin />;
+  if (q.isError) return <ErrorView error={q.error} />;
+  const region = q.data.settings.value?.dataRegion ?? q.data.tenant.value?.dataRegion ?? null;
+  if (!q.data.tenant.ok && !region) return <SourceState result={q.data.tenant} onRetry={() => void q.refetch()} />;
+  return (
+    <Space orientation="vertical">
+      <Big value={region ?? '—'} label={t('home.cards.dataLocation.region')} />
+      <Typography.Text type="secondary">{t('home.cards.dataLocation.help')}</Typography.Text>
+    </Space>
+  );
 }
 
 function Big({ value, label }: { value: string | number; label: string }) {
