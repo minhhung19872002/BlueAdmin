@@ -436,11 +436,9 @@ Tạm dừng theo yêu cầu của người dùng, chờ lệnh mới.
 - **Đang chạy production** (`4a1a6bf`, admin.bluestar.com.vn): M-205, M-215, M-133/M-218, M-250, M-268, M-271, M-279, M-280,
   M-282, M-284, M-285, M-290, M-292; sao lưu `deploy/backups/truoc-4a1a6bf-20261216-074512.dump`. BlueMail đã nối (người dùng đồng ý):
   `deploy/products.env` trên VM (chỉ khối MAIL), kiểm tra sức khoẻ BlueMail trả 200.
-- **Đang dở, ở nhánh `wip/home-billing` (chưa vào `main`):** M-005, M-011, M-012, M-013, M-018 (migration `AdminFeedback`), Billing M-156,
-  M-159, M-161. Lượt phép thử cuối: web/vitest 99/99, Release 0 cảnh báo, unit 11, contract 11, integration 133/133, E2E dòng 1–14 xanh;
-  **còn chờ** E2E dòng 15–73 và nhóm axe/bố cục (bị dừng vì tạm dừng phiên).
-- **Việc tiếp theo:** chạy nốt phép thử (`full.sh` hoặc E2E 15–73 + axe/bố cục) trên nhánh wip; xanh thì gộp vào `main`, push, rồi hỏi người
-  dùng trước khi deploy (có migration `AdminFeedback`). Sau đó: hàng đợi bên dưới (M-020, M-021 …).
+- **Đã vào `main`, chờ deploy:** M-005, M-011, M-012, M-013, M-018 (migration `AdminFeedback`), Billing M-156, M-159, M-161. Phép thử xanh hết:
+  web/vitest 99/99, Release 0 cảnh báo, unit 11, contract 11, integration 133/133, E2E 1–73, axe/bố cục.
+- **Việc tiếp theo:** hỏi người dùng OK rồi deploy đợt trên; sau đó hàng đợi bên dưới (M-020, M-021 …).
 - **Chờ người dùng:** OK deploy đợt trên; M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
