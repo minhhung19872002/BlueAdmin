@@ -429,17 +429,17 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-302 | Admin centers — Microsoft 365 Apps admin center (inventory, servicing) | Ngoài phạm vi | Ứng dụng Microsoft 365 trên máy | L/microsoft-365-apps/admin-center/inventory |
 | M-303 | Admin centers — Availability depends on plan and region | Có | A-095 (sản phẩm từ chối thì ẩn), A-001 (điều hướng theo vai trò) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 
-## Trạng thái phiên (tạm dừng 2026-12-16)
+## Trạng thái phiên (2026-12-20)
 
-Tạm dừng theo yêu cầu của người dùng, chờ lệnh mới.
+Đã làm tiếp sau khi tạm dừng 2026-12-16.
 
-- **Đang chạy production** (`4a1a6bf`, admin.bluestar.com.vn): M-205, M-215, M-133/M-218, M-250, M-268, M-271, M-279, M-280,
+- **Trước đó trên production** (`4a1a6bf`, admin.bluestar.com.vn): M-205, M-215, M-133/M-218, M-250, M-268, M-271, M-279, M-280,
   M-282, M-284, M-285, M-290, M-292; sao lưu `deploy/backups/truoc-4a1a6bf-20261216-074512.dump`. BlueMail đã nối (người dùng đồng ý):
   `deploy/products.env` trên VM (chỉ khối MAIL), kiểm tra sức khoẻ BlueMail trả 200.
-- **Đã vào `main`, chờ deploy:** M-005, M-011, M-012, M-013, M-018 (migration `AdminFeedback`), Billing M-156, M-159, M-161. Phép thử xanh hết:
-  web/vitest 99/99, Release 0 cảnh báo, unit 11, contract 11, integration 133/133, E2E 1–73, axe/bố cục.
-- **Việc tiếp theo:** hỏi người dùng OK rồi deploy đợt trên; sau đó hàng đợi bên dưới (M-020, M-021 …).
-- **Chờ người dùng:** OK deploy đợt trên; M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
+- **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
+  sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
+- **Việc tiếp theo:** hàng đợi bên dưới (M-020, M-021 …).
+- **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
 
