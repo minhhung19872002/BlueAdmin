@@ -438,8 +438,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
   `deploy/products.env` trên VM (chỉ khối MAIL), kiểm tra sức khoẻ BlueMail trả 200.
 - **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
   sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
-- **Đã vào `main`, chờ deploy:** Billing M-162 (Kích hoạt lại), M-166 (Gán trên từng SKU, ≤20 người/nhóm); phép thử xanh hết (E2E 1–74, axe/bố cục).
-- **Việc tiếp theo:** hỏi người dùng OK deploy đợt trên; hàng đợi bên dưới (M-063, M-020, M-021 …).
+- **Đã deploy** `03582d7` (2026-12-20, người dùng đồng ý): Billing M-162, M-166; không migration; sao lưu `deploy/backups/truoc-03582d7-20261220-005556.dump`, image cũ `truoc-03582d7`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
+- **Việc tiếp theo:** hàng đợi bên dưới (M-063, M-020, M-021 …).
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
