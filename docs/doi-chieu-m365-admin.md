@@ -123,6 +123,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - **Give feedback** ở chân mọi trang (2026-12-16, docs/11 M-018): góp ý về chính BlueAdmin, chỉ giữ tên và địa chỉ khi người gửi cho phép liên hệ; người điều hành xem ở **Admin feedback**. Migration `AdminFeedback`.
 - **Experience insights** (2026-12-16, docs/11 M-012): `/reports/experience` đặt mức dùng (người hoạt động) cạnh góp ý của từng sản phẩm.
 - Billing (2026-12-16, docs/11 M-156, M-159, M-161): yêu cầu **giảm ghế**, **đổi sang gói khác** và **huỷ gói** (gõ lại mã gói để xác nhận) thành yêu cầu thương mại cho người điều hành, có nhật ký.
+- Billing (2026-12-20, docs/11 M-162, M-166): gói bị treo hoặc hết hạn có nút **Kích hoạt lại** (mở yêu cầu gia hạn với số ghế cũ); trang Giấy phép có nút **Gán** trên từng SKU, chọn tối đa 20 người và nhóm một lần.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

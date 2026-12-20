@@ -4,12 +4,13 @@ import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useBilling, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
-import type { Me } from '../../api/me';
+import { can, type Me } from '../../api/me';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
 import { AutoClaimCard } from './AutoClaimCard';
+import { AssignLicenseModal } from './AssignLicenseModal';
 import { skuStatus, type SkuStatus } from '../../lib/skuStatus';
 
 /** Your products and licenses (spec 6.5). Seat counts come only from BlueID (B-11); buying is a request to the operator. */
@@ -22,6 +23,9 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   // ?buy=<sku> opens the request directly (Marketplace, A-043).
   const [params] = useSearchParams();
   const [buySku, setBuySku] = useState<string | null>(params.get('buy'));
+  // Kind the request form opens with: Reactivate opens a renewal (M-162).
+  const [buyKind, setBuyKind] = useState('more');
+  const [assignSku, setAssignSku] = useState<string | null>(null);
   const [form] = Form.useForm<PurchaseRequestBody>();
   const kind = Form.useWatch('kind', form);
   const [status, setStatus] = useState<'all' | SkuStatus>('all');
@@ -80,8 +84,18 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
             key: 'actions',
             render: (_, r) => (
               <Space wrap>
+                {licenses && can(me, 'LicensesWrite') && r.sku.seats.state === 'Ok' && r.sku.seats.value && (
+                  <Button size="small" onClick={() => setAssignSku(r.sku.sku)}>
+                    {t('billing.assign.button')}
+                  </Button>
+                )}
+                {d?.purchaseRequest.available && isLapsed(r.sku) && (
+                  <Button size="small" type="primary" onClick={() => { setBuyKind('renew'); setBuySku(r.sku.sku); }}>
+                    {t('billing.reactivate')}
+                  </Button>
+                )}
                 {d?.purchaseRequest.available && (
-                  <Button size="small" onClick={() => setBuySku(r.sku.sku)}>
+                  <Button size="small" onClick={() => { setBuyKind('more'); setBuySku(r.sku.sku); }}>
                     {t('billing.buyMore')}
                   </Button>
                 )}
@@ -99,11 +113,11 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       <Card size="small" className="ba-gap">
         <Typography.Text type="secondary">{t('billing.noPayment')}</Typography.Text>
       </Card>
-      <Drawer open={!!buySku} size={480} title={t('billing.buyMore')} onClose={() => setBuySku(null)} destroyOnHidden>
+      <Drawer open={!!buySku} size={480} title={t(buyKind === 'renew' ? 'billing.reactivate' : 'billing.buyMore')} onClose={() => setBuySku(null)} destroyOnHidden>
         <Form<PurchaseRequestBody>
           form={form}
           layout="vertical"
-          initialValues={{ sku: buySku, seats: 1, kind: 'more', contactName: me.displayName ?? '', contactEmail: me.email ?? '' }}
+          initialValues={{ sku: buySku, seats: lapsedSeats(rows, buySku) ?? 1, kind: buyKind, contactName: me.displayName ?? '', contactEmail: me.email ?? '' }}
           onFinish={(v) => void submit({ ...v, sku: buySku!, seats: v.kind === 'cancel' ? 0 : v.seats })}
         >
           <Form.Item label={t('billing.col.sku')}>
@@ -157,8 +171,22 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
           </Button>
         </Form>
       </Drawer>
+      {assignSku && d && <AssignLicenseModal sku={assignSku} groupLicensing={d.groupLicensing} onClose={() => { setAssignSku(null); void billing.refetch(); }} />}
     </div>
   );
+}
+
+/** A subscription BlueID reports as suspended or expired: it can be reactivated by a renewal request (M-162). */
+function isLapsed(sku: Sku): boolean {
+  const s = sku.seats.state === 'Ok' ? sku.seats.value : null;
+  return !!s?.status && s.status !== 'ACTIVE';
+}
+
+/** Seats a lapsed subscription had, so the renewal request starts from them. */
+function lapsedSeats(rows: { sku: Sku }[], sku: string | null): number | undefined {
+  const row = rows.find((r) => r.sku.sku === sku);
+  if (!row || !isLapsed(row.sku) || row.sku.seats.state !== 'Ok') return undefined;
+  return row.sku.seats.value?.seats || undefined;
 }
 
 /** Seats of one SKU as BlueID counts them (contract 1.23, B-11): used of bought, trial, end date. */

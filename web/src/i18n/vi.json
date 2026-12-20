@@ -1101,7 +1101,22 @@
     "targetSku": "Đổi sang",
     "seatsToRemove": "Số ghế cần giảm",
     "cancelWarning": "Huỷ gói sẽ dừng gói này cho mọi người đang dùng, từ ngày người điều hành xác nhận.",
-    "cancelConfirm": "Gõ {{sku}} để xác nhận"
+    "cancelConfirm": "Gõ {{sku}} để xác nhận",
+    "reactivate": "Kích hoạt lại",
+    "assign": {
+      "button": "Gán",
+      "title": "Gán {{sku}}",
+      "ok": "Gán",
+      "help": "Chọn tối đa {{max}} người và nhóm. Người được gán ở chế độ nền; bạn theo dõi được từng người.",
+      "users": "Người",
+      "groups": "Nhóm",
+      "groupSearch": "Gõ 2 chữ để tìm nhóm",
+      "tooMany": "Chọn tối đa {{max}} người và nhóm cộng lại.",
+      "groupsDone_one": "Đã gán cho {{count}} nhóm.",
+      "groupsDone_other": "Đã gán cho {{count}} nhóm.",
+      "groupsFailed_one": "Không gán được cho {{count}} nhóm.",
+      "groupsFailed_other": "Không gán được cho {{count}} nhóm."
+    }
   },
   "domains": {
     "add": "Thêm tên miền",

@@ -1101,7 +1101,22 @@
     "targetSku": "Change to",
     "seatsToRemove": "Seats to remove",
     "cancelWarning": "Cancelling ends this subscription for everyone who uses it, at the date the operator confirms.",
-    "cancelConfirm": "Type {{sku}} to confirm"
+    "cancelConfirm": "Type {{sku}} to confirm",
+    "reactivate": "Reactivate",
+    "assign": {
+      "button": "Assign",
+      "title": "Assign {{sku}}",
+      "ok": "Assign",
+      "help": "Choose up to {{max}} people and groups. People are assigned in the background; you can follow each one.",
+      "users": "People",
+      "groups": "Groups",
+      "groupSearch": "Type 2 letters to find a group",
+      "tooMany": "Choose at most {{max}} people and groups together.",
+      "groupsDone_one": "Assigned to {{count}} group.",
+      "groupsDone_other": "Assigned to {{count}} groups.",
+      "groupsFailed_one": "Could not assign to {{count}} group.",
+      "groupsFailed_other": "Could not assign to {{count}} groups."
+    }
   },
   "domains": {
     "add": "Add domain",

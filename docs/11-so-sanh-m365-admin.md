@@ -34,7 +34,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 4. Teams & groups | 17 | 8 | 5 | 3 | 0 | 33 |
 | 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
-| 7. Billing | 9 | 3 | 4 | 14 | 3 | 33 |
+| 7. Billing | 11 | 1 | 4 | 14 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **136** | **43** | **21** | **31** | **72** | **303** |
+| **Tổng** | **138** | **41** | **21** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -241,11 +241,11 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-159 | Subscription details — Change to a different subscription / View upgrades recommended for your org | Có | Yêu cầu "dùng thử → trả phí" và **đổi sang gói khác** (chọn SKU đích) gửi người điều hành (A-042) | L/microsoft-365/commerce/subscriptions/upgrade-to-different-plan |
 | M-160 | Subscription details — Edit settings (subscription length & billing frequency) / Edit billing frequency | Cố ý khác | D17: kỳ thanh toán ở nhà cung cấp | L/microsoft-365/commerce/billing-and-payments/change-payment-frequency |
 | M-161 | Subscription details — Cancel subscription | Có | Yêu cầu **huỷ gói**: cảnh báo và gõ lại mã gói để xác nhận; người điều hành huỷ ở BlueID (`billing.purchase.request`) | L/microsoft-365/commerce/subscriptions/cancel-your-subscription |
-| M-162 | Subscription details — Reactivate (Subscription status) | Một phần | Gói SUSPENDED/EXPIRED hiện trạng thái; yêu cầu gia hạn (A-042) | L/microsoft-365/commerce/subscriptions/reactivate-your-subscription |
+| M-162 | Subscription details — Reactivate (Subscription status) | Có | Gói SUSPENDED/EXPIRED hiện trạng thái và nút "Kích hoạt lại" mở sẵn yêu cầu gia hạn với số ghế cũ (A-042) | L/microsoft-365/commerce/subscriptions/reactivate-your-subscription |
 | M-163 | Subscription details — View scheduled changes | Chưa | Chưa có thay đổi đã hẹn của gói — cần yêu cầu mới sang BlueID | L/microsoft-365/commerce/subscriptions/view-scheduled-changes |
 | M-164 | Subscription details — Delete subscription | Cố ý khác | Người điều hành quản gói (`/admin/v1/platform`, A-102) | L/microsoft-365/commerce/close-your-account |
 | M-165 | Storage — SharePoint/OneDrive storage options (pay-as-you-go or packs) | Cố ý khác | D17: dung lượng không bán riêng; hạn mức đặt ở BlueDrive (A-027) | L/microsoft-365/commerce/add-storage-space |
-| M-166 | Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once) | Một phần | Gán ở trang người dùng và theo nhóm (A-041); chưa gán nhiều người từ trang Giấy phép | L/microsoft-365/admin/manage/assign-licenses-to-users |
+| M-166 | Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once) | Có | Nút "Gán" trên từng SKU ở trang Giấy phép: chọn tối đa 20 người và nhóm; người qua việc nền hàng loạt, nhóm qua gán theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-167 | Billing > Licenses — Turn apps and services on or off | Chưa | SKU Blue không tách ứng dụng con — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-168 | Billing > Licenses — Unassign licenses | Có | Gỡ theo người, hàng loạt (A-010), theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Chưa | Chưa có danh sách lỗi gán giấy phép — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/manage/assign-licenses-to-users |
@@ -438,7 +438,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
   `deploy/products.env` trên VM (chỉ khối MAIL), kiểm tra sức khoẻ BlueMail trả 200.
 - **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
   sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
-- **Việc tiếp theo:** hàng đợi bên dưới (M-020, M-021 …).
+- **Đã vào `main`, chờ deploy:** Billing M-162 (Kích hoạt lại), M-166 (Gán trên từng SKU, ≤20 người/nhóm); phép thử xanh hết (E2E 1–74, axe/bố cục).
+- **Việc tiếp theo:** hỏi người dùng OK deploy đợt trên; hàng đợi bên dưới (M-063, M-020, M-021 …).
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
@@ -496,8 +497,8 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 47. ~~**M-156**~~ (Billing, Xong 2026-12-16) — Subscription details — Buy licenses / Remove licenses: Thêm loại yêu cầu "Giảm ghế" vào biểu mẫu mua.
 48. ~~**M-159**~~ (Billing, Xong 2026-12-16) — Subscription details — Change to a different subscription / View upgrades recommended for your org: Thêm loại yêu cầu "Đổi gói" (chọn SKU đích).
 49. ~~**M-161**~~ (Billing, Xong 2026-12-16) — Subscription details — Cancel subscription: Thêm loại yêu cầu "Huỷ gói" (xác nhận hai lần).
-50. **M-162** (Billing, Một phần) — Subscription details — Reactivate (Subscription status): Nút "Kích hoạt lại" trên gói đã treo mở sẵn yêu cầu gia hạn.
-51. **M-166** (Billing, Một phần) — Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once): Nút "Gán" trên từng SKU ở `/billing/licenses` (chọn ≤20 người/nhóm).
+50. ~~**M-162**~~ (Billing, Xong 2026-12-20) — Subscription details — Reactivate (Subscription status): Nút "Kích hoạt lại" trên gói đã treo mở sẵn yêu cầu gia hạn.
+51. ~~**M-166**~~ (Billing, Xong 2026-12-20) — Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once): Nút "Gán" trên từng SKU ở `/billing/licenses` (chọn ≤20 người/nhóm).
 52. **M-169** (Billing, Chưa) — Billing > Licenses — Errors & Issues tab (retry, View errors and issues): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 53. **M-170** (Billing, Chưa) — Billing > Licenses — Requests tab (approve/deny; Connect your request process): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 54. **M-181** (Billing, Một phần) — Billing notifications — Get invoices in email attachments; Add account payable contact: Thư hoá đơn mới kèm PDF khi chọn xong nhà cung cấp thanh toán.

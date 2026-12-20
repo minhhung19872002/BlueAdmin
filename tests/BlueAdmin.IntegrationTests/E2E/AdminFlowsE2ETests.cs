@@ -1810,6 +1810,59 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>docs/11 M-166: Assign on a licence line gives it to people and groups at once; M-162: Reactivate opens a renewal for a lapsed one.</summary>
+    [Fact]
+    public async Task Assigns_a_license_from_its_line_and_reactivates_a_lapsed_subscription()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var data = fx.BlueId.Data;
+        var tenant = data.Tenants[Infrastructure.BlueAdminFixture.TenantA];
+        var person = data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"lic{tag}@acme.test", $"Licence {tag}");
+        var group = data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, $"Licence group {tag}");
+        tenant.SubscriptionStatus["chat.standard"] = "SUSPENDED";
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/billing/licenses");
+            var mailRow = page.Locator(".ant-table-row").Filter(new() { HasText = "mail.standard" });
+            await mailRow.GetByRole(AriaRole.Button, new() { Name = "Assign", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Assign mail.standard" });
+            var people = dialog.GetByRole(AriaRole.Combobox, new() { Name = "People" });
+            await people.ClickAsync();
+            await people.PressSequentiallyAsync("lic" + tag);
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await people.PressAsync("Enter");
+            await people.PressAsync("Escape");
+            var groups = dialog.GetByRole(AriaRole.Combobox, new() { Name = "Groups" });
+            await groups.ClickAsync();
+            await groups.PressSequentiallyAsync("Licence group " + tag);
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex("Licence group " + tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await groups.PressAsync("Enter");
+            await groups.PressAsync("Escape");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, "assign licence");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Assign", Exact = true }).ClickAsync();
+            await page.GetByText("Assigned to 1 group.").WaitForAsync(new() { Timeout = 20_000 });
+            for (var i = 0; i < 40 && !person.Licenses.Contains("mail.standard"); i++) await Task.Delay(250);
+            person.Licenses.Should().Contain("mail.standard");
+            group.Licenses.Should().Contain("mail.standard");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Close" }).Last.ClickAsync();
+
+            var chatRow = page.Locator(".ant-table-row").Filter(new() { HasText = "chat.standard" });
+            await chatRow.GetByRole(AriaRole.Button, new() { Name = "Reactivate" }).ClickAsync(new() { Timeout = 20_000 });
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Reactivate" });
+            await drawer.GetByText("Renew", new() { Exact = true }).WaitForAsync(new() { Timeout = 10_000 });
+            (await drawer.GetByLabel("Seats", new() { Exact = true }).InputValueAsync()).Should().Be("10");
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Send request" }).ClickAsync();
+            await drawer.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+        }
+        finally
+        {
+            tenant.SubscriptionStatus.TryRemove("chat.standard", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
