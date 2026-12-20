@@ -285,6 +285,41 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         (await Json(bad)).GetProperty("code").GetString().Should().Be("capacity_invalid");
     }
 
+    /// <summary>docs/11 M-123: a resource account's name, room size and place are edited like a user (contract 8.6 PATCH with capacity, location).</summary>
+    [Fact]
+    public async Task Resource_accounts_change_name_capacity_and_location()
+    {
+        var data = fx.BlueId.Data;
+        var room = data.AddUser(BlueAdminFixture.TenantA, Unique("room") + "@acme.test", "Room 6");
+        room.AccountType = "RESOURCE";
+        room.ResourceKind = "ROOM";
+        var mailbox = data.AddUser(BlueAdminFixture.TenantA, Unique("sm") + "@acme.test", "Sales");
+        mailbox.AccountType = "RESOURCE";
+        mailbox.ResourceKind = "SHARED_MAILBOX";
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        async Task<string> ETag(string id) => (await b.GetJsonAsync<JsonElement>($"/api/users/{id}")).GetProperty("eTag").GetString()!;
+
+        var ok = await b.SendAsync(HttpMethod.Patch, $"/api/users/{room.Id}", new { displayName = "Room 6 (big)", capacity = 20, location = "Floor 3" }, ifMatch: await ETag(room.Id));
+        ok.StatusCode.Should().Be(HttpStatusCode.OK, await ok.Content.ReadAsStringAsync());
+        (room.DisplayName, room.Capacity, room.Location).Should().Be(("Room 6 (big)", 20, "Floor 3"));
+        var resource = (await Json(ok)).GetProperty("user").GetProperty("resource");
+        resource.GetProperty("capacity").GetInt32().Should().Be(20);
+        resource.GetProperty("location").GetString().Should().Be("Floor 3");
+
+        foreach (var capacity in new object[] { 0, 100_001, "ten", 2.5 })
+        {
+            var bad = await b.SendAsync(HttpMethod.Patch, $"/api/users/{room.Id}", new { capacity }, ifMatch: await ETag(room.Id));
+            (await Json(bad)).GetProperty("code").GetString().Should().Be("capacity_invalid", $"capacity {capacity}");
+        }
+        room.Capacity.Should().Be(20);
+
+        // Only rooms have a size: BlueID refuses it on a shared mailbox, and the name still changes.
+        (await b.SendAsync(HttpMethod.Patch, $"/api/users/{mailbox.Id}", new { capacity = 5 }, ifMatch: await ETag(mailbox.Id))).IsSuccessStatusCode.Should().BeFalse();
+        (await b.SendAsync(HttpMethod.Patch, $"/api/users/{mailbox.Id}", new { displayName = "Sales team" }, ifMatch: await ETag(mailbox.Id))).StatusCode.Should().Be(HttpStatusCode.OK);
+        mailbox.DisplayName.Should().Be("Sales team");
+        (await fx.AuditCountAsync("user.update", room.Id)).Should().BeGreaterThan(0);
+    }
+
     [Fact]
     public async Task Roles_page_lists_catalog_holders_and_product_roles_from_BlueID()
     {

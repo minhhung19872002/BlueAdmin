@@ -754,6 +754,8 @@ internal static class FakeAdminApi
             var r = blueId.Data.AddUser(c.Tid, upn, body.GetProperty("displayName").GetString()!);
             r.AccountType = "RESOURCE";
             r.ResourceKind = body.GetProperty("kind").GetString();
+            r.Capacity = body.TryGetProperty("capacity", out var cap) && cap.ValueKind == JsonValueKind.Number ? cap.GetInt32() : null;
+            r.Location = body.TryGetProperty("location", out var loc) && loc.ValueKind == JsonValueKind.String ? loc.GetString() : null;
             r.ManagerId = body.TryGetProperty("managerId", out var mg) ? mg.GetString() : null;
             return Ok(UserJson(r));
         });

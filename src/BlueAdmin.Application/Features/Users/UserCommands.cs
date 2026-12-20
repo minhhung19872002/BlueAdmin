@@ -196,6 +196,8 @@ public sealed record UpdateUser(string Id, string ETag, IReadOnlyDictionary<stri
     {
         "displayName", "givenName", "familyName", "jobTitle", "department", "office", "mobilePhone", "businessPhone", "employeeId",
         "managerId", "orgUnitId", "usageLocation", "pronouns", "namePronunciation",
+        // Contract 1.19 (8.6): a resource account's room size and place; BlueID refuses capacity on anything but a room.
+        "capacity", "location",
     };
 
     /// <summary>(BlueID 1.30, B-24) Only when the tenant's profile-fields policy turns them on; an empty string clears them.</summary>
@@ -212,6 +214,13 @@ public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediat
         foreach (var (key, value) in r.Changes)
         {
             if (!UpdateUser.Editable.Contains(key)) throw AppException.Invalid("field_not_editable", key);
+            if (key == "capacity")
+            {
+                if (value.ValueKind == JsonValueKind.Null) { changes[key] = null; continue; }
+                if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var capacity) || capacity is < 1 or > 100_000) throw AppException.Invalid("capacity_invalid", key);
+                changes[key] = capacity;
+                continue;
+            }
             if (value.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)) throw AppException.Invalid("validation_failed", key);
             var s = value.ValueKind == JsonValueKind.Null ? null : value.GetString()?.Trim();
             if (key == "displayName" && string.IsNullOrEmpty(s)) throw AppException.Invalid("display_name_invalid", key);

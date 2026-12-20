@@ -61,6 +61,8 @@ export interface DirectoryUser {
   managerId: string | null;
   usageLocation: string | null;
   accountType: string;
+  /** Contract 8.6: set only on resource accounts (shared mailboxes, rooms, equipment). */
+  resource?: { kind: string; capacity: number | null; location: string | null } | null;
   accountEnabled: boolean;
   status: string;
   licenses: string[] | null;
@@ -373,7 +375,7 @@ export function useUserMutations() {
   return {
     create: useMutation({ mutationFn: (body: unknown) => http.post<CreateUserResult>('/api/users', body), onSuccess: () => refresh() }),
     update: useMutation({
-      mutationFn: (v: { id: string; etag: string; changes: Record<string, string | null> }) => http.patch<UserDetail>(`/api/users/${encodeURIComponent(v.id)}`, v.changes, v.etag),
+      mutationFn: (v: { id: string; etag: string; changes: Record<string, string | number | null> }) => http.patch<UserDetail>(`/api/users/${encodeURIComponent(v.id)}`, v.changes, v.etag),
       onSuccess: (d) => {
         qc.setQueryData(['user', d.user.id], d);
         refresh();

@@ -924,7 +924,8 @@
     "location": "Location",
     "permissionsHelp": "Who can open a shared mailbox or book a room is set on the BlueMail tab of the account.",
     "sharedHelp": "A shared mailbox is an address several people read and send from. It never signs in and uses no license.",
-    "addShared": "Add a shared mailbox"
+    "addShared": "Add a shared mailbox",
+    "saveDetails": "Save details"
   },
   "roles": {
     "sourceLabel": "Where the role comes from",

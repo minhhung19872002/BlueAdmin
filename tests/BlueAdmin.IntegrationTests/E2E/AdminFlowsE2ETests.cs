@@ -1335,6 +1335,44 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    /// <summary>docs/11 M-123: a room's pane edits its name, size and place, and has no sign-in actions.</summary>
+    [Fact]
+    public async Task Edits_a_room_without_sign_in_actions()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var room = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"room{tag}@acme.test", $"Room {tag}");
+        room.AccountType = "RESOURCE";
+        room.ResourceKind = "ROOM";
+        room.Capacity = 6;
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + room.Id);
+            var capacity = page.GetByLabel("Capacity", new() { Exact = true });
+            await capacity.WaitForAsync(new() { Timeout = 20_000 });
+            (await capacity.InputValueAsync()).Should().Be("6");
+            (await page.GetByRole(AriaRole.Button, new() { Name = "Reset password" }).CountAsync()).Should().Be(0);
+            (await page.GetByRole(AriaRole.Button, new() { Name = "Reset multifactor authentication" }).CountAsync()).Should().Be(0);
+            await capacity.FillAsync("12");
+            await page.GetByLabel("Location", new() { Exact = true }).FillAsync("Floor 2");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, "room pane");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save details" }).ClickAsync();
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            for (var i = 0; i < 40 && room.Capacity != 12; i++) await Task.Delay(250);
+            (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
+            var name = page.GetByLabel("Display name", new() { Exact = true });
+            await name.FillAsync($"Room {tag} big");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            for (var i = 0; i < 40 && room.DisplayName != $"Room {tag} big"; i++) await Task.Delay(250);
+            room.DisplayName.Should().Be($"Room {tag} big");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]

@@ -48,7 +48,7 @@ internal static class FakeDirectoryApi
         orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = u.Source, externalId = (string?)null,
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
         locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = u.UsageLocation,
-        licenses = u.Licenses.ToArray(), resource = u.ResourceKind is null ? null : new { kind = u.ResourceKind, capacity = (int?)null, location = (string?)null },
+        licenses = u.Licenses.ToArray(), resource = u.ResourceKind is null ? null : new { kind = u.ResourceKind, capacity = u.Capacity, location = u.Location },
         createdAt = u.CreatedAt, updatedAt = u.UpdatedAt, lastSignInAt = u.LastSignInAt, deletedAt = u.DeletedAt,
         restoreUntil = u.DeletedAt?.AddDays(30), futureField = "ignored-by-consumers",
     };
@@ -178,6 +178,15 @@ internal static class FakeDirectoryApi
                     case "givenName": u.GivenName = p.Value.GetString(); break;
                     case "familyName": u.FamilyName = p.Value.GetString(); break;
                     case "managerId": u.ManagerId = p.Value.GetString(); break;
+                    case "capacity":
+                        // Contract 8.6: rooms only, 1 to 100 000.
+                        if (u.ResourceKind != "ROOM" && p.Value.ValueKind != JsonValueKind.Null) return Fail(400, "capacity_invalid", p.Name);
+                        u.Capacity = p.Value.ValueKind == JsonValueKind.Null ? null : p.Value.GetInt32();
+                        break;
+                    case "location":
+                        if (u.AccountType != "RESOURCE") return Fail(400, "validation_failed", p.Name);
+                        u.Location = p.Value.GetString();
+                        break;
                     case "pronouns" or "namePronunciation":
                     {
                         // Contract 1.30: only when the policy turns the field on; "" clears.

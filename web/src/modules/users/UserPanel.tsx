@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Descriptions, Drawer, Form, Input, List, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
+import { App, Button, Descriptions, Drawer, Form, Input, InputNumber, List, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
@@ -104,6 +104,8 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
   const rolesWritable = can(me, 'RolesWrite');
   const [managingRoles, setManagingRoles] = useState(false);
   const self = u.id === me.sub;
+  // Resource accounts never sign in (contract 8.6): no password, sign-in block, sessions or MFA to manage (docs/11 M-123).
+  const resource = u.accountType === 'RESOURCE';
   const [offboarding, setOffboarding] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -164,15 +166,15 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
     <Space orientation="vertical" className="ba-full" size="large">
       {writable && (
         <Space wrap>
-          {action('resetPassword', () => setResetting(true))}
+          {!resource && action('resetPassword', () => setResetting(true))}
           <GatedButton capability={caps.data?.changeUpn} onClick={() => setRenaming(true)}>
             {t('users.rename.open')}
           </GatedButton>
-          {u.accountEnabled ? action('block', () => run(m.block.mutateAsync(u.id))) : action('unblock', () => run(m.unblock.mutateAsync(u.id)))}
-          {action('revokeSessions', () =>
+          {!resource && (u.accountEnabled ? action('block', () => run(m.block.mutateAsync(u.id))) : action('unblock', () => run(m.unblock.mutateAsync(u.id))))}
+          {!resource && action('revokeSessions', () =>
             run(m.revokeSessions.mutateAsync(u.id).then((r) => void message.success(t('users.sessionsRevoked', { count: r.sessions }))), false),
           )}
-          {action('resetMfa', () =>
+          {!resource && action('resetMfa', () =>
             modal.confirm({
               title: t('users.resetMfaTitle', { name: u.displayName }),
               content: t('users.resetMfaBody'),
@@ -208,6 +210,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
           </Button>
         )}
       </Form>
+      {resource && u.resource && <ResourceFields userId={u.id} etag={detail.eTag ?? ''} resource={u.resource} writable={writable} />}
       <Descriptions column={1} size="small" bordered>
         <Descriptions.Item label={t('users.panel.manager')}>
           {detail.manager.ok ? (detail.manager.value?.displayName ?? t('common.none')) : <SourceState result={detail.manager} systemName={t('systems.ID')} onRetry={onRetry} />}
@@ -312,3 +315,42 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   );
 }
 
+/** A room's size and any resource account's place (contract 8.6, docs/11 M-123); BlueID takes capacity on rooms only. */
+function ResourceFields({ userId, etag, resource, writable }: { userId: string; etag: string; resource: { kind: string; capacity: number | null; location: string | null }; writable: boolean }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const m = useUserMutations();
+  const room = resource.kind === 'ROOM';
+  const save = async (v: { capacity?: number | null; location?: string }) => {
+    const changes: Record<string, string | number | null> = {};
+    if (room && (v.capacity ?? null) !== resource.capacity) changes.capacity = v.capacity ?? null;
+    if ((v.location ?? '') !== (resource.location ?? '')) changes.location = v.location ? v.location : null;
+    if (Object.keys(changes).length === 0) return;
+    try {
+      await m.update.mutateAsync({ id: userId, etag, changes });
+      void message.success(t('common.saved'));
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+  return (
+    <Form layout="vertical" disabled={!writable} initialValues={{ capacity: resource.capacity, location: resource.location ?? '' }} onFinish={(v) => void save(v)} key={`${etag}`}>
+      <Typography.Paragraph strong>{t(`resources.kinds.${resource.kind}`, { defaultValue: resource.kind })}</Typography.Paragraph>
+      <div className="ba-form-grid">
+        {room && (
+          <Form.Item name="capacity" label={t('resources.capacity')}>
+            <InputNumber min={1} max={100000} />
+          </Form.Item>
+        )}
+        <Form.Item name="location" label={t('resources.location')}>
+          <Input maxLength={256} />
+        </Form.Item>
+      </div>
+      {writable && (
+        <Button htmlType="submit" loading={m.update.isPending}>
+          {t('resources.saveDetails')}
+        </Button>
+      )}
+    </Form>
+  );
+}

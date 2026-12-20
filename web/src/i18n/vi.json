@@ -924,7 +924,8 @@
     "location": "Vị trí",
     "permissionsHelp": "Ai được mở hộp thư dùng chung hay đặt phòng được cài ở thẻ BlueMail của tài khoản.",
     "sharedHelp": "Hộp thư dùng chung là một địa chỉ nhiều người cùng đọc và gửi thư. Nó không đăng nhập và không dùng giấy phép.",
-    "addShared": "Thêm hộp thư dùng chung"
+    "addShared": "Thêm hộp thư dùng chung",
+    "saveDetails": "Lưu thông tin"
   },
   "roles": {
     "sourceLabel": "Nguồn của vai trò",

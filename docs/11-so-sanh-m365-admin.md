@@ -31,7 +31,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 17 | 2 | 0 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
-| 4. Teams & groups | 17 | 8 | 5 | 3 | 0 | 33 |
+| 4. Teams & groups | 18 | 7 | 5 | 3 | 0 | 33 |
 | 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
 | 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
 | 7. Billing | 11 | 1 | 4 | 14 | 3 | 33 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **138** | **41** | **21** | **31** | **72** | **303** |
+| **Tổng** | **139** | **40** | **21** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -187,7 +187,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-120 | Group pane > Settings tab — Let people outside the organization email this group | Chưa | Chưa có "người ngoài gửi thư tới nhóm" — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/create-groups/manage-groups |
 | M-121 | Teams & groups > Deleted groups — Restore group | Có | `/groups/deleted` (A-024, B-19) | L/microsoft-365/admin/create-groups/restore-deleted-group |
 | M-122 | Teams & groups > Shared mailboxes — + Add a shared mailbox | Có | `/groups/shared-mailboxes` (A-025) | L/microsoft-365/admin/email/create-a-shared-mailbox |
-| M-123 | Shared mailbox pane — Basic information > Edit | Một phần | Chưa xác nhận đổi tên tài khoản tài nguyên trên trang | L/microsoft-365/admin/email/configure-a-shared-mailbox |
+| M-123 | Shared mailbox pane — Basic information > Edit | Có | Khung tài khoản tài nguyên sửa tên như người dùng, phòng sửa thêm sức chứa và vị trí (`PATCH` với `capacity`, `location`, hợp đồng 8.6); không có nút mật khẩu/chặn/phiên/MFA vì tài khoản không đăng nhập (2026-12-20) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-124 | Shared mailbox pane — Email addresses > Edit | Chưa | Chưa sửa địa chỉ/bí danh hộp thư dùng chung — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-125 | Shared mailbox pane — Members > Edit (Add members / Remove member) | Có | Quyền truy cập ở thẻ BlueMail (A-021, A-025) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-126 | Shared mailbox pane — Manage mailbox permissions (Read and manage / Send as / Send on behalf) | Có | Đọc toàn quyền / gửi với tư cách / gửi thay (P-MAIL-04) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
@@ -439,7 +439,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
   sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
 - **Đã deploy** `03582d7` (2026-12-20, người dùng đồng ý): Billing M-162, M-166; không migration; sao lưu `deploy/backups/truoc-03582d7-20261220-005556.dump`, image cũ `truoc-03582d7`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
-- **Việc tiếp theo:** hàng đợi bên dưới (M-063, M-020, M-021 …).
+- **Việc tiếp theo:** tạm dừng 2026-12-20 theo lời Hung (máy tắt). M-123 (khung tài khoản tài nguyên) commit ở nhánh `wip/resource-account`, chưa push main, chưa triển khai: web, vitest 99/99, Release, Debug, unit 11, contract 11 xanh; integration bị hệ thống dừng vì thiếu RAM nên còn phải chạy integration, E2E và axe/bố cục rồi mới nhập main. M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-146, M-054 …
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
@@ -465,7 +465,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 15. ~~**M-108**~~ (Teams & groups, Xong 2026-12-14) — Active teams & groups — Filter > Ownerless groups: Lọc "không có chủ" (đếm chủ từ BlueID; nếu BlueID không lọc được thì lọc phía BlueAdmin theo trang).
 16. ~~**M-133**~~ (Teams & groups, Xong phần BlueAdmin 2026-12-16) — Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard): Việc nền: tìm nhóm không chủ, thư mời thành viên làm chủ (người gửi A-068), cấu hình ở Nhóm › Chính sách.
 17. ~~**M-109**~~ (Teams & groups, Xong 2026-12-14) — Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group: Tách biểu mẫu tạo nhóm thành các bước Cơ bản → Chủ → Thành viên → Cài đặt → Xem lại.
-18. **M-123** (Teams & groups, Một phần) — Shared mailbox pane — Basic information > Edit: Kiểm `PATCH` tài khoản tài nguyên của BlueID; thêm "Sửa tên" ở khung hộp thư dùng chung.
+18. ~~**M-123**~~ (Teams & groups, Xong 2026-12-20) — Shared mailbox pane — Basic information > Edit: Kiểm `PATCH` tài khoản tài nguyên của BlueID; thêm "Sửa tên" ở khung hộp thư dùng chung.
 19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 20. ~~**M-139**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
 21. ~~**M-141**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
