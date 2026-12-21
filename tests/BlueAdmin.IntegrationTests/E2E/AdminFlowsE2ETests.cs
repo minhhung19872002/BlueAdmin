@@ -668,7 +668,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -1908,6 +1908,35 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         finally
         {
             tenant.SubscriptionStatus.TryRemove("chat.standard", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-301: the security workspace shows BlueID's MFA coverage, failed sign-ins and the security policy changes made here.</summary>
+    [Fact]
+    public async Task Security_page_gathers_mfa_failed_sign_ins_and_policy_changes()
+    {
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"sec{Guid.NewGuid().ToString("N")[..6]}@acme.test", "Security Probe");
+        fx.BlueId.Data.AddSignIn(person, DateTimeOffset.UtcNow.AddHours(-1), "FAILURE", "invalid_password");
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/");
+            await page.GetByRole(AriaRole.Navigation).GetByText("Security", new() { Exact = true }).First.ClickAsync();
+            await page.WaitForURLAsync(fx.BaseUrl + "/security");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Multifactor authentication", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("members have a second step", new() { Exact = false }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Failed sign-ins, last 7 days" }).WaitForAsync();
+            await page.GetByText("People with failed sign-ins").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Security policy changes, last 30 days" }).WaitForAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, "security page");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Security settings" }).ClickAsync();
+            await page.WaitForURLAsync(fx.BaseUrl + "/settings/security");
+        }
+        finally
+        {
+            fx.BlueId.Data.Users.TryRemove(person.Id, out _);
             await page.Context.CloseAsync();
         }
     }

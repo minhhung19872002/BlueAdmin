@@ -14,6 +14,7 @@ import {
   PushpinFilled,
   PushpinOutlined,
   SafetyOutlined,
+  SecurityScanOutlined,
   SearchOutlined,
   SettingOutlined,
   TeamOutlined,
@@ -54,6 +55,7 @@ const navIcons: Record<string, ReactNode> = {
   health: <HeartOutlined />,
   reports: <BarChartOutlined />,
   support: <CustomerServiceOutlined />,
+  security: <SecurityScanOutlined />,
   admincenters: <AppstoreOutlined />,
   operator: <SafetyOutlined />,
 };

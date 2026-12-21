@@ -127,6 +127,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Hộp thư dùng chung, phòng, thiết bị (2026-12-20, docs/11 M-123): khung tài khoản tài nguyên sửa tên; phòng sửa sức chứa, mọi loại sửa vị trí; ẩn đặt lại mật khẩu, chặn đăng nhập, thu hồi phiên, MFA (tài khoản không đăng nhập).
 - Hướng dẫn thiết lập (2026-12-21, docs/11 M-244, M-245): thêm bước "Bật xác thực đa yếu tố" (xong khi `policies/mfa` có `required`, mở Cài đặt › Bảo mật); nút "Xuất tiến độ" tải CSV mọi bước (tên, trạng thái, chi tiết theo ngôn ngữ đang dùng; UTF-8 có BOM; ô bắt đầu bằng = + - @ được chặn công thức).
 - Tài khoản tài nguyên theo hợp đồng 8.6 (2026-12-21, docs/11 M-149, sửa M-123): điện thoại phòng/thiết bị là "Office phone" của khung người; sức chứa của phòng đổi được nhưng không bỏ được; xoá vị trí gửi `""`; lỗi `resource_capacity_invalid`, `resource_location_invalid` của BlueID có câu báo riêng.
+- Trang Bảo mật (2026-12-21, docs/11 M-301): mục "Bảo mật" ở thanh trái (quyền đọc báo cáo) gộp độ phủ MFA của BlueID, đăng nhập thất bại 7 ngày (10 người nhiều nhất, theo cài đặt ẩn tên), 10 thay đổi chính sách bảo mật gần nhất ở BlueAdmin (cần quyền đọc nhật ký), liên kết sang Cài đặt › Bảo mật, Báo cáo, Nhật ký kiểm toán.
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

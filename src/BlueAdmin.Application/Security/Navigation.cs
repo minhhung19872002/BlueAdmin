@@ -71,6 +71,8 @@ public static class Navigation
             Leaf("reports.audit", "reports", "/reports/audit", Permission.AuditRead, false),
         ]),
         Leaf("support", "support", "/support", Permission.SupportRead),
+        // docs/11 M-301: the security workspace (MFA coverage, failed sign-ins, policy changes).
+        Leaf("security", "reports", "/security", Permission.ReportsRead, false),
         Leaf("admincenters", "home", "/admin-centers", Permission.AdminCenter, false),
         new("operator", "operator", "/operator", Permission.Operator, true,
         [

@@ -163,9 +163,10 @@ export function auditQuery(f: AuditFilter) {
   return p.toString();
 }
 
-export const useAuditSearch = (f: AuditFilter, cursor: string | null) =>
+export const useAuditSearch = (f: AuditFilter, cursor: string | null, enabled = true) =>
   useQuery({
     queryKey: ['audit-search', f, cursor],
+    enabled,
     queryFn: ({ signal }) => http.get<AuditSearch>(`/api/audit/search?${auditQuery(f)}&top=100${cursor ? `&cursor=${enc(cursor)}` : ''}`, signal),
     placeholderData: keepPreviousData,
   });

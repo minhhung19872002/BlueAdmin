@@ -43,8 +43,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
-| 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **141** | **38** | **21** | **31** | **72** | **303** |
+| 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
+| **Tổng** | **142** | **37** | **21** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -425,7 +425,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-298 | Admin centers — SharePoint | Có | A-095: BlueDrive/BlueSite | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-299 | Admin centers — Viva Engage | Ngoài phạm vi | Viva Engage | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-300 | Admin centers — Microsoft Entra | Có | A-095: `BlueId:AdminUrl` | L/microsoft-365/admin/admin-overview/admin-center-overview |
-| M-301 | Admin centers — Security / Compliance (specialist workspaces) | Một phần | Nhật ký gộp (A-081), Bảo mật (A-061); không có cổng bảo mật/tuân thủ riêng | L/microsoft-365/admin/admin-overview/admin-center-overview |
+| M-301 | Admin centers — Security / Compliance (specialist workspaces) | Có | Trang **Bảo mật** (`/security`, 2026-12-21): độ phủ MFA và bắt buộc hay chưa (báo cáo `mfaCoverage` của BlueID), đăng nhập thất bại 7 ngày (`failedSignIns`, theo cài đặt ẩn tên), thay đổi chính sách bảo mật 30 ngày (nhật ký `policy.*`), liên kết Cài đặt › Bảo mật; tuân thủ là nhật ký gộp (A-081). E2E `Security_page_gathers_mfa_failed_sign_ins_and_policy_changes` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-302 | Admin centers — Microsoft 365 Apps admin center (inventory, servicing) | Ngoài phạm vi | Ứng dụng Microsoft 365 trên máy | L/microsoft-365-apps/admin-center/inventory |
 | M-303 | Admin centers — Availability depends on plan and region | Có | A-095 (sản phẩm từ chối thì ẩn), A-001 (điều hướng theo vai trò) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 
@@ -439,7 +439,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
   sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
 - **Đã deploy** `03582d7` (2026-12-20, người dùng đồng ý): Billing M-162, M-166; không migration; sao lưu `deploy/backups/truoc-03582d7-20261220-005556.dump`, image cũ `truoc-03582d7`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
-- **Việc tiếp theo:** M-123 (khung tài khoản tài nguyên) qua đủ phép thử ngày 2026-12-21 (web, vitest 99/99, Release, Debug, unit 11, contract 11, integration 134/134, E2E 115/115, axe/bố cục 4+2+2+7) đã lên main và triển khai production 2026-12-21 (a5f5d00; sao lưu `deploy/backups/truoc-a5f5d00-20261221-074252.dump`, image cũ gắn tag `truoc-a5f5d00`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-146 chờ BlueID (B-32). M-149 (điện thoại của tài nguyên) và sửa M-123 theo hợp đồng 8.6 (mã lỗi `resource_capacity_invalid`/`resource_location_invalid`, sức chứa không bỏ được, `""` bỏ vị trí) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 115/115, axe/bố cục 15/15), đã lên main và triển khai production 2026-12-21 (b1f9773; sao lưu `deploy/backups/truoc-b1f9773-20261221-101700.dump`, image cũ gắn tag `truoc-b1f9773`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-244 (xuất tiến độ thiết lập) và M-245 (bước bật MFA) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 115/115, axe/bố cục 15/15) đã lên main và triển khai production 2026-12-21 (b3f614a; sao lưu `deploy/backups/truoc-b3f614a-20261221-092043.dump`, image cũ gắn tag `truoc-b3f614a`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-301, M-149, M-101 …
+- **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15) và đã lên main; chờ OK triển khai. Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`). Chờ BlueID: M-146 (B-32), M-101 (B-33). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
@@ -505,7 +505,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 55. ~~**M-244** (Setup, Một phần) — Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel): Xuất CSV tiến độ các bước hướng dẫn.~~ Xong 2026-12-21.
 56. ~~**M-245** (Setup, Một phần) — Setup — Setup page overview: Thêm bước "bật MFA" (A-061) vào hướng dẫn thiết lập.~~ Xong 2026-12-21.
 57. ~~**M-149** (Resources, Một phần) — Rooms & equipment > Add resource — Fields: Room or Equipment, Name, Email, Capacity, Location, Phone number: Kiểm trường của `resource-accounts`; thêm điện thoại nếu BlueID nhận.~~ Xong 2026-12-21.
-58. **M-301** (Admin centers, Một phần) — Admin centers — Security / Compliance (specialist workspaces): Trang "Bảo mật" gộp đăng nhập thất bại, độ phủ MFA (A-080) và nhật ký (A-081).
+58. ~~**M-301** (Admin centers, Một phần) — Admin centers — Security / Compliance (specialist workspaces): Trang "Bảo mật" gộp đăng nhập thất bại, độ phủ MFA (A-080) và nhật ký (A-081).~~ Xong 2026-12-21.
 
 ### Cần sản phẩm khác
 

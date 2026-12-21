@@ -191,6 +191,9 @@ const ApiAccessPage = lazy(() =>
 const ExperiencePage = lazy(() =>
   import("../modules/reports/ExperiencePage").then((m) => ({ default: m.ExperiencePage })),
 );
+const SecurityOverviewPage = lazy(() =>
+  import("../modules/reports/SecurityOverviewPage").then((m) => ({ default: m.SecurityOverviewPage })),
+);
 const AdoptionPage = lazy(() =>
   import("../modules/reports/AdoptionPage").then((m) => ({ default: m.AdoptionPage })),
 );
@@ -373,6 +376,7 @@ function SignedInApp() {
               <Route path="/reports" element={<ReportsPage me={data} />} />
               <Route path="/reports/adoption" element={<AdoptionPage />} />
               <Route path="/reports/experience" element={<ExperiencePage me={data} />} />
+              <Route path="/security" element={<SecurityOverviewPage me={data} />} />
             </>
           )}
           {data.permissions.includes("Operator") && (

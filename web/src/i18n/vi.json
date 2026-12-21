@@ -90,7 +90,8 @@
     "reports.adoption": "Điểm áp dụng",
     "health.network": "Kết nối mạng",
     "operator.feedback": "Góp ý của quản trị viên",
-    "reports.experience": "Trải nghiệm"
+    "reports.experience": "Trải nghiệm",
+    "security": "Bảo mật"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -2794,6 +2795,33 @@
       "feedback": "Số góp ý",
       "rating": "Điểm trung bình",
       "problems": "Vấn đề được báo"
+    }
+  },
+  "securityPage": {
+    "help": "Tổ chức được bảo vệ đến đâu: ai đăng nhập thêm một bước, ai đăng nhập thất bại nhiều lần, và các thay đổi chính sách bảo mật gần đây. Mỗi số liệu lấy từ BlueID hoặc nhật ký của trung tâm quản trị này.",
+    "openSettings": "Cài đặt bảo mật",
+    "allReports": "Mọi báo cáo",
+    "mfa": {
+      "title": "Xác thực đa yếu tố",
+      "percent": "{{percent}}% thành viên dùng xác thực đa yếu tố",
+      "count": "{{withMfa}} trên {{members}} thành viên có bước thứ hai",
+      "required": "Bắt buộc với mọi người",
+      "notRequired": "Chưa bắt buộc"
+    },
+    "failed": {
+      "title": "Đăng nhập thất bại, 7 ngày qua",
+      "people": "Số người đăng nhập thất bại",
+      "concealed": "Tên đang được ẩn trong báo cáo (Cài đặt › Cài đặt tổ chức › Báo cáo).",
+      "none": "Không có lần đăng nhập thất bại.",
+      "user": "Người dùng",
+      "failures": "Số lần thất bại",
+      "ips": "Địa chỉ IP",
+      "last": "Lần thất bại gần nhất"
+    },
+    "changes": {
+      "title": "Thay đổi chính sách bảo mật, 30 ngày qua",
+      "all": "Nhật ký kiểm toán",
+      "none": "Chưa có chính sách bảo mật nào được đổi ở đây."
     }
   }
 }

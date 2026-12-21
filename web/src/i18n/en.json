@@ -90,7 +90,8 @@
     "reports.adoption": "Adoption score",
     "health.network": "Network connectivity",
     "operator.feedback": "Admin feedback",
-    "reports.experience": "Experience insights"
+    "reports.experience": "Experience insights",
+    "security": "Security"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -2794,6 +2795,33 @@
       "feedback": "Feedback",
       "rating": "Average rating",
       "problems": "Problems reported"
+    }
+  },
+  "securityPage": {
+    "help": "How well your organization is protected: who signs in with a second step, who keeps failing to sign in, and the latest changes to security policies. Each figure comes from BlueID or from this admin center's log.",
+    "openSettings": "Security settings",
+    "allReports": "All reports",
+    "mfa": {
+      "title": "Multifactor authentication",
+      "percent": "{{percent}}% of members use multifactor authentication",
+      "count": "{{withMfa}} of {{members}} members have a second step",
+      "required": "Required for everyone",
+      "notRequired": "Not required"
+    },
+    "failed": {
+      "title": "Failed sign-ins, last 7 days",
+      "people": "People with failed sign-ins",
+      "concealed": "Names are hidden in reports (Settings › Org settings › Reports).",
+      "none": "No failed sign-ins.",
+      "user": "User",
+      "failures": "Failures",
+      "ips": "IP addresses",
+      "last": "Last failure"
+    },
+    "changes": {
+      "title": "Security policy changes, last 30 days",
+      "all": "Audit log",
+      "none": "No security policy was changed here."
     }
   }
 }
