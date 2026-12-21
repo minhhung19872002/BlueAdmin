@@ -44,7 +44,7 @@ internal static class FakeDirectoryApi
     {
         id = u.Id, tenantId = u.TenantId, userPrincipalName = u.Upn, displayName = u.DisplayName, givenName = u.GivenName, familyName = u.FamilyName,
         mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }, jobTitle = u.JobTitle, department = u.Department, pronouns = u.Pronouns, namePronunciation = u.NamePronunciation,
-        office = (string?)null, mobilePhone = (string?)null, businessPhone = (string?)null, employeeId = (string?)null, managerId = u.ManagerId,
+        office = (string?)null, mobilePhone = (string?)null, businessPhone = u.BusinessPhone, employeeId = (string?)null, managerId = u.ManagerId,
         orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = u.Source, externalId = (string?)null,
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
         locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = u.UsageLocation,
@@ -179,14 +179,16 @@ internal static class FakeDirectoryApi
                     case "familyName": u.FamilyName = p.Value.GetString(); break;
                     case "managerId": u.ManagerId = p.Value.GetString(); break;
                     case "capacity":
-                        // Contract 8.6: rooms only, 1 to 100 000.
-                        if (u.ResourceKind != "ROOM" && p.Value.ValueKind != JsonValueKind.Null) return Fail(400, "capacity_invalid", p.Name);
-                        u.Capacity = p.Value.ValueKind == JsonValueKind.Null ? null : p.Value.GetInt32();
+                        // Contract 8.6: rooms only, 1 to 100 000, can change but not be removed.
+                        if (u.ResourceKind != "ROOM" || p.Value.ValueKind != JsonValueKind.Number || p.Value.GetInt32() is < 1 or > 100_000) return Fail(400, "resource_capacity_invalid", p.Name);
+                        u.Capacity = p.Value.GetInt32();
                         break;
                     case "location":
-                        if (u.AccountType != "RESOURCE") return Fail(400, "validation_failed", p.Name);
-                        u.Location = p.Value.GetString();
+                        // Contract 8.6: resource accounts only; "" removes it.
+                        if (u.AccountType != "RESOURCE" || p.Value.ValueKind != JsonValueKind.String) return Fail(400, "resource_location_invalid", p.Name);
+                        u.Location = p.Value.GetString() is { Length: > 0 } loc ? loc : null;
                         break;
+                    case "businessPhone": u.BusinessPhone = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null; break;
                     case "pronouns" or "namePronunciation":
                     {
                         // Contract 1.30: only when the policy turns the field on; "" clears.

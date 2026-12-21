@@ -315,7 +315,7 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   );
 }
 
-/** A room's size and any resource account's place (contract 8.6, docs/11 M-123); BlueID takes capacity on rooms only. */
+/** A room's size and any resource account's place (contract 8.6, docs/11 M-123); BlueID takes capacity on rooms only, never removes it, and "" removes the place. */
 function ResourceFields({ userId, etag, resource, writable }: { userId: string; etag: string; resource: { kind: string; capacity: number | null; location: string | null }; writable: boolean }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
@@ -323,8 +323,8 @@ function ResourceFields({ userId, etag, resource, writable }: { userId: string; 
   const room = resource.kind === 'ROOM';
   const save = async (v: { capacity?: number | null; location?: string }) => {
     const changes: Record<string, string | number | null> = {};
-    if (room && (v.capacity ?? null) !== resource.capacity) changes.capacity = v.capacity ?? null;
-    if ((v.location ?? '') !== (resource.location ?? '')) changes.location = v.location ? v.location : null;
+    if (room && v.capacity != null && v.capacity !== resource.capacity) changes.capacity = v.capacity;
+    if ((v.location ?? '') !== (resource.location ?? '')) changes.location = v.location ?? '';
     if (Object.keys(changes).length === 0) return;
     try {
       await m.update.mutateAsync({ id: userId, etag, changes });

@@ -1363,9 +1363,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
             var name = page.GetByLabel("Display name", new() { Exact = true });
             await name.FillAsync($"Room {tag} big");
+            // docs/11 M-149: the room's phone is the user's office phone.
+            await page.GetByLabel("Office phone", new() { Exact = true }).FillAsync("+84 24 1234 5678");
             await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
             for (var i = 0; i < 40 && room.DisplayName != $"Room {tag} big"; i++) await Task.Delay(250);
-            room.DisplayName.Should().Be($"Room {tag} big");
+            (room.DisplayName, room.BusinessPhone).Should().Be(($"Room {tag} big", "+84 24 1234 5678"));
         }
         finally
         {

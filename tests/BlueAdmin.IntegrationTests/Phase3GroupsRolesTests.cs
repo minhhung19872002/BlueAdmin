@@ -285,7 +285,7 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         (await Json(bad)).GetProperty("code").GetString().Should().Be("capacity_invalid");
     }
 
-    /// <summary>docs/11 M-123: a resource account's name, room size and place are edited like a user (contract 8.6 PATCH with capacity, location).</summary>
+    /// <summary>docs/11 M-123, M-149: a resource account's name, room size, place and phone are edited like a user (contract 8.6 PATCH with capacity, location).</summary>
     [Fact]
     public async Task Resource_accounts_change_name_capacity_and_location()
     {
@@ -306,15 +306,23 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         resource.GetProperty("capacity").GetInt32().Should().Be(20);
         resource.GetProperty("location").GetString().Should().Be("Floor 3");
 
-        foreach (var capacity in new object[] { 0, 100_001, "ten", 2.5 })
+        // Contract 8.6: the capacity cannot be removed.
+        foreach (var capacity in new object?[] { 0, 100_001, "ten", 2.5, null })
         {
             var bad = await b.SendAsync(HttpMethod.Patch, $"/api/users/{room.Id}", new { capacity }, ifMatch: await ETag(room.Id));
             (await Json(bad)).GetProperty("code").GetString().Should().Be("capacity_invalid", $"capacity {capacity}");
         }
         room.Capacity.Should().Be(20);
 
+        // "" removes the place (contract 8.6); the phone is a user field (docs/11 M-149).
+        var cleared = await b.SendAsync(HttpMethod.Patch, $"/api/users/{room.Id}", new { location = "", businessPhone = "+84 24 1234 5678" }, ifMatch: await ETag(room.Id));
+        cleared.StatusCode.Should().Be(HttpStatusCode.OK, await cleared.Content.ReadAsStringAsync());
+        (room.Location, room.BusinessPhone).Should().Be(((string?)null, "+84 24 1234 5678"));
+
         // Only rooms have a size: BlueID refuses it on a shared mailbox, and the name still changes.
-        (await b.SendAsync(HttpMethod.Patch, $"/api/users/{mailbox.Id}", new { capacity = 5 }, ifMatch: await ETag(mailbox.Id))).IsSuccessStatusCode.Should().BeFalse();
+        var sized = await b.SendAsync(HttpMethod.Patch, $"/api/users/{mailbox.Id}", new { capacity = 5 }, ifMatch: await ETag(mailbox.Id));
+        sized.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(sized)).GetProperty("code").GetString().Should().Be("resource_capacity_invalid");
         (await b.SendAsync(HttpMethod.Patch, $"/api/users/{mailbox.Id}", new { displayName = "Sales team" }, ifMatch: await ETag(mailbox.Id))).StatusCode.Should().Be(HttpStatusCode.OK);
         mailbox.DisplayName.Should().Be("Sales team");
         (await fx.AuditCountAsync("user.update", room.Id)).Should().BeGreaterThan(0);

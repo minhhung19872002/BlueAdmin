@@ -447,7 +447,9 @@
     "feedback_empty": "Choose a rating or write a few words",
     "page_invalid": "The page address is not valid",
     "target_sku_invalid": "Choose another subscription to change to",
-    "cancel_not_confirmed": "Type the subscription code exactly to confirm"
+    "cancel_not_confirmed": "Type the subscription code exactly to confirm",
+    "resource_capacity_invalid": "A room's capacity is 1 to 100 000 and cannot be removed; only rooms have one.",
+    "resource_location_invalid": "The location can be set only on rooms, equipment and shared mailboxes."
   },
   "page": {
     "notFound": "This page doesn't exist.",

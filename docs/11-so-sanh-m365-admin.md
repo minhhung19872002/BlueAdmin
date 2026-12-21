@@ -33,7 +33,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
 | 4. Teams & groups | 18 | 7 | 5 | 3 | 0 | 33 |
 | 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
-| 6. Resources | 2 | 1 | 0 | 0 | 0 | 3 |
+| 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 11 | 1 | 4 | 14 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **140** | **39** | **21** | **31** | **72** | **303** |
+| **Tổng** | **141** | **38** | **21** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -223,7 +223,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
 | M-148 | Resources > Rooms & equipment — + Add resource | Có | `/groups/resources` (A-026) | L/microsoft-365/admin/manage/room-and-equipment-mailboxes |
-| M-149 | Rooms & equipment > Add resource — Fields: Room or Equipment, Name, Email, Capacity, Location, Phone number | Một phần | Sức chứa, vị trí (A-026); điện thoại chưa xác nhận | L/microsoft-365/admin/manage/room-and-equipment-mailboxes |
+| M-149 | Rooms & equipment > Add resource — Fields: Room or Equipment, Name, Email, Capacity, Location, Phone number | Có | Sức chứa, vị trí (A-026, M-123); **điện thoại** = "Office phone" (`businessPhone`) của khung người, vì hợp đồng 8.6 sửa tài nguyên như người dùng (2026-12-21, `Resource_accounts_change_name_capacity_and_location`, E2E `Edits_a_room_without_sign_in_actions`) | L/microsoft-365/admin/manage/room-and-equipment-mailboxes |
 | M-150 | Resources > Sites — SharePoint site collections | Có | `/groups/sites` (A-027, P-DRIVE-12) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 
 ## 7. Billing
@@ -439,7 +439,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
   sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
 - **Đã deploy** `03582d7` (2026-12-20, người dùng đồng ý): Billing M-162, M-166; không migration; sao lưu `deploy/backups/truoc-03582d7-20261220-005556.dump`, image cũ `truoc-03582d7`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
-- **Việc tiếp theo:** M-123 (khung tài khoản tài nguyên) qua đủ phép thử ngày 2026-12-21 (web, vitest 99/99, Release, Debug, unit 11, contract 11, integration 134/134, E2E 115/115, axe/bố cục 4+2+2+7) đã lên main và triển khai production 2026-12-21 (a5f5d00; sao lưu `deploy/backups/truoc-a5f5d00-20261221-074252.dump`, image cũ gắn tag `truoc-a5f5d00`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-146 chờ BlueID (B-32). M-244 (xuất tiến độ thiết lập) và M-245 (bước bật MFA) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 115/115, axe/bố cục 15/15) đã lên main và triển khai production 2026-12-21 (b3f614a; sao lưu `deploy/backups/truoc-b3f614a-20261221-092043.dump`, image cũ gắn tag `truoc-b3f614a`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-301, M-149, M-101 …
+- **Việc tiếp theo:** M-123 (khung tài khoản tài nguyên) qua đủ phép thử ngày 2026-12-21 (web, vitest 99/99, Release, Debug, unit 11, contract 11, integration 134/134, E2E 115/115, axe/bố cục 4+2+2+7) đã lên main và triển khai production 2026-12-21 (a5f5d00; sao lưu `deploy/backups/truoc-a5f5d00-20261221-074252.dump`, image cũ gắn tag `truoc-a5f5d00`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-146 chờ BlueID (B-32). M-149 (điện thoại của tài nguyên) và sửa M-123 theo hợp đồng 8.6 (mã lỗi `resource_capacity_invalid`/`resource_location_invalid`, sức chứa không bỏ được, `""` bỏ vị trí) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 115/115, axe/bố cục 15/15) và đã lên main; chờ OK triển khai. M-244 (xuất tiến độ thiết lập) và M-245 (bước bật MFA) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 115/115, axe/bố cục 15/15) đã lên main và triển khai production 2026-12-21 (b3f614a; sao lưu `deploy/backups/truoc-b3f614a-20261221-092043.dump`, image cũ gắn tag `truoc-b3f614a`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-301, M-149, M-101 …
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
@@ -504,7 +504,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 54. **M-181** (Billing, Một phần) — Billing notifications — Get invoices in email attachments; Add account payable contact: Thư hoá đơn mới kèm PDF khi chọn xong nhà cung cấp thanh toán.
 55. ~~**M-244** (Setup, Một phần) — Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel): Xuất CSV tiến độ các bước hướng dẫn.~~ Xong 2026-12-21.
 56. ~~**M-245** (Setup, Một phần) — Setup — Setup page overview: Thêm bước "bật MFA" (A-061) vào hướng dẫn thiết lập.~~ Xong 2026-12-21.
-57. **M-149** (Resources, Một phần) — Rooms & equipment > Add resource — Fields: Room or Equipment, Name, Email, Capacity, Location, Phone number: Kiểm trường của `resource-accounts`; thêm điện thoại nếu BlueID nhận.
+57. ~~**M-149** (Resources, Một phần) — Rooms & equipment > Add resource — Fields: Room or Equipment, Name, Email, Capacity, Location, Phone number: Kiểm trường của `resource-accounts`; thêm điện thoại nếu BlueID nhận.~~ Xong 2026-12-21.
 58. **M-301** (Admin centers, Một phần) — Admin centers — Security / Compliance (specialist workspaces): Trang "Bảo mật" gộp đăng nhập thất bại, độ phủ MFA (A-080) và nhật ký (A-081).
 
 ### Cần sản phẩm khác

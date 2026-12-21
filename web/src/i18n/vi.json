@@ -447,7 +447,9 @@
     "feedback_empty": "Chọn số sao hoặc viết vài chữ",
     "page_invalid": "Địa chỉ trang không hợp lệ",
     "target_sku_invalid": "Chọn một gói khác để đổi sang",
-    "cancel_not_confirmed": "Gõ đúng mã gói để xác nhận"
+    "cancel_not_confirmed": "Gõ đúng mã gói để xác nhận",
+    "resource_capacity_invalid": "Sức chứa của phòng từ 1 đến 100 000 và không bỏ được; chỉ phòng mới có sức chứa.",
+    "resource_location_invalid": "Chỉ phòng, thiết bị và hộp thư dùng chung mới đặt được vị trí."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",

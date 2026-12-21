@@ -51,6 +51,7 @@ public sealed class FakeUser
     public string? ResourceKind { get; set; }
     public int? Capacity { get; set; }
     public string? Location { get; set; }
+    public string? BusinessPhone { get; set; }
 
     /// <summary>Guests: invitation state and when access ends (/admin/v1/guests, contract 1.23).</summary>
     public string InvitationState { get; set; } = "ACCEPTED";

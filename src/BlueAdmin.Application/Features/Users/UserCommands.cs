@@ -216,7 +216,7 @@ public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediat
             if (!UpdateUser.Editable.Contains(key)) throw AppException.Invalid("field_not_editable", key);
             if (key == "capacity")
             {
-                if (value.ValueKind == JsonValueKind.Null) { changes[key] = null; continue; }
+                // Contract 8.6: a room's capacity can change but not be removed.
                 if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var capacity) || capacity is < 1 or > 100_000) throw AppException.Invalid("capacity_invalid", key);
                 changes[key] = capacity;
                 continue;
@@ -231,7 +231,8 @@ public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediat
                 changes[key] = s ?? "";
                 continue;
             }
-            changes[key] = string.IsNullOrEmpty(s) ? null : s;
+            // Contract 8.6: "" removes a resource account's location.
+            changes[key] = key == "location" ? s ?? "" : string.IsNullOrEmpty(s) ? null : s;
         }
         if (changes.TryGetValue("managerId", out var mgr) && Equals(mgr, r.Id)) throw AppException.Invalid("manager_self", "managerId");
         (await directory.PatchUserAsync(r.Id, r.ETag, changes, new AuditInfo("user.update", "user", r.Id, null,
