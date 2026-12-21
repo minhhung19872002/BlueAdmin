@@ -215,7 +215,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-143 | Roles > Administrative units — Create or delete administrative units | Có | `/roles/org-units` (A-032) | L/entra/identity/role-based-access-control/administrative-units |
 | M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — cần yêu cầu mới sang BlueID | L/entra/identity/role-based-access-control/administrative-units |
 | M-145 | Roles > Administrative units — Assign administrative unit-scoped administrators | Có | Giao vai trò cho đơn vị (A-032) | L/entra/identity/role-based-access-control/administrative-units |
-| M-146 | Roles > Administrative units — AU-scoped admin abilities | Một phần | BlueID áp phạm vi `ORG_UNIT`; chưa kiểm giao diện thu hẹp theo phạm vi | L/entra/identity/role-based-access-control/administrative-units |
+| M-146 | Roles > Administrative units — AU-scoped admin abilities | Một phần | BlueID áp phạm vi `ORG_UNIT`; giao diện thu hẹp theo đơn vị **Chờ BlueID (B-32)**: hợp đồng 1.41 mục 5.3 không đưa vai trò theo đơn vị vào `bid_admin_roles`, nên BlueAdmin không biết đơn vị của người đăng nhập và người chỉ có vai trò theo đơn vị chưa vào được (2026-12-21) | L/entra/identity/role-based-access-control/administrative-units |
 | M-147 | Roles — Privileged Identity Management (just-in-time roles) | Ngoài phạm vi | Thuộc cổng quản trị BlueID (như Entra), không ở admin center | L/entra/id-governance/privileged-identity-management/pim-configure |
 
 ## 6. Resources
@@ -469,7 +469,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 20. ~~**M-139**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
 21. ~~**M-141**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
-22. **M-146** (Roles, Một phần) — Roles > Administrative units — AU-scoped admin abilities: Ẩn/khóa thao tác ngoài đơn vị khi người dùng chỉ có vai trò theo đơn vị.
+22. ~~**M-146** (Roles, Một phần) — Roles > Administrative units — AU-scoped admin abilities~~ — chờ BlueID (B-32), 2026-12-21.
 23. ~~**M-205**~~ (Domains / Integrated apps, Xong 2026-12-16) — Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents): Bảng "điều khiển được gì" theo loại ứng dụng trong trang trợ giúp của Ứng dụng tích hợp.
 24. ~~**M-215**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Adoption Score: Công tắc "Điểm áp dụng" ở Cài đặt › Dịch vụ (lưu `org_prefs`, ẩn trang khi tắt).
 25. ~~**M-218**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Microsoft 365 Groups: Như chính sách nhóm không chủ.
@@ -509,9 +509,10 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 
 ### Cần sản phẩm khác
 
-Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-32).
+Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-33).
 
 - **BlueID**
+  - M-146 — Roles > Administrative units — AU-scoped admin abilities (B-32)
   - M-054 — Users > Active users — Filter set: standard filters (cần yêu cầu mới)
   - M-056 — Users > Active users — Custom filter "Other conditions" (cần yêu cầu mới)
   - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (cần yêu cầu mới)
