@@ -160,7 +160,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-098 | Users > Guest users — Guest list | Có | `/users/guests` (A-016) | L/microsoft-365/admin/add-users/about-guest-users |
 | M-099 | Users > Guest users — Delete a user (remove guest) | Có | Gỡ khách (A-016) | L/microsoft-365/admin/create-groups/manage-guest-access-in-groups |
 | M-100 | Users > Deleted users — Restore user (single or multi) | Có | Khôi phục từng người hoặc chọn nhiều người rồi **Restore N users** (chạy nền, kết quả từng người); khác: đặt mật khẩu mới là bước riêng (Reset password, tối đa 20 người) vì khôi phục ở BlueID không nhận mật khẩu; E2E `Restores_several_deleted_users_in_one_go` (2026-12-14) | L/microsoft-365/admin/add-users/restore-user |
-| M-101 | Users > Deleted users — Username conflict handling | Một phần | BlueID xử lý; BlueAdmin chỉ hiện lỗi — chưa có bước đổi tên khi trùng — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/restore-user |
+| M-101 | Users > Deleted users — Username conflict handling | Một phần | BlueID xử lý; BlueAdmin chỉ hiện lỗi — bước chọn tên mới khi trùng **Chờ BlueID (B-33)**: hợp đồng 1.41 không nói `restore` làm gì khi tên đã có chủ, cũng không nhận tên mới (2026-12-21) | L/microsoft-365/admin/add-users/restore-user |
 | M-102 | Users > Deleted users — Proxy-address conflict handling | Một phần | Như trên; chưa kiểm được cách BlueID gỡ địa chỉ trùng — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/restore-user |
 | M-103 | Users (sync) — Microsoft Entra preparation page / directory sync link | Có | `/health/directory-sync` (A-069); cài đặt ở cổng BlueID | L/microsoft-365/enterprise/set-up-directory-synchronization |
 
@@ -461,7 +461,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 11. ~~**M-066**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Licenses step + Review > Add users: Bước "Giấy phép cho mọi dòng" trước khi chạy nhập CSV.
 12. **M-056** (Users, Một phần) — Users > Active users — Custom filter "Other conditions": Chế độ xem "đồng bộ" theo nguồn SCIM khi BlueID trả trường nguồn.
 13. **M-079** (Users, Một phần) — User pane > Account tab — Manage username and email: Phần bí danh trong khung người khi BlueID có API.
-14. **M-101** (Users, Một phần) — Users > Deleted users — Username conflict handling: Khi BlueID báo trùng tên, hỏi tên mới rồi khôi phục lại.
+14. ~~**M-101** (Users, Một phần) — Users > Deleted users — Username conflict handling~~ — chờ BlueID (B-33), 2026-12-21.
 15. ~~**M-108**~~ (Teams & groups, Xong 2026-12-14) — Active teams & groups — Filter > Ownerless groups: Lọc "không có chủ" (đếm chủ từ BlueID; nếu BlueID không lọc được thì lọc phía BlueAdmin theo trang).
 16. ~~**M-133**~~ (Teams & groups, Xong phần BlueAdmin 2026-12-16) — Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard): Việc nền: tìm nhóm không chủ, thư mời thành viên làm chủ (người gửi A-068), cấu hình ở Nhóm › Chính sách.
 17. ~~**M-109**~~ (Teams & groups, Xong 2026-12-14) — Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group: Tách biểu mẫu tạo nhóm thành các bước Cơ bản → Chủ → Thành viên → Cài đặt → Xem lại.
@@ -509,7 +509,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 
 ### Cần sản phẩm khác
 
-Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-33).
+Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-34).
 
 - **BlueID**
   - M-146 — Roles > Administrative units — AU-scoped admin abilities (B-32)
@@ -520,7 +520,7 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-075 — User pane (header) — Change photo (cần yêu cầu mới)
   - M-079 — User pane > Account tab — Manage username and email (cần yêu cầu mới)
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (cần yêu cầu mới)
-  - M-101 — Users > Deleted users — Username conflict handling (cần yêu cầu mới)
+  - M-101 — Users > Deleted users — Username conflict handling (B-33)
   - M-102 — Users > Deleted users — Proxy-address conflict handling (cần yêu cầu mới)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
   - M-113 — Group pane > General tab — Email addresses > Edit (primary + aliases) (cần yêu cầu mới)
