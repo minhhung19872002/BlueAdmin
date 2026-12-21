@@ -439,7 +439,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
   sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
 - **Đã deploy** `03582d7` (2026-12-20, người dùng đồng ý): Billing M-162, M-166; không migration; sao lưu `deploy/backups/truoc-03582d7-20261220-005556.dump`, image cũ `truoc-03582d7`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
-- **Việc tiếp theo:** tạm dừng 2026-12-20 theo lời Hung (máy tắt). M-123 (khung tài khoản tài nguyên) commit ở nhánh `wip/resource-account`, chưa push main, chưa triển khai: web, vitest 99/99, Release, Debug, unit 11, contract 11 xanh; integration bị hệ thống dừng vì thiếu RAM nên còn phải chạy integration, E2E và axe/bố cục rồi mới nhập main. M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-146, M-054 …
+- **Việc tiếp theo:** M-123 (khung tài khoản tài nguyên) qua đủ phép thử ngày 2026-12-21 (web, vitest 99/99, Release, Debug, unit 11, contract 11, integration 134/134, E2E 115/115, axe/bố cục 4+2+2+7) và đã lên main; chờ OK triển khai. M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-146, M-054 …
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
