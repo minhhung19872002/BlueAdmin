@@ -192,7 +192,22 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
         steps["dns"].GetProperty("state").GetString().Should().Be("Todo");
         steps["users"].GetProperty("state").GetString().Should().Be("Done");
         steps.Should().ContainKey("migrateMail");
-        guide.GetProperty("total").GetInt32().Should().Be(4);
+        steps["mfa"].GetProperty("state").GetString().Should().Be("Todo", "the fake tenant does not require MFA");
+        steps["mfa"].GetProperty("url").GetString().Should().Be("/settings/security");
+        guide.GetProperty("total").GetInt32().Should().Be(5);
+
+        // docs/11 M-245: the MFA step is done once the tenant policy requires a second step.
+        fx.BlueId.Policies[BlueAdminFixture.TenantA + "/mfa"] = new System.Text.Json.Nodes.JsonObject { ["required"] = true, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30 };
+        try
+        {
+            var after = await b.GetJsonAsync<JsonElement>("/api/setup");
+            after.GetProperty("steps").EnumerateArray().Single(s => s.GetProperty("key").GetString() == "mfa").GetProperty("state").GetString().Should().Be("Done");
+            after.GetProperty("done").GetInt32().Should().Be(guide.GetProperty("done").GetInt32() + 1);
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/mfa", out _);
+        }
 
         using var plain = await fx.SignInAsync(fx.HelpdeskAdmin);
         (await plain.GetAsync("/api/setup")).StatusCode.Should().Be(HttpStatusCode.Forbidden);

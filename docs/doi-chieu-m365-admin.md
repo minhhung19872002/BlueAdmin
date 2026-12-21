@@ -125,6 +125,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - Billing (2026-12-16, docs/11 M-156, M-159, M-161): yêu cầu **giảm ghế**, **đổi sang gói khác** và **huỷ gói** (gõ lại mã gói để xác nhận) thành yêu cầu thương mại cho người điều hành, có nhật ký.
 - Billing (2026-12-20, docs/11 M-162, M-166): gói bị treo hoặc hết hạn có nút **Kích hoạt lại** (mở yêu cầu gia hạn với số ghế cũ); trang Giấy phép có nút **Gán** trên từng SKU, chọn tối đa 20 người và nhóm một lần.
 - Hộp thư dùng chung, phòng, thiết bị (2026-12-20, docs/11 M-123): khung tài khoản tài nguyên sửa tên; phòng sửa sức chứa, mọi loại sửa vị trí; ẩn đặt lại mật khẩu, chặn đăng nhập, thu hồi phiên, MFA (tài khoản không đăng nhập).
+- Hướng dẫn thiết lập (2026-12-21, docs/11 M-244, M-245): thêm bước "Bật xác thực đa yếu tố" (xong khi `policies/mfa` có `required`, mở Cài đặt › Bảo mật); nút "Xuất tiến độ" tải CSV mọi bước (tên, trạng thái, chi tiết theo ngôn ngữ đang dùng; UTF-8 có BOM; ô bắt đầu bằng = + - @ được chặn công thức).
 
 ## Rà lần cuối (Phase 10, 2026-12-07, hợp đồng BlueID 1.25)
 

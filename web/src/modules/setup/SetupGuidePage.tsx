@@ -1,5 +1,5 @@
 import { Alert, App, Button, Input, List, Progress, Segmented, Space, Tag, Typography } from 'antd';
-import { StarFilled, StarOutlined } from '@ant-design/icons';
+import { DownloadOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { useSetupGuide } from '../../api/billing';
 import { useMe, useSavePrefs } from '../../api/me';
 import { errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
+import { downloadCsv } from '../../lib/csv';
 import { fold } from '../../lib/settingsSearch';
 
 type Show = 'all' | 'todo' | 'done' | 'favorites';
@@ -39,6 +40,12 @@ export function SetupGuidePage() {
     const text = fold(`${t(`setup.step.${s.key}.title`)} ${t(`setup.step.${s.key}.help`, { detail: s.detail ?? '' })}`);
     return words.every((w) => text.includes(w));
   });
+  // docs/11 M-244: export the progress of every step (not only the filtered ones) for a spreadsheet.
+  const exportProgress = () =>
+    downloadCsv(t('setup.export.file'), [
+      [t('setup.export.step'), t('setup.export.state'), t('setup.export.detail')],
+      ...(d?.steps ?? []).map((s) => [t(`setup.step.${s.key}.title`), t(`setup.state.${s.state}`, { defaultValue: s.state }), t(`setup.step.${s.key}.help`, { detail: s.detail ?? '' })]),
+    ]);
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
@@ -61,6 +68,9 @@ export function SetupGuidePage() {
           onChange={(e) => setSearch(e.target.value)}
           onSearch={setSearch}
         />
+        <Button icon={<DownloadOutlined />} disabled={!d} onClick={exportProgress}>
+          {t('setup.export.button')}
+        </Button>
       </Space>
       <List
         loading={guide.isFetching}

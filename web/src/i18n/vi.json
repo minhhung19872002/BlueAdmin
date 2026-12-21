@@ -1202,6 +1202,10 @@
       "migrateMail": {
         "title": "Chuyển thư cũ sang",
         "help": "Nhập thư bằng công cụ của {{detail}}."
+      },
+      "mfa": {
+        "title": "Bật xác thực đa yếu tố",
+        "help": "Yêu cầu mọi người đăng nhập thêm một bước, như ứng dụng xác thực hoặc khoá mật mã."
       }
     },
     "filter": {
@@ -1214,7 +1218,14 @@
       "none": "Không có bước nào khớp.",
       "noFavorites": "Chưa có bước yêu thích. Chọn ngôi sao cạnh một bước để giữ nó ở đây."
     },
-    "favorite": "Yêu thích: {{step}}"
+    "favorite": "Yêu thích: {{step}}",
+    "export": {
+      "button": "Xuất tiến độ",
+      "file": "tien-do-thiet-lap",
+      "step": "Bước",
+      "state": "Trạng thái",
+      "detail": "Chi tiết"
+    }
   },
   "fields": {
     "sensitive": "Cần đăng nhập lại",

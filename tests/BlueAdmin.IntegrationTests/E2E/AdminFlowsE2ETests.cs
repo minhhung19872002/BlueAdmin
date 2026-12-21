@@ -1750,6 +1750,15 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await stars.First.WaitForAsync(new() { Timeout = 20_000 });
             var steps = await stars.CountAsync();
             var name = (await stars.Nth(1).GetAttributeAsync("aria-label"))!;
+            // docs/11 M-245, M-244: the MFA step is listed and the whole guide exports to CSV.
+            await page.GetByText("Turn on multifactor authentication", new() { Exact = true }).WaitForAsync();
+            var download = await page.RunAndWaitForDownloadAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Export progress" }).ClickAsync());
+            download.SuggestedFilename.Should().Be("setup-progress.csv");
+            var bytes = await File.ReadAllBytesAsync((await download.PathAsync())!);
+            bytes.Take(3).Should().Equal([(byte)0xEF, (byte)0xBB, (byte)0xBF], "a BOM so spreadsheet apps read accents");
+            var csv = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+            csv.Should().StartWith("Step,Status,Details\r\n").And.Contain("Turn on multifactor authentication,To do,");
+            csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length.Should().Be(steps + 1, "one row per step plus the header");
             await page.Locator(".ant-segmented-item-label").GetByText("Favorites", new() { Exact = true }).ClickAsync();
             await page.GetByText("No favorites yet.", new() { Exact = false }).WaitForAsync();
             await page.Locator(".ant-segmented-item-label").GetByText("All", new() { Exact = true }).ClickAsync();

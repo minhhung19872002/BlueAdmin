@@ -1202,6 +1202,10 @@
       "migrateMail": {
         "title": "Move existing email",
         "help": "Import mail with {{detail}}'s own tool."
+      },
+      "mfa": {
+        "title": "Turn on multifactor authentication",
+        "help": "Require everyone to sign in with a second step, such as an authenticator app or a passkey."
       }
     },
     "filter": {
@@ -1214,7 +1218,14 @@
       "none": "No step matches.",
       "noFavorites": "No favorites yet. Select the star next to a step to keep it here."
     },
-    "favorite": "Favorite: {{step}}"
+    "favorite": "Favorite: {{step}}",
+    "export": {
+      "button": "Export progress",
+      "file": "setup-progress",
+      "step": "Step",
+      "state": "Status",
+      "detail": "Details"
+    }
   },
   "fields": {
     "sensitive": "Needs a fresh sign-in",

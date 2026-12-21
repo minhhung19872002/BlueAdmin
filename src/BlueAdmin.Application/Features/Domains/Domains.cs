@@ -157,8 +157,8 @@ public sealed record SetupGuideDto(IReadOnlyList<SetupStep> Steps, int Done, int
 
 public sealed record GetSetupGuide : IRequest<SetupGuideDto>;
 
-/// <summary>Steps computed live from the sources (no stored checklist): own domain, DNS of each product, users, mail migration.</summary>
-public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IProductAdmin products, ISender mediator) : IRequestHandler<GetSetupGuide, SetupGuideDto>
+/// <summary>Steps computed live from the sources (no stored checklist): own domain, DNS of each product, users, MFA for everyone, mail migration.</summary>
+public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products, ISender mediator) : IRequestHandler<GetSetupGuide, SetupGuideDto>
 {
     public async Task<SetupGuideDto> Handle(GetSetupGuide request, CancellationToken ct)
     {
@@ -185,6 +185,19 @@ public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IProductAdm
         steps.Add(users.IsOk
             ? new SetupStep("users", (users.Value!.Count ?? users.Value.Items.Count) > 1 ? "Done" : "Todo", null, "/users", null)
             : new SetupStep("users", users.State.ToString(), users.Reason, "/users", null));
+
+        // docs/11 M-245: "Turn on multifactor authentication" — done when the tenant MFA policy requires it (contract 1.23, policies/mfa).
+        if (blueIdAdmin.AdminApiEnabled)
+        {
+            var mfa = await blueIdAdmin.GetPolicyAsync("mfa", ct);
+            steps.Add(mfa.IsOk
+                ? new SetupStep("mfa", mfa.Value.TryGetProperty("required", out var required) && required.ValueKind == System.Text.Json.JsonValueKind.True ? "Done" : "Todo", null, "/settings/security", null)
+                : new SetupStep("mfa", mfa.State.ToString(), mfa.Reason, "/settings/security", null));
+        }
+        else
+        {
+            steps.Add(new SetupStep("mfa", "AwaitingBlueId", "B-02", "/settings/security", null));
+        }
 
         var mail = products.Products.FirstOrDefault(p => p.Key == Systems.Mail);
         if (mail is not null)

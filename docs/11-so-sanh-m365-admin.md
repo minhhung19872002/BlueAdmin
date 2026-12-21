@@ -40,11 +40,11 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 5 | 0 | 1 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 2 | 2 | 0 | 1 | 0 | 5 |
-| 13. Setup | 2 | 2 | 0 | 0 | 2 | 6 |
+| 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 5 | 1 | 0 | 0 | 2 | 8 |
-| **Tổng** | **139** | **40** | **21** | **31** | **72** | **303** |
+| **Tổng** | **140** | **39** | **21** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -353,8 +353,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|
 | M-242 | Setup — Sign-in and security > Get your custom domain set up | Có | A-050, A-051 | L/microsoft-365/admin/setup/add-domain |
 | M-243 | Setup — Billing and licenses > Activate pay-as-you-go services | Ngoài phạm vi | Dịch vụ trả theo dùng của Microsoft | L/microsoft-365/backup/backup-setup |
-| M-244 | Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel) | Một phần | Hướng dẫn có tìm, lọc tiến độ, yêu thích (A-051); chưa xuất tiến độ | L/microsoft-365/admin/whats-new-in-preview |
-| M-245 | Setup — Setup page overview | Một phần | Tên miền, người dùng, chuyển thư (A-051, A-053), MFA ở Bảo mật; không DLP/bảo vệ ứng dụng di động | L/microsoft-365/admin/admin-overview/admin-center-overview |
+| M-244 | Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel) | Có | Hướng dẫn có tìm, lọc tiến độ, yêu thích (A-051); **xuất tiến độ ra CSV** (mọi bước, tên và trạng thái theo ngôn ngữ đang dùng, có BOM để mở bằng bảng tính — 2026-12-21, E2E `Marks_a_setup_step_as_favorite_and_filters_the_guide`) | L/microsoft-365/admin/whats-new-in-preview |
+| M-245 | Setup — Setup page overview | Một phần | Tên miền, người dùng, chuyển thư (A-051, A-053); **bước "Bật xác thực đa yếu tố"** xong khi chính sách MFA của tenant bắt buộc (`policies/mfa`, 2026-12-21, `Setup_guide_is_computed_from_sources`); không DLP/bảo vệ ứng dụng di động | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-246 | Setup — Verify nonprofit/education status; Become an admin | Ngoài phạm vi | Xác minh tổ chức phi lợi nhuận/giáo dục của Microsoft | L/microsoft-365/admin/setup/domains-faq |
 | M-247 | Setup (small business) — Business Standard setup: domain, users, Outlook, import email | Có | A-051; chuyển thư A-053 | L/microsoft-365/admin/setup/o365-setup-wizard-and-setup-page |
 
@@ -439,7 +439,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `185585e` (2026-12-20, người dùng đồng ý): M-005, M-011, M-012, M-013, M-018, Billing M-156, M-159, M-161; migration `AdminFeedback` đã chạy;
   sao lưu `deploy/backups/truoc-185585e-20261220-000330.dump`, image cũ gắn nhãn `truoc-185585e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
 - **Đã deploy** `03582d7` (2026-12-20, người dùng đồng ý): Billing M-162, M-166; không migration; sao lưu `deploy/backups/truoc-03582d7-20261220-005556.dump`, image cũ `truoc-03582d7`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại.
-- **Việc tiếp theo:** M-123 (khung tài khoản tài nguyên) qua đủ phép thử ngày 2026-12-21 (web, vitest 99/99, Release, Debug, unit 11, contract 11, integration 134/134, E2E 115/115, axe/bố cục 4+2+2+7) đã lên main và triển khai production 2026-12-21 (a5f5d00; sao lưu `deploy/backups/truoc-a5f5d00-20261221-074252.dump`, image cũ gắn tag `truoc-a5f5d00`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-146, M-054 …
+- **Việc tiếp theo:** M-123 (khung tài khoản tài nguyên) qua đủ phép thử ngày 2026-12-21 (web, vitest 99/99, Release, Debug, unit 11, contract 11, integration 134/134, E2E 115/115, axe/bố cục 4+2+2+7) đã lên main và triển khai production 2026-12-21 (a5f5d00; sao lưu `deploy/backups/truoc-a5f5d00-20261221-074252.dump`, image cũ gắn tag `truoc-a5f5d00`; không có migration; healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại). M-146 chờ BlueID (B-32). M-244 (xuất tiến độ thiết lập) và M-245 (bước bật MFA) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 115/115, axe/bố cục 15/15) và đã lên main; chờ OK triển khai. M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email). Sau đó M-301, M-149, M-101 …
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
@@ -502,8 +502,8 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 52. **M-169** (Billing, Chưa) — Billing > Licenses — Errors & Issues tab (retry, View errors and issues): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 53. **M-170** (Billing, Chưa) — Billing > Licenses — Requests tab (approve/deny; Connect your request process): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 54. **M-181** (Billing, Một phần) — Billing notifications — Get invoices in email attachments; Add account payable contact: Thư hoá đơn mới kèm PDF khi chọn xong nhà cung cấp thanh toán.
-55. **M-244** (Setup, Một phần) — Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel): Xuất CSV tiến độ các bước hướng dẫn.
-56. **M-245** (Setup, Một phần) — Setup — Setup page overview: Thêm bước "bật MFA" (A-061) vào hướng dẫn thiết lập.
+55. ~~**M-244** (Setup, Một phần) — Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel): Xuất CSV tiến độ các bước hướng dẫn.~~ Xong 2026-12-21.
+56. ~~**M-245** (Setup, Một phần) — Setup — Setup page overview: Thêm bước "bật MFA" (A-061) vào hướng dẫn thiết lập.~~ Xong 2026-12-21.
 57. **M-149** (Resources, Một phần) — Rooms & equipment > Add resource — Fields: Room or Equipment, Name, Email, Capacity, Location, Phone number: Kiểm trường của `resource-accounts`; thêm điện thoại nếu BlueID nhận.
 58. **M-301** (Admin centers, Một phần) — Admin centers — Security / Compliance (specialist workspaces): Trang "Bảo mật" gộp đăng nhập thất bại, độ phủ MFA (A-080) và nhật ký (A-081).
 
