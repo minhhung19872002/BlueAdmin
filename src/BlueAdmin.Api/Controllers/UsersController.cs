@@ -197,6 +197,22 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersWrite)]
     public Task<DirectoryUser> Rename(string id, [FromBody] RenameBody body, CancellationToken ct) => mediator.Send(new RenameUser(id, body.UserNameLocalPart, body.Domain), ct);
 
+    [HttpPost("{id}/aliases")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> AddAlias(string id, [FromBody] RenameBody body, CancellationToken ct)
+    {
+        await mediator.Send(new AddUserAlias(id, body.UserNameLocalPart, body.Domain), ct);
+        return NoContent();
+    }
+
+    [HttpDelete("{id}/aliases/{address}")]
+    [RequirePermission(Permission.UsersWrite)]
+    public async Task<IActionResult> RemoveAlias(string id, string address, CancellationToken ct)
+    {
+        await mediator.Send(new RemoveUserAlias(id, address), ct);
+        return NoContent();
+    }
+
     public sealed record ResetPasswordsBody(IReadOnlyList<string> UserIds, bool MustChange = true);
 
     [HttpPost("reset-passwords")]

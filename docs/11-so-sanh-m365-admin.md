@@ -30,8 +30,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 18 | 1 | 0 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
-| 4. Teams & groups | 18 | 7 | 5 | 3 | 0 | 33 |
+| 3. Users | 36 | 11 | 3 | 2 | 0 | 52 |
+| 4. Teams & groups | 19 | 7 | 4 | 3 | 0 | 33 |
 | 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 11 | 1 | 4 | 14 | 3 | 33 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **143** | **36** | **21** | **31** | **72** | **303** |
+| **Tổng** | **145** | **35** | **20** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -134,11 +134,11 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-072 | Users > Active users (multi-select) — Change domains | Có | Actions › Change domains: chạy nền, mỗi người giữ phần tên và chuyển sang tên miền đã xác minh (đổi tên đăng nhập A-013, tên cũ thành bí danh, mỗi lần một dòng kiểm toán); `Bulk_change_domain_keeps_user_names_and_moves_them_to_the_new_domain`, E2E `Moves_selected_people_to_another_domain` (2026-12-14) | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
 | M-073 | Users > Active users (multi-select) — ⋯ > Delete user | Có | Xoá hàng loạt chạy nền (A-010) | L/microsoft-365/admin/add-users/delete-a-user |
 | M-074 | Users > Active users — Priority accounts page (Tag accounts / Remove tag) | Chưa | Không có tài khoản ưu tiên — cần yêu cầu mới sang BlueID; cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/security-and-compliance/priority-accounts |
-| M-075 | User pane (header) — Change photo | Chưa | Không có ảnh đại diện trong khung người — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/change-user-profile-photos |
+| M-075 | User pane (header) — Change photo | Chưa | Không có ảnh đại diện trong khung người — **Chờ BlueID (B-34)**: có `PUT/DELETE users/{id}/photo` nhưng hợp đồng 1.42 chưa mô tả thân của nó (2026-12-22) | L/microsoft-365/admin/add-users/change-user-profile-photos |
 | M-076 | User pane (header) — Reset password | Có | A-013 `ResetPasswordDialog` (hiện một lần); không in PDF | L/microsoft-365/admin/add-users/reset-passwords |
 | M-077 | User pane (header) — Block sign-in | Có | A-013 chặn/bỏ chặn | L/microsoft-365/admin/add-users/remove-former-employee-step-1 |
 | M-078 | User pane (header) — Delete user | Có | A-015 (xoá mềm) + trình nghỉ việc A-017 (giấy phép, hộp thư, tệp) | L/microsoft-365/admin/add-users/delete-a-user |
-| M-079 | User pane > Account tab — Manage username and email | Một phần | Đổi tên đăng nhập (A-013 `RenameDialog`); chưa thêm/xoá bí danh, đặt địa chỉ chính — bí danh ở BlueID (P-MAIL-04) — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/change-a-user-name-and-email-address |
+| M-079 | User pane > Account tab — Manage username and email | Có | Khung người › "Quản lý địa chỉ email" (`AddressesDialog`): thêm/gỡ địa chỉ phụ trên tên miền đã xác minh (hợp đồng 8.7); địa chỉ chính là tên đăng nhập, đổi bằng `RenameDialog` (tên cũ thành địa chỉ phụ) (2026-12-22) | L/microsoft-365/admin/add-users/change-a-user-name-and-email-address |
 | M-080 | User pane > Account tab — Manage contact information | Có | Hồ sơ sửa có ETag (A-013) | L/microsoft-365/admin/add-users/change-a-user-name-and-email-address |
 | M-081 | User pane > Account tab — Sign out of all sessions | Có | A-013 "Sign out of all sessions" | L/microsoft-365/admin/add-users/remove-former-employee-step-1 |
 | M-082 | User pane > Account tab — Groups > Manage groups > Assign memberships | Có | Nút "Manage groups" trong khung người: thêm vào/bỏ khỏi nhóm (trừ nhóm động) qua API thành viên nhóm, có kiểm toán; E2E `Adds_a_person_to_a_group_and_takes_them_out_from_their_panel` (2026-12-14) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
@@ -188,7 +188,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-121 | Teams & groups > Deleted groups — Restore group | Có | `/groups/deleted` (A-024, B-19) | L/microsoft-365/admin/create-groups/restore-deleted-group |
 | M-122 | Teams & groups > Shared mailboxes — + Add a shared mailbox | Có | `/groups/shared-mailboxes` (A-025) | L/microsoft-365/admin/email/create-a-shared-mailbox |
 | M-123 | Shared mailbox pane — Basic information > Edit | Có | Khung tài khoản tài nguyên sửa tên như người dùng, phòng sửa thêm sức chứa và vị trí (`PATCH` với `capacity`, `location`, hợp đồng 8.6); không có nút mật khẩu/chặn/phiên/MFA vì tài khoản không đăng nhập (2026-12-20) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
-| M-124 | Shared mailbox pane — Email addresses > Edit | Chưa | Chưa sửa địa chỉ/bí danh hộp thư dùng chung — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/email/configure-a-shared-mailbox |
+| M-124 | Shared mailbox pane — Email addresses > Edit | Có | Cùng hộp "Quản lý địa chỉ email" như M-079, cho hộp thư dùng chung, phòng và thiết bị (2026-12-22) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-125 | Shared mailbox pane — Members > Edit (Add members / Remove member) | Có | Quyền truy cập ở thẻ BlueMail (A-021, A-025) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-126 | Shared mailbox pane — Manage mailbox permissions (Read and manage / Send as / Send on behalf) | Có | Đọc toàn quyền / gửi với tư cách / gửi thay (P-MAIL-04) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-127 | Shared mailbox pane — Email forwarding > Edit | Một phần | Thẻ BlueMail của tài nguyên chỉ khai quyền truy cập (P-MAIL-04) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/configure-a-shared-mailbox |
@@ -215,7 +215,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-143 | Roles > Administrative units — Create or delete administrative units | Có | `/roles/org-units` (A-032) | L/entra/identity/role-based-access-control/administrative-units |
 | M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — cần yêu cầu mới sang BlueID | L/entra/identity/role-based-access-control/administrative-units |
 | M-145 | Roles > Administrative units — Assign administrative unit-scoped administrators | Có | Giao vai trò cho đơn vị (A-032) | L/entra/identity/role-based-access-control/administrative-units |
-| M-146 | Roles > Administrative units — AU-scoped admin abilities | Một phần | BlueID áp phạm vi `ORG_UNIT`; giao diện thu hẹp theo đơn vị **Chờ BlueID (B-32)**: hợp đồng 1.41 mục 5.3 không đưa vai trò theo đơn vị vào `bid_admin_roles`, nên BlueAdmin không biết đơn vị của người đăng nhập và người chỉ có vai trò theo đơn vị chưa vào được (2026-12-21) | L/entra/identity/role-based-access-control/administrative-units |
+| M-146 | Roles > Administrative units — AU-scoped admin abilities | Một phần | BlueID áp phạm vi `ORG_UNIT`; giao diện chưa thu hẹp theo đơn vị; BlueID đã có `GET me/admin-access` (B-32, hợp đồng 1.42), BlueAdmin chưa nối. Trước đó hợp đồng 1.41 mục 5.3 không đưa vai trò theo đơn vị vào `bid_admin_roles`, nên BlueAdmin không biết đơn vị của người đăng nhập và người chỉ có vai trò theo đơn vị chưa vào được (2026-12-21) | L/entra/identity/role-based-access-control/administrative-units |
 | M-147 | Roles — Privileged Identity Management (just-in-time roles) | Ngoài phạm vi | Thuộc cổng quản trị BlueID (như Entra), không ở admin center | L/entra/id-governance/privileged-identity-management/pim-configure |
 
 ## 6. Resources
@@ -460,7 +460,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 10. ~~**M-064**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Add users via rows on the page: Lưới nhập trực tiếp dùng chung bộ kiểm dòng của A-012.
 11. ~~**M-066**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Licenses step + Review > Add users: Bước "Giấy phép cho mọi dòng" trước khi chạy nhập CSV.
 12. **M-056** (Users, Một phần) — Users > Active users — Custom filter "Other conditions": Chế độ xem "đồng bộ" theo nguồn SCIM khi BlueID trả trường nguồn.
-13. **M-079** (Users, Một phần) — User pane > Account tab — Manage username and email: Phần bí danh trong khung người khi BlueID có API.
+13. ~~**M-079**~~ (Users, Xong 2026-12-22) — User pane > Account tab — Manage username and email: Phần bí danh trong khung người khi BlueID có API.
 14. ~~**M-101** (Users, Một phần) — Users > Deleted users — Username conflict handling~~ — chờ BlueID (B-33), 2026-12-21.
 15. ~~**M-108**~~ (Teams & groups, Xong 2026-12-14) — Active teams & groups — Filter > Ownerless groups: Lọc "không có chủ" (đếm chủ từ BlueID; nếu BlueID không lọc được thì lọc phía BlueAdmin theo trang).
 16. ~~**M-133**~~ (Teams & groups, Xong phần BlueAdmin 2026-12-16) — Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard): Việc nền: tìm nhóm không chủ, thư mời thành viên làm chủ (người gửi A-068), cấu hình ở Nhóm › Chính sách.
@@ -469,7 +469,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 20. ~~**M-139**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
 21. ~~**M-141**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
-22. ~~**M-146** (Roles, Một phần) — Roles > Administrative units — AU-scoped admin abilities~~ — chờ BlueID (B-32), 2026-12-21.
+22. **M-146** (Roles, Một phần) — Roles > Administrative units — AU-scoped admin abilities — BlueID đã có (1.42), làm tiếp theo.
 23. ~~**M-205**~~ (Domains / Integrated apps, Xong 2026-12-16) — Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents): Bảng "điều khiển được gì" theo loại ứng dụng trong trang trợ giúp của Ứng dụng tích hợp.
 24. ~~**M-215**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Adoption Score: Công tắc "Điểm áp dụng" ở Cài đặt › Dịch vụ (lưu `org_prefs`, ẩn trang khi tắt).
 25. ~~**M-218**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Microsoft 365 Groups: Như chính sách nhóm không chủ.
@@ -512,20 +512,17 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-34).
 
 - **BlueID**
-  - M-146 — Roles > Administrative units — AU-scoped admin abilities (B-32)
   - M-054 — Users > Active users — Filter set: standard filters (cần yêu cầu mới)
   - M-056 — Users > Active users — Custom filter "Other conditions" (cần yêu cầu mới)
   - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (cần yêu cầu mới)
   - M-074 — Users > Active users — Priority accounts page (Tag accounts / Remove tag) (cần yêu cầu mới)
-  - M-075 — User pane (header) — Change photo (cần yêu cầu mới)
-  - M-079 — User pane > Account tab — Manage username and email (cần yêu cầu mới)
+  - M-075 — User pane (header) — Change photo (B-34)
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (cần yêu cầu mới)
   - M-101 — Users > Deleted users — Username conflict handling (B-33)
   - M-102 — Users > Deleted users — Proxy-address conflict handling (cần yêu cầu mới)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
   - M-113 — Group pane > General tab — Email addresses > Edit (primary + aliases) (cần yêu cầu mới)
   - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (cần yêu cầu mới)
-  - M-124 — Shared mailbox pane — Email addresses > Edit (cần yêu cầu mới)
   - M-132 — Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups (cần yêu cầu mới)
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
   - M-144 — Roles > Administrative units — Add or remove members (cần yêu cầu mới)

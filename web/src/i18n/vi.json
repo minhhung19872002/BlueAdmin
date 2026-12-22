@@ -452,7 +452,9 @@
     "resource_capacity_invalid": "Sức chứa của phòng từ 1 đến 100 000 và không bỏ được; chỉ phòng mới có sức chứa.",
     "resource_location_invalid": "Chỉ phòng, thiết bị và hộp thư dùng chung mới đặt được vị trí.",
     "push_endpoint_invalid": "Dịch vụ thông báo của trình duyệt này không được hỗ trợ.",
-    "push_keys_invalid": "Khoá thông báo của trình duyệt không hợp lệ. Hãy thử lại."
+    "push_keys_invalid": "Khoá thông báo của trình duyệt không hợp lệ. Hãy thử lại.",
+    "primary_address_kept": "Không gỡ được địa chỉ chính. Hãy đổi tên đăng nhập.",
+    "address_not_found": "Địa chỉ này không còn nữa."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -793,6 +795,20 @@
       "concealed": "Tổ chức đang ẩn tên trong báo cáo sử dụng nên không hiện mức dùng của từng người.",
       "noRow": "Không có hoạt động trong kỳ này",
       "none": "Chưa sản phẩm nào có báo cáo theo người"
+    },
+    "addresses": {
+      "label": "Địa chỉ email",
+      "open": "Quản lý địa chỉ email",
+      "title": "Địa chỉ email của {{name}}",
+      "help": "Thư gửi tới bất kỳ địa chỉ nào ở đây đều đến cùng một nơi. Muốn đổi địa chỉ chính, hãy đổi tên đăng nhập.",
+      "primary": "Chính",
+      "new": "Địa chỉ mới",
+      "add": "Thêm địa chỉ",
+      "added": "Đã thêm {{address}}",
+      "remove": "Gỡ {{address}}",
+      "removeTitle": "Gỡ {{address}}?",
+      "removeBody": "Thư gửi tới địa chỉ này sẽ không còn tới {{name}}.",
+      "removed": "Đã gỡ {{address}}"
     }
   },
   "operation": {

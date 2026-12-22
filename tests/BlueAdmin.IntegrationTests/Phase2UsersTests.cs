@@ -673,6 +673,44 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         (await helpdesk.SendAsync(HttpMethod.Post, $"/api/users/{id}/rename", new { userNameLocalPart = local + "3", domain = "acme.test" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
     [Fact]
+    public async Task Extra_addresses_are_added_and_removed_for_people_and_shared_mailboxes()
+    {
+        // docs/11 M-079 and M-124: BlueID holds the aliases (contract 8.7).
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var tag = Unique("al");
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "@acme.test", "Alias Person");
+        var shared = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "box@acme.test", "Alias Box");
+        shared.AccountType = "RESOURCE";
+        shared.ResourceKind = "SHARED_MAILBOX";
+        foreach (var u in new[] { person, shared })
+        {
+            var alias = $"{u.Upn.Split('@')[0]}.sales@acme.test";
+            (await b.SendAsync(HttpMethod.Post, $"/api/users/{u.Id}/aliases", new { userNameLocalPart = alias.Split('@')[0], domain = "ACME.test" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            var addresses = (await b.GetJsonAsync<JsonElement>("/api/users/" + u.Id)).GetProperty("user").GetProperty("addresses").EnumerateArray()
+                .Select(a => a.GetProperty("type").GetString() + ":" + a.GetProperty("address").GetString());
+            addresses.Should().Equal("PRIMARY:" + u.Upn, "ALIAS:" + alias);
+            (await fx.AuditCountAsync("user.alias.add", u.Id)).Should().Be(1);
+        }
+
+        var taken = await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/aliases", new { userNameLocalPart = tag + "box", domain = "acme.test" });
+        taken.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await taken.Content.ReadAsStringAsync()).Should().Contain("address_taken");
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/aliases", new { userNameLocalPart = "x", domain = "other.test" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/aliases", new { userNameLocalPart = "x..y", domain = "acme.test" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var primary = await b.SendAsync(HttpMethod.Delete, $"/api/users/{person.Id}/aliases/{Uri.EscapeDataString(person.Upn)}");
+        primary.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await primary.Content.ReadAsStringAsync()).Should().Contain("primary_address_kept");
+        using (var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin))
+        {
+            (await helpdesk.SendAsync(HttpMethod.Delete, $"/api/users/{person.Id}/aliases/{tag}.sales%40acme.test")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{person.Id}/aliases/{tag}.sales%40acme.test")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        person.Aliases.Should().BeEmpty();
+        (await fx.AuditCountAsync("user.alias.remove", person.Id)).Should().Be(1);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{person.Id}/aliases/{tag}.sales%40acme.test")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+    [Fact]
     public async Task Guests_are_invited_reviewed_and_removed_through_BlueID()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

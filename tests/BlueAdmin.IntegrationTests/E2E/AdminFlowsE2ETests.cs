@@ -1913,6 +1913,39 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     }
 
     /// <summary>docs/11 M-301: the security workspace shows BlueID's MFA coverage, failed sign-ins and the security policy changes made here.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_and_removes_an_extra_address_of_a_shared_mailbox(int width, int height)
+    {
+        // docs/11 M-079, M-124.
+        var tag = "box" + Guid.NewGuid().ToString("N")[..6];
+        var box = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Box " + tag);
+        box.AccountType = "RESOURCE";
+        box.ResourceKind = "SHARED_MAILBOX";
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + box.Id);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Manage email addresses" }).ClickAsync(new() { Timeout = 20_000 });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email addresses of Box " + tag });
+            await dialog.GetByLabel("New address", new() { Exact = true }).FillAsync(tag + ".sales");
+            await AssertAccessibleAsync(page, $"email addresses {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Add address" }).ClickAsync();
+            var remove = dialog.GetByRole(AriaRole.Button, new() { Name = $"Remove {tag}.sales@acme.test" });
+            await remove.WaitForAsync(new() { Timeout = 20_000 });
+            box.Aliases.Should().Equal(tag + ".sales@acme.test");
+            await remove.ClickAsync();
+            await page.GetByRole(AriaRole.Dialog, new() { Name = $"Remove {tag}.sales@acme.test?" }).GetByRole(AriaRole.Button, new() { Name = "Remove" }).ClickAsync();
+            await remove.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            box.Aliases.Should().BeEmpty();
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Turns_notifications_on_and_off_for_this_device()
     {

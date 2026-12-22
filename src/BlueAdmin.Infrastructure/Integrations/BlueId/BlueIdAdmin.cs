@@ -441,6 +441,10 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/aliases", new { address },
             new AuditInfo("user.alias.add", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();
 
+    public async Task<SourceResult<bool>> RemoveAliasAsync(string id, string address, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/users/" + Q(id) + "/aliases/" + Q(address), null,
+            new AuditInfo("user.alias.remove", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();
+
     public async Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Put, "/users/" + Q(id) + "/manager", new { managerId },
             new AuditInfo("user.manager.set", "user", id, displayName, new Dictionary<string, string> { ["manager"] = managerId }), ct)).AsDone();

@@ -43,7 +43,7 @@ internal static class FakeDirectoryApi
     internal static object UserJson(FakeUser u) => new
     {
         id = u.Id, tenantId = u.TenantId, userPrincipalName = u.Upn, displayName = u.DisplayName, givenName = u.GivenName, familyName = u.FamilyName,
-        mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }, jobTitle = u.JobTitle, department = u.Department, pronouns = u.Pronouns, namePronunciation = u.NamePronunciation,
+        mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }.Concat(u.Aliases.Select(x => new { address = x, type = "ALIAS" })).ToArray(), jobTitle = u.JobTitle, department = u.Department, pronouns = u.Pronouns, namePronunciation = u.NamePronunciation,
         office = (string?)null, mobilePhone = (string?)null, businessPhone = u.BusinessPhone, employeeId = (string?)null, managerId = u.ManagerId,
         orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = u.Source, externalId = (string?)null,
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,

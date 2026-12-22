@@ -13,6 +13,7 @@ import { ProductCardTab } from './ProductCardTab';
 import { UserUsageTab } from './UserUsageTab';
 import { OffboardingWizard } from './OffboardingWizard';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
+import { AddressesDialog } from './AddressesDialog';
 import { RenameDialog } from './RenameDialog';
 import { UserGroupsDialog } from './UserGroupsDialog';
 import { UserRolesDialog } from './UserRolesDialog';
@@ -109,6 +110,7 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
   const [offboarding, setOffboarding] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [managingAddresses, setManagingAddresses] = useState(false);
 
   useEffect(() => {
     form.setFieldsValue(Object.fromEntries(profileFields.map((f) => [f, (u[f] as string | null) ?? ''])) as Record<ProfileField, string>);
@@ -212,6 +214,17 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
       </Form>
       {resource && u.resource && <ResourceFields userId={u.id} etag={detail.eTag ?? ''} resource={u.resource} writable={writable} />}
       <Descriptions column={1} size="small" bordered>
+        <Descriptions.Item label={t('users.addresses.label')}>
+          {(u.addresses ?? []).map((a) => (
+            <Tag key={a.address}>{a.address}</Tag>
+          ))}
+          {writable && caps.data?.aliases.available && (
+            <Button size="small" type="link" onClick={() => setManagingAddresses(true)}>
+              {t('users.addresses.open')}
+            </Button>
+          )}
+          {managingAddresses && <AddressesDialog user={u} onClose={() => setManagingAddresses(false)} />}
+        </Descriptions.Item>
         <Descriptions.Item label={t('users.panel.manager')}>
           {detail.manager.ok ? (detail.manager.value?.displayName ?? t('common.none')) : <SourceState result={detail.manager} systemName={t('systems.ID')} onRetry={onRetry} />}
         </Descriptions.Item>

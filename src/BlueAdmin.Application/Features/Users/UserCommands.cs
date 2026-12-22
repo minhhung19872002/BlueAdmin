@@ -339,6 +339,38 @@ public sealed class RenameUserHandler(IBlueIdDirectory directory, IBlueIdAdmin b
 }
 
 /// <summary>
+/// One more address (alias) that reaches the same person or resource account, on a verified domain (docs/11 M-079, M-124; contract 8.7).
+/// The primary address is the user name: <see cref="RenameUser"/> changes it.
+/// </summary>
+public sealed record AddUserAlias(string Id, string UserNameLocalPart, string Domain) : IRequest<Unit>;
+
+public sealed class AddUserAliasHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin) : IRequestHandler<AddUserAlias, Unit>
+{
+    public async Task<Unit> Handle(AddUserAlias r, CancellationToken ct)
+    {
+        if (!CreateUserHandler.ValidLocalPart(r.UserNameLocalPart)) throw AppException.Invalid("user_name_invalid", "userNameLocalPart");
+        var domain = (await directory.ListDomainsAsync(ct)).OrThrow().Items.FirstOrDefault(d => string.Equals(d.Name, r.Domain?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (domain is null || !domain.Verified) throw AppException.Invalid("domain_not_verified", "domain");
+        var user = (await directory.GetUserAsync(r.Id, ct)).OrThrow();
+        (await blueIdAdmin.AddAliasAsync(r.Id, r.UserNameLocalPart.Trim() + "@" + domain.Name, user.DisplayName, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+public sealed record RemoveUserAlias(string Id, string Address) : IRequest<Unit>;
+
+public sealed class RemoveUserAliasHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin) : IRequestHandler<RemoveUserAlias, Unit>
+{
+    public async Task<Unit> Handle(RemoveUserAlias r, CancellationToken ct)
+    {
+        var user = (await directory.GetUserAsync(r.Id, ct)).OrThrow();
+        if (string.Equals(r.Address, user.UserPrincipalName, StringComparison.OrdinalIgnoreCase)) throw AppException.Invalid("primary_address_kept", "address");
+        (await blueIdAdmin.RemoveAliasAsync(r.Id, r.Address, user.DisplayName, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+/// <summary>
 /// Password reset (spec 6.2, contract 1.23 8.7): the admin types one or BlueID makes one. A generated password comes back once, is shown
 /// once and kept nowhere — BlueID does not mail passwords (D56). Sensitive action: recent sign-in.
 /// </summary>

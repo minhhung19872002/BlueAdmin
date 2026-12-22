@@ -452,7 +452,9 @@
     "resource_capacity_invalid": "A room's capacity is 1 to 100 000 and cannot be removed; only rooms have one.",
     "resource_location_invalid": "The location can be set only on rooms, equipment and shared mailboxes.",
     "push_endpoint_invalid": "This browser's notification service is not supported.",
-    "push_keys_invalid": "The browser's notification keys are not valid. Try again."
+    "push_keys_invalid": "The browser's notification keys are not valid. Try again.",
+    "primary_address_kept": "The primary address cannot be removed. Change the user name instead.",
+    "address_not_found": "This address is no longer there."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -793,6 +795,20 @@
       "concealed": "Names are hidden in usage reports for your organization, so one person's usage is not shown.",
       "noRow": "No activity in this period",
       "none": "No product has per-person usage reports"
+    },
+    "addresses": {
+      "label": "Email addresses",
+      "open": "Manage email addresses",
+      "title": "Email addresses of {{name}}",
+      "help": "Mail sent to any of these addresses arrives in the same place. To change the primary address, change the user name.",
+      "primary": "Primary",
+      "new": "New address",
+      "add": "Add address",
+      "added": "{{address}} was added",
+      "remove": "Remove {{address}}",
+      "removeTitle": "Remove {{address}}?",
+      "removeBody": "Mail sent to this address will no longer reach {{name}}.",
+      "removed": "{{address}} was removed"
     }
   },
   "operation": {

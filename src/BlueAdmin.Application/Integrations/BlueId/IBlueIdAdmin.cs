@@ -183,6 +183,9 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/users/{id}/aliases (contract 13).</summary>
     Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct);
 
+    /// <summary>DELETE /admin/v1/users/{id}/aliases/{address} (contract 8.7).</summary>
+    Task<SourceResult<bool>> RemoveAliasAsync(string id, string address, string? displayName, CancellationToken ct);
+
     /// <summary>PUT /admin/v1/users/{sub}/manager (contract 13).</summary>
     Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct);
 

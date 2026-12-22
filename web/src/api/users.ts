@@ -49,6 +49,8 @@ export interface DirectoryUser {
   givenName: string | null;
   familyName: string | null;
   mail: string | null;
+  /** The primary address is the user name; the others (aliases) reach the same account. */
+  addresses?: { address: string; type: string }[] | null;
   jobTitle: string | null;
   department: string | null;
   /** (BlueID 1.30) Null while the tenant's policy has the field off. */
@@ -389,6 +391,15 @@ export function useUserMutations() {
     rename: useMutation({
       mutationFn: (v: { id: string; userNameLocalPart: string; domain: string }) =>
         http.post<DirectoryUser>(`/api/users/${encodeURIComponent(v.id)}/rename`, { userNameLocalPart: v.userNameLocalPart, domain: v.domain }),
+      onSuccess: (_d, v) => refresh(v.id),
+    }),
+    addAlias: useMutation({
+      mutationFn: (v: { id: string; userNameLocalPart: string; domain: string }) =>
+        http.post<void>(`/api/users/${encodeURIComponent(v.id)}/aliases`, { userNameLocalPart: v.userNameLocalPart, domain: v.domain }),
+      onSuccess: (_d, v) => refresh(v.id),
+    }),
+    removeAlias: useMutation({
+      mutationFn: (v: { id: string; address: string }) => http.del<void>(`/api/users/${encodeURIComponent(v.id)}/aliases/${encodeURIComponent(v.address)}`),
       onSuccess: (_d, v) => refresh(v.id),
     }),
     /** The generated password is in the answer only; it is never put in the query cache. */

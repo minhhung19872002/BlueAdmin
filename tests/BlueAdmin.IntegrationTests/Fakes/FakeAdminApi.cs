@@ -99,9 +99,20 @@ internal static class FakeAdminApi
             var body = await ReadAsync(ctx);
             var address = body.TryGetProperty("address", out var ad) ? ad.GetString() : null;
             if (string.IsNullOrWhiteSpace(address) || !address.Contains('@', StringComparison.Ordinal)) return Fail(400, "address_invalid", "address");
+            // One address space for people, resource accounts and groups (contract 8.6), on verified domains only.
+            if (blueId.Data.Users.Values.Any(u => u.DeletedAt is null && u.Aliases.Append(u.Upn).Contains(address, StringComparer.OrdinalIgnoreCase))) return Fail(409, "address_taken", "address");
             return await UserAction(ctx, blueId, id, UserWriters, u =>
             {
                 u.Aliases.Add(address);
+                return UserJson(u);
+            });
+        });
+        a.MapDelete("/users/{id}/aliases/{address}", async (HttpContext ctx, string id, string address) =>
+        {
+            if (blueId.Data.Users.TryGetValue(id, out var target) && !target.Aliases.Contains(address, StringComparer.OrdinalIgnoreCase)) return Fail(404, "address_not_found");
+            return await UserAction(ctx, blueId, id, UserWriters, u =>
+            {
+                u.Aliases.RemoveAll(x => string.Equals(x, address, StringComparison.OrdinalIgnoreCase));
                 return UserJson(u);
             });
         });
