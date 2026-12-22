@@ -1084,8 +1084,6 @@
   "roles": {
     "sourceLabel": "Where the role comes from",
     "help": "Each role gives a set of admin permissions. BlueAdmin checks them on the server for every action.",
-    "mine": "Your roles",
-    "globalAdmins": "Global administrators",
     "assign": "Assign a role",
     "scope": "Limit to an organizational unit",
     "privileged": "Privileged",
@@ -1142,7 +1140,7 @@
     "permission": {
       "UsersRead": "Read users",
       "UsersWrite": "Manage users",
-      "PasswordReset": "Reset passwords",
+      "UsersResetPassword": "Reset passwords",
       "GuestsWrite": "Manage guests",
       "GroupsRead": "Read groups",
       "GroupsWrite": "Manage groups",
@@ -1170,7 +1168,19 @@
       "ProductChat": "BlueChat admin",
       "ProductDrive": "BlueDrive admin",
       "ProductOffice": "BlueOffice admin",
-      "ProductSite": "BlueSite admin"
+      "ProductSite": "BlueSite admin",
+      "UsersDelete": "Delete users",
+      "ContactsWrite": "Manage contacts",
+      "SitesWrite": "Manage sites",
+      "OrgUnitsWrite": "Manage administrative units",
+      "BillingManage": "Manage billing and payment",
+      "InvoicesRead": "Read invoices",
+      "GroupPoliciesWrite": "Change group policies",
+      "AppsRead": "Read integrated apps",
+      "AppsWrite": "Manage integrated apps",
+      "AutoClaimWrite": "Change the auto-claim policy",
+      "DirectorySyncRead": "Read directory sync status",
+      "FeedbackRead": "Read product feedback"
     },
     "assignTitle": "Assign an admin role",
     "role": "Role",
@@ -1195,6 +1205,13 @@
       "permission": "What the role allows",
       "yes": "Allowed",
       "no": "—"
+    },
+    "mineLine": "Your roles: {{roles}}",
+    "panel": {
+      "assigned": "Assigned",
+      "permissions": "Permissions",
+      "add": "Add people",
+      "viewAssigned": "View and assign"
     }
   },
   "billing": {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Form, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
@@ -9,6 +9,8 @@ import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { UserPicker } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
+import { Fact, Facts } from '../../components/Facts';
+import { FittingTabs } from '../../components/FittingTabs';
 
 /** Admin roles (spec 6.4): BlueID's catalog with what each role allows in BlueAdmin, holders, assignment (contract 1.23, B-10). */
 export function RolesPage() {
@@ -22,6 +24,8 @@ export function RolesPage() {
   const [query, setQuery] = useState('');
   const [comparing, setComparing] = useState<string[]>([]);
   const [showCompare, setShowCompare] = useState(false);
+  const [opened, setOpened] = useState<string>();
+  const [section, setSection] = useState('general');
   if (roles.isError) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
   const d = roles.data;
   const canAssign = !!d?.assign.available;
@@ -37,8 +41,6 @@ export function RolesPage() {
       r.code,
       t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' }),
       ...holderNames(r.holders),
-      // Global administrators are listed apart, above the table.
-      ...(r.code === 'GLOBAL_ADMIN' && d ? holderNames(d.globalAdmins) : []),
     ),
   );
   const shownProductRoles = (d?.productRoles.value ?? []).filter((r) =>
@@ -84,6 +86,9 @@ export function RolesPage() {
       onOk: () => run().catch(fail),
     });
 
+  const removeHolder = (r: Role, h: RoleHolder) => confirmRemove(roleName(r), h, () => admin.remove.mutateAsync(h.assignmentId));
+  const role = (d?.roles ?? []).find((r) => r.code === opened);
+
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
@@ -92,16 +97,18 @@ export function RolesPage() {
       <Typography.Paragraph>{t('roles.help')}</Typography.Paragraph>
       {d && (
         <Space orientation="vertical" className="ba-full" size="middle">
-          <Alert
-            type="info"
-            showIcon
-            title={t('roles.mine')}
-            description={d.myRoles.length === 0 ? t('common.none') : d.myRoles.map((r) => <Tag key={r}>{t(`roles.name.${r}`, { defaultValue: r })}</Tag>)}
+          <Typography.Text type="secondary">
+            {t('roles.mineLine', { roles: d.myRoles.map((r) => t(`roles.name.${r}`, { defaultValue: r })).join(', ') || t('common.none') })}
+          </Typography.Text>
+          {/* By where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031).
+              Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
+          <Segmented
+            className="ba-pivot"
+            aria-label={t('roles.sourceLabel')}
+            value={tab}
+            onChange={(v) => setTab(v as typeof tab)}
+            options={(['blueid', 'products'] as const).map((k) => ({ value: k, label: t(`roles.tab.${k}`) }))}
           />
-          <Typography.Title level={2} className="ba-h3">
-            {t('roles.globalAdmins')}
-          </Typography.Title>
-          {holders(d.globalAdmins, t('roles.name.GLOBAL_ADMIN'))}
           <div className="ba-command-row">
           <Space wrap size={4} className="ba-toolbar ba-commands">
             <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({})}>
@@ -125,15 +132,6 @@ export function RolesPage() {
               onSearch={setQuery}
             />
           </div>
-          {/* By where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031).
-              Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
-          <Segmented
-            className="ba-gap ba-pivot"
-            aria-label={t('roles.sourceLabel')}
-            value={tab}
-            onChange={(v) => setTab(v as typeof tab)}
-            options={(['blueid', 'products'] as const).map((k) => ({ value: k, label: t(`roles.tab.${k}`) }))}
-          />
           {[
               {
                 key: 'blueid',
@@ -156,23 +154,18 @@ export function RolesPage() {
                           disabled: comparing.length >= 3 && !comparing.includes(r.code),
                         }) as Record<string, string | boolean>,
                     }}
-                    expandable={{
-                      expandedRowRender: (r) => (
-                        <Space wrap>
-                          {r.permissions.map((p) => (
-                            <Tag key={p}>{t(`roles.permission.${p}`, { defaultValue: p })}</Tag>
-                          ))}
-                        </Space>
-                      ),
-                    }}
                     columns={[
-                      { title: t('roles.col.name'), key: 'name', render: (_, r) => roleName(r) },
+                      { title: t('roles.col.name'), key: 'name', render: (_, r) => (
+                        <Button type="link" className="ba-link-cell" onClick={() => { setSection('general'); setOpened(r.code); }}>
+                          {roleName(r)}
+                        </Button>
+                      ) },
                       { title: t('roles.col.description'), key: 'description', render: (_, r) => t(`roles.description.${r.code}`, { defaultValue: r.description ?? '' }) },
                       { title: t('roles.col.privileged'), dataIndex: 'privileged', render: (v: boolean) => (v ? <Tag color="warning">{t('roles.privileged')}</Tag> : '') },
                       {
                         title: t('roles.col.holders'),
                         key: 'holders',
-                        render: (_, r) => holders(r.holders, roleName(r), (h) => confirmRemove(roleName(r), h, () => admin.remove.mutateAsync(h.assignmentId))),
+                        render: (_, r) => holders(r.holders, roleName(r), (h) => removeHolder(r, h)),
                       },
                     ]}
                   />
@@ -257,8 +250,97 @@ export function RolesPage() {
               />
             </div>
           </Modal>
+          {role && (
+            // A role's own panel, as in the Microsoft 365 admin center: General, Assigned, Permissions.
+            <Drawer open size={640} title={roleName(role)} onClose={() => setOpened(undefined)}>
+              <FittingTabs
+                label={t('users.panel.section')}
+                activeKey={section}
+                onChange={setSection}
+                items={[
+                  {
+                    key: 'general',
+                    label: t('groups.general'),
+                    children: (
+                      <Facts>
+                        <Fact wide label={t('roles.col.description')}>{t(`roles.description.${role.code}`, { defaultValue: role.description ?? '' })}</Fact>
+                        <Fact label={t('roles.col.privileged')}>{t(role.privileged ? 'common.yes' : 'common.no')}</Fact>
+                        <Fact
+                          label={t('roles.col.holders')}
+                          action={
+                            <Button size="small" type="link" onClick={() => setSection('assigned')}>
+                              {t('roles.panel.viewAssigned')}
+                            </Button>
+                          }
+                        >
+                          {role.holders.state === 'Ok' ? (role.holders.value ?? []).length || t('roles.noHolders') : <SourceState result={role.holders} systemName={t('systems.ID')} />}
+                        </Fact>
+                      </Facts>
+                    ),
+                  },
+                  {
+                    key: 'assigned',
+                    label: t('roles.panel.assigned'),
+                    children: (
+                      <Space orientation="vertical" className="ba-full" size="middle">
+                        <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({ role: role.code })}>
+                          {t('roles.panel.add')}
+                        </GatedButton>
+                        {role.holders.state !== 'Ok' ? (
+                          <SourceState result={role.holders} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
+                        ) : (
+                          <List
+                            bordered
+                            size="small"
+                            dataSource={role.holders.value ?? []}
+                            locale={{ emptyText: t('roles.noHolders') }}
+                            renderItem={(h) => (
+                              <List.Item
+                                actions={
+                                  canAssign
+                                    ? [
+                                        <Button
+                                          key="r"
+                                          size="small"
+                                          type="link"
+                                          danger
+                                          aria-label={`${t('groups.removeMember')} ${h.name ?? h.id}`}
+                                          onClick={() => removeHolder(role, h)}
+                                        >
+                                          {t('groups.removeMember')}
+                                        </Button>,
+                                      ]
+                                    : []
+                                }
+                              >
+                                {h.name ?? h.id}
+                              </List.Item>
+                            )}
+                          />
+                        )}
+                      </Space>
+                    ),
+                  },
+                  {
+                    key: 'permissions',
+                    label: t('roles.panel.permissions'),
+                    children: (
+                      <List
+                        bordered
+                        size="small"
+                        dataSource={role.permissions}
+                        locale={{ emptyText: t('common.none') }}
+                        renderItem={(p) => <List.Item>{t(`roles.permission.${p}`, { defaultValue: p })}</List.Item>}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </Drawer>
+          )}
           {assigning && (
             <AssignRoleModal
+              initialRole={assigning.role}
               roles={d.roles}
               product={assigning.product}
               roleName={roleName}
@@ -282,12 +364,14 @@ export function RolesPage() {
 }
 
 function AssignRoleModal({
+  initialRole,
   roles,
   product,
   roleName,
   onClose,
   onAssign,
 }: {
+  initialRole?: string;
   roles: Role[];
   product?: ProductRole;
   roleName: (r: Role) => string;
@@ -295,7 +379,7 @@ function AssignRoleModal({
   onAssign: (role: string, userId: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [role, setRole] = useState<string>();
+  const [role, setRole] = useState(initialRole);
   const [userId, setUserId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const ready = !!userId && (!!product || !!role);

@@ -694,7 +694,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -1099,6 +1099,23 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByText(tag + "@acme.test").First.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "roles page");
         (await page.GetByRole(AriaRole.Link, new() { Name = "Export admin list" }).GetAttributeAsync("href")).Should().Be("/api/roles/export");
+        // The role's own panel: General, Assigned, Permissions; taking the role away from there.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Helpdesk administrator", Exact = true }).ClickAsync();
+        var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Helpdesk administrator", Exact = true });
+        await AssertAccessibleAsync(page, "role panel");
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "Permissions" }).ClickAsync();
+        await panel.GetByText("Reset passwords", new() { Exact = true }).WaitForAsync();
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "Assigned" }).ClickAsync();
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Add people" }).WaitForAsync();
+        var take = $"Take Helpdesk administrator away from {tag}@acme.test?";
+        await AssertAccessibleAsync(page, "role panel assigned");
+        await panel.GetByRole(AriaRole.Button, new() { Name = $"Remove {tag}@acme.test" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = take }).GetByRole(AriaRole.Button, new() { Name = "Remove" }).ClickAsync();
+        for (var i = 0; i < 40 && person.AdminRoles.Count > 0; i++) await Task.Delay(250);
+        person.AdminRoles.Should().BeEmpty();
+        await panel.GetByRole(AriaRole.Button, new() { Name = $"Remove {tag}@acme.test" }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Close" }).First.ClickAsync();
+        await panel.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
         await page.Locator(".ant-segmented-item-label", new() { HasText = "Product roles" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Assign" }).First.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "product roles tab");
@@ -2084,6 +2101,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         try
         {
             await page.GotoAsync(fx.BaseUrl + "/billing/licenses");
+            await page.Locator(".ant-segmented-item-label", new() { HasText = "Auto-claim policy" }).ClickAsync(new() { Timeout = 20_000 });
             var toggle = page.GetByRole(AriaRole.Switch, new() { Name = "Give licenses automatically" });
             await toggle.WaitForAsync(new() { Timeout = 20_000 });
             await toggle.ClickAsync();

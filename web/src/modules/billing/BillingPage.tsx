@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -21,7 +21,9 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const billing = useBilling();
   const purchase = usePurchaseRequest();
   // ?buy=<sku> opens the request directly (Marketplace, A-043).
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // Auto-claim policy is a tab of its own, as in the Microsoft 365 admin center.
+  const autoClaim = !!licenses && params.get('tab') === 'auto-claim';
   const [buySku, setBuySku] = useState<string | null>(params.get('buy'));
   // Kind the request form opens with: Reactivate opens a renewal (M-162).
   const [buyKind, setBuyKind] = useState('more');
@@ -50,7 +52,20 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         {t(licenses ? 'nav.billing.licenses' : 'nav.billing.products')}
       </Typography.Title>
       <Typography.Paragraph>{t(licenses ? 'billing.licensesHelp' : 'billing.help')}</Typography.Paragraph>
-      {d && (
+      {licenses && (
+        <Segmented
+          className="ba-pivot"
+          aria-label={t('nav.billing.licenses')}
+          value={autoClaim ? 'auto-claim' : 'licenses'}
+          onChange={(v) => setParams(v === 'auto-claim' ? { tab: v } : {})}
+          options={[
+            { value: 'licenses', label: t('nav.billing.licenses') },
+            { value: 'auto-claim', label: t('billing.autoClaim.title') },
+          ]}
+        />
+      )}
+      {d && !autoClaim && (
+        <div className="ba-command-row">
         <Space className="ba-toolbar ba-commands" wrap>
           {licenses && <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>}
           <Button icon={<DownloadOutlined />} href="/api/billing/licenses/export">
@@ -64,11 +79,14 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
             options={(['all', 'active', 'trial', 'expiring', 'ended', 'notBought', 'unknown'] as const).map((v) => ({ value: v, label: t(`billing.filter.${v}`) }))}
           />
         </Space>
+        </div>
       )}
-      {d && licenses && (
+      {d && autoClaim && (
         <AutoClaimCard skus={rows.filter((r) => r.sku.seats.ok && r.sku.seats.value).map((r) => ({ sku: r.sku.sku, product: r.product.name }))} />
       )}
       {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} />}
+      {!autoClaim && (
+        <>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t(licenses ? 'nav.billing.licenses' : 'nav.billing.products')}>
       <Table
         rowKey="key"
@@ -122,6 +140,8 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       <Card size="small" className="ba-gap">
         <Typography.Text type="secondary">{t('billing.noPayment')}</Typography.Text>
       </Card>
+        </>
+      )}
       <Drawer open={!!buySku} size={480} title={t(buyKind === 'renew' ? 'billing.reactivate' : 'billing.buyMore')} onClose={() => setBuySku(null)} destroyOnHidden>
         <Form<PurchaseRequestBody>
           form={form}
