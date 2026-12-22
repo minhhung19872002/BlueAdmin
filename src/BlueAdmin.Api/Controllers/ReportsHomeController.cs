@@ -65,6 +65,23 @@ public sealed class HomeController(ISender mediator) : ControllerBase
     [HttpGet("notifications")]
     [RequirePermission(Permission.AdminCenter)]
     public Task<NotificationsDto> Notifications(CancellationToken ct) => mediator.Send(new GetNotifications(), ct);
+
+    [HttpGet("notifications/push")]
+    [RequirePermission(Permission.AdminCenter)]
+    public Task<PushStateDto> PushState(CancellationToken ct) => mediator.Send(new GetPushState(), ct);
+
+    [HttpPost("notifications/push")]
+    [RequirePermission(Permission.AdminCenter)]
+    public Task<PushStateDto> EnablePush([FromBody] EnablePush body, CancellationToken ct) => mediator.Send(body, ct);
+
+    /// <summary>The endpoint is an address of its own, so it travels in the body.</summary>
+    [HttpPost("notifications/push/remove")]
+    [RequirePermission(Permission.AdminCenter)]
+    public async Task<IActionResult> DisablePush([FromBody] DisablePush body, CancellationToken ct)
+    {
+        await mediator.Send(body, ct);
+        return NoContent();
+    }
 }
 
 /// <summary>Unified audit log search (spec 6.9): BlueAdmin, products (contract 11), BlueID (B-13).</summary>

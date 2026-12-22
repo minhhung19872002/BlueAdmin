@@ -450,7 +450,9 @@
     "target_sku_invalid": "Choose another subscription to change to",
     "cancel_not_confirmed": "Type the subscription code exactly to confirm",
     "resource_capacity_invalid": "A room's capacity is 1 to 100 000 and cannot be removed; only rooms have one.",
-    "resource_location_invalid": "The location can be set only on rooms, equipment and shared mailboxes."
+    "resource_location_invalid": "The location can be set only on rooms, equipment and shared mailboxes.",
+    "push_endpoint_invalid": "This browser's notification service is not supported.",
+    "push_keys_invalid": "The browser's notification keys are not valid. Try again."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -2129,7 +2131,14 @@
     "none": "Nothing new",
     "operations": "Your background tasks",
     "posts": "Unread in the message center ({{count}})",
-    "allPosts": "Open the message center"
+    "allPosts": "Open the message center",
+    "push": {
+      "label": "Notifications on this device",
+      "help": "Get new message center posts and the results of your background tasks here, even when the admin center is closed.",
+      "denied": "This browser blocks notifications from the admin center. Allow them in the browser's site settings, then try again.",
+      "failed": "This browser could not turn notifications on. Try again later.",
+      "manyPosts": "{{count}} new posts"
+    }
   },
   "bills": {
     "help": "Invoices from the payment provider. Cards and payments are handled on the provider's own page; BlueAdmin keeps no card data.",

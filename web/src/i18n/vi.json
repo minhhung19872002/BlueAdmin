@@ -450,7 +450,9 @@
     "target_sku_invalid": "Chọn một gói khác để đổi sang",
     "cancel_not_confirmed": "Gõ đúng mã gói để xác nhận",
     "resource_capacity_invalid": "Sức chứa của phòng từ 1 đến 100 000 và không bỏ được; chỉ phòng mới có sức chứa.",
-    "resource_location_invalid": "Chỉ phòng, thiết bị và hộp thư dùng chung mới đặt được vị trí."
+    "resource_location_invalid": "Chỉ phòng, thiết bị và hộp thư dùng chung mới đặt được vị trí.",
+    "push_endpoint_invalid": "Dịch vụ thông báo của trình duyệt này không được hỗ trợ.",
+    "push_keys_invalid": "Khoá thông báo của trình duyệt không hợp lệ. Hãy thử lại."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -2129,7 +2131,14 @@
     "none": "Không có gì mới",
     "operations": "Việc chạy nền của bạn",
     "posts": "Chưa đọc ở trung tâm thông báo ({{count}})",
-    "allPosts": "Mở trung tâm thông báo"
+    "allPosts": "Mở trung tâm thông báo",
+    "push": {
+      "label": "Thông báo trên thiết bị này",
+      "help": "Nhận bài mới của trung tâm thông báo và kết quả việc chạy nền của bạn tại đây, kể cả khi đã đóng trang quản trị.",
+      "denied": "Trình duyệt này đang chặn thông báo của trang quản trị. Hãy cho phép trong cài đặt trang web của trình duyệt rồi thử lại.",
+      "failed": "Trình duyệt này không bật được thông báo. Hãy thử lại sau.",
+      "manyPosts": "{{count}} bài mới"
+    }
   },
   "bills": {
     "help": "Hoá đơn từ nhà cung cấp thanh toán. Thẻ và thanh toán xử lý ở trang của nhà cung cấp; BlueAdmin không giữ dữ liệu thẻ.",

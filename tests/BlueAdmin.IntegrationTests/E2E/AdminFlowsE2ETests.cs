@@ -1914,6 +1914,46 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
     /// <summary>docs/11 M-301: the security workspace shows BlueID's MFA coverage, failed sign-ins and the security policy changes made here.</summary>
     [Fact]
+    public async Task Turns_notifications_on_and_off_for_this_device()
+    {
+        // docs/11 M-021. The browser's push service is not reached: subscribing is replaced; what sw.js does with a message is in web/src/__tests__/sw.test.ts.
+        var page = await fx.SignInAsync(fx.GlobalAdmin, 375, 812);
+        try
+        {
+            await page.Context.GrantPermissionsAsync(["notifications"], new() { Origin = fx.BaseUrl });
+            await page.AddInitScriptAsync(@"(() => {
+                let current = null;
+                const b = (n, first) => { const a = new Uint8Array(n).fill(1); if (first) a.set(first); return a.buffer; };
+                const point = Uint8Array.from(atob('BCVxsr7N/eNgVRqvHtD0zTZsEc6+VV+JvLexhqUzORcxaOzi6+AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4='), c => c.charCodeAt(0));
+                PushManager.prototype.getSubscription = async () => current;
+                PushManager.prototype.subscribe = async (o) => current = {
+                    endpoint: 'https://fcm.googleapis.com/fcm/send/e2e-' + crypto.randomUUID(),
+                    options: { applicationServerKey: o.applicationServerKey.buffer },
+                    getKey: (k) => k === 'auth' ? b(16) : point.buffer,
+                    unsubscribe: async () => { current = null; return true; },
+                };
+            })()");
+            await page.ReloadAsync();
+            await page.EvaluateAsync("async () => { await navigator.serviceWorker.ready; }");
+            await page.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Notifications: ") }).ClickAsync();
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Notifications" });
+            var toggle = drawer.GetByRole(AriaRole.Switch, new() { Name = "Notifications on this device" });
+            await toggle.ClickAsync(new() { Timeout = 20_000 });
+            await Assertions.Expect(toggle).ToBeCheckedAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, "notifications on this device");
+            (await SendJsonAsync(page, "GET", "/api/notifications/push")).GetProperty("endpoints").GetArrayLength().Should().Be(1);
+
+            await toggle.ClickAsync();
+            await Assertions.Expect(toggle).Not.ToBeCheckedAsync(new() { Timeout = 20_000 });
+            (await SendJsonAsync(page, "GET", "/api/notifications/push")).GetProperty("endpoints").GetArrayLength().Should().Be(0);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
     public async Task Security_page_gathers_mfa_failed_sign_ins_and_policy_changes()
     {
         var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"sec{Guid.NewGuid().ToString("N")[..6]}@acme.test", "Security Probe");

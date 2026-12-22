@@ -26,6 +26,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
     public DbSet<AdminFeedback> AdminFeedback => Set<AdminFeedback>();
     public DbSet<UserPrefs> UserPrefs => Set<UserPrefs>();
     public DbSet<OrgPrefs> OrgPrefs => Set<OrgPrefs>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
     public DbSet<BlueAdmin.Domain.Operations.Operation> Operations => Set<BlueAdmin.Domain.Operations.Operation>();
 
@@ -130,6 +131,16 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.BillingNotifications));
             Json(e.Property(x => x.NotificationSender));
             e.HasIndex(x => x.TenantId).IsUnique();
+        });
+        b.Entity<PushSubscription>(e =>
+        {
+            e.ToTable("push_subscriptions", "prefs");
+            e.Property(x => x.Endpoint).HasMaxLength(1000);
+            e.Property(x => x.P256dh).HasMaxLength(100);
+            e.Property(x => x.Auth).HasMaxLength(40);
+            e.Property(x => x.ServerKey).HasMaxLength(100);
+            e.HasIndex(x => x.Endpoint).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.UserSub });
         });
         b.Entity<AdminFeedback>(e =>
         {

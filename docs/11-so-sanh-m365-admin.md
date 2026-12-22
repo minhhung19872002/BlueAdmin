@@ -28,7 +28,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / Home | 17 | 2 | 0 | 1 | 2 | 22 |
+| 1. Shell / Home | 18 | 1 | 0 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 35 | 12 | 3 | 2 | 0 | 52 |
 | 4. Teams & groups | 18 | 7 | 5 | 3 | 0 | 33 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **142** | **37** | **21** | **31** | **72** | **303** |
+| **Tổng** | **143** | **36** | **21** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -70,7 +70,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-018 | Footer — Give feedback | Có | Nút "Give feedback" ở chân mọi trang (số sao, góp ý, cho phép liên hệ, trang đang xem) lưu ở BlueAdmin (`support.admin_feedback`, `feedback.submit`); người điều hành đọc ở `/operator/feedback` — `Admins_give_feedback_about_the_admin_center_and_operators_read_it` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-019 | Global — Keyboard shortcuts (Shift+? shows all) | Có | A-068 phím tắt (`?`, `/`, `g`+chữ); E2E `Keyboard_shortcuts_list_open_pages_and_go_to_search` | L/microsoft-365/admin/admin-overview/admin-center-accessibility-overview |
 | M-020 | Global — 40 UI languages | Một phần | Hai ngôn ngữ EN (mặc định) và VI (`web/src/i18n/*.json`) | L/microsoft-365/admin/admin-overview/admin-center-overview |
-| M-021 | Global — Microsoft 365 Admin mobile app | Một phần | PWA cài được, mở ngoại tuyến (A-094, D16); chưa có thông báo đẩy | L/microsoft-365/admin/admin-overview/admin-mobile-app |
+| M-021 | Global — Microsoft 365 Admin mobile app | Có | PWA cài được, mở ngoại tuyến (A-094, D16); **thông báo đẩy** cho từng thiết bị (2026-12-22, D20): bật trong chuông thông báo, nhận bài mới của trung tâm thông báo và kết quả việc chạy nền của chính mình. `Phase11PushTests`, `WebPushCryptoTests`, E2E `Turns_notifications_on_and_off_for_this_device` | L/microsoft-365/admin/admin-overview/admin-mobile-app |
 | M-022 | Global — Admin app in Teams | Ngoài phạm vi | Tương đương là ứng dụng trong BlueChat — thuộc BlueChat | L/microsoftteams/manage-admin-app |
 
 ## 2. Copilot và Agents
@@ -493,7 +493,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 43. ~~**M-013**~~ (Shell / Home, Xong 2026-12-16) — Top bar — Search box: Thêm kết quả tên miền (danh sách BlueID) và bài trợ giúp vào `AdminSearch`.
 44. ~~**M-018**~~ (Shell / Home, Xong 2026-12-16) — Footer — Give feedback: Nút "Góp ý" ở chân trang, lưu như góp ý hệ thống `ADMIN` và hiện ở A-103 cho người điều hành.
 45. **M-020** (Shell / Home, Một phần) — Global — 40 UI languages: Thêm ngôn ngữ khi có nhu cầu thị trường (khung i18n đã sẵn).
-46. **M-021** (Shell / Home, Một phần) — Global — Microsoft 365 Admin mobile app: Web Push cho chuông thông báo (A-005) qua service worker sẵn có.
+46. ~~**M-021** (Shell / Home, Một phần) — Global — Microsoft 365 Admin mobile app: Web Push cho chuông thông báo (A-005) qua service worker sẵn có.~~ Xong 2026-12-22.
 47. ~~**M-156**~~ (Billing, Xong 2026-12-16) — Subscription details — Buy licenses / Remove licenses: Thêm loại yêu cầu "Giảm ghế" vào biểu mẫu mua.
 48. ~~**M-159**~~ (Billing, Xong 2026-12-16) — Subscription details — Change to a different subscription / View upgrades recommended for your org: Thêm loại yêu cầu "Đổi gói" (chọn SKU đích).
 49. ~~**M-161**~~ (Billing, Xong 2026-12-16) — Subscription details — Cancel subscription: Thêm loại yêu cầu "Huỷ gói" (xác nhận hai lần).

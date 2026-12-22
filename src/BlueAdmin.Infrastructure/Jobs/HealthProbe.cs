@@ -180,6 +180,13 @@ public sealed class DigestJob(IBlueAdminDb db, IOrgMailer email, ITextResources 
     public Task<int> RunAsync(CancellationToken ct) => Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
 }
 
+/// <summary>The bell on the admins' devices (docs/11 M-021). Looks up to ten seconds back, so rows still being committed are not skipped.</summary>
+public sealed class PushJob(IBlueAdminDb db, IPushSender push, ITextResources text, IClock clock)
+{
+    public Task<int> RunAsync(CancellationToken ct) =>
+        BlueAdmin.Application.Features.Home.PushNotifications.SendDueAsync(db, push, text, clock.UtcNow.AddSeconds(-10), ct);
+}
+
 /// <summary>
 /// Billing reminders (A-047), once a day: subscriptions of every tenant from BlueID's <c>/internal/v1/tenants</c> (contract 10, app token
 /// <c>internal.tenants.read</c>), and an email to the tenant's billing recipients before one ends.

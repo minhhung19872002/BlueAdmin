@@ -19,6 +19,27 @@ public interface IOrgMailer
     Task<bool> SendAsync(string tenantId, IReadOnlyList<string> to, string subject, string body, CancellationToken ct);
 }
 
+public enum PushOutcome
+{
+    Sent,
+    Failed,
+
+    /// <summary>The browser no longer listens there (404/410): forget the subscription.</summary>
+    Gone,
+}
+
+/// <summary>Sends one message to one browser through its push service (Web Push: RFC 8030, 8291, 8292). Never throws for a delivery failure.</summary>
+public interface IPushSender
+{
+    /// <summary>The server's public key browsers subscribe with (VAPID, base64url).</summary>
+    string PublicKey { get; }
+
+    /// <summary>Whether the browser's keys can be used to encrypt for it.</summary>
+    bool AreKeysValid(string p256dh, string auth);
+
+    Task<PushOutcome> SendAsync(string endpoint, string p256dh, string auth, byte[] message, CancellationToken ct);
+}
+
 /// <summary>Display strings for server-written text (emails, auto-detected incidents), read from the web's translation files (one source of strings).</summary>
 public interface ITextResources
 {

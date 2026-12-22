@@ -13,7 +13,9 @@ import {
 import { BellOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { useMe } from "../api/me";
 import { useNotifications } from "../api/service";
+import { PushToggle, usePushState } from "./PushToggle";
 
 const running = (s: string) => s === "Queued" || s === "Running";
 const stateColor: Record<string, string> = {
@@ -33,6 +35,9 @@ export function NotificationBell() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const n = useNotifications();
+  const me = useMe().data;
+  const pushAllowed = me !== undefined && !me.isSupportSession;
+  usePushState(pushAllowed);
   const d = n.data;
   const active = (d?.operations ?? []).filter((o) => running(o.state)).length;
   const count = (d?.unreadPosts ?? 0) + active;
@@ -58,6 +63,7 @@ export function NotificationBell() {
         title={t("notifications.title")}
         size={440}
       >
+        <PushToggle allowed={pushAllowed} />
         {d && d.posts.length === 0 && d.operations.length === 0 && (
           <Empty description={t("notifications.none")} />
         )}

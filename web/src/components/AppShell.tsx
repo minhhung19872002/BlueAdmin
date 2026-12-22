@@ -34,6 +34,7 @@ import { IdleGuard } from './IdleGuard';
 import { InstallAppButton, OfflineNotice } from './InstallApp';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { NotificationBell } from './NotificationBell';
+import { stopPushOnSignOut } from './PushToggle';
 import { GiveFeedback } from './GiveFeedback';
 
 const { Header, Sider, Content } = Layout;
@@ -177,6 +178,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     .sort((a, b) => b.path.length - a.path.length)[0];
 
   const signOut = async () => {
+    await stopPushOnSignOut();
     const r = await http.post<{ endSessionUrl: string | null }>('/api/session/signout');
     window.location.assign(r.endSessionUrl ?? '/signed-out');
   };

@@ -22,6 +22,7 @@ Việc nền (Hangfire, lược đồ `jobs` trong PostgreSQL) chạy trong `api
    Đưa JWK công khai (kid = `BA_BLUEID_KEYID`) cho người vận hành BlueID. Tệp được gắn vào container như Docker secret.
 3. `cp deploy/.env.example deploy/.env` và điền. `deploy/.env`, `deploy/secrets/`, `deploy/ca/*.crt` **không** commit.
 4. Biến `GITHUB_PACKAGES_TOKEN` (read:packages) khi build: được truyền như BuildKit secret, không nằm trong lớp ảnh nào.
+5. Thông báo đẩy (D20) không cần cấu hình; `api` phải ra được Internet cổng 443 tới `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `*.push.apple.com`. Đổi khoá client (bước 2) thì quản trị viên bật lại thông báo trên thiết bị của họ.
 
 ## 3. Chạy
 

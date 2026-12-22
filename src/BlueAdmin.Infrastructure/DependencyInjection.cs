@@ -51,12 +51,17 @@ public static class DependencyInjection
         services.AddHostedService(sp => sp.GetRequiredService<Operations.OperationQueue>());
         services.TryAddSingleton<IEmailSender, Notifications.SmtpEmailSender>();
         services.AddScoped<IOrgMailer, Notifications.OrgMailer>();
+        services.AddSingleton<IPushSender, Notifications.WebPushSender>();
+        // No redirects: a push service answers itself, and the address was checked, not where it may point to.
+        services.AddHttpClient(Notifications.WebPushSender.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
         services.AddSingleton<ITextResources, Notifications.TextResources>();
         services.AddSingleton<Notifications.AppSettings>();
         services.AddSingleton<BlueAdmin.Application.Features.Health.IAppSettings>(sp => sp.GetRequiredService<Notifications.AppSettings>());
         services.AddSingleton<BlueAdmin.Application.Features.Messages.IPublicUrl>(sp => sp.GetRequiredService<Notifications.AppSettings>());
         services.AddScoped<Jobs.HealthProbe>();
         services.AddScoped<Jobs.DigestJob>();
+        services.AddScoped<Jobs.PushJob>();
         services.AddMemoryCache();
         services.AddScoped<BlueAdmin.Application.Features.Settings.IIdleTimeouts, Sessions.IdleTimeouts>();
         services.AddScoped<Jobs.BillingReminderJob>();
