@@ -11,6 +11,7 @@ import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
 import { UserUsageTab } from './UserUsageTab';
+import { UserPhoto } from './UserPhoto';
 import { OffboardingWizard } from './OffboardingWizard';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { AddressesDialog } from './AddressesDialog';
@@ -48,6 +49,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
       {d && (
         <>
           <Space wrap className="ba-gap">
+            <UserPhoto me={me} user={d.user} />
             <Typography.Text type="secondary">{d.user.userPrincipalName}</Typography.Text>
             {d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
             <Tag>{t(`users.type.${d.user.accountType}`, { defaultValue: d.user.accountType })}</Tag>

@@ -1,4 +1,6 @@
 using BlueAdmin.Application.Abstractions;
+using Npgsql;
+using StackExchange.Redis;
 
 namespace BlueAdmin.Api.Http;
 
@@ -20,11 +22,28 @@ public sealed class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorH
         {
             // Client went away.
         }
+        catch (Exception ex) when (!ctx.Response.HasStarted && StoreIsAway(ex))
+        {
+            // Valkey or PostgreSQL did not answer for a moment (D26): worth asking again, unlike a fault of ours.
+            log.LogWarning(ex, "A store did not answer on {Path}", ctx.Request.Path);
+            ctx.Response.StatusCode = 503;
+            ctx.Response.Headers.RetryAfter = "5";
+            await ctx.Response.WriteAsJsonAsync(new { code = "temporarily_unavailable", traceId = ctx.TraceIdentifier });
+        }
         catch (Exception ex) when (!ctx.Response.HasStarted)
         {
             log.LogError(ex, "Unhandled error on {Path}", ctx.Request.Path);
             ctx.Response.StatusCode = 500;
             await ctx.Response.WriteAsJsonAsync(new { code = "internal_error", traceId = ctx.TraceIdentifier });
         }
+    }
+
+    private static bool StoreIsAway(Exception? ex)
+    {
+        for (; ex is not null; ex = ex.InnerException)
+        {
+            if (ex is RedisTimeoutException or RedisConnectionException or NpgsqlException { IsTransient: true }) return true;
+        }
+        return false;
     }
 }

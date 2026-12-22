@@ -19,6 +19,9 @@ public sealed class FakeUser
     public string? NamePronunciation { get; set; }
     public string? Department { get; set; }
     public string? ManagerId { get; set; }
+
+    /// <summary>Picture (contract 8.3, 8.4) and its type.</summary>
+    public (byte[] Bytes, string Type)? Photo { get; set; }
     public string? OrgUnitId { get; set; }
     public string AccountType { get; set; } = "MEMBER";
 

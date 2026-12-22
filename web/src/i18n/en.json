@@ -459,7 +459,8 @@
     "priority_accounts_full": "An organization can have up to 250 priority accounts. Remove the mark from someone first.",
     "too_many_priority_users": "Choose up to 50 people at a time.",
     "users_required": "Choose at least one person.",
-    "weeks_invalid": "Enter a number from 0 to 12"
+    "weeks_invalid": "Enter a number from 0 to 12",
+    "temporarily_unavailable": "The service isn't responding for a moment. Try again."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -828,6 +829,12 @@
       "removed": "Priority mark removed from {{count}}",
       "groupName": "Priority accounts",
       "groupDescription": "The people marked as priority accounts in BlueAdmin. Members added or removed here change the mark."
+    },
+    "photo": {
+      "remove": "Remove photo",
+      "confirm": "Remove the photo of {{name}}?",
+      "removed": "Photo removed",
+      "alt": "Photo of {{name}}"
     }
   },
   "operation": {

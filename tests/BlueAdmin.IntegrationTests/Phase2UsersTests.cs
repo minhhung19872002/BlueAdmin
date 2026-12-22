@@ -385,6 +385,7 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         // "Change domains" for selected people in the Microsoft 365 admin center (docs/11 M-072).
         var newDomain = Unique("move") + ".test";
         fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Domains.Add((newDomain, false, ["email"]));
+        await fx.ForgetAnswersAsync(BlueAdminFixture.TenantA);
         var locals = Enumerable.Range(0, 2).Select(_ => Unique("dom")).ToList();
         var users = locals.Select(l => fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, l + "@acme.test", "Domain " + l)).ToList();
         var already = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("dom") + "@" + newDomain, "Already there");

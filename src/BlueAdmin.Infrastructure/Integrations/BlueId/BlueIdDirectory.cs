@@ -57,6 +57,11 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
             ? await blueIdAdmin.DeleteUserAsync(id, displayName, ct)
             : (await Write(HttpMethod.Delete, "/users/" + Q(id), null, new AuditInfo("user.delete", "user", id, displayName), ct)).AsDone();
 
+    public async Task<SourceResult<PhotoContent>> GetPhotoAsync(string id, CancellationToken ct) =>
+        OnlyInUnits(Permission.UsersRead)
+            ? await blueIdAdmin.GetPhotoAsync(id, ct)
+            : (await Get("/users/" + Q(id) + "/photo?size=96", ct)).AsPhoto();
+
     public async Task<SourceResult<DirectoryUser>> GetManagerAsync(string id, CancellationToken ct) =>
         (await Get("/users/" + Q(id) + "/manager", ct)).As<DirectoryUser>();
 

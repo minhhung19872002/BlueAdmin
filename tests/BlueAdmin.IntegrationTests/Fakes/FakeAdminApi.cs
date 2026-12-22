@@ -708,6 +708,16 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             return Target(blueId, c, id) is { } u ? Ok(UserJson(u)) : Fail(404, "user_not_found");
         });
+        a.MapGet("/users/{id}/photo", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await UserAuthAsync(ctx, blueId, Helpdesk);
+            return c is null ? err! : FakeDirectoryApi.PhotoOf(Target(blueId, c, id), ctx);
+        });
+        a.MapDelete("/users/{id}/photo", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserWriters, u =>
+        {
+            u.Photo = null;
+            return new { };
+        }));
         a.MapGet("/users/{id}/member-of", async (HttpContext ctx, string id) =>
         {
             var (c, err) = await UserAuthAsync(ctx, blueId, Helpdesk);

@@ -70,6 +70,8 @@ export interface DirectoryUser {
   accountEnabled: boolean;
   status: string;
   licenses: string[] | null;
+  /** Null when the person has no picture; the etag changes with it. */
+  photo?: { etag: string | null } | null;
   createdAt: string | null;
   lastSignInAt: string | null;
 }
@@ -409,6 +411,7 @@ export function useUserMutations() {
       },
     }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}`), onSuccess: () => refresh() }),
+    removePhoto: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}/photo`), onSuccess: (_, id) => refresh(id) }),
     block: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/block`), onSuccess: (_, id) => refresh(id) }),
     unblock: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/unblock`), onSuccess: (_, id) => refresh(id) }),
     revokeSessions: useMutation({ mutationFn: (id: string) => http.post<{ sessions: number }>(`/api/users/${encodeURIComponent(id)}/revoke-sessions`) }),

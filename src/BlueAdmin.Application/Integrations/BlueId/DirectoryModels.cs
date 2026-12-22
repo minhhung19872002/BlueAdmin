@@ -24,6 +24,12 @@ public sealed record Subscription
     public bool ExpiresSoon { get; init; }
 }
 
+/// <summary>A person's picture (contract 8.3): null when there is none; the etag changes with the picture.</summary>
+public sealed record UserPhoto(string? Etag);
+
+/// <summary>The bytes of a picture and its type.</summary>
+public sealed record PhotoContent(byte[] Bytes, string MediaType);
+
 public sealed record DirectoryUser
 {
     public required string Id { get; init; }
@@ -57,6 +63,7 @@ public sealed record DirectoryUser
     public string? UsageLocation { get; init; }
     public IReadOnlyList<string>? Licenses { get; init; }
     public ResourceInfo? Resource { get; init; }
+    public UserPhoto? Photo { get; init; }
     public DateTimeOffset? CreatedAt { get; init; }
     public DateTimeOffset? UpdatedAt { get; init; }
     public DateTimeOffset? LastSignInAt { get; init; }

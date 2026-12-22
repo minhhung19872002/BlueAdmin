@@ -459,7 +459,8 @@
     "priority_accounts_full": "Tổ chức có tối đa 250 tài khoản ưu tiên. Hãy bỏ đánh dấu của người khác trước.",
     "too_many_priority_users": "Mỗi lần chọn tối đa 50 người.",
     "users_required": "Hãy chọn ít nhất một người.",
-    "weeks_invalid": "Nhập số từ 0 đến 12"
+    "weeks_invalid": "Nhập số từ 0 đến 12",
+    "temporarily_unavailable": "Dịch vụ tạm thời chưa phản hồi. Hãy thử lại."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -828,6 +829,12 @@
       "removed": "Đã bỏ đánh dấu ưu tiên của {{count}} người",
       "groupName": "Tài khoản ưu tiên",
       "groupDescription": "Những người được đánh dấu là tài khoản ưu tiên trong BlueAdmin. Thêm hay gỡ thành viên ở đây sẽ đổi dấu này."
+    },
+    "photo": {
+      "remove": "Gỡ ảnh",
+      "confirm": "Gỡ ảnh của {{name}}?",
+      "removed": "Đã gỡ ảnh",
+      "alt": "Ảnh của {{name}}"
     }
   },
   "operation": {

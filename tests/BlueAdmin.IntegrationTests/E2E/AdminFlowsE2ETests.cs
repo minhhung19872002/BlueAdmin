@@ -412,6 +412,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var tag = "domui" + Guid.NewGuid().ToString("N")[..6];
         var newDomain = tag + ".test";
         fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA].Domains.Add((newDomain, false, ["email"]));
+        await fx.ForgetAnswersAsync(Infrastructure.BlueAdminFixture.TenantA);
         var people = Enumerable.Range(0, 2).Select(i => fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"{tag}{i}@acme.test", $"Move {tag} {i}")).ToList();
         var page = await fx.SignInAsync(fx.GlobalAdmin);
         try
@@ -728,7 +729,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var shell = await page.APIRequest.GetAsync(fx.BaseUrl + "/roles", new() { Timeout = 30_000 });
             shell.Status.Should().Be(200);
             (await shell.TextAsync()).Should().Contain("<div id=\"root\">");
-            (await page.APIRequest.GetAsync(fx.BaseUrl + "/api/me", new() { Timeout = 30_000 })).Status.Should().Be(500, "a session that cannot be checked is not let in");
+            (await page.APIRequest.GetAsync(fx.BaseUrl + "/api/me", new() { Timeout = 30_000 })).Status.Should().Be(503, "a session that cannot be checked is not let in");
         });
         // The session is still good, and still checked where it matters.
         (await page.APIRequest.GetAsync(fx.BaseUrl + "/api/me")).Status.Should().Be(200);
@@ -1094,6 +1095,28 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     {
         await page.GetByRole(AriaRole.Button, new() { Name = "Filters" }).HoverAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = name }).ClickAsync();
+    }
+
+    /// <summary>docs/11 M-075: the panel shows a person's picture, and an admin removes it.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Shows_and_removes_a_persons_photo(int width, int height)
+    {
+        var tag = "photo" + Guid.NewGuid().ToString("N")[..6];
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Person " + tag);
+        person.Photo = (Infrastructure.BlueAdminFixture.Png, "image/png");
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+        var photo = page.GetByAltText("Photo of Person " + tag);
+        await photo.WaitForAsync(new() { Timeout = 20_000 });
+        await Assertions.Expect(photo).ToHaveJSPropertyAsync("naturalWidth", 1);
+        await AssertAccessibleAsync(page, $"user with a photo {width}x{height}");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Remove photo" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = "Remove the photo of Person " + tag + "?" }).GetByRole(AriaRole.Button, new() { Name = "Remove photo" }).ClickAsync();
+        await page.GetByText("Photo removed").WaitForAsync(new() { Timeout = 20_000 });
+        await Assertions.Expect(photo).ToHaveCountAsync(0);
+        person.Photo.Should().BeNull();
     }
 
     [Fact]

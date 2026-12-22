@@ -169,6 +169,24 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>The picture; the address carries its etag, so a browser may keep it for a while (as BlueID allows, contract 8.4).</summary>
+    [HttpGet("{id}/photo")]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
+    public async Task<IActionResult> Photo(string id, CancellationToken ct)
+    {
+        var photo = await mediator.Send(new GetUserPhoto(id), ct);
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return File(photo.Bytes, photo.MediaType);
+    }
+
+    [HttpDelete("{id}/photo")]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
+    public async Task<IActionResult> RemovePhoto(string id, CancellationToken ct)
+    {
+        await mediator.Send(new RemoveUserPhoto(id), ct);
+        return NoContent();
+    }
+
     [HttpPost("{id}/block")]
     [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> Block(string id, CancellationToken ct)

@@ -54,6 +54,11 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         search.GetProperty("groups").ValueKind.Should().Be(JsonValueKind.Null);
         (await (await b.GetAsync("/api/users/export?search=" + s.Tag)).Content.ReadAsStringAsync()).Should().Contain(s.Below.Upn).And.NotContain(s.Outside.Upn);
 
+        s.Inside.Photo = s.Outside.Photo = (BlueAdminFixture.Png, "image/png");
+        (await b.GetAsync($"/api/users/{s.Inside.Id}/photo")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await b.GetAsync($"/api/users/{s.Outside.Id}/photo")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{s.Outside.Id}/photo")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
         // Edit with the etag of the panel, a stale one refused, and a field cleared.
         s.Below.Department = "Old";
         var detail = await b.GetJsonAsync<JsonElement>("/api/users/" + s.Below.Id);

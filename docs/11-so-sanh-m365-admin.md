@@ -30,7 +30,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 18 | 1 | 0 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 37 | 11 | 2 | 2 | 0 | 52 |
+| 3. Users | 37 | 12 | 1 | 2 | 0 | 52 |
 | 4. Teams & groups | 19 | 8 | 3 | 3 | 0 | 33 |
 | 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **147** | **35** | **18** | **31** | **72** | **303** |
+| **Tổng** | **147** | **36** | **17** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -134,7 +134,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-072 | Users > Active users (multi-select) — Change domains | Có | Actions › Change domains: chạy nền, mỗi người giữ phần tên và chuyển sang tên miền đã xác minh (đổi tên đăng nhập A-013, tên cũ thành bí danh, mỗi lần một dòng kiểm toán); `Bulk_change_domain_keeps_user_names_and_moves_them_to_the_new_domain`, E2E `Moves_selected_people_to_another_domain` (2026-12-14) | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
 | M-073 | Users > Active users (multi-select) — ⋯ > Delete user | Có | Xoá hàng loạt chạy nền (A-010) | L/microsoft-365/admin/add-users/delete-a-user |
 | M-074 | Users > Active users — Priority accounts page (Tag accounts / Remove tag) | Có | Đánh dấu/bỏ đánh dấu ở khung người và thao tác hàng loạt, nhãn trong danh sách, chế độ xem "Priority accounts" (lọc, xuất CSV), tối đa 250; danh sách là một nhóm riêng tư ở BlueID (D22) (2026-12-22; `Phase11PriorityAccountsTests`, E2E `Marks_a_priority_account_and_lists_it`) | L/microsoft-365/admin/security-and-compliance/priority-accounts |
-| M-075 | User pane (header) — Change photo | Chưa | Không có ảnh đại diện trong khung người — **Chờ BlueID (B-34)**: có `PUT/DELETE users/{id}/photo` nhưng hợp đồng 1.42 chưa mô tả thân của nó (2026-12-22) | L/microsoft-365/admin/add-users/change-user-profile-photos |
+| M-075 | User pane (header) — Change photo | Một phần | **Hiện ảnh và gỡ ảnh** ở đầu khung người (`GET\|DELETE users/{id}/photo`, `user.photo.remove`; 2026-12-22, `Phase11UserPhotoTests`, E2E `Shows_and_removes_a_persons_photo`); đặt ảnh mới — **Chờ BlueID (B-34)**: có `PUT/DELETE users/{id}/photo` nhưng hợp đồng 1.42 chưa mô tả thân của nó (2026-12-22) | L/microsoft-365/admin/add-users/change-user-profile-photos |
 | M-076 | User pane (header) — Reset password | Có | A-013 `ResetPasswordDialog` (hiện một lần); không in PDF | L/microsoft-365/admin/add-users/reset-passwords |
 | M-077 | User pane (header) — Block sign-in | Có | A-013 chặn/bỏ chặn | L/microsoft-365/admin/add-users/remove-former-employee-step-1 |
 | M-078 | User pane (header) — Delete user | Có | A-015 (xoá mềm) + trình nghỉ việc A-017 (giấy phép, hộp thư, tệp) | L/microsoft-365/admin/add-users/delete-a-user |
@@ -445,7 +445,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
   `GET /admin/v1/me/admin-access` (1.42). Phép thử: vitest 109/109, Release 0 cảnh báo, integration 142/142, E2E 121/121, axe/bố cục 15/15.
 - **Đã deploy** `f997efb` (2026-12-22, người dùng đồng ý): M-074, M-113, sửa lỗi thiếu nhóm riêng tư (D23); migration `PriorityAccounts` đã chạy (thêm một cột); sao lưu
   `deploy/backups/truoc-f997efb-20261222-064738.dump`, image cũ `truoc-f997efb`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại. Phép thử: vitest 109/109,
-  Release 0 cảnh báo, integration 146/146, E2E 125/125, axe/bố cục 15/15 (một ca axe 375 px tối đỏ một lần, đạt 4 lần chạy lại và 10 lần liên tiếp sau đó; đỏ ở 1 phút 10 giây, trước bước xét vi phạm, nên là một trang không mở được. Chạy lại bắt được: `/roles` trả 500 `internal_error`. Nguyên nhân khớp nhất, tái hiện được bằng cách tạm dừng Valkey: trang HTML phải chờ kiểm phiên; đã sửa, D26, E2E `A_page_opens_while_the_session_store_does_not_answer`).
+  Release 0 cảnh báo, integration 146/146, E2E 125/125, axe/bố cục 15/15 (một ca axe 375 px tối đỏ một lần, đạt 4 lần chạy lại và 10 lần liên tiếp sau đó; đỏ ở 1 phút 10 giây, trước bước xét vi phạm, nên là một trang không mở được. Chạy lại bắt được: `/roles` trả 500 `internal_error`. Nguyên nhân: Valkey có lúc không trả lời một lệnh trong 5 giây (`RedisTimeoutException`, bắt được trong nhật ký máy chủ của các lượt sau; tái hiện được bằng cách tạm dừng Valkey): trang HTML phải chờ kiểm phiên; đã sửa, D26, E2E `A_page_opens_while_the_session_store_does_not_answer`).
   **Chưa kiểm với BlueID thật**: nhóm qua `/admin/v1` mới thử với BlueID giả theo OpenAPI (BlueID dev đang tắt).
 - **Đã deploy** `3b6b732` (2026-12-22, người dùng đồng ý): M-056 "còn hộp thư, không giấy phép"; không có migration; sao lưu
   `deploy/backups/truoc-3b6b732-20261222-085338.dump`, image cũ `truoc-3b6b732`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại, nhật ký không có exception.

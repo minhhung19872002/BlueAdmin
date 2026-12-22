@@ -40,6 +40,13 @@ public class BlueAdminFixture : IAsyncLifetime
     /// <summary>E2E: warnings and errors of the server, so a page that fails can be traced to its cause.</summary>
     public string ServerLog { get; } = Path.Combine(Path.GetTempPath(), "blueadmin-e2e-" + Guid.NewGuid().ToString("N")[..8] + ".log");
 
+    /// <summary>A one-pixel PNG.</summary>
+    public static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    /// <summary>Drops BlueID's cached answers after a test changed its data directly; a change made through BlueAdmin does so itself.</summary>
+    public Task ForgetAnswersAsync(string tenantId) =>
+        App.Services.GetRequiredService<BlueAdmin.Infrastructure.Integrations.Downstream.IDownstreamCache>().BumpAsync(tenantId, "ID", default);
+
     /// <summary>Freezes this fixture's own Valkey while <paramref name="run"/> runs, as when it does not answer for a moment.</summary>
     public async Task WithoutValkeyAsync(Func<Task> run)
     {

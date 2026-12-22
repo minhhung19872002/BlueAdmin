@@ -18,6 +18,9 @@ public interface IBlueIdDirectory
     /// <summary>Soft delete (restorable 30 days).</summary>
     Task<SourceResult<bool>> DeleteUserAsync(string id, string? displayName, CancellationToken ct);
 
+    /// <summary>The person's picture, 96 px (contract 8.4); not found when there is none.</summary>
+    Task<SourceResult<PhotoContent>> GetPhotoAsync(string id, CancellationToken ct);
+
     Task<SourceResult<DirectoryUser>> GetManagerAsync(string id, CancellationToken ct);
     Task<SourceResult<Page<DirectoryUser>>> DirectReportsAsync(string id, CancellationToken ct);
     Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct);

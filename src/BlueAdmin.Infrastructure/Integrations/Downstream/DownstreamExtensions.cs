@@ -1,11 +1,23 @@
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Integrations.BlueId;
 
 namespace BlueAdmin.Infrastructure.Integrations.Downstream;
 
 internal static class DownstreamExtensions
 {
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Raster formats only: an SVG can carry script.</summary>
+    private static readonly string[] PhotoTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+    public static SourceResult<PhotoContent> AsPhoto(this SourceResult<DownstreamResponse> r)
+    {
+        if (!r.IsOk) return r.Map(_ => (PhotoContent)null!);
+        return r.Value!.Image is { } bytes && PhotoTypes.Contains(r.Value.MediaType, StringComparer.OrdinalIgnoreCase)
+            ? SourceResult<PhotoContent>.Ok(new PhotoContent(bytes, r.Value.MediaType!), r.ETag)
+            : SourceResult<PhotoContent>.Fail(SourceState.NotFound, "photo_not_found");
+    }
 
     public static SourceResult<T> As<T>(this SourceResult<DownstreamResponse> r)
     {

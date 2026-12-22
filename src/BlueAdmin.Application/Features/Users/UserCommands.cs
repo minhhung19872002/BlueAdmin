@@ -278,6 +278,25 @@ public sealed class DeleteUserHandler(IBlueIdDirectory directory, ICurrentAdmin 
     }
 }
 
+/// <summary>A person's picture (docs/11 M-075).</summary>
+public sealed record GetUserPhoto(string Id) : IRequest<PhotoContent>;
+
+public sealed class GetUserPhotoHandler(IBlueIdDirectory directory) : IRequestHandler<GetUserPhoto, PhotoContent>
+{
+    public async Task<PhotoContent> Handle(GetUserPhoto r, CancellationToken ct) => (await directory.GetPhotoAsync(r.Id, ct)).OrThrow();
+}
+
+public sealed record RemoveUserPhoto(string Id) : IRequest<Unit>;
+
+public sealed class RemoveUserPhotoHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RemoveUserPhoto, Unit>
+{
+    public async Task<Unit> Handle(RemoveUserPhoto r, CancellationToken ct)
+    {
+        (await blueIdAdmin.DeletePhotoAsync(r.Id, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
 public sealed record BlockUser(string Id) : IRequest<Unit>;
 
 public sealed class BlockUserHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<BlockUser, Unit>

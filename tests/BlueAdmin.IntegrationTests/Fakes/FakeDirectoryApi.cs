@@ -54,9 +54,16 @@ internal static class FakeDirectoryApi
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
         locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = u.UsageLocation,
         licenses = u.Licenses.ToArray(), resource = u.ResourceKind is null ? null : new { kind = u.ResourceKind, capacity = u.Capacity, location = u.Location },
+        photo = u.Photo is { } p ? new { etag = "p" + p.Bytes.Length } : null,
         createdAt = u.CreatedAt, updatedAt = u.UpdatedAt, lastSignInAt = u.LastSignInAt, deletedAt = u.DeletedAt,
         restoreUntil = u.DeletedAt?.AddDays(30), eTag = u.ETag, futureField = "ignored-by-consumers",
     };
+
+    internal static IResult PhotoOf(FakeUser? u, HttpContext ctx)
+    {
+        if (ctx.Request.Query["size"].ToString() is not ("" or "48" or "96" or "240")) return Fail(400, "photo_size_invalid");
+        return u?.Photo is { } p ? Results.Bytes(p.Bytes, p.Type) : Fail(404, "photo_not_found");
+    }
 
     internal static object GroupJson(FakeGroup g) => new
     {
@@ -138,6 +145,12 @@ internal static class FakeDirectoryApi
             if (c is null) return err!;
             var u = Find(data, c.Tid, id);
             return u is null ? Fail(404, "user_not_found") : Ok(UserJson(u), u.ETag, ctx: ctx);
+        });
+
+        d.MapGet("/users/{id}/photo", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            return c is null ? err! : PhotoOf(Find(data, c.Tid, id), ctx);
         });
 
         d.MapPost("/users", async (HttpContext ctx) =>

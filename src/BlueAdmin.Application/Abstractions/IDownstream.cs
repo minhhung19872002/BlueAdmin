@@ -63,7 +63,12 @@ public sealed record DownstreamRequest
     public AuditInfo? Audit { get; init; }
 }
 
-public sealed record DownstreamResponse(JsonElement Data, string? ETag, string? ContractVersion, string? RawText);
+public sealed record DownstreamResponse(JsonElement Data, string? ETag, string? ContractVersion, string? RawText)
+{
+    /// <summary>The bytes of an answer that is a picture, with its media type; such an answer has no text.</summary>
+    public byte[]? Image { get; init; }
+    public string? MediaType { get; init; }
+}
 
 /// <summary>
 /// The single way BlueAdmin calls another system (spec 8, D3): token on behalf of the admin, timeout, short cache for reads,

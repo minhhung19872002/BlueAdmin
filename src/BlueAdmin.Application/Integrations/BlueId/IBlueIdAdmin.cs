@@ -216,6 +216,12 @@ public interface IBlueIdAdmin
     /// <summary>DELETE /admin/v1/users/{id}: soft delete.</summary>
     Task<SourceResult<bool>> DeleteUserAsync(string id, string? displayName, CancellationToken ct);
 
+    /// <summary>The person's picture, 96 px (contract 8.4); not found when there is none.</summary>
+    Task<SourceResult<PhotoContent>> GetPhotoAsync(string id, CancellationToken ct);
+
+    /// <summary><c>DELETE users/{id}/photo</c> (8.7). Setting one waits for its body to be described (B-34).</summary>
+    Task<SourceResult<bool>> DeletePhotoAsync(string id, CancellationToken ct);
+
     /// <summary>GET /admin/v1/users/{id}/member-of.</summary>
     Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct);
 

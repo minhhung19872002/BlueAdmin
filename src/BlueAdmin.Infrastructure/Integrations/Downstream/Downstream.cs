@@ -166,8 +166,13 @@ public sealed class Downstream(
         var status = (int)response.StatusCode;
         var contract = response.Headers.TryGetValues(AdminContract.Header, out var values) ? values.FirstOrDefault() : null;
         var etag = response.Headers.ETag?.ToString();
-        var text = await response.Content.ReadAsStringAsync(ct);
         var mediaType = response.Content.Headers.ContentType?.MediaType;
+        if (response.IsSuccessStatusCode && !target.IsProduct && mediaType is not null && mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+        {
+            var bytes = await response.Content.ReadAsByteArrayAsync(ct);
+            return SourceResult<DownstreamResponse>.Ok(new DownstreamResponse(default, etag, contract, null) { Image = bytes, MediaType = mediaType }, etag, contract);
+        }
+        var text = await response.Content.ReadAsStringAsync(ct);
         JsonElement root = default;
         var isJson = mediaType is not null && mediaType.Contains("json", StringComparison.OrdinalIgnoreCase) && text.Length > 0;
         if (isJson)
