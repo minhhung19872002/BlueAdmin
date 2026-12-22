@@ -1062,6 +1062,30 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    /// <summary>Built-in filters of Active users sit in the Filters menu (docs/11 M-056, M-074).</summary>
+    private static async Task PickFilterAsync(IPage page, string name)
+    {
+        await page.GetByRole(AriaRole.Button, new() { Name = "Filters" }).HoverAsync();
+        await page.GetByRole(AriaRole.Menuitem, new() { Name = name }).ClickAsync();
+    }
+
+    [Fact]
+    public async Task Lists_people_with_a_mailbox_and_no_license()
+    {
+        // One person for both sizes: BlueMail's report, a day old by contract, is kept five minutes.
+        var tag = "mbx" + Guid.NewGuid().ToString("N")[..6];
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Person " + tag);
+        fx.Mail.Mailboxes.Add(person.Id);
+        foreach (var (width, height) in new[] { (1366, 768), (375, 812) })
+        {
+            var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            await PickFilterAsync(page, "Mailbox without a license");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Person " + tag }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"mailbox without a license {width}x{height}");
+        }
+    }
+
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
@@ -1081,17 +1105,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await list.GotoAsync(fx.BaseUrl + "/users");
         if (width >= 1366)
         {
-            // The views are tabs while they fit and a list box when they do not (FittingTabs).
-            var tab = list.GetByRole(AriaRole.Tab, new() { Name = "Priority accounts" });
-            var box = list.Locator(".ba-view-select");
-            await tab.Or(box).First.WaitForAsync();
-            await Task.Delay(500);
-            if (await box.CountAsync() > 0)
-            {
-                await box.ClickAsync();
-                await list.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText("Priority accounts").ClickAsync();
-            }
-            else await tab.ClickAsync();
+            await PickFilterAsync(list, "Priority accounts");
             var row = list.GetByRole(AriaRole.Row).Filter(new() { HasText = "Person " + tag });
             await row.GetByText("Priority account", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(list, "priority accounts view");

@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IBlueIdAdmin, BlueIdAdmin>();
         services.AddScoped<IUnitAccess, ValkeyUnitAccess>();
         services.AddScoped<BlueAdmin.Application.Features.Users.IPriorityAccounts, BlueAdmin.Application.Features.Users.PriorityAccounts>();
+        services.AddScoped<BlueAdmin.Application.Features.Users.UserPages>();
         services.AddScoped<IProductAdmin, ProductAdmin>();
         services.AddScoped<IMailContacts, MailContacts>();
         services.AddScoped<IMailMigration, MailMigration>();

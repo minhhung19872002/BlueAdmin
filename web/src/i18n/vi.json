@@ -533,7 +533,8 @@
       "admins": "Quản trị viên",
       "licensed": "Có giấy phép",
       "unlicensed": "Chưa có giấy phép",
-      "priority": "Tài khoản ưu tiên"
+      "priority": "Tài khoản ưu tiên",
+      "mailboxUnlicensed": "Còn hộp thư, không giấy phép"
     },
     "type": {
       "MEMBER": "Thành viên",

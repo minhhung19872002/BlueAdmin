@@ -21,7 +21,9 @@ import { useLabelledSelection } from '../../components/labelledSelection';
 const optionalColumns = ['jobTitle', 'department', 'office', 'usageLocation', 'accountType', 'createdAt', 'lastSignInAt'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
 const userSources = ['LOCAL', 'SCIM', 'LDAP_SYNC', 'JIT'];
-const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'priority', 'licensed', 'unlicensed'];
+const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'];
+/** Built-in filters, in the Filters menu so the tabs still fit a laptop; the one in use shows as a tab. */
+const filterViews = ['priority', 'mailboxUnlicensed'];
 
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
 export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {
@@ -129,6 +131,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const licenseOptions = useLicenseOptions();
   const m = useUserMutations();
   const writable = can(me, 'UsersWrite');
+  const hasMail = (licenseOptions.data?.options ?? []).some((o) => o.product === 'MAIL');
 
   const resetPaging = () => {
     setCursors([null]);
@@ -223,7 +226,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         label={t('users.viewLabel')}
         activeKey={view}
         onChange={changeView}
-        items={userViews.filter((v) => v !== 'priority' || !unitsOnly).map((v) => ({ key: v, label: t(`users.view.${v}`) }))}
+        items={[...userViews, ...filterViews.filter((v) => v === view)].map((v) => ({ key: v, label: t(`users.view.${v}`) }))}
       />
       <Space wrap className="ba-toolbar">
         {writable && (
@@ -324,6 +327,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           <Dropdown
             menu={{
               items: [
+                ...filterViews.filter((v) => v !== 'mailboxUnlicensed' || hasMail).map((v) => ({ key: `view:${v}`, label: t(`users.view.${v}`) })),
+                { type: 'divider' as const },
                 ...(savedFilters.list.data ?? []).map((f) => ({ key: f.id, label: f.name })),
                 ...((savedFilters.list.data ?? []).length > 0 ? [{ type: 'divider' as const }] : []),
                 ...(activeFilter ? [{ key: '__clear', label: t('users.filters.clear') }] : []),
@@ -340,7 +345,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                   : []),
               ],
               onClick: ({ key }) => {
-                if (key === '__clear') applyFilter(undefined);
+                if (key.startsWith('view:')) changeView(key.slice(5));
+                else if (key === '__clear') applyFilter(undefined);
                 else if (key === '__new') setFilterForm({ name: '' });
                 else if (key === '__edit' && activeFilter) setFilterForm({ id: activeFilter.id, name: activeFilter.name });
                 else if (key === '__delete' && activeFilter) confirmDeleteFilter(activeFilter);
@@ -457,7 +463,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           />
         )}
       </Space>
-      {data && !data.ok && <SourceState result={data} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      {data && !data.ok && <SourceState result={data} systemName={t(`systems.${data.system}`)} onRetry={() => void list.refetch()} />}
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       {/* Scrolls in a wrapper, not with scroll.x: Ant Design would copy "select all" into a hidden measuring row (axe aria-hidden-focus). */}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>

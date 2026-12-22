@@ -533,7 +533,8 @@
       "admins": "Admins",
       "licensed": "Licensed",
       "unlicensed": "Unlicensed",
-      "priority": "Priority accounts"
+      "priority": "Priority accounts",
+      "mailboxUnlicensed": "Mailbox without a license"
     },
     "type": {
       "MEMBER": "Member",

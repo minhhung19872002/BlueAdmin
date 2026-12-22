@@ -55,6 +55,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// Without an entry BlueChat measures 20 sessions a day with 1 poor and the others do not provide the report.</summary>
     public ConcurrentDictionary<string, (int Sessions, int Poor)[]> Experience { get; } = new();
 
+    /// <summary>People with a mailbox, as mailboxUsage reports them (BlueMail only).</summary>
+    public ConcurrentBag<string> Mailboxes { get; } = [];
+
     /// <summary>
     /// Tenant → feedback people sent (contract 11.1), newest first. Without an entry BlueMail has two pieces (one person allowed contact)
     /// and the others do not provide the endpoint. The fake always sends <c>user</c>, so BlueAdmin's own hiding is tested.
@@ -537,6 +540,15 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 }
                 return Ok(new { name, period, from = to.AddDays(1 - days).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), to = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), generatedAt = DateTimeOffset.UtcNow,
                     columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "activeUsers", type = "int", label = "Active users", chart = true } }, rows, nextCursor = (string?)null }, ctx);
+            }
+            if (name == "mailboxUsage" && Key == "MAIL")
+            {
+                // Two people a page, so readers have to follow the cursor (contract 10.2).
+                var owners = Mailboxes.Where(id => blueId.Data.Users.TryGetValue(id, out var u) && u.TenantId == tid).Order(StringComparer.Ordinal).ToList();
+                var skip = int.TryParse(ctx.Request.Query["cursor"], out var n) ? n : 0;
+                var rows = owners.Skip(skip).Take(2).Select(id => new Dictionary<string, object> { ["user"] = new { id, displayName = blueId.Data.Users[id].DisplayName, userPrincipalName = blueId.Data.Users[id].Upn }, ["storageUsed"] = 1024L }).ToList();
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "storageUsed", type = "bytes", label = "Storage" } }, rows,
+                    nextCursor = skip + 2 < owners.Count ? (skip + 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
             }
             if (name == "usage")
             {

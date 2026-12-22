@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
 using MediatR;
 
 namespace BlueAdmin.Application.Features.Users;
@@ -68,23 +70,70 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
     };
 }
 
-/// <summary>One page of a view: from the directory API, from /admin/v1/users for the admin and licence views, or the priority accounts.</summary>
-public static class UserPages
+/// <summary>
+/// One page of a view: from the directory API, from /admin/v1/users for the admin and licence views, the priority accounts, or the people
+/// who still have a mailbox without a mail licence. The system named is the one that answered, or did not.
+/// </summary>
+public sealed class UserPages(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IPriorityAccounts priority, IProductAdmin products)
 {
-    public static Task<SourceResult<Page<DirectoryUser>>> FetchAsync(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IPriorityAccounts priority, string view, UserQuery query, CancellationToken ct) =>
-        view == UserViews.Priority ? priority.PeopleAsync(query.Filter, ct)
-            : UserViews.AdminApi.TryGetValue(view, out var flags)
-            ? blueIdAdmin.ListUsersAsync(query, flags.IsAdmin, flags.Licensed, ct)
-            : directory.ListUsersAsync(query, ct);
+    /// <summary>Pages of people and of the mailbox report read for <see cref="UserViews.MailboxUnlicensed"/>.</summary>
+    private const int MaxPages = 100;
+
+    public async Task<(string System, SourceResult<Page<DirectoryUser>> Result)> FetchAsync(string view, UserQuery query, CancellationToken ct) => view switch
+    {
+        UserViews.Priority => (Systems.BlueId, await priority.PeopleAsync(query.Filter, ct)),
+        UserViews.MailboxUnlicensed => await MailboxUnlicensedAsync(query, ct),
+        _ when UserViews.AdminApi.TryGetValue(view, out var flags) => (Systems.BlueId, await blueIdAdmin.ListUsersAsync(query, flags.IsAdmin, flags.Licensed, ct)),
+        _ => (Systems.BlueId, await directory.ListUsersAsync(query, ct)),
+    };
+
+    /// <summary>
+    /// "Unlicensed users with mailboxes" of the Microsoft 365 admin center (docs/11 M-056): BlueMail's mailboxUsage report says who has a
+    /// mailbox, BlueID who holds one of its licences. One page, no cursor. Only that the mailbox exists is shown, none of the report's
+    /// figures, so concealed names in reports stay concealed (D24).
+    /// </summary>
+    private async Task<(string, SourceResult<Page<DirectoryUser>>)> MailboxUnlicensedAsync(UserQuery query, CancellationToken ct)
+    {
+        var mail = products.Find(Systems.Mail);
+        if (mail is null) return (Systems.Mail, SourceResult<Page<DirectoryUser>>.Fail(SourceState.NotConfigured));
+        var owners = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var report = await products.GetReportAsync(mail.Key, "mailboxUsage", "D7", cursor, ct);
+            if (!report.IsOk) return (Systems.Mail, report.Map(_ => new Page<DirectoryUser>([], null)));
+            var column = report.Value!.Columns.FirstOrDefault(c => c.Type == "user")?.Key ?? "user";
+            foreach (var row in report.Value.Rows)
+            {
+                if (row.TryGetValue(column, out var u) && u.ValueKind == JsonValueKind.Object && u.TryGetProperty("id", out var id)) owners.Add(id.ToString());
+            }
+            cursor = report.Value.NextCursor;
+        }
+        while (cursor is not null && ++pages < MaxPages);
+
+        var people = new List<DirectoryUser>();
+        cursor = null;
+        pages = 0;
+        do
+        {
+            var page = await directory.ListUsersAsync(query with { Top = 999, Cursor = cursor, Count = false }, ct);
+            if (!page.IsOk) return (Systems.BlueId, page);
+            people.AddRange(page.Value!.Items.Where(u => owners.Contains(u.Id) && !(u.Licenses ?? []).Any(l => mail.Skus.Contains(l, StringComparer.Ordinal))));
+            cursor = page.Value.NextCursor;
+        }
+        while (cursor is not null && ++pages < MaxPages);
+        return (Systems.BlueId, SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, null, people.Count)));
+    }
 }
 
-public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IPriorityAccounts priority) : IRequestHandler<ListUsers, UserListDto>
+public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) : IRequestHandler<ListUsers, UserListDto>
 {
     public async Task<UserListDto> Handle(ListUsers r, CancellationToken ct)
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         if (!string.IsNullOrEmpty(r.Role)) return await ByRoleAsync(r, ct);
-        var result = await UserPages.FetchAsync(directory, blueIdAdmin, priority, r.View, new UserQuery
+        var (system, result) = await pages.FetchAsync(r.View, new UserQuery
         {
             Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
             OrderBy = ListUsers.Order(r.OrderBy),
@@ -93,7 +142,7 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
             Count = r.Count,
         }, ct);
         return new UserListDto(
-            SourceDto.From<IReadOnlyList<UserRow>>(Systems.BlueId, result.Map<IReadOnlyList<UserRow>>(p => p.Items.Select(UserRow.From).ToList())),
+            SourceDto.From<IReadOnlyList<UserRow>>(system, result.Map<IReadOnlyList<UserRow>>(p => p.Items.Select(UserRow.From).ToList())),
             result.Value?.NextCursor,
             result.Value?.Count);
     }
@@ -114,7 +163,7 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
         string? cursor = null;
         do
         {
-            var page = await UserPages.FetchAsync(directory, blueIdAdmin, priority, UserViews.Admins, new UserQuery
+            var (_, page) = await pages.FetchAsync(UserViews.Admins, new UserQuery
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
                 OrderBy = ListUsers.Order(r.OrderBy),
@@ -142,7 +191,7 @@ public sealed record ExportUsers(string View, string? Search, IReadOnlyList<stri
     public const int MaxRows = 99_900;
 }
 
-public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IPriorityAccounts priority, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
+public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
 {
     public async Task<string> Handle(ExportUsers r, CancellationToken ct)
     {
@@ -154,10 +203,10 @@ public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin 
         var rows = 0;
         do
         {
-            var page = (await UserPages.FetchAsync(directory, blueIdAdmin, priority, r.View, new UserQuery
+            var page = (await pages.FetchAsync(r.View, new UserQuery
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source), OrderBy = "displayName", Top = 999, Cursor = cursor,
-            }, ct)).OrThrow();
+            }, ct)).Result.OrThrow();
             foreach (var u in page.Items)
             {
                 sb.AppendJoin(',', columns.Select(c => Csv.Escape(Value(u, c)))).Append("\r\n");
