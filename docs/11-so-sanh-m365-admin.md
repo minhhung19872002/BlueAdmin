@@ -113,9 +113,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|
 | M-052 | Users > Active users — User list with sortable columns | Có | `/users` (A-010), sắp xếp `users.sort` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-053 | Users > Active users — Choose columns | Có | "Choose columns" (A-010) | L/microsoft-365/admin/admin-overview/admin-center-overview |
-| M-054 | Users > Active users — Filter set: standard filters | Một phần | Chế độ xem tất cả/thành viên/khách/tài nguyên/bị chặn/quản trị/có-không giấy phép (A-010); **lọc theo từng vai trò** ở chế độ Admins (2026-12-14, `Admins_view_lists_the_holders_of_one_role`, E2E `Lists_the_holders_of_one_admin_role`); còn thiếu "Users with errors" — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/add-users/add-users |
+| M-054 | Users > Active users — Filter set: standard filters | Một phần | Chế độ xem tất cả/thành viên/khách/tài nguyên/bị chặn/quản trị/có-không giấy phép (A-010); **lọc theo từng vai trò** ở chế độ Admins (2026-12-14, `Admins_view_lists_the_holders_of_one_role`, E2E `Lists_the_holders_of_one_admin_role`); còn thiếu "Users with errors" — chờ B-37 | L/microsoft-365/admin/add-users/add-users |
 | M-055 | Users > Active users — Filter set > New filter (custom filter pane) | Có | Lọc tên miền, quốc gia (A-010), **phòng ban, chức danh, nguồn** (`filter` của BlueID, mục 8.3); **lưu bộ lọc** cho cả tổ chức (nút Filters, `prefs.org_prefs.user_filters`, mỗi lần ghi một dòng kiểm toán); `Department_job_title_and_source_filter_the_list_and_filters_are_saved_for_the_organization`, E2E `Saves_a_filter_of_active_users_and_applies_it_again` (2026-12-15). Thành phố: BlueID chưa có thuộc tính lọc `city` — chỉ lọc được văn phòng | L/microsoft-365/admin/add-users/add-users |
-| M-056 | Users > Active users — Custom filter "Other conditions" | Một phần | Có "không giấy phép" và **"chỉ người đồng bộ"** (lọc Nguồn: SCIM, LDAP, đăng nhập lần đầu; 2026-12-15); chưa có "có lỗi", "không giấy phép nhưng còn hộp thư" — cần yêu cầu mới sang BlueID; cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/add-users |
+| M-056 | Users > Active users — Custom filter "Other conditions" | Một phần | Có "không giấy phép" và **"chỉ người đồng bộ"** (lọc Nguồn: SCIM, LDAP, đăng nhập lần đầu; 2026-12-15); chưa có "có lỗi", "không giấy phép nhưng còn hộp thư" — chờ B-37 | L/microsoft-365/admin/add-users/add-users |
 | M-057 | Users > Active users — Edit filter / ⋯ > Delete (custom view) | Có | Filters › "Update … with the current filter" và "Delete this filter" (đổi tên qua cùng hộp lưu); 2026-12-15, cùng phép thử với M-055 | L/microsoft-365/admin/add-users/add-users |
 | M-058 | Users > Active users — Search (list > 2,000 users) | Có | Ô tìm `users.search` (A-010) | L/microsoft-365/admin/add-users/add-users |
 | M-059 | Users > Add a user (wizard) — Step 1 Set up the basics | Có | A-011; `Phase2UsersTests.Add_user_with_license_end_to_end_and_products_provision` | L/microsoft-365/admin/add-users/add-users |
@@ -144,11 +144,11 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-082 | User pane > Account tab — Groups > Manage groups > Assign memberships | Có | Nút "Manage groups" trong khung người: thêm vào/bỏ khỏi nhóm (trừ nhóm động) qua API thành viên nhóm, có kiểm toán; E2E `Adds_a_person_to_a_group_and_takes_them_out_from_their_panel` (2026-12-14) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
 | M-083 | User pane > Account tab — Roles > Manage roles | Có | Nút "Manage roles" trong khung người: gán/bỏ vai trò toàn tenant (vai trò theo đơn vị tổ chức đổi ở trang Vai trò), BlueID quyết định ai được gán gì; E2E `Assigns_and_removes_an_admin_role_from_the_persons_panel` (2026-12-14) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-084 | User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes | Một phần | Gán/gỡ giấy phép (A-013, A-041); không bật/tắt ứng dụng trong gói — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-085 | User pane > Mail tab — Read and manage permissions | Một phần | Quyền hộp thư chỉ cho tài khoản tài nguyên (thẻ BlueMail, P-MAIL-04) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
-| M-086 | User pane > Mail tab — Send as permissions | Một phần | Như trên: "gửi với tư cách" chỉ cho tài nguyên (P-MAIL-04) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
-| M-087 | User pane > Mail tab — Send on behalf of permissions | Một phần | Như trên: "gửi thay" chỉ cho tài nguyên (P-MAIL-04) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
-| M-088 | User pane > Mail tab — Email apps | Một phần | Thẻ BlueMail: IMAP/SMTP bật/tắt (P-MAIL-04); chưa có web/di động — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/office-365-user-email-settings |
-| M-089 | User pane > Mail tab — Show in global address list | Chưa | Hộp thư người dùng chưa ẩn khỏi sổ địa chỉ (liên hệ có, A-019) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/office-365-user-email-settings |
+| M-085 | User pane > Mail tab — Read and manage permissions | Một phần | Quyền hộp thư chỉ cho tài khoản tài nguyên (thẻ BlueMail, P-MAIL-04) — chờ P-MAIL-19 | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
+| M-086 | User pane > Mail tab — Send as permissions | Một phần | Như trên: "gửi với tư cách" chỉ cho tài nguyên (P-MAIL-04) — chờ P-MAIL-19 | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
+| M-087 | User pane > Mail tab — Send on behalf of permissions | Một phần | Như trên: "gửi thay" chỉ cho tài nguyên (P-MAIL-04) — chờ P-MAIL-19 | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
+| M-088 | User pane > Mail tab — Email apps | Một phần | Thẻ BlueMail: IMAP/SMTP bật/tắt (P-MAIL-04); chưa có web/di động — chờ P-MAIL-20 | L/microsoft-365/admin/email/office-365-user-email-settings |
+| M-089 | User pane > Mail tab — Show in global address list | Chưa | Hộp thư người dùng chưa ẩn khỏi sổ địa chỉ (liên hệ có, A-019) — chờ P-MAIL-20 | L/microsoft-365/admin/email/office-365-user-email-settings |
 | M-090 | User pane > Mail tab — Manage email forwarding | Có | Thẻ BlueMail: chuyển tiếp, giữ bản sao (A-014, P-MAIL-04) | L/microsoft-365/admin/email/configure-email-forwarding |
 | M-091 | User pane > Mail tab — Automatic replies | Có | Thẻ BlueMail: trả lời tự động (P-MAIL-04) | L/microsoft-365/admin/email/office-365-user-email-settings |
 | M-092 | User pane > Mail tab — Convert to shared mailbox | Có | Bước nghỉ việc `convert-to-shared-mailbox` (A-017, BlueID 1.24) | L/microsoft-365/admin/email/convert-user-mailbox-to-shared-mailbox |
@@ -174,7 +174,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-107 | Active teams & groups — Mail-enabled security group type | Có | Loại "Mail-enabled security" (A-020) | L/microsoft-365/admin/create-groups/compare-groups |
 | M-108 | Active teams & groups — Filter > Ownerless groups | Có | Công tắc "Only groups without an owner" ở Active teams & groups: BlueAdmin đọc chủ của từng nhóm (tối đa 500 nhóm theo loại và tìm kiếm); `Ownerless_filter_lists_only_groups_nobody_owns` (2026-12-14) | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
 | M-109 | Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group | Có | Trình 5 bước: Cơ bản (loại, tên, mô tả, kiểu thành viên/luật) → Chủ nhóm → Thành viên (bỏ qua với nhóm động) → Cài đặt (địa chỉ thư, quyền riêng tư) → Xem lại; tạo nhóm ở BlueID rồi thêm từng chủ/thành viên qua API có kiểm toán; E2E `Creates_a_group_gives_it_a_licence_and_deletes_it` (2026-12-15); không tạo không gian BlueChat kèm (A-022) | L/microsoft-365/admin/create-groups/create-groups |
-| M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Một phần | Tạo nhóm phân phối (A-020); thiếu "cho người ngoài gửi thư" — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/setup/create-distribution-lists |
+| M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Một phần | Tạo nhóm phân phối (A-020); thiếu "cho người ngoài gửi thư" — chờ P-MAIL-22 | L/microsoft-365/admin/setup/create-distribution-lists |
 | M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Một phần | Tạo nhóm bảo mật (A-020); thiếu tuỳ chọn "gán được vai trò" — BlueID: B-10 | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-112 | Group pane > General tab — Edit name and description | Có | Sửa tên/mô tả (A-020) | L/microsoft-365/admin/create-groups/manage-groups |
 | M-113 | Group pane > General tab — Email addresses > Edit (primary + aliases) | Một phần | Đổi địa chỉ của nhóm có thư ở "Edit group" (`PATCH groups/{id}`, tên miền đã xác minh; 2026-12-22, `A_group_gets_another_address_on_a_verified_domain`, E2E `Changes_the_address_of_a_distribution_list`); địa chỉ phụ **Chờ BlueID (B-36)** | L/microsoft-365/admin/create-groups/manage-groups |
@@ -182,21 +182,21 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-115 | Group pane > General tab — Delete group | Có | Xoá nhóm có xác nhận (A-020) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-116 | Group pane > Membership tab — Owners > Add owners / X to remove | Có | Thêm/gỡ chủ (A-020) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
 | M-117 | Group pane > Membership tab — Members > Add members / X to remove | Có | Thêm/gỡ thành viên, gồm khách (A-020) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
-| M-118 | Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members | Một phần | Thành viên là người hoặc nhóm; liên hệ thư chưa vào được nhóm phân phối — cần yêu cầu mới sang BlueID; cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/add-user-or-contact-to-distribution-list |
+| M-118 | Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members | Một phần | Thành viên là người hoặc nhóm; liên hệ thư chưa vào được nhóm phân phối — chờ P-MAIL-22 | L/microsoft-365/admin/email/add-user-or-contact-to-distribution-list |
 | M-119 | Group pane > Settings tab — Send copies of group conversations and events to group members | Cố ý khác | A-022: không có hộp thư nhóm Microsoft 365 | L/microsoft-365/admin/create-groups/manage-groups |
-| M-120 | Group pane > Settings tab — Let people outside the organization email this group | Chưa | Chưa có "người ngoài gửi thư tới nhóm" — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/create-groups/manage-groups |
+| M-120 | Group pane > Settings tab — Let people outside the organization email this group | Chưa | Chưa có "người ngoài gửi thư tới nhóm" — chờ P-MAIL-22 | L/microsoft-365/admin/create-groups/manage-groups |
 | M-121 | Teams & groups > Deleted groups — Restore group | Có | `/groups/deleted` (A-024, B-19) | L/microsoft-365/admin/create-groups/restore-deleted-group |
 | M-122 | Teams & groups > Shared mailboxes — + Add a shared mailbox | Có | `/groups/shared-mailboxes` (A-025) | L/microsoft-365/admin/email/create-a-shared-mailbox |
 | M-123 | Shared mailbox pane — Basic information > Edit | Có | Khung tài khoản tài nguyên sửa tên như người dùng, phòng sửa thêm sức chứa và vị trí (`PATCH` với `capacity`, `location`, hợp đồng 8.6); không có nút mật khẩu/chặn/phiên/MFA vì tài khoản không đăng nhập (2026-12-20) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-124 | Shared mailbox pane — Email addresses > Edit | Có | Cùng hộp "Quản lý địa chỉ email" như M-079, cho hộp thư dùng chung, phòng và thiết bị (2026-12-22) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-125 | Shared mailbox pane — Members > Edit (Add members / Remove member) | Có | Quyền truy cập ở thẻ BlueMail (A-021, A-025) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-126 | Shared mailbox pane — Manage mailbox permissions (Read and manage / Send as / Send on behalf) | Có | Đọc toàn quyền / gửi với tư cách / gửi thay (P-MAIL-04) | L/microsoft-365/admin/email/configure-a-shared-mailbox |
-| M-127 | Shared mailbox pane — Email forwarding > Edit | Một phần | Thẻ BlueMail của tài nguyên chỉ khai quyền truy cập (P-MAIL-04) — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/configure-a-shared-mailbox |
-| M-128 | Shared mailbox pane — Automatic replies > Edit | Một phần | Như trên: trả lời tự động cho tài nguyên chưa xác nhận — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/configure-a-shared-mailbox |
-| M-129 | Shared mailbox pane — Sent items > Edit | Chưa | Chưa có "lưu thư đã gửi vào hộp dùng chung" — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/configure-a-shared-mailbox |
-| M-130 | Shared mailbox pane — Email apps > Edit | Chưa | Chưa có ứng dụng thư được phép cho hộp dùng chung — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/email/configure-a-shared-mailbox |
+| M-127 | Shared mailbox pane — Email forwarding > Edit | Một phần | Thẻ BlueMail của tài nguyên chỉ khai quyền truy cập (P-MAIL-04) — chờ P-MAIL-21 | L/microsoft-365/admin/email/configure-a-shared-mailbox |
+| M-128 | Shared mailbox pane — Automatic replies > Edit | Một phần | Như trên: trả lời tự động cho tài nguyên chưa xác nhận — chờ P-MAIL-21 | L/microsoft-365/admin/email/configure-a-shared-mailbox |
+| M-129 | Shared mailbox pane — Sent items > Edit | Chưa | Chưa có "lưu thư đã gửi vào hộp dùng chung" — chờ P-MAIL-21 | L/microsoft-365/admin/email/configure-a-shared-mailbox |
+| M-130 | Shared mailbox pane — Email apps > Edit | Chưa | Chưa có ứng dụng thư được phép cho hộp dùng chung — chờ P-MAIL-21 | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-131 | Settings > Org settings > Microsoft 365 Groups — Let group members outside your organization access group content | Cố ý khác | A-022: không có nội dung nhóm Microsoft 365; chia sẻ ngoài theo sản phẩm (A-064) | L/microsoft-365/solutions/microsoft-365-guest-settings |
-| M-132 | Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups | Một phần | Ai được mời khách (A-064); chưa tách riêng quyền của chủ nhóm — cần yêu cầu mới sang BlueID | L/microsoft-365/solutions/microsoft-365-guest-settings |
+| M-132 | Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups | Một phần | Ai được mời khách (A-064); chưa tách riêng quyền của chủ nhóm — chờ B-42 | L/microsoft-365/solutions/microsoft-365-guest-settings |
 | M-133 | Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard) | Một phần | Nhóm › Chính sách › "Ownerless groups": số thành viên nhận thư mỗi nhóm (1–90), lời nhắn, "Email members now" chạy việc nền gửi thư cho thành viên các nhóm không chủ (`group.ownerless.notify`); thành viên chưa tự nhận làm chủ được (BlueID không có), chưa gửi định kỳ — `Ownerless_policy_is_saved_and_emails_members_of_groups_nobody_owns`, E2E `Emails_members_of_groups_nobody_owns` | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
 | M-134 | Group policies (Entra) — Expiration policy | Có | A-023 (B-22) | L/microsoft-365/admin/create-groups/office-365-groups-expiration-policy |
 | M-135 | Group policies (Entra) — Naming policy (prefix/suffix, blocked words) | Có | A-023; không có biến theo thuộc tính | L/microsoft-365/admin/create-groups/groups-naming-policy |
@@ -213,7 +213,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-141 | Roles > Role assignments — Search / Filter | Có | Ô **Search roles** lọc cả vai trò BlueID và vai trò sản phẩm theo tên, mã, mô tả, sản phẩm (phía máy khách); cùng phép thử với M-139 (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-142 | Roles > Role assignments — Role descriptions (built-in roles list) | Có | `roles.description` (A-030) | L/microsoft-365/admin/add-users/about-admin-roles |
 | M-143 | Roles > Administrative units — Create or delete administrative units | Có | `/roles/org-units` (A-032) | L/entra/identity/role-based-access-control/administrative-units |
-| M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — cần yêu cầu mới sang BlueID | L/entra/identity/role-based-access-control/administrative-units |
+| M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — chờ B-40 | L/entra/identity/role-based-access-control/administrative-units |
 | M-145 | Roles > Administrative units — Assign administrative unit-scoped administrators | Có | Giao vai trò cho đơn vị (A-032) | L/entra/identity/role-based-access-control/administrative-units |
 | M-146 | Roles > Administrative units — AU-scoped admin abilities | Có | Người có vai trò theo đơn vị (BlueID `me/admin-access`, hợp đồng 1.42, B-32) vào được BlueAdmin: chỉ thấy Người dùng › Đang hoạt động với người của đơn vị mình và đơn vị con; sửa, đổi tên, địa chỉ email, chặn, đặt lại mật khẩu/MFA, xoá, thao tác hàng loạt theo đúng vai trò; mọi phần toàn tenant đóng. Có thêm vai trò toàn tenant thì đọc theo vai trò đó, ghi chỉ trong đơn vị (D21). Tạo người trong đơn vị chờ BlueID (B-35). BlueID chưa lên 1.42 thì như cũ (2026-12-22) | L/entra/identity/role-based-access-control/administrative-units |
 | M-147 | Roles — Privileged Identity Management (just-in-time roles) | Ngoài phạm vi | Thuộc cổng quản trị BlueID (như Entra), không ở admin center | L/entra/id-governance/privileged-identity-management/pim-configure |
@@ -242,14 +242,14 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-160 | Subscription details — Edit settings (subscription length & billing frequency) / Edit billing frequency | Cố ý khác | D17: kỳ thanh toán ở nhà cung cấp | L/microsoft-365/commerce/billing-and-payments/change-payment-frequency |
 | M-161 | Subscription details — Cancel subscription | Có | Yêu cầu **huỷ gói**: cảnh báo và gõ lại mã gói để xác nhận; người điều hành huỷ ở BlueID (`billing.purchase.request`) | L/microsoft-365/commerce/subscriptions/cancel-your-subscription |
 | M-162 | Subscription details — Reactivate (Subscription status) | Có | Gói SUSPENDED/EXPIRED hiện trạng thái và nút "Kích hoạt lại" mở sẵn yêu cầu gia hạn với số ghế cũ (A-042) | L/microsoft-365/commerce/subscriptions/reactivate-your-subscription |
-| M-163 | Subscription details — View scheduled changes | Chưa | Chưa có thay đổi đã hẹn của gói — cần yêu cầu mới sang BlueID | L/microsoft-365/commerce/subscriptions/view-scheduled-changes |
+| M-163 | Subscription details — View scheduled changes | Chưa | Chưa có thay đổi đã hẹn của gói — chờ B-41 | L/microsoft-365/commerce/subscriptions/view-scheduled-changes |
 | M-164 | Subscription details — Delete subscription | Cố ý khác | Người điều hành quản gói (`/admin/v1/platform`, A-102) | L/microsoft-365/commerce/close-your-account |
 | M-165 | Storage — SharePoint/OneDrive storage options (pay-as-you-go or packs) | Cố ý khác | D17: dung lượng không bán riêng; hạn mức đặt ở BlueDrive (A-027) | L/microsoft-365/commerce/add-storage-space |
 | M-166 | Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once) | Có | Nút "Gán" trên từng SKU ở trang Giấy phép: chọn tối đa 20 người và nhóm; người qua việc nền hàng loạt, nhóm qua gán theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-167 | Billing > Licenses — Turn apps and services on or off | Chưa | SKU Blue không tách ứng dụng con — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-168 | Billing > Licenses — Unassign licenses | Có | Gỡ theo người, hàng loạt (A-010), theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Chưa | Chưa có danh sách lỗi gán giấy phép — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Chưa | Chưa có người dùng xin giấy phép — cần yêu cầu mới sang BlueID | L/microsoft-365/commerce/licenses/manage-license-requests |
+| M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Chưa | Chưa có danh sách lỗi gán giấy phép — chờ B-37 | L/microsoft-365/admin/manage/assign-licenses-to-users |
+| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Chưa | Chưa có người dùng xin giấy phép — chờ B-38 | L/microsoft-365/commerce/licenses/manage-license-requests |
 | M-171 | Billing > Licenses — Auto-claim policy tab (Turn on setting, create policy) | Có | A-048 (B-23) | L/microsoft-365/commerce/licenses/manage-auto-claim-policies |
 | M-172 | Billing > Licenses — ISV app licences (Assign/Unassign) | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/licenses/manage-third-party-app-licenses |
 | M-173 | Billing > Bills & payments — Invoices tab (date range, Change billing account, Download invoice PDF) | Có | `/billing/bills` (A-044); chờ chọn nhà cung cấp thật (D17) | L/microsoft-365/commerce/billing-and-payments/view-your-bill-or-invoice |
@@ -292,8 +292,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-200 | Search & intelligence — Search admin / Search editor roles | Ngoài phạm vi | Microsoft Search (A-098) | L/microsoftsearch/setup-microsoft-search |
 | M-201 | Settings > Integrated apps — Deployed apps list (Get apps, Edit users, Remove app) | Có | `/settings/apps` (A-066) | L/microsoft-365/admin/manage/teams-apps-work-on-outlook-and-m365 |
 | M-202 | Settings > Integrated apps — Available apps / Blocked apps lists | Có | Danh mục, bị chặn (A-066, B-29, B-30) | L/microsoft-365/admin/manage/teams-apps-work-on-outlook-and-m365 |
-| M-203 | Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) | Chưa | BlueOffice chỉ bật/tắt add-in cấp tổ chức (P-OFFICE-08) — cần yêu cầu mới sang BlueOffice | L/microsoft-365/admin/manage/manage-deployment-of-add-ins |
-| M-204 | Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update | Chưa | Như trên — cần yêu cầu mới sang BlueOffice | L/microsoft-365/admin/manage/manage-addins-in-the-admin-center |
+| M-203 | Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) | Chưa | BlueOffice chỉ bật/tắt add-in cấp tổ chức (P-OFFICE-08) — chờ P-OFFICE-15 | L/microsoft-365/admin/manage/manage-deployment-of-add-ins |
+| M-204 | Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update | Chưa | Như trên — chờ P-OFFICE-15 | L/microsoft-365/admin/manage/manage-addins-in-the-admin-center |
 | M-205 | Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents) | Có | Thẻ "What you can control": điều khiển × loại ứng dụng (SAML, OIDC, nhà phát hành khác, sản phẩm Blue) trên `/settings/apps` (A-066); nền tảng Blue không có loại SPFx/Teams app; E2E `Adds_an_app_of_another_publisher_and_grants_it_permissions` | L/microsoft-365/admin/manage/test-and-deploy-microsoft-365-apps |
 | M-206 | Settings > Partner relationships — Partner list (Relationship type, Roles) | Cố ý khác | A-067, D16: GDAP để đợt sau | L/microsoft-365/commerce/review-partner-admin-privileges |
 | M-207 | Partner relationships — Partner detail > Remove roles | Cố ý khác | Như trên | L/microsoft-365/commerce/manage-partners |
@@ -310,7 +310,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
 | M-215 | Org settings > Services — Adoption Score | Một phần | Công tắc "Adoption score" ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo: tắt thì ẩn trang, API trả `adoption_score_off`, ghi `org.adoptionScore.update` (A-082, `Turning_the_adoption_score_off_hides_its_page_and_stops_reading_it`, E2E `Turns_the_adoption_score_off_and_on`); không có organizational messages | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
-| M-216 | Org settings > Services — Calendar | Chưa | Cài đặt BlueMail (P-MAIL-08) không có chia sẻ lịch ra ngoài — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/manage/share-calendars-with-external-users |
+| M-216 | Org settings > Services — Calendar | Chưa | Cài đặt BlueMail (P-MAIL-08) không có chia sẻ lịch ra ngoài — chờ P-MAIL-23 | L/microsoft-365/admin/manage/share-calendars-with-external-users |
 | M-217 | Org settings > Services — Loop | Ngoài phạm vi | Microsoft Loop | L/microsoft-365/loop/loop-components-configuration |
 | M-218 | Org settings > Services — Microsoft 365 Groups | Một phần | Khách (A-064); chính sách nhóm không chủ ở Nhóm › Chính sách (M-133) | L/microsoft-365/solutions/microsoft-365-guest-settings |
 | M-219 | Org settings > Services — Microsoft 365 installation options | Cố ý khác | A-099 (D16): không cài ứng dụng máy | L/microsoft-365-apps/deploy/manage-software-download-settings-office-365 |
@@ -318,7 +318,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-221 | Org settings > Services — Microsoft Forms | Ngoài phạm vi | Microsoft Forms | L/microsoft-forms/administrator-settings-microsoft-forms |
 | M-222 | Org settings > Services — News | Ngoài phạm vi | Tin tức Microsoft/Bing | L/microsoft-365/admin/manage/manage-industry-news |
 | M-223 | Org settings > Services — Office Scripts | Có | BlueOffice `blueScript` qua Cài đặt › Dịch vụ (A-060, P-OFFICE-08) | L/microsoft-365/admin/manage/manage-office-scripts-settings |
-| M-224 | Org settings > Services — People settings | Một phần | Đại từ, cách đọc tên (A-065); chưa chọn thuộc tính thẻ hồ sơ — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/manage/people-settings-in-microsoft-365-admin-center |
+| M-224 | Org settings > Services — People settings | Một phần | Đại từ, cách đọc tên (A-065); chưa chọn thuộc tính thẻ hồ sơ — chờ B-44 | L/microsoft-365/admin/manage/people-settings-in-microsoft-365-admin-center |
 | M-225 | Org settings > Services — Reports | Có | Che tên trong báo cáo (A-062, A-080); Power BI ngoài phạm vi | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-226 | Org settings > Services — Self-service trials and purchases | Cố ý khác | D17, A-042: không có mua tự phục vụ | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-227 | Org settings > Services — Shared Bookings | Ngoài phạm vi | Microsoft Bookings | L/microsoft-365/bookings/turn-bookings-on-or-off |
@@ -330,7 +330,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-231 | Org settings > Security & privacy — Customer Lockbox | Chưa | Phiên hỗ trợ của người điều hành (A-100) không cần tổ chức duyệt — cần yêu cầu mới sang BlueID | L/purview/customer-lockbox-requests |
+| M-231 | Org settings > Security & privacy — Customer Lockbox | Chưa | Phiên hỗ trợ của người điều hành (A-100) không cần tổ chức duyệt — chờ B-39 | L/purview/customer-lockbox-requests |
 | M-232 | Org settings > Security & privacy — Idle session timeout | Có | A-063; E2E `Sets_the_idle_timeout_and_is_warned_before_being_signed_out` | L/microsoft-365/admin/manage/idle-session-timeout-web-apps |
 | M-233 | Org settings > Security & privacy — Password expiration policy | Có | Chính sách mật khẩu BlueID (A-061) | L/microsoft-365/admin/manage/set-password-expiration-policy |
 | M-234 | Org settings > Security & privacy — Pronouns | Có | A-065 (B-24) | L/microsoft-365/admin/add-users/turn-pronouns-on-or-off |
@@ -341,7 +341,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-237 | Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) | Một phần | Thương hiệu BlueID (A-062, A-068); chưa có chủ đề theo nhóm, logo tối — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/setup/customize-your-organization-theme |
+| M-237 | Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) | Một phần | Thương hiệu BlueID (A-062, A-068); chưa có chủ đề theo nhóm, logo tối — chờ B-43 | L/microsoft-365/admin/setup/customize-your-organization-theme |
 | M-238 | Org settings > Organization profile — Custom tiles for Apps | Một phần | Ô lưu ở BlueAdmin, `GET /api/launcher/tiles` (A-068); BlueDrive, BlueOffice chưa hiện — BlueDrive: P-DRIVE-15; BlueOffice: P-OFFICE-14 | L/microsoft-365/admin/manage/customize-the-app-launcher |
 | M-239 | Org settings > Organization profile — Release preferences | Cố ý khác | A-068: sản phẩm phát hành theo nền tảng | L/microsoft-365/admin/manage/release-options-in-office-365 |
 | M-240 | Org settings > Organization profile — Send email notifications from your domain | Có | A-068; `Phase11NotificationSenderTests` | L/microsoft-365/admin/email/select-domain-to-use-for-email-from-microsoft-365-products |
@@ -372,14 +372,14 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-255 | Reports > Usage — Microsoft Copilot Agent usage | Ngoài phạm vi | D16, A-096/A-097: Copilot/Agents để cho một sản phẩm AI sau này | L/microsoft-365/admin/activity-reports/microsoft-365-copilot-agents-new |
 | M-256 | Reports > Usage — Copilot Chat usage / Connectors usage / Copilot credits / Search usage / Cowork usage | Ngoài phạm vi | D16, A-096/A-097: Copilot/Agents để cho một sản phẩm AI sau này | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-257 | Reports > Usage — Email activity | Có | BlueMail `mailActivity` (P-MAIL-07) | L/microsoft-365/admin/activity-reports/email-activity-ww |
-| M-258 | Reports > Usage — Email apps usage | Chưa | BlueMail chưa có báo cáo ứng dụng thư — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/activity-reports/email-apps-usage-ww |
+| M-258 | Reports > Usage — Email apps usage | Chưa | BlueMail chưa có báo cáo ứng dụng thư — chờ P-MAIL-24 | L/microsoft-365/admin/activity-reports/email-apps-usage-ww |
 | M-259 | Reports > Usage — Mailbox usage | Có | BlueMail `mailboxUsage` (P-MAIL-07) | L/microsoft-365/admin/activity-reports/mailbox-usage |
 | M-260 | Reports > Usage — Microsoft 365 Groups activity | Cố ý khác | A-022: không có nhóm Microsoft 365 | L/microsoft-365/admin/activity-reports/office-365-groups-ww |
-| M-261 | Reports > Usage — Microsoft 365 Apps usage | Một phần | BlueOffice `activeUsers`, `documentActivity` (P-OFFICE-07); chưa tách web/máy/di động — cần yêu cầu mới sang BlueOffice | L/microsoft-365/admin/activity-reports/microsoft365-apps-usage-ww |
+| M-261 | Reports > Usage — Microsoft 365 Apps usage | Một phần | BlueOffice `activeUsers`, `documentActivity` (P-OFFICE-07); chưa tách web/máy/di động — chờ P-OFFICE-16 | L/microsoft-365/admin/activity-reports/microsoft365-apps-usage-ww |
 | M-262 | Reports > Usage — Microsoft Office activations | Ngoài phạm vi | Kích hoạt Office trên máy | L/microsoft-365/admin/activity-reports/microsoft-office-activations-ww |
 | M-263 | Reports > Usage — OneDrive activity / OneDrive usage | Có | BlueDrive `fileActivity`, `storagePerUser` (P-DRIVE-07) | L/microsoft-365/admin/activity-reports/onedrive-for-business-activity-ww |
 | M-264 | Reports > Usage — SharePoint activity / site usage / storage | Có | BlueDrive `storagePerSite` (P-DRIVE-07) | L/microsoft-365/admin/activity-reports/sharepoint-activity-ww |
-| M-265 | Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity | Một phần | BlueChat `chatActivity`, `meetingActivity` (P-CHAT-07); chưa có thiết bị — cần yêu cầu mới sang BlueChat | L/microsoft-365/admin/activity-reports/microsoft-teams-user-activity-preview |
+| M-265 | Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity | Một phần | BlueChat `chatActivity`, `meetingActivity` (P-CHAT-07); chưa có thiết bị — chờ P-CHAT-16 | L/microsoft-365/admin/activity-reports/microsoft-teams-user-activity-preview |
 | M-266 | Reports > Usage — Viva Engage activity / device usage / groups activity | Ngoài phạm vi | Viva Engage | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-267 | Reports > Usage — Forms activity / Dynamics 365 Customer Voice activity | Ngoài phạm vi | Microsoft Forms | L/microsoft-365/admin/activity-reports/forms-activity-ww |
 | M-268 | Reports > Usage — View usage for a specific user; licensing info | Có | Tab "Usage" trong khung người: dòng của người đó trong mọi báo cáo `PER_USER` của sản phẩm (kỳ D7–D180); ẩn khi tổ chức che tên trong báo cáo; giấy phép ở tab Licenses — `Usage_of_one_person_shows_their_row_of_each_product_unless_names_are_concealed` | L/microsoft-365/admin/activity-reports/activity-reports |
@@ -410,9 +410,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-288 | Health > Windows release health — Preferences > Email | Ngoài phạm vi | Windows release health (A-099) | L/windows/deployment/update/check-release-health |
 | M-289 | Health > Windows release health — Issue detail / View history | Ngoài phạm vi | Windows release health (A-099) | L/windows/deployment/update/check-release-health |
 | M-290 | Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic) | Một phần | Góp ý gộp mọi sản phẩm (A-103); bảng tổng hợp theo sản phẩm và khu vực (số góp ý, điểm trung bình, vấn đề/đề xuất/khen) trên các góp ý đã tải; chưa có khảo sát NPS (cần sản phẩm gửi) | L/microsoft-365/admin/whats-new-in-preview |
-| M-291 | Health > Network connectivity — Overview (network assessment, insights) | Một phần | Chất lượng kết nối ở Điểm áp dụng (A-082, P-CHAT-13); chưa theo văn phòng — cần yêu cầu mới sang BlueChat | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
+| M-291 | Health > Network connectivity — Overview (network assessment, insights) | Một phần | Chất lượng kết nối ở Điểm áp dụng (A-082, P-CHAT-13); chưa theo văn phòng — chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
 | M-292 | Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) | Một phần | `/health/network`: địa điểm văn phòng (tên, thành phố, quốc gia, subnet, địa chỉ ra Internet) lưu ở BlueAdmin, thêm/sửa/xoá và nhập CSV/TSV (`network.locations.update`) — `Office_locations_keep_valid_address_ranges_and_only_global_admins_change_them`; số đo chất lượng theo subnet cần BlueChat (yêu cầu mới) | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
-| M-293 | Health > Network connectivity — Location detail page (details tab) | Chưa | Như trên — cần yêu cầu mới sang BlueChat | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
+| M-293 | Health > Network connectivity — Location detail page (details tab) | Chưa | Như trên — chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
 | M-294 | Health > Network connectivity — Microsoft 365 network connectivity test tool | Ngoài phạm vi | Công cụ đo mạng của Microsoft | L/microsoft-365/enterprise/office-365-network-mac-perf-onboarding-tool |
 | M-295 | Health > Software updates — Microsoft 365 Apps update status | Cố ý khác | A-099 (D16) | — |
 
@@ -520,8 +520,8 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-34).
 
 - **BlueID**
-  - M-054 — Users > Active users — Filter set: standard filters (cần yêu cầu mới)
-  - M-056 — Users > Active users — Custom filter "Other conditions" (cần yêu cầu mới)
+  - M-054 — Users > Active users — Filter set: standard filters (chờ B-37)
+  - M-056 — Users > Active users — Custom filter "Other conditions" (chờ B-37)
   - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (cần yêu cầu mới)
   - M-075 — User pane (header) — Change photo (B-34)
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (cần yêu cầu mới)
@@ -529,49 +529,49 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-102 — Users > Deleted users — Proxy-address conflict handling (cần yêu cầu mới)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
   - M-113 — Group pane > General tab — Email addresses > Edit (primary + aliases) (B-36)
-  - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (cần yêu cầu mới)
-  - M-132 — Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups (cần yêu cầu mới)
+  - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
+  - M-132 — Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups (chờ B-42)
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
-  - M-144 — Roles > Administrative units — Add or remove members (cần yêu cầu mới)
-  - M-163 — Subscription details — View scheduled changes (cần yêu cầu mới)
+  - M-144 — Roles > Administrative units — Add or remove members (chờ B-40)
+  - M-163 — Subscription details — View scheduled changes (chờ B-41)
   - M-167 — Billing > Licenses — Turn apps and services on or off (cần yêu cầu mới)
-  - M-169 — Billing > Licenses — Errors & Issues tab (retry, View errors and issues) (cần yêu cầu mới)
-  - M-170 — Billing > Licenses — Requests tab (approve/deny; Connect your request process) (cần yêu cầu mới)
+  - M-169 — Billing > Licenses — Errors & Issues tab (retry, View errors and issues) (chờ B-37)
+  - M-170 — Billing > Licenses — Requests tab (approve/deny; Connect your request process) (chờ B-38)
   - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (cần yêu cầu mới)
-  - M-224 — Org settings > Services — People settings (cần yêu cầu mới)
-  - M-231 — Org settings > Security & privacy — Customer Lockbox (cần yêu cầu mới)
-  - M-237 — Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) (cần yêu cầu mới)
+  - M-224 — Org settings > Services — People settings (chờ B-44)
+  - M-231 — Org settings > Security & privacy — Customer Lockbox (chờ B-39)
+  - M-237 — Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) (chờ B-43)
 - **BlueMail**
-  - M-056 — Users > Active users — Custom filter "Other conditions" (cần yêu cầu mới)
-  - M-085 — User pane > Mail tab — Read and manage permissions (cần yêu cầu mới)
-  - M-086 — User pane > Mail tab — Send as permissions (cần yêu cầu mới)
-  - M-087 — User pane > Mail tab — Send on behalf of permissions (cần yêu cầu mới)
-  - M-088 — User pane > Mail tab — Email apps (cần yêu cầu mới)
-  - M-089 — User pane > Mail tab — Show in global address list (cần yêu cầu mới)
-  - M-110 — Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish (cần yêu cầu mới)
-  - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (cần yêu cầu mới)
-  - M-120 — Group pane > Settings tab — Let people outside the organization email this group (cần yêu cầu mới)
-  - M-127 — Shared mailbox pane — Email forwarding > Edit (cần yêu cầu mới)
-  - M-128 — Shared mailbox pane — Automatic replies > Edit (cần yêu cầu mới)
-  - M-129 — Shared mailbox pane — Sent items > Edit (cần yêu cầu mới)
-  - M-130 — Shared mailbox pane — Email apps > Edit (cần yêu cầu mới)
-  - M-216 — Org settings > Services — Calendar (cần yêu cầu mới)
-  - M-258 — Reports > Usage — Email apps usage (cần yêu cầu mới)
+  - M-056 — Users > Active users — Custom filter "Other conditions" (chờ B-37)
+  - M-085 — User pane > Mail tab — Read and manage permissions (chờ P-MAIL-19)
+  - M-086 — User pane > Mail tab — Send as permissions (chờ P-MAIL-19)
+  - M-087 — User pane > Mail tab — Send on behalf of permissions (chờ P-MAIL-19)
+  - M-088 — User pane > Mail tab — Email apps (chờ P-MAIL-20)
+  - M-089 — User pane > Mail tab — Show in global address list (chờ P-MAIL-20)
+  - M-110 — Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish (chờ P-MAIL-22)
+  - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
+  - M-120 — Group pane > Settings tab — Let people outside the organization email this group (chờ P-MAIL-22)
+  - M-127 — Shared mailbox pane — Email forwarding > Edit (chờ P-MAIL-21)
+  - M-128 — Shared mailbox pane — Automatic replies > Edit (chờ P-MAIL-21)
+  - M-129 — Shared mailbox pane — Sent items > Edit (chờ P-MAIL-21)
+  - M-130 — Shared mailbox pane — Email apps > Edit (chờ P-MAIL-21)
+  - M-216 — Org settings > Services — Calendar (chờ P-MAIL-23)
+  - M-258 — Reports > Usage — Email apps usage (chờ P-MAIL-24)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (cần yêu cầu mới)
 - **BlueChat**
-  - M-265 — Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity (cần yêu cầu mới)
+  - M-265 — Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity (chờ P-CHAT-16)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (cần yêu cầu mới)
-  - M-291 — Health > Network connectivity — Overview (network assessment, insights) (cần yêu cầu mới)
+  - M-291 — Health > Network connectivity — Overview (network assessment, insights) (chờ P-CHAT-17)
   - M-292 — Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) (cần yêu cầu mới)
-  - M-293 — Health > Network connectivity — Location detail page (details tab) (cần yêu cầu mới)
+  - M-293 — Health > Network connectivity — Location detail page (details tab) (chờ P-CHAT-17)
 - **BlueDrive**
   - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-DRIVE-15)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (cần yêu cầu mới)
 - **BlueOffice**
-  - M-203 — Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) (cần yêu cầu mới)
-  - M-204 — Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update (cần yêu cầu mới)
+  - M-203 — Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) (chờ P-OFFICE-15)
+  - M-204 — Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update (chờ P-OFFICE-15)
   - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-OFFICE-14)
-  - M-261 — Reports > Usage — Microsoft 365 Apps usage (cần yêu cầu mới)
+  - M-261 — Reports > Usage — Microsoft 365 Apps usage (chờ P-OFFICE-16)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (cần yêu cầu mới)
 - **nhà cung cấp thanh toán (D17)**
   - M-181 — Billing notifications — Get invoices in email attachments; Add account payable contact (chờ chọn nhà cung cấp (D17))
