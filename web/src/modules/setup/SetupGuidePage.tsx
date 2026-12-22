@@ -52,13 +52,19 @@ export function SetupGuidePage() {
         {t('nav.setup.guide')}
       </Typography.Title>
       {d && <Progress aria-label={t('setup.progress', { done: d.done, total: d.total })} percent={Math.round((d.done / Math.max(d.total, 1)) * 100)} format={() => t('setup.progress', { done: d.done, total: d.total })} />}
-      <Space className="ba-toolbar ba-gap" wrap>
         <Segmented<Show>
+          className="ba-gap ba-pivot"
           aria-label={t('setup.filter.label')}
           value={show}
           onChange={setShow}
           options={(['all', 'todo', 'done', 'favorites'] as const).map((v) => ({ value: v, label: t(`setup.filter.${v}`) }))}
         />
+      <div className="ba-command-row">
+      <Space wrap className="ba-toolbar ba-commands">
+        <Button icon={<DownloadOutlined />} disabled={!d} onClick={exportProgress}>
+          {t('setup.export.button')}
+        </Button>
+      </Space>
         <Input.Search
           className="ba-search-inline"
           allowClear
@@ -68,10 +74,7 @@ export function SetupGuidePage() {
           onChange={(e) => setSearch(e.target.value)}
           onSearch={setSearch}
         />
-        <Button icon={<DownloadOutlined />} disabled={!d} onClick={exportProgress}>
-          {t('setup.export.button')}
-        </Button>
-      </Space>
+      </div>
       <List
         loading={guide.isFetching}
         className="ba-gap"
@@ -94,20 +97,21 @@ export function SetupGuidePage() {
           return (
             <List.Item
               actions={
-                s.url && s.state !== 'Done'
-                  ? [
-                      star,
-                      external ? (
-                        <Typography.Link key="go" href={s.url} target="_blank" rel="noopener noreferrer">
-                          {t('setup.open')}
-                        </Typography.Link>
-                      ) : (
-                        <Button key="go" type="link" onClick={() => navigate(s.url!)}>
-                          {t('setup.open')}
-                        </Button>
-                      ),
-                    ]
-                  : [star]
+                [
+                  star,
+                  // Kept when there is nothing to open, so that the columns line up.
+                  <span key="go" className="ba-setup-go">
+                    {s.url && s.state !== 'Done' && (external ? (
+                      <Typography.Link href={s.url} target="_blank" rel="noopener noreferrer">
+                        {t('setup.open')}
+                      </Typography.Link>
+                    ) : (
+                      <Button type="link" className="ba-link-cell" onClick={() => navigate(s.url!)}>
+                        {t('setup.open')}
+                      </Button>
+                    ))}
+                  </span>,
+                ]
               }
             >
               <List.Item.Meta
@@ -119,7 +123,9 @@ export function SetupGuidePage() {
                   </>
                 }
               />
-              <Tag color={stateColor[s.state] ?? 'warning'}>{t(`setup.state.${s.state}`, { defaultValue: s.state })}</Tag>
+              <span className="ba-setup-state">
+                <Tag color={stateColor[s.state] ?? 'warning'}>{t(`setup.state.${s.state}`, { defaultValue: s.state })}</Tag>
+              </span>
             </List.Item>
           );
         }}

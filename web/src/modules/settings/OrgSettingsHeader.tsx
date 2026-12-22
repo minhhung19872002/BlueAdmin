@@ -39,7 +39,10 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
         ['settings.profile.adoptionScore', 'adoptionScore'],
         ['settings.sender.title', 'sender'],
       ]),
-      ...at('nav.settings.apps', '/settings/apps', [['nav.settings.apps'], ['apps.external.title'], ['apps.consent.title']]),
+      ...at('nav.settings.apps', '/settings/apps', [['nav.settings.apps']]),
+      ...at('nav.settings.apps', '/settings/apps?tab=catalog', [['apps.catalog.title']]),
+      ...at('nav.settings.apps', '/settings/apps?tab=external', [['apps.external.title'], ['apps.consent.title'], ['apps.blocked.title']]),
+      ...at('nav.settings.apps', '/settings/apps?tab=requests', [['apps.requests.title']]),
       ...at('nav.settings.crossTenant', '/settings/cross-tenant', [['nav.settings.crossTenant']]),
       ...at('top.api', '/api-access', [['top.api']]),
     ];

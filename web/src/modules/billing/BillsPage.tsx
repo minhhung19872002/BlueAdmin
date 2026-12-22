@@ -64,6 +64,7 @@ export function BillsPage() {
       </Typography.Title>
       <Typography.Paragraph>{t("bills.help")}</Typography.Paragraph>
       <Segmented
+        className="ba-pivot"
         value={tab}
         onChange={(v) => setTab(v as "invoices" | "methods")}
         options={[

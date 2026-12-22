@@ -17,7 +17,9 @@ import {
   Tag,
   Typography,
 } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
   useAppAssignments,
   useAppMutations,
@@ -28,6 +30,7 @@ import {
 } from "../../api/apps";
 import { ApiError, signInUrl } from "../../api/client";
 import { useGroups } from "../../api/groups";
+import { FittingTabs } from "../../components/FittingTabs";
 import { errorText } from "../../components/Gated";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
@@ -60,6 +63,7 @@ interface Row {
 export function IntegratedAppsPage() {
   const { t } = useTranslation();
   const apps = useIntegratedApps();
+  const [params, setParams] = useSearchParams();
   const [kind, setKind] = useState<"ALL" | "SAML" | "OIDC">("ALL");
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -100,21 +104,16 @@ export function IntegratedAppsPage() {
     : [];
   const shown = rows.filter((r) => kind === "ALL" || r.kind === kind);
   const open = rows.find((r) => r.id === openId) ?? null;
-  return (
-    <div className="ba-page">
-      <Typography.Title level={1} className="ba-h1">
-        {t("nav.settings.apps")}
-      </Typography.Title>
-      <Typography.Paragraph>{t("apps.intro")}</Typography.Paragraph>
-      {!value ? (
-        <SourceState
-          result={d.apps}
-          systemName={t("systems.ID")}
-          onRetry={() => void apps.refetch()}
-        />
-      ) : (
+  const yourApps = (value: NonNullable<typeof d.apps.value>) => (
         <Space orientation="vertical" className="ba-full" size="large">
-          <Space wrap>
+          <div className="ba-command-row">
+            <Space wrap size={4} className="ba-toolbar ba-commands">
+              {d.canEdit && (
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>
+                  {t("apps.addSaml")}
+                </Button>
+              )}
+            </Space>
             <Segmented
               value={kind}
               onChange={(v) => setKind(v as typeof kind)}
@@ -123,12 +122,7 @@ export function IntegratedAppsPage() {
                 label: t(`apps.kind.${k}`),
               }))}
             />
-            {d.canEdit && (
-              <Button type="primary" onClick={() => setAdding(true)}>
-                {t("apps.addSaml")}
-              </Button>
-            )}
-          </Space>
+          </div>
           <div
             className="ba-table-scroll"
             tabIndex={0}
@@ -221,12 +215,42 @@ export function IntegratedAppsPage() {
               canEdit={d.canEdit}
             />
           </Card>
-          <AppCatalog />
-          <ConsentRequests />
-          <BlockedApps />
-          <AppPermissions />
-          <AppControls />
         </Space>
+  );
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t("nav.settings.apps")}
+      </Typography.Title>
+      <Typography.Paragraph>{t("apps.intro")}</Typography.Paragraph>
+      {!value ? (
+        <SourceState
+          result={d.apps}
+          systemName={t("systems.ID")}
+          onRetry={() => void apps.refetch()}
+        />
+      ) : (
+        <FittingTabs
+          label={t("nav.settings.apps")}
+          activeKey={params.get("tab") ?? "apps"}
+          onChange={(k) => setParams(k === "apps" ? {} : { tab: k })}
+          items={[
+            { key: "apps", label: t("apps.tab.apps"), children: yourApps(value) },
+            { key: "catalog", label: t("apps.catalog.title"), children: <AppCatalog /> },
+            {
+              key: "external",
+              label: t("apps.tab.external"),
+              children: (
+                <Space orientation="vertical" className="ba-full" size="large">
+                  <AppPermissions />
+                  <BlockedApps />
+                </Space>
+              ),
+            },
+            { key: "requests", label: t("apps.requests.title"), children: <ConsentRequests /> },
+            { key: "controls", label: t("apps.controls.title"), children: <AppControls /> },
+          ]}
+        />
       )}
       <AppDrawer
         row={open}

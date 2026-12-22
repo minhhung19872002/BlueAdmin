@@ -286,3 +286,6 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Org settings: ba tab, danh sách Tên/Mô tả, mỗi cài đặt mở trong khung bên (`?setting=…`) | `OrgSettingsHeader`, `SettingsList` | như trên; `Searches_all_settings_and_opens_the_one_found` |
 | Thanh lệnh không viền, ô tìm ở cuối hàng | `.ba-command-row`, `.ba-commands` | `Every_page_fits_the_screen` |
 | Thẻ trang chủ xếp khít, không chồng nhau | `Masonry` của Ant Design | `Every_page_fits_the_screen` (đo thẻ chồng nhau) |
+| Các chế độ xem của một danh sách có dạng tab gạch chân; hàng lệnh rồi tới hàng bộ lọc | `.ba-pivot`; Messages, Support, Setup, Roles, Groups, Health, Domains, Contacts, Sites | `Every_page_fits_the_screen`, `No_page_scrolls_sideways_or_fails_axe` |
+| Integrated apps chia năm tab, có địa chỉ riêng (`?tab=…`) | `IntegratedAppsPage` | các E2E ứng dụng tích hợp; bốn tab phụ nằm trong hai phép thử trên |
+| Nhãn cuối đường của biểu đồ không đè nhau | `LineChart`, `lib/spread.ts` | `spread.test.ts`; `Every_page_fits_the_screen` (đo chữ chồng nhau) |

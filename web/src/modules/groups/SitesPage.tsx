@@ -66,7 +66,8 @@ export function SitesPage() {
         {t("nav.groups.sites")}
       </Typography.Title>
       <Typography.Paragraph>{t("sites.help")}</Typography.Paragraph>
-      <Space className="ba-toolbar ba-commands" wrap>
+      <div className="ba-command-row">
+      <Space className="ba-toolbar ba-commands" wrap size={4}>
         {canEdit && (
           <Button
             type="primary"
@@ -76,7 +77,9 @@ export function SitesPage() {
             {t("sites.add")}
           </Button>
         )}
+      </Space>
         <Input.Search
+          className="ba-search-inline"
           allowClear
           aria-label={t("sites.search")}
           placeholder={t("sites.search")}
@@ -86,7 +89,7 @@ export function SitesPage() {
             setCursors([null]);
           }}
         />
-      </Space>
+      </div>
       {data && !data.sites.ok && (
         <SourceState
           result={data.sites}

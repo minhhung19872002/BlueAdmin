@@ -102,17 +102,20 @@ export function RolesPage() {
             {t('roles.globalAdmins')}
           </Typography.Title>
           {holders(d.globalAdmins, t('roles.name.GLOBAL_ADMIN'))}
-          <Space>
+          <div className="ba-command-row">
+          <Space wrap size={4} className="ba-toolbar ba-commands">
             <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({})}>
               {t('roles.assign')}
             </GatedButton>
             <Button icon={<DownloadOutlined />} href="/api/roles/export">
               {t('roles.export')}
             </Button>
+            {tab === 'blueid' && (
+              <Button disabled={comparing.length < 2} onClick={() => setShowCompare(true)}>
+                {t('roles.compare.button', { count: comparing.length })}
+              </Button>
+            )}
           </Space>
-          {/* By where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031).
-              Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
-          <Space wrap className="ba-toolbar">
             <Input.Search
               allowClear
               className="ba-search-inline"
@@ -121,14 +124,11 @@ export function RolesPage() {
               onChange={(e) => setQuery(e.target.value)}
               onSearch={setQuery}
             />
-            {tab === 'blueid' && (
-              <Button disabled={comparing.length < 2} onClick={() => setShowCompare(true)}>
-                {t('roles.compare.button', { count: comparing.length })}
-              </Button>
-            )}
-          </Space>
+          </div>
+          {/* By where the role comes from, as the admin center splits Entra ID, Exchange, Billing (A-031).
+              Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
           <Segmented
-            className="ba-gap"
+            className="ba-gap ba-pivot"
             aria-label={t('roles.sourceLabel')}
             value={tab}
             onChange={(v) => setTab(v as typeof tab)}

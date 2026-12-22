@@ -604,16 +604,21 @@ body,
 .ba-command-row .ba-toolbar {
   margin-block: 0;
 }
-.ba-commands .ant-btn:not(:disabled, .ant-btn-link) {
+.ba-commands .ant-btn:not(:disabled, .ant-btn-link, .ant-input-search-btn) {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
   padding-inline: 8px;
 }
+.ba-commands .ant-btn:disabled {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 8px;
+}
 .ba-commands .ant-btn-primary:not(:disabled) {
   color: var(--ba-primary);
 }
-.ba-commands .ant-btn:not(:disabled, .ant-btn-link):hover {
+.ba-commands .ant-btn:not(:disabled, .ant-btn-link, .ant-input-search-btn):hover {
   background: var(--ba-navSelectedBg);
   color: var(--ba-navSelectedText);
 }
@@ -628,4 +633,40 @@ body,
 }
 .ba-setting .ant-card-body {
   padding: 0;
+}
+
+/* Views of one list look like the admin center's tabs; they stay radio buttons, which fit a phone without an overflow menu. */
+.ba-page .ba-pivot.ant-segmented {
+  background: transparent;
+}
+.ba-pivot .ant-segmented-thumb,
+.ba-pivot .ant-segmented-item-selected {
+  background: transparent;
+  box-shadow: none;
+}
+.ba-pivot .ant-segmented-item {
+  border-radius: 0;
+  border-block-end: 2px solid transparent;
+}
+.ba-pivot .ant-segmented-item-selected {
+  color: var(--ba-primary);
+  border-block-end-color: var(--ba-primary);
+}
+
+.ba-page .ant-form-inline {
+  row-gap: 8px;
+}
+
+@media (min-width: 768px) {
+  .ba-setup-go,
+  .ba-setup-state {
+    display: inline-block;
+    text-align: start;
+  }
+  .ba-setup-go {
+    width: 80px;
+  }
+  .ba-setup-state {
+    width: 160px;
+  }
 }

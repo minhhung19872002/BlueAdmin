@@ -52,7 +52,7 @@ export function HealthPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.health.service')}
       </Typography.Title>
-      <Space wrap className="ba-toolbar">
+      <Space wrap className="ba-toolbar ba-commands">
         <IncidentEmailSwitch />
         {d && prefs.data && <Button onClick={() => setCustomizing(true)}>{t('health.customize.button')}</Button>}
         {can(me, 'SupportWrite') && <ReportIssueButton me={me} />}
@@ -249,7 +249,7 @@ function HealthTabs({ items }: { items: { key: string; label: string; children: 
   const current = items.find((i) => i.key === active) ?? items[0];
   return (
     <Space orientation="vertical" className="ba-full" size="middle">
-      <Segmented value={current?.key} onChange={(v) => setActive(String(v))} options={items.map((i) => ({ value: i.key, label: i.label }))} />
+      <Segmented className="ba-pivot" value={current?.key} onChange={(v) => setActive(String(v))} options={items.map((i) => ({ value: i.key, label: i.label }))} />
       {current?.children}
     </Space>
   );

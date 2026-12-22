@@ -26,24 +26,26 @@ export function SupportPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.support')}
       </Typography.Title>
-      <Space className="ba-toolbar" wrap>
+      {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
+      <Segmented className="ba-gap ba-pivot" aria-label={t('support.filterLabel')} value={status} onChange={(v) => setStatus(v)} options={['open', 'closed', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
+      <div className="ba-command-row">
+      <Space className="ba-toolbar ba-commands" wrap size={4}>
         {can(me, 'SupportWrite') && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
             {t('support.new')}
           </Button>
         )}
+        <Button icon={<DownloadOutlined />} href={`/api/support/requests/export?${new URLSearchParams(filter).toString()}`}>
+          {t('support.export')}
+        </Button>
+      </Space>
         <Segmented
           aria-label={t('support.createdBy')}
           value={mine ? 'me' : 'anyone'}
           onChange={(v) => setMine(v === 'me')}
           options={['anyone', 'me'].map((k) => ({ value: k, label: t(`support.createdBy_${k}`) }))}
         />
-        <Button icon={<DownloadOutlined />} href={`/api/support/requests/export?${new URLSearchParams(filter).toString()}`}>
-          {t('support.export')}
-        </Button>
-      </Space>
-      {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
-      <Segmented className="ba-gap" aria-label={t('support.filterLabel')} value={status} onChange={(v) => setStatus(v)} options={['open', 'closed', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
+      </div>
       {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
       <SupportTable me={me} rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/support/${r.id}`)} />
       {id && <SupportThread me={me} id={id} operator={false} onClose={() => navigate('/support')} />}

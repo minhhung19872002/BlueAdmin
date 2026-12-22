@@ -691,7 +691,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -710,7 +710,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             }
             wide.Should().BeEmpty($"every page fits {width} px wide ({lang})");
             titles.Values.Should().OnlyContain(x => x.EndsWith(" – BlueAdmin", StringComparison.Ordinal), "the tab title names the page and the product");
-            titles.Where(x => x.Key != "/settings/services" /* the same page as /settings */).GroupBy(x => x.Value).Where(g => g.Count() > 1).Select(g => string.Join(", ", g.Select(x => x.Key)) + " → " + g.Key).Should().BeEmpty("each page has its own title");
+            titles.Where(x => x.Key != "/settings/services" /* the same page as /settings */ && !x.Key.Contains('?') /* a tab of a page */).GroupBy(x => x.Value).Where(g => g.Count() > 1).Select(g => string.Join(", ", g.Select(x => x.Key)) + " → " + g.Key).Should().BeEmpty("each page has its own title");
             inaccessible.Should().BeEmpty($"WCAG 2.1 AA on every page at {width} px{(dark ? " (dark)" : "")}");
         }
         finally
@@ -2491,13 +2491,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps?tab=controls");
             // M-205: which control works for which kind of app — blocking is for apps of other publishers only.
             var controls = page.GetByRole(AriaRole.Region, new() { Name = "What you can control" });
             var block = controls.GetByRole(AriaRole.Row).Filter(new() { HasText = "Block for everyone" });
             await block.GetByRole(AriaRole.Cell).Nth(3).WaitForAsync(new() { Timeout = 20_000 });
             (await block.GetByRole(AriaRole.Cell).AllInnerTextsAsync()).Skip(1).Should().Equal("No", "No", "Yes", "No");
             (await controls.GetByRole(AriaRole.Columnheader).AllInnerTextsAsync()).Should().Contain("Apps from other publishers");
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps?tab=external");
             await page.GetByRole(AriaRole.Button, new() { Name = "Add an app by client ID" }).ClickAsync(new() { Timeout = 20_000 });
             var add = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an app by client ID" });
             await add.GetByLabel("Client ID").FillAsync("partner-crm");
@@ -2587,7 +2588,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps?tab=catalog");
             var card = page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Get apps" }) });
             await card.GetByText("Verified: partner.example").WaitForAsync(new() { Timeout = 20_000 });
             await card.GetByRole(AriaRole.Combobox, new() { Name = "Category" }).ClickAsync();
@@ -2624,7 +2625,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps?tab=external");
             await page.GetByRole(AriaRole.Button, new() { Name = "Block Partner CRM" }).ClickAsync(new() { Timeout = 20_000 });
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Block Partner CRM for the whole organization" });
             await dialog.GetByLabel("Reason (optional)").FillAsync("Leaks data " + tag);
@@ -2664,7 +2665,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/apps");
+            await page.GotoAsync(fx.BaseUrl + "/settings/apps?tab=requests");
             var card = page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Requested apps" }) });
             await card.GetByText("Sync " + tag).WaitForAsync(new() { Timeout = 20_000 });
             await page.Mouse.MoveAsync(0, 0);

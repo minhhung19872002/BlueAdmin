@@ -123,7 +123,7 @@ export function MigrationPage() {
       )}
       {/* A segmented switch rather than tabs: antd's tab overflow button breaks the tablist role on a phone. */}
       <Segmented
-        className="ba-toolbar"
+        className="ba-toolbar ba-pivot"
         value={view}
         onChange={(v) => setView(v as "batches" | "connections")}
         options={[

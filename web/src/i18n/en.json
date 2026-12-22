@@ -2753,6 +2753,10 @@
         "certificates": "Open the app › Edit",
         "listing": "Open the app › Catalog listing"
       }
+    },
+    "tab": {
+      "apps": "Your apps",
+      "external": "Permissions and other publishers"
     }
   },
   "crossTenant": {

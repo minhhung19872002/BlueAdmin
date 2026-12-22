@@ -2753,6 +2753,10 @@
         "certificates": "Mở ứng dụng › Sửa",
         "listing": "Mở ứng dụng › Danh mục ứng dụng"
       }
+    },
+    "tab": {
+      "apps": "Ứng dụng của bạn",
+      "external": "Quyền và nhà phát hành khác"
     }
   },
   "crossTenant": {

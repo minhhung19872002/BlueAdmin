@@ -34,7 +34,8 @@ export function DomainsPage() {
         {t('nav.setup.domains')}
       </Typography.Title>
       {d && (
-        <Space className="ba-toolbar ba-commands" wrap>
+        <div className="ba-command-row">
+        <Space className="ba-toolbar ba-commands" wrap size={4}>
           <GatedButton type="primary" capability={d.capabilities.add} onClick={() => setAdding(true)}>
             {t('domains.add')}
           </GatedButton>
@@ -49,6 +50,7 @@ export function DomainsPage() {
               { value: 'unverified', label: t('domains.unverified') },
             ]}
           />
+        </Space>
           <Input.Search
             className="ba-search-inline"
             allowClear
@@ -58,7 +60,7 @@ export function DomainsPage() {
             onChange={(e) => setSearch(e.target.value)}
             onSearch={setSearch}
           />
-        </Space>
+        </div>
       )}
       {adding && (
         <AddDomainModal

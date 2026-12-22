@@ -36,7 +36,7 @@ export function GroupsPage() {
       </Typography.Title>
       {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a phone, which screen readers cannot use (axe). */}
       <Segmented
-        className="ba-gap"
+        className="ba-gap ba-pivot"
         aria-label={t('groups.typeLabel')}
         value={type}
         onChange={(v) => {

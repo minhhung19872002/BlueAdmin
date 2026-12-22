@@ -51,6 +51,7 @@ export function RecommendationsPage({ me }: { me: Me }) {
         <Empty description={t('recommended.none')} />
       ) : (
         <List
+          split={false}
           dataSource={items}
           renderItem={(r) => (
             <List.Item>

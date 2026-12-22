@@ -80,24 +80,14 @@ export function MessagesPage({ me }: { me: Me }) {
       </Typography.Title>
       {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a phone, which screen readers cannot use (axe). */}
       <Segmented
-        className="ba-gap"
+        className="ba-gap ba-pivot"
         aria-label={t('messages.viewLabel')}
         value={f.view}
         onChange={(v) => set({ view: v })}
         options={views.map((v) => ({ value: v, label: v === 'unread' && posts.data ? `${t(`messages.view.${v}`)} (${posts.data.unread})` : t(`messages.view.${v}`) }))}
       />
-      <Space wrap className="ba-toolbar">
-        <Input.Search allowClear className="ba-search-inline" placeholder={t('messages.search')} aria-label={t('messages.search')} onSearch={(v) => set({ q: v.trim() })} />
-        <Select allowClear className="ba-domain-select" placeholder={t('messages.service')} aria-label={t('messages.service')} value={f.service || undefined} onChange={(v?: string) => set({ service: v ?? '' })}
-          options={services.map((s) => ({ value: s, label: t(`systems.${s}`) }))} />
-        <Select allowClear className="ba-domain-select" placeholder={t('messages.category')} aria-label={t('messages.category')} value={f.category || undefined} onChange={(v?: string) => set({ category: v ?? '' })}
-          options={categories.map((c) => ({ value: c, label: t(`messages.categories.${c}`) }))} />
-        <Select allowClear className="ba-domain-select" placeholder={t('messages.tag')} aria-label={t('messages.tag')} value={f.tag || undefined} onChange={(v?: string) => set({ tag: v ?? '' })}
-          options={tags.map((c) => ({ value: c, label: t(`messages.tags.${c}`) }))} />
-        <Select allowClear className="ba-domain-select" placeholder={t('messages.relevance.label')} aria-label={t('messages.relevance.label')} value={f.relevance || undefined} onChange={(v?: string) => set({ relevance: v ?? '' })}
-          options={['high', 'medium', 'low'].map((c) => ({ value: c, label: t(`messages.relevance.${c}`) }))} />
-        <Select allowClear className="ba-domain-select" placeholder={t('messages.timing.label')} aria-label={t('messages.timing.label')} value={f.timing || undefined} onChange={(v?: string) => set({ timing: v ?? '' })}
-          options={['overdue', 'soon', 'later', 'none'].map((c) => ({ value: c, label: t(`messages.timing.${c}`) }))} />
+      <div className="ba-command-row">
+      <Space wrap size={4} className="ba-toolbar ba-commands">
         <Button onClick={() => setPrefsOpen(true)}>{t('messages.prefs')}</Button>
         <Popover
           trigger="click"
@@ -117,6 +107,20 @@ export function MessagesPage({ me }: { me: Me }) {
         >
           <Button icon={<SettingOutlined />}>{t('messages.columns')}</Button>
         </Popover>
+      </Space>
+        <Input.Search allowClear className="ba-search-inline" placeholder={t('messages.search')} aria-label={t('messages.search')} onSearch={(v) => set({ q: v.trim() })} />
+      </div>
+      <Space wrap className="ba-toolbar">
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.service')} aria-label={t('messages.service')} value={f.service || undefined} onChange={(v?: string) => set({ service: v ?? '' })}
+          options={services.map((s) => ({ value: s, label: t(`systems.${s}`) }))} />
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.category')} aria-label={t('messages.category')} value={f.category || undefined} onChange={(v?: string) => set({ category: v ?? '' })}
+          options={categories.map((c) => ({ value: c, label: t(`messages.categories.${c}`) }))} />
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.tag')} aria-label={t('messages.tag')} value={f.tag || undefined} onChange={(v?: string) => set({ tag: v ?? '' })}
+          options={tags.map((c) => ({ value: c, label: t(`messages.tags.${c}`) }))} />
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.relevance.label')} aria-label={t('messages.relevance.label')} value={f.relevance || undefined} onChange={(v?: string) => set({ relevance: v ?? '' })}
+          options={['high', 'medium', 'low'].map((c) => ({ value: c, label: t(`messages.relevance.${c}`) }))} />
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.timing.label')} aria-label={t('messages.timing.label')} value={f.timing || undefined} onChange={(v?: string) => set({ timing: v ?? '' })}
+          options={['overdue', 'soon', 'later', 'none'].map((c) => ({ value: c, label: t(`messages.timing.${c}`) }))} />
       </Space>
       {selected.length > 0 && (
         <Space wrap className="ba-toolbar">

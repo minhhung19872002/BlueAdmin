@@ -35,7 +35,7 @@ export function GuestsPage({ me }: { me: Me }) {
         {t('nav.users.guests')}
       </Typography.Title>
       <Typography.Paragraph>{t('users.guests.help')}</Typography.Paragraph>
-      <Space className="ba-toolbar">
+      <Space className="ba-toolbar ba-commands">
         <GatedButton type="primary" capability={cap} onClick={() => setInviting(true)}>
           {t('users.guests.invite')}
         </GatedButton>

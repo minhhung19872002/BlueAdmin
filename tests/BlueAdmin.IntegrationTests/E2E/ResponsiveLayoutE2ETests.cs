@@ -13,7 +13,7 @@ namespace BlueAdmin.IntegrationTests.E2E;
 [Trait("Category", "E2E")]
 public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
 {
-    private static readonly string[] Paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+    private static readonly string[] Paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
 
     /// <summary>Layout faults on the page as it is now, each "what: where".</summary>
     internal const string MeasureScript = """
@@ -53,6 +53,10 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
           const cards = [...document.querySelectorAll('.ba-home-cards .ant-card, .ba-footer')].map((el) => [name(el), el.getBoundingClientRect()]);
           cards.forEach(([n, a], i) => cards.slice(i + 1).forEach(([m, b]) => {
             if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) faults.push(`covers another: ${n} and ${m}`);
+          }));
+          const texts = [...document.querySelectorAll('svg text')].map((el) => [el.textContent.trim(), el.getBoundingClientRect()]);
+          texts.forEach(([n, a], i) => texts.slice(i + 1).forEach(([m, b]) => {
+            if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 4 && b.top < a.bottom - 4) faults.push(`chart text covers another: ${n} and ${m}`);
           }));
           // The page heading must not sit under the top bar.
           const h1 = document.querySelector('h1');
@@ -95,7 +99,7 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
                 if (!string.IsNullOrEmpty(shots))
                 {
                     Directory.CreateDirectory(shots);
-                    var file = $"{width}x{height}{(dark ? "-dark" : "")}{(lang == "en" ? "" : "-" + lang)}{(path == "/" ? "-home" : path.Replace('/', '-'))}.png";
+                    var file = $"{width}x{height}{(dark ? "-dark" : "")}{(lang == "en" ? "" : "-" + lang)}{(path == "/" ? "-home" : path.Replace('/', '-').Replace("?tab=", "-"))}.png";
                     await page.ScreenshotAsync(new() { Path = Path.Combine(shots, file), FullPage = true });
                 }
             }

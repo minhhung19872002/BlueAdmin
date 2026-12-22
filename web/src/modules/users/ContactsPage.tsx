@@ -106,7 +106,8 @@ export function ContactsPage() {
         {t("nav.users.contacts")}
       </Typography.Title>
       <Typography.Paragraph>{t("contacts.help")}</Typography.Paragraph>
-      <Space className="ba-toolbar ba-commands" wrap>
+      <div className="ba-command-row">
+      <Space className="ba-toolbar ba-commands" wrap size={4}>
         {canEdit && (
           <Button
             type="primary"
@@ -127,7 +128,9 @@ export function ContactsPage() {
         >
           {t("contacts.export")}
         </Button>
+      </Space>
         <Input.Search
+          className="ba-search-inline"
           allowClear
           aria-label={t("contacts.search")}
           placeholder={t("contacts.search")}
@@ -137,7 +140,7 @@ export function ContactsPage() {
             setCursors([null]);
           }}
         />
-      </Space>
+      </div>
       <ContactImport
         open={importing}
         onClose={() => setImporting(false)}

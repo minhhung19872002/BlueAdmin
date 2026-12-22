@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../lib/format';
+import { spread } from '../lib/spread';
 
 export interface Series {
   key: string;
@@ -26,6 +27,12 @@ export function LineChart({ title, x, series, locale, formatX }: { title: string
   const path = (vals: (number | null)[]) =>
     vals.map((v, i) => (v === null ? null : `${i === 0 || vals[i - 1] === null ? 'M' : 'L'}${px(i).toFixed(1)},${py(v).toFixed(1)}`)).filter(Boolean).join(' ');
   const labelIdx = [0, Math.floor((x.length - 1) / 2), x.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  // End labels of lines that finish close together are moved apart, in the order of the lines.
+  const ends = series
+    .map((s, i) => ({ i, last: s.values.map((v, j) => (v === null ? -1 : j)).reduce((a, b) => Math.max(a, b), -1) }))
+    .filter((e) => e.last >= 0)
+    .map((e) => ({ ...e, y: py(series[e.i].values[e.last]!) }));
+  const labelYs = spread(ends.map((e) => e.y), 16, PAD.top, H - PAD.bottom);
   const onMove = (e: React.MouseEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const rel = ((e.clientX - box.left) / box.width) * (W - PAD.left - PAD.right);
@@ -62,12 +69,12 @@ export function LineChart({ title, x, series, locale, formatX }: { title: string
             </text>
           ))}
           {series.map((s, i) => {
-            const last = s.values.map((v, j) => (v === null ? -1 : j)).reduce((a, b) => Math.max(a, b), -1);
+            const end = ends.findIndex((e) => e.i === i);
             return (
               <g key={s.key}>
                 <path d={path(s.values)} className={`ba-chart-line ba-stroke-${(i % 4) + 1}`} />
-                {last >= 0 && series.length <= 4 && (
-                  <text x={px(last) + 6} y={py(s.values[last]!)} className="ba-chart-label" dominantBaseline="middle">
+                {end >= 0 && series.length <= 4 && (
+                  <text x={px(ends[end].last) + 6} y={labelYs[end]} className="ba-chart-label" dominantBaseline="middle">
                     {s.label}
                   </text>
                 )}
