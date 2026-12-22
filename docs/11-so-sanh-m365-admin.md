@@ -443,6 +443,10 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
   `deploy/backups/truoc-890112d-20261222-051834.dump`, image cũ `truoc-890112d` (quay lui: khôi phục CSDL hoặc `BA_ALLOWNEWERSCHEMA=true`). healthz OPERATIONAL,
   `/api/me` 401, 0 lần khởi động lại. Từ container `api` nối được cổng 443 của FCM, Mozilla, Apple, WNS (chưa thử gửi thông báo thật); BlueID production có
   `GET /admin/v1/me/admin-access` (1.42). Phép thử: vitest 109/109, Release 0 cảnh báo, integration 142/142, E2E 121/121, axe/bố cục 15/15.
+- **Đã deploy** `f997efb` (2026-12-22, người dùng đồng ý): M-074, M-113, sửa lỗi thiếu nhóm riêng tư (D23); migration `PriorityAccounts` đã chạy (thêm một cột); sao lưu
+  `deploy/backups/truoc-f997efb-20261222-064738.dump`, image cũ `truoc-f997efb`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại. Phép thử: vitest 109/109,
+  Release 0 cảnh báo, integration 146/146, E2E 125/125, axe/bố cục 15/15 (một ca axe 375 px tối đỏ một lần, đạt 4 lần chạy lại; chưa rõ nguyên nhân).
+  **Chưa kiểm với BlueID thật**: nhóm qua `/admin/v1` mới thử với BlueID giả theo OpenAPI (BlueID dev đang tắt).
 - **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: M-101 (B-33), M-075 (B-34), tạo người theo đơn vị (B-35), địa chỉ phụ của nhóm (B-36). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
