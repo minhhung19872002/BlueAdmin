@@ -133,7 +133,7 @@ export function MigrationPage() {
       />
       {view === "batches" && (
         <Space orientation="vertical" className="ba-full">
-          <Space className="ba-toolbar" wrap>
+          <Space className="ba-toolbar ba-commands" wrap>
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -205,7 +205,7 @@ export function MigrationPage() {
       )}
       {view === "connections" && (
         <Space orientation="vertical" className="ba-full">
-          <Space className="ba-toolbar" wrap>
+          <Space className="ba-toolbar ba-commands" wrap>
             <Button
               type="primary"
               icon={<PlusOutlined />}

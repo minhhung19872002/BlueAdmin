@@ -2041,6 +2041,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await rows.First.WaitForAsync(new() { Timeout = 20_000 });
             var all = await rows.CountAsync();
             (await page.GetByRole(AriaRole.Link, new() { Name = "Export products" }).GetAttributeAsync("href")).Should().Be("/api/billing/licenses/export");
+            // M-154: the people who hold a product's license.
+            (await page.GetByRole(AriaRole.Link, new() { Name = "Export users of BlueMail (mail.standard)" }).GetAttributeAsync("href")).Should().StartWith("/api/users/export?view=licensed&sku=mail.standard");
             var filter = page.GetByRole(AriaRole.Combobox, new() { Name = "Filter by status" });
             var sum = 0;
             foreach (var status in new[] { "Active", "Trial", "Ending soon", "Suspended or expired", "Not bought", "Status not available" })

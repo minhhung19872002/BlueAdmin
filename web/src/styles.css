@@ -266,6 +266,11 @@ body,
   min-width: 0;
 }
 
+/* A heading or a notice inside the grid starts its own row. */
+.ba-form-grid > :is(h2, h3, .ant-alert) {
+  grid-column: 1 / -1;
+}
+
 .ba-field {
   display: flex;
   flex-direction: column;
@@ -669,4 +674,20 @@ body,
   .ba-setup-state {
     width: 160px;
   }
+}
+
+/* Cards side by side end at the same height. */
+.ba-page .ant-row > .ant-col > .ant-card {
+  height: 100%;
+}
+
+.ba-page input[type='file']::file-selector-button {
+  min-height: 32px;
+  margin-inline-end: 8px;
+  padding-inline: 12px;
+  border: 1px solid var(--ba-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }

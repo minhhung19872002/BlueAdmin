@@ -182,7 +182,7 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
 
 /// <summary>CSV export of a whole view (spec 6.2.1), all pages, UTF-8 with BOM so spreadsheet tools read Vietnamese.</summary>
 public sealed record ExportUsers(string View, string? Search, IReadOnlyList<string> Columns, string? Domain = null, string? Location = null,
-    string? Department = null, string? JobTitle = null, string? Source = null) : IRequest<string>
+    string? Department = null, string? JobTitle = null, string? Source = null, string? Sku = null) : IRequest<string>
 {
     public static readonly IReadOnlyList<string> AllColumns =
         ["displayName", "userPrincipalName", "mail", "accountType", "accountEnabled", "licenses", "jobTitle", "department", "office", "usageLocation", "createdAt", "lastSignInAt", "id"];
@@ -191,12 +191,14 @@ public sealed record ExportUsers(string View, string? Search, IReadOnlyList<stri
     public const int MaxRows = 99_900;
 }
 
-public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
+public sealed class ExportUsersHandler(UserPages pages, IProductAdmin products, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
 {
     public async Task<string> Handle(ExportUsers r, CancellationToken ct)
     {
         var columns = r.Columns.Count == 0 ? ExportUsers.AllColumns : r.Columns;
         if (columns.Any(c => !ExportUsers.AllColumns.Contains(c))) throw AppException.Invalid("column_unknown", "columns");
+        // The people of one product ("Export users" of Your products, docs/11 M-154): BlueID has no licence filter, so its rows are matched here.
+        if (r.Sku is not null && !products.Products.SelectMany(p => p.Skus).Contains(r.Sku, StringComparer.Ordinal)) throw AppException.Invalid("license_sku_unknown", "sku");
         var sb = new StringBuilder(Csv.Bom);
         sb.AppendJoin(',', columns.Select(Csv.Escape)).Append("\r\n");
         string? cursor = null;
@@ -207,7 +209,7 @@ public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).Result.OrThrow();
-            foreach (var u in page.Items)
+            foreach (var u in page.Items.Where(u => r.Sku is null || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal)))
             {
                 sb.AppendJoin(',', columns.Select(c => Csv.Escape(Value(u, c)))).Append("\r\n");
                 rows++;
@@ -215,7 +217,9 @@ public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder
             cursor = page.NextCursor;
         }
         while (cursor is not null && rows < ExportUsers.MaxRows);
-        await recorder.RecordAsync("user.export", "users", r.View, null, true, details: new Dictionary<string, string> { ["rows"] = rows.ToString(CultureInfo.InvariantCulture) }, ct: ct);
+        var details = new Dictionary<string, string> { ["rows"] = rows.ToString(CultureInfo.InvariantCulture) };
+        if (r.Sku is not null) details["sku"] = r.Sku;
+        await recorder.RecordAsync("user.export", "users", r.View, null, true, details: details, ct: ct);
         return sb.ToString();
     }
 

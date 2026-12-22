@@ -75,8 +75,8 @@ export function MarketplacePage() {
           onRetry={() => void billing.refetch()}
         />
       )}
-      <Space wrap className="ba-toolbar">
         <Segmented
+          className="ba-gap ba-pivot"
           value={view}
           onChange={(v) => setView(v as "all" | "owned")}
           options={[
@@ -84,13 +84,8 @@ export function MarketplacePage() {
             { value: "owned", label: t("marketplace.owned") },
           ]}
         />
-        <Input.Search
-          allowClear
-          className="ba-search-inline"
-          aria-label={t("marketplace.search")}
-          placeholder={t("marketplace.search")}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div className="ba-command-row">
+      <Space wrap className="ba-toolbar">
         <Select
           aria-label={t("marketplace.sort")}
           className="ba-filter-select"
@@ -103,6 +98,14 @@ export function MarketplacePage() {
           ]}
         />
       </Space>
+        <Input.Search
+          allowClear
+          className="ba-search-inline"
+          aria-label={t("marketplace.search")}
+          placeholder={t("marketplace.search")}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
       {d && products.length === 0 && (
         <Typography.Paragraph>{t("common.noResults")}</Typography.Paragraph>
       )}

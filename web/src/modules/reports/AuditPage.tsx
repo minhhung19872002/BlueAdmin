@@ -35,6 +35,13 @@ export function AuditPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.reports.audit')}
       </Typography.Title>
+      <div className="ba-command-row">
+        <Space className="ba-toolbar ba-commands">
+          <Button icon={<DownloadOutlined />} href={`/api/audit/search/export.csv?${auditQuery(filter)}`}>
+            {t('reports.exportCsv')}
+          </Button>
+        </Space>
+      </div>
       <Form<FormValues>
         form={form}
         layout="inline"
@@ -60,14 +67,9 @@ export function AuditPage({ me }: { me: Me }) {
         <Form.Item name="q" label={t('audit.text')}>
           <Input maxLength={200} />
         </Form.Item>
-        <Space>
-          <Button type="primary" htmlType="submit">
-            {t('audit.search')}
-          </Button>
-          <Button icon={<DownloadOutlined />} href={`/api/audit/search/export.csv?${auditQuery(filter)}`}>
-            {t('reports.exportCsv')}
-          </Button>
-        </Space>
+        <Button type="primary" htmlType="submit">
+          {t('audit.search')}
+        </Button>
       </Form>
       <Typography.Paragraph type="secondary">{t('audit.rangeHelp')}</Typography.Paragraph>
       <Space orientation="vertical" className="ba-full">

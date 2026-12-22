@@ -1260,7 +1260,9 @@
       "groupsDone_other": "Assigned to {{count}} groups.",
       "groupsFailed_one": "Could not assign to {{count}} group.",
       "groupsFailed_other": "Could not assign to {{count}} groups."
-    }
+    },
+    "exportUsers": "Export users",
+    "exportUsersOf": "Export users of {{product}} ({{sku}})"
   },
   "domains": {
     "add": "Add domain",

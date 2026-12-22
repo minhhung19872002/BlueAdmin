@@ -99,6 +99,15 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
                     {t('billing.buyMore')}
                   </Button>
                 )}
+                {can(me, 'UsersRead') && r.sku.seats.state === 'Ok' && r.sku.seats.value && (
+                  <Button
+                    size="small"
+                    href={`/api/users/export?view=licensed&sku=${encodeURIComponent(r.sku.sku)}&columns=displayName,userPrincipalName,accountEnabled,licenses,department`}
+                    aria-label={t('billing.exportUsersOf', { product: r.product.name, sku: r.sku.sku })}
+                  >
+                    {t('billing.exportUsers')}
+                  </Button>
+                )}
                 {r.product.adminCenterUrl && (
                   <Typography.Link href={r.product.adminCenterUrl} target="_blank" rel="noopener noreferrer">
                     {t('billing.openAdmin', { product: r.product.name })}

@@ -94,6 +94,28 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         csv.Should().Contain(licensedUser.Upn);
     }
 
+    /// <summary>docs/11 M-154: "Export users" of a product.</summary>
+    [Fact]
+    public async Task Exports_the_people_who_hold_one_license()
+    {
+        var tag = Unique("sku");
+        var mail = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "a@acme.test", "Mail " + tag);
+        mail.Licenses.Add("mail.standard");
+        var chat = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "b@acme.test", "Chat " + tag);
+        chat.Licenses.Add("chat.standard");
+        var elsewhere = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantB, tag + "c@globex.test", "Mail elsewhere " + tag);
+        elsewhere.Licenses.Add("mail.standard");
+        await fx.ForgetAnswersAsync(BlueAdminFixture.TenantA);
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var r = await b.GetAsync("/api/users/export?view=licensed&sku=mail.standard");
+        r.Content.Headers.ContentDisposition!.FileName.Should().StartWith("users-mail.standard-");
+        (await r.Content.ReadAsStringAsync()).Should().Contain(mail.Upn).And.NotContain(chat.Upn).And.NotContain(elsewhere.Upn);
+
+        var unknown = await b.GetAsync("/api/users/export?view=licensed&sku=nothing.here");
+        unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await unknown.Content.ReadAsStringAsync()).Should().Contain("license_sku_unknown");
+    }
+
     [Fact]
     public async Task Domain_and_location_filters_narrow_the_list_and_the_export_at_BlueID()
     {

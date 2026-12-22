@@ -35,8 +35,15 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await MarkInterruptedAsync(stoppingToken);
-        await Task.WhenAll(Enumerable.Range(0, Workers).Select(_ => WorkAsync(stoppingToken)));
+        try
+        {
+            await MarkInterruptedAsync(stoppingToken);
+            await Task.WhenAll(Enumerable.Range(0, Workers).Select(_ => WorkAsync(stoppingToken)));
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The app is stopping: waiting for work ends here. Left to the host, every restart would log a fatal failure.
+        }
     }
 
     private async Task WorkAsync(CancellationToken stoppingToken)

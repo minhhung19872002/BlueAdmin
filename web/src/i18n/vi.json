@@ -1260,7 +1260,9 @@
       "groupsDone_other": "Đã gán cho {{count}} nhóm.",
       "groupsFailed_one": "Không gán được cho {{count}} nhóm.",
       "groupsFailed_other": "Không gán được cho {{count}} nhóm."
-    }
+    },
+    "exportUsers": "Xuất người dùng",
+    "exportUsersOf": "Xuất người dùng của {{product}} ({{sku}})"
   },
   "domains": {
     "add": "Thêm tên miền",

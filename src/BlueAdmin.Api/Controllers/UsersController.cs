@@ -27,11 +27,11 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public async Task<IActionResult> Export([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? columns = null,
         [FromQuery] string? domain = null, [FromQuery] string? location = null, [FromQuery] string? department = null, [FromQuery] string? jobTitle = null,
-        [FromQuery] string? source = null, CancellationToken ct = default)
+        [FromQuery] string? source = null, [FromQuery] string? sku = null, CancellationToken ct = default)
     {
         var csv = await mediator.Send(new ExportUsers(view, search, (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), domain, location,
-            department, jobTitle, source), ct);
-        return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{view}-{DateTime.UtcNow:yyyyMMdd}.csv");
+            department, jobTitle, source, sku), ct);
+        return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{sku ?? view}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
     [HttpGet("guests")]

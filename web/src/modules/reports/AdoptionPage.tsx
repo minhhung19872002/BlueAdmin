@@ -39,8 +39,8 @@ export function AdoptionPage() {
       <Typography.Paragraph type="secondary">
         {t("adoption.intro")}
       </Typography.Paragraph>
-      <Space className="ba-toolbar" wrap>
         <Segmented
+          className="ba-gap ba-pivot"
           aria-label={t("adoption.view")}
           value={view}
           onChange={(v) => setView(v as "overview" | "actions")}
@@ -49,6 +49,7 @@ export function AdoptionPage() {
             { value: "actions", label: t("adoption.actions") },
           ]}
         />
+      <Space className="ba-toolbar" wrap>
         <Segmented
           aria-label={t("adoption.period")}
           value={period}

@@ -104,6 +104,13 @@ function Invoices() {
 
   return (
     <Space orientation="vertical" className="ba-full">
+      <div className="ba-command-row">
+        <Space className="ba-toolbar ba-commands">
+          <Button icon={<DownloadOutlined />} href={invoiceExportUrl(filter)}>
+            {t("bills.export")}
+          </Button>
+        </Space>
+      </div>
       <Space wrap>
         <DatePicker
           aria-label={t("bills.from")}
@@ -138,9 +145,6 @@ function Invoices() {
             })),
           ]}
         />
-        <Button icon={<DownloadOutlined />} href={invoiceExportUrl(filter)}>
-          {t("bills.export")}
-        </Button>
       </Space>
       {list && !list.ok && (
         <SourceState

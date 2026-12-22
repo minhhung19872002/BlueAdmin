@@ -34,7 +34,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 4. Teams & groups | 19 | 8 | 3 | 3 | 0 | 33 |
 | 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
-| 7. Billing | 11 | 1 | 4 | 14 | 3 | 33 |
+| 7. Billing | 12 | 1 | 4 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **150** | **36** | **17** | **29** | **71** | **303** |
+| **Tổng** | **151** | **36** | **17** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -233,7 +233,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-151 | Billing > Purchase services / Marketplace — Try or buy a subscription; buy from trial | Cố ý khác | A-042/A-043, D17: mua = yêu cầu tới đơn vị vận hành | L/microsoft-365/commerce/try-or-buy-microsoft-365 |
 | M-152 | Billing > Your products — Products tab (filter e.g. Self-service) | Có | `/billing` (A-040) | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-153 | Billing > Your products — Self-service trials tab | Cố ý khác | D17, A-042: không có mua tự phục vụ của người dùng | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
-| M-154 | Billing > Your products — Export users | Cố ý khác | Như trên | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
+| M-154 | Billing > Your products — Export users | Có | "Export users" ở mỗi sản phẩm và giấy phép: CSV những người giữ giấy phép đó (`GET /api/users/export?view=licensed&sku=…`; 2026-12-22, `Exports_the_people_who_hold_one_license`) | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-155 | Billing > Your products > Apps — Third-party (SaaS) apps; Manage in publisher's portal | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/manage-saas-apps |
 | M-156 | Subscription details — Buy licenses / Remove licenses | Có | Yêu cầu mua thêm ghế và **giảm ghế** gửi người điều hành (A-042; BlueAdmin không ghi gói) — `Requests_to_remove_seats_change_or_cancel_a_subscription_reach_the_operator` | L/microsoft-365/commerce/licenses/buy-licenses |
 | M-157 | Subscription details — Add-ons > Find more add-ons in Marketplace | Cố ý khác | A-043: không có add-on ngoài | L/microsoft-365/commerce/buy-or-edit-an-add-on |

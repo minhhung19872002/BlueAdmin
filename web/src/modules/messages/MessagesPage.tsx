@@ -123,7 +123,7 @@ export function MessagesPage({ me }: { me: Me }) {
           options={['overdue', 'soon', 'later', 'none'].map((c) => ({ value: c, label: t(`messages.timing.${c}`) }))} />
       </Space>
       {selected.length > 0 && (
-        <Space wrap className="ba-toolbar">
+        <Space wrap className="ba-toolbar ba-commands">
           <Button onClick={() => void bulk({ read: true })}>{t('messages.markRead')}</Button>
           <Button onClick={() => void bulk({ read: false })}>{t('messages.markUnread')}</Button>
           {f.view === 'archived' ? <Button onClick={() => void bulk({ archived: false })}>{t('messages.unarchive')}</Button> : <Button onClick={() => void bulk({ archived: true })}>{t('messages.archive')}</Button>}
