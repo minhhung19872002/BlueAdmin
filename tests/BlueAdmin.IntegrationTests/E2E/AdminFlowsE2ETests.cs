@@ -14,6 +14,25 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     private static async Task AssertAccessibleAsync(IPage page, string where) =>
         (await SeriousAxeViolationsAsync(page)).Should().BeEmpty($"WCAG 2.1 AA on {where}");
 
+    /// <summary>Opens a page and waits until it has settled; a timeout names the page, the step and what was on screen.</summary>
+    private async Task OpenAsync(IPage page, string path)
+    {
+        var step = "loading";
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + path);
+            step = "waiting for the page heading";
+            await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
+            step = "waiting for its requests to end";
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        }
+        catch (TimeoutException e)
+        {
+            var text = await page.EvaluateAsync<string>("document.body?.innerText ?? ''");
+            throw new TimeoutException($"{path}: timed out {step}; the page says: {text[..Math.Min(300, text.Length)]} (server log: {fx.ServerLog})", e);
+        }
+    }
+
     /// <summary>Serious and critical WCAG 2.1 AA violations axe finds on the page once it has settled.</summary>
     internal static async Task<List<string>> SeriousAxeViolationsAsync(IPage page)
     {
@@ -677,9 +696,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var titles = new Dictionary<string, string>();
             foreach (var path in paths)
             {
-                await page.GotoAsync(fx.BaseUrl + path);
-                await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
-                await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+                await OpenAsync(page, path);
                 var widths = await page.EvaluateAsync<int[]>("[document.documentElement.scrollWidth, window.innerWidth]");
                 if (widths[0] > widths[1]) wide.Add($"{path} {widths[0]}px");
                 // Each page has its own tab title, made from its heading (WCAG 2.4.2).
@@ -696,6 +713,26 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         {
             await page.Context.CloseAsync();
         }
+    }
+
+    /// <summary>
+    /// The page itself is the same static shell for everyone, so it opens even while the session store does not answer; the app then
+    /// shows what is wrong and can retry, instead of a bare error document.
+    /// </summary>
+    [Fact]
+    public async Task A_page_opens_while_the_session_store_does_not_answer()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin);
+        await fx.WithoutValkeyAsync(async () =>
+        {
+            var shell = await page.APIRequest.GetAsync(fx.BaseUrl + "/roles", new() { Timeout = 30_000 });
+            shell.Status.Should().Be(200);
+            (await shell.TextAsync()).Should().Contain("<div id=\"root\">");
+            (await page.APIRequest.GetAsync(fx.BaseUrl + "/api/me", new() { Timeout = 30_000 })).Status.Should().Be(500, "a session that cannot be checked is not let in");
+        });
+        // The session is still good, and still checked where it matters.
+        (await page.APIRequest.GetAsync(fx.BaseUrl + "/api/me")).Status.Should().Be(200);
+        await page.Context.CloseAsync();
     }
 
     /// <summary>
@@ -728,17 +765,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var inaccessible = new List<string>();
         async Task CheckAsync(IPage p, string path)
         {
-            await p.GotoAsync(fx.BaseUrl + path);
-            try
-            {
-                await p.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
-            }
-            catch (TimeoutException)
-            {
-                var text = await p.Locator("body").InnerTextAsync();
-                throw new TimeoutException($"{path}: no page heading; the page says: {text[..Math.Min(200, text.Length)]}");
-            }
-            await p.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            await OpenAsync(p, path);
             var widths = await p.EvaluateAsync<int[]>("[document.documentElement.scrollWidth, window.innerWidth]");
             if (widths[0] > widths[1]) wide.Add($"{path} {widths[0]}px");
             foreach (var v in await SeriousAxeViolationsAsync(p)) inaccessible.Add($"{path}: {v}");

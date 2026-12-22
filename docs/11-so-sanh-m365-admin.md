@@ -445,7 +445,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
   `GET /admin/v1/me/admin-access` (1.42). Phép thử: vitest 109/109, Release 0 cảnh báo, integration 142/142, E2E 121/121, axe/bố cục 15/15.
 - **Đã deploy** `f997efb` (2026-12-22, người dùng đồng ý): M-074, M-113, sửa lỗi thiếu nhóm riêng tư (D23); migration `PriorityAccounts` đã chạy (thêm một cột); sao lưu
   `deploy/backups/truoc-f997efb-20261222-064738.dump`, image cũ `truoc-f997efb`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại. Phép thử: vitest 109/109,
-  Release 0 cảnh báo, integration 146/146, E2E 125/125, axe/bố cục 15/15 (một ca axe 375 px tối đỏ một lần, đạt 4 lần chạy lại; chưa rõ nguyên nhân).
+  Release 0 cảnh báo, integration 146/146, E2E 125/125, axe/bố cục 15/15 (một ca axe 375 px tối đỏ một lần, đạt 4 lần chạy lại và 10 lần liên tiếp sau đó; đỏ ở 1 phút 10 giây, trước bước xét vi phạm, nên là một trang không mở được. Chạy lại bắt được: `/roles` trả 500 `internal_error`. Nguyên nhân khớp nhất, tái hiện được bằng cách tạm dừng Valkey: trang HTML phải chờ kiểm phiên; đã sửa, D26, E2E `A_page_opens_while_the_session_store_does_not_answer`).
   **Chưa kiểm với BlueID thật**: nhóm qua `/admin/v1` mới thử với BlueID giả theo OpenAPI (BlueID dev đang tắt).
 - **Đã deploy** `3b6b732` (2026-12-22, người dùng đồng ý): M-056 "còn hộp thư, không giấy phép"; không có migration; sao lưu
   `deploy/backups/truoc-3b6b732-20261222-085338.dump`, image cũ `truoc-3b6b732`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại, nhật ký không có exception.

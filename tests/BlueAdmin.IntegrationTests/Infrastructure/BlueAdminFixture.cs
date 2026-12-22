@@ -37,6 +37,23 @@ public class BlueAdminFixture : IAsyncLifetime
     /// <summary>E2E: BlueAdmin on a real HTTP port (Kestrel) serving the built web, for a real browser; otherwise an in-memory test server.</summary>
     protected virtual bool RealServer => false;
 
+    /// <summary>E2E: warnings and errors of the server, so a page that fails can be traced to its cause.</summary>
+    public string ServerLog { get; } = Path.Combine(Path.GetTempPath(), "blueadmin-e2e-" + Guid.NewGuid().ToString("N")[..8] + ".log");
+
+    /// <summary>Freezes this fixture's own Valkey while <paramref name="run"/> runs, as when it does not answer for a moment.</summary>
+    public async Task WithoutValkeyAsync(Func<Task> run)
+    {
+        await _valkey.PauseAsync();
+        try
+        {
+            await run();
+        }
+        finally
+        {
+            await _valkey.UnpauseAsync();
+        }
+    }
+
     /// <summary>Address a browser opens (E2E only).</summary>
     public string BaseUrl { get; private set; } = "";
 
@@ -67,6 +84,11 @@ public class BlueAdminFixture : IAsyncLifetime
             ["Billing:Resource"] = FakeBillingGateway.ResourceId,
             ["Billing:PortalName"] = "Test provider",
         };
+        if (RealServer)
+        {
+            settings["Serilog:WriteTo:0:Name"] = "File";
+            settings["Serilog:WriteTo:0:Args:path"] = ServerLog;
+        }
         var i = 0;
         foreach (var p in new[] { Mail, Chat, Drive })
         {

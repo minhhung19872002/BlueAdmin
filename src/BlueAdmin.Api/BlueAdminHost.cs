@@ -133,8 +133,8 @@ public static class BlueAdminHost
         // The default fallback ("{*path:nonfile}") leaves addresses with a dot to the static files, so a detail page whose key has one
         // (a domain's page, an opaque BlueID id) answered an empty 404 when opened directly (BUG-003). Those pages get their own
         // fallback; nothing static lives under them. A catch-all "{*path}" is not used: a matched endpoint stops the static files.
-        app.MapFallback(Spa);
-        foreach (var prefix in SpaDetailPrefixes) app.MapFallback(prefix + "/{*rest}", Spa);
+        app.MapFallback(Spa).WithMetadata(StaticShell.Instance);
+        foreach (var prefix in SpaDetailPrefixes) app.MapFallback(prefix + "/{*rest}", Spa).WithMetadata(StaticShell.Instance);
         return app;
     }
 

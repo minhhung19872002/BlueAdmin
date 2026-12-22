@@ -185,6 +185,8 @@ public static class AuthSetup
     /// <summary>Every request: the server session exists and BlueID has not revoked the person or session (contract 7.5).</summary>
     private static async Task ValidatePrincipalAsync(CookieValidatePrincipalContext ctx)
     {
+        // The app's page is the same for everyone and shows nothing of the session; the /api calls it makes are checked here.
+        if (ctx.HttpContext.GetEndpoint()?.Metadata.GetMetadata<StaticShell>() is not null) return;
         var services = ctx.HttpContext.RequestServices;
         var sessionId = ctx.Principal?.FindFirst(BaClaims.SessionId)?.Value;
         var store = services.GetRequiredService<IAdminSessionStore>();
@@ -212,4 +214,10 @@ public static class AuthSetup
             await store.SaveAsync(session, CancellationToken.None);
         }
     }
+}
+
+/// <summary>Marks the endpoints that send the web app's static page: they never read who is asking, so the session store is not needed.</summary>
+public sealed class StaticShell
+{
+    public static readonly StaticShell Instance = new();
 }
