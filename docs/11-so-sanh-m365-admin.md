@@ -450,6 +450,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `3b6b732` (2026-12-22, người dùng đồng ý): M-056 "còn hộp thư, không giấy phép"; không có migration; sao lưu
   `deploy/backups/truoc-3b6b732-20261222-085338.dump`, image cũ `truoc-3b6b732`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại, nhật ký không có exception.
   Chưa thử bộ lọc này với BlueMail thật khi đăng nhập.
+- **Đã deploy** `a004951` (2026-12-22, người dùng đồng ý): M-133 thư nhắc hằng tuần (mặc định tắt), M-075 hiện và gỡ ảnh, D26 (Valkey khựng không làm hỏng trang); không có
+  migration; sao lưu `deploy/backups/truoc-a004951-20261222-131224.dump`, image cũ `truoc-a004951`. healthz OPERATIONAL, `/api/me` 401, `/roles` 200, việc nền
+  `ownerless-reminders` đã đăng ký, 0 lần khởi động lại, nhật ký không có cảnh báo. Chưa thử khi đăng nhập với BlueID thật.
 - **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: M-101 (B-33), M-075 (B-34), tạo người theo đơn vị (B-35), địa chỉ phụ của nhóm (B-36). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
