@@ -130,7 +130,7 @@ public sealed class AdminSearchHandler(IBlueIdDirectory directory, IBlueIdAdmin 
         var q = (r.Q ?? "").Trim();
         if (q.Length > 200) throw AppException.Invalid("search_too_long", "q");
         if (q.Length < 2) return new SearchDto(q, null, null);
-        var users = admin.Has(Permission.UsersRead)
+        var users = admin.HasInUnit(Permission.UsersRead)
             ? directory.ListUsersAsync(new UserQuery { Filter = ListUsers.BuildFilter(UserViews.Active, q), OrderBy = "displayName", Top = Top }, ct)
             : null;
         var groups = admin.Has(Permission.GroupsRead)

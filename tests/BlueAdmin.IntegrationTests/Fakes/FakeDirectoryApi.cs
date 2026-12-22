@@ -50,7 +50,7 @@ internal static class FakeDirectoryApi
         locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = u.UsageLocation,
         licenses = u.Licenses.ToArray(), resource = u.ResourceKind is null ? null : new { kind = u.ResourceKind, capacity = u.Capacity, location = u.Location },
         createdAt = u.CreatedAt, updatedAt = u.UpdatedAt, lastSignInAt = u.LastSignInAt, deletedAt = u.DeletedAt,
-        restoreUntil = u.DeletedAt?.AddDays(30), futureField = "ignored-by-consumers",
+        restoreUntil = u.DeletedAt?.AddDays(30), eTag = u.ETag, futureField = "ignored-by-consumers",
     };
 
     internal static object GroupJson(FakeGroup g) => new

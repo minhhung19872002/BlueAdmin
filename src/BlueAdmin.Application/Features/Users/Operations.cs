@@ -107,7 +107,8 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             "changeDomain" => (OperationKinds.ChangeDomain, Security.Permission.UsersWrite),
             _ => throw AppException.Invalid("action_unknown", "action"),
         };
-        if (!admin.Has(permission)) throw AppException.Forbidden();
+        // Delete and block also work with a role over some units (docs/11 M-146): BlueID checks each person.
+        if (!(kind is OperationKinds.Delete or OperationKinds.Block ? admin.HasInUnit(permission) : admin.Has(permission))) throw AppException.Forbidden();
         var knownSkus = products.Products.SelectMany(p => p.Skus).ToHashSet(StringComparer.Ordinal);
         if (kind is OperationKinds.AssignLicense or OperationKinds.RemoveLicense or OperationKinds.ReplaceLicense
             && (string.IsNullOrEmpty(r.Sku) || !knownSkus.Contains(r.Sku)))
@@ -185,6 +186,8 @@ public sealed class GetOperationHandler(IBlueAdminDb db, ICurrentAdmin admin) : 
     {
         var op = await db.Operations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == r.Id && o.TenantId == admin.TenantId, ct)
             ?? throw AppException.NotFound("operation_not_found");
+        // Someone with only unit-scoped roles sees their own operations, not the organization's.
+        if (!admin.Has(Security.Permission.AdminCenter) && op.StartedBy != admin.Sub) throw AppException.NotFound("operation_not_found");
         return OperationDto.From(op);
     }
 }

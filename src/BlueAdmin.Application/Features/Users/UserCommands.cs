@@ -22,21 +22,24 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
     /// <summary>What the admin can do on users now; actions BlueID has not opened name the request they wait for.</summary>
     public static UserCapabilities For(ICurrentAdmin admin, bool adminApi)
     {
+        // Unit: also for a role over some organizational units only (docs/11 M-146); BlueID refuses people outside them.
+        Capability Unit(Permission p) => new(admin.HasInUnit(p), null);
+        Capability UnitAdminApi(Permission p) => adminApi ? new(admin.HasInUnit(p), null) : new(false, "B-02");
         Capability Yes(Permission p) => new(admin.Has(p), null);
         Capability AdminApi(Permission p) => adminApi ? new(admin.Has(p), null) : new(false, "B-02");
         return new UserCapabilities(
             Create: Yes(Permission.UsersWrite),
-            Edit: Yes(Permission.UsersWrite),
-            Delete: Yes(Permission.UsersWrite),
+            Edit: Unit(Permission.UsersWrite),
+            Delete: Unit(Permission.UsersWrite),
             Licenses: Yes(Permission.LicensesWrite),
             SetPassword: AdminApi(Permission.UsersWrite),
-            ResetPassword: AdminApi(Permission.UsersResetPassword),
-            Block: AdminApi(Permission.UsersWrite),
-            Unblock: AdminApi(Permission.UsersWrite),
-            RevokeSessions: AdminApi(Permission.UsersResetPassword),
-            ResetMfa: AdminApi(Permission.UsersResetPassword),
-            ChangeUpn: AdminApi(Permission.UsersWrite),
-            Aliases: AdminApi(Permission.UsersWrite),
+            ResetPassword: UnitAdminApi(Permission.UsersResetPassword),
+            Block: UnitAdminApi(Permission.UsersWrite),
+            Unblock: UnitAdminApi(Permission.UsersWrite),
+            RevokeSessions: UnitAdminApi(Permission.UsersResetPassword),
+            ResetMfa: UnitAdminApi(Permission.UsersResetPassword),
+            ChangeUpn: UnitAdminApi(Permission.UsersWrite),
+            Aliases: UnitAdminApi(Permission.UsersWrite),
             Manager: Yes(Permission.UsersWrite),
             Roles: AdminApi(Permission.RolesWrite),
             SignIns: AdminApi(Permission.UsersRead),
@@ -51,7 +54,7 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
 
 public sealed record GetUser(string Id) : IRequest<UserDetailDto>;
 
-public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<GetUser, UserDetailDto>
+public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products, ICurrentAdmin admin) : IRequestHandler<GetUser, UserDetailDto>
 {
     public async Task<UserDetailDto> Handle(GetUser r, CancellationToken ct)
     {
@@ -64,8 +67,10 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blue
         var reports = directory.DirectReportsAsync(u.Id, ct);
         var groups = directory.MemberOfAsync(u.Id, ct);
         var licenses = directory.UserLicensesAsync(u.Id, ct);
-        var roles = blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
-        var signIns = blueIdAdmin.ListSignInsAsync(u.Id, null, null, null, 20, ct);
+        // Roles, sign-ins and product settings are tenant-wide matters: not for a role over some units (docs/11 M-146).
+        var wide = admin.Has(Permission.UsersRead);
+        var roles = wide ? blueIdAdmin.ListAdminRoleAssignmentsAsync(ct) : Task.FromResult(SourceResult<IReadOnlyList<AdminRoleAssignment>>.Fail(SourceState.Forbidden));
+        var signIns = wide ? blueIdAdmin.ListSignInsAsync(u.Id, null, null, null, 20, ct) : Task.FromResult(SourceResult<IReadOnlyList<SignInEntry>>.Fail(SourceState.Forbidden));
         await Task.WhenAll(manager, reports, groups, licenses, roles, signIns);
 
         var managerDto = manager.Result is { } m
@@ -81,7 +86,7 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blue
             SourceDto.From(Systems.BlueId, licenses.Result.Map<IReadOnlyList<LicenseAssignment>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, roles.Result.Map<IReadOnlyList<AdminRoleAssignment>>(l => l.Where(a => a.UserId == u.Id).ToList())),
             SourceDto.From(Systems.BlueId, signIns.Result),
-            u.IsResource ? [] : products.Products.Select(p => new ProductTab(p.Key, p.Name, p.AdminCenterUrl)).ToList());
+            u.IsResource || !wide ? [] : products.Products.Select(p => new ProductTab(p.Key, p.Name, p.AdminCenterUrl)).ToList());
     }
 
     private static async Task<SourceResult<DirectoryUser>?> WrapAsync(Task<SourceResult<DirectoryUser>> t) => await t;
@@ -204,7 +209,7 @@ public sealed record UpdateUser(string Id, string ETag, IReadOnlyDictionary<stri
     public static readonly IReadOnlyDictionary<string, int> ProfileFields = new Dictionary<string, int>(StringComparer.Ordinal) { ["pronouns"] = 40, ["namePronunciation"] = 100 };
 }
 
-public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediator) : IRequestHandler<UpdateUser, UserDetailDto>
+public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediator, ICurrentAdmin admin) : IRequestHandler<UpdateUser, UserDetailDto>
 {
     public async Task<UserDetailDto> Handle(UpdateUser r, CancellationToken ct)
     {
@@ -234,6 +239,8 @@ public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediat
             // Contract 8.6: "" removes a resource account's location.
             changes[key] = key == "location" ? s ?? "" : string.IsNullOrEmpty(s) ? null : s;
         }
+        // Contract 1.42, OpenAPI UserPatch: /admin/v1 changes these two elsewhere, and moving someone between units is a tenant-wide matter.
+        if (!admin.Has(Permission.UsersWrite) && (changes.ContainsKey("managerId") || changes.ContainsKey("orgUnitId"))) throw AppException.Forbidden();
         if (changes.TryGetValue("managerId", out var mgr) && Equals(mgr, r.Id)) throw AppException.Invalid("manager_self", "managerId");
         (await directory.PatchUserAsync(r.Id, r.ETag, changes, new AuditInfo("user.update", "user", r.Id, null,
             new Dictionary<string, string> { ["fields"] = string.Join(',', changes.Keys) }), ct)).OrThrow();

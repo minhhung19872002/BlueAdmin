@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { App, Button, Descriptions, Drawer, Form, Input, InputNumber, List, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { can, type Me } from '../../api/me';
+import { can, canOnUser, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
@@ -57,7 +57,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 children: <ProductCardTab me={me} userId={d.user.id} product={p.key} name={p.name} adminCenterUrl={p.adminCenterUrl} />,
               })),
               ...(can(me, 'ReportsRead') ? [{ key: 'usage', label: t('users.panel.usage'), children: <UserUsageTab me={me} userId={d.user.id} /> }] : []),
-              {
+              ...(can(me, 'UsersRead') ? [{
                 key: 'signins',
                 label: t('users.panel.signIns'),
                 children: d.signIns.ok ? (
@@ -83,7 +83,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 ) : (
                   <SourceState result={d.signIns} systemName={t('systems.ID')} onRetry={() => void user.refetch()} />
                 ),
-              },
+              }] : []),
             ]}
           />
         </>
@@ -99,7 +99,10 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
   const m = useUserMutations();
   const [form] = Form.useForm<Record<ProfileField, string>>();
   const u = detail.user;
-  const writable = can(me, 'UsersWrite');
+  const writable = canOnUser(me, 'UsersWrite', u);
+  const securable = canOnUser(me, 'UsersResetPassword', u);
+  // Roles are a tenant-wide matter; a role over some units does not show them (docs/11 M-146).
+  const wide = can(me, 'UsersRead');
   const groupsWritable = can(me, 'GroupsWrite');
   const [managingGroups, setManagingGroups] = useState(false);
   const rolesWritable = can(me, 'RolesWrite');
@@ -166,17 +169,19 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
 
   return (
     <Space orientation="vertical" className="ba-full" size="large">
-      {writable && (
+      {(writable || securable) && (
         <Space wrap>
-          {!resource && action('resetPassword', () => setResetting(true))}
-          <GatedButton capability={caps.data?.changeUpn} onClick={() => setRenaming(true)}>
-            {t('users.rename.open')}
-          </GatedButton>
-          {!resource && (u.accountEnabled ? action('block', () => run(m.block.mutateAsync(u.id))) : action('unblock', () => run(m.unblock.mutateAsync(u.id))))}
-          {!resource && action('revokeSessions', () =>
+          {!resource && securable && action('resetPassword', () => setResetting(true))}
+          {writable && (
+            <GatedButton capability={caps.data?.changeUpn} onClick={() => setRenaming(true)}>
+              {t('users.rename.open')}
+            </GatedButton>
+          )}
+          {!resource && writable && (u.accountEnabled ? action('block', () => run(m.block.mutateAsync(u.id))) : action('unblock', () => run(m.unblock.mutateAsync(u.id))))}
+          {!resource && securable && action('revokeSessions', () =>
             run(m.revokeSessions.mutateAsync(u.id).then((r) => void message.success(t('users.sessionsRevoked', { count: r.sessions }))), false),
           )}
-          {!resource && action('resetMfa', () =>
+          {!resource && securable && action('resetMfa', () =>
             modal.confirm({
               title: t('users.resetMfaTitle', { name: u.displayName }),
               content: t('users.resetMfaBody'),
@@ -185,14 +190,16 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
               onOk: () => run(m.resetMfa.mutateAsync(u.id)),
             }),
           )}
-          {u.accountType !== 'RESOURCE' && (
+          {u.accountType !== 'RESOURCE' && can(me, 'UsersWrite') && (
             <Button disabled={self} onClick={() => setOffboarding(true)}>
               {t('offboarding.open')}
             </Button>
           )}
-          <Button danger disabled={self} onClick={confirmDelete}>
-            {t('users.delete')}
-          </Button>
+          {writable && (
+            <Button danger disabled={self} onClick={confirmDelete}>
+              {t('users.delete')}
+            </Button>
+          )}
         </Space>
       )}
       {offboarding && <OffboardingWizard me={me} userId={u.id} onClose={() => setOffboarding(false)} />}
@@ -243,21 +250,23 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
             <SourceState result={detail.groups} systemName={t('systems.ID')} onRetry={onRetry} />
           )}
         </Descriptions.Item>
-        <Descriptions.Item label={t('users.panel.roles')}>
-          {detail.roles.ok ? (
-            <>
-              {(detail.roles.value ?? []).length === 0 ? t('common.none') : (detail.roles.value ?? []).map((r) => <Tag key={r.id}>{t(`roles.name.${r.role}`, { defaultValue: r.role })}</Tag>)}
-              {rolesWritable && !self && (
-                <Button size="small" type="link" onClick={() => setManagingRoles(true)}>
-                  {t('users.panel.manageRoles')}
-                </Button>
-              )}
-              {managingRoles && <UserRolesDialog userId={u.id} userName={u.displayName ?? u.userPrincipalName} held={detail.roles.value ?? []} onClose={() => setManagingRoles(false)} />}
-            </>
-          ) : (
-            <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
-          )}
-        </Descriptions.Item>
+        {wide && (
+          <Descriptions.Item label={t('users.panel.roles')}>
+            {detail.roles.ok ? (
+              <>
+                {(detail.roles.value ?? []).length === 0 ? t('common.none') : (detail.roles.value ?? []).map((r) => <Tag key={r.id}>{t(`roles.name.${r.role}`, { defaultValue: r.role })}</Tag>)}
+                {rolesWritable && !self && (
+                  <Button size="small" type="link" onClick={() => setManagingRoles(true)}>
+                    {t('users.panel.manageRoles')}
+                  </Button>
+                )}
+                {managingRoles && <UserRolesDialog userId={u.id} userName={u.displayName ?? u.userPrincipalName} held={detail.roles.value ?? []} onClose={() => setManagingRoles(false)} />}
+              </>
+            ) : (
+              <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
+            )}
+          </Descriptions.Item>
+        )}
         <Descriptions.Item label={t('users.col.createdAt')}>{formatDateTime(u.createdAt, me.locale, me.timeZone)}</Descriptions.Item>
         <Descriptions.Item label={t('users.col.lastSignInAt')}>{formatDateTime(u.lastSignInAt, me.locale, me.timeZone)}</Descriptions.Item>
       </Descriptions>
@@ -278,7 +287,7 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   const { t } = useTranslation();
   const { message } = App.useApp();
   const options = useLicenseOptions();
-  const provisioning = useProvisioning(detail.user.id, true);
+  const provisioning = useProvisioning(can(me, 'UsersRead') ? detail.user.id : null, true);
   const m = useUserMutations();
   const assigned = new Set((detail.licenses.value ?? []).map((l) => l.sku));
   const writable = can(me, 'LicensesWrite') && detail.user.accountType !== 'RESOURCE';
@@ -320,10 +329,14 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
           );
         }}
       />
-      <Typography.Title level={3} className="ba-h3">
-        {t('users.provisioning.title')}
-      </Typography.Title>
-      <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+      {can(me, 'UsersRead') && (
+        <>
+          <Typography.Title level={3} className="ba-h3">
+            {t('users.provisioning.title')}
+          </Typography.Title>
+          <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+        </>
+      )}
     </Space>
   );
 }

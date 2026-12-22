@@ -1,13 +1,19 @@
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Security;
 using BlueAdmin.Infrastructure.Integrations.Downstream;
 using static BlueAdmin.Infrastructure.Integrations.Downstream.DownstreamExtensions;
 
 namespace BlueAdmin.Infrastructure.Integrations.BlueId;
 
-/// <summary>BlueID /directory/v1 (contract 1.21 section 8) through <see cref="IDownstream"/>.</summary>
-public sealed class BlueIdDirectory(IDownstream downstream) : IBlueIdDirectory
+/// <summary>
+/// BlueID /directory/v1 (contract 1.21 section 8) through <see cref="IDownstream"/>. An admin whose role covers only some organizational
+/// units works through /admin/v1 instead (docs/11 M-146): /directory/v1 shows the whole directory and takes writes from tenant-wide roles only.
+/// </summary>
+public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IBlueIdDirectory
 {
+    private bool OnlyInUnits(Permission permission) => admin.UnitScope is not null && !admin.Has(permission);
+
     private const string Base = "/directory/v1";
     private static readonly TimeSpan ShortCache = TimeSpan.FromSeconds(20);
 
@@ -29,19 +35,27 @@ public sealed class BlueIdDirectory(IDownstream downstream) : IBlueIdDirectory
     }
 
     public async Task<SourceResult<Page<DirectoryUser>>> ListUsersAsync(UserQuery query, CancellationToken ct) =>
-        (await Get("/users" + QueryString(query), ct)).As<Page<DirectoryUser>>();
+        OnlyInUnits(Permission.UsersRead)
+            ? await blueIdAdmin.ListUsersAsync(query, null, null, ct)
+            : (await Get("/users" + QueryString(query), ct)).As<Page<DirectoryUser>>();
 
     public async Task<SourceResult<DirectoryUser>> GetUserAsync(string id, CancellationToken ct) =>
-        (await Get("/users/" + Q(id), ct)).As<DirectoryUser>();
+        OnlyInUnits(Permission.UsersRead)
+            ? await blueIdAdmin.GetUserAsync(id, ct)
+            : (await Get("/users/" + Q(id), ct)).As<DirectoryUser>();
 
     public async Task<SourceResult<DirectoryUser>> CreateUserAsync(CreateDirectoryUser body, CancellationToken ct) =>
         (await Write(HttpMethod.Post, "/users", body, new AuditInfo("user.create", "user", body.UserPrincipalName, body.DisplayName), ct)).As<DirectoryUser>();
 
     public async Task<SourceResult<DirectoryUser>> PatchUserAsync(string id, string etag, IReadOnlyDictionary<string, object?> changes, AuditInfo audit, CancellationToken ct) =>
-        (await Write(HttpMethod.Patch, "/users/" + Q(id), changes, audit, ct, etag)).As<DirectoryUser>();
+        OnlyInUnits(Permission.UsersWrite)
+            ? await blueIdAdmin.PatchUserAsync(id, etag, changes, audit, ct)
+            : (await Write(HttpMethod.Patch, "/users/" + Q(id), changes, audit, ct, etag)).As<DirectoryUser>();
 
     public async Task<SourceResult<bool>> DeleteUserAsync(string id, string? displayName, CancellationToken ct) =>
-        (await Write(HttpMethod.Delete, "/users/" + Q(id), null, new AuditInfo("user.delete", "user", id, displayName), ct)).AsDone();
+        OnlyInUnits(Permission.UsersWrite)
+            ? await blueIdAdmin.DeleteUserAsync(id, displayName, ct)
+            : (await Write(HttpMethod.Delete, "/users/" + Q(id), null, new AuditInfo("user.delete", "user", id, displayName), ct)).AsDone();
 
     public async Task<SourceResult<DirectoryUser>> GetManagerAsync(string id, CancellationToken ct) =>
         (await Get("/users/" + Q(id) + "/manager", ct)).As<DirectoryUser>();
@@ -50,10 +64,14 @@ public sealed class BlueIdDirectory(IDownstream downstream) : IBlueIdDirectory
         (await Get("/users/" + Q(id) + "/directReports", ct)).As<Page<DirectoryUser>>();
 
     public async Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct) =>
-        (await Get("/users/" + Q(id) + "/memberOf", ct)).As<Page<DirectoryGroup>>();
+        OnlyInUnits(Permission.UsersRead)
+            ? await blueIdAdmin.MemberOfAsync(id, ct)
+            : (await Get("/users/" + Q(id) + "/memberOf", ct)).As<Page<DirectoryGroup>>();
 
     public async Task<SourceResult<Page<LicenseAssignment>>> UserLicensesAsync(string id, CancellationToken ct) =>
-        (await Get("/users/" + Q(id) + "/licenses", ct)).As<Page<LicenseAssignment>>();
+        OnlyInUnits(Permission.UsersRead)
+            ? await blueIdAdmin.UserLicensesAsync(id, ct)
+            : (await Get("/users/" + Q(id) + "/licenses", ct)).As<Page<LicenseAssignment>>();
 
     public async Task<SourceResult<Page<LicenseAssignment>>> AssignLicenseAsync(string id, string sku, string? displayName, CancellationToken ct) =>
         (await Write(HttpMethod.Post, "/users/" + Q(id) + "/licenses", new { sku },

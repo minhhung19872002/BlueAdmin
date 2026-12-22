@@ -20,7 +20,11 @@ public sealed record MeDto(
     string TimeZone,
     bool IsSupportSession,
     bool IsTenantAdmin,
-    int? IdleTimeoutMinutes = null);
+    int? IdleTimeoutMinutes = null,
+    IReadOnlyList<UnitAccessDto>? Units = null);
+
+/// <summary>A role over some organizational units (docs/11 M-146): what it allows on their people.</summary>
+public sealed record UnitAccessDto(string Name, IReadOnlyList<string> UnitIds, IReadOnlyList<string> Permissions);
 
 public sealed record NavItemDto(string Key, string Module, string Path, bool InSimplifiedView, IReadOnlyList<NavItemDto> Children)
 {
@@ -39,7 +43,7 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
         var roles = admin.Roles;
         var org = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId)
             .Select(o => new { o.IdleTimeoutMinutes, o.ReportPrivacy }).FirstOrDefaultAsync(ct);
-        var nav = Navigation.For(roles);
+        var nav = Navigation.For(roles, admin.UnitScope);
         // M-215: an organization that turned the adoption score off does not see its page.
         if (org is { ReportPrivacy.AdoptionScore: false }) nav = Navigation.Without(nav, "reports.adoption");
         return new MeDto(
@@ -57,7 +61,8 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
             prefs?.TimeZone ?? admin.TimeZone,
             admin.IsSupportSession,
             AdminRoles.IsAnyTenantAdmin(roles),
-            org?.IdleTimeoutMinutes);
+            org?.IdleTimeoutMinutes,
+            admin.UnitScope?.Units.Select(u => new UnitAccessDto(u.Name, u.UnitIds, u.Permissions.Select(p => p.ToString()).Order(StringComparer.Ordinal).ToList())).ToList());
     }
 
     public static PrefsDto ToDto(UserPrefs? p) => p is null

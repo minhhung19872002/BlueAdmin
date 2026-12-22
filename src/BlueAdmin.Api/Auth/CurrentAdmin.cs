@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Security;
 using BlueAdmin.Infrastructure.Options;
 using BlueAdmin.Infrastructure.Sessions;
 using Microsoft.Extensions.Options;
@@ -43,6 +44,9 @@ public sealed class CurrentAdmin(IHttpContextAccessor accessor, IOptions<BlueAdm
     public string? SessionId => Ambient is { } a ? a.SessionId : RequestBearer is null ? Claim(BaClaims.SessionId) : null;
 
     public IReadOnlySet<string> Roles => Ambient?.Roles ?? ReadRoles(User);
+
+    /// <summary>Set by <see cref="UnitScopeMiddleware"/>.</summary>
+    public UnitScope? UnitScope => Ambient is { } a ? a.UnitScope : accessor.HttpContext?.Items[typeof(UnitScope)] as UnitScope;
 
     /// <summary>English unless the admin chose another language: the web sends the language it shows (header
     /// <see cref="LocaleHeader"/>, which follows the saved preference). The BlueID <c>locale</c> claim and the browser's language are not used.</summary>

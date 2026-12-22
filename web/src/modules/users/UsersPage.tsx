@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd';
+import { Alert, App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd';
 import { DownloadOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { can, type Me } from '../../api/me';
+import { can, canInUnits, type Me } from '../../api/me';
 import { useCapabilities, useDomains, useLicenseOptions, useUserFilters, useUserMutations, useUsers, useUserTemplates, type UserFilter, type UserRow, type UserTemplate } from '../../api/users';
 import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
@@ -43,7 +43,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [filterForm, setFilterForm] = useState<{ id?: string; name: string } | null>(null);
   // Text boxes keep their own typing; a new key shows the values of an applied saved filter.
   const [inputsKey, setInputsKey] = useState(0);
-  const savedFilters = useUserFilters();
+  // Someone with only unit-scoped roles sees the people of their units, not the organization's templates and filters (docs/11 M-146).
+  const unitsOnly = !can(me, 'UsersRead');
+  const savedFilters = useUserFilters(!unitsOnly);
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -57,7 +59,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [template, setTemplate] = useState<UserTemplate>();
   const [managingTemplates, setManagingTemplates] = useState(false);
   const [resettingPasswords, setResettingPasswords] = useState(false);
-  const templates = useUserTemplates();
+  const templates = useUserTemplates(can(me, 'UsersWrite'));
   const [operationId, setOperationId] = useState<string | null>(null);
   const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' | 'replaceLicense' } | null>(null);
   // "Change domains" (docs/11 M-072): the same user names on another verified domain.
@@ -202,6 +204,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           {t(view === 'guests' ? 'nav.users.guests' : 'nav.users.active')}
         </Typography.Title>
       </Space>
+      {unitsOnly && <Alert type="info" showIcon className="ba-gap" title={t('users.units.notice', { units: (me.units ?? []).map((u) => u.name).join(', ') })} />}
       <FittingTabs
         label={t('users.viewLabel')}
         activeKey={view}
@@ -279,10 +282,10 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                   : {
                       key: 'resetPassword',
                       label: selected.length > 20 ? `${t('users.resetPassword')} — ${t('users.bulkPw.max')}` : t('users.resetPassword'),
-                      disabled: !can(me, 'UsersResetPassword') || selected.length > 20,
+                      disabled: !canInUnits(me, 'UsersResetPassword') || selected.length > 20,
                     },
                 { type: 'divider' },
-                { key: 'delete', label: t('users.delete'), danger: true, disabled: !writable },
+                { key: 'delete', label: t('users.delete'), danger: true, disabled: !canInUnits(me, 'UsersWrite') },
               ],
               onClick: ({ key }) => {
                 if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') setBulkSku({ action: key });
@@ -296,35 +299,37 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             <Button>{t('users.bulk.actions', { count: selected.length })}</Button>
           </Dropdown>
         )}
-        <Dropdown
-          menu={{
-            items: [
-              ...(savedFilters.list.data ?? []).map((f) => ({ key: f.id, label: f.name })),
-              ...((savedFilters.list.data ?? []).length > 0 ? [{ type: 'divider' as const }] : []),
-              ...(activeFilter ? [{ key: '__clear', label: t('users.filters.clear') }] : []),
-              ...(writable
-                ? [
-                    { key: '__new', label: t('users.filters.saveNew') },
-                    ...(activeFilter
-                      ? [
-                          { key: '__edit', label: t('users.filters.edit', { name: activeFilter.name }) },
-                          { key: '__delete', label: t('users.filters.delete'), danger: true },
-                        ]
-                      : []),
-                  ]
-                : []),
-            ],
-            onClick: ({ key }) => {
-              if (key === '__clear') applyFilter(undefined);
-              else if (key === '__new') setFilterForm({ name: '' });
-              else if (key === '__edit' && activeFilter) setFilterForm({ id: activeFilter.id, name: activeFilter.name });
-              else if (key === '__delete' && activeFilter) confirmDeleteFilter(activeFilter);
-              else applyFilter(savedFilters.list.data?.find((f) => f.id === key));
-            },
-          }}
-        >
-          <Button icon={<FilterOutlined />}>{activeFilter ? t('users.filters.active', { name: activeFilter.name }) : t('users.filters.title')}</Button>
-        </Dropdown>
+        {!unitsOnly && (
+          <Dropdown
+            menu={{
+              items: [
+                ...(savedFilters.list.data ?? []).map((f) => ({ key: f.id, label: f.name })),
+                ...((savedFilters.list.data ?? []).length > 0 ? [{ type: 'divider' as const }] : []),
+                ...(activeFilter ? [{ key: '__clear', label: t('users.filters.clear') }] : []),
+                ...(writable
+                  ? [
+                      { key: '__new', label: t('users.filters.saveNew') },
+                      ...(activeFilter
+                        ? [
+                            { key: '__edit', label: t('users.filters.edit', { name: activeFilter.name }) },
+                            { key: '__delete', label: t('users.filters.delete'), danger: true },
+                          ]
+                        : []),
+                    ]
+                  : []),
+              ],
+              onClick: ({ key }) => {
+                if (key === '__clear') applyFilter(undefined);
+                else if (key === '__new') setFilterForm({ name: '' });
+                else if (key === '__edit' && activeFilter) setFilterForm({ id: activeFilter.id, name: activeFilter.name });
+                else if (key === '__delete' && activeFilter) confirmDeleteFilter(activeFilter);
+                else applyFilter(savedFilters.list.data?.find((f) => f.id === key));
+              },
+            }}
+          >
+            <Button icon={<FilterOutlined />}>{activeFilter ? t('users.filters.active', { name: activeFilter.name }) : t('users.filters.title')}</Button>
+          </Dropdown>
+        )}
         <Input.Search
           key={`search-${inputsKey}`}
           defaultValue={search}
@@ -416,18 +421,20 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             if (v.length !== 1) resetPaging();
           }}
         />
-        <Select
-          aria-label={t('users.sort')}
-          value={orderBy}
-          onChange={(v) => {
-            setOrderBy(v);
-            resetPaging();
-          }}
-          options={[
-            { value: 'displayName', label: t('users.col.displayName') },
-            { value: 'userPrincipalName', label: t('users.col.userPrincipalName') },
-          ]}
-        />
+        {!unitsOnly && (
+          <Select
+            aria-label={t('users.sort')}
+            value={orderBy}
+            onChange={(v) => {
+              setOrderBy(v);
+              resetPaging();
+            }}
+            options={[
+              { value: 'displayName', label: t('users.col.displayName') },
+              { value: 'userPrincipalName', label: t('users.col.userPrincipalName') },
+            ]}
+          />
+        )}
       </Space>
       {data && !data.ok && <SourceState result={data} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}

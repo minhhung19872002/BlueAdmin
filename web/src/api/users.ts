@@ -61,6 +61,7 @@ export interface DirectoryUser {
   businessPhone: string | null;
   employeeId: string | null;
   managerId: string | null;
+  orgUnitId?: string | null;
   usageLocation: string | null;
   accountType: string;
   /** Contract 8.6: set only on resource accounts (shared mailboxes, rooms, equipment). */
@@ -342,11 +343,11 @@ export interface UserFilter extends UserFilterInput {
 }
 
 /** Saved filters of Active users, shared by the organization's admins (docs/11 M-055, M-057). */
-export function useUserFilters() {
+export function useUserFilters(enabled = true) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: ['userFilters'] });
   return {
-    list: useQuery({ queryKey: ['userFilters'], queryFn: ({ signal }) => http.get<UserFilter[]>('/api/users/filters', signal) }),
+    list: useQuery({ queryKey: ['userFilters'], queryFn: ({ signal }) => http.get<UserFilter[]>('/api/users/filters', signal), enabled }),
     create: useMutation({ mutationFn: (v: UserFilterInput) => http.post<UserFilter>('/api/users/filters', v), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, ...v }: UserFilterInput & { id: string }) => http.put<UserFilter>(`/api/users/filters/${encodeURIComponent(id)}`, v), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/filters/${encodeURIComponent(id)}`), onSuccess: refresh }),
@@ -354,11 +355,11 @@ export function useUserFilters() {
 }
 
 /** User templates (admin center "User templates"): BlueAdmin's own saved defaults for adding people. */
-export function useUserTemplates() {
+export function useUserTemplates(enabled = true) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: ['userTemplates'] });
   return {
-    list: useQuery({ queryKey: ['userTemplates'], queryFn: ({ signal }) => http.get<UserTemplate[]>('/api/users/templates', signal) }),
+    list: useQuery({ queryKey: ['userTemplates'], queryFn: ({ signal }) => http.get<UserTemplate[]>('/api/users/templates', signal), enabled }),
     create: useMutation({ mutationFn: (v: UserTemplateInput) => http.post<UserTemplate>('/api/users/templates', v), onSuccess: refresh }),
     update: useMutation({
       mutationFn: ({ id, ...v }: UserTemplateInput & { id: string }) => http.put<UserTemplate>(`/api/users/templates/${encodeURIComponent(id)}`, v),

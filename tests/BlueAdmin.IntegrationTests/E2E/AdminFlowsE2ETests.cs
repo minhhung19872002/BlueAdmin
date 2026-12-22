@@ -1946,6 +1946,45 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task A_unit_admin_sees_and_edits_only_the_people_of_the_unit(int width, int height)
+    {
+        // docs/11 M-146.
+        var tag = "unit" + Guid.NewGuid().ToString("N")[..6];
+        var data = fx.BlueId.Data;
+        var unit = new Fakes.FakeOrgUnit { TenantId = Infrastructure.BlueAdminFixture.TenantA, Name = "Sales " + tag };
+        data.OrgUnits[unit.Id] = unit;
+        var admin = data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "a@acme.test", "Admin " + tag);
+        admin.ScopedAdminRoles.Add(("USER_ADMIN", unit.Id));
+        var person = data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "p@acme.test", "Person " + tag);
+        person.OrgUnitId = unit.Id;
+        var page = await fx.SignInAsync(admin, width, height);
+        try
+        {
+            await page.WaitForURLAsync("**/users", new() { Timeout = 20_000 });
+            await page.GetByText("Your admin role covers only the people of: Sales " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            var row = page.GetByRole(AriaRole.Button, new() { Name = "Person " + tag });
+            await row.WaitForAsync(new() { Timeout = 20_000 });
+            (await page.GetByRole(AriaRole.Row).CountAsync()).Should().Be(2, "the header and the one person of the unit");
+            (await page.GetByRole(AriaRole.Button, new() { Name = "Add a user" }).CountAsync()).Should().Be(0);
+            await AssertAccessibleAsync(page, $"unit admin users {width}x{height}");
+            await row.ClickAsync();
+            var title = page.GetByRole(AriaRole.Dialog, new() { Name = "Person " + tag }).GetByLabel("Job title", new() { Exact = true });
+            await title.WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"unit admin person {width}x{height}");
+            await title.FillAsync("Lead");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            for (var i = 0; i < 40 && person.JobTitle != "Lead"; i++) await Task.Delay(250);
+            person.JobTitle.Should().Be("Lead");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Turns_notifications_on_and_off_for_this_device()
     {

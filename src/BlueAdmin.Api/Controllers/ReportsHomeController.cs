@@ -59,24 +59,24 @@ public sealed class HomeController(ISender mediator) : ControllerBase
     public Task<IReadOnlyList<AdminCenterDto>> AdminCenters(CancellationToken ct) => mediator.Send(new ListAdminCenters(), ct);
 
     [HttpGet("search")]
-    [RequirePermission(Permission.AdminCenter)]
+    [RequirePermission(Permission.AdminCenter, UnitScoped = true)]
     public Task<SearchDto> Search([FromQuery] string q, CancellationToken ct) => mediator.Send(new AdminSearch(q), ct);
 
     [HttpGet("notifications")]
-    [RequirePermission(Permission.AdminCenter)]
+    [RequirePermission(Permission.AdminCenter, UnitScoped = true)]
     public Task<NotificationsDto> Notifications(CancellationToken ct) => mediator.Send(new GetNotifications(), ct);
 
     [HttpGet("notifications/push")]
-    [RequirePermission(Permission.AdminCenter)]
+    [RequirePermission(Permission.AdminCenter, UnitScoped = true)]
     public Task<PushStateDto> PushState(CancellationToken ct) => mediator.Send(new GetPushState(), ct);
 
     [HttpPost("notifications/push")]
-    [RequirePermission(Permission.AdminCenter)]
+    [RequirePermission(Permission.AdminCenter, UnitScoped = true)]
     public Task<PushStateDto> EnablePush([FromBody] EnablePush body, CancellationToken ct) => mediator.Send(body, ct);
 
     /// <summary>The endpoint is an address of its own, so it travels in the body.</summary>
     [HttpPost("notifications/push/remove")]
-    [RequirePermission(Permission.AdminCenter)]
+    [RequirePermission(Permission.AdminCenter, UnitScoped = true)]
     public async Task<IActionResult> DisablePush([FromBody] DisablePush body, CancellationToken ct)
     {
         await mediator.Send(body, ct);

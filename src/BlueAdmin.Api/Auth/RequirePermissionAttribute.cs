@@ -13,6 +13,10 @@ public sealed class RequirePermissionAttribute(Permission permission) : Attribut
 {
     public Permission Permission { get; } = permission;
 
+    /// <summary>Also open to an admin whose role covers only some organizational units (docs/11 M-146). Set it only where the data comes
+    /// from BlueID /admin/v1, which refuses people outside the units.</summary>
+    public bool UnitScoped { get; init; }
+
     public Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var admin = context.HttpContext.RequestServices.GetRequiredService<ICurrentAdmin>();
@@ -20,7 +24,7 @@ public sealed class RequirePermissionAttribute(Permission permission) : Attribut
         {
             context.Result = new ObjectResult(new { code = "unauthenticated" }) { StatusCode = 401 };
         }
-        else if (!admin.Has(Permission))
+        else if (!(UnitScoped ? admin.HasInUnit(Permission) : admin.Has(Permission)))
         {
             context.Result = new ObjectResult(new { code = "forbidden", permission = Permission.ToString() }) { StatusCode = 403 };
         }

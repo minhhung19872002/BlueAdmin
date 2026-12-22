@@ -16,7 +16,7 @@ namespace BlueAdmin.Api.Controllers;
 public sealed class UsersController(ISender mediator) : ControllerBase
 {
     [HttpGet]
-    [RequirePermission(Permission.UsersRead)]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public Task<UserListDto> List([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? orderBy = null,
         [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool count = false, [FromQuery] string? domain = null,
         [FromQuery] string? location = null, [FromQuery] string? role = null, [FromQuery] string? department = null, [FromQuery] string? jobTitle = null,
@@ -24,7 +24,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         mediator.Send(new ListUsers(view, search, orderBy, top, cursor, count, domain, location, role, department, jobTitle, source), ct);
 
     [HttpGet("export")]
-    [RequirePermission(Permission.UsersRead)]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public async Task<IActionResult> Export([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? columns = null,
         [FromQuery] string? domain = null, [FromQuery] string? location = null, [FromQuery] string? department = null, [FromQuery] string? jobTitle = null,
         [FromQuery] string? source = null, CancellationToken ct = default)
@@ -73,7 +73,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("capabilities")]
-    [RequirePermission(Permission.UsersRead)]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public Task<UserCapabilities> Capabilities(CancellationToken ct) => mediator.Send(new GetUserCapabilities(), ct);
 
     [HttpGet("templates")]
@@ -118,11 +118,11 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpGet("license-options")]
-    [RequirePermission(Permission.UsersRead)]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public Task<LicenseOptionsDto> LicenseOptions(CancellationToken ct) => mediator.Send(new GetLicenseOptions(), ct);
 
     [HttpGet("domains")]
-    [RequirePermission(Permission.UsersRead)]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public Task<SourceDto<IReadOnlyList<DirectoryDomain>>> Domains(CancellationToken ct) => mediator.Send(new GetUserDomains(), ct);
 
     /// <summary>One person's usage across the products (docs/11 M-268): their row of each product's per-person reports.</summary>
@@ -132,7 +132,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         mediator.Send(new BlueAdmin.Application.Features.Reports.GetUserUsage(id, period), ct);
 
     [HttpGet("{id}")]
-    [RequirePermission(Permission.UsersRead)]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public Task<UserDetailDto> Get(string id, CancellationToken ct) => mediator.Send(new GetUser(id), ct);
 
     [HttpGet("{id}/provisioning")]
@@ -148,12 +148,12 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpPatch("{id}")]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public Task<UserDetailDto> Update(string id, [FromBody] Dictionary<string, JsonElement> changes, CancellationToken ct) =>
         mediator.Send(new UpdateUser(id, Request.Headers.IfMatch.ToString(), changes), ct);
 
     [HttpDelete("{id}")]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
         await mediator.Send(new DeleteUser(id), ct);
@@ -161,7 +161,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("{id}/block")]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> Block(string id, CancellationToken ct)
     {
         await mediator.Send(new BlockUser(id), ct);
@@ -169,7 +169,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("{id}/unblock")]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> Unblock(string id, CancellationToken ct)
     {
         await mediator.Send(new UnblockUser(id), ct);
@@ -177,11 +177,11 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("{id}/revoke-sessions")]
-    [RequirePermission(Permission.UsersResetPassword)]
+    [RequirePermission(Permission.UsersResetPassword, UnitScoped = true)]
     public Task<RevokeSessionsResult> RevokeSessions(string id, CancellationToken ct) => mediator.Send(new RevokeUserSessions(id), ct);
 
     [HttpPost("{id}/reset-mfa")]
-    [RequirePermission(Permission.UsersResetPassword)]
+    [RequirePermission(Permission.UsersResetPassword, UnitScoped = true)]
     public async Task<IActionResult> ResetMfa(string id, CancellationToken ct)
     {
         await mediator.Send(new ResetUserMfa(id), ct);
@@ -194,11 +194,11 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     public sealed record RenameBody(string UserNameLocalPart, string Domain);
 
     [HttpPost("{id}/rename")]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public Task<DirectoryUser> Rename(string id, [FromBody] RenameBody body, CancellationToken ct) => mediator.Send(new RenameUser(id, body.UserNameLocalPart, body.Domain), ct);
 
     [HttpPost("{id}/aliases")]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> AddAlias(string id, [FromBody] RenameBody body, CancellationToken ct)
     {
         await mediator.Send(new AddUserAlias(id, body.UserNameLocalPart, body.Domain), ct);
@@ -206,7 +206,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpDelete("{id}/aliases/{address}")]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> RemoveAlias(string id, string address, CancellationToken ct)
     {
         await mediator.Send(new RemoveUserAlias(id, address), ct);
@@ -216,7 +216,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     public sealed record ResetPasswordsBody(IReadOnlyList<string> UserIds, bool MustChange = true);
 
     [HttpPost("reset-passwords")]
-    [RequirePermission(Permission.UsersResetPassword)]
+    [RequirePermission(Permission.UsersResetPassword, UnitScoped = true)]
     public async Task<IReadOnlyList<PasswordResetItem>> ResetPasswords([FromBody] ResetPasswordsBody body, CancellationToken ct)
     {
         // The generated passwords are in this answer only.
@@ -225,7 +225,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("{id}/reset-password")]
-    [RequirePermission(Permission.UsersResetPassword)]
+    [RequirePermission(Permission.UsersResetPassword, UnitScoped = true)]
     public async Task<ResetPasswordResult> ResetPassword(string id, [FromBody] ResetPasswordBody body, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
@@ -246,7 +246,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
 
     /// <summary>Bulk action on selected users; runs in the background (each user one audited call).</summary>
     [HttpPost("bulk")]
-    [RequirePermission(Permission.UsersRead)]
+    [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public async Task<IActionResult> Bulk([FromBody] BulkUserAction body, CancellationToken ct)
     {
         var op = await mediator.Send(body, ct);
@@ -277,11 +277,11 @@ public sealed class UsersController(ISender mediator) : ControllerBase
 public sealed class OperationsController(ISender mediator) : ControllerBase
 {
     [HttpGet("{id:guid}")]
-    [RequirePermission(Permission.AdminCenter)]
+    [RequirePermission(Permission.AdminCenter, UnitScoped = true)]
     public Task<OperationDto> Get(Guid id, CancellationToken ct) => mediator.Send(new GetOperation(id), ct);
 
     [HttpGet("{id:guid}/results.csv")]
-    [RequirePermission(Permission.AdminCenter)]
+    [RequirePermission(Permission.AdminCenter, UnitScoped = true)]
     public async Task<IActionResult> Results(Guid id, CancellationToken ct) =>
         File(Encoding.UTF8.GetBytes(await mediator.Send(new GetOperationResultsCsv(id), ct)), "text/csv; charset=utf-8", $"operation-{id}.csv");
 }

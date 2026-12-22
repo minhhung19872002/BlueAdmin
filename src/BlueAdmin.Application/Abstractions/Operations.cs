@@ -16,14 +16,15 @@ public sealed record AdminSnapshot(
     DateTimeOffset? AuthTime,
     bool IsSupportSession,
     string? SessionId,
-    string? BearerToken = null) : ICurrentAdmin
+    string? BearerToken = null,
+    UnitScope? UnitScope = null) : ICurrentAdmin
 {
     public bool IsAuthenticated => true;
 
     /// <summary>A script's BlueID token (A-009) stays in memory with the work: the queue runs in this process and stores nothing.</summary>
     public static AdminSnapshot Of(ICurrentAdmin a, ICurrentSessionId session) =>
         new(a.Sub, a.TenantId, a.DisplayName, a.Email, a.UserPrincipalName, new HashSet<string>(a.Roles, StringComparer.Ordinal), a.Locale,
-            a.TimeZone, a.Ip, a.AuthTime, a.IsSupportSession, session.SessionId, session.BearerToken);
+            a.TimeZone, a.Ip, a.AuthTime, a.IsSupportSession, session.SessionId, session.BearerToken, a.UnitScope);
 
     bool ICurrentAdmin.Has(Permission permission) => PermissionMap.Has(Roles, permission);
 }

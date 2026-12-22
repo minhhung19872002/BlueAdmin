@@ -1,7 +1,11 @@
 namespace BlueAdmin.Application.Security;
 
 /// <summary>A navigation entry of the left rail (spec 6 layout). Shown only when the permission holds (computed on the server).</summary>
-public sealed record NavItem(string Key, string Module, string Path, Permission Permission, bool InSimplifiedView, IReadOnlyList<NavItem> Children);
+public sealed record NavItem(string Key, string Module, string Path, Permission Permission, bool InSimplifiedView, IReadOnlyList<NavItem> Children)
+{
+    /// <summary>Also shown to someone whose role covers only some organizational units (docs/11 M-146).</summary>
+    public bool UnitScoped { get; init; }
+}
 
 public static class Navigation
 {
@@ -13,7 +17,7 @@ public static class Navigation
         Leaf("recommendations", "home", "/recommendations", Permission.AdminCenter, false),
         new("users", "users", "/users", Permission.UsersRead, true,
         [
-            Leaf("users.active", "users", "/users", Permission.UsersRead),
+            Leaf("users.active", "users", "/users", Permission.UsersRead) with { UnitScoped = true },
             Leaf("users.guests", "users", "/users/guests", Permission.UsersRead, false),
             Leaf("users.contacts", "users", "/users/contacts", Permission.UsersRead, false),
             Leaf("users.deleted", "users", "/users/deleted", Permission.UsersRead),
@@ -86,7 +90,7 @@ public static class Navigation
     ];
 
     /// <summary>The tree pruned to what <paramref name="roles"/> may see; a parent stays when one child stays.</summary>
-    public static IReadOnlyList<NavItem> For(IReadOnlySet<string> roles) => Prune(Tree, roles);
+    public static IReadOnlyList<NavItem> For(IReadOnlySet<string> roles, UnitScope? units = null) => Prune(Tree, roles, units);
 
     /// <summary><paramref name="items"/> without the entry <paramref name="key"/>; a parent left with no child goes too.</summary>
     public static IReadOnlyList<NavItem> Without(IReadOnlyList<NavItem> items, string key)
@@ -102,13 +106,13 @@ public static class Navigation
         return result;
     }
 
-    private static List<NavItem> Prune(IReadOnlyList<NavItem> items, IReadOnlySet<string> roles)
+    private static List<NavItem> Prune(IReadOnlyList<NavItem> items, IReadOnlySet<string> roles, UnitScope? units)
     {
         var result = new List<NavItem>();
         foreach (var item in items)
         {
-            var children = Prune(item.Children, roles);
-            if (item.Children.Count > 0 ? children.Count > 0 : PermissionMap.Has(roles, item.Permission))
+            var children = Prune(item.Children, roles, units);
+            if (item.Children.Count > 0 ? children.Count > 0 : PermissionMap.Has(roles, item.Permission) || item.UnitScoped && units?.Allows(item.Permission) == true)
             {
                 result.Add(item with { Children = children });
             }

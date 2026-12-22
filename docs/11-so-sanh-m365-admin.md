@@ -32,7 +32,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 36 | 11 | 3 | 2 | 0 | 52 |
 | 4. Teams & groups | 19 | 7 | 4 | 3 | 0 | 33 |
-| 5. Roles | 7 | 3 | 0 | 0 | 1 | 11 |
+| 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 11 | 1 | 4 | 14 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **145** | **35** | **20** | **31** | **72** | **303** |
+| **Tổng** | **146** | **34** | **20** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -215,7 +215,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-143 | Roles > Administrative units — Create or delete administrative units | Có | `/roles/org-units` (A-032) | L/entra/identity/role-based-access-control/administrative-units |
 | M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — cần yêu cầu mới sang BlueID | L/entra/identity/role-based-access-control/administrative-units |
 | M-145 | Roles > Administrative units — Assign administrative unit-scoped administrators | Có | Giao vai trò cho đơn vị (A-032) | L/entra/identity/role-based-access-control/administrative-units |
-| M-146 | Roles > Administrative units — AU-scoped admin abilities | Một phần | BlueID áp phạm vi `ORG_UNIT`; giao diện chưa thu hẹp theo đơn vị; BlueID đã có `GET me/admin-access` (B-32, hợp đồng 1.42), BlueAdmin chưa nối. Trước đó hợp đồng 1.41 mục 5.3 không đưa vai trò theo đơn vị vào `bid_admin_roles`, nên BlueAdmin không biết đơn vị của người đăng nhập và người chỉ có vai trò theo đơn vị chưa vào được (2026-12-21) | L/entra/identity/role-based-access-control/administrative-units |
+| M-146 | Roles > Administrative units — AU-scoped admin abilities | Có | Người có vai trò theo đơn vị (BlueID `me/admin-access`, hợp đồng 1.42, B-32) vào được BlueAdmin: chỉ thấy Người dùng › Đang hoạt động với người của đơn vị mình và đơn vị con; sửa, đổi tên, địa chỉ email, chặn, đặt lại mật khẩu/MFA, xoá, thao tác hàng loạt theo đúng vai trò; mọi phần toàn tenant đóng. Có thêm vai trò toàn tenant thì đọc theo vai trò đó, ghi chỉ trong đơn vị (D21). Tạo người trong đơn vị chờ BlueID (B-35). BlueID chưa lên 1.42 thì như cũ (2026-12-22) | L/entra/identity/role-based-access-control/administrative-units |
 | M-147 | Roles — Privileged Identity Management (just-in-time roles) | Ngoài phạm vi | Thuộc cổng quản trị BlueID (như Entra), không ở admin center | L/entra/id-governance/privileged-identity-management/pim-configure |
 
 ## 6. Resources
@@ -469,7 +469,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 20. ~~**M-139**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
 21. ~~**M-141**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
-22. **M-146** (Roles, Một phần) — Roles > Administrative units — AU-scoped admin abilities — BlueID đã có (1.42), làm tiếp theo.
+22. ~~**M-146**~~ (Roles, Xong 2026-12-22) — Roles > Administrative units — AU-scoped admin abilities.
 23. ~~**M-205**~~ (Domains / Integrated apps, Xong 2026-12-16) — Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents): Bảng "điều khiển được gì" theo loại ứng dụng trong trang trợ giúp của Ứng dụng tích hợp.
 24. ~~**M-215**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Adoption Score: Công tắc "Điểm áp dụng" ở Cài đặt › Dịch vụ (lưu `org_prefs`, ẩn trang khi tắt).
 25. ~~**M-218**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Microsoft 365 Groups: Như chính sách nhóm không chủ.

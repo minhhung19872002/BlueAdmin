@@ -28,9 +28,33 @@ internal static class FakeAdminApi
     private static readonly string[] Platform = ["PLATFORM_ADMIN"];
     private static readonly string[] Billing = ["GLOBAL_ADMIN", "BILLING_ADMIN", "USER_ADMIN", "LICENSE_ADMIN", "HELPDESK_ADMIN"];
 
-    private sealed record Caller(FakeUser User, string Tid);
+    /// <summary><c>Units</c>: the only organisational units the caller's role covers (subtree); null = the whole tenant.</summary>
+    private sealed record Caller(FakeUser User, string Tid, HashSet<string>? Units = null);
 
-    private static async Task<(Caller? Caller, IResult? Error)> AuthAsync(HttpContext ctx, FakeBlueId blueId, string[] roles)
+    /// <summary>Contract 1.42 (8.7): what a unit-scoped role allows.</summary>
+    private static readonly Dictionary<string, string[]> UnitRolePermissions = new()
+    {
+        ["USER_ADMIN"] = ["directory.users.read", "directory.users.security", "directory.users.write"],
+        ["HELPDESK_ADMIN"] = ["directory.users.read", "directory.users.security"],
+    };
+
+    private static HashSet<string> Subtree(FakeBlueId blueId, string unitId)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal) { unitId };
+        while (blueId.Data.OrgUnits.Values.Where(o => o.ParentId is not null && ids.Contains(o.ParentId)).Any(o => ids.Add(o.Id))) { }
+        return ids;
+    }
+
+    /// <summary>As <see cref="AuthAsync"/>, and people holding one of the roles over a unit: they reach only its people.</summary>
+    private static async Task<(Caller? Caller, IResult? Error)> UserAuthAsync(HttpContext ctx, FakeBlueId blueId, string[] roles)
+    {
+        var (c, err) = await AuthAsync(ctx, blueId, null);
+        if (c is null || c.User.AdminRoles.Any(roles.Contains)) return (c, err);
+        var units = c.User.ScopedAdminRoles.Where(s => roles.Contains(s.Role)).SelectMany(s => Subtree(blueId, s.OrgUnitId)).ToHashSet(StringComparer.Ordinal);
+        return units.Count == 0 ? (null, Fail(403, "forbidden")) : (c with { Units = units }, null);
+    }
+
+    private static async Task<(Caller? Caller, IResult? Error)> AuthAsync(HttpContext ctx, FakeBlueId blueId, string[]? roles)
     {
         var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, blueId.DirectoryResource);
         if (jwt is null || (jwt.TryGetClaim("idtyp", out var t) && t.Value == "app")) return (null, Fail(401, "unauthorized"));
@@ -38,12 +62,14 @@ internal static class FakeAdminApi
         var read = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method);
         if (!scopes.Contains("admin.readwrite") && !(read && scopes.Contains("admin.read"))) return (null, Fail(403, "insufficient_scope"));
         if (!blueId.Data.Users.TryGetValue(jwt.Subject, out var user) || !user.AccountEnabled || user.DeletedAt is not null) return (null, Fail(401, "unauthorized"));
-        if (!user.AdminRoles.Any(roles.Contains)) return (null, Fail(403, "forbidden"));
+        if (roles is not null && !user.AdminRoles.Any(roles.Contains)) return (null, Fail(403, "forbidden"));
         return (new Caller(user, jwt.GetClaim("tid").Value), null);
     }
 
     private static FakeUser? Target(FakeBlueId blueId, Caller c, string id) =>
-        blueId.Data.Users.TryGetValue(id, out var u) && u.TenantId == c.Tid && u.DeletedAt is null ? u : null;
+        blueId.Data.Users.TryGetValue(id, out var u) && u.TenantId == c.Tid && u.DeletedAt is null && InUnits(c, u) ? u : null;
+
+    private static bool InUnits(Caller c, FakeUser u) => c.Units is null || (u.OrgUnitId is not null && c.Units.Contains(u.OrgUnitId));
 
     public static void Map(WebApplication app, FakeBlueId blueId)
     {
@@ -614,9 +640,77 @@ internal static class FakeAdminApi
         });
 
         // GET /admin/v1/users: the directory list plus isAdmin and licensed (contract 1.23).
+        a.MapGet("/me/admin-access", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, null);
+            if (c is null) return err!;
+            blueId.AdminAccessCalls++;
+            return Ok(new
+            {
+                tenantPermissions = Array.Empty<string>(),
+                orgUnitPermissions = c.User.ScopedAdminRoles.SelectMany(s => UnitRolePermissions.GetValueOrDefault(s.Role, [])).Distinct().ToList(),
+                roles = c.User.AdminRoles.Select(r => new { role = r, scope = "TENANT", orgUnitId = (string?)null, orgUnitName = (string?)null, orgUnitIds = new List<string>(), permissions = Array.Empty<string>(), expiresAt = (DateTimeOffset?)null })
+                    .Concat(c.User.ScopedAdminRoles.Select(s => new
+                    {
+                        role = s.Role, scope = "ORG_UNIT", orgUnitId = (string?)s.OrgUnitId, orgUnitName = (string?)blueId.Data.OrgUnits[s.OrgUnitId].Name,
+                        orgUnitIds = Subtree(blueId, s.OrgUnitId).ToList(), permissions = UnitRolePermissions.GetValueOrDefault(s.Role, []), expiresAt = (DateTimeOffset?)null,
+                    })).ToList(),
+            });
+        });
+        a.MapGet("/users/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await UserAuthAsync(ctx, blueId, Helpdesk);
+            if (c is null) return err!;
+            return Target(blueId, c, id) is { } u ? Ok(UserJson(u)) : Fail(404, "user_not_found");
+        });
+        a.MapGet("/users/{id}/member-of", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await UserAuthAsync(ctx, blueId, Helpdesk);
+            if (c is null) return err!;
+            return Target(blueId, c, id) is null ? Fail(404, "user_not_found")
+                : Ok(blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid && g.Members.Any(m => m.Id == id)).Select(FakeDirectoryApi.GroupJson).ToList());
+        });
+        a.MapGet("/users/{id}/licenses", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await UserAuthAsync(ctx, blueId, Helpdesk);
+            if (c is null) return err!;
+            return Target(blueId, c, id) is { } u ? Ok(u.Licenses.Select(s => new { sku = s, resource = (string?)null, assignedVia = new[] { "direct" } }).ToList()) : Fail(404, "user_not_found");
+        });
+        a.MapMethods("/users/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var body = await ReadAsync(ctx);
+            // OpenAPI UserPatch has no other property; null leaves a field alone, "" clears it.
+            foreach (var p in body.EnumerateObject())
+            {
+                if (p.Name is not ("displayName" or "jobTitle" or "department" or "givenName" or "familyName" or "businessPhone")) return Fail(400, "validation_failed", p.Name);
+            }
+            return await UserAction(ctx, blueId, id, UserWriters, u =>
+            {
+                foreach (var p in body.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String))
+                {
+                    var v = p.Value.GetString() is { Length: > 0 } text ? text : null;
+                    switch (p.Name)
+                    {
+                        case "displayName": u.DisplayName = v ?? u.DisplayName; break;
+                        case "jobTitle": u.JobTitle = v; break;
+                        case "department": u.Department = v; break;
+                        case "givenName": u.GivenName = v; break;
+                        case "familyName": u.FamilyName = v; break;
+                        default: u.BusinessPhone = v; break;
+                    }
+                }
+                u.Version++;
+                return UserJson(u);
+            });
+        });
+        a.MapDelete("/users/{id}", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserWriters, u =>
+        {
+            u.DeletedAt = DateTimeOffset.UtcNow;
+            return new { };
+        }));
         a.MapGet("/users", async (HttpContext ctx) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "HELPDESK_ADMIN", "LICENSE_ADMIN"]);
+            var (c, err) = await UserAuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "HELPDESK_ADMIN", "LICENSE_ADMIN"]);
             if (c is null) return err!;
             var filter = FakeDirectoryApi.ParseFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
@@ -624,7 +718,7 @@ internal static class FakeAdminApi
             var isAdmin = Flag("isAdmin");
             var licensed = Flag("licensed");
             var top = int.TryParse(ctx.Request.Query["top"], out var t) ? Math.Clamp(t, 1, 999) : 100;
-            var all = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).Where(filter)
+            var all = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null && InUnits(c, u)).Where(filter)
                 .Where(u => isAdmin is null || (u.AdminRoles.Count > 0) == isAdmin)
                 .Where(u => licensed is null || (u.Licenses.Count > 0) == licensed)
                 .OrderBy(u => u.DisplayName, StringComparer.Ordinal).ThenBy(u => u.Id, StringComparer.Ordinal).ToList();
@@ -1440,7 +1534,7 @@ internal static class FakeAdminApi
 
     private static async Task<IResult> UserAction(HttpContext ctx, FakeBlueId blueId, string id, string[] roles, Func<FakeUser, object> act)
     {
-        var (c, err) = await AuthAsync(ctx, blueId, roles);
+        var (c, err) = await UserAuthAsync(ctx, blueId, roles);
         if (c is null) return err!;
         var u = Target(blueId, c, id);
         if (u is null) return Fail(404, "user_not_found");

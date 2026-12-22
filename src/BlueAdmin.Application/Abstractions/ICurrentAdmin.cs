@@ -22,7 +22,14 @@ public interface ICurrentAdmin
     /// <summary>Support session of a platform operator (BlueID contract 5.3, <c>act.bid_support</c>).</summary>
     bool IsSupportSession { get; }
 
+    /// <summary>Tenant-wide permission.</summary>
     bool Has(Permission permission) => PermissionMap.Has(Roles, permission);
+
+    /// <summary>What the admin may do only on the people of some organizational units; null = nothing beyond the tenant-wide roles.</summary>
+    UnitScope? UnitScope => null;
+
+    /// <summary>Tenant-wide, or on the people of the admin's units. Only for calls that reach BlueID /admin/v1, which checks the unit.</summary>
+    bool HasInUnit(Permission permission) => Has(permission) || UnitScope?.Allows(permission) == true;
 }
 
 public interface IClock

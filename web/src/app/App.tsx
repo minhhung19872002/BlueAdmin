@@ -3,9 +3,9 @@ import { App as AntApp, ConfigProvider, Spin } from "antd";
 import enUS from "antd/es/locale/en_US";
 import viVN from "antd/es/locale/vi_VN";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useMe } from "../api/me";
+import { canInUnits, useMe } from "../api/me";
 import { OfflineNotice } from "../components/InstallApp";
 import { applyLocale, normalizeLocale } from "../i18n";
 import { cssVars, themeFor } from "../theme/theme";
@@ -242,14 +242,16 @@ function SignedInApp() {
       </>
     );
   const data = me.data;
-  if (!data.isTenantAdmin && !data.permissions.includes("Operator"))
+  const unitsOnly = !data.isTenantAdmin && !data.permissions.includes("Operator");
+  if (unitsOnly && !canInUnits(data, "UsersRead"))
     return <NoAccessPage />;
 
   return (
     <AppShell me={data}>
       <Suspense fallback={<Spin className="ba-page" />}>
         <Routes>
-          <Route path="/" element={<HomePage me={data} />} />
+          {/* A role over some units only opens the people of those units; the home cards are about the whole organization. */}
+          <Route path="/" element={unitsOnly ? <Navigate to="/users" replace /> : <HomePage me={data} />} />
           <Route path="/api-access" element={<ApiAccessPage />} />
           {data.permissions.includes("AdminCenter") && (
             <>
@@ -263,13 +265,17 @@ function SignedInApp() {
           {data.permissions.includes("AuditRead") && (
             <Route path="/reports/audit" element={<AuditPage me={data} />} />
           )}
-          {data.permissions.includes("UsersRead") && (
+          {canInUnits(data, "UsersRead") && (
             <>
               <Route path="/users" element={<UsersPage me={data} />} />
+              <Route path="/users/:id" element={<UsersPage me={data} />} />
+            </>
+          )}
+          {data.permissions.includes("UsersRead") && (
+            <>
               <Route path="/users/deleted" element={<DeletedUsersPage me={data} />} />
               <Route path="/users/guests" element={<GuestsPage me={data} />} />
               <Route path="/users/contacts" element={<ContactsPage />} />
-              <Route path="/users/:id" element={<UsersPage me={data} />} />
             </>
           )}
           {data.permissions.includes("GroupsRead") && (

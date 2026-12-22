@@ -809,6 +809,9 @@
       "removeTitle": "Remove {{address}}?",
       "removeBody": "Mail sent to this address will no longer reach {{name}}.",
       "removed": "{{address}} was removed"
+    },
+    "units": {
+      "notice": "Your admin role covers only the people of: {{units}}."
     }
   },
   "operation": {

@@ -445,6 +445,39 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Delete, "/users/" + Q(id) + "/aliases/" + Q(address), null,
             new AuditInfo("user.alias.remove", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();
 
+    public async Task<SourceResult<MyAdminAccess>> GetMyAdminAccessAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/me/admin-access", null, null, ct)).As<MyAdminAccess>();
+
+    public async Task<SourceResult<DirectoryUser>> GetUserAsync(string id, CancellationToken ct)
+    {
+        var user = (await Send(HttpMethod.Get, "/users/" + Q(id), null, null, ct)).As<DirectoryUser>();
+        return user.IsOk ? user with { ETag = EtagOf(user.Value!) } : user;
+    }
+
+    /// <summary>/admin/v1 answers the etag in the body, not in a header (8.7).</summary>
+    private static string? EtagOf(DirectoryUser user) =>
+        user.Extra is { } extra && extra.TryGetValue("eTag", out var tag) && tag.ValueKind == JsonValueKind.String ? tag.GetString() : null;
+
+    /// <summary>The same tag may come quoted from the header of /directory/v1 and plain from the body here.</summary>
+    private static string Bare(string etag) => (etag.StartsWith("W/", StringComparison.Ordinal) ? etag[2..] : etag).Trim('"');
+
+    public async Task<SourceResult<DirectoryUser>> PatchUserAsync(string id, string etag, IReadOnlyDictionary<string, object?> changes, AuditInfo audit, CancellationToken ct)
+    {
+        var current = await GetUserAsync(id, ct);
+        if (!current.IsOk) return current;
+        if (current.ETag is not null && Bare(current.ETag) != Bare(etag)) return SourceResult<DirectoryUser>.Fail(SourceState.Rejected, null, 412, [new ApiError("etag_mismatch", null)]);
+        return (await Send(HttpMethod.Patch, "/users/" + Q(id), changes.ToDictionary(c => c.Key, c => c.Value ?? ""), audit, ct)).As<DirectoryUser>();
+    }
+
+    public async Task<SourceResult<bool>> DeleteUserAsync(string id, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/users/" + Q(id), null, new AuditInfo("user.delete", "user", id, displayName), ct)).AsDone();
+
+    public async Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/users/" + Q(id) + "/member-of", null, null, ct)).AsItems<DirectoryGroup>().Map(l => new Page<DirectoryGroup>(l, null));
+
+    public async Task<SourceResult<Page<LicenseAssignment>>> UserLicensesAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/users/" + Q(id) + "/licenses", null, null, ct)).AsItems<LicenseAssignment>().Map(l => new Page<LicenseAssignment>(l, null));
+
     public async Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Put, "/users/" + Q(id) + "/manager", new { managerId },
             new AuditInfo("user.manager.set", "user", id, displayName, new Dictionary<string, string> { ["manager"] = managerId }), ct)).AsDone();

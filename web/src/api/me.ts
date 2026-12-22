@@ -41,6 +41,8 @@ export interface Me {
   isTenantAdmin: boolean;
   /** Idle session timeout of the organization (A-063); null = the platform limit. */
   idleTimeoutMinutes?: number | null;
+  /** Roles over some organizational units only (docs/11 M-146): what they allow on the people of those units. */
+  units?: { name: string; unitIds: string[]; permissions: string[] }[] | null;
 }
 
 export const meKey = ['me'] as const;
@@ -57,6 +59,17 @@ export function useSavePrefs() {
   });
 }
 
+/** Tenant-wide. */
 export function can(me: Me | undefined, permission: string): boolean {
   return !!me?.permissions.includes(permission);
+}
+
+/** Tenant-wide, or on the people of at least one of the admin's units. */
+export function canInUnits(me: Me | undefined, permission: string): boolean {
+  return can(me, permission) || !!me?.units?.some((u) => u.permissions.includes(permission));
+}
+
+/** Tenant-wide, or because this person is in one of the admin's units. The server and BlueID check it again. */
+export function canOnUser(me: Me | undefined, permission: string, user: { orgUnitId?: string | null }): boolean {
+  return can(me, permission) || !!me?.units?.some((u) => u.permissions.includes(permission) && !!user.orgUnitId && u.unitIds.includes(user.orgUnitId));
 }

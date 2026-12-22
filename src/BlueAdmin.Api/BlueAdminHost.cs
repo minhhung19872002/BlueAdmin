@@ -103,6 +103,7 @@ public static class BlueAdminHost
         app.UseStaticFiles();
         app.UseAuthentication();
         app.UseMiddleware<CsrfMiddleware>();
+        app.UseMiddleware<UnitScopeMiddleware>();
         app.UseAuthorization();
 
         app.MapGet("/healthz", () => Results.Ok(new { status = "OPERATIONAL" })).AllowAnonymous();

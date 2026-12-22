@@ -809,6 +809,9 @@
       "removeTitle": "Gỡ {{address}}?",
       "removeBody": "Thư gửi tới địa chỉ này sẽ không còn tới {{name}}.",
       "removed": "Đã gỡ {{address}}"
+    },
+    "units": {
+      "notice": "Vai trò quản trị của bạn chỉ áp dụng cho người thuộc: {{units}}."
     }
   },
   "operation": {

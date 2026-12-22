@@ -186,6 +186,24 @@ public interface IBlueIdAdmin
     /// <summary>DELETE /admin/v1/users/{id}/aliases/{address} (contract 8.7).</summary>
     Task<SourceResult<bool>> RemoveAliasAsync(string id, string address, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/me/admin-access — the caller's own roles, units included (contract 1.42, request B-32).</summary>
+    Task<SourceResult<MyAdminAccess>> GetMyAdminAccessAsync(CancellationToken ct);
+
+    /// <summary>GET /admin/v1/users/{id}: 404 for someone outside the units of an admin with a unit-scoped role (contract 8.7).</summary>
+    Task<SourceResult<DirectoryUser>> GetUserAsync(string id, CancellationToken ct);
+
+    /// <summary>PATCH /admin/v1/users/{id}. It has no If-Match (8.7), so a changed <c>eTag</c> is looked for first; "" clears a field.</summary>
+    Task<SourceResult<DirectoryUser>> PatchUserAsync(string id, string etag, IReadOnlyDictionary<string, object?> changes, AuditInfo audit, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/users/{id}: soft delete.</summary>
+    Task<SourceResult<bool>> DeleteUserAsync(string id, string? displayName, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/users/{id}/member-of.</summary>
+    Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/users/{id}/licenses.</summary>
+    Task<SourceResult<Page<LicenseAssignment>>> UserLicensesAsync(string id, CancellationToken ct);
+
     /// <summary>PUT /admin/v1/users/{sub}/manager (contract 13).</summary>
     Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct);
 

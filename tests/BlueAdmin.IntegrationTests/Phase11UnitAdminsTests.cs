@@ -1,0 +1,149 @@
+using System.Net;
+using System.Text.Json;
+using BlueAdmin.IntegrationTests.Fakes;
+using BlueAdmin.IntegrationTests.Infrastructure;
+using FluentAssertions;
+
+namespace BlueAdmin.IntegrationTests;
+
+/// <summary>Admins whose role covers only some organizational units (docs/11 M-146; BlueID contract 1.42, B-32).</summary>
+[Collection(BlueAdminCollection.Name)]
+public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
+{
+    private sealed record Setup(FakeUser Admin, FakeUser Inside, FakeUser Below, FakeUser Outside, string Tag);
+
+    private Setup Arrange(string role)
+    {
+        var tag = "ua" + Guid.NewGuid().ToString("N")[..6];
+        var data = fx.BlueId.Data;
+        var unit = new FakeOrgUnit { TenantId = BlueAdminFixture.TenantA, Name = "Sales " + tag };
+        var child = new FakeOrgUnit { TenantId = BlueAdminFixture.TenantA, ParentId = unit.Id, Name = "Hanoi " + tag };
+        data.OrgUnits[unit.Id] = unit;
+        data.OrgUnits[child.Id] = child;
+        FakeUser Add(string suffix, string? unitId)
+        {
+            var u = data.AddUser(BlueAdminFixture.TenantA, $"{tag}{suffix}@acme.test", $"{tag} {suffix}");
+            u.OrgUnitId = unitId;
+            return u;
+        }
+        var admin = Add("admin", null);
+        admin.ScopedAdminRoles.Add((role, unit.Id));
+        return new Setup(admin, Add("inside", unit.Id), Add("below", child.Id), Add("outside", null), tag);
+    }
+
+    private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
+
+    [Fact]
+    public async Task A_unit_user_admin_manages_only_the_people_of_the_unit_and_those_below()
+    {
+        var s = Arrange("USER_ADMIN");
+        using var b = await fx.SignInAsync(s.Admin);
+        var me = await b.GetJsonAsync<JsonElement>("/api/me");
+        me.GetProperty("isTenantAdmin").GetBoolean().Should().BeFalse();
+        me.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal(["SignedIn"], "a unit role gives nothing tenant-wide");
+        me.GetProperty("units")[0].GetProperty("name").GetString().Should().Be("Sales " + s.Tag);
+        me.GetProperty("units")[0].GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal("UsersRead", "UsersResetPassword", "UsersWrite");
+        var nav = me.GetProperty("navigation").EnumerateArray().Single();
+        nav.GetProperty("key").GetString().Should().Be("users");
+        nav.GetProperty("children").EnumerateArray().Select(c => c.GetProperty("key").GetString()).Should().Equal("users.active");
+
+        var list = await b.GetJsonAsync<JsonElement>("/api/users?search=" + s.Tag);
+        list.GetProperty("users").GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()).Should().BeEquivalentTo(s.Inside.Id, s.Below.Id);
+        var search = await b.GetJsonAsync<JsonElement>("/api/search?q=" + s.Tag);
+        search.GetProperty("users").GetProperty("value").GetArrayLength().Should().Be(2);
+        search.GetProperty("groups").ValueKind.Should().Be(JsonValueKind.Null);
+        (await (await b.GetAsync("/api/users/export?search=" + s.Tag)).Content.ReadAsStringAsync()).Should().Contain(s.Below.Upn).And.NotContain(s.Outside.Upn);
+
+        // Edit with the etag of the panel, a stale one refused, and a field cleared.
+        s.Below.Department = "Old";
+        var detail = await b.GetJsonAsync<JsonElement>("/api/users/" + s.Below.Id);
+        detail.GetProperty("roles").GetProperty("ok").GetBoolean().Should().BeFalse("roles are a tenant-wide matter");
+        var etag = detail.GetProperty("eTag").GetString()!;
+        var edited = await b.SendAsync(HttpMethod.Patch, "/api/users/" + s.Below.Id, new { jobTitle = "Lead", department = (string?)null }, etag);
+        edited.StatusCode.Should().Be(HttpStatusCode.OK, await edited.Content.ReadAsStringAsync());
+        s.Below.JobTitle.Should().Be("Lead");
+        s.Below.Department.Should().BeNull();
+        (await b.SendAsync(HttpMethod.Patch, "/api/users/" + s.Below.Id, new { jobTitle = "Late" }, etag)).StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        (await b.SendAsync(HttpMethod.Patch, "/api/users/" + s.Below.Id, new { orgUnitId = (string?)null }, (await Json(edited)).GetProperty("eTag").GetString())).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden, "moving people between units is tenant-wide");
+        (await fx.AuditCountAsync("user.update", s.Below.Id)).Should().Be(1);
+
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Inside.Id}/block")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        s.Inside.AccountEnabled.Should().BeFalse();
+
+        // Nobody outside the units, whatever the call.
+        (await b.GetAsync("/api/users/" + s.Outside.Id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Patch, "/api/users/" + s.Outside.Id, new { jobTitle = "X" }, s.Outside.ETag)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Outside.Id}/block")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Outside.Id}/reset-password", new { mustChange = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Delete, "/api/users/" + s.Outside.Id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (s.Outside.AccountEnabled, s.Outside.DeletedAt, s.Outside.AdminSetPassword).Should().Be((true, null, null));
+
+        // In bulk each person is checked on their own, in the background with the same scope.
+        var op = await Json(await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "delete", userIds = new[] { s.Below.Id, s.Outside.Id } }));
+        var opId = op.GetProperty("id").GetString();
+        JsonElement state = default;
+        for (var i = 0; i < 60; i++)
+        {
+            state = await b.GetJsonAsync<JsonElement>("/api/operations/" + opId);
+            if (state.GetProperty("finishedAt").ValueKind != JsonValueKind.Null) break;
+            await Task.Delay(250);
+        }
+        state.GetProperty("state").GetString().Should().Be("PartiallySucceeded");
+        s.Below.DeletedAt.Should().NotBeNull();
+        s.Outside.DeletedAt.Should().BeNull();
+
+        // Everything that is not about the people of the units stays closed.
+        foreach (var path in new[] { "/api/home", "/api/users/guests", "/api/users/deleted", "/api/users/templates", "/api/users/filters", "/api/groups", "/api/roles", "/api/org-units", "/api/domains", "/api/billing" })
+        {
+            (await b.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden, path);
+        }
+        (await b.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = s.Tag + "n", domain = "acme.test", displayName = "New" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "assignLicense", sku = "mail.standard", userIds = new[] { s.Inside.Id } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task A_unit_helpdesk_admin_resets_passwords_but_does_not_edit_and_sees_only_their_own_operations()
+    {
+        var s = Arrange("HELPDESK_ADMIN");
+        using var b = await fx.SignInAsync(s.Admin);
+        var calls = fx.BlueId.AdminAccessCalls;
+        var caps = await b.GetJsonAsync<JsonElement>("/api/users/capabilities");
+        caps.GetProperty("resetPassword").GetProperty("available").GetBoolean().Should().BeTrue();
+        caps.GetProperty("edit").GetProperty("available").GetBoolean().Should().BeFalse();
+        var reset = await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Inside.Id}/reset-password", new { mustChange = true });
+        reset.StatusCode.Should().Be(HttpStatusCode.OK, await reset.Content.ReadAsStringAsync());
+        s.Inside.AdminSetPassword.Should().NotBeNull();
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Inside.Id}/block")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await b.SendAsync(HttpMethod.Delete, "/api/users/" + s.Inside.Id)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (fx.BlueId.AdminAccessCalls - calls).Should().BeLessThanOrEqualTo(1, "the answer is kept for two minutes");
+
+        using var global = await fx.SignInAsync(fx.GlobalAdmin);
+        var op = await Json(await global.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "block", userIds = new[] { s.Below.Id } }));
+        (await b.GetAsync("/api/operations/" + op.GetProperty("id").GetString())).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_tenant_reader_with_a_unit_role_reads_everyone_and_writes_in_the_unit_only()
+    {
+        var s = Arrange("USER_ADMIN");
+        s.Admin.AdminRoles.Add("GLOBAL_READER");
+        using var b = await fx.SignInAsync(s.Admin);
+        var list = await b.GetJsonAsync<JsonElement>("/api/users?search=" + s.Tag);
+        list.GetProperty("users").GetProperty("value").GetArrayLength().Should().Be(4);
+        var etag = (await b.GetJsonAsync<JsonElement>("/api/users/" + s.Inside.Id)).GetProperty("eTag").GetString();
+        (await b.SendAsync(HttpMethod.Patch, "/api/users/" + s.Inside.Id, new { jobTitle = "Lead" }, etag!.Replace("W/", "", StringComparison.Ordinal).Trim('"'))).StatusCode.Should().Be(HttpStatusCode.OK, "the same tag, written plain as /admin/v1 may answer it");
+        (await b.SendAsync(HttpMethod.Patch, "/api/users/" + s.Outside.Id, new { jobTitle = "X" }, s.Outside.ETag)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        s.Outside.JobTitle.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Someone_without_any_role_still_gets_nothing()
+    {
+        var plain = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, "plain" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Plain");
+        using var b = await fx.SignInAsync(plain);
+        (await b.GetJsonAsync<JsonElement>("/api/me")).GetProperty("units").ValueKind.Should().Be(JsonValueKind.Null);
+        (await b.GetAsync("/api/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await b.GetAsync("/api/search?q=plain")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+}
