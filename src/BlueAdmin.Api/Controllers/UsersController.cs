@@ -96,6 +96,15 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Priority accounts (docs/11 M-074): who is marked, and marking people.</summary>
+    [HttpGet("priority")]
+    [RequirePermission(Permission.UsersRead)]
+    public Task<PriorityAccountsDto> Priority(CancellationToken ct) => mediator.Send(new GetPriorityAccounts(), ct);
+
+    [HttpPost("priority")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<PriorityAccountsDto> ChangePriority([FromBody] ChangePriorityAccounts body, CancellationToken ct) => mediator.Send(body, ct);
+
     /// <summary>Saved filters of Active users, shared by the organization's admins (docs/11 M-055, M-057).</summary>
     [HttpGet("filters")]
     [RequirePermission(Permission.UsersRead)]

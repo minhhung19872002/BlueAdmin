@@ -244,7 +244,7 @@ internal static class FakeDirectoryApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
-            return Ok(new { items = data.Groups.Values.Where(g => g.TenantId == c.Tid && g.Members.Any(m => m.Id == id)).Select(GroupJson), nextCursor = (string?)null });
+            return Ok(new { items = data.Groups.Values.Where(g => g.TenantId == c.Tid && Sees(c, g) && g.Members.Any(m => m.Id == id)).Select(GroupJson), nextCursor = (string?)null });
         });
 
         d.MapGet("/users/{id}/licenses", async (HttpContext ctx, string id) =>
@@ -290,18 +290,9 @@ internal static class FakeDirectoryApi
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
             var top = int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100;
-            var filter = FakeFilter<FakeGroup>.Parse(ctx.Request.Query["filter"], attr => attr switch
-            {
-                "id" => g => g.Id,
-                "displayName" => g => g.DisplayName,
-                "mail" => g => g.Mail,
-                "type" => g => g.Type,
-                "membership" => g => g.Membership,
-                "visibility" => g => g.Visibility,
-                _ => null,
-            });
+            var filter = GroupFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
-            var all = data.Groups.Values.Where(g => g.TenantId == c.Tid).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
+            var all = data.Groups.Values.Where(g => g.TenantId == c.Tid && Sees(c, g)).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
             var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
             return Ok(new { items = page.Select(GroupJson), nextCursor = next });
         });
@@ -310,14 +301,14 @@ internal static class FakeDirectoryApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
-            return data.Groups.TryGetValue(id, out var g) && g.TenantId == c.Tid ? Ok(GroupJson(g)) : Fail(404, "group_not_found");
+            return data.Groups.TryGetValue(id, out var g) && g.TenantId == c.Tid && Sees(c, g) ? Ok(GroupJson(g)) : Fail(404, "group_not_found");
         });
 
         d.MapGet("/groups/{id}/members", async (HttpContext ctx, string id) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
-            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !Sees(c, g)) return Fail(404, "group_not_found");
             return Ok(new { items = g.Members.Select(m => Member(data, m.Type, m.Id)), nextCursor = (string?)null });
         });
 
@@ -325,7 +316,7 @@ internal static class FakeDirectoryApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
-            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !Sees(c, g)) return Fail(404, "group_not_found");
             return Ok(new { items = g.Owners.Select(o => Member(data, "user", o)), nextCursor = (string?)null });
         });
 
@@ -385,7 +376,22 @@ internal static class FakeDirectoryApi
         nextCursor = (string?)null,
     };
 
-    private static object Member(FakeDirectoryData data, string type, string id) => type == "user" && data.Users.TryGetValue(id, out var u)
+    /// <summary>A person's token sees public groups and the private ones they are in or own (contract 8.4), admin or not.</summary>
+    private static bool Sees(Caller c, FakeGroup g) =>
+        g.Visibility != "PRIVATE" || g.Owners.Contains(c.User.Id) || g.Members.Any(m => m.Id == c.User.Id);
+
+    internal static Func<FakeGroup, bool>? GroupFilter(string? text) => FakeFilter<FakeGroup>.Parse(text, attr => attr switch
+    {
+        "id" => g => g.Id,
+        "displayName" => g => g.DisplayName,
+        "mail" => g => g.Mail,
+        "type" => g => g.Type,
+        "membership" => g => g.Membership,
+        "visibility" => g => g.Visibility,
+        _ => null,
+    });
+
+    internal static object Member(FakeDirectoryData data, string type, string id) => type == "user" && data.Users.TryGetValue(id, out var u)
         ? new { type, id, displayName = u.DisplayName, mail = (string?)u.Upn }
         : data.Groups.TryGetValue(id, out var g) ? new { type, id, displayName = g.DisplayName, mail = g.Mail } : new { type, id, displayName = id, mail = (string?)null };
 

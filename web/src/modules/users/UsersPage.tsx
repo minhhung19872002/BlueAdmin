@@ -4,7 +4,7 @@ import { DownloadOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, Setting
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { can, canInUnits, type Me } from '../../api/me';
-import { useCapabilities, useDomains, useLicenseOptions, useUserFilters, useUserMutations, useUsers, useUserTemplates, type UserFilter, type UserRow, type UserTemplate } from '../../api/users';
+import { useCapabilities, useDomains, useLicenseOptions, usePriorityAccounts, useUserFilters, useUserMutations, useUsers, useUserTemplates, type UserFilter, type UserRow, type UserTemplate } from '../../api/users';
 import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
 import { SourceState } from '../../components/SourceState';
@@ -21,7 +21,7 @@ import { useLabelledSelection } from '../../components/labelledSelection';
 const optionalColumns = ['jobTitle', 'department', 'office', 'usageLocation', 'accountType', 'createdAt', 'lastSignInAt'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
 const userSources = ['LOCAL', 'SCIM', 'LDAP_SYNC', 'JIT'];
-const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'];
+const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'priority', 'licensed', 'unlicensed'];
 
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
 export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {
@@ -46,6 +46,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   // Someone with only unit-scoped roles sees the people of their units, not the organization's templates and filters (docs/11 M-146).
   const unitsOnly = !can(me, 'UsersRead');
   const savedFilters = useUserFilters(!unitsOnly);
+  const priority = usePriorityAccounts(!unitsOnly);
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -144,9 +145,12 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         title: t('users.col.displayName'),
         dataIndex: 'displayName',
         render: (v: string, r) => (
-          <Button type="link" className="ba-link-cell" onClick={() => navigate(`/users/${r.id}`)}>
-            {v}
-          </Button>
+          <>
+            <Button type="link" className="ba-link-cell" onClick={() => navigate(`/users/${r.id}`)}>
+              {v}
+            </Button>
+            {priority.ids.has(r.id) && <Tag color="processing">{t('users.priority.tag')}</Tag>}
+          </>
         ),
       },
       { title: t('users.col.userPrincipalName'), dataIndex: 'userPrincipalName' },
@@ -171,12 +175,22 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       lastSignInAt: { title: t('users.col.lastSignInAt'), dataIndex: 'lastSignInAt', render: (v: string | null) => formatDateTime(v, me.locale, me.timeZone) },
     };
     return [...base, ...columns.map((c) => extra[c])];
-  }, [columns, me.locale, me.timeZone, navigate, t]);
+  }, [columns, me.locale, me.timeZone, navigate, priority.ids, t]);
 
   const runBulk = async (action: string, extraSku?: string, oldSku?: string, toDomain?: string) => {
     try {
       const op = await m.bulk.mutateAsync({ action, userIds: selected, sku: extraSku, fromSku: oldSku, domain: toDomain });
       setOperationId(op.id);
+      setSelected([]);
+    } catch (e) {
+      void message.error(errorText(t, e));
+    }
+  };
+
+  const markPriority = async (add: boolean) => {
+    try {
+      await priority.change.mutateAsync({ userIds: selected, add });
+      void message.success(t(add ? 'users.priority.added' : 'users.priority.removed', { count: selected.length }));
       setSelected([]);
     } catch (e) {
       void message.error(errorText(t, e));
@@ -209,7 +223,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         label={t('users.viewLabel')}
         activeKey={view}
         onChange={changeView}
-        items={userViews.map((v) => ({ key: v, label: t(`users.view.${v}`) }))}
+        items={userViews.filter((v) => v !== 'priority' || !unitsOnly).map((v) => ({ key: v, label: t(`users.view.${v}`) }))}
       />
       <Space wrap className="ba-toolbar">
         {writable && (
@@ -284,6 +298,12 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                       label: selected.length > 20 ? `${t('users.resetPassword')} — ${t('users.bulkPw.max')}` : t('users.resetPassword'),
                       disabled: !canInUnits(me, 'UsersResetPassword') || selected.length > 20,
                     },
+                ...(priority.canEdit
+                  ? [
+                      { key: 'addPriority', label: t('users.priority.add'), disabled: selected.every((s) => priority.ids.has(s)) },
+                      { key: 'removePriority', label: t('users.priority.remove'), disabled: !selected.some((s) => priority.ids.has(s)) },
+                    ]
+                  : []),
                 { type: 'divider' },
                 { key: 'delete', label: t('users.delete'), danger: true, disabled: !canInUnits(me, 'UsersWrite') },
               ],
@@ -291,6 +311,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') setBulkSku({ action: key });
                 else if (key === 'changeDomain') setChangingDomain(true);
                 else if (key === 'delete') confirmDelete();
+                else if (key === 'addPriority' || key === 'removePriority') void markPriority(key === 'addPriority');
                 else if (key === 'block') void runBulk('block');
                 else if (key === 'resetPassword') setResettingPasswords(true);
               },

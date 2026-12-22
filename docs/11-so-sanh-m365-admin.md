@@ -30,8 +30,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 18 | 1 | 0 | 1 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 36 | 11 | 3 | 2 | 0 | 52 |
-| 4. Teams & groups | 19 | 7 | 4 | 3 | 0 | 33 |
+| 3. Users | 37 | 11 | 2 | 2 | 0 | 52 |
+| 4. Teams & groups | 19 | 8 | 3 | 3 | 0 | 33 |
 | 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 11 | 1 | 4 | 14 | 3 | 33 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **146** | **34** | **20** | **31** | **72** | **303** |
+| **Tổng** | **147** | **35** | **18** | **31** | **72** | **303** |
 
 ## 1. Shell / Home
 
@@ -133,7 +133,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-071 | Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove | Có | Thao tác hàng loạt Gán / Gỡ / **Thay** giấy phép chạy nền, kết quả từng người; Thay gán gói mới trước rồi mới gỡ gói cũ; `Bulk_replace_license_gives_the_new_one_before_taking_the_old_one`, E2E `Replaces_a_license_for_selected_people_in_one_step` (2026-12-14) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-072 | Users > Active users (multi-select) — Change domains | Có | Actions › Change domains: chạy nền, mỗi người giữ phần tên và chuyển sang tên miền đã xác minh (đổi tên đăng nhập A-013, tên cũ thành bí danh, mỗi lần một dòng kiểm toán); `Bulk_change_domain_keeps_user_names_and_moves_them_to_the_new_domain`, E2E `Moves_selected_people_to_another_domain` (2026-12-14) | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
 | M-073 | Users > Active users (multi-select) — ⋯ > Delete user | Có | Xoá hàng loạt chạy nền (A-010) | L/microsoft-365/admin/add-users/delete-a-user |
-| M-074 | Users > Active users — Priority accounts page (Tag accounts / Remove tag) | Chưa | Không có tài khoản ưu tiên — cần yêu cầu mới sang BlueID; cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/security-and-compliance/priority-accounts |
+| M-074 | Users > Active users — Priority accounts page (Tag accounts / Remove tag) | Có | Đánh dấu/bỏ đánh dấu ở khung người và thao tác hàng loạt, nhãn trong danh sách, chế độ xem "Priority accounts" (lọc, xuất CSV), tối đa 250; danh sách là một nhóm riêng tư ở BlueID (D22) (2026-12-22; `Phase11PriorityAccountsTests`, E2E `Marks_a_priority_account_and_lists_it`) | L/microsoft-365/admin/security-and-compliance/priority-accounts |
 | M-075 | User pane (header) — Change photo | Chưa | Không có ảnh đại diện trong khung người — **Chờ BlueID (B-34)**: có `PUT/DELETE users/{id}/photo` nhưng hợp đồng 1.42 chưa mô tả thân của nó (2026-12-22) | L/microsoft-365/admin/add-users/change-user-profile-photos |
 | M-076 | User pane (header) — Reset password | Có | A-013 `ResetPasswordDialog` (hiện một lần); không in PDF | L/microsoft-365/admin/add-users/reset-passwords |
 | M-077 | User pane (header) — Block sign-in | Có | A-013 chặn/bỏ chặn | L/microsoft-365/admin/add-users/remove-former-employee-step-1 |
@@ -177,7 +177,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Một phần | Tạo nhóm phân phối (A-020); thiếu "cho người ngoài gửi thư" — cần yêu cầu mới sang BlueMail | L/microsoft-365/admin/setup/create-distribution-lists |
 | M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Một phần | Tạo nhóm bảo mật (A-020); thiếu tuỳ chọn "gán được vai trò" — BlueID: B-10 | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-112 | Group pane > General tab — Edit name and description | Có | Sửa tên/mô tả (A-020) | L/microsoft-365/admin/create-groups/manage-groups |
-| M-113 | Group pane > General tab — Email addresses > Edit (primary + aliases) | Chưa | Chưa sửa địa chỉ/bí danh nhóm sau khi tạo — cần yêu cầu mới sang BlueID | L/microsoft-365/admin/create-groups/manage-groups |
+| M-113 | Group pane > General tab — Email addresses > Edit (primary + aliases) | Một phần | Đổi địa chỉ của nhóm có thư ở "Edit group" (`PATCH groups/{id}`, tên miền đã xác minh; 2026-12-22, `A_group_gets_another_address_on_a_verified_domain`, E2E `Changes_the_address_of_a_distribution_list`); địa chỉ phụ **Chờ BlueID (B-36)** | L/microsoft-365/admin/create-groups/manage-groups |
 | M-114 | Group pane > General tab — Add owners | Có | Thêm chủ (A-020) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-115 | Group pane > General tab — Delete group | Có | Xoá nhóm có xác nhận (A-020) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-116 | Group pane > Membership tab — Owners > Add owners / X to remove | Có | Thêm/gỡ chủ (A-020) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
@@ -443,7 +443,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
   `deploy/backups/truoc-890112d-20261222-051834.dump`, image cũ `truoc-890112d` (quay lui: khôi phục CSDL hoặc `BA_ALLOWNEWERSCHEMA=true`). healthz OPERATIONAL,
   `/api/me` 401, 0 lần khởi động lại. Từ container `api` nối được cổng 443 của FCM, Mozilla, Apple, WNS (chưa thử gửi thông báo thật); BlueID production có
   `GET /admin/v1/me/admin-access` (1.42). Phép thử: vitest 109/109, Release 0 cảnh báo, integration 142/142, E2E 121/121, axe/bố cục 15/15.
-- **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: M-101 (B-33), M-075 (B-34), tạo người theo đơn vị (B-35). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
+- **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: M-101 (B-33), M-075 (B-34), tạo người theo đơn vị (B-35), địa chỉ phụ của nhóm (B-36). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
@@ -519,13 +519,12 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-054 — Users > Active users — Filter set: standard filters (cần yêu cầu mới)
   - M-056 — Users > Active users — Custom filter "Other conditions" (cần yêu cầu mới)
   - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (cần yêu cầu mới)
-  - M-074 — Users > Active users — Priority accounts page (Tag accounts / Remove tag) (cần yêu cầu mới)
   - M-075 — User pane (header) — Change photo (B-34)
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (cần yêu cầu mới)
   - M-101 — Users > Deleted users — Username conflict handling (B-33)
   - M-102 — Users > Deleted users — Proxy-address conflict handling (cần yêu cầu mới)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
-  - M-113 — Group pane > General tab — Email addresses > Edit (primary + aliases) (cần yêu cầu mới)
+  - M-113 — Group pane > General tab — Email addresses > Edit (primary + aliases) (B-36)
   - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (cần yêu cầu mới)
   - M-132 — Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups (cần yêu cầu mới)
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
@@ -540,7 +539,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-237 — Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) (cần yêu cầu mới)
 - **BlueMail**
   - M-056 — Users > Active users — Custom filter "Other conditions" (cần yêu cầu mới)
-  - M-074 — Users > Active users — Priority accounts page (Tag accounts / Remove tag) (cần yêu cầu mới)
   - M-085 — User pane > Mail tab — Read and manage permissions (cần yêu cầu mới)
   - M-086 — User pane > Mail tab — Send as permissions (cần yêu cầu mới)
   - M-087 — User pane > Mail tab — Send on behalf of permissions (cần yêu cầu mới)

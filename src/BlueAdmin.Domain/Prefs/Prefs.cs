@@ -148,6 +148,9 @@ public sealed class OrgPrefs : Entity
     public OwnerlessGroupPolicy OwnerlessGroups { get; set; } = new();
     public List<NetworkLocation> NetworkLocations { get; set; } = [];
 
+    /// <summary>The BlueID group whose members are the priority accounts (docs/11 M-074); null until the first one is marked.</summary>
+    public string? PriorityGroupId { get; set; }
+
     /// <summary>Secret of the pseudonyms; changes the pseudonyms when rotated.</summary>
     public string ConcealSalt { get; set; } = Convert.ToHexString(Guid.NewGuid().ToByteArray());
 }

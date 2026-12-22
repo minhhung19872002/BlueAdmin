@@ -66,7 +66,7 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
     public async Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct) =>
         OnlyInUnits(Permission.UsersRead)
             ? await blueIdAdmin.MemberOfAsync(id, ct)
-            : (await Get("/users/" + Q(id) + "/memberOf", ct)).As<Page<DirectoryGroup>>();
+            : await GroupsRead(() => blueIdAdmin.MemberOfAsync(id, ct), async () => (await Get("/users/" + Q(id) + "/memberOf", ct)).As<Page<DirectoryGroup>>());
 
     public async Task<SourceResult<Page<LicenseAssignment>>> UserLicensesAsync(string id, CancellationToken ct) =>
         OnlyInUnits(Permission.UsersRead)
@@ -81,25 +81,50 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
         (await Write(HttpMethod.Delete, "/users/" + Q(id) + "/licenses/" + Q(sku), null,
             new AuditInfo("license.remove", "user", id, displayName, new Dictionary<string, string> { ["sku"] = sku }), ct)).As<Page<LicenseAssignment>>();
 
-    public async Task<SourceResult<Page<DirectoryGroup>>> ListGroupsAsync(UserQuery query, CancellationToken ct) =>
-        (await Get("/groups" + QueryString(query), ct)).As<Page<DirectoryGroup>>();
+    /// <summary>
+    /// Groups come from /admin/v1: /directory/v1 answers an admin like any other member and hides the private groups they are not in
+    /// (contract 8.4). It stays the way in when /admin/v1 is off or refuses the admin's role, for reads only.
+    /// </summary>
+    private async Task<SourceResult<T>> GroupsRead<T>(Func<Task<SourceResult<T>>> adminApi, Func<Task<SourceResult<T>>> directoryApi)
+    {
+        if (!blueIdAdmin.AdminApiEnabled) return await directoryApi();
+        var r = await adminApi();
+        return r.State == SourceState.Forbidden ? await directoryApi() : r;
+    }
 
-    public async Task<SourceResult<DirectoryGroup>> GetGroupAsync(string id, CancellationToken ct) =>
-        (await Get("/groups/" + Q(id), ct)).As<DirectoryGroup>();
+    public Task<SourceResult<Page<DirectoryGroup>>> ListGroupsAsync(UserQuery query, CancellationToken ct) =>
+        GroupsRead(() => blueIdAdmin.ListGroupsAsync(query, ct),
+            async () => (await Get("/groups" + QueryString(query), ct)).As<Page<DirectoryGroup>>());
 
-    public async Task<SourceResult<Page<GroupMember>>> GroupMembersAsync(string id, string? cursor, CancellationToken ct) =>
-        (await Get("/groups/" + Q(id) + "/members" + (cursor is null ? "" : "?cursor=" + Q(cursor)), ct)).As<Page<GroupMember>>();
+    public Task<SourceResult<DirectoryGroup>> GetGroupAsync(string id, CancellationToken ct) =>
+        GroupsRead(() => blueIdAdmin.GetGroupAsync(id, ct), async () => (await Get("/groups/" + Q(id), ct)).As<DirectoryGroup>());
 
-    public async Task<SourceResult<Page<GroupMember>>> GroupOwnersAsync(string id, CancellationToken ct) =>
-        (await Get("/groups/" + Q(id) + "/owners", ct)).As<Page<GroupMember>>();
+    /// <summary>/admin/v1 gives every member at once; only /directory/v1 hands out cursors.</summary>
+    public async Task<SourceResult<Page<GroupMember>>> GroupMembersAsync(string id, string? cursor, CancellationToken ct)
+    {
+        async Task<SourceResult<Page<GroupMember>>> Directory() =>
+            (await Get("/groups/" + Q(id) + "/members" + (cursor is null ? "" : "?cursor=" + Q(cursor)), ct)).As<Page<GroupMember>>();
+        return cursor is null ? await GroupsRead(() => blueIdAdmin.GroupMembersAsync(id, ct), Directory) : await Directory();
+    }
 
-    public async Task<SourceResult<bool>> AddGroupMemberAsync(string groupId, string memberType, string memberId, string? groupName, CancellationToken ct) =>
-        (await Write(HttpMethod.Post, "/groups/" + Q(groupId) + "/members", new { type = memberType, id = memberId },
-            new AuditInfo("group.member.add", "group", groupId, groupName, new Dictionary<string, string> { ["member"] = memberId }), ct)).AsDone();
+    public Task<SourceResult<Page<GroupMember>>> GroupOwnersAsync(string id, CancellationToken ct) =>
+        GroupsRead(() => blueIdAdmin.GroupOwnersAsync(id, ct), async () => (await Get("/groups/" + Q(id) + "/owners", ct)).As<Page<GroupMember>>());
 
-    public async Task<SourceResult<bool>> RemoveGroupMemberAsync(string groupId, string memberId, string? groupName, CancellationToken ct) =>
-        (await Write(HttpMethod.Delete, "/groups/" + Q(groupId) + "/members/" + Q(memberId), null,
-            new AuditInfo("group.member.remove", "group", groupId, groupName, new Dictionary<string, string> { ["member"] = memberId }), ct)).AsDone();
+    public async Task<SourceResult<bool>> AddGroupMemberAsync(string groupId, string memberType, string memberId, string? groupName, CancellationToken ct)
+    {
+        var audit = new AuditInfo("group.member.add", "group", groupId, groupName, new Dictionary<string, string> { ["member"] = memberId });
+        return blueIdAdmin.AdminApiEnabled
+            ? await blueIdAdmin.AddGroupMemberAsync(groupId, memberType, memberId, audit, ct)
+            : (await Write(HttpMethod.Post, "/groups/" + Q(groupId) + "/members", new { type = memberType, id = memberId }, audit, ct)).AsDone();
+    }
+
+    public async Task<SourceResult<bool>> RemoveGroupMemberAsync(string groupId, string memberId, string? groupName, CancellationToken ct)
+    {
+        var audit = new AuditInfo("group.member.remove", "group", groupId, groupName, new Dictionary<string, string> { ["member"] = memberId });
+        return blueIdAdmin.AdminApiEnabled
+            ? await blueIdAdmin.RemoveGroupMemberAsync(groupId, memberId, audit, ct)
+            : (await Write(HttpMethod.Delete, "/groups/" + Q(groupId) + "/members/" + Q(memberId), null, audit, ct)).AsDone();
+    }
 
     /// <summary>BlueID answers this one list with a bare array in <c>data</c> (no paging); <c>{ items }</c> is accepted too.</summary>
     public async Task<SourceResult<Page<DirectoryDomain>>> ListDomainsAsync(CancellationToken ct)

@@ -400,7 +400,9 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
 
     public async Task<SourceResult<DirectoryGroup>> UpdateGroupAsync(string id, IReadOnlyDictionary<string, object?> changes, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Patch, "/groups/" + Q(id), changes,
-            new AuditInfo("group.update", "group", id, displayName, new Dictionary<string, string> { ["fields"] = string.Join(",", changes.Keys) }), ct)).As<DirectoryGroup>();
+            new AuditInfo("group.update", "group", id, displayName, changes.TryGetValue("mail", out var mail)
+                ? new Dictionary<string, string> { ["fields"] = string.Join(",", changes.Keys), ["mail"] = mail?.ToString() ?? "" }
+                : new Dictionary<string, string> { ["fields"] = string.Join(",", changes.Keys) }), ct)).As<DirectoryGroup>();
 
     public async Task<SourceResult<bool>> DeleteGroupAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/groups/" + Q(id), null, new AuditInfo("group.delete", "group", id, displayName), ct)).AsDone();
@@ -471,6 +473,25 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
 
     public async Task<SourceResult<bool>> DeleteUserAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/users/" + Q(id), null, new AuditInfo("user.delete", "user", id, displayName), ct)).AsDone();
+
+    public async Task<SourceResult<Page<DirectoryGroup>>> ListGroupsAsync(UserQuery query, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups" + Query(("filter", query.Filter), ("top", query.Top.ToString(CultureInfo.InvariantCulture)), ("cursor", query.Cursor)), null, null, ct)).As<Page<DirectoryGroup>>();
+
+    public async Task<SourceResult<DirectoryGroup>> GetGroupAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups/" + Q(id), null, null, ct)).As<DirectoryGroup>();
+
+    public async Task<SourceResult<Page<GroupMember>>> GroupMembersAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups/" + Q(id) + "/members", null, null, ct)).AsItems<GroupMember>().Map(l => new Page<GroupMember>(l, null));
+
+    public async Task<SourceResult<Page<GroupMember>>> GroupOwnersAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups/" + Q(id) + "/owners", null, null, ct)).AsItems<GroupMember>().Map(l => new Page<GroupMember>(l, null));
+
+    public async Task<SourceResult<bool>> AddGroupMemberAsync(string groupId, string memberType, string memberId, AuditInfo audit, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/groups/" + Q(groupId) + "/members",
+            new Dictionary<string, string> { [memberType == "group" ? "groupId" : "userId"] = memberId }, audit, ct)).AsDone();
+
+    public async Task<SourceResult<bool>> RemoveGroupMemberAsync(string groupId, string memberId, AuditInfo audit, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/groups/" + Q(groupId) + "/members/" + Q(memberId), null, audit, ct)).AsDone();
 
     public async Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/users/" + Q(id) + "/member-of", null, null, ct)).AsItems<DirectoryGroup>().Map(l => new Page<DirectoryGroup>(l, null));

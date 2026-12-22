@@ -15,6 +15,9 @@ public static class UserViews
     public const string Blocked = "blocked";
     public const string Members = "members";
 
+    /// <summary>Members of the organization's priority accounts group (docs/11 M-074).</summary>
+    public const string Priority = "priority";
+
     public const string Admins = "admins";
     public const string Licensed = "licensed";
     public const string Unlicensed = "unlicensed";
@@ -29,7 +32,7 @@ public static class UserViews
 
     public static string? Filter(string view) => view switch
     {
-        Active or Admins or Licensed or Unlicensed => "accountType ne \"RESOURCE\"",
+        Active or Admins or Licensed or Unlicensed or Priority => "accountType ne \"RESOURCE\"",
         Members => "accountType eq \"MEMBER\"",
         Guests => "accountType eq \"GUEST\"",
         Resources => "accountType eq \"RESOURCE\"",

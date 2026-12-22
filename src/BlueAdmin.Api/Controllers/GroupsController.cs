@@ -83,12 +83,12 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     public Task<DirectoryGroup> Create([FromBody] CreateBody b, CancellationToken ct) =>
         mediator.Send(new CreateGroup(b.DisplayName, b.Type, b.Description, b.MailLocalPart, b.Domain, b.Membership, b.DynamicRule, b.Visibility), ct);
 
-    public sealed record UpdateBody(string? DisplayName, string? Description, string? Visibility, string? DynamicRule);
+    public sealed record UpdateBody(string? DisplayName, string? Description, string? Visibility, string? DynamicRule, string? MailLocalPart, string? Domain);
 
     [HttpPatch("{id}")]
     [RequirePermission(Permission.GroupsWrite)]
     public Task<DirectoryGroup> Update(string id, [FromBody] UpdateBody b, CancellationToken ct) =>
-        mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule), ct);
+        mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule, b.MailLocalPart, b.Domain), ct);
 
     [HttpDelete("{id}")]
     [RequirePermission(Permission.GroupsWrite)]

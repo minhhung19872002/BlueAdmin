@@ -145,6 +145,9 @@ export interface GroupChanges {
   description?: string;
   visibility?: string;
   dynamicRule?: string;
+  /** Both together: the group's new address. */
+  mailLocalPart?: string;
+  domain?: string;
 }
 
 /** Create, edit, delete, owners and group licences through BlueID /admin/v1 (contract 1.23: B-14, B-12). */

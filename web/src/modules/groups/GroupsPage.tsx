@@ -193,6 +193,7 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
             bordered
             size="small"
             dataSource={d.members.value ?? []}
+            pagination={(d.members.value ?? []).length > 50 && { pageSize: 50, showSizeChanger: false, size: 'small' }}
             locale={{ emptyText: t('groups.noMembers') }}
             renderItem={(m) => (
               <List.Item

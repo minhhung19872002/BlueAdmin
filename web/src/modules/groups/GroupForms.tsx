@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, App, Button, Descriptions, Drawer, Form, Input, Modal, Radio, Select, Space, Steps } from 'antd';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useGroupAdmin, useGroupMembers, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
 import { useDomains } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
@@ -8,6 +9,12 @@ import { errorText } from '../../components/Gated';
 import { UserPicker, type UserOption } from '../../components/UserPicker';
 
 const kinds = ['SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION'];
+
+/** The part of a group's address before the @, as the server checks it. */
+const mailNameRules = (t: TFunction) => [
+  { required: true, message: t('users.required') },
+  { pattern: /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/, message: t('error.mail_invalid') },
+];
 
 /** Add a group (spec 6.3) in the steps of the Microsoft 365 admin center (docs/11 M-109): Basics → Owners → Members → Settings → Review.
  * BlueID creates the group (POST /admin/v1/groups, contract 1.23, B-14); owners and members are then added one by one through the
@@ -139,7 +146,7 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
             {type !== 'SECURITY' && (
               <Form.Item label={t('groups.col.mail')} required>
                 <Space.Compact block>
-                  <Form.Item name="mailLocalPart" noStyle rules={[{ required: true, message: t('users.required') }, { pattern: /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/, message: t('error.mail_invalid') }]}>
+                  <Form.Item name="mailLocalPart" noStyle rules={mailNameRules(t)}>
                     <Input maxLength={64} aria-label={t('groups.col.mail')} />
                   </Form.Item>
                   <Form.Item name="domain" noStyle>
@@ -196,6 +203,10 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
   const { message } = App.useApp();
   const [form] = Form.useForm<GroupChanges>();
   const admin = useGroupAdmin();
+  const domains = useDomains();
+  const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
+  const hasMail = group.type !== 'SECURITY';
+  const at = group.mail?.lastIndexOf('@') ?? -1;
 
   const submit = async (v: GroupChanges) => {
     try {
@@ -211,7 +222,7 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ displayName: group.displayName, description: group.description ?? '', visibility: group.visibility ?? 'PUBLIC', dynamicRule: group.dynamicRule ?? '' }}
+        initialValues={{ displayName: group.displayName, description: group.description ?? '', visibility: group.visibility ?? 'PUBLIC', dynamicRule: group.dynamicRule ?? '', ...(group.mail ? { mailLocalPart: group.mail.slice(0, at), domain: group.mail.slice(at + 1) } : {}) }}
         onFinish={(v) => void submit(v)}
       >
         <Form.Item name="displayName" label={t('groups.col.name')} rules={[{ required: true, message: t('users.required') }]}>
@@ -220,6 +231,23 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
         <Form.Item name="description" label={t('groups.field.description')}>
           <Input.TextArea maxLength={1024} rows={2} />
         </Form.Item>
+        {hasMail && (
+          <Form.Item label={t('groups.col.mail')} required extra={t('groups.mailHelp')}>
+            <Space.Compact block>
+              <Form.Item name="mailLocalPart" noStyle rules={mailNameRules(t)}>
+                <Input maxLength={64} aria-label={t('groups.col.mail')} />
+              </Form.Item>
+              <Form.Item name="domain" noStyle rules={[{ required: true, message: t('users.required') }]}>
+                <Select
+                  aria-label={t('groups.field.domain')}
+                  className="ba-domain-select"
+                  loading={domains.isPending}
+                  options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))}
+                />
+              </Form.Item>
+            </Space.Compact>
+          </Form.Item>
+        )}
         <Form.Item name="visibility" label={t('groups.col.visibility')}>
           <Radio.Group options={['PUBLIC', 'PRIVATE'].map((k) => ({ value: k, label: t(`groups.visibility.${k}`) }))} />
         </Form.Item>

@@ -68,22 +68,23 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
     };
 }
 
-/// <summary>One page of a view: from the directory API, or from /admin/v1/users for the admin and licence views.</summary>
+/// <summary>One page of a view: from the directory API, from /admin/v1/users for the admin and licence views, or the priority accounts.</summary>
 public static class UserPages
 {
-    public static Task<SourceResult<Page<DirectoryUser>>> FetchAsync(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, string view, UserQuery query, CancellationToken ct) =>
-        UserViews.AdminApi.TryGetValue(view, out var flags)
+    public static Task<SourceResult<Page<DirectoryUser>>> FetchAsync(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IPriorityAccounts priority, string view, UserQuery query, CancellationToken ct) =>
+        view == UserViews.Priority ? priority.PeopleAsync(query.Filter, ct)
+            : UserViews.AdminApi.TryGetValue(view, out var flags)
             ? blueIdAdmin.ListUsersAsync(query, flags.IsAdmin, flags.Licensed, ct)
             : directory.ListUsersAsync(query, ct);
 }
 
-public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin) : IRequestHandler<ListUsers, UserListDto>
+public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IPriorityAccounts priority) : IRequestHandler<ListUsers, UserListDto>
 {
     public async Task<UserListDto> Handle(ListUsers r, CancellationToken ct)
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         if (!string.IsNullOrEmpty(r.Role)) return await ByRoleAsync(r, ct);
-        var result = await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
+        var result = await UserPages.FetchAsync(directory, blueIdAdmin, priority, r.View, new UserQuery
         {
             Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
             OrderBy = ListUsers.Order(r.OrderBy),
@@ -113,7 +114,7 @@ public sealed class ListUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin bl
         string? cursor = null;
         do
         {
-            var page = await UserPages.FetchAsync(directory, blueIdAdmin, UserViews.Admins, new UserQuery
+            var page = await UserPages.FetchAsync(directory, blueIdAdmin, priority, UserViews.Admins, new UserQuery
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
                 OrderBy = ListUsers.Order(r.OrderBy),
@@ -141,7 +142,7 @@ public sealed record ExportUsers(string View, string? Search, IReadOnlyList<stri
     public const int MaxRows = 99_900;
 }
 
-public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
+public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IPriorityAccounts priority, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
 {
     public async Task<string> Handle(ExportUsers r, CancellationToken ct)
     {
@@ -153,7 +154,7 @@ public sealed class ExportUsersHandler(IBlueIdDirectory directory, IBlueIdAdmin 
         var rows = 0;
         do
         {
-            var page = (await UserPages.FetchAsync(directory, blueIdAdmin, r.View, new UserQuery
+            var page = (await UserPages.FetchAsync(directory, blueIdAdmin, priority, r.View, new UserQuery
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).OrThrow();

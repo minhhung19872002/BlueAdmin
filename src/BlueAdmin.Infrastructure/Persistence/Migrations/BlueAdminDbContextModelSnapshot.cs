@@ -655,6 +655,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("ownerless_groups");
 
+                    b.Property<string>("PriorityGroupId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("priority_group_id");
+
                     b.Property<string>("ReportPrivacy")
                         .IsRequired()
                         .HasColumnType("jsonb")

@@ -309,7 +309,7 @@
     "product_not_found": "Sản phẩm không tồn tại.",
     "cannot_offboard_self": "Bạn không thể tự cho mình nghỉ việc.",
     "group_restore_window_passed": "Đã quá 30 ngày để khôi phục nhóm này.",
-    "group_mail_taken": "Địa chỉ thư của nhóm nay thuộc đối tượng khác nên chưa khôi phục.",
+    "group_mail_taken": "Địa chỉ email này đã thuộc về người hoặc đối tượng khác. Chưa có gì thay đổi.",
     "group_source_managed": "Nhóm này được đồng bộ từ thư mục khác; hãy khôi phục ở đó.",
     "group_is_privileged": "Chỉ quản trị viên toàn cục mới khôi phục được nhóm này (nhóm có vai trò sản phẩm hoặc quyền đặc quyền).",
     "license_seats_exhausted": "Không còn đủ ghế giấy phép.",
@@ -454,7 +454,11 @@
     "push_endpoint_invalid": "Dịch vụ thông báo của trình duyệt này không được hỗ trợ.",
     "push_keys_invalid": "Khoá thông báo của trình duyệt không hợp lệ. Hãy thử lại.",
     "primary_address_kept": "Không gỡ được địa chỉ chính. Hãy đổi tên đăng nhập.",
-    "address_not_found": "Địa chỉ này không còn nữa."
+    "address_not_found": "Địa chỉ này không còn nữa.",
+    "group_without_mail": "Nhóm bảo mật không có địa chỉ email.",
+    "priority_accounts_full": "Tổ chức có tối đa 250 tài khoản ưu tiên. Hãy bỏ đánh dấu của người khác trước.",
+    "too_many_priority_users": "Mỗi lần chọn tối đa 50 người.",
+    "users_required": "Hãy chọn ít nhất một người."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -528,7 +532,8 @@
       "blocked": "Bị chặn đăng nhập",
       "admins": "Quản trị viên",
       "licensed": "Có giấy phép",
-      "unlicensed": "Chưa có giấy phép"
+      "unlicensed": "Chưa có giấy phép",
+      "priority": "Tài khoản ưu tiên"
     },
     "type": {
       "MEMBER": "Thành viên",
@@ -812,6 +817,15 @@
     },
     "units": {
       "notice": "Vai trò quản trị của bạn chỉ áp dụng cho người thuộc: {{units}}."
+    },
+    "priority": {
+      "tag": "Tài khoản ưu tiên",
+      "add": "Đánh dấu là tài khoản ưu tiên",
+      "remove": "Bỏ đánh dấu ưu tiên",
+      "added": "Đã đánh dấu {{count}} tài khoản ưu tiên",
+      "removed": "Đã bỏ đánh dấu ưu tiên của {{count}} người",
+      "groupName": "Tài khoản ưu tiên",
+      "groupDescription": "Những người được đánh dấu là tài khoản ưu tiên trong BlueAdmin. Thêm hay gỡ thành viên ở đây sẽ đổi dấu này."
     }
   },
   "operation": {
@@ -932,7 +946,8 @@
       "none": "Không có",
       "create": "Tạo nhóm",
       "partly": "Đã tạo {{name}}, nhưng không thêm được {{count}} chủ nhóm hoặc thành viên. Hãy thêm ở khung của nhóm."
-    }
+    },
+    "mailHelp": "Địa chỉ này thay cho địa chỉ hiện tại. Thư gửi tới địa chỉ cũ không còn tới nhóm."
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",

@@ -130,6 +130,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.NetworkLocations));
             Json(e.Property(x => x.BillingNotifications));
             Json(e.Property(x => x.NotificationSender));
+            e.Property(x => x.PriorityGroupId).HasMaxLength(64);
             e.HasIndex(x => x.TenantId).IsUnique();
         });
         b.Entity<PushSubscription>(e =>

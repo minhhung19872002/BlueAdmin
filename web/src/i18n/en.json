@@ -309,7 +309,7 @@
     "product_not_found": "Unknown product.",
     "cannot_offboard_self": "You can't offboard yourself.",
     "group_restore_window_passed": "The 30 days to restore this group are over.",
-    "group_mail_taken": "The group's email address now belongs to something else, so it wasn't restored.",
+    "group_mail_taken": "This email address already belongs to someone or something else. Nothing was changed.",
     "group_source_managed": "This group is synced from another directory; restore it there.",
     "group_is_privileged": "Only a global admin can restore this group (it holds product roles or privileged access).",
     "license_seats_exhausted": "There aren't enough license seats left.",
@@ -454,7 +454,11 @@
     "push_endpoint_invalid": "This browser's notification service is not supported.",
     "push_keys_invalid": "The browser's notification keys are not valid. Try again.",
     "primary_address_kept": "The primary address cannot be removed. Change the user name instead.",
-    "address_not_found": "This address is no longer there."
+    "address_not_found": "This address is no longer there.",
+    "group_without_mail": "A security group has no email address.",
+    "priority_accounts_full": "An organization can have up to 250 priority accounts. Remove the mark from someone first.",
+    "too_many_priority_users": "Choose up to 50 people at a time.",
+    "users_required": "Choose at least one person."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -528,7 +532,8 @@
       "blocked": "Sign-in blocked",
       "admins": "Admins",
       "licensed": "Licensed",
-      "unlicensed": "Unlicensed"
+      "unlicensed": "Unlicensed",
+      "priority": "Priority accounts"
     },
     "type": {
       "MEMBER": "Member",
@@ -812,6 +817,15 @@
     },
     "units": {
       "notice": "Your admin role covers only the people of: {{units}}."
+    },
+    "priority": {
+      "tag": "Priority account",
+      "add": "Mark as priority account",
+      "remove": "Remove priority mark",
+      "added": "{{count}} marked as priority accounts",
+      "removed": "Priority mark removed from {{count}}",
+      "groupName": "Priority accounts",
+      "groupDescription": "The people marked as priority accounts in BlueAdmin. Members added or removed here change the mark."
     }
   },
   "operation": {
@@ -932,7 +946,8 @@
       "none": "None",
       "create": "Create group",
       "partly": "{{name}} was created, but {{count}} owners or members could not be added. Add them from the group's panel."
-    }
+    },
+    "mailHelp": "This replaces the current address. Mail sent to the old address no longer reaches the group."
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",

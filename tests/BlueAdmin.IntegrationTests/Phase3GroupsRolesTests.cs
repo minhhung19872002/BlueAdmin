@@ -180,6 +180,64 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Private_groups_are_managed_by_admins_who_are_not_in_them()
+    {
+        var tag = Unique("priv");
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "p@acme.test", "Private member");
+        var other = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "o@acme.test", "Joins later");
+        var g = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, tag + " board");
+        g.Visibility = "PRIVATE";
+        g.Members.Add(("user", person.Id));
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+
+        (await b.GetJsonAsync<JsonElement>("/api/groups?search=" + tag)).GetProperty("groups").GetProperty("value").EnumerateArray()
+            .Select(x => x.GetProperty("id").GetString()).Should().Equal(g.Id);
+        var detail = await b.GetJsonAsync<JsonElement>("/api/groups/" + g.Id);
+        detail.GetProperty("members").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("id").GetString()).Should().Equal(person.Id);
+        (await b.GetJsonAsync<JsonElement>("/api/users/" + person.Id)).GetProperty("groups").GetProperty("value").EnumerateArray()
+            .Select(x => x.GetProperty("id").GetString()).Should().Equal([g.Id], "leaving someone out of a private group on offboarding would go unseen");
+        (await b.SendAsync(HttpMethod.Post, $"/api/groups/{g.Id}/members", new { type = "user", id = other.Id })).IsSuccessStatusCode.Should().BeTrue();
+        g.Members.Select(m => m.Id).Should().Equal(person.Id, other.Id);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/groups/{g.Id}/members/{person.Id}")).IsSuccessStatusCode.Should().BeTrue();
+        g.Members.Select(m => m.Id).Should().Equal(other.Id);
+
+        // BlueID's /admin/v1 refuses the helpdesk role groups: it still gets what the directory shows everyone.
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var list = await helpdesk.GetJsonAsync<JsonElement>("/api/groups?search=" + tag);
+        list.GetProperty("groups").GetProperty("state").GetString().Should().Be("Ok");
+        list.GetProperty("groups").GetProperty("value").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_group_gets_another_address_on_a_verified_domain()
+    {
+        var tag = Unique("addr");
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "p@acme.test", "Has the address");
+        var g = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, "List " + tag, "DISTRIBUTION");
+        g.Mail = tag + "@acme.test";
+        var security = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, "Security " + tag);
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+
+        async Task<string?> CodeAsync(string id, object body)
+        {
+            var r = await b.SendAsync(HttpMethod.Patch, "/api/groups/" + id, body);
+            return r.IsSuccessStatusCode ? null : (await Json(r)).GetProperty("code").GetString();
+        }
+
+        (await CodeAsync(g.Id, new { mailLocalPart = "has space", domain = "acme.test" })).Should().Be("mail_invalid");
+        (await CodeAsync(g.Id, new { mailLocalPart = tag, domain = "unknown.test" })).Should().Be("domain_not_verified");
+        (await CodeAsync(security.Id, new { mailLocalPart = tag + "x", domain = "acme.test" })).Should().Be("group_without_mail");
+        (await CodeAsync(g.Id, new { mailLocalPart = person.Upn.Split('@')[0], domain = "acme.test" })).Should().Be("address_taken");
+        g.Mail.Should().Be(tag + "@acme.test");
+
+        (await CodeAsync(g.Id, new { mailLocalPart = tag, domain = "acme.test", displayName = g.DisplayName })).Should().BeNull();
+        (await fx.AuditCountAsync("group.update", g.Id)).Should().Be(1, "only the refused change reached BlueID: the same address is no change");
+        (await CodeAsync(g.Id, new { mailLocalPart = tag + "new", domain = "acme.test" })).Should().BeNull();
+        g.Mail.Should().Be(tag + "new@acme.test");
+        (await fx.AuditCountAsync("group.update", g.Id)).Should().Be(2);
+    }
+
+    [Fact]
     public async Task Admin_and_product_roles_are_assigned_and_removed_through_BlueID_and_audited()
     {
         var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("role") + "@acme.test", "Role Person");

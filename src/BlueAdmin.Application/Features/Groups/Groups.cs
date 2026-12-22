@@ -189,16 +189,7 @@ public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
         if (r.Membership == "DYNAMIC") GroupRules.Rule(r.DynamicRule);
         else if (!string.IsNullOrEmpty(r.DynamicRule)) throw AppException.Invalid("dynamic_rule_not_dynamic", "dynamicRule");
         // Mail-enabled kinds need an address on one of the tenant's verified domains; a security group has none.
-        string? mail = null;
-        if (r.Type != "SECURITY")
-        {
-            var local = r.MailLocalPart?.Trim() ?? "";
-            if (local.Length is 0 or > 64 || !local.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') || local.StartsWith('.') || local.EndsWith('.'))
-                throw AppException.Invalid("mail_invalid", "mailLocalPart");
-            var domain = (await directory.ListDomainsAsync(ct)).OrThrow().Items.FirstOrDefault(d => string.Equals(d.Name, r.Domain, StringComparison.OrdinalIgnoreCase) && d.Verified)
-                ?? throw AppException.Invalid("domain_not_verified", "domain");
-            mail = local + "@" + domain.Name;
-        }
+        var mail = r.Type == "SECURITY" ? null : await GroupRules.AddressAsync(directory, r.MailLocalPart, r.Domain, ct);
         return (await blueIdAdmin.CreateGroupAsync(new NewGroup(r.DisplayName.Trim(), r.Type, Blank(r.Description), mail, r.Membership,
             r.Membership == "DYNAMIC" ? r.DynamicRule!.Trim() : null, r.Visibility), ct)).OrThrow();
     }
@@ -206,7 +197,8 @@ public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
 
-public sealed record UpdateGroup(string Id, string? DisplayName, string? Description, string? Visibility, string? DynamicRule) : IRequest<DirectoryGroup>;
+public sealed record UpdateGroup(string Id, string? DisplayName, string? Description, string? Visibility, string? DynamicRule,
+    string? MailLocalPart = null, string? Domain = null) : IRequest<DirectoryGroup>;
 
 public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<UpdateGroup, DirectoryGroup>
 {
@@ -221,6 +213,13 @@ public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
         {
             if (group.Membership != "DYNAMIC") throw AppException.Invalid("dynamic_rule_not_dynamic", "dynamicRule");
             changes["dynamicRule"] = GroupRules.Rule(r.DynamicRule);
+        }
+        if (r.MailLocalPart is not null || r.Domain is not null)
+        {
+            // A plain security group has no address to change (docs/11 M-113).
+            if (group.Type == "SECURITY") throw AppException.Invalid("group_without_mail", "mailLocalPart");
+            var mail = await GroupRules.AddressAsync(directory, r.MailLocalPart, r.Domain, ct);
+            if (!string.Equals(mail, group.Mail, StringComparison.OrdinalIgnoreCase)) changes["mail"] = mail;
         }
         if (changes.Count == 0) return group;
         return (await blueIdAdmin.UpdateGroupAsync(r.Id, changes, group.DisplayName, ct)).OrThrow();
@@ -299,6 +298,17 @@ public sealed class ChangeGroupLicenseHandler(IBlueIdAdmin blueIdAdmin, IBlueIdD
 
 internal static class GroupRules
 {
+    /// <summary>name@domain on one of the organization's verified domains.</summary>
+    public static async Task<string> AddressAsync(IBlueIdDirectory directory, string? localPart, string? domainName, CancellationToken ct)
+    {
+        var local = localPart?.Trim() ?? "";
+        if (local.Length is 0 or > 64 || !local.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_') || local.StartsWith('.') || local.EndsWith('.'))
+            throw AppException.Invalid("mail_invalid", "mailLocalPart");
+        var domain = (await directory.ListDomainsAsync(ct)).OrThrow().Items.FirstOrDefault(d => string.Equals(d.Name, domainName, StringComparison.OrdinalIgnoreCase) && d.Verified)
+            ?? throw AppException.Invalid("domain_not_verified", "domain");
+        return local + "@" + domain.Name;
+    }
+
     public static string Name(string? v) =>
         string.IsNullOrWhiteSpace(v) || v.Trim().Length > 256 ? throw AppException.Invalid("display_name_invalid", "displayName") : v.Trim();
 

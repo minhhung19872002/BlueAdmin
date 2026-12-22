@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
 import type { SourceResult } from '../components/SourceState';
@@ -343,6 +344,29 @@ export interface UserFilter extends UserFilterInput {
 }
 
 /** Saved filters of Active users, shared by the organization's admins (docs/11 M-055, M-057). */
+export interface PriorityAccounts {
+  userIds: Source<string[]>;
+  max: number;
+  canEdit: boolean;
+}
+
+/** Priority accounts (docs/11 M-074): the members of one private group at BlueID. */
+export function usePriorityAccounts(enabled = true) {
+  const qc = useQueryClient();
+  const queryKey = ['users', 'priority'];
+  const list = useQuery({ queryKey, queryFn: ({ signal }) => http.get<PriorityAccounts>('/api/users/priority', signal), enabled, staleTime: 60_000 });
+  const value = list.data?.userIds.value;
+  const ids = useMemo(() => new Set(value ?? []), [value]);
+  return {
+    ids,
+    canEdit: list.data?.canEdit ?? false,
+    change: useMutation({
+      mutationFn: (v: { userIds: string[]; add: boolean }) => http.post<PriorityAccounts>('/api/users/priority', v),
+      onSettled: () => void qc.invalidateQueries({ queryKey: ['users'] }),
+    }),
+  };
+}
+
 export function useUserFilters(enabled = true) {
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: ['userFilters'] });

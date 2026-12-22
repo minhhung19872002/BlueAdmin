@@ -1062,6 +1062,68 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Context.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Marks_a_priority_account_and_lists_it(int width, int height)
+    {
+        var tag = "prio" + Guid.NewGuid().ToString("N")[..6];
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Person " + tag);
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+        var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Person " + tag });
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Mark as priority account" }).ClickAsync();
+        await panel.GetByText("Priority account", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Remove priority mark" }).WaitForAsync();
+        await AssertAccessibleAsync(page, $"priority account panel {width}x{height}");
+
+        var list = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await list.GotoAsync(fx.BaseUrl + "/users");
+        if (width >= 1366)
+        {
+            // The views are tabs while they fit and a list box when they do not (FittingTabs).
+            var tab = list.GetByRole(AriaRole.Tab, new() { Name = "Priority accounts" });
+            var box = list.Locator(".ba-view-select");
+            await tab.Or(box).First.WaitForAsync();
+            await Task.Delay(500);
+            if (await box.CountAsync() > 0)
+            {
+                await box.ClickAsync();
+                await list.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText("Priority accounts").ClickAsync();
+            }
+            else await tab.ClickAsync();
+            var row = list.GetByRole(AriaRole.Row).Filter(new() { HasText = "Person " + tag });
+            await row.GetByText("Priority account", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(list, "priority accounts view");
+            await row.GetByRole(AriaRole.Checkbox).ClickAsync();
+            await list.GetByRole(AriaRole.Button, new() { Name = "Actions for 1 selected" }).HoverAsync();
+            await list.GetByRole(AriaRole.Menuitem, new() { Name = "Remove priority mark" }).ClickAsync();
+            await Assertions.Expect(row).ToHaveCountAsync(0, new() { Timeout = 20_000 });
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Changes_the_address_of_a_distribution_list(int width, int height)
+    {
+        var tag = "gaddr" + Guid.NewGuid().ToString("N")[..6];
+        var group = fx.BlueId.Data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, "List " + tag, "DISTRIBUTION");
+        group.Mail = tag + "@acme.test";
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/groups/" + group.Id);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Edit group" }).ClickAsync();
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit group" });
+        var address = dialog.GetByRole(AriaRole.Textbox, new() { Name = "Email" });
+        (await address.InputValueAsync()).Should().Be(tag);
+        await dialog.GetByText("Mail sent to the old address no longer reaches the group.").WaitForAsync();
+        await AssertAccessibleAsync(page, $"edit group address {width}x{height}");
+        await address.FillAsync(tag + "-new");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByText(tag + "-new@acme.test").First.WaitForAsync(new() { Timeout = 20_000 });
+        group.Mail.Should().Be(tag + "-new@acme.test");
+    }
+
     [Fact]
     public async Task Creates_a_group_gives_it_a_licence_and_deletes_it()
     {

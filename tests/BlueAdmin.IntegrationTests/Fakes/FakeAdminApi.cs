@@ -22,6 +22,7 @@ internal static class FakeAdminApi
     internal static string Uuid(string seed) => new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed))[..16]).ToString("D");
 
     private static readonly string[] GroupWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "GROUPS_ADMIN"];
+    private static readonly string[] GroupReaders = [.. GroupWriters, "GLOBAL_READER"];
     private static readonly string[] LicenseWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
     private static readonly string[] Helpdesk = ["GLOBAL_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
     private static readonly string[] Security = ["GLOBAL_ADMIN", "SECURITY_ADMIN"];
@@ -518,6 +519,43 @@ internal static class FakeAdminApi
         a.MapPost("/app-role-assignments", (Delegate)((HttpContext ctx) => ChangeAppRole(ctx, true)));
         a.MapPost("/app-role-assignments/remove", (Delegate)((HttpContext ctx) => ChangeAppRole(ctx, false)));
 
+        a.MapGet("/groups", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, GroupReaders);
+            if (c is null) return err!;
+            var filter = FakeDirectoryApi.GroupFilter(ctx.Request.Query["filter"]);
+            if (filter is null) return Fail(400, "filter_invalid");
+            var all = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
+            var (page, next) = FakeDirectoryApi.Paginate(all, int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100, ctx.Request.Query["cursor"]);
+            return Ok(new { items = page.Select(FakeDirectoryApi.GroupJson), nextCursor = next });
+        });
+        async Task<IResult> OnGroup(HttpContext ctx, string id, string[] roles, Func<FakeGroup, Task<IResult>> act)
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, roles);
+            if (c is null) return err!;
+            return blueId.Data.Groups.TryGetValue(id, out var g) && g.TenantId == c.Tid ? await act(g) : Fail(404, "group_not_found");
+        }
+        a.MapGet("/groups/{id}", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g => Task.FromResult(Ok(FakeDirectoryApi.GroupJson(g)))));
+        a.MapGet("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
+            Task.FromResult(Ok(g.Members.Select(m => FakeDirectoryApi.Member(blueId.Data, m.Type, m.Id)).ToList()))));
+        a.MapGet("/groups/{id}/owners", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
+            Task.FromResult(Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()))));
+        a.MapPost("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupWriters, async g =>
+        {
+            if (g.Membership == "DYNAMIC") return Fail(422, "group_is_dynamic");
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var user = b.TryGetProperty("userId", out var u) ? u.GetString() : null;
+            var memberId = user ?? b.GetProperty("groupId").GetString()!;
+            if (g.Members.Any(m => m.Id == memberId)) return Fail(409, "member_exists");
+            g.Members.Add((user is null ? "group" : "user", memberId));
+            return Ok(new { });
+        }));
+        a.MapDelete("/groups/{id}/members/{memberId}", (HttpContext ctx, string id, string memberId) => OnGroup(ctx, id, GroupWriters, g =>
+        {
+            g.Members.RemoveAll(m => m.Id == memberId);
+            return Task.FromResult(Ok(new { }));
+        }));
+
         a.MapPost("/groups", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
@@ -552,6 +590,13 @@ internal static class FakeAdminApi
                     case "description": g.Description = v; break;
                     case "visibility": g.Visibility = v ?? "PUBLIC"; break;
                     case "dynamicRule": g.DynamicRule = v; break;
+                    case "mail":
+                        // One address space for people, resource accounts and groups (contract 8.6).
+                        if (blueId.Data.Groups.Values.Any(o => o.Id != g.Id && string.Equals(o.Mail, v, StringComparison.OrdinalIgnoreCase))
+                            || blueId.Data.Users.Values.Any(u => u.DeletedAt is null && u.Aliases.Append(u.Upn).Contains(v, StringComparer.OrdinalIgnoreCase)))
+                            return Fail(409, "address_taken", "mail");
+                        g.Mail = v;
+                        break;
                     default: return Fail(400, "validation_failed");
                 }
             }

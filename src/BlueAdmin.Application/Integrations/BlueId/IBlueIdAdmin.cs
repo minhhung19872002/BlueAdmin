@@ -144,6 +144,24 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/groups (contract 1.23, B-14).</summary>
     Task<SourceResult<DirectoryGroup>> CreateGroupAsync(NewGroup group, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/groups: every group of the organization, private ones too (search and filter language of contract 8.2).</summary>
+    Task<SourceResult<Page<DirectoryGroup>>> ListGroupsAsync(UserQuery query, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/groups/{id}.</summary>
+    Task<SourceResult<DirectoryGroup>> GetGroupAsync(string id, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/groups/{id}/members: the direct members, all at once.</summary>
+    Task<SourceResult<Page<GroupMember>>> GroupMembersAsync(string id, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/groups/{id}/owners.</summary>
+    Task<SourceResult<Page<GroupMember>>> GroupOwnersAsync(string id, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/groups/{id}/members (<paramref name="memberType"/> user or group).</summary>
+    Task<SourceResult<bool>> AddGroupMemberAsync(string groupId, string memberType, string memberId, AuditInfo audit, CancellationToken ct);
+
+    /// <summary>DELETE /admin/v1/groups/{id}/members/{memberId}.</summary>
+    Task<SourceResult<bool>> RemoveGroupMemberAsync(string groupId, string memberId, AuditInfo audit, CancellationToken ct);
+
     /// <summary>PATCH /admin/v1/groups/{id}: only the fields given change.</summary>
     Task<SourceResult<DirectoryGroup>> UpdateGroupAsync(string id, IReadOnlyDictionary<string, object?> changes, string? displayName, CancellationToken ct);
 

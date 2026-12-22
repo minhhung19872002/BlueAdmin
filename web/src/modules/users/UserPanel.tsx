@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { App, Button, Descriptions, Drawer, Form, Input, InputNumber, List, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { can, canOnUser, type Me } from '../../api/me';
-import { useCapabilities, useLicenseOptions, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
+import { useCapabilities, useLicenseOptions, usePriorityAccounts, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 import { FittingTabs } from '../../components/FittingTabs';
@@ -33,6 +33,14 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
   const user = useUser(id);
   const d = user.data;
   const [section, setSection] = useState('account');
+  const { message } = App.useApp();
+  const priority = usePriorityAccounts(can(me, 'UsersRead'));
+  const marked = priority.ids.has(id);
+  const togglePriority = () =>
+    priority.change.mutateAsync({ userIds: [id], add: !marked }).then(
+      () => void message.success(t(marked ? 'users.priority.removed' : 'users.priority.added', { count: 1 })),
+      (e: unknown) => void message.error(errorText(t, e)),
+    );
   return (
     <Drawer open size={760} onClose={onClose} title={d?.user.displayName ?? t('app.loading')} destroyOnHidden>
       {user.isPending && <Spin />}
@@ -43,6 +51,12 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
             <Typography.Text type="secondary">{d.user.userPrincipalName}</Typography.Text>
             {d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
             <Tag>{t(`users.type.${d.user.accountType}`, { defaultValue: d.user.accountType })}</Tag>
+            {marked && <Tag color="processing">{t('users.priority.tag')}</Tag>}
+            {priority.canEdit && (
+              <Button size="small" type="link" loading={priority.change.isPending} onClick={() => void togglePriority()}>
+                {t(marked ? 'users.priority.remove' : 'users.priority.add')}
+              </Button>
+            )}
           </Space>
           <FittingTabs
             label={t('users.panel.section')}
