@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { App, Button, Descriptions, Drawer, Input, Select, Space, Spin, Tag, Typography, Upload } from 'antd';
+import { App, Button, Drawer, Input, Select, Space, Spin, Tag, Typography, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { supportBase, useSupportActions, useSupportRequest } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
+import { Fact, Facts } from '../../components/Facts';
 import { formatBytes, formatDateTime } from '../../lib/format';
 
 export const supportStatusColor: Record<string, string> = { New: 'processing', InProgress: 'processing', WaitingCustomer: 'warning', Resolved: 'success', Closed: 'default' };
@@ -42,15 +43,15 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
             <Tag>{t(`support.kind.${r.kind}`)}</Tag>
             {r.overdue && <Tag color="error">{t('support.overdue')}</Tag>}
           </Space>
-          <Descriptions size="small" column={1}>
-            {operator && <Descriptions.Item label={t('support.tenant')}>{r.tenantName ?? r.tenantId}</Descriptions.Item>}
-            <Descriptions.Item label={t('support.service')}>{t(`systems.${r.service}`, { defaultValue: r.service })}</Descriptions.Item>
-            <Descriptions.Item label={t('support.contact')}>{`${r.contact.name} <${r.contact.email}>${r.contact.phone ? ` · ${r.contact.phone}` : ''}`}</Descriptions.Item>
-            <Descriptions.Item label={t('support.created')}>{formatDateTime(r.createdAt, me.locale, me.timeZone)}</Descriptions.Item>
-            {r.responseDueAt && <Descriptions.Item label={t('support.responseDue')}>{formatDateTime(r.responseDueAt, me.locale, me.timeZone)}</Descriptions.Item>}
-            {r.assignedToName && <Descriptions.Item label={t('support.assignedTo')}>{r.assignedToName}</Descriptions.Item>}
-            {r.sku && <Descriptions.Item label={t('billing.col.sku')}>{`${r.sku} × ${r.seats ?? ''}`}</Descriptions.Item>}
-          </Descriptions>
+          <Facts>
+            {operator && <Fact label={t('support.tenant')}>{r.tenantName ?? r.tenantId}</Fact>}
+            <Fact label={t('support.service')}>{t(`systems.${r.service}`, { defaultValue: r.service })}</Fact>
+            <Fact label={t('support.contact')}>{`${r.contact.name} <${r.contact.email}>${r.contact.phone ? ` · ${r.contact.phone}` : ''}`}</Fact>
+            <Fact label={t('support.created')}>{formatDateTime(r.createdAt, me.locale, me.timeZone)}</Fact>
+            {r.responseDueAt && <Fact label={t('support.responseDue')}>{formatDateTime(r.responseDueAt, me.locale, me.timeZone)}</Fact>}
+            {r.assignedToName && <Fact label={t('support.assignedTo')}>{r.assignedToName}</Fact>}
+            {r.sku && <Fact label={t('billing.col.sku')}>{`${r.sku} × ${r.seats ?? ''}`}</Fact>}
+          </Facts>
           <Typography.Paragraph className="ba-pre">{r.description}</Typography.Paragraph>
           {operator && (
             <Space wrap>

@@ -289,3 +289,7 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Các chế độ xem của một danh sách có dạng tab gạch chân; hàng lệnh rồi tới hàng bộ lọc | `.ba-pivot`; Messages, Support, Setup, Roles, Groups, Health, Domains, Contacts, Sites | `Every_page_fits_the_screen`, `No_page_scrolls_sideways_or_fails_axe` |
 | Integrated apps chia năm tab, có địa chỉ riêng (`?tab=…`) | `IntegratedAppsPage` | các E2E ứng dụng tích hợp; bốn tab phụ nằm trong hai phép thử trên |
 | Nhãn cuối đường của biểu đồ không đè nhau | `LineChart`, `lib/spread.ts` | `spread.test.ts`; `Every_page_fits_the_screen` (đo chữ chồng nhau) |
+| Khung người dùng: hàng lệnh trên các tab, tab Tài khoản là các ô thông tin có liên kết "Quản lý…"; thông tin liên hệ sửa trong khung riêng | `UserPanel`, `Facts`, `ContactInfoDrawer` | `Turns_on_pronouns_and_sets_them_on_a_user`, `No_detail_operator_or_sign_in_page_scrolls_sideways` |
+| Khung nhóm chia ba tab Chung / Thành viên / Giấy phép | `GroupsPage` | E2E tạo nhóm (mở từng tab); `No_detail_operator_or_sign_in_page_scrolls_sideways` |
+| Khung thông báo, sự cố, yêu cầu hỗ trợ, tài khoản thanh toán, ứng dụng dùng cùng hàng lệnh và ô thông tin | `Facts`, `.ba-command-row` | `No_detail_operator_or_sign_in_page_scrolls_sideways`, `Every_page_fits_the_screen` |
+| Trang riêng của tên miền và của sản phẩm là bước cuối của đường dẫn, thay nút "Quay lại" | `PageTrail` | `No_detail_operator_or_sign_in_page_scrolls_sideways` |

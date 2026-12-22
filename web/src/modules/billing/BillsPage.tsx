@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { Facts } from "../../components/Facts";
 import {
   App,
   Button,
   DatePicker,
-  Descriptions,
   Select,
   Segmented,
   Space,
@@ -260,10 +260,7 @@ function PaymentMethods() {
         />
       )}
       {account?.ok && (
-        <Descriptions
-          bordered
-          size="small"
-          column={1}
+        <Facts
           items={[
             {
               key: "method",
@@ -338,10 +335,7 @@ export function BillingAccountsPage() {
         />
       )}
       {a && (
-        <Descriptions
-          bordered
-          size="small"
-          column={1}
+        <Facts
           items={[
             { key: "name", label: t("bills.account.name"), children: a.name },
             {

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
-import { App, Button, Descriptions, Drawer, Form, Input, InputNumber, List, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
+import { useState } from 'react';
+import { DeleteOutlined, KeyOutlined, StopOutlined, UnlockOutlined, UserDeleteOutlined } from '@ant-design/icons';
+import { App, Button, Drawer, Form, Input, InputNumber, List, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { can, canOnUser, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, usePriorityAccounts, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 import { FittingTabs } from '../../components/FittingTabs';
+import { Fact, Facts } from '../../components/Facts';
 import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
@@ -15,18 +17,11 @@ import { UserPhoto } from './UserPhoto';
 import { OffboardingWizard } from './OffboardingWizard';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
 import { AddressesDialog } from './AddressesDialog';
+import { ContactInfoDrawer, profileFields, profileValue } from './ContactInfoDrawer';
 import { RenameDialog } from './RenameDialog';
 import { UserGroupsDialog } from './UserGroupsDialog';
 import { UserRolesDialog } from './UserRolesDialog';
 import { ApiError, signInUrl } from '../../api/client';
-
-const profileFields = [
-  'displayName', 'givenName', 'familyName', 'jobTitle', 'department', 'office', 'mobilePhone', 'businessPhone', 'employeeId', 'usageLocation',
-  // BlueID 1.30 (B-24): saved only while the organization turns them on (Settings › Security & privacy).
-  'pronouns', 'namePronunciation',
-] as const;
-const maxLength: Partial<Record<(typeof profileFields)[number], number>> = { usageLocation: 2, pronouns: 40, namePronunciation: 100 };
-type ProfileField = (typeof profileFields)[number];
 
 /** One user (spec 6.2.4): account, licenses and apps, a tab per product, recent sign-ins. */
 export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => void }) {
@@ -60,12 +55,13 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
               </Button>
             )}
           </Space>
+          <UserActions me={me} detail={d} onDeleted={onClose} />
           <FittingTabs
             label={t('users.panel.section')}
             activeKey={section}
             onChange={setSection}
             items={[
-              { key: 'account', label: t('users.panel.account'), children: <AccountTab me={me} detail={d} onDeleted={onClose} onRetry={() => void user.refetch()} /> },
+              { key: 'account', label: t('users.panel.account'), children: <AccountTab me={me} detail={d} onRetry={() => void user.refetch()} onSignIns={can(me, 'UsersRead') ? () => setSection('signins') : undefined} /> },
               { key: 'licenses', label: t('users.panel.licenses'), children: <LicensesTab me={me} detail={d} onRetry={() => void user.refetch()} /> },
               ...d.products.map((p) => ({
                 key: `product:${p.key}`,
@@ -108,45 +104,38 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
   );
 }
 
-function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDetail; onDeleted: () => void; onRetry: () => void }) {
+/** Runs a BlueID action; a stale sign-in for a sensitive one goes through BlueID again (spec 8). */
+function useRun() {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  return (p: Promise<unknown>, saved = true) =>
+    p.then(
+      () => {
+        if (saved) void message.success(t('common.saved'));
+      },
+      (e: unknown) => {
+        if (e instanceof ApiError && e.code === 'reauth_required') window.location.assign(signInUrl(undefined, true));
+        else void message.error(errorText(t, e));
+      },
+    );
+}
+
+/** What can be done to the whole account, above the tabs as in the Microsoft 365 admin center. */
+function UserActions({ me, detail, onDeleted }: { me: Me; detail: UserDetail; onDeleted: () => void }) {
   const { t } = useTranslation();
   const { message, modal } = App.useApp();
   const caps = useCapabilities();
   const m = useUserMutations();
-  const [form] = Form.useForm<Record<ProfileField, string>>();
+  const run = useRun();
+  const [offboarding, setOffboarding] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const u = detail.user;
   const writable = canOnUser(me, 'UsersWrite', u);
   const securable = canOnUser(me, 'UsersResetPassword', u);
-  // Roles are a tenant-wide matter; a role over some units does not show them (docs/11 M-146).
-  const wide = can(me, 'UsersRead');
-  const groupsWritable = can(me, 'GroupsWrite');
-  const [managingGroups, setManagingGroups] = useState(false);
-  const rolesWritable = can(me, 'RolesWrite');
-  const [managingRoles, setManagingRoles] = useState(false);
   const self = u.id === me.sub;
   // Resource accounts never sign in (contract 8.6): no password, sign-in block, sessions or MFA to manage (docs/11 M-123).
   const resource = u.accountType === 'RESOURCE';
-  const [offboarding, setOffboarding] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const [managingAddresses, setManagingAddresses] = useState(false);
-
-  useEffect(() => {
-    form.setFieldsValue(Object.fromEntries(profileFields.map((f) => [f, (u[f] as string | null) ?? ''])) as Record<ProfileField, string>);
-  }, [form, u]);
-
-  const save = async (values: Record<ProfileField, string>) => {
-    const changes = Object.fromEntries(
-      profileFields.filter((f) => (values[f] ?? '') !== ((u[f] as string | null) ?? '')).map((f) => [f, values[f] === '' ? null : values[f]]),
-    );
-    if (Object.keys(changes).length === 0) return;
-    try {
-      await m.update.mutateAsync({ id: u.id, etag: detail.eTag ?? '', changes });
-      void message.success(t('common.saved'));
-    } catch (e) {
-      void message.error(errorText(t, e));
-    }
-  };
+  if (!writable && !securable) return null;
 
   const confirmDelete = () =>
     modal.confirm({
@@ -165,136 +154,211 @@ function AccountTab({ me, detail, onDeleted, onRetry }: { me: Me; detail: UserDe
       },
     });
 
-  /** Runs a BlueID action; a stale sign-in for a sensitive one goes through BlueID again (spec 8). */
-  const run = (p: Promise<unknown>, saved = true) =>
-    p.then(
-      () => {
-        if (saved) void message.success(t('common.saved'));
-      },
-      (e: unknown) => {
-        if (e instanceof ApiError && e.code === 'reauth_required') window.location.assign(signInUrl(undefined, true));
-        else void message.error(errorText(t, e));
-      },
-    );
-
-  const action = (key: 'resetPassword' | 'block' | 'unblock' | 'revokeSessions' | 'resetMfa', onClick?: () => void) => (
-    <GatedButton key={key} capability={caps.data?.[key]} disabled={self} onClick={onClick}>
-      {t(`users.${key}`)}
-    </GatedButton>
+  return (
+    <div className="ba-command-row">
+      <Space wrap className="ba-commands">
+        {!resource && securable && (
+          <GatedButton icon={<KeyOutlined />} capability={caps.data?.resetPassword} disabled={self} onClick={() => setResetting(true)}>
+            {t('users.resetPassword')}
+          </GatedButton>
+        )}
+        {!resource && writable && (
+          <GatedButton
+            icon={u.accountEnabled ? <StopOutlined /> : <UnlockOutlined />}
+            capability={caps.data?.[u.accountEnabled ? 'block' : 'unblock']}
+            disabled={self}
+            onClick={() => void run((u.accountEnabled ? m.block : m.unblock).mutateAsync(u.id))}
+          >
+            {t(u.accountEnabled ? 'users.block' : 'users.unblock')}
+          </GatedButton>
+        )}
+        {!resource && can(me, 'UsersWrite') && (
+          <Button icon={<UserDeleteOutlined />} disabled={self} onClick={() => setOffboarding(true)}>
+            {t('offboarding.open')}
+          </Button>
+        )}
+        {writable && (
+          <Button danger icon={<DeleteOutlined />} disabled={self} onClick={confirmDelete}>
+            {t('users.delete')}
+          </Button>
+        )}
+      </Space>
+      {offboarding && <OffboardingWizard me={me} userId={u.id} onClose={() => setOffboarding(false)} />}
+      {resetting && <ResetPasswordDialog userId={u.id} name={u.displayName} onClose={() => setResetting(false)} />}
+    </div>
   );
+}
+
+function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDetail; onRetry: () => void; onSignIns?: () => void }) {
+  const { t } = useTranslation();
+  const { message, modal } = App.useApp();
+  const caps = useCapabilities();
+  const m = useUserMutations();
+  const run = useRun();
+  const [open, setOpen] = useState<'groups' | 'roles' | 'rename' | 'addresses' | 'contact'>();
+  const close = () => setOpen(undefined);
+  const u = detail.user;
+  const name = u.displayName ?? u.userPrincipalName;
+  const writable = canOnUser(me, 'UsersWrite', u);
+  const securable = canOnUser(me, 'UsersResetPassword', u);
+  // Roles are a tenant-wide matter; a role over some units does not show them (docs/11 M-146).
+  const wide = can(me, 'UsersRead');
+  const self = u.id === me.sub;
+  const signsIn = u.accountType !== 'RESOURCE';
+  const contact = profileFields.filter((f) => profileValue(u, f) !== '');
+  const link = { size: 'small', type: 'link' } as const;
 
   return (
     <Space orientation="vertical" className="ba-full" size="large">
-      {(writable || securable) && (
-        <Space wrap>
-          {!resource && securable && action('resetPassword', () => setResetting(true))}
-          {writable && (
-            <GatedButton capability={caps.data?.changeUpn} onClick={() => setRenaming(true)}>
-              {t('users.rename.open')}
-            </GatedButton>
-          )}
-          {!resource && writable && (u.accountEnabled ? action('block', () => run(m.block.mutateAsync(u.id))) : action('unblock', () => run(m.unblock.mutateAsync(u.id))))}
-          {!resource && securable && action('revokeSessions', () =>
-            run(m.revokeSessions.mutateAsync(u.id).then((r) => void message.success(t('users.sessionsRevoked', { count: r.sessions }))), false),
-          )}
-          {!resource && securable && action('resetMfa', () =>
-            modal.confirm({
-              title: t('users.resetMfaTitle', { name: u.displayName }),
-              content: t('users.resetMfaBody'),
-              okText: t('users.resetMfa'),
-              cancelText: t('home.cancel'),
-              onOk: () => run(m.resetMfa.mutateAsync(u.id)),
-            }),
-          )}
-          {u.accountType !== 'RESOURCE' && can(me, 'UsersWrite') && (
-            <Button disabled={self} onClick={() => setOffboarding(true)}>
-              {t('offboarding.open')}
-            </Button>
-          )}
-          {writable && (
-            <Button danger disabled={self} onClick={confirmDelete}>
-              {t('users.delete')}
-            </Button>
-          )}
-        </Space>
-      )}
-      {offboarding && <OffboardingWizard me={me} userId={u.id} onClose={() => setOffboarding(false)} />}
-      {resetting && <ResetPasswordDialog userId={u.id} name={u.displayName} onClose={() => setResetting(false)} />}
-      {renaming && <RenameDialog userId={u.id} name={u.displayName} upn={u.userPrincipalName} onClose={() => setRenaming(false)} />}
-      <Form form={form} layout="vertical" disabled={!writable} onFinish={(v) => void save(v)}>
-        <div className="ba-form-grid">
-          {profileFields.map((f) => (
-            <Form.Item key={f} name={f} label={t(`users.field.${f}`)} rules={f === 'displayName' ? [{ required: true, message: t('users.required') }] : []}>
-              <Input maxLength={maxLength[f] ?? 256} />
-            </Form.Item>
-          ))}
-        </div>
-        {writable && (
-          <Button type="primary" htmlType="submit" loading={m.update.isPending}>
-            {t('home.save')}
-          </Button>
-        )}
-      </Form>
-      {resource && u.resource && <ResourceFields userId={u.id} etag={detail.eTag ?? ''} resource={u.resource} writable={writable} />}
-      <Descriptions column={1} size="small" bordered>
-        <Descriptions.Item label={t('users.addresses.label')}>
-          {(u.addresses ?? []).map((a) => (
-            <Tag key={a.address}>{a.address}</Tag>
-          ))}
-          {writable && caps.data?.aliases.available && (
-            <Button size="small" type="link" onClick={() => setManagingAddresses(true)}>
-              {t('users.addresses.open')}
-            </Button>
-          )}
-          {managingAddresses && <AddressesDialog user={u} onClose={() => setManagingAddresses(false)} />}
-        </Descriptions.Item>
-        <Descriptions.Item label={t('users.panel.manager')}>
-          {detail.manager.ok ? (detail.manager.value?.displayName ?? t('common.none')) : <SourceState result={detail.manager} systemName={t('systems.ID')} onRetry={onRetry} />}
-        </Descriptions.Item>
-        <Descriptions.Item label={t('users.panel.groups')}>
-          {detail.groups.ok ? (
-            <>
-              {(detail.groups.value ?? []).length === 0 ? t('common.none') : (detail.groups.value ?? []).map((g) => <Tag key={g.id}>{g.displayName}</Tag>)}
-              {groupsWritable && (
-                <Button size="small" type="link" onClick={() => setManagingGroups(true)}>
-                  {t('users.panel.manageGroups')}
+      <Facts>
+        <Fact
+          label={t('users.addresses.label')}
+          action={
+            writable && (
+              <>
+                <GatedButton {...link} capability={caps.data?.changeUpn} onClick={() => setOpen('rename')}>
+                  {t('users.rename.open')}
+                </GatedButton>
+                {caps.data?.aliases.available && (
+                  <Button {...link} onClick={() => setOpen('addresses')}>
+                    {t('users.addresses.open')}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        >
+          {(u.addresses ?? []).length === 0 ? u.userPrincipalName : (u.addresses ?? []).map((a) => <div key={a.address}>{a.address}</div>)}
+        </Fact>
+        {signsIn && (
+          <Fact
+            label={t('users.col.lastSignInAt')}
+            action={
+              onSignIns && (
+                <Button {...link} onClick={onSignIns}>
+                  {t('users.panel.viewSignIns')}
                 </Button>
-              )}
-              {managingGroups && <UserGroupsDialog userId={u.id} userName={u.displayName ?? u.userPrincipalName} groups={detail.groups.value ?? []} onClose={() => setManagingGroups(false)} />}
-            </>
+              )
+            }
+          >
+            {u.lastSignInAt ? formatDateTime(u.lastSignInAt, me.locale, me.timeZone) : t('common.none')}
+          </Fact>
+        )}
+        {signsIn && securable && (
+          <Fact
+            label={t('users.panel.sessions')}
+            action={
+              <GatedButton
+                {...link}
+                capability={caps.data?.revokeSessions}
+                disabled={self}
+                onClick={() => void run(m.revokeSessions.mutateAsync(u.id).then((r) => void message.success(t('users.sessionsRevoked', { count: r.sessions }))), false)}
+              >
+                {t('users.revokeSessions')}
+              </GatedButton>
+            }
+          >
+            {t('users.panel.sessionsHelp')}
+          </Fact>
+        )}
+        {signsIn && securable && (
+          <Fact
+            label={t('users.panel.mfa')}
+            action={
+              <GatedButton
+                {...link}
+                capability={caps.data?.resetMfa}
+                disabled={self}
+                onClick={() =>
+                  modal.confirm({
+                    title: t('users.resetMfaTitle', { name: u.displayName }),
+                    content: t('users.resetMfaBody'),
+                    okText: t('users.resetMfa'),
+                    cancelText: t('home.cancel'),
+                    onOk: () => run(m.resetMfa.mutateAsync(u.id)),
+                  })
+                }
+              >
+                {t('users.resetMfa')}
+              </GatedButton>
+            }
+          >
+            {t('users.panel.mfaHelp')}
+          </Fact>
+        )}
+        <Fact
+          label={t('users.panel.groups')}
+          action={
+            detail.groups.ok &&
+            can(me, 'GroupsWrite') && (
+              <Button {...link} onClick={() => setOpen('groups')}>
+                {t('users.panel.manageGroups')}
+              </Button>
+            )
+          }
+        >
+          {detail.groups.ok ? (
+            (detail.groups.value ?? []).map((g) => g.displayName).join(', ') || t('common.none')
           ) : (
             <SourceState result={detail.groups} systemName={t('systems.ID')} onRetry={onRetry} />
           )}
-        </Descriptions.Item>
+        </Fact>
         {wide && (
-          <Descriptions.Item label={t('users.panel.roles')}>
+          <Fact
+            label={t('users.panel.roles')}
+            action={
+              detail.roles.ok &&
+              can(me, 'RolesWrite') &&
+              !self && (
+                <Button {...link} onClick={() => setOpen('roles')}>
+                  {t('users.panel.manageRoles')}
+                </Button>
+              )
+            }
+          >
             {detail.roles.ok ? (
-              <>
-                {(detail.roles.value ?? []).length === 0 ? t('common.none') : (detail.roles.value ?? []).map((r) => <Tag key={r.id}>{t(`roles.name.${r.role}`, { defaultValue: r.role })}</Tag>)}
-                {rolesWritable && !self && (
-                  <Button size="small" type="link" onClick={() => setManagingRoles(true)}>
-                    {t('users.panel.manageRoles')}
-                  </Button>
-                )}
-                {managingRoles && <UserRolesDialog userId={u.id} userName={u.displayName ?? u.userPrincipalName} held={detail.roles.value ?? []} onClose={() => setManagingRoles(false)} />}
-              </>
+              (detail.roles.value ?? []).map((r) => t(`roles.name.${r.role}`, { defaultValue: r.role })).join(', ') || t('users.panel.noRoles')
             ) : (
               <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
             )}
-          </Descriptions.Item>
+          </Fact>
         )}
-        <Descriptions.Item label={t('users.col.createdAt')}>{formatDateTime(u.createdAt, me.locale, me.timeZone)}</Descriptions.Item>
-        <Descriptions.Item label={t('users.col.lastSignInAt')}>{formatDateTime(u.lastSignInAt, me.locale, me.timeZone)}</Descriptions.Item>
-      </Descriptions>
-      {detail.directReports.ok && (detail.directReports.value ?? []).length > 0 && (
-        <List
-          header={t('users.panel.directReports')}
-          size="small"
-          bordered
-          dataSource={detail.directReports.value ?? []}
-          renderItem={(r) => <List.Item>{r.displayName}</List.Item>}
-        />
-      )}
+        <Fact label={t('users.panel.manager')}>
+          {detail.manager.ok ? (detail.manager.value?.displayName ?? t('common.none')) : <SourceState result={detail.manager} systemName={t('systems.ID')} onRetry={onRetry} />}
+        </Fact>
+        <Fact label={t('users.col.createdAt')}>{formatDateTime(u.createdAt, me.locale, me.timeZone)}</Fact>
+        {detail.directReports.ok && (detail.directReports.value ?? []).length > 0 && (
+          <Fact wide label={t('users.panel.directReports')}>
+            {(detail.directReports.value ?? []).map((r) => r.displayName).join(', ')}
+          </Fact>
+        )}
+        <Fact
+          wide
+          label={t('users.panel.contact')}
+          action={
+            writable && (
+              <Button {...link} onClick={() => setOpen('contact')}>
+                {t('users.panel.manageContact')}
+              </Button>
+            )
+          }
+        >
+          <div className="ba-contact">
+            {contact.map((f) => (
+              <div key={f}>
+                <Typography.Text type="secondary">{t(`users.field.${f}`)}</Typography.Text>
+                <div>{profileValue(u, f)}</div>
+              </div>
+            ))}
+          </div>
+        </Fact>
+      </Facts>
+      {u.resource && <ResourceFields userId={u.id} etag={detail.eTag ?? ''} resource={u.resource} writable={writable} />}
+      {open === 'rename' && <RenameDialog userId={u.id} name={u.displayName} upn={u.userPrincipalName} onClose={close} />}
+      {open === 'addresses' && <AddressesDialog user={u} onClose={close} />}
+      {open === 'groups' && <UserGroupsDialog userId={u.id} userName={name} groups={detail.groups.value ?? []} onClose={close} />}
+      {open === 'roles' && <UserRolesDialog userId={u.id} userName={name} held={detail.roles.value ?? []} onClose={close} />}
+      {open === 'contact' && <ContactInfoDrawer user={u} etag={detail.eTag ?? ''} onClose={close} />}
     </Space>
   );
 }

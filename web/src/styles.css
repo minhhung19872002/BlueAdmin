@@ -254,6 +254,9 @@ body,
 .ba-link-cell {
   padding-inline: 0;
   height: auto;
+  justify-content: start;
+  text-align: start;
+  white-space: normal;
 }
 
 .ba-form-grid {
@@ -264,6 +267,43 @@ body,
 
 .ba-form-grid > * {
   min-width: 0;
+}
+
+/* A detail panel's facts: two columns, each with the link that changes it. */
+.ba-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 24px;
+  margin: 0;
+}
+
+.ba-fact {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ba-fact-wide {
+  grid-column: 1 / -1;
+}
+
+.ba-fact dt {
+  font-weight: 600;
+  margin-block-end: 4px;
+}
+
+.ba-fact dd {
+  margin: 0;
+}
+
+.ba-fact-action .ant-btn-link {
+  padding-inline: 0;
+  margin-inline-end: 16px;
+}
+
+.ba-contact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+  gap: 12px 24px;
 }
 
 /* A heading or a notice inside the grid starts its own row. */

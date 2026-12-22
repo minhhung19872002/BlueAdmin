@@ -133,7 +133,11 @@ function IncidentDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () =
             <Tag>{t(`health.classification.${i.classification}`)}</Tag>
             {i.autoDetected && <Tag>{t('health.autoDetected')}</Tag>}
           </Space>
-          <WatchIncidentButton id={i.id} />
+          <div className="ba-command-row">
+            <Space className="ba-commands">
+              <WatchIncidentButton id={i.id} />
+            </Space>
+          </div>
           <Typography.Text>
             {t('health.started', { at: formatDateTime(i.startAt, me.locale, me.timeZone) })}
             {i.endAt && ` · ${t('health.ended', { at: formatDateTime(i.endAt, me.locale, me.timeZone) })}`}

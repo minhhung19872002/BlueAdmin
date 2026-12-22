@@ -280,7 +280,7 @@ function SignedInApp() {
           )}
           {data.permissions.includes("GroupsRead") && (
             <>
-              <Route path="/groups" element={<GroupsPage />} />
+              <Route path="/groups" element={<GroupsPage me={data} />} />
               <Route
                 path="/groups/resources"
                 element={<ResourcesPage me={data} />}
@@ -291,7 +291,7 @@ function SignedInApp() {
               {data.permissions.includes("GroupsWrite") && (
                 <Route path="/groups/deleted" element={<DeletedGroupsPage me={data} />} />
               )}
-              <Route path="/groups/:id" element={<GroupsPage />} />
+              <Route path="/groups/:id" element={<GroupsPage me={data} />} />
             </>
           )}
           {data.permissions.includes("RolesRead") && (

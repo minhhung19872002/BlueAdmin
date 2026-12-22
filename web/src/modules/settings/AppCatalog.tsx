@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { Fact, Facts } from "../../components/Facts";
 import {
   Alert,
   App,
   Button,
   Card,
-  Descriptions,
   Form,
   Input,
   Modal,
@@ -230,27 +230,27 @@ function AddCatalogApp({
           title={t("apps.catalog.unverifiedHelp")}
         />
       )}
-      <Descriptions column={1} size="small">
-        <Descriptions.Item label={t("apps.external.publisher")}>
+      <Facts>
+        <Fact label={t("apps.external.publisher")}>
           <Publisher app={app} />
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.permissions")}>
+        </Fact>
+        <Fact label={t("apps.catalog.permissions")}>
           {app.scopes.join(", ") || "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.adminPermissions")}>
+        </Fact>
+        <Fact label={t("apps.catalog.adminPermissions")}>
           {app.adminConsentScopes.join(", ") ||
             t("apps.catalog.noAdminPermissions")}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.homepage")}>
+        </Fact>
+        <Fact label={t("apps.catalog.homepage")}>
           {link(app.homepageUrl)}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.privacy")}>
+        </Fact>
+        <Fact label={t("apps.catalog.privacy")}>
           {link(app.privacyUrl)}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.terms")}>
+        </Fact>
+        <Fact label={t("apps.catalog.terms")}>
           {link(app.termsUrl)}
-        </Descriptions.Item>
-      </Descriptions>
+        </Fact>
+      </Facts>
       <Typography.Paragraph type="secondary">
         {t("apps.catalog.addHelp")}
       </Typography.Paragraph>

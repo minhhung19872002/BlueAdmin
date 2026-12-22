@@ -1,6 +1,6 @@
-import { Button, Spin, Table, Typography } from 'antd';
+import { Spin, Table, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import { usePatchSettings, useProductSettings, useServices } from '../../api/products';
 import { DescriptorForm } from '../../components/DescriptorForm';
@@ -45,8 +45,6 @@ export function ServicesPage({ me }: { me: Me }) {
 }
 
 function ProductSettingsView({ me, product }: { me: Me; product: string }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
   const settings = useProductSettings(product);
   const patch = usePatchSettings(product);
   if (settings.isPending) return <Spin />;
@@ -54,9 +52,6 @@ function ProductSettingsView({ me, product }: { me: Me; product: string }) {
   const d = settings.data;
   return (
     <div className="ba-page">
-      <Button type="link" className="ba-link-cell" onClick={() => navigate('/settings/services')}>
-        {t('common.back')}
-      </Button>
       <Typography.Title level={1} className="ba-h1">
         {d.name}
       </Typography.Title>

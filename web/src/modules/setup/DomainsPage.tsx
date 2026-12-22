@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
+import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain } from '../../api/billing';
@@ -143,16 +143,14 @@ function DomainRecords({ domain }: { domain: string }) {
   const d: DnsRecords | undefined = dns.data;
   return (
     <div className="ba-page">
-      <Button type="link" className="ba-link-cell" onClick={() => navigate('/setup/domains')}>
-        {t('common.back')}
-      </Button>
       <Typography.Title level={1} className="ba-h1">
         {domain}
       </Typography.Title>
-      <Space wrap className="ba-toolbar">
+      <div className="ba-command-row">
+      <Space wrap className="ba-toolbar ba-commands">
         <Switch checked={check} onChange={setCheck} aria-label={t('domains.checkNow')} />
         <Typography.Text>{t('domains.checkNow')}</Typography.Text>
-        <Button onClick={() => void dns.refetch()} loading={dns.isFetching}>
+        <Button icon={<ReloadOutlined />} onClick={() => void dns.refetch()} loading={dns.isFetching}>
           {t('users.refresh')}
         </Button>
         <Button icon={<DownloadOutlined />} href={`/api/domains/${encodeURIComponent(domain)}/records.txt`}>
@@ -207,6 +205,7 @@ function DomainRecords({ domain }: { domain: string }) {
           </>
         )}
       </Space>
+      </div>
       {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon title={t('domains.verifyHelp')} />}
       {d && check && (
         <Alert

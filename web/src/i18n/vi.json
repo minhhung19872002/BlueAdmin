@@ -781,7 +781,15 @@
       "roleAssigned": "Đã gán {{role}}",
       "roleRemoved": "Đã bỏ {{role}}",
       "scoped": "Giới hạn trong một đơn vị tổ chức — đổi ở trang Vai trò",
-      "usage": "Sử dụng"
+      "usage": "Sử dụng",
+      "viewSignIns": "Xem các lần đăng nhập gần đây",
+      "sessions": "Phiên đăng nhập",
+      "sessionsHelp": "Đăng xuất người này khỏi mọi thiết bị.",
+      "mfa": "Xác thực nhiều yếu tố",
+      "mfaHelp": "Bắt người này thiết lập lại các cách xác thực.",
+      "noRoles": "Không có vai trò quản trị",
+      "contact": "Thông tin liên hệ",
+      "manageContact": "Quản lý thông tin liên hệ"
     },
     "deleted": {
       "help": "Người dùng đã xoá khôi phục được trong 30 ngày, sau đó bị xoá hẳn.",
@@ -1051,7 +1059,10 @@
       "create": "Tạo nhóm",
       "partly": "Đã tạo {{name}}, nhưng không thêm được {{count}} chủ nhóm hoặc thành viên. Hãy thêm ở khung của nhóm."
     },
-    "mailHelp": "Địa chỉ này thay cho địa chỉ hiện tại. Thư gửi tới địa chỉ cũ không còn tới nhóm."
+    "mailHelp": "Địa chỉ này thay cho địa chỉ hiện tại. Thư gửi tới địa chỉ cũ không còn tới nhóm.",
+    "general": "Chung",
+    "viewMembers": "Xem chủ sở hữu và thành viên",
+    "description": "Mô tả"
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",

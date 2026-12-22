@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Card, Descriptions, Input, Space, Spin, Switch, Table, Typography } from 'antd';
+import { App, Button, Card, Input, Space, Spin, Switch, Table, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useOrgProfile, useSaveOrgPrefs, type Tile } from '../../api/products';
@@ -7,6 +7,7 @@ import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { SettingsList, type Setting } from '../../components/SettingsList';
 import { OrgSettingsHeader } from './OrgSettingsHeader';
+import { Fact, Facts } from '../../components/Facts';
 import { ErrorView } from '../../components/Pages';
 import { BrandingForm, EditOrgModal } from './OrgForms';
 import { NotificationSenderCard } from './NotificationSender';
@@ -52,31 +53,31 @@ export function OrgProfilePage() {
         <Card>
           {editButton}
           {tenant.ok && tenant.value ? (
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label={t('settings.profile.name')}>{d!.settings.value?.name ?? tenant.value.name}</Descriptions.Item>
-              <Descriptions.Item label={t('settings.profile.locale')}>{d!.settings.value?.defaultLocale ?? tenant.value.defaultLocale ?? ''}</Descriptions.Item>
-              <Descriptions.Item label={t('settings.profile.timeZone')}>{d!.settings.value?.defaultTimeZone ?? tenant.value.defaultTimeZone ?? ''}</Descriptions.Item>
-              <Descriptions.Item label={t('settings.profile.dataRegion')}>{d!.settings.value?.dataRegion ?? tenant.value.dataRegion ?? ''}</Descriptions.Item>
+            <Facts>
+              <Fact label={t('settings.profile.name')}>{d!.settings.value?.name ?? tenant.value.name}</Fact>
+              <Fact label={t('settings.profile.locale')}>{d!.settings.value?.defaultLocale ?? tenant.value.defaultLocale ?? ''}</Fact>
+              <Fact label={t('settings.profile.timeZone')}>{d!.settings.value?.defaultTimeZone ?? tenant.value.defaultTimeZone ?? ''}</Fact>
+              <Fact label={t('settings.profile.dataRegion')}>{d!.settings.value?.dataRegion ?? tenant.value.dataRegion ?? ''}</Fact>
               {d!.settings.value?.profile && (
                 <>
-                  <Descriptions.Item label={t('settings.profile.address')}>
+                  <Fact label={t('settings.profile.address')}>
                     {['street', 'city', 'region', 'postalCode', 'country']
                       .map((k) => d!.settings.value!.profile![k])
                       .filter(Boolean)
                       .join(', ')}
-                  </Descriptions.Item>
-                  <Descriptions.Item label={t('settings.profile.technicalContact')}>
+                  </Fact>
+                  <Fact label={t('settings.profile.technicalContact')}>
                     {[d!.settings.value.profile.technicalContactName, d!.settings.value.profile.technicalContactEmail].filter(Boolean).join(' · ')}
-                  </Descriptions.Item>
-                  <Descriptions.Item label={t('settings.profile.helpdesk')}>
+                  </Fact>
+                  <Fact label={t('settings.profile.helpdesk')}>
                     {(() => {
                       const h = d!.settings.value.profile.helpdesk;
                       return h ? [h.title, h.phone, h.email, h.url].filter(Boolean).join(' · ') : t('settings.profile.helpdeskNone');
                     })()}
-                  </Descriptions.Item>
+                  </Fact>
                 </>
               )}
-            </Descriptions>
+            </Facts>
           ) : (
             <SourceState result={tenant} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />
           )}

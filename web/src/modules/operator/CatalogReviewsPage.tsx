@@ -4,7 +4,6 @@ import {
   App,
   Button,
   Card,
-  Descriptions,
   Empty,
   Form,
   Input,
@@ -22,6 +21,7 @@ import {
   type CatalogReview,
 } from "../../api/apps";
 import { errorText } from "../../components/Gated";
+import { Fact, Facts } from "../../components/Facts";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
 
@@ -138,43 +138,43 @@ function ReviewCard({ r }: { r: CatalogReview }) {
           title={t("catalogReview.first")}
         />
       )}
-      <Descriptions column={1} size="small">
-        <Descriptions.Item label={t("apps.external.publisher")}>
+      <Facts>
+        <Fact label={t("apps.external.publisher")}>
           {r.publisher}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("catalogReview.name")}>
+        </Fact>
+        <Fact label={t("catalogReview.name")}>
           {r.application} {changed(r.application, p?.application)}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.listing.description")}>
+        </Fact>
+        <Fact label={t("apps.listing.description")}>
           {r.description ?? "—"} {changed(r.description, p?.description)}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.category")}>
+        </Fact>
+        <Fact label={t("apps.catalog.category")}>
           {t(`apps.catalog.categories.${r.category}`)}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.permissions")}>
+        </Fact>
+        <Fact label={t("apps.catalog.permissions")}>
           {r.scopes.join(", ")} {changed(r.scopes, p?.scopes)}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("catalogReview.redirectUris")}>
+        </Fact>
+        <Fact label={t("catalogReview.redirectUris")}>
           {r.redirectUris.join(", ")} {changed(r.redirectUris, p?.redirectUris)}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.homepage")}>
+        </Fact>
+        <Fact label={t("apps.catalog.homepage")}>
           {r.homepageUrl ?? "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.privacy")}>
+        </Fact>
+        <Fact label={t("apps.catalog.privacy")}>
           {r.privacyUrl ?? "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("apps.catalog.terms")}>
+        </Fact>
+        <Fact label={t("apps.catalog.terms")}>
           {r.termsUrl ?? "—"}
-        </Descriptions.Item>
-        <Descriptions.Item label={t("catalogReview.submitted")}>
+        </Fact>
+        <Fact label={t("catalogReview.submitted")}>
           {new Date(r.submittedAt).toLocaleString(i18n.language)}
-        </Descriptions.Item>
+        </Fact>
         {r.reviewReason && (
-          <Descriptions.Item label={t("catalogReview.reason")}>
+          <Fact label={t("catalogReview.reason")}>
             {r.reviewReason}
-          </Descriptions.Item>
+          </Fact>
         )}
-      </Descriptions>
+      </Facts>
       {r.status === "PENDING_REVIEW" && (
         <Space wrap className="ba-pager">
           <Button

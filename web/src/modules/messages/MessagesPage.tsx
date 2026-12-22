@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { App, Button, Checkbox, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
-import { SettingOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
+import { InboxOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
@@ -165,13 +165,15 @@ function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
       {post.isError && <ErrorView error={post.error} />}
       {p && (
         <Space orientation="vertical" className="ba-full">
-          <Space wrap>
+          <div className="ba-command-row">
+          <Space wrap className="ba-commands">
             <Button icon={p.favorite ? <StarFilled /> : <StarOutlined />} aria-pressed={p.favorite} onClick={() => void act({ favorite: !p.favorite })}>
               {t('messages.favorite')}
             </Button>
-            <Button onClick={() => void act({ archived: !p.archived })}>{t(p.archived ? 'messages.unarchive' : 'messages.archive')}</Button>
-            <Button onClick={() => setShare(true)}>{t('messages.share')}</Button>
+            <Button icon={<InboxOutlined />} onClick={() => void act({ archived: !p.archived })}>{t(p.archived ? 'messages.unarchive' : 'messages.archive')}</Button>
+            <Button icon={<ShareAltOutlined />} onClick={() => setShare(true)}>{t('messages.share')}</Button>
           </Space>
+          </div>
           <Space wrap>
             <Tag>{t(`messages.categories.${p.category}`)}</Tag>
             {p.tags.map((x) => (

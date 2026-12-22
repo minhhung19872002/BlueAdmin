@@ -3,7 +3,6 @@ import {
   App,
   Button,
   Card,
-  Descriptions,
   Drawer,
   Form,
   Input,
@@ -32,6 +31,7 @@ import { ApiError, signInUrl } from "../../api/client";
 import { useGroups } from "../../api/groups";
 import { FittingTabs } from "../../components/FittingTabs";
 import { errorText } from "../../components/Gated";
+import { Facts } from "../../components/Facts";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
 import { UserPicker } from "../../components/UserPicker";
@@ -177,9 +177,7 @@ export function IntegratedAppsPage() {
             title={<h2 className="ba-card-title">{t("apps.idp.title")}</h2>}
           >
             <Typography.Paragraph>{t("apps.idp.help")}</Typography.Paragraph>
-            <Descriptions
-              column={1}
-              size="small"
+            <Facts
               items={[
                 {
                   key: "entity",
@@ -416,9 +414,7 @@ function AppDrawer({
   return (
     <Drawer open title={row.name} onClose={onClose} size="large">
       <Space orientation="vertical" className="ba-full" size="large">
-        <Descriptions
-          column={1}
-          size="small"
+        <Facts
           items={[
             {
               key: "kind",

@@ -781,7 +781,15 @@
       "roleAssigned": "{{role}} assigned",
       "roleRemoved": "{{role}} removed",
       "scoped": "Limited to an organizational unit — change it on the Roles page",
-      "usage": "Usage"
+      "usage": "Usage",
+      "viewSignIns": "View recent sign-ins",
+      "sessions": "Sessions",
+      "sessionsHelp": "Sign this person out of every device.",
+      "mfa": "Multifactor authentication",
+      "mfaHelp": "Make this person set up their sign-in methods again.",
+      "noRoles": "No admin roles",
+      "contact": "Contact information",
+      "manageContact": "Manage contact information"
     },
     "deleted": {
       "help": "Deleted users can be restored for 30 days, then they are removed for good.",
@@ -1051,7 +1059,10 @@
       "create": "Create group",
       "partly": "{{name}} was created, but {{count}} owners or members could not be added. Add them from the group's panel."
     },
-    "mailHelp": "This replaces the current address. Mail sent to the old address no longer reaches the group."
+    "mailHelp": "This replaces the current address. Mail sent to the old address no longer reaches the group.",
+    "general": "General",
+    "viewMembers": "View owners and members",
+    "description": "Description"
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",

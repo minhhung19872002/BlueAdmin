@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
+import type { Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { SourceState } from '../../components/SourceState';
+import { Fact, Facts } from '../../components/Facts';
+import { FittingTabs } from '../../components/FittingTabs';
 import { GatedButton, errorText } from '../../components/Gated';
 import { UserPicker } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
+import { formatDateTime } from '../../lib/format';
 
 const types = ['', 'SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION', 'DYNAMIC'];
 
 /** Active teams and groups (spec 6.3). */
-export function GroupsPage() {
+export function GroupsPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams();
@@ -108,7 +112,7 @@ export function GroupsPage() {
           {t('common.next')}
         </Button>
       </Space>
-      {id && <GroupPanel id={id} onClose={() => navigate('/groups')} />}
+      {id && <GroupPanel me={me} id={id} onClose={() => navigate('/groups')} />}
       {creating && (
         <CreateGroupDrawer
           onClose={() => setCreating(false)}
@@ -122,7 +126,7 @@ export function GroupsPage() {
   );
 }
 
-function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
+function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { message, modal } = App.useApp();
   const group = useGroup(id);
@@ -132,6 +136,7 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const [adding, setAdding] = useState<string>();
   const [owner, setOwner] = useState<string>();
   const [editing, setEditing] = useState(false);
+  const [section, setSection] = useState('general');
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const d = group.data;
   const canEditMembers = !!d?.capabilities.members.available && d.group.membership !== 'DYNAMIC';
@@ -151,146 +156,191 @@ function GroupPanel({ id, onClose }: { id: string; onClose: () => void }) {
       {group.isPending && <Spin />}
       {group.isError && <ErrorView error={group.error} onRetry={() => void group.refetch()} />}
       {d && (
-        <Space orientation="vertical" className="ba-full" size="large">
+        <>
           <Space wrap>
             <Tag>{t(`groups.type.${d.group.membership === 'DYNAMIC' ? 'DYNAMIC' : d.group.type}`, { defaultValue: d.group.type })}</Tag>
             {d.group.mail && <Typography.Text copyable>{d.group.mail}</Typography.Text>}
           </Space>
-          <GroupExpiry id={id} name={d.group.displayName} canRenew={d.capabilities.edit.available} />
-          <Space wrap>
-            <GatedButton capability={d.capabilities.edit} onClick={() => setEditing(true)}>
-              {t('groups.edit')}
-            </GatedButton>
-            <GatedButton
-              capability={d.capabilities.delete}
-              danger
-              onClick={() =>
-                modal.confirm({
-                  title: t('groups.deleteTitle', { name: d.group.displayName }),
-                  content: t('groups.deleteBody'),
-                  okText: t('groups.delete'),
-                  okButtonProps: { danger: true },
-                  cancelText: t('home.cancel'),
-                  onOk: () => admin.remove.mutateAsync(id).then(onClose, fail),
-                })
-              }
-            >
-              {t('groups.delete')}
-            </GatedButton>
-          </Space>
-          {d.group.membership === 'DYNAMIC' && <Typography.Text type="secondary">{t('groups.dynamicHelp')}</Typography.Text>}
-          <Typography.Title level={3} className="ba-h3">
-            {t('groups.members')}
-          </Typography.Title>
-          {canEditMembers && (
-            <Space.Compact block>
-              <UserPicker value={adding} onChange={setAdding} label={t('groups.addMember')} />
-              <Button type="primary" disabled={!adding} loading={members.add.isPending} onClick={() => void add()}>
-                {t('groups.addMember')}
-              </Button>
-            </Space.Compact>
-          )}
-          {!d.members.ok && <SourceState result={d.members} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
-          <List
-            bordered
-            size="small"
-            dataSource={d.members.value ?? []}
-            pagination={(d.members.value ?? []).length > 50 && { pageSize: 50, showSizeChanger: false, size: 'small' }}
-            locale={{ emptyText: t('groups.noMembers') }}
-            renderItem={(m) => (
-              <List.Item
-                actions={
-                  canEditMembers
-                    ? [
-                        <Popconfirm
-                          key="r"
-                          title={t('groups.removeMemberConfirm', { name: m.displayName ?? m.id })}
-                          okText={t('groups.removeMember')}
-                          cancelText={t('home.cancel')}
-                          onConfirm={() => members.remove.mutateAsync({ groupId: id, id: m.id }).catch((e: unknown) => void message.error(errorText(t, e)))}
+          <div className="ba-command-row">
+            <Space wrap className="ba-commands">
+              <GatedButton icon={<EditOutlined />} capability={d.capabilities.edit} onClick={() => setEditing(true)}>
+                {t('groups.edit')}
+              </GatedButton>
+              <GatedButton
+                capability={d.capabilities.delete}
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() =>
+                  modal.confirm({
+                    title: t('groups.deleteTitle', { name: d.group.displayName }),
+                    content: t('groups.deleteBody'),
+                    okText: t('groups.delete'),
+                    okButtonProps: { danger: true },
+                    cancelText: t('home.cancel'),
+                    onOk: () => admin.remove.mutateAsync(id).then(onClose, fail),
+                  })
+                }
+              >
+                {t('groups.delete')}
+              </GatedButton>
+            </Space>
+          </div>
+          <FittingTabs
+            label={t('users.panel.section')}
+            activeKey={section}
+            onChange={setSection}
+            items={[
+              {
+                key: 'general',
+                label: t('groups.general'),
+                children: (
+                  <>
+                    <Facts>
+                      <Fact label={t('groups.col.name')}>{d.group.displayName}</Fact>
+                      <Fact label={t('groups.col.mail')}>{d.group.mail ?? t('common.none')}</Fact>
+                      <Fact label={t('groups.owners')} action={<Button size="small" type="link" onClick={() => setSection('members')}>{t('groups.viewMembers')}</Button>}>
+                        {d.owners.ok ? (
+                          (d.owners.value ?? []).map((o) => o.displayName ?? o.id).join(', ') || t('common.none')
+                        ) : (
+                          <SourceState result={d.owners} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />
+                        )}
+                      </Fact>
+                      {d.group.visibility && <Fact label={t('groups.col.visibility')}>{t(`groups.visibility.${d.group.visibility}`, { defaultValue: d.group.visibility })}</Fact>}
+                      {d.group.createdAt && <Fact label={t('users.col.createdAt')}>{formatDateTime(d.group.createdAt, me.locale, me.timeZone)}</Fact>}
+                      <Fact wide label={t('groups.description')}>{d.group.description || t('common.none')}</Fact>
+                    </Facts>
+                    <GroupExpiry id={id} name={d.group.displayName} canRenew={d.capabilities.edit.available} />
+                  </>
+                ),
+              },
+              {
+                key: 'members',
+                label: t('groups.members'),
+                children: (
+                  <Space orientation="vertical" className="ba-full" size="middle">
+                  <Typography.Title level={3} className="ba-h3">
+                    {t('groups.owners')}
+                  </Typography.Title>
+                  {!d.owners.ok && <SourceState result={d.owners} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
+                  {d.capabilities.owners.available && (
+                    <Space.Compact block>
+                      <UserPicker value={owner} onChange={setOwner} label={t('groups.addOwner')} />
+                      <Button
+                        type="primary"
+                        disabled={!owner}
+                        loading={admin.addOwner.isPending}
+                        onClick={() => void admin.addOwner.mutateAsync({ id, userId: owner! }).then(() => setOwner(undefined), fail)}
+                      >
+                        {t('groups.addOwner')}
+                      </Button>
+                    </Space.Compact>
+                  )}
+                  <List
+                    bordered
+                    size="small"
+                    dataSource={d.owners.value ?? []}
+                    locale={{ emptyText: t('common.none') }}
+                    renderItem={(o) => (
+                      <List.Item
+                        actions={
+                          d.capabilities.owners.available
+                            ? [
+                                <Button key="r" size="small" type="link" danger onClick={() => void admin.removeOwner.mutateAsync({ id, userId: o.id }).catch(fail)}>
+                                  {t('groups.removeMember')}
+                                </Button>,
+                              ]
+                            : []
+                        }
+                      >
+                        {o.displayName ?? o.id}
+                      </List.Item>
+                    )}
+                  />
+                  {d.capabilities.owners.awaitingRequest && <GatedButton capability={d.capabilities.owners}>{t('groups.editOwners')}</GatedButton>}
+                  <Typography.Title level={3} className="ba-h3">
+                    {t('groups.members')}
+                  </Typography.Title>
+                  {d.group.membership === 'DYNAMIC' && <Typography.Text type="secondary">{t('groups.dynamicHelp')}</Typography.Text>}
+                  {canEditMembers && (
+                    <Space.Compact block>
+                      <UserPicker value={adding} onChange={setAdding} label={t('groups.addMember')} />
+                      <Button type="primary" disabled={!adding} loading={members.add.isPending} onClick={() => void add()}>
+                        {t('groups.addMember')}
+                      </Button>
+                    </Space.Compact>
+                  )}
+                  {!d.members.ok && <SourceState result={d.members} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
+                  <List
+                    bordered
+                    size="small"
+                    dataSource={d.members.value ?? []}
+                    pagination={(d.members.value ?? []).length > 50 && { pageSize: 50, showSizeChanger: false, size: 'small' }}
+                    locale={{ emptyText: t('groups.noMembers') }}
+                    renderItem={(m) => (
+                      <List.Item
+                        actions={
+                          canEditMembers
+                            ? [
+                                <Popconfirm
+                                  key="r"
+                                  title={t('groups.removeMemberConfirm', { name: m.displayName ?? m.id })}
+                                  okText={t('groups.removeMember')}
+                                  cancelText={t('home.cancel')}
+                                  onConfirm={() => members.remove.mutateAsync({ groupId: id, id: m.id }).catch((e: unknown) => void message.error(errorText(t, e)))}
+                                >
+                                  <Button size="small" type="link" danger>
+                                    {t('groups.removeMember')}
+                                  </Button>
+                                </Popconfirm>,
+                              ]
+                            : []
+                        }
+                      >
+                        <List.Item.Meta title={m.displayName ?? m.id} description={m.mail} />
+                        <Tag>{t(`groups.memberType.${m.type}`, { defaultValue: m.type })}</Tag>
+                      </List.Item>
+                    )}
+                  />
+                  </Space>
+                ),
+              },
+              {
+                key: 'licenses',
+                label: t('groups.licenses'),
+                children: (
+                  <Space orientation="vertical" className="ba-full" size="middle">
+                  <Typography.Text type="secondary">{t('groups.licensesHelp')}</Typography.Text>
+                  {!d.licenses.ok && <SourceState result={d.licenses} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
+                  {d.licenses.ok && (
+                    <List
+                      bordered
+                      size="small"
+                      dataSource={options.data?.options ?? []}
+                      renderItem={(o) => (
+                        <List.Item
+                          actions={[
+                            <Switch
+                              key="s"
+                              aria-label={`${o.productName ?? o.product} ${o.sku}`}
+                              checked={(d.licenses.value ?? []).includes(o.sku)}
+                              disabled={!d.capabilities.licenses.available}
+                              loading={admin.license.isPending && admin.license.variables?.sku === o.sku}
+                              onChange={(assign) => void admin.license.mutateAsync({ id, sku: o.sku, assign }).catch(fail)}
+                            />,
+                          ]}
                         >
-                          <Button size="small" type="link" danger>
-                            {t('groups.removeMember')}
-                          </Button>
-                        </Popconfirm>,
-                      ]
-                    : []
-                }
-              >
-                <List.Item.Meta title={m.displayName ?? m.id} description={m.mail} />
-                <Tag>{t(`groups.memberType.${m.type}`, { defaultValue: m.type })}</Tag>
-              </List.Item>
-            )}
+                          <List.Item.Meta title={o.productName ?? o.product} description={o.sku} />
+                        </List.Item>
+                      )}
+                    />
+                  )}
+                  </Space>
+                ),
+              },
+            ]}
           />
-          <Typography.Title level={3} className="ba-h3">
-            {t('groups.owners')}
-          </Typography.Title>
-          {!d.owners.ok && <SourceState result={d.owners} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
-          {d.capabilities.owners.available && (
-            <Space.Compact block>
-              <UserPicker value={owner} onChange={setOwner} label={t('groups.addOwner')} />
-              <Button
-                type="primary"
-                disabled={!owner}
-                loading={admin.addOwner.isPending}
-                onClick={() => void admin.addOwner.mutateAsync({ id, userId: owner! }).then(() => setOwner(undefined), fail)}
-              >
-                {t('groups.addOwner')}
-              </Button>
-            </Space.Compact>
-          )}
-          <List
-            bordered
-            size="small"
-            dataSource={d.owners.value ?? []}
-            locale={{ emptyText: t('common.none') }}
-            renderItem={(o) => (
-              <List.Item
-                actions={
-                  d.capabilities.owners.available
-                    ? [
-                        <Button key="r" size="small" type="link" danger onClick={() => void admin.removeOwner.mutateAsync({ id, userId: o.id }).catch(fail)}>
-                          {t('groups.removeMember')}
-                        </Button>,
-                      ]
-                    : []
-                }
-              >
-                {o.displayName ?? o.id}
-              </List.Item>
-            )}
-          />
-          {d.capabilities.owners.awaitingRequest && <GatedButton capability={d.capabilities.owners}>{t('groups.editOwners')}</GatedButton>}
-          <Typography.Title level={3} className="ba-h3">
-            {t('groups.licenses')}
-          </Typography.Title>
-          <Typography.Text type="secondary">{t('groups.licensesHelp')}</Typography.Text>
-          {!d.licenses.ok && <SourceState result={d.licenses} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
-          {d.licenses.ok && (
-            <List
-              bordered
-              size="small"
-              dataSource={options.data?.options ?? []}
-              renderItem={(o) => (
-                <List.Item
-                  actions={[
-                    <Switch
-                      key="s"
-                      aria-label={`${o.productName ?? o.product} ${o.sku}`}
-                      checked={(d.licenses.value ?? []).includes(o.sku)}
-                      disabled={!d.capabilities.licenses.available}
-                      loading={admin.license.isPending && admin.license.variables?.sku === o.sku}
-                      onChange={(assign) => void admin.license.mutateAsync({ id, sku: o.sku, assign }).catch(fail)}
-                    />,
-                  ]}
-                >
-                  <List.Item.Meta title={o.productName ?? o.product} description={o.sku} />
-                </List.Item>
-              )}
-            />
-          )}
           {editing && <EditGroupModal group={d.group} onClose={() => setEditing(false)} />}
-        </Space>
+        </>
       )}
     </Drawer>
   );

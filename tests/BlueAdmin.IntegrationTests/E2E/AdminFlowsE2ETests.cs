@@ -559,8 +559,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
             await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
             var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Pronoun Person" });
-            await panel.GetByLabel("Pronouns", new() { Exact = true }).FillAsync("they/them");
-            await panel.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Manage contact information" }).ClickAsync(new() { Timeout = 20_000 });
+            var contact = page.GetByRole(AriaRole.Dialog, new() { Name = "Manage contact information" });
+            await contact.GetByLabel("Pronouns", new() { Exact = true }).FillAsync("they/them");
+            await AssertAccessibleAsync(page, $"contact information {width}x{height}");
+            await contact.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
             await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
             person.Pronouns.Should().Be("they/them");
 
@@ -773,6 +776,13 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var widths = await p.EvaluateAsync<int[]>("[document.documentElement.scrollWidth, window.innerWidth]");
             if (widths[0] > widths[1]) wide.Add($"{path} {widths[0]}px");
             foreach (var v in await SeriousAxeViolationsAsync(p)) inaccessible.Add($"{path}: {v}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots)
+            {
+                // Detail pages carry an id: the picture is named after the section only.
+                Directory.CreateDirectory(shots);
+                var name = Regex.Replace(path.Split('?')[0][..Math.Max(1, path.Split('?')[0].LastIndexOf('/'))].Trim('/'), "[^a-z]+", "-");
+                await p.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-detail-{name}.png") });
+            }
         }
 
         var op = await fx.SignInAsync(fx.Operator, width, height);
@@ -1329,6 +1339,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var group = fx.BlueId.Data.Groups.Values.Single(g => g.DisplayName == name);
         group.Owners.Should().Equal(fx.UserAdmin.Id);
         group.Members.Should().Contain(m => m.Id == fx.PlainUser.Id);
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "Members", Exact = true }).ClickAsync();
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Add owner" }).WaitForAsync();
+        await AssertAccessibleAsync(page, "group panel members");
+        await panel.GetByRole(AriaRole.Tab, new() { Name = "Licenses", Exact = true }).ClickAsync();
         await panel.GetByRole(AriaRole.Switch, new() { Name = "BlueMail mail.standard" }).ClickAsync();
         for (var i = 0; i < 50 && group.Licenses.Count == 0; i++) await Task.Delay(100);
         group.Licenses.Should().Equal("mail.standard");
@@ -1591,6 +1605,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
             for (var i = 0; i < 40 && room.Capacity != 12; i++) await Task.Delay(250);
             (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
+            await page.GetByRole(AriaRole.Button, new() { Name = "Manage contact information" }).ClickAsync(new() { Timeout = 20_000 });
             var name = page.GetByLabel("Display name", new() { Exact = true });
             await name.FillAsync($"Room {tag} big");
             // docs/11 M-149: the room's phone is the user's office phone.
@@ -2206,9 +2221,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             (await page.GetByRole(AriaRole.Button, new() { Name = "Add a user" }).CountAsync()).Should().Be(0);
             await AssertAccessibleAsync(page, $"unit admin users {width}x{height}");
             await row.ClickAsync();
-            var title = page.GetByRole(AriaRole.Dialog, new() { Name = "Person " + tag }).GetByLabel("Job title", new() { Exact = true });
-            await title.WaitForAsync(new() { Timeout = 20_000 });
+            var manage = page.GetByRole(AriaRole.Dialog, new() { Name = "Person " + tag }).GetByRole(AriaRole.Button, new() { Name = "Manage contact information" });
+            await manage.WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, $"unit admin person {width}x{height}");
+            await manage.ClickAsync();
+            var title = page.GetByRole(AriaRole.Dialog, new() { Name = "Manage contact information" }).GetByLabel("Job title", new() { Exact = true });
             await title.FillAsync("Lead");
             await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
             for (var i = 0; i < 40 && person.JobTitle != "Lead"; i++) await Task.Delay(250);
