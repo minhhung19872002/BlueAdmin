@@ -90,7 +90,7 @@ export function ReportsPage({ me }: { me: Me }) {
           type="info"
           showIcon
           title={catalog.data.concealNames ? t('reports.concealed') : t('reports.notConcealed')}
-          action={<Link to="/settings/profile">{t('reports.privacySetting')}</Link>}
+          action={<Link to="/settings/profile?setting=reportPrivacy">{t('reports.privacySetting')}</Link>}
         />
       )}
       <Card>

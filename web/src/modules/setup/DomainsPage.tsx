@@ -34,7 +34,7 @@ export function DomainsPage() {
         {t('nav.setup.domains')}
       </Typography.Title>
       {d && (
-        <Space className="ba-toolbar" wrap>
+        <Space className="ba-toolbar ba-commands" wrap>
           <GatedButton type="primary" capability={d.capabilities.add} onClick={() => setAdding(true)}>
             {t('domains.add')}
           </GatedButton>

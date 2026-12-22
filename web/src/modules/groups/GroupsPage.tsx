@@ -45,23 +45,14 @@ export function GroupsPage() {
         }}
         options={types.map((k) => ({ value: k, label: t(`groups.type.${k || 'ALL'}`) }))}
       />
-      <Space wrap className="ba-toolbar">
+      <div className="ba-command-row">
+      <Space wrap size={4} className="ba-toolbar ba-commands">
         <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>
           {t('groups.add')}
         </GatedButton>
         <Button icon={<DownloadOutlined />} href={`/api/groups/export?${new URLSearchParams({ type, search }).toString()}`}>
           {t('groups.export')}
         </Button>
-        <Input.Search
-          allowClear
-          className="ba-search-inline"
-          placeholder={t('groups.search')}
-          aria-label={t('groups.search')}
-          onSearch={(v) => {
-            setSearch(v.trim());
-            setCursors([null]);
-          }}
-        />
         <label className="ba-switch-label">
           <Switch
             size="small"
@@ -75,6 +66,17 @@ export function GroupsPage() {
           {t('groups.ownerless')}
         </label>
       </Space>
+        <Input.Search
+          allowClear
+          className="ba-search-inline"
+          placeholder={t('groups.search')}
+          aria-label={t('groups.search')}
+          onSearch={(v) => {
+            setSearch(v.trim());
+            setCursors([null]);
+          }}
+        />
+      </div>
       {data && !data.groups.ok && <SourceState result={data.groups} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.groups.active')}>
       <Table<Group>

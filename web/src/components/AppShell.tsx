@@ -33,6 +33,7 @@ import { HelpPanel } from './HelpPanel';
 import { IdleGuard } from './IdleGuard';
 import { InstallAppButton, OfflineNotice } from './InstallApp';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
+import { PageTrail } from './PageTrail';
 import { NotificationBell } from './NotificationBell';
 import { stopPushOnSignOut } from './PushToggle';
 import { GiveFeedback } from './GiveFeedback';
@@ -177,6 +178,13 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     .filter((n) => n.children.length === 0 && (n.path === '/' ? location.pathname === '/' : location.pathname.startsWith(n.path)))
     .sort((a, b) => b.path.length - a.path.length)[0];
 
+  // The section of the page on screen is open, as in the Microsoft 365 admin center; the others stay as the person left them.
+  const section = me.navigation.find((n) => n.children.some((c) => c.key === selected?.key))?.key;
+  const [openSections, setOpenSections] = useState<string[]>([]);
+  useEffect(() => {
+    if (section) setOpenSections((o) => (o.includes(section) ? o : [...o, section]));
+  }, [section]);
+
   const signOut = async () => {
     await stopPushOnSignOut();
     const r = await http.post<{ endSessionUrl: string | null }>('/api/session/signout');
@@ -215,6 +223,8 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         <Menu
           mode="inline"
           items={menuItems}
+          // The rail of icons opens a section as a popup: Ant Design keeps that state itself.
+          {...(roomy && collapsed ? {} : { openKeys: openSections, onOpenChange: setOpenSections })}
           selectedKeys={selected ? [selected.key] : []}
           onClick={({ key }) => {
             const k = key.startsWith('pin:') ? key.slice(4) : key;
@@ -338,6 +348,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         )}
         <Content id="main" tabIndex={-1} className="ba-content">
           <OfflineNotice />
+          <PageTrail page={selected} />
           {children}
           <GiveFeedback />
         </Content>

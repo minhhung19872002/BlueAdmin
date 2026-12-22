@@ -1,4 +1,4 @@
-import { App, Button, Card, Form, InputNumber, Space, Spin, Switch, Typography } from 'antd';
+import { App, Button, Card, Form, InputNumber, Spin, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { usePatchSettings, useSecuritySettings, useSetBlueIdPolicy, type ProductSettings } from '../../api/products';
@@ -6,6 +6,8 @@ import { errorText } from '../../components/Gated';
 import { DescriptorForm } from '../../components/DescriptorForm';
 import { SourceState } from '../../components/SourceState';
 import { SelfServiceResetForm } from './SelfServiceResetForm';
+import { SettingsList, type Setting } from '../../components/SettingsList';
+import { OrgSettingsHeader } from './OrgSettingsHeader';
 import { ErrorView } from '../../components/Pages';
 import { IdleTimeoutCard } from './IdleTimeoutCard';
 import { GuestInvitationsForm } from './GuestInvitationsForm';
@@ -23,59 +25,59 @@ export function SecurityPage({ me }: { me: Me }) {
     ['defaultMfa', 'mfa', d.defaultMfa],
     ['tokenPolicy', 'tokens', d.tokenPolicy],
   ] as const;
+  const retry = () => void security.refetch();
+  const desc = (k: string) => t(`settings.desc.${k}`);
+  const items: Setting[] = [
+    ...blueId.map(([key, kind, source]) => ({
+      key,
+      title: t(`settings.security.${key}`),
+      description: desc(key),
+      content: source.ok && source.value ? <PolicyForm kind={kind} policy={source.value} canEdit={d.canEdit} /> : <SourceState result={source} systemName={t('systems.ID')} onRetry={retry} />,
+    })),
+    {
+      key: 'selfServiceReset',
+      title: t('settings.security.selfServiceReset'),
+      description: desc('selfServiceReset'),
+      content:
+        d.selfServiceReset.ok && d.selfServiceReset.value ? (
+          <SelfServiceResetForm policy={d.selfServiceReset.value} canEdit={d.canEdit} />
+        ) : (
+          <SourceState result={d.selfServiceReset} systemName={t('systems.ID')} onRetry={retry} />
+        ),
+    },
+    {
+      key: 'guests',
+      title: t('settings.security.guests.title'),
+      description: desc('guests'),
+      content:
+        d.guestInvitations.ok && d.guestInvitations.value ? (
+          <GuestInvitationsForm policy={d.guestInvitations.value} canEdit={d.canEdit} />
+        ) : (
+          <SourceState result={d.guestInvitations} systemName={t('systems.ID')} onRetry={retry} />
+        ),
+    },
+    ...(d.profileFields
+      ? [
+          {
+            key: 'profileFields',
+            title: t('settings.security.profileFields.title'),
+            description: desc('profileFields'),
+            content:
+              d.profileFields.ok && d.profileFields.value ? (
+                <ProfileFieldsForm policy={d.profileFields.value} canEdit={d.canEdit} />
+              ) : (
+                <SourceState result={d.profileFields} systemName={t('systems.ID')} onRetry={retry} />
+              ),
+          },
+        ]
+      : []),
+    { key: 'idle', title: t('settings.security.idle.title'), description: desc('idle'), content: <IdleTimeoutCard canEdit={d.canEdit} /> },
+    ...d.products.map((p) => ({ key: p.product, title: p.name, description: t('settings.desc.productSecurity', { name: p.name }), content: <ProductSecurityCard me={me} p={p} onRetry={retry} /> })),
+  ];
   return (
     <div className="ba-page">
-      <Typography.Title level={1} className="ba-h1">
-        {t('nav.settings.security')}
-      </Typography.Title>
-      <Space orientation="vertical" className="ba-full" size="large">
-        <Card title={t('systems.ID')}>
-          <Space orientation="vertical" className="ba-full">
-            {blueId.map(([key, kind, source]) => (
-              <div key={key} className="ba-vertical">
-                <Typography.Title level={2} className="ba-h3">
-                  {t(`settings.security.${key}`)}
-                </Typography.Title>
-                {source.ok && source.value ? (
-                  <PolicyForm kind={kind} policy={source.value} canEdit={d.canEdit} />
-                ) : (
-                  <SourceState result={source} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />
-                )}
-              </div>
-            ))}
-            <div className="ba-vertical">
-              <Typography.Title level={2} className="ba-h3">
-                {t('settings.security.selfServiceReset')}
-              </Typography.Title>
-              {d.selfServiceReset.ok && d.selfServiceReset.value ? (
-                <SelfServiceResetForm policy={d.selfServiceReset.value} canEdit={d.canEdit} />
-              ) : (
-                <SourceState result={d.selfServiceReset} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />
-              )}
-            </div>
-          </Space>
-        </Card>
-        <Card title={<h2 className="ba-card-title">{t('settings.security.guests.title')}</h2>}>
-          {d.guestInvitations.ok && d.guestInvitations.value ? (
-            <GuestInvitationsForm policy={d.guestInvitations.value} canEdit={d.canEdit} />
-          ) : (
-            <SourceState result={d.guestInvitations} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />
-          )}
-        </Card>
-        {d.profileFields && (
-          <Card title={<h2 className="ba-card-title">{t('settings.security.profileFields.title')}</h2>}>
-            {d.profileFields.ok && d.profileFields.value ? (
-              <ProfileFieldsForm policy={d.profileFields.value} canEdit={d.canEdit} />
-            ) : (
-              <SourceState result={d.profileFields} systemName={t('systems.ID')} onRetry={() => void security.refetch()} />
-            )}
-          </Card>
-        )}
-        <IdleTimeoutCard canEdit={d.canEdit} />
-        {d.products.map((p) => (
-          <ProductSecurityCard key={p.product} me={me} p={p} onRetry={() => void security.refetch()} />
-        ))}
-      </Space>
+      <OrgSettingsHeader page="security" />
+      <SettingsList label={t('nav.settings.security')} items={items} />
     </div>
   );
 }

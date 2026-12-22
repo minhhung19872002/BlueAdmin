@@ -228,7 +228,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         onChange={changeView}
         items={[...userViews, ...filterViews.filter((v) => v === view)].map((v) => ({ key: v, label: t(`users.view.${v}`) }))}
       />
-      <Space wrap className="ba-toolbar">
+      <div className="ba-command-row">
+      <Space wrap size={4} className="ba-toolbar ba-commands">
         {writable && (
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.create} onClick={() => setAdding(true)}>
             {t('users.add')}
@@ -357,6 +358,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             <Button icon={<FilterOutlined />}>{activeFilter ? t('users.filters.active', { name: activeFilter.name }) : t('users.filters.title')}</Button>
           </Dropdown>
         )}
+      </Space>
         <Input.Search
           key={`search-${inputsKey}`}
           defaultValue={search}
@@ -369,6 +371,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             resetPaging();
           }}
         />
+      </div>
+      <Space wrap className="ba-toolbar">
         <Select
           allowClear
           className="ba-filter-select"
@@ -555,6 +559,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       </Modal>
       {adding && (
         <AddUserWizard
+          me={me}
           template={template}
           onClose={() => {
             setAdding(false);

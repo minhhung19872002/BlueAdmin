@@ -276,3 +276,13 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
   ⇒ Mọi dòng hiện **chỉ đối chiếu theo tài liệu**. Khi chủ sản phẩm cung cấp trình duyệt đã đăng nhập (chỉ xem) hoặc tenant thử nghiệm
   riêng, bổ sung cột Khác biệt; ảnh chụp đưa vào kho phải cắt mọi tên, email, dữ liệu của công ty.
 - 2026-12-07: chủ sản phẩm mở sẵn admin center đã đăng nhập; kiểm kê chỉ xem (mục "Kiểm kê trên admin center thật"). Không chép tên, email hay số liệu nào của công ty vào kho; không có ảnh chụp trong kho.
+
+## Giao diện theo Microsoft 365 admin center (2026-12-22)
+
+| Điểm | BlueAdmin | Phép thử |
+|---|---|---|
+| Menu mở sẵn nhóm của trang đang xem | `AppShell` | E2E `Org_settings_are_a_list_and_the_page_shows_where_it_is` |
+| Đường dẫn "Home › trang" trên mỗi trang | `PageTrail` | như trên |
+| Org settings: ba tab, danh sách Tên/Mô tả, mỗi cài đặt mở trong khung bên (`?setting=…`) | `OrgSettingsHeader`, `SettingsList` | như trên; `Searches_all_settings_and_opens_the_one_found` |
+| Thanh lệnh không viền, ô tìm ở cuối hàng | `.ba-command-row`, `.ba-commands` | `Every_page_fits_the_screen` |
+| Thẻ trang chủ xếp khít, không chồng nhau | `Masonry` của Ant Design | `Every_page_fits_the_screen` (đo thẻ chồng nhau) |

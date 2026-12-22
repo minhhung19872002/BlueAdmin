@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { Alert, App, Button, Checkbox, Descriptions, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, useUserTemplates, type CreateUserResult, type UserTemplate } from '../../api/users';
+import { ApiError, signInUrl } from '../../api/client';
+import { useRoles } from '../../api/groups';
+import { can, type Me } from '../../api/me';
+import { dropDraft, keepDraft, readDraft } from '../../lib/addUserDraft';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
@@ -27,13 +31,17 @@ interface Profile {
 }
 
 /** Add a user (spec 6.2.2): basics → product licenses → profile → review → done with provisioning per product. */
-export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () => void; onOpenUser: (id: string) => void; template?: UserTemplate }) {
+export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; onClose: () => void; onOpenUser: (id: string) => void; template?: UserTemplate }) {
   const { t } = useTranslation();
-  const [step, setStep] = useState(0);
-  const [basics, setBasics] = useState<Basics>();
+  // Back from a fresh sign-in (giving a role needs one): continue at the review, or at the password when one was typed.
+  const [draft] = useState(() => (template ? undefined : readDraft()));
+  useEffect(dropDraft, []);
+  const [step, setStep] = useState(draft?.basics.passwordMode === 'auto' ? 3 : 0);
+  const [basics, setBasics] = useState<Basics | undefined>(draft?.basics);
   // A template fills licences and profile; the admin can still change everything before creating.
-  const [licenses, setLicenses] = useState<string[]>(template?.licenses ?? []);
-  const [profile, setProfile] = useState<Profile>(() => ({
+  const [licenses, setLicenses] = useState<string[]>(draft?.licenses ?? template?.licenses ?? []);
+  const [roles, setRoles] = useState<string[]>(draft?.roles ?? []);
+  const [profile, setProfile] = useState<Profile>(() => draft?.profile ?? ({
     jobTitle: template?.jobTitle ?? undefined,
     department: template?.department ?? undefined,
     office: template?.office ?? undefined,
@@ -50,6 +58,9 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
   const options = useLicenseOptions();
   const caps = useCapabilities();
   const m = useUserMutations();
+  const mayGiveRoles = can(me, 'RolesWrite');
+  const roleList = useRoles(mayGiveRoles);
+  const roleName = (code: string) => t(`roles.name.${code}`, { defaultValue: roleList.data?.roles.find((r) => r.code === code)?.displayName ?? code });
   const provisioning = useProvisioning(result?.user.id ?? null, true, result?.provisioningProducts ?? []);
   // Polling has stopped and a product still has not picked up the licence: say so rather than "No license" as if final.
   const notYet = provisioning.notYet;
@@ -73,15 +84,28 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
       familyName: basics.familyName,
       ...profile,
       licenses,
+      roles,
       password: { mode: basics.passwordMode, value: basics.password, forceChange: basics.forceChange },
     });
     setResult(r);
     setStep(4);
   };
 
+  const finish = async () => {
+    try {
+      await create();
+    } catch (e) {
+      // BlueAdmin asks before the account is made, so nothing is half done. The error itself shows under the review.
+      if (!(e instanceof ApiError && e.code === 'reauth_required') || !basics) return;
+      keepDraft({ basics, licenses, profile: { ...profile }, roles });
+      window.location.assign(signInUrl('/users?add=1', true));
+    }
+  };
+
   const addAnother = () => {
     setResult(undefined);
     setBasics(undefined);
+    setRoles([]);
     basicsForm.resetFields();
     setStep(0);
   };
@@ -224,6 +248,21 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
           }}
         >
           {caps.data?.roles.awaitingRequest && <Alert type="info" showIcon className="ba-gap" title={t('users.wizard.rolesAwaiting', { request: caps.data.roles.awaitingRequest })} />}
+          {mayGiveRoles && roleList.data?.assign.available && (
+            <Form.Item label={t('users.wizard.roles')} extra={t('users.wizard.rolesHelp')}>
+              <Select
+                mode="multiple"
+                optionFilterProp="label"
+                aria-label={t('users.wizard.roles')}
+                placeholder={t('users.wizard.noRoles')}
+                value={roles}
+                onChange={setRoles}
+                options={roleList.data.roles
+                  .filter((r) => !r.privileged || can(me, 'RolesWriteGlobal'))
+                  .map((r) => ({ value: r.code, label: roleName(r.code) }))}
+              />
+            </Form.Item>
+          )}
           {(['jobTitle', 'department', 'office', 'mobilePhone', 'usageLocation'] as const).map((f) => (
             <Form.Item key={f} name={f} label={t(`users.field.${f}`)}>
               <Input maxLength={f === 'usageLocation' ? 2 : 128} />
@@ -245,6 +284,9 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
             <Descriptions.Item label={t('users.col.licenses')}>
               {licenses.length === 0 ? t('users.unlicensed') : licenses.map((l) => <Tag key={l}>{l}</Tag>)}
             </Descriptions.Item>
+            {mayGiveRoles && (
+              <Descriptions.Item label={t('users.wizard.roles')}>{roles.length === 0 ? t('users.wizard.noRoles') : roles.map((r) => <Tag key={r}>{roleName(r)}</Tag>)}</Descriptions.Item>
+            )}
             {Object.entries(profile)
               .filter(([, v]) => v)
               .map(([k, v]) => (
@@ -256,7 +298,7 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
           {m.create.isError && <Alert type="error" showIcon className="ba-gap" title={errorText(t, m.create.error)} />}
           <Space className="ba-gap">
             <Button onClick={() => setStep(2)}>{t('common.back')}</Button>
-            <Button type="primary" loading={m.create.isPending} onClick={() => void create().catch(() => undefined)}>
+            <Button type="primary" loading={m.create.isPending} onClick={() => void finish()}>
               {t('users.wizard.finish')}
             </Button>
           </Space>
@@ -280,7 +322,7 @@ export function AddUserWizard({ onClose, onOpenUser, template }: { onClose: () =
               )}
               {result.steps.map((s) => (
                 <Typography.Text key={s.step}>
-                  {t(`users.wizard.result.${s.step.split(':')[0]}`, { sku: s.step.split(':')[1] ?? '' })}:{' '}
+                  {t(`users.wizard.result.${s.step.split(':')[0]}`, { sku: s.step.split(':')[1] ?? '', role: roleName(s.step.split(':')[1] ?? '') })}:{' '}
                   {s.state === 'Ok' ? t('common.done') : s.request ? t('state.AwaitingBlueId', { request: s.request }) : s.state === 'Skipped' ? t('common.skipped') : t(`error.${s.code}`, { defaultValue: s.code ?? s.state })}
                 </Typography.Text>
               ))}

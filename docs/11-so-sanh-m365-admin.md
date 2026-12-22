@@ -28,9 +28,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | Khu vực | Có | Một phần | Chưa | Cố ý khác | Ngoài phạm vi | Tổng |
 |---|---|---|---|---|---|---|
-| 1. Shell / Home | 18 | 1 | 0 | 1 | 2 | 22 |
+| 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 37 | 12 | 1 | 2 | 0 | 52 |
+| 3. Users | 38 | 12 | 1 | 1 | 0 | 52 |
 | 4. Teams & groups | 19 | 8 | 3 | 3 | 0 | 33 |
 | 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
@@ -42,9 +42,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 12. Settings › Org settings › Organization profile | 2 | 2 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
-| 15. Health | 10 | 3 | 1 | 1 | 5 | 20 |
+| 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **147** | **36** | **17** | **31** | **72** | **303** |
+| **Tổng** | **150** | **36** | **17** | **29** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -57,7 +57,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-005 | Home (simplified) — Teams tab | Có | Tab Nhóm (thêm nhóm, A-008) và liên kết "Create a chat space in BlueChat" sang trang quản trị BlueChat (A-095 `links`) — `Simplified_view_shows_everyday_tabs_on_home` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-006 | Home (simplified) — Products tab | Có | Tab Sản phẩm (A-008), `/billing/bills` (A-044); phương thức thanh toán ở nhà cung cấp (A-046) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-007 | Home (simplified) — Upcoming changes tab | Có | Tab Thay đổi sắp tới (A-008) | L/microsoft-365/admin/admin-overview/admin-center-overview |
-| M-008 | Home (simplified) — Learn tab | Cố ý khác | A-008: BlueAdmin không có nội dung đào tạo | L/microsoft-365/admin/admin-overview/admin-center-overview |
+| M-008 | Home (simplified) — Learn tab | Có | Tab "Learn" ở chế độ rút gọn: 9 hướng dẫn ngắn theo quyền, mỗi bài có liên kết tới trang làm việc đó (2026-12-22, E2E `Simplified_view_shows_everyday_tabs_on_home`) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-009 | Home (dashboard) — Cards: Add card / drag to reorder / ⋯ > Remove | Có | A-002 (thẻ sắp xếp/ẩn, lưu theo người) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-010 | Home (dashboard) — Service health card | Có | Thẻ tình trạng trên trang chủ (A-002) | L/microsoft-365/enterprise/view-service-health |
 | M-011 | Home (dashboard) — Data location card | Có | Thẻ "Data location" trên trang chủ đọc `dataRegion` của BlueID (B-25); bố cục đã lưu tự thêm thẻ mới ở cuối — `A_home_layout_saved_before_the_data_location_card_still_shows_it` | L/microsoft-365/enterprise/o365-data-locations |
@@ -120,7 +120,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-058 | Users > Active users — Search (list > 2,000 users) | Có | Ô tìm `users.search` (A-010) | L/microsoft-365/admin/add-users/add-users |
 | M-059 | Users > Add a user (wizard) — Step 1 Set up the basics | Có | A-011; `Phase2UsersTests.Add_user_with_license_end_to_end_and_products_provision` | L/microsoft-365/admin/add-users/add-users |
 | M-060 | Users > Add a user (wizard) — Step 2 Assign product licenses | Một phần | Chọn giấy phép, ghế còn lại (A-011); không tắt từng ứng dụng trong gói — chờ B-46 | L/microsoft-365/admin/add-users/add-users |
-| M-061 | Users > Add a user (wizard) — Step 3 Optional settings: Roles, Profile info | Cố ý khác | Hồ sơ có; vai trò gán ở trang Vai trò vì cần xác thực lại (A-011, A-018) | L/microsoft-365/admin/add-users/add-users |
+| M-061 | Users > Add a user (wizard) — Step 3 Optional settings: Roles, Profile info | Có | Bước "Optional settings" chọn vai trò quản trị; quyền, đăng nhập còn mới và mã vai trò được kiểm trước khi tạo tài khoản; đăng nhập cũ thì sang BlueID rồi về bước Xem lại (2026-12-22, `A_new_person_gets_admin_roles_and_a_refusal_comes_before_the_account`, E2E `Gives_an_admin_role_while_adding_a_person`) | L/microsoft-365/admin/add-users/add-users |
 | M-062 | Users > Add a user (wizard) — Step 4 Review and finish > Finish adding | Có | Bước Xem lại → Xong (A-011) | L/microsoft-365/admin/add-users/add-users |
 | M-063 | Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user | Một phần | Trang Xong có **In** (chỉ in phần kết quả, kể cả mật khẩu hiện một lần), **Lưu thành mẫu** (tên miền, giấy phép, hồ sơ; A-018), **Thêm người khác**, Mở người dùng; E2E `Saves_a_user_template_and_adds_a_person_from_it` (2026-12-14). Còn thiếu gửi thông tin qua thư — Cố ý khác: BlueAdmin không gửi mật khẩu qua thư (D56/B-15) | L/microsoft-365/admin/add-users/add-users |
 | M-064 | Users > Add multiple users — Add users via rows on the page | Có | Nút **Add a row** ở Add multiple users: gõ từng người trên lưới (không cần CSV), cùng bộ kiểm dòng của A-012; phải kiểm lại sau mỗi lần sửa mới được thêm; E2E `Adds_people_typed_as_rows_with_licenses_for_every_row` (2026-12-15) | L/microsoft-365/admin/add-users/add-users |
@@ -413,7 +413,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-291 | Health > Network connectivity — Overview (network assessment, insights) | Một phần | Chất lượng kết nối ở Điểm áp dụng (A-082, P-CHAT-13); chưa theo văn phòng — chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
 | M-292 | Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) | Một phần | `/health/network`: địa điểm văn phòng (tên, thành phố, quốc gia, subnet, địa chỉ ra Internet) lưu ở BlueAdmin, thêm/sửa/xoá và nhập CSV/TSV (`network.locations.update`) — `Office_locations_keep_valid_address_ranges_and_only_global_admins_change_them`; số đo chất lượng theo subnet chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
 | M-293 | Health > Network connectivity — Location detail page (details tab) | Chưa | Như trên — chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
-| M-294 | Health > Network connectivity — Microsoft 365 network connectivity test tool | Ngoài phạm vi | Công cụ đo mạng của Microsoft | L/microsoft-365/enterprise/office-365-network-mac-perf-onboarding-tool |
+| M-294 | Health > Network connectivity — Microsoft 365 network connectivity test tool | Có | `/health/network` › Đo kết nối: thời gian phản hồi, dao động, yêu cầu lỗi, tải xuống/lên từ trình duyệt tới BlueAdmin và văn phòng theo địa chỉ ra Internet (2026-12-22, E2E `Tests_the_connection_from_the_browser`); chưa đo tới từng sản phẩm | L/microsoft-365/enterprise/office-365-network-mac-perf-onboarding-tool |
 | M-295 | Health > Software updates — Microsoft 365 Apps update status | Cố ý khác | A-099 (D16) | — |
 
 ## 16. Admin centers (Show all)

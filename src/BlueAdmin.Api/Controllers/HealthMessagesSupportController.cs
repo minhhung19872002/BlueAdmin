@@ -49,6 +49,22 @@ public sealed class HealthController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.HealthRead)]
     public Task<NetworkLocationsDto> Locations(CancellationToken ct) => mediator.Send(new GetNetworkLocations(), ct);
 
+    /// <summary>Connectivity test (docs/11 M-294): the browser times these three calls; nothing is kept.</summary>
+    [HttpGet("network/test")]
+    [RequirePermission(Permission.HealthRead)]
+    public Task<NetworkTestDto> NetworkTest(CancellationToken ct) => mediator.Send(new GetNetworkTest(), ct);
+
+    private const int TestBytes = 1_000_000;
+
+    [HttpGet("network/test/download")]
+    [RequirePermission(Permission.HealthRead)]
+    public IActionResult NetworkTestDownload() => File(System.Security.Cryptography.RandomNumberGenerator.GetBytes(TestBytes), "application/octet-stream");
+
+    [HttpPost("network/test/upload")]
+    [RequirePermission(Permission.HealthRead)]
+    [RequestSizeLimit(TestBytes + 10_000)]
+    public IActionResult NetworkTestUpload(IFormFile file) => file.Length > TestBytes ? BadRequest(new { code = "file_too_large" }) : NoContent();
+
     public sealed record LocationsBody(IReadOnlyList<NetworkLocationInput> Locations);
 
     [HttpPut("network/locations")]

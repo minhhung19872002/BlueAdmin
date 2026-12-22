@@ -106,7 +106,7 @@ export function ContactsPage() {
         {t("nav.users.contacts")}
       </Typography.Title>
       <Typography.Paragraph>{t("contacts.help")}</Typography.Paragraph>
-      <Space className="ba-toolbar" wrap>
+      <Space className="ba-toolbar ba-commands" wrap>
         {canEdit && (
           <Button
             type="primary"

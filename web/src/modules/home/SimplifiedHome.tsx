@@ -12,9 +12,10 @@ import {
 } from "../../api/billing";
 import { usePosts } from "../../api/service";
 import { useAdminCenters } from "../../api/insights";
+import { LearnTab } from "./LearnTab";
 import { SourceState } from "../../components/SourceState";
 
-type View = "users" | "teams" | "products" | "changes" | "setup";
+type View = "users" | "teams" | "products" | "changes" | "learn" | "setup";
 
 const stepColor: Record<string, string> = {
   Done: "success",
@@ -34,6 +35,7 @@ export function SimplifiedHome({ me }: { me: Me }) {
       ["teams", "GroupsRead"],
       ["products", "BillingRead"],
       ["changes", "MessagesRead"],
+      ["learn", "AdminCenter"],
       ["setup", "DomainsRead"],
     ] as const
   ).filter(([, p]) => can(me, p));
@@ -58,6 +60,7 @@ export function SimplifiedHome({ me }: { me: Me }) {
         {view === "teams" && <TeamsTab me={me} />}
         {view === "products" && <ProductsTab />}
         {view === "changes" && <ChangesTab />}
+        {view === "learn" && <LearnTab me={me} />}
         {view === "setup" && <SetupTab />}
       </div>
     </section>

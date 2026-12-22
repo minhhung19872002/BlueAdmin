@@ -25,7 +25,7 @@ export function UserUsageTab({ me, userId }: { me: Me; userId: string }) {
       {usage.isPending && <Spin />}
       {usage.isError && <ErrorView error={usage.error} onRetry={() => void usage.refetch()} />}
       {d?.concealed && (
-        <Alert type="info" showIcon title={t('users.usage.concealed')} action={<Link to="/settings/profile">{t('reports.privacySetting')}</Link>} />
+        <Alert type="info" showIcon title={t('users.usage.concealed')} action={<Link to="/settings/profile?setting=reportPrivacy">{t('reports.privacySetting')}</Link>} />
       )}
       {d &&
         !d.concealed &&

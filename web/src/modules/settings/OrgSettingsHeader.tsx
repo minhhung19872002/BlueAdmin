@@ -1,0 +1,86 @@
+import { Button, Card, Input, List, Typography } from 'antd';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { useServices } from '../../api/products';
+import { FittingTabs } from '../../components/FittingTabs';
+import { searchSettings, type SettingEntry } from '../../lib/settingsSearch';
+
+const PAGES = ['services', 'security', 'profile'] as const;
+
+/** The head of the three Org settings pages: one search over every setting, and a tab for each page. */
+export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const services = useServices();
+  const [query, setQuery] = useState('');
+  const entries = useMemo<SettingEntry[]>(() => {
+    const at = (section: string, path: string, keys: [string, string?][]) =>
+      keys.map(([k, setting]) => ({ label: t(k), section: t(section), path: setting ? `${path}?setting=${setting}` : path }));
+    return [
+      ...(services.data ?? []).map((s) => ({ label: s.name, section: t('nav.settings.services'), path: `/settings/services/${encodeURIComponent(s.key)}` })),
+      ...at('nav.settings.security', '/settings/security', [
+        ['nav.settings.security'],
+        ['settings.security.passwordPolicy', 'passwordPolicy'],
+        ['settings.security.defaultMfa', 'defaultMfa'],
+        ['settings.security.tokenPolicy', 'tokenPolicy'],
+        ['settings.security.selfServiceReset', 'selfServiceReset'],
+        ['settings.security.guests.title', 'guests'],
+        ['settings.security.profileFields.title', 'profileFields'],
+        ['settings.security.idle.title', 'idle'],
+      ]),
+      ...at('nav.settings.profile', '/settings/profile', [
+        ['nav.settings.profile'],
+        ['settings.profile.organization', 'organization'],
+        ['settings.profile.helpdesk', 'organization'],
+        ['settings.profile.branding', 'branding'],
+        ['settings.profile.tiles', 'tiles'],
+        ['settings.profile.reportPrivacy', 'reportPrivacy'],
+        ['settings.profile.adoptionScore', 'adoptionScore'],
+        ['settings.sender.title', 'sender'],
+      ]),
+      ...at('nav.settings.apps', '/settings/apps', [['nav.settings.apps'], ['apps.external.title'], ['apps.consent.title']]),
+      ...at('nav.settings.crossTenant', '/settings/cross-tenant', [['nav.settings.crossTenant']]),
+      ...at('top.api', '/api-access', [['top.api']]),
+    ];
+  }, [services.data, t]);
+  const hits = searchSettings(entries, query);
+  return (
+    <>
+      <Typography.Title level={1} className="ba-h1">
+        {t(`nav.settings.${page}`)}
+      </Typography.Title>
+      <Input.Search
+        className="ba-search-inline ba-gap"
+        allowClear
+        placeholder={t('settings.search.placeholder')}
+        aria-label={t('settings.search.placeholder')}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onSearch={setQuery}
+      />
+      {query.trim() && (
+        <Card size="small" className="ba-gap" title={<h2 className="ba-card-title">{t('settings.search.results', { count: hits.length })}</h2>}>
+          <List
+            dataSource={hits}
+            locale={{ emptyText: t('settings.search.none') }}
+            renderItem={(e) => (
+              <List.Item>
+                <Button type="link" className="ba-link-cell" onClick={() => navigate(e.path)}>
+                  {e.label}
+                </Button>
+                {e.label !== e.section && <Typography.Text type="secondary">{e.section}</Typography.Text>}
+              </List.Item>
+            )}
+          />
+        </Card>
+      )}
+      <FittingTabs
+        label={t('nav.settings')}
+        activeKey={page}
+        onChange={(k) => navigate(`/settings/${k}`)}
+        items={PAGES.map((k) => ({ key: k, label: t(k === 'services' ? 'settings.tabServices' : `nav.settings.${k}`) }))}
+      />
+    </>
+  );
+}

@@ -52,7 +52,7 @@ export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' |
       </Typography.Title>
       <Typography.Paragraph>{t(view === 'rooms' ? 'resources.help' : 'resources.sharedHelp')}</Typography.Paragraph>
       {can(me, 'ResourcesWrite') && (
-        <Space className="ba-toolbar">
+        <Space className="ba-toolbar ba-commands">
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.resourceAccounts} onClick={() => setOpen(true)}>
             {t(view === 'rooms' ? 'resources.add' : 'resources.addShared')}
           </GatedButton>

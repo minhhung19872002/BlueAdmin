@@ -4,6 +4,7 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Health;
 using BlueAdmin.Application.Features.Products;
+using BlueAdmin.Application.Features.Roles;
 using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Application.Security;
@@ -111,14 +112,17 @@ public sealed record CreateUser(
     string? OrgUnitId,
     string? UsageLocation,
     IReadOnlyList<string>? Licenses,
-    NewUserPassword? Password) : IRequest<CreateUserResult>;
+    NewUserPassword? Password,
+    // Tenant-wide BlueID admin roles (docs/11 M-061); checked before the account is made.
+    IReadOnlyList<string>? Roles = null) : IRequest<CreateUserResult>;
 
 public sealed record StepResult(string Step, string State, string? Code, string? Request);
 
 /// <summary><c>Password</c> is BlueID's generated one, in this answer only (shown once, kept nowhere).</summary>
 public sealed record CreateUserResult(DirectoryUser User, IReadOnlyList<StepResult> Steps, IReadOnlyList<string> ProvisioningProducts, string? Password = null);
 
-public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<CreateUser, CreateUserResult>
+public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products, ICurrentAdmin admin, IClock clock, IAppSettings settings)
+    : IRequestHandler<CreateUser, CreateUserResult>
 {
     [GeneratedRegex(@"^[A-Za-z0-9](?:[A-Za-z0-9._%+'-]{0,62}[A-Za-z0-9])?$")]
     private static partial Regex LocalPart();
@@ -152,6 +156,16 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
         var skus = (r.Licenses ?? []).Distinct(StringComparer.Ordinal).ToList();
         if (skus.FirstOrDefault(s => !knownSkus.Contains(s)) is { } unknown) throw AppException.Invalid("license_sku_unknown", "licenses");
 
+        // Everything that can refuse a role is asked first: once the account exists its password is shown only once, in this answer.
+        var roles = (r.Roles ?? []).Distinct(StringComparer.Ordinal).ToList();
+        if (roles.Count > 0)
+        {
+            if (!admin.Has(Permission.RolesWrite) || (roles.Any(RoleRules.Privileged.Contains) && !admin.Has(Permission.RolesWriteGlobal))) throw new AppException(403, "forbidden");
+            ProductAccess.RequireRecentSignIn(admin, clock, settings);
+            var known = (await blueIdAdmin.ListAdminRolesAsync(ct)).OrThrow().Where(d => d.Source == "blueid").Select(d => d.Code).ToHashSet(StringComparer.Ordinal);
+            if (roles.Any(x => !known.Contains(x))) throw AppException.Invalid("role_unknown", "roles");
+        }
+
         var created = (await directory.CreateUserAsync(new CreateDirectoryUser
         {
             UserPrincipalName = r.UserNameLocalPart.Trim() + "@" + domain.Name,
@@ -184,6 +198,11 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
         {
             var assigned = await directory.AssignLicenseAsync(created.Id, sku, created.DisplayName, ct);
             steps.Add(new("license:" + sku, assigned.State.ToString(), assigned.ErrorCode, assigned.State == SourceState.AwaitingBlueId ? assigned.Reason : null));
+        }
+        foreach (var role in roles)
+        {
+            var given = await blueIdAdmin.AssignAdminRoleAsync(created.Id, role, null, ct);
+            steps.Add(new("role:" + role, given.State.ToString(), given.ErrorCode, given.State == SourceState.AwaitingBlueId ? given.Reason : null));
         }
         var provisioning = products.Products.Where(p => p.Skus.Any(s => skus.Contains(s) && steps.Any(x => x.Step == "license:" + s && x.State == "Ok"))).Select(p => p.Key).ToList();
         return new CreateUserResult(created, steps, provisioning, generated);

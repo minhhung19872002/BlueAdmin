@@ -492,16 +492,18 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     public async Task Changes_BlueIDs_MFA_policy_from_the_security_page()
     {
         var page = await fx.SignInAsync(fx.GlobalAdmin);
-        await page.GotoAsync(fx.BaseUrl + "/settings/security");
-        var required = page.GetByRole(AriaRole.Switch, new() { Name = "Everyone must use multifactor authentication" });
-        await required.WaitForAsync(new() { Timeout = 20_000 });
+        await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=selfServiceReset");
         // Self-service password reset is BlueID's policy since contract 1.25 (B-20).
-        await page.GetByRole(AriaRole.Switch, new() { Name = "People can reset their own password" }).WaitForAsync();
+        await page.GetByRole(AriaRole.Switch, new() { Name = "People can reset their own password" }).WaitForAsync(new() { Timeout = 20_000 });
         await page.GetByText("Members of chosen groups").ClickAsync();
         await page.GetByRole(AriaRole.Combobox, new() { Name = "Groups", Exact = true }).WaitForAsync();
+        await AssertAccessibleAsync(page, "self-service reset");
+        await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=defaultMfa");
+        var required = page.GetByRole(AriaRole.Switch, new() { Name = "Everyone must use multifactor authentication" });
+        await required.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "security policies");
         await required.ClickAsync();
-        var mfaSave = page.GetByRole(AriaRole.Button, new() { Name = "Save" }).Nth(1);
+        var mfaSave = page.GetByRole(AriaRole.Button, new() { Name = "Save" });
         await mfaSave.ClickAsync();
         await page.GetByText("Saved in BlueID").WaitForAsync(new() { Timeout = 20_000 });
         fx.BlueId.Policies[Infrastructure.BlueAdminFixture.TenantA + "/mfa"]["required"]!.GetValue<bool>().Should().BeTrue();
@@ -515,8 +517,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/security");
-            var sharing = page.Locator(".ant-card").Filter(new() { Has = page.GetByRole(AriaRole.Heading, new() { Name = "Guest invitations" }) });
+            await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=guests");
+            var sharing = page.GetByRole(AriaRole.Dialog, new() { Name = "Guest invitations" });
             await sharing.WaitForAsync(new() { Timeout = 20_000 });
             await sharing.GetByText("Everyone in the organization (not guests)").ClickAsync();
             await sharing.GetByText("Only these domains").ClickAsync();
@@ -548,7 +550,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/security");
+            await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=profileFields");
             var toggle = page.GetByRole(AriaRole.Switch, new() { Name = "Pronouns", Exact = true });
             await toggle.ClickAsync(new() { Timeout = 20_000 });
             await page.GetByText("Saved in BlueID").First.WaitForAsync(new() { Timeout = 20_000 });
@@ -563,7 +565,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             person.Pronouns.Should().Be("they/them");
 
             // Turning it off warns first, then erases.
-            await page.GotoAsync(fx.BaseUrl + "/settings/security");
+            await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=profileFields");
             await page.GetByRole(AriaRole.Switch, new() { Name = "Pronouns", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             var confirm = page.GetByRole(AriaRole.Dialog).Filter(new() { HasText = "Turn off Pronouns?" });
             await AssertAccessibleAsync(page, $"profile fields off {width}x{height}");
@@ -587,10 +589,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=sender");
             await page.GetByText("Sent from the platform's address").WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Button, new() { Name = "Change sender" }).ClickAsync();
-            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email notifications from your domain" });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email notifications from your domain" }).Filter(new() { Has = page.GetByRole(AriaRole.Switch, new() { Name = "Use an address of your domain" }) });
             await dialog.GetByRole(AriaRole.Switch, new() { Name = "Use an address of your domain" }).ClickAsync();
             await dialog.GetByLabel("Address", new() { Exact = true }).FillAsync("alerts");
             await dialog.GetByLabel("Display name").FillAsync("Acme IT");
@@ -621,7 +623,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=adoptionScore");
             var toggle = page.GetByRole(AriaRole.Switch, new() { Name = "Adoption score" });
             await toggle.WaitForAsync(new() { Timeout = 20_000 });
             (await toggle.IsCheckedAsync()).Should().BeTrue();
@@ -634,7 +636,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GotoAsync(fx.BaseUrl + "/reports/adoption");
             await page.GetByText("The adoption score is turned off for your organization", new() { Exact = false }).WaitForAsync(new() { Timeout = 20_000 });
 
-            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=adoptionScore");
             await page.RunAndWaitForResponseAsync(() => page.GetByRole(AriaRole.Switch, new() { Name = "Adoption score" }).ClickAsync(new() { Timeout = 20_000 }),
                 r => r.Url.EndsWith("/api/settings/profile/prefs", StringComparison.Ordinal) && r.Request.Method == "PUT");
             await page.GotoAsync(fx.BaseUrl + "/reports/adoption");
@@ -669,8 +671,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("No setting matches what you typed.").WaitForAsync();
             await search.FillAsync("PASSWORD policy");
             await page.GetByRole(AriaRole.Button, new() { Name = "Password policy" }).ClickAsync();
-            await page.WaitForURLAsync("**/settings/security");
-            await page.GetByRole(AriaRole.Heading, new() { Name = "Security & privacy", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.WaitForURLAsync(new Regex(@"/settings/security\?setting=passwordPolicy$"));
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Security & privacy", Level = 1, IncludeHidden = true }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Dialog, new() { Name = "Password policy" }).WaitForAsync(new() { Timeout = 20_000 });
         }
         finally
         {
@@ -883,10 +886,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/profile");
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=branding");
             await page.GetByLabel("Name on the sign-in page").WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, "organization profile");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=organization");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit organization" });
             await dialog.GetByLabel("Name", new() { Exact = true }).FillAsync("Acme From E2E");
             await dialog.GetByLabel("City").FillAsync("Đà Nẵng");
@@ -900,7 +904,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             tenant.Profile["helpdesk"]!["url"]!.GetValue<string>().Should().Be("https://help.acme.test");
             await page.GetByText("https://help.acme.test").WaitForAsync();
 
-            await page.GetByLabel("Name on the sign-in page").FillAsync("Acme");
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=branding");
+            await page.GetByLabel("Name on the sign-in page").FillAsync("Acme", new() { Timeout = 20_000 });
             var saved = await page.RunAndWaitForResponseAsync(
                 () => page.GetByRole(AriaRole.Button, new() { Name = "Save" }).Nth(0).ClickAsync(),
                 r => r.Url.EndsWith("/api/settings/profile/branding", StringComparison.Ordinal) && r.Request.Method == "PUT");
@@ -1095,6 +1100,105 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     {
         await page.GetByRole(AriaRole.Button, new() { Name = "Filters" }).HoverAsync();
         await page.GetByRole(AriaRole.Menuitem, new() { Name = name }).ClickAsync();
+    }
+
+    /// <summary>The look of the Microsoft 365 admin center: the open section of the menu, the trail above the page, Org settings as a list with panels.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Org_settings_are_a_list_and_the_page_shows_where_it_is(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/settings/security");
+        var trail = page.GetByRole(AriaRole.Navigation, new() { Name = "Breadcrumb" });
+        await trail.GetByText("Security & privacy").WaitForAsync(new() { Timeout = 20_000 });
+        if (width > 991)
+        {
+            var nav = page.GetByRole(AriaRole.Navigation, new() { Name = "Navigation", Exact = true });
+            await nav.GetByText("Security & privacy").WaitForAsync(new() { Timeout = 20_000 });
+        }
+        foreach (var tab in new[] { ("security", "Security & privacy"), ("profile", "Organization profile") })
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/" + tab.Item1);
+            var list = page.GetByRole(AriaRole.Region, new() { Name = tab.Item2 });
+            await list.GetByRole(AriaRole.Button).First.WaitForAsync(new() { Timeout = 20_000 });
+            foreach (var name in await list.GetByRole(AriaRole.Button).AllInnerTextsAsync())
+            {
+                await list.GetByRole(AriaRole.Button, new() { Name = name, Exact = true }).ClickAsync();
+                var panel = page.GetByRole(AriaRole.Dialog, new() { Name = name });
+                await panel.WaitForAsync(new() { Timeout = 20_000 });
+                await AssertAccessibleAsync(page, $"setting {name} {width}x{height}");
+                await panel.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+                await panel.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            }
+        }
+        await trail.GetByRole(AriaRole.Link, new() { Name = "Home" }).ClickAsync();
+        await page.WaitForURLAsync(fx.BaseUrl + "/");
+        (await trail.CountAsync()).Should().Be(0, "home is the start of the trail");
+        await page.Context.CloseAsync();
+    }
+
+    /// <summary>docs/11 M-061: roles in "Add a user"; an old sign-in goes to BlueID and comes back to the review.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Gives_an_admin_role_while_adding_a_person(int width, int height)
+    {
+        var tag = "wrole" + Guid.NewGuid().ToString("N")[..6];
+        fx.BlueId.AuthAge = TimeSpan.FromMinutes(30);
+        IPage page;
+        try
+        {
+            page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        }
+        finally
+        {
+            fx.BlueId.AuthAge = TimeSpan.Zero;
+        }
+        await page.GotoAsync(fx.BaseUrl + "/users?add=1");
+        var wizard = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a user" });
+        await wizard.GetByLabel("Display name").FillAsync("Role " + tag);
+        await wizard.GetByLabel("User name", new() { Exact = true }).FillAsync(tag);
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByRole(AriaRole.Combobox, new() { Name = "Admin roles" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Helpdesk");
+        await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText("Helpdesk administrator").First.ClickAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await AssertAccessibleAsync(page, $"add user roles {width}x{height}");
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+        await wizard.GetByText("Helpdesk administrator").WaitForAsync();
+        // The address is the same before and after the trip to BlueID: a mark on the old page tells them apart.
+        await page.EvaluateAsync("() => { window.__before = true; }");
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Finish adding" }).ClickAsync();
+        await page.WaitForFunctionAsync("() => !window.__before && location.pathname === '/users'", null, new() { Timeout = 20_000 });
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await wizard.GetByText(tag + "@acme.test").WaitForAsync(new() { Timeout = 20_000 });
+        await wizard.GetByText("Helpdesk administrator").WaitForAsync(new() { Timeout = 20_000 });
+        fx.BlueId.Data.Users.Values.Should().NotContain(u => u.Upn == tag + "@acme.test", "nothing is made before the fresh sign-in");
+        await AssertAccessibleAsync(page, $"add user review {width}x{height}");
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Finish adding" }).ClickAsync();
+        await wizard.GetByText($"Role {tag} was added").WaitForAsync(new() { Timeout = 20_000 });
+        await wizard.GetByText("Role Helpdesk administrator: Done").WaitForAsync();
+        fx.BlueId.Data.Users.Values.Single(u => u.Upn == tag + "@acme.test").AdminRoles.Should().Equal("HELPDESK_ADMIN");
+        await page.Context.CloseAsync();
+    }
+
+    /// <summary>docs/11 M-294.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Tests_the_connection_from_the_browser(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/health/network");
+        var test = page.GetByRole(AriaRole.Region, new() { Name = "Connectivity test" });
+        await test.GetByRole(AriaRole.Button, new() { Name = "Run the test" }).ClickAsync();
+        await test.GetByRole(AriaRole.Button, new() { Name = "Run again" }).WaitForAsync(new() { Timeout = 60_000 });
+        await test.GetByText(new Regex(@"^[\d.,]+ Mbps")).First.WaitForAsync();
+        (await test.GetByRole(AriaRole.Alert).CountAsync()).Should().Be(0);
+        await AssertAccessibleAsync(page, $"connectivity test {width}x{height}");
+        await page.Context.CloseAsync();
     }
 
     /// <summary>docs/11 M-075: the panel shows a person's picture, and an admin removes it.</summary>
@@ -2663,7 +2767,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Clock.InstallAsync();
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/settings/security");
+            await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=idle");
             var select = page.GetByRole(AriaRole.Combobox, new() { Name = "Idle session timeout" });
             await select.WaitForAsync(new() { Timeout = 20_000 });
             await select.ClickAsync();
@@ -2797,6 +2901,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         // docs/11 M-005: the Teams tab links to BlueChat's admin page to create a chat space.
         await tasks.GetByText("Teams & groups", new() { Exact = true }).ClickAsync();
         await tasks.GetByRole(AriaRole.Link, new() { Name = "Create a chat space in BlueChat" }).WaitForAsync(new() { Timeout = 20_000 });
+        // docs/11 M-008: the Learn tab opens a how-to with a link to the page where it is done.
+        await tasks.GetByText("Learn", new() { Exact = true }).ClickAsync();
+        await tasks.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("Assign licenses") }).ClickAsync();
+        await tasks.GetByRole(AriaRole.Link, new() { Name = "Open Licenses" }).WaitForAsync(new() { Timeout = 20_000 });
+        await AssertAccessibleAsync(page, $"simplified learn {width}x{height}");
         await tasks.GetByText("Setup", new() { Exact = true }).ClickAsync();
         await AssertAccessibleAsync(page, $"simplified setup {width}x{height}");
         await page.Context.CloseAsync();

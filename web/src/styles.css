@@ -510,7 +510,15 @@ body,
 .ba-page .ant-btn {
   max-width: 100%;
   height: auto;
+  min-height: 32px;
   white-space: normal;
+}
+.ba-page .ant-btn-sm {
+  min-height: 24px;
+}
+.ba-page .ant-btn-link.ba-link-cell,
+.ba-page .ant-btn-link.ba-inline-link {
+  min-height: 0;
 }
 
 /* Tab-like segmented controls scroll inside the page width. */
@@ -568,4 +576,56 @@ body,
   .ba-print-area .ba-no-print * {
     visibility: hidden;
   }
+}
+
+.ba-trail {
+  margin-block-end: 8px;
+}
+
+/* Home cards read as one block: no line under the title, as in the Microsoft 365 admin center. */
+.ba-home-cards .ant-card-head {
+  border-block-end: 0;
+}
+.ba-home-cards .ant-card-body {
+  padding-block-start: 4px;
+}
+
+/* The commands of a list: plain text with an icon on one line, the search at its end. */
+.ba-command-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 12px;
+  border-block-end: 1px solid var(--ba-border);
+  padding-block-end: 8px;
+}
+.ba-command-row .ba-toolbar {
+  margin-block: 0;
+}
+.ba-commands .ant-btn:not(:disabled, .ant-btn-link) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  padding-inline: 8px;
+}
+.ba-commands .ant-btn-primary:not(:disabled) {
+  color: var(--ba-primary);
+}
+.ba-commands .ant-btn:not(:disabled, .ant-btn-link):hover {
+  background: var(--ba-navSelectedBg);
+  color: var(--ba-navSelectedText);
+}
+
+/* One setting in its panel: the panel's title already names the card. */
+.ba-setting .ant-card {
+  border: 0;
+  background: transparent;
+}
+.ba-setting .ant-card-head {
+  display: none;
+}
+.ba-setting .ant-card-body {
+  padding: 0;
 }

@@ -19,6 +19,19 @@ public static class NetworkLocationRules
     public const int MaxName = 100;
     public const int MaxPlace = 100;
 
+    /// <summary>The office with the narrowest egress range that holds this address.</summary>
+    public static NetworkLocation? OfficeOf(string? address, IEnumerable<NetworkLocation> offices)
+    {
+        if (!IPAddress.TryParse(address, out var ip)) return null;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        return offices
+            .SelectMany(o => o.EgressRanges.Select(r => (Office: o, Net: IPNetwork.TryParse(r, out var n) ? n : (IPNetwork?)null)))
+            .Where(x => x.Net is { } n && n.BaseAddress.AddressFamily == ip.AddressFamily && n.Contains(ip))
+            .OrderByDescending(x => x.Net!.Value.PrefixLength)
+            .Select(x => x.Office)
+            .FirstOrDefault();
+    }
+
     /// <summary>Canonical CIDR ("10.1.0.0/16"), or null when the text is not one. A bare address counts as a single-host range.</summary>
     public static string? Cidr(string? text)
     {
@@ -45,6 +58,20 @@ public sealed class GetNetworkLocationsHandler(IBlueAdminDb db, ICurrentAdmin ad
     {
         var list = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.NetworkLocations).FirstOrDefaultAsync(ct) ?? [];
         return new NetworkLocationsDto(list.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), admin.Has(Permission.SettingsWrite));
+    }
+}
+
+/// <summary>The address this admin's browser reaches BlueAdmin from, and the office whose egress addresses hold it (docs/11 M-294).</summary>
+public sealed record NetworkTestDto(string? Address, string? Office);
+
+public sealed record GetNetworkTest : IRequest<NetworkTestDto>;
+
+public sealed class GetNetworkTestHandler(IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetNetworkTest, NetworkTestDto>
+{
+    public async Task<NetworkTestDto> Handle(GetNetworkTest request, CancellationToken ct)
+    {
+        var list = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.NetworkLocations).FirstOrDefaultAsync(ct) ?? [];
+        return new NetworkTestDto(admin.Ip, NetworkLocationRules.OfficeOf(admin.Ip, list)?.Name);
     }
 }
 

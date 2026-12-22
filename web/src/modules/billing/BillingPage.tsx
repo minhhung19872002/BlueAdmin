@@ -51,7 +51,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       </Typography.Title>
       <Typography.Paragraph>{t(licenses ? 'billing.licensesHelp' : 'billing.help')}</Typography.Paragraph>
       {d && (
-        <Space className="ba-toolbar" wrap>
+        <Space className="ba-toolbar ba-commands" wrap>
           {licenses && <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>}
           <Button icon={<DownloadOutlined />} href="/api/billing/licenses/export">
             {t(licenses ? 'billing.exportLicenses' : 'billing.exportProducts')}

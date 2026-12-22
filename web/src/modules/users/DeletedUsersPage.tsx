@@ -56,7 +56,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
       </Typography.Title>
       <Typography.Paragraph>{t('users.deleted.help')}</Typography.Paragraph>
       {cap?.available && (
-        <Space className="ba-toolbar">
+        <Space className="ba-toolbar ba-commands">
           {canRestore && (
             <Button type="primary" disabled={selected.length === 0} loading={m.bulk.isPending} onClick={restoreSelected}>
               {selected.length > 0 ? t('users.deleted.restoreSelected', { count: selected.length }) : t('users.deleted.restoreNone')}

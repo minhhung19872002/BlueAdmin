@@ -91,7 +91,8 @@
     "health.network": "Kết nối mạng",
     "operator.feedback": "Góp ý của quản trị viên",
     "reports.experience": "Trải nghiệm",
-    "security": "Bảo mật"
+    "security": "Bảo mật",
+    "trail": "Đường dẫn trang"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -227,7 +228,95 @@
       "actBy": "Cần làm trước {{date}}",
       "setupDone": "Xong {{done}}/{{total}} bước",
       "openSetup": "Mở hướng dẫn thiết lập",
-      "createSpace": "Tạo không gian trò chuyện trong BlueChat"
+      "createSpace": "Tạo không gian trò chuyện trong BlueChat",
+      "learn": "Tìm hiểu"
+    },
+    "learn": {
+      "domain": {
+        "title": "Dùng tên miền của bạn",
+        "steps": [
+          "Mở Tên miền và chọn thêm tên miền.",
+          "Chép bản ghi xác minh vào nơi quản lý DNS rồi bấm xác minh.",
+          "Thêm các bản ghi DNS mà từng sản phẩm cần rồi kiểm tra lại."
+        ],
+        "open": "Mở Tên miền"
+      },
+      "users": {
+        "title": "Thêm người",
+        "steps": [
+          "Mở Người dùng đang hoạt động và chọn thêm người dùng.",
+          "Nhập tên, tên đăng nhập, chọn giấy phép và vai trò quản trị nếu cần.",
+          "Chuyển mật khẩu đầu tiên cho người đó. Mật khẩu chỉ hiện một lần.",
+          "Cần thêm nhiều người thì nhập từ tệp CSV."
+        ],
+        "open": "Mở Người dùng đang hoạt động"
+      },
+      "licenses": {
+        "title": "Gán giấy phép",
+        "steps": [
+          "Mở Giấy phép và chọn một sản phẩm.",
+          "Chọn những người cần dùng rồi gán.",
+          "Xem số ghế còn lại; khi hết thì yêu cầu thêm ở Sản phẩm của bạn."
+        ],
+        "open": "Mở Giấy phép"
+      },
+      "groups": {
+        "title": "Làm việc với nhóm",
+        "steps": [
+          "Mở Nhóm đang hoạt động và chọn thêm nhóm.",
+          "Đặt ít nhất một chủ nhóm để có người quản lý thành viên.",
+          "Thêm thành viên. Đặt địa chỉ cho nhóm nếu nhóm cần nhận thư."
+        ],
+        "open": "Mở Nhóm đang hoạt động"
+      },
+      "roles": {
+        "title": "Chia việc quản trị",
+        "steps": [
+          "Mở Vai trò và xem mỗi vai trò được làm gì.",
+          "Giao vai trò nhỏ nhất đủ dùng, ví dụ vai trò hỗ trợ để đặt lại mật khẩu.",
+          "Giữ ít nhất hai quản trị viên toàn cục, phòng khi một người không đăng nhập được."
+        ],
+        "open": "Mở Vai trò"
+      },
+      "password": {
+        "title": "Giúp người không đăng nhập được",
+        "steps": [
+          "Tìm người đó ở Người dùng đang hoạt động và mở khung chi tiết.",
+          "Kiểm tra xem đăng nhập có đang bị chặn không.",
+          "Chọn đặt lại mật khẩu và chuyển mật khẩu mới. Mật khẩu chỉ hiện một lần.",
+          "Nếu họ mất điện thoại, đặt lại cả xác thực đa yếu tố."
+        ],
+        "open": "Tìm người dùng"
+      },
+      "leaving": {
+        "title": "Khi có người nghỉ việc",
+        "steps": [
+          "Mở người đó ở Người dùng đang hoạt động và chặn đăng nhập.",
+          "Chạy quy trình nghỉ việc để bàn giao thư và tệp.",
+          "Gỡ giấy phép để người khác dùng ghế đó.",
+          "Xoá tài khoản. Có thể khôi phục trong một thời gian."
+        ],
+        "open": "Mở Người dùng đang hoạt động"
+      },
+      "security": {
+        "title": "Bảo vệ tài khoản",
+        "steps": [
+          "Mở Bảo mật và quyền riêng tư.",
+          "Bắt buộc xác thực đa yếu tố cho mọi người.",
+          "Đặt thời gian tự đăng xuất khi không thao tác.",
+          "Thỉnh thoảng xem trang Bảo mật để biết các lần đăng nhập thất bại."
+        ],
+        "open": "Mở Bảo mật và quyền riêng tư"
+      },
+      "health": {
+        "title": "Biết khi dịch vụ gặp sự cố",
+        "steps": [
+          "Mở Tình trạng dịch vụ để xem mọi sản phẩm.",
+          "Mở một sự cố và chọn nhận tin qua thư.",
+          "Báo sự cố bạn thấy mà chưa có trong danh sách."
+        ],
+        "open": "Mở Tình trạng dịch vụ"
+      }
     }
   },
   "state": {
@@ -460,7 +549,9 @@
     "too_many_priority_users": "Mỗi lần chọn tối đa 50 người.",
     "users_required": "Hãy chọn ít nhất một người.",
     "weeks_invalid": "Nhập số từ 0 đến 12",
-    "temporarily_unavailable": "Dịch vụ tạm thời chưa phản hồi. Hãy thử lại."
+    "temporarily_unavailable": "Dịch vụ tạm thời chưa phản hồi. Hãy thử lại.",
+    "role_unknown": "BlueID không có vai trò này.",
+    "file_too_large": "Tệp quá lớn."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -614,9 +705,13 @@
       "result": {
         "account": "Tài khoản",
         "password": "Mật khẩu",
-        "license": "Giấy phép {{sku}}"
+        "license": "Giấy phép {{sku}}",
+        "role": "Vai trò {{role}}"
       },
-      "available": "Còn {{count}}"
+      "available": "Còn {{count}}",
+      "roles": "Vai trò quản trị",
+      "noRoles": "Không có vai trò: người dùng thường",
+      "rolesHelp": "Chỉ giao vai trò người này cần. Vai trò giới hạn theo đơn vị được giao ở trang Vai trò."
     },
     "provisioning": {
       "notYet": "{{names}} chưa nhận giấy phép. Sản phẩm biết giấy phép qua sự kiện từ BlueID, thường trong khoảng một phút; xem lại ở trang người dùng sau.",
@@ -1314,7 +1409,6 @@
     }
   },
   "settings": {
-    "open": "Mở cài đặt",
     "security": {
       "passwordPolicy": "Chính sách mật khẩu",
       "defaultMfa": "Xác thực nhiều yếu tố mặc định",
@@ -1472,6 +1566,28 @@
       "placeholder": "Tìm trong mọi cài đặt",
       "none": "Không có cài đặt nào khớp với nội dung bạn gõ.",
       "results": "Số cài đặt tìm thấy: {{count}}"
+    },
+    "tabServices": "Dịch vụ",
+    "list": {
+      "name": "Tên",
+      "description": "Mô tả"
+    },
+    "desc": {
+      "service": "Những gì {{name}} áp dụng cho cả tổ chức.",
+      "passwordPolicy": "Độ dài, loại ký tự, dùng lại và hạn của mật khẩu.",
+      "defaultMfa": "Mọi người có phải xác nhận bước hai khi đăng nhập hay không.",
+      "tokenPolicy": "Ứng dụng giữ đăng nhập bao lâu trước khi hỏi lại.",
+      "selfServiceReset": "Cho mọi người tự đặt lại mật khẩu đã quên.",
+      "guests": "Ai được mời khách và mời từ tên miền nào.",
+      "profileFields": "Đại từ và cách đọc tên trên hồ sơ.",
+      "idle": "Đăng xuất quản trị viên khỏi BlueAdmin khi họ ngừng thao tác.",
+      "productSecurity": "Cài đặt bảo mật của {{name}}.",
+      "organization": "Tên, địa chỉ, đầu mối kỹ thuật và bộ phận hỗ trợ.",
+      "branding": "Logo, màu và lời nhắn trên trang đăng nhập.",
+      "tiles": "Liên kết riêng của bạn trong trình mở ứng dụng.",
+      "reportPrivacy": "Ẩn tên trong báo cáo sử dụng.",
+      "adoptionScore": "Hiện hoặc ẩn điểm áp dụng.",
+      "sender": "Gửi thông báo từ địa chỉ thuộc tên miền của bạn."
     }
   },
   "health": {
@@ -2824,6 +2940,32 @@
       "empty": "Tệp không có địa điểm nào có tên",
       "done": "Đã nhập {{count}} địa điểm",
       "skipped": "Đã bỏ các dòng không có tên: {{lines}}"
+    },
+    "test": {
+      "title": "Đo kết nối",
+      "help": "Đo kết nối từ trình duyệt này tới BlueAdmin. Mất vài giây và không lưu gì.",
+      "run": "Bắt đầu đo",
+      "again": "Đo lại",
+      "address": "Địa chỉ ra Internet của bạn",
+      "office": "Văn phòng",
+      "noOffice": "Chưa văn phòng nào khai địa chỉ này",
+      "response": "Thời gian phản hồi",
+      "jitter": "Độ dao động (jitter)",
+      "failed": "Yêu cầu bị lỗi",
+      "download": "Tốc độ tải xuống",
+      "upload": "Tốc độ tải lên",
+      "unit": {
+        "response": "{{value}} ms",
+        "jitter": "{{value}} ms",
+        "failed": "{{value}}%",
+        "download": "{{value}} Mbps",
+        "upload": "{{value}} Mbps"
+      },
+      "grade": {
+        "good": "Tốt",
+        "fair": "Tạm được",
+        "poor": "Kém"
+      }
     }
   },
   "giveFeedback": {

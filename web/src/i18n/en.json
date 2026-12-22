@@ -91,7 +91,8 @@
     "health.network": "Network connectivity",
     "operator.feedback": "Admin feedback",
     "reports.experience": "Experience insights",
-    "security": "Security"
+    "security": "Security",
+    "trail": "Breadcrumb"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -227,7 +228,95 @@
       "actBy": "Act by {{date}}",
       "setupDone": "{{done}} of {{total}} steps done",
       "openSetup": "Open the setup guide",
-      "createSpace": "Create a chat space in BlueChat"
+      "createSpace": "Create a chat space in BlueChat",
+      "learn": "Learn"
+    },
+    "learn": {
+      "domain": {
+        "title": "Use your own domain",
+        "steps": [
+          "Open Domains and choose to add a domain.",
+          "Copy the verification record to your DNS provider, then verify.",
+          "Add the DNS records each product asks for, then check them again."
+        ],
+        "open": "Open Domains"
+      },
+      "users": {
+        "title": "Add people",
+        "steps": [
+          "Open Active users and choose Add a user.",
+          "Enter the name and user name, choose licenses and, if needed, admin roles.",
+          "Give the person the first password. It is shown once.",
+          "For many people at once, import a CSV file."
+        ],
+        "open": "Open Active users"
+      },
+      "licenses": {
+        "title": "Assign licenses",
+        "steps": [
+          "Open Licenses and choose a product.",
+          "Choose the people who need it and assign.",
+          "Check the seats left; request more on Your products when they run out."
+        ],
+        "open": "Open Licenses"
+      },
+      "groups": {
+        "title": "Work with groups",
+        "steps": [
+          "Open Active teams & groups and choose to add a group.",
+          "Give it at least one owner, so someone can manage its members.",
+          "Add members. Give the group an address if it should receive email."
+        ],
+        "open": "Open Active teams & groups"
+      },
+      "roles": {
+        "title": "Share admin work",
+        "steps": [
+          "Open Roles and read what each role allows.",
+          "Give the smallest role that is enough, such as Helpdesk administrator for password resets.",
+          "Keep at least two global administrators, in case one cannot sign in."
+        ],
+        "open": "Open Roles"
+      },
+      "password": {
+        "title": "Help someone who cannot sign in",
+        "steps": [
+          "Find the person in Active users and open their panel.",
+          "Check that sign-in is not blocked.",
+          "Choose Reset password and pass on the new one. It is shown once.",
+          "If they lost their phone, also reset their multi-factor authentication."
+        ],
+        "open": "Find the person"
+      },
+      "leaving": {
+        "title": "When someone leaves",
+        "steps": [
+          "Open the person in Active users and block sign-in.",
+          "Start offboarding to hand over their mail and files.",
+          "Remove their licenses, so the seats can be used by others.",
+          "Delete the account. It can be restored for a limited time."
+        ],
+        "open": "Open Active users"
+      },
+      "security": {
+        "title": "Protect accounts",
+        "steps": [
+          "Open Security & privacy.",
+          "Require multi-factor authentication for everyone.",
+          "Set when an idle session is signed out.",
+          "Look at the Security page now and then for failed sign-ins."
+        ],
+        "open": "Open Security & privacy"
+      },
+      "health": {
+        "title": "Know when a service has a problem",
+        "steps": [
+          "Open Service health to see every product at a glance.",
+          "Open an incident and choose to get updates by email.",
+          "Report a problem you see that is not listed."
+        ],
+        "open": "Open Service health"
+      }
     }
   },
   "state": {
@@ -460,7 +549,9 @@
     "too_many_priority_users": "Choose up to 50 people at a time.",
     "users_required": "Choose at least one person.",
     "weeks_invalid": "Enter a number from 0 to 12",
-    "temporarily_unavailable": "The service isn't responding for a moment. Try again."
+    "temporarily_unavailable": "The service isn't responding for a moment. Try again.",
+    "role_unknown": "BlueID does not know this role.",
+    "file_too_large": "The file is too large."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -614,9 +705,13 @@
       "result": {
         "account": "Account",
         "password": "Password",
-        "license": "License {{sku}}"
+        "license": "License {{sku}}",
+        "role": "Role {{role}}"
       },
-      "available": "{{count}} available"
+      "available": "{{count}} available",
+      "roles": "Admin roles",
+      "noRoles": "No admin role: user without admin access",
+      "rolesHelp": "Give only the roles this person needs. Roles limited to an organizational unit are given on the Roles page."
     },
     "provisioning": {
       "notYet": "{{names}} hasn't picked up the license yet. Products learn it from BlueID within a minute or so; check again on the user's page.",
@@ -1314,7 +1409,6 @@
     }
   },
   "settings": {
-    "open": "Open settings",
     "security": {
       "passwordPolicy": "Password policy",
       "defaultMfa": "Multifactor authentication by default",
@@ -1472,6 +1566,28 @@
       "placeholder": "Search all settings",
       "none": "No setting matches what you typed.",
       "results": "Settings found: {{count}}"
+    },
+    "tabServices": "Services",
+    "list": {
+      "name": "Name",
+      "description": "Description"
+    },
+    "desc": {
+      "service": "What {{name}} does for the whole organization.",
+      "passwordPolicy": "Length, kinds of characters, reuse and expiry of passwords.",
+      "defaultMfa": "Whether everyone confirms sign-in with a second step.",
+      "tokenPolicy": "How long apps stay signed in before asking again.",
+      "selfServiceReset": "Let people reset a forgotten password on their own.",
+      "guests": "Who may invite guests, and from which domains.",
+      "profileFields": "Pronouns and name pronunciation on profiles.",
+      "idle": "Sign admins out of BlueAdmin when they stop working.",
+      "productSecurity": "Security settings of {{name}}.",
+      "organization": "Name, address, technical contact and help desk details.",
+      "branding": "Logo, colors and message on the sign-in page.",
+      "tiles": "Your own links in the app launcher.",
+      "reportPrivacy": "Hide names in usage reports.",
+      "adoptionScore": "Show or hide the adoption score.",
+      "sender": "Send notifications from an address of your domain."
     }
   },
   "health": {
@@ -2824,6 +2940,32 @@
       "empty": "The file has no locations with a name",
       "done": "{{count}} locations imported",
       "skipped": "Skipped lines without a name: {{lines}}"
+    },
+    "test": {
+      "title": "Connectivity test",
+      "help": "Measures the connection from this browser to BlueAdmin. It takes a few seconds and nothing is saved.",
+      "run": "Run the test",
+      "again": "Run again",
+      "address": "Your public address",
+      "office": "Office",
+      "noOffice": "No office has this address among its egress addresses",
+      "response": "Response time",
+      "jitter": "Variation (jitter)",
+      "failed": "Failed requests",
+      "download": "Download speed",
+      "upload": "Upload speed",
+      "unit": {
+        "response": "{{value}} ms",
+        "jitter": "{{value}} ms",
+        "failed": "{{value}}%",
+        "download": "{{value}} Mbps",
+        "upload": "{{value}} Mbps"
+      },
+      "grade": {
+        "good": "Good",
+        "fair": "Fair",
+        "poor": "Poor"
+      }
     }
   },
   "giveFeedback": {

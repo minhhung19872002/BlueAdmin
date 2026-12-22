@@ -54,7 +54,7 @@ export function OrgUnitsPage({ me }: { me: Me }) {
       </Typography.Title>
       <Typography.Paragraph>{t("orgUnits.help")}</Typography.Paragraph>
       {canEdit && (
-        <Space className="ba-toolbar">
+        <Space className="ba-toolbar ba-commands">
           <Button
             type="primary"
             icon={<PlusOutlined />}

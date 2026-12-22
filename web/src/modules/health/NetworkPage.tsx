@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNetworkLocations, type NetworkLocation, type NetworkLocationInput } from '../../api/network';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
+import { NetworkTest } from './NetworkTest';
 import { mergeLocations, parseLocationsCsv } from '../../lib/locationsCsv';
 
 const TEMPLATE = 'name,city,country,subnets,egress\r\nHead office,Hanoi,VN,10.1.0.0/16;10.2.0.0/16,203.0.113.0/24\r\n';
@@ -45,12 +46,13 @@ export function NetworkPage() {
         {t('nav.health.network')}
       </Typography.Title>
       <Typography.Paragraph type="secondary">{t('network.intro')}</Typography.Paragraph>
+      <NetworkTest />
       <Alert type="info" showIcon className="ba-gap" title={t('network.qualityPending')} />
       <Typography.Title level={2} className="ba-h3">
         {t('network.locations')}
       </Typography.Title>
       {canEdit && (
-        <Space wrap className="ba-toolbar">
+        <Space wrap className="ba-toolbar ba-commands">
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
             {t('network.add')}
           </Button>

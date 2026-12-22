@@ -49,6 +49,11 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
               if (s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) faults.push(`text spills out of: ${name(el)}`);
             }
           }
+          // Cards are packed by measured height: one that grew after its data came must not cover the next, nor the foot of the page.
+          const cards = [...document.querySelectorAll('.ba-home-cards .ant-card, .ba-footer')].map((el) => [name(el), el.getBoundingClientRect()]);
+          cards.forEach(([n, a], i) => cards.slice(i + 1).forEach(([m, b]) => {
+            if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) faults.push(`covers another: ${n} and ${m}`);
+          }));
           // The page heading must not sit under the top bar.
           const h1 = document.querySelector('h1');
           const bar = document.querySelector('header');

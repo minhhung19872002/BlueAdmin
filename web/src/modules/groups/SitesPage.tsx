@@ -66,7 +66,7 @@ export function SitesPage() {
         {t("nav.groups.sites")}
       </Typography.Title>
       <Typography.Paragraph>{t("sites.help")}</Typography.Paragraph>
-      <Space className="ba-toolbar" wrap>
+      <Space className="ba-toolbar ba-commands" wrap>
         {canEdit && (
           <Button
             type="primary"

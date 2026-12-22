@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useOrgProfile, useSaveOrgPrefs, type Tile } from '../../api/products';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { SettingsList, type Setting } from '../../components/SettingsList';
+import { OrgSettingsHeader } from './OrgSettingsHeader';
 import { ErrorView } from '../../components/Pages';
 import { BrandingForm, EditOrgModal } from './OrgForms';
 import { NotificationSenderCard } from './NotificationSender';
@@ -35,20 +37,20 @@ export function OrgProfilePage() {
   };
   const setTile = (i: number, patch: Partial<Tile>) => setTiles(tiles.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
-  return (
-    <div className="ba-page">
-      <Typography.Title level={1} className="ba-h1">
-        {t('nav.settings.profile')}
-      </Typography.Title>
-      <Space orientation="vertical" className="ba-full" size="large">
-        <Card
-          title={t('settings.profile.organization')}
-          extra={
+  const editButton = (
             <GatedButton capability={d!.settings.ok ? d!.editTenant : { available: false, awaitingRequest: d!.editTenant.awaitingRequest }} onClick={() => setEditing(true)}>
               {t('settings.profile.edit')}
             </GatedButton>
-          }
-        >
+  );
+  const items: Setting[] = [
+    {
+      key: 'organization',
+      title: t('settings.profile.organization'),
+      description: t('settings.desc.organization'),
+      content: (
+        <>
+        <Card>
+          {editButton}
           {tenant.ok && tenant.value ? (
             <Descriptions column={1} size="small">
               <Descriptions.Item label={t('settings.profile.name')}>{d!.settings.value?.name ?? tenant.value.name}</Descriptions.Item>
@@ -80,14 +82,32 @@ export function OrgProfilePage() {
           )}
         </Card>
         {editing && d!.settings.value && <EditOrgModal settings={d!.settings.value} onClose={() => setEditing(false)} />}
-        <Card title={t('settings.profile.branding')}>
+        </>
+      ),
+    },
+    {
+      key: 'branding',
+      title: t('settings.profile.branding'),
+      description: t('settings.desc.branding'),
+      content: (
+        <>
+        <Card>
           {d!.brandingValue.ok && d!.brandingValue.value ? (
             <BrandingForm branding={d!.brandingValue.value} canEdit={d!.branding.available} />
           ) : (
             <SourceState result={d!.brandingValue} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />
           )}
         </Card>
-        <Card title={t('settings.profile.tiles')}>
+        </>
+      ),
+    },
+    {
+      key: 'tiles',
+      title: t('settings.profile.tiles'),
+      description: t('settings.desc.tiles'),
+      content: (
+        <>
+        <Card>
           <Typography.Paragraph type="secondary">{t('settings.profile.tilesHelp')}</Typography.Paragraph>
           <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table<Tile & { index: number }>
@@ -125,7 +145,15 @@ export function OrgProfilePage() {
             </Space>
           )}
         </Card>
-        <Card title={t('settings.profile.reportPrivacy')}>
+        </>
+      ),
+    },
+    {
+      key: 'reportPrivacy',
+      title: t('settings.profile.reportPrivacy'),
+      description: t('settings.desc.reportPrivacy'),
+      content: (
+        <>
           <Space>
             <Switch
               checked={d!.concealNames}
@@ -136,6 +164,15 @@ export function OrgProfilePage() {
             />
             <Typography.Text>{t('settings.profile.concealNames')}</Typography.Text>
           </Space>
+        </>
+      ),
+    },
+    {
+      key: 'adoptionScore',
+      title: t('settings.profile.adoptionScore'),
+      description: t('settings.desc.adoptionScore'),
+      content: (
+        <>
           <Space className="ba-gap">
             <Switch
               checked={d!.adoptionScore}
@@ -149,9 +186,24 @@ export function OrgProfilePage() {
           <Typography.Paragraph type="secondary" className="ba-gap">
             {t('settings.profile.adoptionScoreHelp')}
           </Typography.Paragraph>
-        </Card>
+        </>
+      ),
+    },
+    {
+      key: 'sender',
+      title: t('settings.sender.title'),
+      description: t('settings.desc.sender'),
+      content: (
+        <>
         <NotificationSenderCard />
-      </Space>
+        </>
+      ),
+    },
+  ];
+  return (
+    <div className="ba-page">
+      <OrgSettingsHeader page="profile" />
+      <SettingsList label={t('nav.settings.profile')} items={items} />
     </div>
   );
 }

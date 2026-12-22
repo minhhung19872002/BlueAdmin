@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Col, Row, Space, Typography } from 'antd';
+import { Button, Card, Masonry, Space, Typography } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -73,11 +73,14 @@ export function HomePage({ me }: { me: Me }) {
       </Space>
       {!editing && <QuickActions me={me} />}
       {!editing && me.prefs.simplifiedView && <SimplifiedHome me={me} />}
-      <Row gutter={[16, 16]}>
-        {layout
-          .filter((c) => editing || c.visible)
-          .map((c, i) => (
-            <Col key={c.key} xs={24} md={12} xl={8}>
+      {/* Cards of different heights pack without holes, in the admin's order. */}
+      <Masonry
+        fresh // card data loads later and changes the heights
+        className="ba-home-cards"
+        columns={{ xs: 1, md: 2, xl: 3 }}
+        gutter={16}
+        items={layout.filter((c) => editing || c.visible).map((c, i) => ({ key: c.key, data: { c, i } }))}
+        itemRender={({ data: { c, i } }) => (
               <Card
                 title={<h2 className="ba-card-title">{t(`home.cards.${c.key}.title`)}</h2>}
                 className={c.visible ? undefined : 'ba-card-hidden'}
@@ -100,9 +103,8 @@ export function HomePage({ me }: { me: Me }) {
               >
                 {editing ? <Typography.Paragraph>{t(`home.cards.${c.key}.body`)}</Typography.Paragraph> : <CardBody cardKey={c.key} me={me} />}
               </Card>
-            </Col>
-          ))}
-      </Row>
+        )}
+      />
     </div>
   );
 }
