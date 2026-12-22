@@ -77,13 +77,25 @@ public sealed class ReportPrivacy
 /// Ownerless group policy (docs/11 M-133, like "Microsoft 365 Groups › Ownerless groups" of the Microsoft 365 admin center): how many members
 /// of a group without an owner get an email asking them to take it on, and an optional note from the admins.
 /// </summary>
-public sealed class OwnerlessGroupPolicy
+public sealed record OwnerlessGroupPolicy
 {
-    public int MembersToNotify { get; set; } = 2;
-    public string? Note { get; set; }
-    public DateTimeOffset? LastNotifiedAt { get; set; }
-    public int LastGroups { get; set; }
+    public int MembersToNotify { get; init; } = 2;
+    public string? Note { get; init; }
+    public DateTimeOffset? LastNotifiedAt { get; init; }
+    public int LastGroups { get; init; }
+
+    /// <summary>How many weekly emails go out on their own about a group nobody owns (D25); 0 = only when an admin asks.</summary>
+    public int Weeks { get; init; }
+
+    /// <summary>The admin who saved the policy: who members should answer, and the language of the emails.</summary>
+    public string? ContactName { get; init; }
+    public string? Locale { get; init; }
+
+    /// <summary>Weekly emails sent so far, by group id; a group that got an owner is dropped.</summary>
+    public Dictionary<string, OwnerlessReminder> Reminders { get; init; } = [];
 }
+
+public sealed record OwnerlessReminder(int Sent, DateTimeOffset LastAt);
 
 /// <summary>Who gets billing emails and when (A-047). BlueAdmin's own setting: the provider and BlueID send none to admins.</summary>
 public sealed class BillingNotifications

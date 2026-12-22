@@ -20,10 +20,23 @@ public static class OwnerlessRules
 {
     public const int MaxMembers = 90;
     public const int MaxNote = 1000;
+    public const int MaxWeeks = 12;
     public const string NotifyKind = "groups.ownerless.notify";
+
+    /// <summary>Emails up to <paramref name="count"/> members of a group nobody owns; null when none of them has an address, else how many (0: not sent).</summary>
+    public static async Task<int?> EmailAsync(IOrgMailer mailer, ITextResources text, string tenantId, string groupName, IEnumerable<GroupMember> members, int count,
+        string? note, string contact, string? locale, CancellationToken ct)
+    {
+        var to = members
+            .Where(m => string.Equals(m.Type, "user", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Mail))
+            .Select(m => m.Mail!).Distinct(StringComparer.OrdinalIgnoreCase).Take(count).ToList();
+        if (to.Count == 0) return null;
+        var args = new Dictionary<string, string> { ["group"] = groupName, ["note"] = note ?? "", ["from"] = contact };
+        return await mailer.SendAsync(tenantId, to, text.Get(locale, "email.ownerless.subject", args), text.Get(locale, "email.ownerless.body", args), ct) ? to.Count : 0;
+    }
 }
 
-public sealed record OwnerlessPolicyDto(int MembersToNotify, string? Note, DateTimeOffset? LastNotifiedAt, int LastGroups, bool CanEdit, bool EmailEnabled);
+public sealed record OwnerlessPolicyDto(int MembersToNotify, string? Note, int Weeks, DateTimeOffset? LastNotifiedAt, int LastGroups, bool CanEdit, bool EmailEnabled);
 
 public sealed record GetOwnerlessPolicy : IRequest<OwnerlessPolicyDto>;
 
@@ -33,11 +46,11 @@ public sealed class GetOwnerlessPolicyHandler(IBlueAdminDb db, ICurrentAdmin adm
     {
         var p = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.OwnerlessGroups).FirstOrDefaultAsync(ct)
             ?? new OwnerlessGroupPolicy();
-        return new OwnerlessPolicyDto(p.MembersToNotify, p.Note, p.LastNotifiedAt, p.LastGroups, admin.Has(Permission.GroupPoliciesWrite), mailer.Enabled);
+        return new OwnerlessPolicyDto(p.MembersToNotify, p.Note, p.Weeks, p.LastNotifiedAt, p.LastGroups, admin.Has(Permission.GroupPoliciesWrite), mailer.Enabled);
     }
 }
 
-public sealed record SaveOwnerlessPolicy(int MembersToNotify, string? Note) : IRequest<OwnerlessPolicyDto>;
+public sealed record SaveOwnerlessPolicy(int MembersToNotify, string? Note, int Weeks = 0) : IRequest<OwnerlessPolicyDto>;
 
 public sealed class SaveOwnerlessPolicyHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder, ISender mediator)
     : IRequestHandler<SaveOwnerlessPolicy, OwnerlessPolicyDto>
@@ -45,6 +58,7 @@ public sealed class SaveOwnerlessPolicyHandler(IBlueAdminDb db, ICurrentAdmin ad
     public async Task<OwnerlessPolicyDto> Handle(SaveOwnerlessPolicy r, CancellationToken ct)
     {
         if (r.MembersToNotify is < 1 or > OwnerlessRules.MaxMembers) throw AppException.Invalid("members_to_notify_invalid", "membersToNotify");
+        if (r.Weeks is < 0 or > OwnerlessRules.MaxWeeks) throw AppException.Invalid("weeks_invalid", "weeks");
         var note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim();
         if (note is { Length: > OwnerlessRules.MaxNote }) throw AppException.Invalid("too_long", "note");
         var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
@@ -53,13 +67,14 @@ public sealed class SaveOwnerlessPolicyHandler(IBlueAdminDb db, ICurrentAdmin ad
             prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
             db.OrgPrefs.Add(prefs);
         }
-        prefs.OwnerlessGroups = new OwnerlessGroupPolicy
+        prefs.OwnerlessGroups = prefs.OwnerlessGroups with
         {
-            MembersToNotify = r.MembersToNotify, Note = note, LastNotifiedAt = prefs.OwnerlessGroups.LastNotifiedAt, LastGroups = prefs.OwnerlessGroups.LastGroups,
+            MembersToNotify = r.MembersToNotify, Note = note, Weeks = r.Weeks, Locale = admin.Locale,
+            ContactName = admin.DisplayName ?? admin.UserPrincipalName ?? admin.Sub,
         };
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("group.ownerlessPolicy.update", "org", admin.TenantId, null, true,
-            details: new Dictionary<string, string> { ["membersToNotify"] = r.MembersToNotify.ToString(CultureInfo.InvariantCulture), ["note"] = note is null ? "false" : "true" }, ct: ct);
+            details: new Dictionary<string, string> { ["membersToNotify"] = r.MembersToNotify.ToString(CultureInfo.InvariantCulture), ["note"] = note is null ? "false" : "true", ["weeks"] = r.Weeks.ToString(CultureInfo.InvariantCulture) }, ct: ct);
         return await mediator.Send(new GetOwnerlessPolicy(), ct);
     }
 }
@@ -84,7 +99,7 @@ public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin 
             db.OrgPrefs.Add(prefs);
         }
         var policy = prefs.OwnerlessGroups;
-        prefs.OwnerlessGroups = new OwnerlessGroupPolicy { MembersToNotify = policy.MembersToNotify, Note = policy.Note, LastNotifiedAt = clock.UtcNow, LastGroups = groups.Count };
+        prefs.OwnerlessGroups = policy with { LastNotifiedAt = clock.UtcNow, LastGroups = groups.Count };
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("group.ownerless.notify", "groups", "ownerless", null, true,
             details: new Dictionary<string, string> { ["groups"] = groups.Count.ToString(CultureInfo.InvariantCulture) }, ct: ct);
@@ -109,23 +124,11 @@ public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin 
                     return;
                 }
                 var count = int.Parse(operation.Parameters["members"], CultureInfo.InvariantCulture);
-                var to = members.Value!.Items
-                    .Where(m => string.Equals(m.Type, "user", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Mail))
-                    .Select(m => m.Mail!).Distinct(StringComparer.OrdinalIgnoreCase).Take(count).ToList();
-                if (to.Count == 0)
-                {
-                    item.State = "Skipped";
-                    item.Code = "no_members_with_email";
-                    return;
-                }
-                var text = sp.GetRequiredService<ITextResources>();
-                var locale = operation.Parameters["locale"];
-                var args = new Dictionary<string, string> { ["group"] = item.Label ?? item.Key, ["note"] = operation.Parameters["note"], ["from"] = operation.Parameters["from"] };
-                var sent = await sp.GetRequiredService<IOrgMailer>().SendAsync(operation.TenantId ?? "", to,
-                    text.Get(locale, "email.ownerless.subject", args), text.Get(locale, "email.ownerless.body", args), token);
-                item.State = sent ? "Succeeded" : "Failed";
-                item.Code = sent ? null : "email_failed";
-                item.ResultId = sent ? to.Count.ToString(CultureInfo.InvariantCulture) : null;
+                var sent = await OwnerlessRules.EmailAsync(sp.GetRequiredService<IOrgMailer>(), sp.GetRequiredService<ITextResources>(), operation.TenantId ?? "",
+                    item.Label ?? item.Key, members.Value!.Items, count, operation.Parameters["note"], operation.Parameters["from"], operation.Parameters["locale"], token);
+                item.State = sent switch { null => "Skipped", 0 => "Failed", _ => "Succeeded" };
+                item.Code = sent switch { null => "no_members_with_email", 0 => "email_failed", _ => null };
+                item.ResultId = sent is > 0 ? sent.Value.ToString(CultureInfo.InvariantCulture) : null;
             }, ct);
         return OperationDto.From(op);
     }

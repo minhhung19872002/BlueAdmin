@@ -109,7 +109,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   mặc định bật). Tắt: mục Adoption score rời thanh điều hướng, `/api/reports/adoption` trả 409 `adoption_score_off`, không đọc sản phẩm; nhật ký `org.adoptionScore.update`.
 - Nhóm không có chủ (2026-12-16, docs/11 M-133, M-218): thẻ **Ownerless groups** ở Nhóm › Chính sách — số thành viên nhận thư mỗi nhóm (1–90, mặc định 2),
   lời nhắn; **Email members now** tìm nhóm không chủ (≤ 500 nhóm) và gửi thư qua địa chỉ gửi của tổ chức, một mục việc nền mỗi nhóm (`prefs.org_prefs.ownerless_groups`;
-  nhật ký `group.ownerlessPolicy.update`, `group.ownerless.notify`). Quản trị viên đặt người trả lời làm chủ ở khung nhóm; chưa gửi định kỳ.
+  nhật ký `group.ownerlessPolicy.update`, `group.ownerless.notify`). Quản trị viên đặt người trả lời làm chủ ở khung nhóm. Gửi định kỳ hằng tuần 0–12 tuần mỗi nhóm (mặc định tắt, D25, 2026-12-22).
 - Báo cáo (2026-12-16, docs/11 M-250, M-268, M-271): **Choose columns** cho bảng báo cáo sản phẩm (nhớ theo báo cáo trong trình duyệt); tab **Usage**
   trong khung người (dòng của người đó trong các báo cáo `PER_USER`, không hiện khi che tên); Adoption score lọc theo **một nhóm** (thành viên đọc ở BlueID).
 - Health và Message center (2026-12-16, docs/11 M-279, M-280, M-282, M-284, M-285, M-290): **Customize** chọn dịch vụ cho trang Service health và thư

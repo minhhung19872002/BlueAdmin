@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<BlueAdmin.Application.Features.Settings.IIdleTimeouts, Sessions.IdleTimeouts>();
         services.AddScoped<Jobs.BillingReminderJob>();
+        services.AddScoped<Jobs.OwnerlessReminderJob>();
 
         services.AddHttpClient(Downstream.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => CreateHandler(options.BlueId.CaFile));

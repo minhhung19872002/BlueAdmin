@@ -265,6 +265,7 @@ export function useGroupExpiration(id: string) {
 export interface OwnerlessPolicy {
   membersToNotify: number;
   note: string | null;
+  weeks: number;
   lastNotifiedAt: string | null;
   lastGroups: number;
   canEdit: boolean;
@@ -279,7 +280,7 @@ export function useOwnerlessPolicy() {
       queryFn: ({ signal }) => http.get<OwnerlessPolicy>('/api/groups/ownerless-policy', signal),
     }),
     save: useMutation({
-      mutationFn: (v: { membersToNotify: number; note: string | null }) => http.put<OwnerlessPolicy>('/api/groups/ownerless-policy', v),
+      mutationFn: (v: { membersToNotify: number; note: string | null; weeks: number }) => http.put<OwnerlessPolicy>('/api/groups/ownerless-policy', v),
       onSuccess: (d) => qc.setQueryData(['ownerless-policy'], d),
     }),
     notify: useMutation({

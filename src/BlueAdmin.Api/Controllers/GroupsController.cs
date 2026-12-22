@@ -51,12 +51,12 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.GroupsRead)]
     public Task<OwnerlessPolicyDto> OwnerlessPolicy(CancellationToken ct) => mediator.Send(new GetOwnerlessPolicy(), ct);
 
-    public sealed record OwnerlessPolicyBody(int MembersToNotify, string? Note);
+    public sealed record OwnerlessPolicyBody(int MembersToNotify, string? Note, int Weeks = 0);
 
     [HttpPut("ownerless-policy")]
     [RequirePermission(Permission.GroupPoliciesWrite)]
     public Task<OwnerlessPolicyDto> SaveOwnerlessPolicy([FromBody] OwnerlessPolicyBody b, CancellationToken ct) =>
-        mediator.Send(new SaveOwnerlessPolicy(b.MembersToNotify, b.Note), ct);
+        mediator.Send(new SaveOwnerlessPolicy(b.MembersToNotify, b.Note, b.Weeks), ct);
 
     [HttpPost("ownerless-policy/notify")]
     [RequirePermission(Permission.GroupPoliciesWrite)]

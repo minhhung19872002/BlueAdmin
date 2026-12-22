@@ -57,6 +57,10 @@ Trạng thái: `Chờ` (chưa trả lời) / `Đã có (1.xx)` / `Từ chối` (
 | **B-42** | **Chủ nhóm mời khách vào nhóm của mình**: tuỳ chọn riêng trong chính sách mời khách, tách khỏi "mọi thành viên được mời" | docs/11 M-132. | Mục 8.7. BlueAdmin thêm công tắc ở Cài đặt › Khách | `whoMayInvite` chỉ có `NOBODY`, `ADMINS`, `MEMBERS` | Chờ |
 | **B-43** | **Thương hiệu**: logo cho nền tối; chủ đề riêng cho nhóm người (tối đa 5) | docs/11 M-237 (Custom themes). | Mục 8.7. BlueAdmin thêm vào trang Thương hiệu | Một logo, một màu cho cả tổ chức | Chờ |
 | **B-44** | **Thẻ hồ sơ**: tổ chức chọn trường nào (kể cả `extensions`) hiện trong thẻ hồ sơ của người ở các sản phẩm Blue | docs/11 M-224 (People settings). | Mục 8.7. BlueAdmin thêm phần chọn trường | Chỉ bật/tắt đại từ và cách đọc tên | Chờ |
+| **B-45** | **Thành viên nhận làm chủ nhóm không chủ**: thành viên của một nhóm chưa có chủ tự nhận làm chủ (đường dẫn dùng một lần, có hạn, do quản trị viên hoặc ứng dụng `blueadmin` phát) | docs/11 M-133 (Ownerless group policy: nút Yes/No trong thư). | Mục 8.7. BlueAdmin đưa đường dẫn vào thư nhắc hằng tuần (D25) | Thư bảo người nhận trả lời quản trị viên; quản trị viên đặt chủ | Chờ |
+| **B-46** | **Bật/tắt từng ứng dụng trong gói**: danh sách ứng dụng con (`servicePlans`) của một SKU và phần tắt theo từng lượt gán (người hoặc nhóm) | docs/11 M-060, M-084, M-167 (Apps toggles). | Mục 8.7, 9. BlueAdmin thêm công tắc ở bước giấy phép, khung người dùng và trang Giấy phép | Gán hoặc gỡ cả gói | Chờ |
+| **B-47** | **Trùng địa chỉ khi khôi phục người đã xoá**: `POST users/{id}/restore` nói rõ địa chỉ nào đã có người khác dùng, và nhận địa chỉ thay thế hoặc "bỏ địa chỉ trùng" | docs/11 M-102 (Proxy-address conflict handling). | Mục 8.7. BlueAdmin hiện địa chỉ trùng và cho chọn trước khi khôi phục | Hợp đồng chưa nói khôi phục trả gì khi trùng | Chờ |
+| **B-48** | **Tên miền dự phòng của nền tảng**: thêm một tên miền con khác của nền tảng cho tổ chức và chọn cái nào là dự phòng | docs/11 M-195 (Add onmicrosoft domain / fallback domain). | Mục 8.7. BlueAdmin thêm vào chi tiết tên miền | Không đổi được | Chờ |
 
 ## B-03 — nhóm endpoint `/admin/v1` cần vào hợp đồng
 

@@ -458,7 +458,8 @@
     "group_without_mail": "Nhóm bảo mật không có địa chỉ email.",
     "priority_accounts_full": "Tổ chức có tối đa 250 tài khoản ưu tiên. Hãy bỏ đánh dấu của người khác trước.",
     "too_many_priority_users": "Mỗi lần chọn tối đa 50 người.",
-    "users_required": "Hãy chọn ít nhất một người."
+    "users_required": "Hãy chọn ít nhất một người.",
+    "weeks_invalid": "Nhập số từ 0 đến 12"
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -2263,7 +2264,10 @@
       "notify": "Gửi thư cho thành viên ngay",
       "never": "Chưa gửi thư cho thành viên lần nào",
       "last": "Gửi lần cuối {{date}} về {{count}} nhóm",
-      "noEmail": "BlueAdmin chưa cài đặt gửi thư nên không gửi được cho thành viên."
+      "noEmail": "BlueAdmin chưa cài đặt gửi thư nên không gửi được cho thành viên.",
+      "weeks": "Số tuần gửi thư nhắc mỗi nhóm",
+      "weeksHelp": "0 là tắt. Nếu bật, mỗi nhóm nhận một thư mỗi tuần tới khi có chủ hoặc hết số tuần này.",
+      "weeksRule": "Nhập số từ 0 đến 12"
     }
   },
   "marketplace": {

@@ -20,6 +20,7 @@ import { OperationProgress } from "../users/OperationProgress";
 interface Values {
   membersToNotify: number;
   note: string;
+  weeks: number;
 }
 
 /**
@@ -38,6 +39,7 @@ export function OwnerlessPolicyCard() {
       form.setFieldsValue({
         membersToNotify: d.membersToNotify,
         note: d.note ?? "",
+        weeks: d.weeks,
       });
   }, [d, form]);
   const fail = (e: unknown) => void message.error(errorText(t, e));
@@ -47,6 +49,7 @@ export function OwnerlessPolicyCard() {
       .mutateAsync({
         membersToNotify: v.membersToNotify,
         note: v.note?.trim() ? v.note.trim() : null,
+        weeks: v.weeks,
       })
       .then(() => void message.success(t("common.saved")), fail);
   };
@@ -95,6 +98,22 @@ export function OwnerlessPolicyCard() {
               ]}
             >
               <InputNumber min={1} max={90} />
+            </Form.Item>
+            <Form.Item
+              name="weeks"
+              label={t("groupPolicy.ownerless.weeks")}
+              extra={t("groupPolicy.ownerless.weeksHelp")}
+              rules={[
+                {
+                  required: true,
+                  type: "number",
+                  min: 0,
+                  max: 12,
+                  message: t("groupPolicy.ownerless.weeksRule"),
+                },
+              ]}
+            >
+              <InputNumber min={0} max={12} />
             </Form.Item>
             <Form.Item
               name="note"

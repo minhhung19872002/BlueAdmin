@@ -29,6 +29,11 @@ internal static class FakeDirectoryApi
         var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, blueId.DirectoryResource);
         if (jwt is null) return (null, Fail(401, "unauthorized"));
         var scopes = jwt.GetClaim("scp").Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (!write && jwt.TryGetClaim("idtyp", out var kind) && kind.Value == "app" && scopes.Contains("directory.read.all"))
+        {
+            // Contract 8.4: an application's .all scope reads the whole tenant, private groups included.
+            return (new Caller(jwt.Subject, jwt.GetClaim("tid").Value, scopes, new FakeUser { TenantId = "", Upn = "", DisplayName = "" }), null);
+        }
         if (!scopes.Contains(write ? "directory.readwrite" : "directory.read") && !(!write && scopes.Contains("directory.readwrite")))
         {
             return (null, Fail(403, "insufficient_scope"));
@@ -378,7 +383,7 @@ internal static class FakeDirectoryApi
 
     /// <summary>A person's token sees public groups and the private ones they are in or own (contract 8.4), admin or not.</summary>
     private static bool Sees(Caller c, FakeGroup g) =>
-        g.Visibility != "PRIVATE" || g.Owners.Contains(c.User.Id) || g.Members.Any(m => m.Id == c.User.Id);
+        g.Visibility != "PRIVATE" || c.Scopes.Contains("directory.read.all") || g.Owners.Contains(c.User.Id) || g.Members.Any(m => m.Id == c.User.Id);
 
     internal static Func<FakeGroup, bool>? GroupFilter(string? text) => FakeFilter<FakeGroup>.Parse(text, attr => attr switch
     {

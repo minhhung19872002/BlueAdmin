@@ -31,6 +31,7 @@ public static class JobsSetup
         jobs.AddOrUpdate<DigestJob>("message-digests", d => d.RunAsync(CancellationToken.None), "*/15 * * * *");
         jobs.AddOrUpdate<PushJob>("push-notifications", p => p.RunAsync(CancellationToken.None), Cron.Minutely());
         jobs.AddOrUpdate<BillingReminderJob>("billing-reminders", j => j.RunAsync(CancellationToken.None), "0 1 * * *");
+        jobs.AddOrUpdate<OwnerlessReminderJob>("ownerless-reminders", j => j.RunAsync(CancellationToken.None), "0 2 * * *");
         return app;
     }
 }

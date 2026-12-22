@@ -9,7 +9,7 @@
 | `postgres` | `postgres:16-alpine` | Dữ liệu riêng của BlueAdmin (mục 5 đặc tả); migration tự chạy khi `api` khởi động |
 | `valkey` | `valkey/valkey:8-alpine` | Phiên BFF, đệm ngắn, khoá chống chạy trùng — không lưu đĩa (mất thì người dùng đăng nhập lại) |
 
-Việc nền (Hangfire, lược đồ `jobs` trong PostgreSQL) chạy trong `api`: dò tình trạng mỗi phút, thư tóm tắt mỗi 15 phút. Chạy nhiều bản
+Việc nền (Hangfire, lược đồ `jobs` trong PostgreSQL) chạy trong `api`: dò tình trạng mỗi phút, thư tóm tắt mỗi 15 phút, nhắc hạn gói 01:00 UTC, nhắc nhóm không chủ 02:00 UTC. Chạy nhiều bản
 `api` được (Hangfire khoá việc qua PostgreSQL); phiên dùng chung qua Valkey.
 
 ## 2. Chuẩn bị

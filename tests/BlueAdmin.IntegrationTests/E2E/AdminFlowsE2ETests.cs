@@ -1615,8 +1615,11 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var members = page.GetByLabel("Members to email per group");
             await members.WaitForAsync(new() { Timeout = 20_000 });
             await members.FillAsync("1");
+            await page.GetByLabel("Weekly emails per group").FillAsync("4");
             await page.GetByRole(AriaRole.Button, new() { Name = "Save ownerless settings" }).ClickAsync();
             await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.ReloadAsync();
+            await Assertions.Expect(page.GetByLabel("Weekly emails per group")).ToHaveValueAsync("4", new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Button, new() { Name = "Email members now" }).ClickAsync();
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups" });
             await dialog.GetByText(orphan.DisplayName).WaitForAsync(new() { Timeout = 30_000 });
