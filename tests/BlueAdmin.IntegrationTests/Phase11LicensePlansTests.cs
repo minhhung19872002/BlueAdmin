@@ -10,7 +10,7 @@ namespace BlueAdmin.IntegrationTests;
 public sealed class Phase11LicensePlansTests(BlueAdminFixture fx)
 {
     [Fact]
-    public async Task Apps_of_a_license_are_turned_off_for_people_and_groups_and_older_BlueID_shows_none()
+    public async Task Apps_of_a_license_are_turned_off_for_people_and_groups()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
         var data = fx.BlueId.Data;
@@ -18,6 +18,9 @@ public sealed class Phase11LicensePlansTests(BlueAdminFixture fx)
         using var b = await fx.SignInAsync(fx.GlobalAdmin);
         var person = data.AddUser(BlueAdminFixture.TenantA, $"plan{tag}@acme.test", "Plan " + tag);
         var group = data.AddGroup(BlueAdminFixture.TenantA, "Plan group " + tag);
+        // The other tests of the collection may hold every seat.
+        var seatsBefore = tenant.Seats["mail.standard"];
+        tenant.Seats["mail.standard"] = 1000;
         tenant.ServicePlans["mail.standard"] = [("mail.webmail", "Webmail"), ("mail.sync", "Phone sync")];
         try
         {
@@ -61,6 +64,7 @@ public sealed class Phase11LicensePlansTests(BlueAdminFixture fx)
         finally
         {
             tenant.ServicePlans.Clear();
+            tenant.Seats["mail.standard"] = seatsBefore;
             foreach (var u in data.Users.Values.Where(u => u.Upn.Contains(tag, StringComparison.Ordinal))) data.Users.TryRemove(u.Id, out _);
             data.Groups.TryRemove(group.Id, out _);
         }
