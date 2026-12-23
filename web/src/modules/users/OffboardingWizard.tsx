@@ -149,7 +149,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
               <Typography.Title level={3} className="ba-h3">
                 {t('systems.ID')}
               </Typography.Title>
-              {d.directory.map((x) => (
+              {d.directory.filter((x) => x.capability.available || x.capability.awaitingRequest).map((x) => (
                 <div key={x.id} className="ba-vertical">
                   <Checkbox
                     checked={selected.has(`ID:${x.id}`)}

@@ -227,7 +227,7 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         (await CodeAsync(g.Id, new { mailLocalPart = "has space", domain = "acme.test" })).Should().Be("mail_invalid");
         (await CodeAsync(g.Id, new { mailLocalPart = tag, domain = "unknown.test" })).Should().Be("domain_not_verified");
         (await CodeAsync(security.Id, new { mailLocalPart = tag + "x", domain = "acme.test" })).Should().Be("group_without_mail");
-        (await CodeAsync(g.Id, new { mailLocalPart = person.Upn.Split('@')[0], domain = "acme.test" })).Should().Be("address_taken");
+        (await CodeAsync(g.Id, new { mailLocalPart = person.Upn.Split('@')[0], domain = "acme.test" })).Should().Be("group_mail_taken");
         g.Mail.Should().Be(tag + "@acme.test");
 
         (await CodeAsync(g.Id, new { mailLocalPart = tag, domain = "acme.test", displayName = g.DisplayName })).Should().BeNull();
@@ -235,6 +235,43 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         (await CodeAsync(g.Id, new { mailLocalPart = tag + "new", domain = "acme.test" })).Should().BeNull();
         g.Mail.Should().Be(tag + "new@acme.test");
         (await fx.AuditCountAsync("group.update", g.Id)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task A_group_has_extra_addresses()
+    {
+        // BlueID contract 1.44 (B-36).
+        var tag = Unique("galias");
+        var person = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "p@acme.test", "Has the address");
+        var g = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, "List " + tag, "DISTRIBUTION");
+        g.Mail = tag + "@acme.test";
+        var security = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, "Security " + tag);
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+
+        async Task<string?> AddAsync(string id, string local, string domain = "acme.test")
+        {
+            var r = await b.SendAsync(HttpMethod.Post, $"/api/groups/{id}/aliases", new { mailLocalPart = local, domain });
+            return r.IsSuccessStatusCode ? null : (await Json(r)).GetProperty("code").GetString();
+        }
+
+        (await AddAsync(g.Id, "has space")).Should().Be("mail_invalid");
+        (await AddAsync(g.Id, tag, "unknown.test")).Should().Be("domain_not_verified");
+        (await AddAsync(security.Id, tag + "x")).Should().Be("group_without_mail");
+        (await AddAsync(g.Id, person.Upn.Split('@')[0])).Should().Be("address_taken");
+        (await AddAsync(g.Id, tag + "b")).Should().BeNull();
+        var addresses = (await b.GetJsonAsync<JsonElement>("/api/groups/" + g.Id)).GetProperty("group").GetProperty("addresses");
+        addresses.EnumerateArray().Select(a => a.GetProperty("type").GetString() + " " + a.GetProperty("address").GetString())
+            .Should().Equal("PRIMARY " + g.Mail, $"ALIAS {tag}b@acme.test");
+
+        var primary = await b.SendAsync(HttpMethod.Delete, $"/api/groups/{g.Id}/aliases/{Uri.EscapeDataString(g.Mail)}");
+        (await Json(primary)).GetProperty("code").GetString().Should().Be("address_is_primary");
+        (await b.SendAsync(HttpMethod.Delete, $"/api/groups/{g.Id}/aliases/{tag}b%40acme.test")).IsSuccessStatusCode.Should().BeTrue();
+        g.Aliases.Should().BeEmpty();
+        (await fx.AuditCountAsync("group.alias.add", g.Id)).Should().Be(2, "the address already in use was asked of BlueID too");
+        (await fx.AuditCountAsync("group.alias.remove", g.Id)).Should().Be(2);
+
+        using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
+        (await helpdesk.SendAsync(HttpMethod.Post, $"/api/groups/{g.Id}/aliases", new { mailLocalPart = tag + "c", domain = "acme.test" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

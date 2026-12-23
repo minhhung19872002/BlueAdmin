@@ -7,6 +7,8 @@ export interface Group {
   displayName: string;
   description: string | null;
   mail: string | null;
+  /** The primary address, then the others; missing from a BlueID before contract 1.44. */
+  addresses?: { address: string; type: string }[] | null;
   type: string;
   membership: string;
   visibility: string | null;
@@ -163,6 +165,14 @@ export function useGroupAdmin() {
     create: useMutation({ mutationFn: (body: NewGroupBody) => http.post<Group>('/api/groups', body), onSuccess: all }),
     update: useMutation({ mutationFn: (v: { id: string; changes: GroupChanges }) => http.patch<Group>(g(v.id), v.changes), onSuccess: (_, v) => one(v.id) }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(g(id)), onSuccess: all }),
+    addAlias: useMutation({
+      mutationFn: (v: { id: string; mailLocalPart: string; domain: string }) => http.post<Group>(`${g(v.id)}/aliases`, { mailLocalPart: v.mailLocalPart, domain: v.domain }),
+      onSuccess: (_, v) => one(v.id),
+    }),
+    removeAlias: useMutation({
+      mutationFn: (v: { id: string; address: string }) => http.del<void>(`${g(v.id)}/aliases/${encodeURIComponent(v.address)}`),
+      onSuccess: (_, v) => one(v.id),
+    }),
     addOwner: useMutation({ mutationFn: (v: { id: string; userId: string }) => http.post<void>(`${g(v.id)}/owners`, { userId: v.userId }), onSuccess: (_, v) => one(v.id) }),
     removeOwner: useMutation({ mutationFn: (v: { id: string; userId: string }) => http.del<void>(`${g(v.id)}/owners/${encodeURIComponent(v.userId)}`), onSuccess: (_, v) => one(v.id) }),
     license: useMutation({

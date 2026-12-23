@@ -198,6 +198,15 @@ public interface IBlueIdAdmin
     /// <summary>DELETE /admin/v1/users/{id}/permanent (contract 1.23, 8.7): cannot be undone.</summary>
     Task<SourceResult<bool>> DeleteUserPermanentlyAsync(string id, string? displayName, CancellationToken ct);
 
+    /// <summary>
+    /// POST /admin/v1/users for an admin of some organizational units (contract 1.43, B-35): <c>orgUnitId</c> is required and must be in
+    /// their scope, and a password is required. It takes fewer fields than /directory/v1; the others are set afterwards.
+    /// </summary>
+    Task<SourceResult<DirectoryUser>> CreateUserAsync(CreateDirectoryUser body, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/groups/{id}/aliases, DELETE …/aliases/{address} (contract 1.44, B-36).</summary>
+    Task<SourceResult<DirectoryGroup>> ChangeGroupAliasAsync(string id, string address, bool add, string? displayName, CancellationToken ct);
+
     /// <summary>POST /admin/v1/users/{id}/aliases (contract 13).</summary>
     Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct);
 

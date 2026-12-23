@@ -90,6 +90,16 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     public Task<DirectoryGroup> Update(string id, [FromBody] UpdateBody b, CancellationToken ct) =>
         mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule, b.MailLocalPart, b.Domain), ct);
 
+    public sealed record AliasBody(string? MailLocalPart, string? Domain);
+
+    [HttpPost("{id}/aliases")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<DirectoryGroup> AddAlias(string id, [FromBody] AliasBody b, CancellationToken ct) => mediator.Send(new AddGroupAlias(id, b.MailLocalPart, b.Domain), ct);
+
+    [HttpDelete("{id}/aliases/{address}")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<DirectoryGroup> RemoveAlias(string id, string address, CancellationToken ct) => mediator.Send(new RemoveGroupAlias(id, address), ct);
+
     [HttpDelete("{id}")]
     [RequirePermission(Permission.GroupsWrite)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)

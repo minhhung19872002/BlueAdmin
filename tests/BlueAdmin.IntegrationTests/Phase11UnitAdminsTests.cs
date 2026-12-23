@@ -42,7 +42,7 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         me.GetProperty("isTenantAdmin").GetBoolean().Should().BeFalse();
         me.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal(["SignedIn"], "a unit role gives nothing tenant-wide");
         me.GetProperty("units")[0].GetProperty("name").GetString().Should().Be("Sales " + s.Tag);
-        me.GetProperty("units")[0].GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal("UsersRead", "UsersResetPassword", "UsersWrite");
+        me.GetProperty("units")[0].GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal("UsersRead", "UsersWrite");
         var nav = me.GetProperty("navigation").EnumerateArray().Single();
         nav.GetProperty("key").GetString().Should().Be("users");
         nav.GetProperty("children").EnumerateArray().Select(c => c.GetProperty("key").GetString()).Should().Equal("users.active");
@@ -80,7 +80,7 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         (await b.GetAsync("/api/users/" + s.Outside.Id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await b.SendAsync(HttpMethod.Patch, "/api/users/" + s.Outside.Id, new { jobTitle = "X" }, s.Outside.ETag)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Outside.Id}/block")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Outside.Id}/reset-password", new { mustChange = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{s.Outside.Id}/reset-password", new { mustChange = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await b.SendAsync(HttpMethod.Delete, "/api/users/" + s.Outside.Id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (s.Outside.AccountEnabled, s.Outside.DeletedAt, s.Outside.AdminSetPassword).Should().Be((true, null, null));
 
@@ -103,8 +103,56 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         {
             (await b.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden, path);
         }
-        (await b.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = s.Tag + "n", domain = "acme.test", displayName = "New" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await b.SendAsync(HttpMethod.Post, "/api/users/bulk", new { action = "assignLicense", sku = "mail.standard", userIds = new[] { s.Inside.Id } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task A_unit_user_admin_adds_people_to_their_units_only()
+    {
+        // BlueID contract 1.43 (B-35).
+        var s = Arrange("USER_ADMIN");
+        using var b = await fx.SignInAsync(s.Admin);
+        (await b.GetJsonAsync<JsonElement>("/api/users/capabilities")).GetProperty("create").GetProperty("available").GetBoolean().Should().BeTrue();
+        var units = await b.GetJsonAsync<JsonElement>("/api/users/units");
+        units.GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()).Should().BeEquivalentTo(s.Inside.OrgUnitId, s.Below.OrgUnitId);
+
+        var other = new FakeOrgUnit { TenantId = BlueAdminFixture.TenantA, Name = "Other " + s.Tag };
+        fx.BlueId.Data.OrgUnits[other.Id] = other;
+        async Task<(HttpStatusCode Status, JsonElement Body)> CreateAsync(string name, string? unit, string[]? licenses = null, string[]? roles = null)
+        {
+            var r = await b.SendAsync(HttpMethod.Post, "/api/users", new
+            {
+                userNameLocalPart = s.Tag + name, domain = "acme.test", displayName = "New " + name, orgUnitId = unit, licenses, roles, jobTitle = "Seller", office = "Hue",
+                password = new { mode = "auto", forceChange = true },
+            });
+            return (r.StatusCode, await Json(r));
+        }
+
+        foreach (var unit in new[] { null, other.Id })
+        {
+            var refused = await CreateAsync("x", unit);
+            refused.Status.Should().Be(HttpStatusCode.Forbidden);
+            refused.Body.GetProperty("code").GetString().Should().Be("org_unit_outside_scope");
+        }
+        (await CreateAsync("x", s.Inside.OrgUnitId, licenses: ["mail.standard"])).Status.Should().Be(HttpStatusCode.Forbidden, "licenses are given for the whole organization");
+        (await CreateAsync("x", s.Inside.OrgUnitId, roles: ["HELPDESK_ADMIN"])).Status.Should().Be(HttpStatusCode.Forbidden);
+        fx.BlueId.Data.Users.Values.Should().NotContain(u => u.Upn == s.Tag + "x@acme.test");
+
+        var made = await CreateAsync("n", s.Below.OrgUnitId);
+        made.Status.Should().Be(HttpStatusCode.Created, made.Body.ToString());
+        made.Body.GetProperty("password").GetString().Should().NotBeNullOrEmpty();
+        made.Body.GetProperty("steps").EnumerateArray().Select(x => x.GetProperty("step").GetString() + x.GetProperty("state").GetString()).Should().Equal("accountOk", "profileOk", "passwordOk");
+        var person = fx.BlueId.Data.Users.Values.Single(u => u.Upn == s.Tag + "n@acme.test");
+        (person.OrgUnitId, person.JobTitle, person.Office).Should().Be((s.Below.OrgUnitId, "Seller", "Hue"));
+        (await fx.AuditCountAsync("user.create", person.Upn)).Should().Be(1);
+        person.AdminSetPassword.Should().Be(made.Body.GetProperty("password").GetString());
+        var typed = await b.SendAsync(HttpMethod.Post, "/api/users", new
+        {
+            userNameLocalPart = s.Tag + "t", domain = "acme.test", displayName = "Typed", orgUnitId = s.Below.OrgUnitId, password = new { mode = "manual", value = "Quiet-Harbour-58", forceChange = false },
+        });
+        typed.StatusCode.Should().Be(HttpStatusCode.Created);
+        fx.BlueId.Data.Users.Values.Single(u => u.Upn == s.Tag + "t@acme.test").AdminSetPassword.Should().Be("Quiet-Harbour-58");
+        (await CreateAsync("n", s.Below.OrgUnitId)).Body.GetProperty("code").GetString().Should().Be("upn_taken");
     }
 
     [Fact]

@@ -29,7 +29,8 @@ public sealed class GetUserCapabilitiesHandler(ICurrentAdmin admin, IBlueIdAdmin
         Capability Yes(Permission p) => new(admin.Has(p), null);
         Capability AdminApi(Permission p) => adminApi ? new(admin.Has(p), null) : new(false, "B-02");
         return new UserCapabilities(
-            Create: Yes(Permission.UsersWrite),
+            // Tenant-wide through /directory/v1, inside a unit through /admin/v1 (contract 1.43, B-35).
+            Create: admin.Has(Permission.UsersWrite) ? Yes(Permission.UsersWrite) : UnitAdminApi(Permission.UsersWrite),
             Edit: Unit(Permission.UsersWrite),
             Delete: Unit(Permission.UsersWrite),
             Licenses: Yes(Permission.LicensesWrite),
@@ -148,6 +149,13 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
     public async Task<CreateUserResult> Handle(CreateUser r, CancellationToken ct)
     {
         Validate(r);
+        var inUnit = !admin.Has(Permission.UsersWrite);
+        if (inUnit)
+        {
+            // An admin of some units: only there, and without what is decided for the whole organization.
+            if (string.IsNullOrWhiteSpace(r.OrgUnitId) || !UnitRules.MayCreateIn(admin, r.OrgUnitId.Trim())) throw new AppException(403, "org_unit_outside_scope", "orgUnitId");
+            if (r.Licenses is { Count: > 0 } || r.Roles is { Count: > 0 } || !string.IsNullOrWhiteSpace(r.ManagerId)) throw AppException.Forbidden();
+        }
         var domains = (await directory.ListDomainsAsync(ct)).OrThrow();
         var domain = domains.Items.FirstOrDefault(d => string.Equals(d.Name, r.Domain.Trim(), StringComparison.OrdinalIgnoreCase));
         if (domain is null || !domain.Verified) throw AppException.Invalid("domain_not_verified", "domain");
@@ -166,7 +174,10 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
             if (roles.Any(x => !known.Contains(x))) throw AppException.Invalid("role_unknown", "roles");
         }
 
-        var created = (await directory.CreateUserAsync(new CreateDirectoryUser
+        // The first password goes with the account, so a refused one leaves nobody half made. A generated one is shown once, in this answer.
+        // In a unit BlueID wants one always (/admin/v1): without a choice it is random and told to nobody.
+        var generated = r.Password is { Mode: "auto" } ? RandomPassword() : null;
+        var account = new CreateDirectoryUser
         {
             UserPrincipalName = r.UserNameLocalPart.Trim() + "@" + domain.Name,
             DisplayName = r.DisplayName.Trim(),
@@ -179,21 +190,28 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
             ManagerId = Clean(r.ManagerId),
             OrgUnitId = Clean(r.OrgUnitId),
             UsageLocation = Clean(r.UsageLocation),
-        }, ct)).OrThrow();
+            Password = generated ?? r.Password?.Value ?? (inUnit ? RandomPassword() : null),
+            MustChangePassword = r.Password?.ForceChange,
+        };
+        var created = (await directory.CreateUserAsync(account, ct)).OrThrow();
 
         var steps = new List<StepResult> { new("account", "Ok", null, null) };
-        // The first password goes through BlueID's reset (contract 1.23 8.7): a generated one comes back once, for this answer only.
-        string? generated = null;
-        if (r.Password is null)
+        if (inUnit)
         {
-            steps.Add(new("password", "Skipped", null, null));
+            // POST /admin/v1/users has no place for these (OpenAPI admin-v1).
+            var rest = new Dictionary<string, object?> { ["office"] = Clean(r.Office), ["mobilePhone"] = Clean(r.MobilePhone), ["usageLocation"] = Clean(r.UsageLocation) }
+                .Where(f => f.Value is not null).ToDictionary(f => f.Key, f => f.Value);
+            if (rest.Count > 0)
+            {
+                var current = await directory.GetUserAsync(created.Id, ct);
+                var filled = current.IsOk
+                    ? await directory.PatchUserAsync(created.Id, current.ETag ?? "", rest,
+                        new AuditInfo("user.update", "user", created.Id, created.DisplayName, new Dictionary<string, string> { ["fields"] = string.Join(",", rest.Keys) }), ct)
+                    : current;
+                steps.Add(new("profile", filled.State.ToString(), filled.ErrorCode, null));
+            }
         }
-        else
-        {
-            var set = await blueIdAdmin.ResetPasswordAsync(created.Id, r.Password.Mode == "manual" ? r.Password.Value : null, r.Password.ForceChange, created.DisplayName, ct);
-            generated = set.IsOk ? set.Value : null;
-            steps.Add(new("password", set.State.ToString(), set.ErrorCode, set.State == SourceState.AwaitingBlueId ? set.Reason : null));
-        }
+        steps.Add(new("password", r.Password is null ? "Skipped" : "Ok", null, null));
         foreach (var sku in skus)
         {
             var assigned = await directory.AssignLicenseAsync(created.Id, sku, created.DisplayName, ct);
@@ -206,6 +224,16 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
         }
         var provisioning = products.Products.Where(p => p.Skus.Any(s => skus.Contains(s) && steps.Any(x => x.Step == "license:" + s && x.State == "Ok"))).Select(p => p.Key).ToList();
         return new CreateUserResult(created, steps, provisioning, generated);
+    }
+
+    /// <summary>Twenty random characters in groups of four, without those that look alike; every kind of character is there for any policy.</summary>
+    internal static string RandomPassword()
+    {
+        while (true)
+        {
+            var c = System.Security.Cryptography.RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", 20);
+            if (c.Any(char.IsAsciiLetterUpper) && c.Any(char.IsAsciiLetterLower) && c.Any(char.IsAsciiDigit)) return string.Join('-', c.Chunk(4).Select(g => new string(g)));
+        }
     }
 
     private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
@@ -599,6 +627,23 @@ public sealed class GetLicenseOptionsHandler(IProductAdmin products, IBlueIdAdmi
 }
 
 // ---------- domains for the user name ----------
+
+/// <summary>Units an admin of some units may add people to: theirs and those below, by name (docs/11 M-146).</summary>
+public sealed record GetUserUnits : IRequest<SourceDto<IReadOnlyList<OrgUnit>>>;
+
+public sealed class GetUserUnitsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetUserUnits, SourceDto<IReadOnlyList<OrgUnit>>>
+{
+    /// <summary>BlueID answers with the organization's whole tree.</summary>
+    public async Task<SourceDto<IReadOnlyList<OrgUnit>>> Handle(GetUserUnits request, CancellationToken ct) =>
+        SourceDto.From(Systems.BlueId, (await blueIdAdmin.ListOrgUnitsAsync(ct)).Map<IReadOnlyList<OrgUnit>>(units =>
+            units.Where(u => UnitRules.MayCreateIn(admin, u.Id)).OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList()));
+}
+
+internal static class UnitRules
+{
+    public static bool MayCreateIn(ICurrentAdmin admin, string unitId) =>
+        admin.Has(Permission.UsersWrite) || admin.UnitScope?.Units.Any(u => u.Permissions.Contains(Permission.UsersWrite) && u.UnitIds.Contains(unitId)) == true;
+}
 
 public sealed record GetUserDomains : IRequest<SourceDto<IReadOnlyList<DirectoryDomain>>>;
 

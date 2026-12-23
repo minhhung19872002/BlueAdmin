@@ -691,6 +691,35 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         }
     }
     [Fact]
+    public async Task A_user_admin_gives_a_first_password_but_does_not_reset_one()
+    {
+        // BlueID contract 1.46: directory.users.security (passwords, MFA, sessions) is not part of USER_ADMIN.
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        var local = Unique("first");
+        object Body(object password) => new { userNameLocalPart = local, domain = "acme.test", displayName = "First Password", password };
+        var refused = await b.SendAsync(HttpMethod.Post, "/api/users", Body(new { mode = "manual", value = "short", forceChange = true }));
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("password_too_short");
+        fx.BlueId.Data.Users.Values.Should().NotContain(u => u.Upn == local + "@acme.test", "a refused password leaves no account behind");
+
+        var made = await b.SendAsync(HttpMethod.Post, "/api/users", Body(new { mode = "auto", forceChange = true }));
+        made.StatusCode.Should().Be(HttpStatusCode.Created, await made.Content.ReadAsStringAsync());
+        var person = fx.BlueId.Data.ByUpn(local + "@acme.test");
+        var shown = (await Json(made)).GetProperty("password").GetString()!;
+        shown.Should().Be(person.AdminSetPassword).And.MatchRegex("^([A-Za-z2-9]{4}-){4}[A-Za-z2-9]{4}$");
+        person.MustChangePassword.Should().BeTrue();
+        (await fx.AuditRowsAsync("user.create", person.Upn)).Should().NotContain(shown);
+
+        var caps = await b.GetJsonAsync<JsonElement>("/api/users/capabilities");
+        foreach (var c in new[] { "resetPassword", "revokeSessions", "resetMfa" }) caps.GetProperty(c).GetProperty("available").GetBoolean().Should().BeFalse(c);
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/reset-password", new { mustChange = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var plan = await b.GetJsonAsync<JsonElement>($"/api/users/{person.Id}/offboarding");
+        plan.GetProperty("directory").EnumerateArray().Where(x => !x.GetProperty("capability").GetProperty("available").GetBoolean()).Select(x => x.GetProperty("id").GetString())
+            .Should().Equal("revokeSessions");
+        (await b.SendAsync(HttpMethod.Post, $"/api/users/{person.Id}/offboarding", new { directory = new[] { "revokeSessions" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task A_typed_first_password_is_set_and_a_user_is_renamed_on_a_verified_domain()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);

@@ -123,7 +123,14 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await password.First.WaitForAsync();
         await password.First.FillAsync(passwordText);
         await password.First.PressAsync("Enter");
-        await page.WaitForURLAsync(u => u.StartsWith(BaseUrl, StringComparison.Ordinal), new() { Timeout = 30_000 });
+        try
+        {
+            await page.WaitForURLAsync(u => u.StartsWith(BaseUrl, StringComparison.Ordinal), new() { Timeout = 30_000 });
+        }
+        catch (TimeoutException e)
+        {
+            throw new TimeoutException($"Signing in {userName} stopped at {page.Url.Split('?')[0]}: {await page.Locator("body").InnerTextAsync()}", e);
+        }
         await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 30_000 });
         return page;
     }
@@ -320,6 +327,91 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             var deleted = await api.DeleteAsync(BaseUrl + "/api/org-units/" + id);
             output.WriteLine($"DELETE: {deleted.Status} {await deleted.TextAsync()}");
             deleted.Status.Should().Be(204);
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [BlueIdDevFact]
+    public async Task Photos_group_addresses_and_unit_scoped_creation_round_trip_at_BlueID()
+    {
+        // Contract 1.43 (photos, POST users inside a unit) and 1.44 (extra addresses of a group). Everything made here is deleted again.
+        var tag = "ba" + Guid.NewGuid().ToString("N")[..6];
+        const string FirstPassword = "Quiet-Harbour-Lamp-58";
+        var page = await SignInAsync("admin@bluemail.test");
+        async Task<(int Status, JsonElement Body)> CallAsync(IPage p, string method, string path, object? body = null)
+        {
+            var csrf = (await p.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await p.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            // The one-time password of a new account is not written to the log.
+            output.WriteLine($"{method} {path}: {r.Status} {(path == "/api/users" && r.Status == 201 ? "" : text[..Math.Min(500, text.Length)])}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        var cleanup = new Stack<string>();
+        try
+        {
+            // Extra addresses of a distribution list.
+            var group = await CallAsync(page, "POST", "/api/groups", new { displayName = "BlueAdmin " + tag, type = "DISTRIBUTION", membership = "ASSIGNED", mailLocalPart = tag + "g", domain = "bluemail.test" });
+            group.Status.Should().Be(200);
+            var groupPath = "/api/groups/" + group.Body.GetProperty("id").GetString();
+            cleanup.Push(groupPath);
+            var added = await CallAsync(page, "POST", groupPath + "/aliases", new { mailLocalPart = tag + "h", domain = "bluemail.test" });
+            added.Status.Should().Be(200);
+            added.Body.GetProperty("addresses").EnumerateArray().Select(a => a.GetProperty("type").GetString() + " " + a.GetProperty("address").GetString())
+                .Should().Equal($"PRIMARY {tag}g@bluemail.test", $"ALIAS {tag}h@bluemail.test");
+            (await CallAsync(page, "GET", groupPath)).Body.GetProperty("group").GetProperty("addresses").GetArrayLength().Should().Be(2);
+            (await CallAsync(page, "POST", groupPath + "/aliases", new { mailLocalPart = "admin", domain = "bluemail.test" })).Body.GetProperty("code").GetString().Should().Be("address_taken");
+            (await CallAsync(page, "DELETE", $"{groupPath}/aliases/{tag}g%40bluemail.test")).Body.GetProperty("code").GetString().Should().Be("address_is_primary");
+            (await CallAsync(page, "DELETE", $"{groupPath}/aliases/{tag}h%40bluemail.test")).Status.Should().Be(200);
+
+            // An admin of one unit, who then adds someone there.
+            var unit = await CallAsync(page, "POST", "/api/org-units", new { name = "BlueAdmin " + tag });
+            unit.Status.Should().Be(200);
+            var unitId = unit.Body.GetProperty("id").GetString()!;
+            cleanup.Push("/api/org-units/" + unitId);
+            var admin = await CallAsync(page, "POST", "/api/users", new
+            {
+                userNameLocalPart = tag + "a", domain = "bluemail.test", displayName = "Unit admin " + tag, password = new { mode = "manual", value = FirstPassword, forceChange = false },
+            });
+            admin.Status.Should().Be(201);
+            var adminId = admin.Body.GetProperty("user").GetProperty("id").GetString()!;
+            cleanup.Push("/api/users/" + adminId);
+            admin.Body.GetProperty("steps").EnumerateArray().Should().OnlyContain(s => s.GetProperty("state").GetString() == "Ok", admin.Body.GetProperty("steps").ToString());
+
+            // The photo, in the sizes the page makes.
+            var sizes = await page.EvaluateAsync<Dictionary<string, string>>(@"() => Object.fromEntries([48, 96, 240].map(s => {
+                const c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').fillRect(0, 0, s, s);
+                return [String(s), c.toDataURL('image/jpeg', 0.9).split(',')[1]]; }))");
+            (await CallAsync(page, "PUT", $"/api/users/{adminId}/photo", new { sizes })).Status.Should().Be(204);
+            (await CallAsync(page, "GET", $"/api/users/{adminId}/photo")).Status.Should().Be(200);
+            (await CallAsync(page, "DELETE", $"/api/users/{adminId}/photo")).Status.Should().Be(204);
+
+            (await CallAsync(page, "POST", $"/api/org-units/{unitId}/admins", new { role = "USER_ADMIN", userId = adminId })).Status.Should().Be(204);
+            var unitPage = await SignInAsync(tag + "a@bluemail.test", secret: FirstPassword);
+            (await CallAsync(unitPage, "GET", "/api/users/units")).Body.GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()).Should().Equal(unitId);
+            (await CallAsync(unitPage, "GET", "/api/users/domains")).Body.GetProperty("value").GetArrayLength().Should().BePositive();
+            var outside = await CallAsync(unitPage, "POST", "/api/users", new { userNameLocalPart = tag + "x", domain = "bluemail.test", displayName = "Nobody" });
+            (outside.Status, outside.Body.GetProperty("code").GetString()).Should().Be((403, "org_unit_outside_scope"));
+            var person = await CallAsync(unitPage, "POST", "/api/users", new
+            {
+                userNameLocalPart = tag + "n", domain = "bluemail.test", displayName = "New " + tag, orgUnitId = unitId, jobTitle = "Seller", office = "Hue", password = new { mode = "auto", forceChange = true },
+            });
+            person.Status.Should().Be(201);
+            cleanup.Push("/api/users/" + person.Body.GetProperty("user").GetProperty("id").GetString());
+            person.Body.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("step").GetString() + s.GetProperty("state").GetString()).Should().Equal("accountOk", "profileOk", "passwordOk");
+            var seen = (await CallAsync(unitPage, "GET", cleanup.Peek())).Body.GetProperty("user");
+            (seen.GetProperty("orgUnitId").GetString(), seen.GetProperty("jobTitle").GetString(), seen.GetProperty("office").GetString()).Should().Be((unitId, "Seller", "Hue"));
+            await unitPage.Context.CloseAsync();
+        }
+        finally
+        {
+            while (cleanup.TryPop(out var path))
+            {
+                await CallAsync(page, "DELETE", path);
+                // A unit is not empty while someone deleted could still come back to it.
+                if (path.StartsWith("/api/users/", StringComparison.Ordinal)) await CallAsync(page, "DELETE", path + "/permanent");
+            }
         }
         await page.Context.CloseAsync();
     }

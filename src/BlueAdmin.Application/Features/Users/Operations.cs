@@ -308,6 +308,8 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                 {
                     UserPrincipalName = row.UserPrincipalName.Trim(), DisplayName = row.DisplayName.Trim(), GivenName = row.GivenName, FamilyName = row.FamilyName,
                     JobTitle = row.JobTitle, Department = row.Department, Office = row.Office, MobilePhone = row.MobilePhone, UsageLocation = row.UsageLocation,
+                    // Typed in the file, changed at first sign-in.
+                    Password = row.Password, MustChangePassword = row.Password is null ? null : true,
                 }, token);
                 if (!created.IsOk)
                 {
@@ -318,19 +320,13 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                 }
                 item.ResultId = created.Value!.Id;
                 var failed = new List<string>();
-                if (row.Password is not null)
-                {
-                    // The typed first password, changed at first sign-in (POST /admin/v1/users/{id}/reset-password, B-15).
-                    var set = await sp.GetRequiredService<IBlueIdAdmin>().ResetPasswordAsync(created.Value.Id, row.Password, true, created.Value.DisplayName, token);
-                    if (!set.IsOk) failed.Add("password:" + (set.ErrorCode ?? set.State.ToString()));
-                }
                 foreach (var sku in row.Licenses)
                 {
                     var assigned = await directory.AssignLicenseAsync(created.Value.Id, sku, created.Value.DisplayName, token);
                     if (!assigned.IsOk) failed.Add(sku + ":" + (assigned.ErrorCode ?? assigned.State.ToString()));
                 }
                 item.State = failed.Count == 0 ? "Succeeded" : "Failed";
-                item.Code = failed.Count == 0 ? null : (failed[0].StartsWith("password:", StringComparison.Ordinal) ? "password_failed " : "license_failed ") + string.Join(' ', failed);
+                item.Code = failed.Count == 0 ? null : "license_failed " + string.Join(' ', failed);
             }, ct);
         return OperationDto.From(op);
     }

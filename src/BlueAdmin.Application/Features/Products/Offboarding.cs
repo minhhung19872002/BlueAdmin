@@ -3,6 +3,7 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Users;
 using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Security;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Operations;
 using MediatR;
@@ -40,8 +41,10 @@ public static class Offboard
     /// <summary>The conversion ends sign-in, sessions and licenses itself; a mailbox whose license goes first is locked (BlueMail D43).</summary>
     public static readonly IReadOnlyList<string> ConvertConflicts = [RemoveLicenses, RevokeSessions, BlockSignIn];
 
-    public static Capability Capability(string id, IBlueIdAdmin blueIdAdmin) => id switch
+    public static Capability Capability(string id, IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) => id switch
     {
+        // Not a USER_ADMIN's at BlueID; blocking sign-in ends the sessions anyway.
+        RevokeSessions when blueIdAdmin.AdminApiEnabled && !admin.Has(Permission.UsersResetPassword) => new(false, null),
         BlockSignIn or RevokeSessions or ConvertToShared => blueIdAdmin.AdminApiEnabled ? new(true, null) : new(false, "B-02"),
         _ => new(true, null),
     };
@@ -51,6 +54,7 @@ public static class Offboard
         if (userId == admin.Sub) throw AppException.Invalid("cannot_offboard_self", null);
         var dir = input.Directory ?? [];
         if (dir.Any(d => !DirectoryOrder.Contains(d))) throw AppException.Invalid("step_unknown", "directory");
+        if (dir.Contains(RevokeSessions) && !admin.Has(Permission.UsersResetPassword)) throw AppException.Forbidden();
         if (dir.Contains(ConvertToShared) && dir.Any(ConvertConflicts.Contains)) throw AppException.Invalid("step_conflict", "directory");
         if (input.SharedMailboxOwner is { } owner && (!dir.Contains(ConvertToShared) || owner == userId)) throw AppException.Invalid("owner_invalid", "sharedMailboxOwner");
         var prods = input.Products ?? [];
@@ -77,7 +81,7 @@ public static class Offboard
 
 public sealed record GetOffboardingPlan(string UserId) : IRequest<OffboardingPlanDto>;
 
-public sealed class GetOffboardingPlanHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<GetOffboardingPlan, OffboardingPlanDto>
+public sealed class GetOffboardingPlanHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products, ICurrentAdmin admin) : IRequestHandler<GetOffboardingPlan, OffboardingPlanDto>
 {
     public async Task<OffboardingPlanDto> Handle(GetOffboardingPlan r, CancellationToken ct)
     {
@@ -92,11 +96,11 @@ public sealed class GetOffboardingPlanHandler(IBlueIdDirectory directory, IBlueI
         await Task.WhenAll(groups, licenses, manager, steps);
         var dir = new List<DirectoryStep>
         {
-            new(Offboard.RemoveGroups, true, Offboard.Capability(Offboard.RemoveGroups, blueIdAdmin), groups.Result.Value?.Items.Count(g => g.Membership != "DYNAMIC")),
-            new(Offboard.ConvertToShared, false, Offboard.Capability(Offboard.ConvertToShared, blueIdAdmin), null, Offboard.ConvertConflicts, true),
-            new(Offboard.RemoveLicenses, true, Offboard.Capability(Offboard.RemoveLicenses, blueIdAdmin), licenses.Result.Value?.Items.Count(Offboard.IsDirect)),
-            new(Offboard.RevokeSessions, true, Offboard.Capability(Offboard.RevokeSessions, blueIdAdmin), null),
-            new(Offboard.BlockSignIn, true, Offboard.Capability(Offboard.BlockSignIn, blueIdAdmin), null),
+            new(Offboard.RemoveGroups, true, Offboard.Capability(Offboard.RemoveGroups, blueIdAdmin, admin), groups.Result.Value?.Items.Count(g => g.Membership != "DYNAMIC")),
+            new(Offboard.ConvertToShared, false, Offboard.Capability(Offboard.ConvertToShared, blueIdAdmin, admin), null, Offboard.ConvertConflicts, true),
+            new(Offboard.RemoveLicenses, true, Offboard.Capability(Offboard.RemoveLicenses, blueIdAdmin, admin), licenses.Result.Value?.Items.Count(Offboard.IsDirect)),
+            new(Offboard.RevokeSessions, true, Offboard.Capability(Offboard.RevokeSessions, blueIdAdmin, admin), null),
+            new(Offboard.BlockSignIn, true, Offboard.Capability(Offboard.BlockSignIn, blueIdAdmin, admin), null),
         };
         return new OffboardingPlanDto(u.Id, u.DisplayName, u.UserPrincipalName, manager.Result.Value?.Id, manager.Result.Value?.DisplayName, dir, steps.Result);
     }
@@ -128,7 +132,7 @@ public sealed class PreviewOffboardingHandler(IBlueIdDirectory directory, IBlueI
         }
         foreach (var id in Offboard.DirectoryOrder.Where(d => (r.Input.Directory ?? []).Contains(d)))
         {
-            var cap = Offboard.Capability(id, blueIdAdmin);
+            var cap = Offboard.Capability(id, blueIdAdmin, admin);
             var refusal = cap.Available && id == Offboard.ConvertToShared ? await ConvertRefusalAsync(user, ct) : null;
             items.Add(!cap.Available
                 ? new PreviewItem("ID:" + id, "WOULD_FAIL", "awaiting_blueid", cap.AwaitingRequest, null)

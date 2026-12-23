@@ -258,12 +258,18 @@ export function useCapabilities() {
   return useQuery({ queryKey: ['users', 'capabilities'], queryFn: ({ signal }) => http.get<Capabilities>('/api/users/capabilities', signal), staleTime: 300_000 });
 }
 
-export function useLicenseOptions() {
+export function useLicenseOptions(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['users', 'license-options'],
     queryFn: ({ signal }) => http.get<{ options: LicenseOption[]; seats: Source<Subscription[]> }>('/api/users/license-options', signal),
     staleTime: 300_000,
   });
+}
+
+/** Units the admin may add people to (docs/11 M-146). */
+export function useUserUnits(enabled: boolean) {
+  return useQuery({ queryKey: ['users', 'units'], queryFn: ({ signal }) => http.get<Source<{ id: string; parentId: string | null; name: string }[]>>('/api/users/units', signal), enabled });
 }
 
 export function useDomains() {

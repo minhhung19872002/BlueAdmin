@@ -226,6 +226,31 @@ public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
     }
 }
 
+/// <summary>One more address, or one fewer, that reaches the members of a group with mail (docs/11 M-113; BlueID contract 1.44).</summary>
+public sealed record AddGroupAlias(string Id, string? MailLocalPart, string? Domain) : IRequest<DirectoryGroup>;
+
+public sealed class AddGroupAliasHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<AddGroupAlias, DirectoryGroup>
+{
+    public async Task<DirectoryGroup> Handle(AddGroupAlias r, CancellationToken ct)
+    {
+        var group = (await directory.GetGroupAsync(r.Id, ct)).OrThrow();
+        if (group.Type == "SECURITY") throw AppException.Invalid("group_without_mail", "mailLocalPart");
+        var address = await GroupRules.AddressAsync(directory, r.MailLocalPart, r.Domain, ct);
+        return (await blueIdAdmin.ChangeGroupAliasAsync(r.Id, address, true, group.DisplayName, ct)).OrThrow();
+    }
+}
+
+public sealed record RemoveGroupAlias(string Id, string Address) : IRequest<DirectoryGroup>;
+
+public sealed class RemoveGroupAliasHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<RemoveGroupAlias, DirectoryGroup>
+{
+    public async Task<DirectoryGroup> Handle(RemoveGroupAlias r, CancellationToken ct)
+    {
+        var group = (await directory.GetGroupAsync(r.Id, ct)).OrThrow();
+        return (await blueIdAdmin.ChangeGroupAliasAsync(r.Id, r.Address, false, group.DisplayName, ct)).OrThrow();
+    }
+}
+
 public sealed record GetDeletedGroups : IRequest<SourceDto<IReadOnlyList<DeletedGroup>>>;
 
 public sealed class GetDeletedGroupsHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<GetDeletedGroups, SourceDto<IReadOnlyList<DeletedGroup>>>

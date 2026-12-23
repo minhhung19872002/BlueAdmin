@@ -45,7 +45,9 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
             : (await Get("/users/" + Q(id), ct)).As<DirectoryUser>();
 
     public async Task<SourceResult<DirectoryUser>> CreateUserAsync(CreateDirectoryUser body, CancellationToken ct) =>
-        (await Write(HttpMethod.Post, "/users", body, new AuditInfo("user.create", "user", body.UserPrincipalName, body.DisplayName), ct)).As<DirectoryUser>();
+        OnlyInUnits(Permission.UsersWrite)
+            ? await blueIdAdmin.CreateUserAsync(body, ct)
+            : (await Write(HttpMethod.Post, "/users", body, new AuditInfo("user.create", "user", body.UserPrincipalName, body.DisplayName), ct)).As<DirectoryUser>();
 
     public async Task<SourceResult<DirectoryUser>> PatchUserAsync(string id, string etag, IReadOnlyDictionary<string, object?> changes, AuditInfo audit, CancellationToken ct) =>
         OnlyInUnits(Permission.UsersWrite)

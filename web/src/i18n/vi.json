@@ -555,7 +555,13 @@
     "photo_invalid": "Ảnh không được chấp nhận. Hãy chọn ảnh PNG hoặc JPEG khác.",
     "photo_sizes_required": "Chưa chuẩn bị được ảnh. Hãy chọn lại tệp.",
     "user_restore_window_passed": "Đã quá 30 ngày kể từ khi xoá nên không khôi phục được người này nữa.",
-    "external_id_taken": "Hệ thống đồng bộ người dùng đã tạo lại người này, nên không khôi phục được tài khoản đã xoá."
+    "external_id_taken": "Hệ thống đồng bộ người dùng đã tạo lại người này, nên không khôi phục được tài khoản đã xoá.",
+    "org_unit_outside_scope": "Vai trò quản trị của bạn không bao gồm đơn vị này. Hãy chọn một đơn vị của bạn.",
+    "group_mail_not_allowed": "Nhóm bảo mật không có địa chỉ email.",
+    "address_is_primary": "Đây là địa chỉ chính. Muốn đổi, hãy sửa nhóm.",
+    "password_too_short": "Mật khẩu này quá ngắn.",
+    "password_contains_name": "Mật khẩu không được chứa tên hay tên đăng nhập của người đó.",
+    "password_banned_word": "Mật khẩu này có từ mà tổ chức của bạn không cho dùng."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -710,12 +716,15 @@
         "account": "Tài khoản",
         "password": "Mật khẩu",
         "license": "Giấy phép {{sku}}",
-        "role": "Vai trò {{role}}"
+        "role": "Vai trò {{role}}",
+        "profile": "Cài đặt tuỳ chọn"
       },
       "available": "Còn {{count}}",
       "roles": "Vai trò quản trị",
       "noRoles": "Không có vai trò: người dùng thường",
-      "rolesHelp": "Chỉ giao vai trò người này cần. Vai trò giới hạn theo đơn vị được giao ở trang Vai trò."
+      "rolesHelp": "Chỉ giao vai trò người này cần. Vai trò giới hạn theo đơn vị được giao ở trang Vai trò.",
+      "unit": "Đơn vị tổ chức",
+      "unitHelp": "Bạn thêm được người vào các đơn vị mình quản lý và các đơn vị bên dưới."
     },
     "provisioning": {
       "notYet": "{{names}} chưa nhận giấy phép. Sản phẩm biết giấy phép qua sự kiện từ BlueID, thường trong khoảng một phút; xem lại ở trang người dùng sau.",
@@ -1070,7 +1079,8 @@
     "mailHelp": "Địa chỉ này thay cho địa chỉ hiện tại. Thư gửi tới địa chỉ cũ không còn tới nhóm.",
     "general": "Chung",
     "viewMembers": "Xem chủ sở hữu và thành viên",
-    "description": "Mô tả"
+    "description": "Mô tả",
+    "addressesHelp": "Thư gửi tới bất kỳ địa chỉ nào ở đây đều đến các thành viên của nhóm. Muốn đổi địa chỉ chính, dùng Sửa nhóm."
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",

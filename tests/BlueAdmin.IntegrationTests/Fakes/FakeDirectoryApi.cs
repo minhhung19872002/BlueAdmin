@@ -49,7 +49,7 @@ internal static class FakeDirectoryApi
     {
         id = u.Id, tenantId = u.TenantId, userPrincipalName = u.Upn, displayName = u.DisplayName, givenName = u.GivenName, familyName = u.FamilyName,
         mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }.Concat(u.Aliases.Select(x => new { address = x, type = "ALIAS" })).ToArray(), jobTitle = u.JobTitle, department = u.Department, pronouns = u.Pronouns, namePronunciation = u.NamePronunciation,
-        office = (string?)null, mobilePhone = (string?)null, businessPhone = u.BusinessPhone, employeeId = (string?)null, managerId = u.ManagerId,
+        office = u.Office, mobilePhone = (string?)null, businessPhone = u.BusinessPhone, employeeId = (string?)null, managerId = u.ManagerId,
         orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = u.Source, externalId = (string?)null,
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
         locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = u.UsageLocation,
@@ -68,6 +68,7 @@ internal static class FakeDirectoryApi
     internal static object GroupJson(FakeGroup g) => new
     {
         id = g.Id, displayName = g.DisplayName, description = g.Description, mail = g.Mail, type = g.Type, membership = g.Membership,
+        addresses = g.Mail is null ? [] : g.Aliases.Select(a => new { address = a, type = "ALIAS" }).Prepend(new { address = g.Mail, type = "PRIMARY" }).ToArray(),
         dynamicRule = g.DynamicRule, visibility = g.Visibility, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
     };
 
@@ -163,7 +164,11 @@ internal static class FakeDirectoryApi
             var domain = upn.Split('@').Last();
             if (!data.Tenants[c.Tid].Domains.Any(x => x.Name == domain)) return Fail(422, "domain_not_verified", "userPrincipalName");
             if (data.Users.Values.Any(u => string.Equals(u.Upn, upn, StringComparison.OrdinalIgnoreCase))) return Fail(409, "upn_taken", "userPrincipalName");
+            var password = body.TryGetProperty("password", out var pw) && pw.ValueKind == JsonValueKind.String ? pw.GetString() : null;
+            if (password is { Length: < 8 }) return Fail(400, "password_too_short", "password");
             var user = data.AddUser(c.Tid, upn, body.GetProperty("displayName").GetString()!);
+            user.AdminSetPassword = password;
+            if (password is not null) user.MustChangePassword = !body.TryGetProperty("mustChangePassword", out var must) || must.ValueKind != JsonValueKind.False;
             if (body.TryGetProperty("jobTitle", out var jt) && jt.ValueKind == JsonValueKind.String) user.JobTitle = jt.GetString();
             if (body.TryGetProperty("department", out var dep) && dep.ValueKind == JsonValueKind.String) user.Department = dep.GetString();
             if (body.TryGetProperty("managerId", out var mgr) && mgr.ValueKind == JsonValueKind.String) user.ManagerId = mgr.GetString();

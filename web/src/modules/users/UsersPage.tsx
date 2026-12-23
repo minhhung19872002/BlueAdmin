@@ -230,7 +230,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       />
       <div className="ba-command-row">
       <Space wrap size={4} className="ba-toolbar ba-commands">
-        {writable && (
+        {canInUnits(me, 'UsersWrite') && (
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.create} onClick={() => setAdding(true)}>
             {t('users.add')}
           </GatedButton>

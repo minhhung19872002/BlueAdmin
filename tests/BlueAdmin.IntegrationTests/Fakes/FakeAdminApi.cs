@@ -25,6 +25,8 @@ internal static class FakeAdminApi
     private static readonly string[] GroupWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "GROUPS_ADMIN"];
     private static readonly string[] GroupReaders = [.. GroupWriters, "GLOBAL_READER"];
     private static readonly string[] LicenseWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
+    /// <summary>directory.users.security: not USER_ADMIN (contract 1.46).</summary>
+    private static readonly string[] UserSecurity = ["GLOBAL_ADMIN", "HELPDESK_ADMIN", "SECURITY_ADMIN"];
     private static readonly string[] Helpdesk = ["GLOBAL_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
     private static readonly string[] Security = ["GLOBAL_ADMIN", "SECURITY_ADMIN"];
     private static readonly string[] Platform = ["PLATFORM_ADMIN"];
@@ -36,7 +38,7 @@ internal static class FakeAdminApi
     /// <summary>Contract 1.42 (8.7): what a unit-scoped role allows.</summary>
     private static readonly Dictionary<string, string[]> UnitRolePermissions = new()
     {
-        ["USER_ADMIN"] = ["directory.users.read", "directory.users.security", "directory.users.write"],
+        ["USER_ADMIN"] = ["directory.users.read", "directory.users.write"],
         ["HELPDESK_ADMIN"] = ["directory.users.read", "directory.users.security"],
     };
 
@@ -88,8 +90,8 @@ internal static class FakeAdminApi
             u.AccountEnabled = true;
             return new { };
         }));
-        a.MapPost("/users/{id}/revoke-sessions", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, Helpdesk, u => blueId.RevokeUserSessions(u.Id)));
-        a.MapPost("/users/{id}/reset-mfa", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, Helpdesk, u =>
+        a.MapPost("/users/{id}/revoke-sessions", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserSecurity, u => blueId.RevokeUserSessions(u.Id)));
+        a.MapPost("/users/{id}/reset-mfa", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserSecurity, u =>
         {
             u.MfaResets++;
             return new { };
@@ -100,7 +102,7 @@ internal static class FakeAdminApi
             var password = body.TryGetProperty("password", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
             if (password is { Length: < 8 }) return Fail(400, "password_too_short", "password");
             var mustChange = !body.TryGetProperty("mustChange", out var m) || m.ValueKind != JsonValueKind.False;
-            return await UserAction(ctx, blueId, id, Helpdesk, u =>
+            return await UserAction(ctx, blueId, id, UserSecurity, u =>
             {
                 // 1.23: without a password BlueID makes one (at least 20 characters) and answers it once.
                 var set = password ?? Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18));
@@ -121,6 +123,28 @@ internal static class FakeAdminApi
                 u.Upn = upn;
                 return FakeDirectoryApi.UserJson(u);
             });
+        });
+        a.MapPost("/users", async (HttpContext ctx) =>
+        {
+            var (c, err) = await UserAuthAsync(ctx, blueId, UserWriters);
+            if (c is null) return err!;
+            var b = await ReadAsync(ctx);
+            string[] known = ["userPrincipalName", "displayName", "givenName", "familyName", "jobTitle", "department", "locale", "timeZone", "password", "mustChangePassword", "orgUnitId"];
+            if (b.EnumerateObject().Select(p => p.Name).FirstOrDefault(n => !known.Contains(n)) is { } extra) return Fail(400, "validation_failed", extra);
+            string? Text(string name) => b.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var unit = Text("orgUnitId");
+            // As BlueID dev 1.44 answers: this API makes no account without a password.
+            if (Text("password") is not { Length: > 0 } password) return Fail(400, "bad_request", "Password");
+            // Contract 1.43, 8.7: nobody is created without a unit in scope.
+            if (c.Units is not null && (unit is null || !c.Units.Contains(unit))) return Fail(403, "org_unit_outside_scope");
+            if (unit is not null && !blueId.Data.OrgUnits.ContainsKey(unit)) return Fail(404, "org_unit_not_found");
+            var upn = Text("userPrincipalName")!;
+            if (!blueId.Data.Tenants[c.Tid].Domains.Any(d => d.Name == upn.Split('@').Last())) return Fail(422, "domain_not_verified", "userPrincipalName");
+            if (AddressTaken(blueId, upn, null)) return Fail(409, "upn_taken", "userPrincipalName");
+            var u = blueId.Data.AddUser(c.Tid, upn, Text("displayName")!);
+            (u.GivenName, u.FamilyName, u.JobTitle, u.Department, u.OrgUnitId) = (Text("givenName"), Text("familyName"), Text("jobTitle"), Text("department"), unit);
+            (u.AdminSetPassword, u.MustChangePassword) = (password, !b.TryGetProperty("mustChangePassword", out var must) || must.ValueKind != JsonValueKind.False);
+            return Ok(UserJson(u));
         });
         a.MapPost("/users/{id}/aliases", async (HttpContext ctx, string id) =>
         {
@@ -592,10 +616,9 @@ internal static class FakeAdminApi
                     case "visibility": g.Visibility = v ?? "PUBLIC"; break;
                     case "dynamicRule": g.DynamicRule = v; break;
                     case "mail":
-                        // One address space for people, resource accounts and groups (contract 8.6).
-                        if (blueId.Data.Groups.Values.Any(o => o.Id != g.Id && string.Equals(o.Mail, v, StringComparison.OrdinalIgnoreCase))
-                            || blueId.Data.Users.Values.Any(u => u.DeletedAt is null && u.Aliases.Append(u.Upn).Contains(v, StringComparer.OrdinalIgnoreCase)))
-                            return Fail(409, "address_taken", "mail");
+                        // Contract 1.44, 8.7: refused when taken; one of the group's own extra addresses becomes the primary one.
+                        if (AddressTaken(blueId, v!, g.Id)) return Fail(409, "group_mail_taken", "mail");
+                        g.Aliases.RemoveAll(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase));
                         g.Mail = v;
                         break;
                     default: return Fail(400, "validation_failed");
@@ -603,6 +626,21 @@ internal static class FakeAdminApi
             }
             return Ok(FakeDirectoryApi.GroupJson(g));
         });
+        a.MapPost("/groups/{id}/aliases", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupWriters, async g =>
+        {
+            var address = (await ReadAsync(ctx)).GetProperty("address").GetString()!;
+            if (g.Type == "SECURITY") return Fail(400, "group_mail_not_allowed", "address");
+            if (!blueId.Data.Tenants[g.TenantId].Domains.Any(d => address.EndsWith("@" + d.Name, StringComparison.OrdinalIgnoreCase))) return Fail(422, "domain_not_verified", "address");
+            if (AddressTaken(blueId, address, null)) return Fail(409, "address_taken", "address");
+            g.Aliases.Add(address);
+            return Ok(FakeDirectoryApi.GroupJson(g));
+        }));
+        a.MapDelete("/groups/{id}/aliases/{address}", (HttpContext ctx, string id, string address) => OnGroup(ctx, id, GroupWriters, g =>
+        {
+            if (string.Equals(g.Mail, address, StringComparison.OrdinalIgnoreCase)) return Task.FromResult(Fail(422, "address_is_primary"));
+            return Task.FromResult(g.Aliases.RemoveAll(x => string.Equals(x, address, StringComparison.OrdinalIgnoreCase)) == 0
+                ? Fail(404, "address_not_found") : Ok(FakeDirectoryApi.GroupJson(g)));
+        }));
         a.MapDelete("/groups/{id}", async (HttpContext ctx, string id) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
@@ -761,7 +799,7 @@ internal static class FakeAdminApi
             // OpenAPI UserPatch has no other property; null leaves a field alone, "" clears it.
             foreach (var p in body.EnumerateObject())
             {
-                if (p.Name is not ("displayName" or "jobTitle" or "department" or "givenName" or "familyName" or "businessPhone")) return Fail(400, "validation_failed", p.Name);
+                if (p.Name is not ("displayName" or "jobTitle" or "department" or "givenName" or "familyName" or "businessPhone" or "office")) return Fail(400, "validation_failed", p.Name);
             }
             return await UserAction(ctx, blueId, id, UserWriters, u =>
             {
@@ -773,6 +811,7 @@ internal static class FakeAdminApi
                         case "displayName": u.DisplayName = v ?? u.DisplayName; break;
                         case "jobTitle": u.JobTitle = v; break;
                         case "department": u.Department = v; break;
+                        case "office": u.Office = v; break;
                         case "givenName": u.GivenName = v; break;
                         case "familyName": u.FamilyName = v; break;
                         default: u.BusinessPhone = v; break;
@@ -865,7 +904,8 @@ internal static class FakeAdminApi
         object OrgUnitJson(FakeOrgUnit o) => new { id = o.Id, parentId = o.ParentId, name = o.Name };
         a.MapGet("/org-units", async (HttpContext ctx) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);
+            // The whole tree, also for someone who manages only some units (contract 1.43).
+            var (c, err) = await UserAuthAsync(ctx, blueId, RoleReaders);
             if (c is null) return err!;
             return Ok(blueId.Data.OrgUnits.Values.Where(o => o.TenantId == c.Tid).Select(OrgUnitJson).ToList());
         });
@@ -1626,6 +1666,11 @@ internal static class FakeAdminApi
         if (blueId.UserActionDelay > TimeSpan.Zero) await Task.Delay(blueId.UserActionDelay);
         return Ok(done);
     }
+
+    /// <summary>One address space for people (deleted ones keep theirs), resource accounts and groups (contract 8.6, 1.43).</summary>
+    private static bool AddressTaken(FakeBlueId blueId, string address, string? exceptGroup) =>
+        blueId.Data.Users.Values.Any(u => u.Aliases.Append(u.Upn).Contains(address, StringComparer.OrdinalIgnoreCase))
+        || blueId.Data.Groups.Values.Any(g => g.Id != exceptGroup && g.Aliases.Append(g.Mail).Contains(address, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>Side of a square PNG or JPEG in pixels, 0 when it is neither or not square.</summary>
     private static int SquareSide(byte[] b)

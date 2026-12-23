@@ -555,7 +555,13 @@
     "photo_invalid": "The picture is not accepted. Choose another PNG or JPEG.",
     "photo_sizes_required": "The picture could not be prepared. Choose the file again.",
     "user_restore_window_passed": "More than 30 days have passed since this person was deleted, so they can no longer be restored.",
-    "external_id_taken": "The system that syncs your people has already created this person again, so the deleted account can not be restored."
+    "external_id_taken": "The system that syncs your people has already created this person again, so the deleted account can not be restored.",
+    "org_unit_outside_scope": "Your admin role does not cover this unit. Choose one of your own units.",
+    "group_mail_not_allowed": "A security group has no email address.",
+    "address_is_primary": "This is the primary address. To change it, edit the group.",
+    "password_too_short": "This password is too short.",
+    "password_contains_name": "A password cannot contain the person's name or user name.",
+    "password_banned_word": "This password contains a word your organization does not allow."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -710,12 +716,15 @@
         "account": "Account",
         "password": "Password",
         "license": "License {{sku}}",
-        "role": "Role {{role}}"
+        "role": "Role {{role}}",
+        "profile": "Optional settings"
       },
       "available": "{{count}} available",
       "roles": "Admin roles",
       "noRoles": "No admin role: user without admin access",
-      "rolesHelp": "Give only the roles this person needs. Roles limited to an organizational unit are given on the Roles page."
+      "rolesHelp": "Give only the roles this person needs. Roles limited to an organizational unit are given on the Roles page.",
+      "unit": "Organizational unit",
+      "unitHelp": "You can add people to the units you manage and the units below them."
     },
     "provisioning": {
       "notYet": "{{names}} hasn't picked up the license yet. Products learn it from BlueID within a minute or so; check again on the user's page.",
@@ -1070,7 +1079,8 @@
     "mailHelp": "This replaces the current address. Mail sent to the old address no longer reaches the group.",
     "general": "General",
     "viewMembers": "View owners and members",
-    "description": "Description"
+    "description": "Description",
+    "addressesHelp": "Mail sent to any of these addresses reaches the members of the group. To change the primary address, use Edit group."
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",

@@ -217,6 +217,9 @@ public sealed record DirectoryGroup
     public string? Description { get; init; }
     public string? Mail { get; init; }
 
+    /// <summary>The primary address, then the others (contract 1.44, 8.7). Null from a BlueID before 1.44: it has no extra addresses.</summary>
+    public IReadOnlyList<UserAddress>? Addresses { get; init; }
+
     /// <summary>SECURITY | DISTRIBUTION | MAIL_SECURITY (extensible).</summary>
     public string Type { get; init; } = "SECURITY";
 
@@ -382,6 +385,10 @@ public sealed record CreateDirectoryUser
 {
     public required string UserPrincipalName { get; init; }
     public required string DisplayName { get; init; }
+
+    /// <summary>First password (contract 8.4); without one the person cannot sign in with a password yet.</summary>
+    public string? Password { get; init; }
+    public bool? MustChangePassword { get; init; }
     public string? GivenName { get; init; }
     public string? FamilyName { get; init; }
     public string? JobTitle { get; init; }

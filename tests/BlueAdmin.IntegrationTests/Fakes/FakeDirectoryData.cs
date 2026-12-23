@@ -18,6 +18,7 @@ public sealed class FakeUser
     public string? Pronouns { get; set; }
     public string? NamePronunciation { get; set; }
     public string? Department { get; set; }
+    public string? Office { get; set; }
     public string? ManagerId { get; set; }
 
     /// <summary>Picture (contract 8.3, 8.4) and its type.</summary>
@@ -85,6 +86,9 @@ public sealed class FakeGroup
     public Dictionary<string, List<string>> AppRoles { get; } = [];
     public List<(string Type, string Id)> Members { get; } = [];
     public List<string> Owners { get; } = [];
+
+    /// <summary>Extra addresses (contract 1.44).</summary>
+    public List<string> Aliases { get; } = [];
 }
 
 public sealed class FakeTenant

@@ -99,7 +99,8 @@ public static class PermissionMap
     {
         [Permission.UsersRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.UserAdmin, AdminRoles.HelpdeskAdmin, AdminRoles.LicenseAdmin, AdminRoles.GroupsAdmin],
         [Permission.UsersWrite] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin],
-        [Permission.UsersResetPassword] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin, AdminRoles.HelpdeskAdmin],
+        // BlueID directory.users.security: passwords, MFA and sessions are not a USER_ADMIN's (contract 1.46, 8.7).
+        [Permission.UsersResetPassword] = [AdminRoles.GlobalAdmin, AdminRoles.HelpdeskAdmin],
         [Permission.UsersDelete] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin],
         [Permission.GuestsWrite] = [AdminRoles.GlobalAdmin, AdminRoles.UserAdmin],
         [Permission.GroupsRead] = [AdminRoles.GlobalAdmin, AdminRoles.GlobalReader, AdminRoles.UserAdmin, AdminRoles.GroupsAdmin, AdminRoles.HelpdeskAdmin],

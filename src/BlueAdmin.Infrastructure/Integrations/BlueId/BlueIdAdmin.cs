@@ -439,6 +439,25 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<bool>> DeleteUserPermanentlyAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/users/" + Q(id) + "/permanent", null, new AuditInfo("user.delete.permanent", "user", id, displayName), ct)).AsDone();
 
+    public async Task<SourceResult<DirectoryUser>> CreateUserAsync(CreateDirectoryUser body, CancellationToken ct)
+    {
+        var fields = new Dictionary<string, object?>
+        {
+            ["userPrincipalName"] = body.UserPrincipalName, ["displayName"] = body.DisplayName, ["givenName"] = body.GivenName, ["familyName"] = body.FamilyName,
+            ["jobTitle"] = body.JobTitle, ["department"] = body.Department, ["orgUnitId"] = body.OrgUnitId,
+            ["password"] = body.Password, ["mustChangePassword"] = body.MustChangePassword,
+        };
+        return (await Send(HttpMethod.Post, "/users", fields.Where(f => f.Value is not null).ToDictionary(f => f.Key, f => f.Value),
+            new AuditInfo("user.create", "user", body.UserPrincipalName, body.DisplayName, new Dictionary<string, string> { ["orgUnitId"] = body.OrgUnitId ?? "" }), ct)).As<DirectoryUser>();
+    }
+
+    public async Task<SourceResult<DirectoryGroup>> ChangeGroupAliasAsync(string id, string address, bool add, string? displayName, CancellationToken ct)
+    {
+        var audit = new AuditInfo(add ? "group.alias.add" : "group.alias.remove", "group", id, displayName, new Dictionary<string, string> { ["address"] = address });
+        var path = "/groups/" + Q(id) + "/aliases";
+        return (add ? await Send(HttpMethod.Post, path, new { address }, audit, ct) : await Send(HttpMethod.Delete, path + "/" + Q(address), null, audit, ct)).As<DirectoryGroup>();
+    }
+
     public async Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/aliases", new { address },
             new AuditInfo("user.alias.add", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();

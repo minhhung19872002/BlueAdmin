@@ -1358,6 +1358,21 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
         await page.GetByText(tag + "-new@acme.test").First.WaitForAsync(new() { Timeout = 20_000 });
         group.Mail.Should().Be(tag + "-new@acme.test");
+
+        // An extra address, added and removed from the General tab (docs/11 M-113).
+        var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "List " + tag, Exact = true });
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Manage email addresses" }).ClickAsync();
+        var addresses = page.GetByRole(AriaRole.Dialog, new() { Name = "Email addresses of List " + tag });
+        await addresses.GetByRole(AriaRole.Textbox, new() { Name = "New address" }).FillAsync(tag + "-two");
+        await AssertAccessibleAsync(page, $"group addresses {width}x{height}");
+        await addresses.GetByRole(AriaRole.Button, new() { Name = "Add address" }).ClickAsync();
+        var remove = addresses.GetByRole(AriaRole.Button, new() { Name = $"Remove {tag}-two@acme.test" });
+        await remove.WaitForAsync(new() { Timeout = 20_000 });
+        group.Aliases.Should().Equal(tag + "-two@acme.test");
+        await remove.ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = $"Remove {tag}-two@acme.test?" }).GetByRole(AriaRole.Button, new() { Name = "Remove" }).ClickAsync();
+        await remove.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        group.Aliases.Should().BeEmpty();
     }
 
     [Fact]
@@ -2327,8 +2342,24 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var row = page.GetByRole(AriaRole.Button, new() { Name = "Person " + tag });
             await row.WaitForAsync(new() { Timeout = 20_000 });
             (await page.GetByRole(AriaRole.Row).CountAsync()).Should().Be(2, "the header and the one person of the unit");
-            (await page.GetByRole(AriaRole.Button, new() { Name = "Add a user" }).CountAsync()).Should().Be(0);
             await AssertAccessibleAsync(page, $"unit admin users {width}x{height}");
+
+            // Adding someone: only to the unit, without licenses or roles.
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add a user" }).ClickAsync();
+            var wizard = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a user" });
+            await wizard.GetByLabel("Display name").FillAsync("New " + tag);
+            await wizard.GetByRole(AriaRole.Textbox, new() { Name = "User name" }).FillAsync(tag + "n");
+            await wizard.GetByText("Sales " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"unit admin add user {width}x{height}");
+            await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+            await wizard.GetByLabel("Job title").FillAsync("Seller");
+            await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+            await AssertAccessibleAsync(page, $"unit admin add user review {width}x{height}");
+            await wizard.GetByRole(AriaRole.Button, new() { Name = "Finish adding" }).ClickAsync();
+            await wizard.GetByText($"New {tag} was added").WaitForAsync(new() { Timeout = 20_000 });
+            var added = data.Users.Values.Single(u => u.Upn == tag + "n@acme.test");
+            (added.OrgUnitId, added.JobTitle).Should().Be((unit.Id, "Seller"));
+            await wizard.Locator(".ant-result-extra").GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
             await row.ClickAsync();
             var manage = page.GetByRole(AriaRole.Dialog, new() { Name = "Person " + tag }).GetByRole(AriaRole.Button, new() { Name = "Manage contact information" });
             await manage.WaitForAsync(new() { Timeout = 20_000 });

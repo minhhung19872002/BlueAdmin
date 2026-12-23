@@ -31,7 +31,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 41 | 9 | 1 | 1 | 0 | 52 |
-| 4. Teams & groups | 19 | 8 | 3 | 3 | 0 | 33 |
+| 4. Teams & groups | 20 | 7 | 3 | 3 | 0 | 33 |
 | 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 12 | 1 | 4 | 13 | 3 | 33 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **154** | **33** | **17** | **28** | **71** | **303** |
+| **Tổng** | **155** | **32** | **17** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -177,7 +177,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Một phần | Tạo nhóm phân phối (A-020); thiếu "cho người ngoài gửi thư" — chờ P-MAIL-22 | L/microsoft-365/admin/setup/create-distribution-lists |
 | M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Một phần | Tạo nhóm bảo mật (A-020); thiếu tuỳ chọn "gán được vai trò" — BlueID: B-10 | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-112 | Group pane > General tab — Edit name and description | Có | Sửa tên/mô tả (A-020) | L/microsoft-365/admin/create-groups/manage-groups |
-| M-113 | Group pane > General tab — Email addresses > Edit (primary + aliases) | Một phần | Đổi địa chỉ của nhóm có thư ở "Edit group" (`PATCH groups/{id}`, tên miền đã xác minh; 2026-12-22, `A_group_gets_another_address_on_a_verified_domain`, E2E `Changes_the_address_of_a_distribution_list`); địa chỉ phụ **Chờ BlueID (B-36)** | L/microsoft-365/admin/create-groups/manage-groups |
+| M-113 | Group pane > General tab — Email addresses > Edit (primary + aliases) | Có | Đổi địa chỉ của nhóm có thư ở "Edit group" (`PATCH groups/{id}`, tên miền đã xác minh; 2026-12-22, `A_group_gets_another_address_on_a_verified_domain`, E2E `Changes_the_address_of_a_distribution_list`); địa chỉ phụ thêm/gỡ ở thẻ General › "Manage email addresses" (`POST/DELETE groups/{id}/aliases`, hợp đồng BlueID 1.44; 2026-12-23, `A_group_has_extra_addresses`, chạy thật với BlueID dev); BlueID trước 1.44 không trả `addresses` thì không hiện nút | L/microsoft-365/admin/create-groups/manage-groups |
 | M-114 | Group pane > General tab — Add owners | Có | Thêm chủ (A-020) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-115 | Group pane > General tab — Delete group | Có | Xoá nhóm có xác nhận (A-020) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-116 | Group pane > Membership tab — Owners > Add owners / X to remove | Có | Thêm/gỡ chủ (A-020) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
@@ -215,7 +215,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-143 | Roles > Administrative units — Create or delete administrative units | Có | `/roles/org-units` (A-032) | L/entra/identity/role-based-access-control/administrative-units |
 | M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — chờ B-40 | L/entra/identity/role-based-access-control/administrative-units |
 | M-145 | Roles > Administrative units — Assign administrative unit-scoped administrators | Có | Giao vai trò cho đơn vị (A-032) | L/entra/identity/role-based-access-control/administrative-units |
-| M-146 | Roles > Administrative units — AU-scoped admin abilities | Có | Người có vai trò theo đơn vị (BlueID `me/admin-access`, hợp đồng 1.42, B-32) vào được BlueAdmin: chỉ thấy Người dùng › Đang hoạt động với người của đơn vị mình và đơn vị con; sửa, đổi tên, địa chỉ email, chặn, đặt lại mật khẩu/MFA, xoá, thao tác hàng loạt theo đúng vai trò; mọi phần toàn tenant đóng. Có thêm vai trò toàn tenant thì đọc theo vai trò đó, ghi chỉ trong đơn vị (D21). Tạo người trong đơn vị chờ BlueID (B-35). BlueID chưa lên 1.42 thì như cũ (2026-12-22) | L/entra/identity/role-based-access-control/administrative-units |
+| M-146 | Roles > Administrative units — AU-scoped admin abilities | Có | Người có vai trò theo đơn vị (BlueID `me/admin-access`, hợp đồng 1.42, B-32) vào được BlueAdmin: chỉ thấy Người dùng › Đang hoạt động với người của đơn vị mình và đơn vị con; sửa, đổi tên, địa chỉ email, chặn, đặt lại mật khẩu/MFA, xoá, thao tác hàng loạt theo đúng vai trò; mọi phần toàn tenant đóng. Có thêm vai trò toàn tenant thì đọc theo vai trò đó, ghi chỉ trong đơn vị (D21). Thêm người vào đơn vị của mình và đơn vị con (hợp đồng 1.43, B-35; không giấy phép, không vai trò; `A_unit_user_admin_adds_people_to_their_units_only`, chạy thật với BlueID dev 2026-12-23). BlueID chưa lên 1.42 thì như cũ (2026-12-22) | L/entra/identity/role-based-access-control/administrative-units |
 | M-147 | Roles — Privileged Identity Management (just-in-time roles) | Ngoài phạm vi | Thuộc cổng quản trị BlueID (như Entra), không ở admin center | L/entra/id-governance/privileged-identity-management/pim-configure |
 
 ## 6. Resources
@@ -533,7 +533,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (chờ B-46)
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (chờ B-46)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
-  - M-113 — Group pane > General tab — Email addresses > Edit (primary + aliases) (B-36)
   - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
   - M-132 — Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups (chờ B-42)
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)

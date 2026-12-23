@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import type { Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
+import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { SourceState } from '../../components/SourceState';
 import { Fact, Facts } from '../../components/Facts';
@@ -136,6 +137,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
   const [adding, setAdding] = useState<string>();
   const [owner, setOwner] = useState<string>();
   const [editing, setEditing] = useState(false);
+  const [addresses, setAddresses] = useState(false);
   const [section, setSection] = useState('general');
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const d = group.data;
@@ -161,6 +163,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
             <Tag>{t(`groups.type.${d.group.membership === 'DYNAMIC' ? 'DYNAMIC' : d.group.type}`, { defaultValue: d.group.type })}</Tag>
             {d.group.mail && <Typography.Text copyable>{d.group.mail}</Typography.Text>}
           </Space>
+          {addresses && <GroupAddressesDialog group={d.group} onClose={() => setAddresses(false)} />}
           <div className="ba-command-row">
             <Space wrap className="ba-commands">
               <GatedButton icon={<EditOutlined />} capability={d.capabilities.edit} onClick={() => setEditing(true)}>
@@ -197,7 +200,19 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                   <>
                     <Facts>
                       <Fact label={t('groups.col.name')}>{d.group.displayName}</Fact>
-                      <Fact label={t('groups.col.mail')}>{d.group.mail ?? t('common.none')}</Fact>
+                      <Fact
+                        label={t('groups.col.mail')}
+                        action={
+                          d.capabilities.edit.available &&
+                          !!d.group.addresses?.length && (
+                            <Button size="small" type="link" onClick={() => setAddresses(true)}>
+                              {t('users.addresses.open')}
+                            </Button>
+                          )
+                        }
+                      >
+                        {d.group.addresses?.length ? d.group.addresses.map((a) => <div key={a.address}>{a.address}</div>) : (d.group.mail ?? t('common.none'))}
+                      </Fact>
                       <Fact label={t('groups.owners')} action={<Button size="small" type="link" onClick={() => setSection('members')}>{t('groups.viewMembers')}</Button>}>
                         {d.owners.ok ? (
                           (d.owners.value ?? []).map((o) => o.displayName ?? o.id).join(', ') || t('common.none')

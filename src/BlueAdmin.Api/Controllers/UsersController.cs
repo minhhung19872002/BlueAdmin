@@ -130,6 +130,10 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public Task<LicenseOptionsDto> LicenseOptions(CancellationToken ct) => mediator.Send(new GetLicenseOptions(), ct);
 
+    [HttpGet("units")]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
+    public Task<SourceDto<IReadOnlyList<OrgUnit>>> Units(CancellationToken ct) => mediator.Send(new GetUserUnits(), ct);
+
     [HttpGet("domains")]
     [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public Task<SourceDto<IReadOnlyList<DirectoryDomain>>> Domains(CancellationToken ct) => mediator.Send(new GetUserDomains(), ct);
@@ -149,7 +153,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     public Task<IReadOnlyList<ProductProvisioning>> Provisioning(string id, CancellationToken ct) => mediator.Send(new GetProvisioning(id), ct);
 
     [HttpPost]
-    [RequirePermission(Permission.UsersWrite)]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> Create([FromBody] CreateUser body, CancellationToken ct)
     {
         var result = await mediator.Send(body, ct);

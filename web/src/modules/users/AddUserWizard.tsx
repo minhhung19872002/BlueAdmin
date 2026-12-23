@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, App, Button, Checkbox, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
 import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
-import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, useUserTemplates, type CreateUserResult, type UserTemplate } from '../../api/users';
+import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, useUserTemplates, useUserUnits, type CreateUserResult, type UserTemplate } from '../../api/users';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoles } from '../../api/groups';
 import { can, type Me } from '../../api/me';
@@ -18,6 +18,7 @@ interface Basics {
   displayName: string;
   userNameLocalPart: string;
   domain: string;
+  orgUnitId?: string;
   passwordMode: 'auto' | 'manual';
   password?: string;
   forceChange: boolean;
@@ -51,18 +52,23 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   const [result, setResult] = useState<CreateUserResult>();
   // Done page of the Microsoft 365 admin center (docs/11 M-063): print the details, save the choices as a template, add another person.
   const [templateName, setTemplateName] = useState<string | null>(null);
-  const templates = useUserTemplates();
+  // An admin of some organizational units adds people there only; licenses and roles are given for the whole organization (docs/11 M-146).
+  const inUnits = !can(me, 'UsersWrite');
+  const units = useUserUnits(inUnits);
+  const unitList = units.data?.ok ? (units.data.value ?? []) : [];
+  const onlyUnit = unitList.length === 1 ? unitList[0].id : undefined;
+  const templates = useUserTemplates(!inUnits);
   const { message } = App.useApp();
   const [basicsForm] = Form.useForm<Basics>();
   const [profileForm] = Form.useForm<Profile>();
   const domains = useDomains();
-  const options = useLicenseOptions();
+  const options = useLicenseOptions(!inUnits);
   const caps = useCapabilities();
   const m = useUserMutations();
   const mayGiveRoles = can(me, 'RolesWrite');
   const roleList = useRoles(mayGiveRoles);
   const roleName = (code: string) => t(`roles.name.${code}`, { defaultValue: roleList.data?.roles.find((r) => r.code === code)?.displayName ?? code });
-  const provisioning = useProvisioning(result?.user.id ?? null, true, result?.provisioningProducts ?? []);
+  const provisioning = useProvisioning(inUnits ? null : (result?.user.id ?? null), true, result?.provisioningProducts ?? []);
   // Polling has stopped and a product still has not picked up the licence: say so rather than "No license" as if final.
   const notYet = provisioning.notYet;
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
@@ -75,11 +81,16 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
     if (step === 0 && defaultDomain && !basicsForm.getFieldValue('domain')) basicsForm.setFieldValue('domain', defaultDomain);
   }, [step, defaultDomain, basicsForm]);
 
+  useEffect(() => {
+    if (step === 0 && onlyUnit && !basicsForm.getFieldValue('orgUnitId')) basicsForm.setFieldValue('orgUnitId', onlyUnit);
+  }, [step, onlyUnit, basicsForm]);
+
   const create = async () => {
     if (!basics) return;
     const r = await m.create.mutateAsync({
       userNameLocalPart: basics.userNameLocalPart,
       domain: basics.domain,
+      orgUnitId: basics.orgUnitId,
       displayName: basics.displayName,
       givenName: basics.givenName,
       familyName: basics.familyName,
@@ -130,11 +141,11 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
     }
   };
 
-  const steps = ['basics', 'licenses', 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
+  const steps = ['basics', ...(inUnits ? [] : ['licenses']), 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
 
   return (
     <Drawer open size={720} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={onClose} destroyOnHidden>
-      <Steps size="small" current={step} items={steps} className="ba-steps" />
+      <Steps size="small" current={inUnits && step > 0 ? step - 1 : step} items={steps} className="ba-steps" />
       {step === 0 && (
         <Form<Basics>
           form={basicsForm}
@@ -148,7 +159,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           onFinish={(v) => {
             // The default domain may not be in the form yet (it is filled after the domains arrive): use it directly.
             setBasics({ ...v, domain: domainOrDefault(v.domain, defaultDomain)! });
-            setStep(1);
+            setStep(inUnits ? 2 : 1);
           }}
         >
           {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
@@ -174,6 +185,20 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
               </Form.Item>
             </Space.Compact>
           </Form.Item>
+          {inUnits && (
+            <>
+              {units.data && !units.data.ok && <SourceState result={units.data} systemName={t('systems.ID')} onRetry={() => void units.refetch()} />}
+              <Form.Item
+                name="orgUnitId"
+                label={t('users.wizard.unit')}
+                extra={t('users.wizard.unitHelp')}
+                required
+                rules={[{ validator: (_, v) => (v ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}
+              >
+                <Select aria-label={t('users.wizard.unit')} showSearch={{ optionFilterProp: 'label' }} loading={units.isPending} options={unitList.map((u) => ({ value: u.id, label: u.name }))} />
+              </Form.Item>
+            </>
+          )}
           <Typography.Title level={3} className="ba-h3">
             {t('users.wizard.password')}
           </Typography.Title>
@@ -270,7 +295,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
             </Form.Item>
           ))}
           <Space>
-            <Button onClick={() => setStep(1)}>{t('common.back')}</Button>
+            <Button onClick={() => setStep(inUnits ? 0 : 1)}>{t('common.back')}</Button>
             <Button type="primary" htmlType="submit">
               {t('common.next')}
             </Button>
@@ -282,9 +307,13 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           <Facts>
             <Fact label={t('users.field.displayName')}>{basics.displayName}</Fact>
             <Fact label={t('users.field.userName')}>{`${basics.userNameLocalPart}@${basics.domain}`}</Fact>
-            <Fact label={t('users.col.licenses')}>
-              {licenses.length === 0 ? t('users.unlicensed') : licenses.map((l) => <Tag key={l}>{l}</Tag>)}
-            </Fact>
+            {inUnits ? (
+              <Fact label={t('users.wizard.unit')}>{unitList.find((u) => u.id === basics.orgUnitId)?.name}</Fact>
+            ) : (
+              <Fact label={t('users.col.licenses')}>
+                {licenses.length === 0 ? t('users.unlicensed') : licenses.map((l) => <Tag key={l}>{l}</Tag>)}
+              </Fact>
+            )}
             {mayGiveRoles && (
               <Fact label={t('users.wizard.roles')}>{roles.length === 0 ? t('users.wizard.noRoles') : roles.map((r) => <Tag key={r}>{roleName(r)}</Tag>)}</Fact>
             )}
@@ -327,16 +356,20 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
                   {s.state === 'Ok' ? t('common.done') : s.request ? t('state.AwaitingBlueId', { request: s.request }) : s.state === 'Skipped' ? t('common.skipped') : t(`error.${s.code}`, { defaultValue: s.code ?? s.state })}
                 </Typography.Text>
               ))}
-              <Typography.Title level={3} className="ba-h3">
-                {t('users.provisioning.title')}
-              </Typography.Title>
-              <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+              {!inUnits && (
+                <>
+                  <Typography.Title level={3} className="ba-h3">
+                    {t('users.provisioning.title')}
+                  </Typography.Title>
+                  <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+                </>
+              )}
               {notYet.length > 0 && (
                 <Alert type="info" showIcon title={t('users.provisioning.notYet', { names: notYet.map((p) => p.name).join(', ') })} />
               )}
               <Space wrap className="ba-no-print">
                 <Button onClick={() => window.print()}>{t('users.wizard.print')}</Button>
-                <Button onClick={() => setTemplateName('')}>{t('users.wizard.saveTemplate')}</Button>
+                {!inUnits && <Button onClick={() => setTemplateName('')}>{t('users.wizard.saveTemplate')}</Button>}
                 <Button onClick={addAnother}>{t('users.wizard.addAnother')}</Button>
                 <Button onClick={() => onOpenUser(result.user.id)}>{t('users.openUser')}</Button>
                 <Button type="primary" onClick={onClose}>
