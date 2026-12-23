@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -18,8 +18,9 @@ import {
 } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
-import { formatDate, formatDateTime } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { serviceName, statusColor } from '../health/healthFormat';
+import { IncidentDetails, IncidentTable } from '../health/IncidentTable';
 import { SupportTable } from '../support/SupportTable';
 import { SupportThread } from '../support/SupportThread';
 
@@ -57,13 +58,19 @@ export function OperatorOverviewPage() {
       <Typography.Title level={2} className="ba-h3">
         {t('operator.services')}
       </Typography.Title>
-      <Space wrap>
-        {d?.services.map((s) => (
-          <Tag key={s.service} color={statusColor[s.status] ?? 'default'}>
-            {`${serviceName(t, s)}: ${t(`health.status.${s.status}`)}`}
-          </Tag>
-        ))}
-      </Space>
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('operator.services')}>
+        <Table
+          rowKey="service"
+          size="small"
+          loading={o.isPending}
+          dataSource={d?.services ?? []}
+          pagination={false}
+          columns={[
+            { title: t('health.col.service'), key: 'name', render: (_, s) => serviceName(t, s) },
+            { title: t('health.col.status'), dataIndex: 'status', render: (v: string) => <Tag color={statusColor[v] ?? 'default'}>{t(`health.status.${v}`)}</Tag> },
+          ]}
+        />
+      </div>
       <Typography.Title level={2} className="ba-h3">
         {t('operator.tenants')}
       </Typography.Title>
@@ -123,10 +130,10 @@ export function OperatorSupportPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.operator.support')}
       </Typography.Title>
+      <Segmented className="ba-gap ba-pivot" aria-label={t('support.filterLabel')} value={f.status} onChange={(v) => set('status', v)}
+        options={['open', 'closed', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
       <Space wrap className="ba-toolbar">
         <Input.Search allowClear className="ba-search-inline" placeholder={t('operator.searchDesk')} aria-label={t('operator.searchDesk')} onSearch={(v) => set('q', v.trim())} />
-        <Select aria-label={t('support.statusLabel')} className="ba-domain-select" value={f.status} onChange={(v: string) => set('status', v)}
-          options={['open', 'closed', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
         <Select allowClear aria-label={t('support.severity')} placeholder={t('support.severity')} className="ba-domain-select" value={f.severity} onChange={(v?: string) => set('severity', v)}
           options={['A', 'B', 'C'].map((s) => ({ value: s, label: t(`support.severities.${s}`) }))} />
         <Select allowClear aria-label={t('support.assignedTo')} placeholder={t('support.assignedTo')} className="ba-domain-select" value={f.assigned} onChange={(v?: string) => set('assigned', v)}
@@ -165,51 +172,51 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
   const actions = useOperatorIncidentActions();
   const [creating, setCreating] = useState(false);
   const [updating, setUpdating] = useState<Incident | null>(null);
+  const [view, setView] = useState('open');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [form] = Form.useForm<IncidentForm>();
   const [upd] = Form.useForm<{ status: string; en: string; vi?: string }>();
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const text = (en: string, vi?: string): Record<string, string> => (vi ? { en, vi } : { en });
-  const rows = [...(list.data?.open ?? []), ...(list.data?.history ?? [])];
+  const rows = (view === 'open' ? list.data?.open : list.data?.history) ?? [];
+  const shown = [...(list.data?.open ?? []), ...(list.data?.history ?? [])].find((i) => i.id === openId);
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
         {t('nav.operator.incidents')}
       </Typography.Title>
-      <Space className="ba-toolbar">
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-          {t('operator.newIncident')}
-        </Button>
-      </Space>
-      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
-      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
-      <Table<Incident>
-        rowKey="id"
-        loading={list.isFetching}
-        dataSource={rows}
-        columns={[
-          { title: t('health.col.service'), dataIndex: 'service', render: (v: string) => t(`systems.${v}`) },
-          { title: t('operator.col.title'), dataIndex: 'title' },
-          { title: t('health.col.status'), dataIndex: 'status', render: (v: string) => <Tag>{t(`health.incidentStatus.${v}`)}</Tag> },
-          { title: t('operator.col.tenants'), dataIndex: 'affectedTenants', render: (v: string[] | null) => (v && v.length ? v.join(', ') : t('operator.allTenants')) },
-          { title: t('operator.col.updated'), dataIndex: 'lastUpdatedAt', render: (v: string) => formatDateTime(v, me.locale, me.timeZone) },
-          {
-            title: t('users.col.actions'),
-            key: 'act',
-            render: (_, r) =>
-              r.isOpen && (
-                <Button
-                  onClick={() => {
-                    upd.setFieldsValue({ status: r.status, en: '', vi: '' });
-                    setUpdating(r);
-                  }}
-                >
-                  {t('operator.addUpdate')}
-                </Button>
-              ),
-          },
-        ]}
-      />
+      <Segmented className="ba-gap ba-pivot" aria-label={t('health.col.status')} value={view} onChange={(v) => setView(v)}
+        options={['open', 'history'].map((k) => ({ value: k, label: t(`health.${k}`) }))} />
+      <div className="ba-command-row">
+        <Space className="ba-toolbar ba-commands">
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+            {t('operator.newIncident')}
+          </Button>
+        </Space>
       </div>
+      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <IncidentTable me={me} rows={rows} loading={list.isFetching} label={t(`health.${view}`)} service={(v) => t(`systems.${v}`)} showTenants onOpen={(i) => setOpenId(i.id)} />
+      <Drawer open={!!shown} size={640} title={shown?.title} onClose={() => setOpenId(null)} destroyOnHidden>
+        {shown && (
+          <>
+            {shown.isOpen && (
+              <div className="ba-command-row">
+                <Space className="ba-commands">
+                  <Button
+                    onClick={() => {
+                      upd.setFieldsValue({ status: shown.status, en: '', vi: '' });
+                      setUpdating(shown);
+                    }}
+                  >
+                    {t('operator.addUpdate')}
+                  </Button>
+                </Space>
+              </div>
+            )}
+            <IncidentDetails me={me} incident={shown} service={t(`systems.${shown.service}`)} showTenants />
+          </>
+        )}
+      </Drawer>
       <Drawer open={creating} size={640} title={t('operator.newIncident')} onClose={() => setCreating(false)} destroyOnHidden>
         <Form<IncidentForm>
           form={form}
@@ -340,11 +347,13 @@ export function OperatorPostsPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.operator.posts')}
       </Typography.Title>
-      <Space className="ba-toolbar">
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => open('new')}>
-          {t('operator.newPost')}
-        </Button>
-      </Space>
+      <div className="ba-command-row">
+        <Space className="ba-toolbar ba-commands">
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => open('new')}>
+            {t('operator.newPost')}
+          </Button>
+        </Space>
+      </div>
       {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<OperatorPost>
@@ -374,30 +383,30 @@ export function OperatorPostsPage({ me }: { me: Me }) {
               </Space>
             ),
           },
-          {
-            title: t('users.col.actions'),
-            key: 'del',
-            render: (_, r) => (
+        ]}
+      />
+      </div>
+      <Drawer open={editing !== null} size={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
+        {editing !== null && editing !== 'new' && (
+          <div className="ba-command-row">
+            <Space className="ba-commands">
               <Button
-                danger
+                icon={<DeleteOutlined />}
                 onClick={() =>
                   modal.confirm({
                     title: t('operator.deletePost'),
                     okText: t('operator.delete'),
                     cancelText: t('home.cancel'),
                     okButtonProps: { danger: true },
-                    onOk: () => actions.remove.mutateAsync(r.id).catch(fail),
+                    onOk: () => actions.remove.mutateAsync(editing.id).then(() => setEditing(null), fail),
                   })
                 }
               >
                 {t('operator.delete')}
               </Button>
-            ),
-          },
-        ]}
-      />
-      </div>
-      <Drawer open={editing !== null} size={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
+            </Space>
+          </div>
+        )}
         <Form<PostForm>
           form={form}
           layout="vertical"

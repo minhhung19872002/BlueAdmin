@@ -94,6 +94,10 @@ export function CrossTenantPage() {
             <Form
               form={defaults}
               layout="horizontal"
+              labelCol={{ flex: "400px" }}
+              labelAlign="left"
+              labelWrap
+              colon={false}
               disabled={!d.canEdit}
               initialValues={value.default}
             >

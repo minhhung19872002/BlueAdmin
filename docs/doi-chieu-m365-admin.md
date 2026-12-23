@@ -296,4 +296,5 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Chính sách tự nhận giấy phép là tab riêng của trang Giấy phép (`?tab=auto-claim`) | `BillingPage` | `Turns_on_license_auto_claim_for_a_product` |
 | Hành động nên làm và Trung tâm quản trị là bảng (tên, mô tả, dịch vụ, liên kết) | `RecommendationsPage`, `AdminCentersPage` | `Recommends_BlueID_actions_in_the_admins_language`; `Every_page_fits_the_screen` |
 | Kết nối mạng chia hai tab Địa điểm / Kiểm tra kết nối (`?tab=test`) | `NetworkPage` | hai E2E của trang; `Every_page_fits_the_screen` |
+| Sự cố là bảng (tên, dịch vụ, loại, trạng thái, cập nhật), chi tiết là các ô thông tin; người điều hành thêm cập nhật và xoá bài đăng trong khung của mục đó | `IncidentTable`, `OperatorPages` | E2E `Operator_resolves_an_incident_and_deletes_a_post_from_their_panels` (1366, 375) |
 | Trang riêng của tên miền và của sản phẩm là bước cuối của đường dẫn, thay nút "Quay lại" | `PageTrail` | `No_detail_operator_or_sign_in_page_scrolls_sideways` |

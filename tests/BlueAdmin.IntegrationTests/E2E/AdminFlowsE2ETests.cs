@@ -1959,6 +1959,56 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A-100: operators open an incident in its panel, add the update that resolves it, and delete a post from the post's panel.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Operator_resolves_an_incident_and_deletes_a_post_from_their_panels(int width, int height)
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.Operator, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/operator/incidents");
+            await page.GetByRole(AriaRole.Button, new() { Name = "New incident" }).ClickAsync();
+            var create = page.GetByRole(AriaRole.Dialog, new() { Name = "New incident" });
+            await create.GetByLabel("Title (English)").FillAsync("Slow mail " + tag);
+            await create.GetByLabel("User impact (English)").FillAsync("Mail arrives late");
+            await create.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Slow mail " + tag }).ClickAsync(new() { Timeout = 20_000 });
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Slow mail " + tag }).First;
+            await panel.GetByText("Mail arrives late").First.WaitForAsync();
+            await AssertAccessibleAsync(page, $"operator incident panel {width}x{height}");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Add update" }).ClickAsync();
+            var update = page.Locator(".ant-modal");
+            await update.GetByRole(AriaRole.Combobox, new() { Name = "Status" }).ClickAsync();
+            await page.Locator(".ant-select-item-option-content").GetByText("Resolved", new() { Exact = true }).ClickAsync();
+            await update.GetByLabel("Update (English)").FillAsync("Fixed " + tag);
+            await update.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
+            await panel.GetByText("Fixed " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            (await panel.GetByRole(AriaRole.Button, new() { Name = "Add update" }).CountAsync()).Should().Be(0, "a resolved incident takes no more updates here");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Slow mail " + tag }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            await page.GetByText("History (30 days)").ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Slow mail " + tag }).WaitForAsync();
+
+            await page.GotoAsync(fx.BaseUrl + "/operator/posts");
+            await page.GetByRole(AriaRole.Button, new() { Name = "New post" }).ClickAsync();
+            var post = page.GetByRole(AriaRole.Dialog, new() { Name = "New post" });
+            await post.GetByLabel("Title (English)").FillAsync("Old news " + tag);
+            await post.GetByLabel("Body (English)").FillAsync("Body");
+            await post.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Old news " + tag }).ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Dialog, new() { Name = "Edit post" }).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
+            await page.Locator(".ant-modal-confirm").GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Old news " + tag }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>A-071: the message center filters by relevance and by timing of change.</summary>
     [Theory]
     [InlineData(1366, 768)]

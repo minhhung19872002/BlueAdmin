@@ -1,4 +1,4 @@
-import { App, Button, Checkbox, Drawer, List, Modal, Segmented, Space, Spin, Switch, Table, Tag, Timeline, Typography } from 'antd';
+import { App, Button, Checkbox, Drawer, Modal, Segmented, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -7,8 +7,8 @@ import { ReportIssueButton, ReportedIssues } from './ReportIssue';
 import { useDigestPrefs, useHealth, useIncident, useSaveDigestPrefs, useWatchIncident, type Incident, type ServiceHealth } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
-import { formatDateTime } from '../../lib/format';
 import { serviceName, statusColor } from './healthFormat';
+import { IncidentDetails, IncidentTable } from './IncidentTable';
 
 /** Service health (spec 6.8): one row per service, open incidents and 30-day history, incident emails. */
 export function HealthPage({ me }: { me: Me }) {
@@ -23,28 +23,13 @@ export function HealthPage({ me }: { me: Me }) {
   // M-279: the services this admin chose to see (empty = all); incidents follow the same choice.
   const chosen = prefs.data?.healthServices ?? [];
   const shows = (service: string) => chosen.length === 0 || chosen.includes(service);
-  const incidentList = (items: Incident[]) => (
-    <List
-      bordered
-      dataSource={items}
-      locale={{ emptyText: t('health.noIncidents') }}
-      renderItem={(i) => (
-        <List.Item onClick={() => navigate(`/health/incidents/${i.id}`)} className="ba-clickable">
-          <List.Item.Meta
-            title={
-              <Typography.Link onClick={() => navigate(`/health/incidents/${i.id}`)}>
-                {i.title}
-              </Typography.Link>
-            }
-            description={`${serviceName(t, { service: i.service, name: d?.services.find((s) => s.service === i.service)?.name })} · ${formatDateTime(i.lastUpdatedAt, me.locale, me.timeZone)}`}
-          />
-          <Space>
-            {i.autoDetected && <Tag>{t('health.autoDetected')}</Tag>}
-            <Tag color={i.classification === 'Advisory' ? 'processing' : 'warning'}>{t(`health.classification.${i.classification}`)}</Tag>
-            <Tag>{t(`health.incidentStatus.${i.status}`)}</Tag>
-          </Space>
-        </List.Item>
-      )}
+  const incidentList = (items: Incident[], label: string) => (
+    <IncidentTable
+      me={me}
+      rows={items}
+      label={label}
+      service={(code) => serviceName(t, { service: code, name: d?.services.find((s) => s.service === code)?.name })}
+      onOpen={(i) => navigate(`/health/incidents/${i.id}`)}
     />
   );
   return (
@@ -105,11 +90,11 @@ export function HealthPage({ me }: { me: Me }) {
                   {chosen.length > 0 && (
                     <Typography.Text type="secondary">{t('health.customize.showing', { count: chosen.length, total: d.services.length })}</Typography.Text>
                   )}
-                  {incidentList(d.open.filter((i) => shows(i.service)))}
+                  {incidentList(d.open.filter((i) => shows(i.service)), t('health.open'))}
                 </Space>
               ),
             },
-            { key: 'history', label: t('health.history'), children: incidentList(d.history.filter((i) => shows(i.service))) },
+            { key: 'history', label: t('health.history'), children: incidentList(d.history.filter((i) => shows(i.service)), t('health.history')) },
             ...(can(me, 'SupportRead') ? [{ key: 'reported', label: t('health.report.tab'), children: <ReportedIssues me={me} /> }] : []),
           ]}
         />
@@ -123,6 +108,7 @@ export function HealthPage({ me }: { me: Me }) {
 function IncidentDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => void }) {
   const { t } = useTranslation();
   const incident = useIncident(id);
+  const health = useHealth();
   const i = incident.data;
   return (
     <Drawer open size={640} onClose={onClose} title={i?.title ?? t('app.loading')}>
@@ -130,39 +116,12 @@ function IncidentDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () =
       {incident.isError && <ErrorView error={incident.error} />}
       {i && (
         <Space orientation="vertical" className="ba-full">
-          <Space wrap>
-            <Tag>{t(`health.incidentStatus.${i.status}`)}</Tag>
-            <Tag>{t(`health.classification.${i.classification}`)}</Tag>
-            {i.autoDetected && <Tag>{t('health.autoDetected')}</Tag>}
-          </Space>
           <div className="ba-command-row">
             <Space className="ba-commands">
               <WatchIncidentButton id={i.id} />
             </Space>
           </div>
-          <Typography.Text>
-            {t('health.started', { at: formatDateTime(i.startAt, me.locale, me.timeZone) })}
-            {i.endAt && ` · ${t('health.ended', { at: formatDateTime(i.endAt, me.locale, me.timeZone) })}`}
-          </Typography.Text>
-          <Typography.Title level={3} className="ba-h3">
-            {t('health.impact')}
-          </Typography.Title>
-          <Typography.Paragraph className="ba-pre">{i.impact}</Typography.Paragraph>
-          <Typography.Title level={3} className="ba-h3">
-            {t('health.updates')}
-          </Typography.Title>
-          <Timeline
-            items={i.updates.map((u) => ({
-              children: (
-                <>
-                  <Typography.Text strong>
-                    {formatDateTime(u.at, me.locale, me.timeZone)} · {t(`health.incidentStatus.${u.status}`)}
-                  </Typography.Text>
-                  <Typography.Paragraph className="ba-pre">{u.text}</Typography.Paragraph>
-                </>
-              ),
-            }))}
-          />
+          <IncidentDetails me={me} incident={i} service={serviceName(t, { service: i.service, name: health.data?.services.find((s) => s.service === i.service)?.name })} />
         </Space>
       )}
     </Drawer>

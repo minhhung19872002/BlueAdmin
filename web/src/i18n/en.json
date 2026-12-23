@@ -1654,8 +1654,6 @@
     "autoDetected": "Detected automatically",
     "emailMe": "Email me about incidents",
     "emailMeAt": "Email me about incidents at {{email}}",
-    "started": "Started {{at}}",
-    "ended": "Ended {{at}}",
     "history": "History (30 days)",
     "impact": "User impact",
     "noChecks": "No recent checks",
@@ -1693,6 +1691,13 @@
       "stop": "Stop emailing me",
       "started": "You will get an email at every update",
       "stopped": "No more emails about this incident"
+    },
+    "issueCol": {
+      "title": "Issue title",
+      "type": "Issue type",
+      "updated": "Last updated",
+      "started": "Started",
+      "ended": "Ended"
     }
   },
   "email": {

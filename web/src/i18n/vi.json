@@ -1654,8 +1654,6 @@
     "autoDetected": "Phát hiện tự động",
     "emailMe": "Gửi thư cho tôi khi có sự cố",
     "emailMeAt": "Gửi thư cho tôi khi có sự cố tới {{email}}",
-    "started": "Bắt đầu {{at}}",
-    "ended": "Kết thúc {{at}}",
     "history": "Lịch sử (30 ngày)",
     "impact": "Ảnh hưởng tới người dùng",
     "noChecks": "Chưa có kiểm tra gần đây",
@@ -1693,6 +1691,13 @@
       "stop": "Ngừng gửi thư cho tôi",
       "started": "Bạn sẽ nhận thư ở mỗi lần cập nhật",
       "stopped": "Không gửi thư về sự cố này nữa"
+    },
+    "issueCol": {
+      "title": "Tên sự cố",
+      "type": "Loại sự cố",
+      "updated": "Cập nhật lần cuối",
+      "started": "Bắt đầu",
+      "ended": "Kết thúc"
     }
   },
   "email": {
