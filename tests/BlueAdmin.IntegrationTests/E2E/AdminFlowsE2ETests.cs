@@ -2652,6 +2652,24 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             (request.Status, request.DecisionMessage).Should().Be(("APPROVED", "Welcome"));
             person.Licenses.Should().Contain("mail.standard");
 
+            // docs/11 M-170: the organization's own process instead.
+            await page.GetByRole(AriaRole.Button, new() { Name = "Connect your request process" }).ClickAsync();
+            var own = page.GetByRole(AriaRole.Dialog, new() { Name = "Use your request process" });
+            await own.GetByRole(AriaRole.Checkbox).CheckAsync();
+            await own.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await own.GetByText("Enter a message of at most 1000 characters.").WaitForAsync(new() { Timeout = 20_000 });
+            await own.GetByLabel("Message").FillAsync("Ask the IT desk " + tag);
+            await AssertAccessibleAsync(page, $"own request process {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-own-process.png") });
+            await own.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await page.GetByText("You're using your own license request process").WaitForAsync(new() { Timeout = 20_000 });
+            await own.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
+            await AssertAccessibleAsync(page, $"own request process on {width}x{height}");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Change your request process" }).ClickAsync();
+            await own.GetByRole(AriaRole.Checkbox).UncheckAsync();
+            await own.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Connect your request process" }).WaitForAsync(new() { Timeout = 20_000 });
+
             await page.GotoAsync(fx.BaseUrl + "/billing/licenses?tab=errors");
             var row = page.GetByRole(AriaRole.Row, new() { NameRegex = new Regex("Asker " + tag) });
             await row.GetByText("The subscription is suspended. Reactivate it.").WaitForAsync(new() { Timeout = 20_000 });

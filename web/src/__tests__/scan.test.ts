@@ -14,6 +14,17 @@ function files(dir: string, ext: RegExp): string[] {
   });
 }
 
+const texts = new Map<string, string>();
+
+function read(file: string): string {
+  let text = texts.get(file);
+  if (text === undefined) texts.set(file, (text = readFileSync(file, 'utf8')));
+  return text;
+}
+
+// The first read of every source file waits for the disk (and a virus scanner), which on a busy machine takes longer than one test may.
+beforeAll(() => files(src, /\.(tsx?|css)$/).forEach(read), 120_000);
+
 function keys(obj: unknown, prefix = ''): string[] {
   return Object.entries(obj as Record<string, unknown>).flatMap(([k, v]) =>
     v !== null && typeof v === 'object' ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`],
@@ -43,7 +54,7 @@ describe('translations', () => {
     const parents = new Set([...all].flatMap((k) => k.split('.').map((_, i, parts) => parts.slice(0, i).join('.'))));
     const missing: string[] = [];
     for (const f of files(src, /\.tsx?$/)) {
-      for (const m of readFileSync(f, 'utf8').matchAll(/\bt\('([a-zA-Z0-9_.]+)'/g)) {
+      for (const m of read(f).matchAll(/\bt\('([a-zA-Z0-9_.]+)'/g)) {
         // A plural key ("x" with { count }) lives as x_one / x_other.
         if (!all.has(m[1]) && !all.has(`${m[1]}_other`) && !parents.has(m[1]!)) missing.push(`${relative(src, f)}: ${m[1]}`);
       }
@@ -57,7 +68,7 @@ describe('no hardcoded presentation', () => {
     const offenders: string[] = [];
     for (const f of files(src, /\.(tsx?|css)$/)) {
       if (relative(src, f).split('\\').join('/') === 'theme/tokens.ts') continue;
-      const text = readFileSync(f, 'utf8');
+      const text = read(f);
       if (/#[0-9a-fA-F]{3,8}\b(?![\w-])/.test(text.replace(/href="#main"/g, '').replace(/id="main"/g, '')) || /\brgba?\(|\bhsla?\(/.test(text)) {
         offenders.push(relative(src, f));
       }
@@ -68,7 +79,7 @@ describe('no hardcoded presentation', () => {
   it('no display text written in JSX', () => {
     const offenders: string[] = [];
     for (const f of files(src, /\.tsx$/)) {
-      const text = readFileSync(f, 'utf8');
+      const text = read(f);
       for (const m of text.matchAll(/>\s*([A-Za-zÀ-ỹ][^<>{}\n]*?)\s*<\//g)) {
         if (/^[a-z]+(\.[a-z]+)*$/.test(m[1]) && m[1].includes('.')) continue;
         offenders.push(`${relative(src, f)}: ${m[1]}`);

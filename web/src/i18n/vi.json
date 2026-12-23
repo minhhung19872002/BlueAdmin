@@ -595,7 +595,9 @@
     "domain_not_platform": "Chỉ tên miền do nền tảng cấp mới làm dự phòng được.",
     "domain_is_fallback": "Hãy đặt một tên miền nền tảng khác làm dự phòng trước.",
     "license_not_assigned": "Giấy phép không còn được gán.",
-    "service_plan_unknown": "Có ứng dụng không còn thuộc giấy phép này. Hãy làm mới rồi thử lại."
+    "service_plan_unknown": "Có ứng dụng không còn thuộc giấy phép này. Hãy làm mới rồi thử lại.",
+    "license_request_policy_message_invalid": "Nhập lời nhắn, tối đa 1000 ký tự.",
+    "license_request_policy_url_invalid": "Nhập đường dẫn bắt đầu bằng https://."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1234,7 +1236,7 @@
       "GroupPoliciesWrite": "Đổi chính sách nhóm",
       "AppsRead": "Xem ứng dụng tích hợp",
       "AppsWrite": "Quản lý ứng dụng tích hợp",
-      "AutoClaimWrite": "Đổi chính sách tự nhận giấy phép",
+      "AutoClaimWrite": "Đổi chính sách tự nhận giấy phép và quy trình yêu cầu giấy phép",
       "DirectorySyncRead": "Xem trạng thái đồng bộ thư mục",
       "FeedbackRead": "Xem phản hồi sản phẩm",
       "SupportAccessWrite": "Duyệt phiên hỗ trợ"
@@ -1414,6 +1416,16 @@
       "on_other": "Đang bật {{on}}/{{count}} ứng dụng",
       "onByGroup": "Vẫn bật qua nhóm: {{names}}",
       "without": "{{sku}}, không có {{names}}"
+    },
+    "ownProcess": {
+      "connect": "Nối quy trình yêu cầu của tổ chức",
+      "change": "Đổi quy trình yêu cầu của tổ chức",
+      "title": "Dùng quy trình yêu cầu của tổ chức",
+      "use": "Dùng quy trình yêu cầu của tổ chức tôi",
+      "help": "Người xin giấy phép thấy lời nhắn của tổ chức, và không có yêu cầu mới nào gửi về đây. Yêu cầu đã gửi vẫn chờ bạn trả lời.",
+      "message": "Lời nhắn",
+      "url": "Đường dẫn tới tài liệu (tuỳ chọn)",
+      "on": "Tổ chức đang dùng quy trình yêu cầu giấy phép riêng"
     }
   },
   "domains": {

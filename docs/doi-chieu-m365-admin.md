@@ -314,3 +314,4 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Đường dẫn nhận làm chủ nhóm trong thư nhắc | `OwnerlessRules`, `OwnerlessReminderJob` | `Phase11OwnerlessReminderTests`, `Phase3GroupsRolesTests` |
 | Bật/tắt ứng dụng trong gói (người, nhóm, lúc thêm người, trang Giấy phép) | `ServicePlans`, `AssignLicenseModal`, `UserPanel`, `GroupsPage`, `AddUserWizard` | `Phase11LicensePlansTests`; E2E `Turns_apps_of_a_license_off_for_a_person_and_adds_a_platform_domain` |
 | Tên miền nền tảng và tên miền dự phòng | `DomainsPage` | `Phase11LicensePlansTests`; E2E như trên |
+| Quy trình xin giấy phép riêng của tổ chức | `OwnRequestProcess` | `Phase11LicenseIssuesTests`; E2E `Answers_a_license_request_and_lists_license_errors` |

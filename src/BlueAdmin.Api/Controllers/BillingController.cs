@@ -44,6 +44,15 @@ public sealed class BillingController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.BillingRead)]
     public Task<SourceDto<IReadOnlyList<LicenseRequest>>> LicenseRequests([FromQuery] string? status, CancellationToken ct) => mediator.Send(new GetLicenseRequests(status), ct);
 
+    /// <summary>The organization's own request process (docs/11 M-170, BlueID 1.57).</summary>
+    [HttpGet("license-request-process")]
+    [RequirePermission(Permission.BillingRead)]
+    public Task<LicenseRequestProcessDto> LicenseRequestProcess(CancellationToken ct) => mediator.Send(new GetLicenseRequestProcess(), ct);
+
+    [HttpPut("license-request-process")]
+    [RequirePermission(Permission.AutoClaimWrite)]
+    public Task<LicenseRequestProcessDto> SaveLicenseRequestProcess([FromBody] SaveLicenseRequestProcess body, CancellationToken ct) => mediator.Send(body, ct);
+
     public sealed record DecisionBody(string? Message);
 
     [HttpPost("license-requests/{id}/approve")]

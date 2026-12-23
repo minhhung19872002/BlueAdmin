@@ -34,7 +34,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 4. Teams & groups | 22 | 5 | 3 | 3 | 0 | 33 |
 | 5. Roles | 9 | 1 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
-| 7. Billing | 15 | 2 | 0 | 13 | 3 | 33 |
+| 7. Billing | 16 | 1 | 0 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 9 | 0 | 2 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 5 | 1 | 1 | 2 | 7 | 16 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **170** | **23** | **11** | **28** | **71** | **303** |
+| **Tổng** | **171** | **22** | **11** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -249,7 +249,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-167 | Billing > Licenses — Turn apps and services on or off | Có | Ô chọn ứng dụng khi gán ở trang Giấy phép, ở người và ở nhóm (BlueID 1.54, B-46). Mail, Chat, Drive, Office chưa khai ứng dụng con nên với các SKU đó chưa hiện | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-168 | Billing > Licenses — Unassign licenses | Có | Gỡ theo người, hàng loạt (A-010), theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Có | Thẻ "Errors and issues" ở trang Giấy phép: người, SKU, nhóm, nguyên nhân, từ lúc nào; "Check again" đọc lại (BlueID tính ngay lúc hỏi nên không có lệnh gán lại) (B-37; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46) | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Một phần | Thẻ "Requests": lọc theo trạng thái, duyệt (gán ngay, báo số chỗ trống) hoặc từ chối kèm lời nhắn; số yêu cầu chờ ở thẻ Giấy phép của trang chủ (BlueID 1.46, B-38; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46). Thiếu "Connect your request process" (thay bằng quy trình riêng của tổ chức) — chờ B-49 | L/microsoft-365/commerce/licenses/manage-license-requests |
+| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Có | Thẻ "Requests": lọc theo trạng thái, duyệt (gán ngay, báo số chỗ trống) hoặc từ chối kèm lời nhắn; số yêu cầu chờ ở thẻ Giấy phép của trang chủ (BlueID 1.46, B-38; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46). "Connect your request process": lời nhắn và đường dẫn của tổ chức thay cho yêu cầu mới (BlueID 1.57, B-49; `The_organizations_own_request_process_is_kept_at_BlueID_and_checked`) | L/microsoft-365/commerce/licenses/manage-license-requests |
 | M-171 | Billing > Licenses — Auto-claim policy tab (Turn on setting, create policy) | Có | A-048 (B-23) | L/microsoft-365/commerce/licenses/manage-auto-claim-policies |
 | M-172 | Billing > Licenses — ISV app licences (Assign/Unassign) | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/licenses/manage-third-party-app-licenses |
 | M-173 | Billing > Bills & payments — Invoices tab (date range, Change billing account, Download invoice PDF) | Có | `/billing/bills` (A-044); chờ chọn nhà cung cấp thật (D17) | L/microsoft-365/commerce/billing-and-payments/view-your-bill-or-invoice |
@@ -516,7 +516,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 50. ~~**M-162**~~ (Billing, Xong 2026-12-20) — Subscription details — Reactivate (Subscription status): Nút "Kích hoạt lại" trên gói đã treo mở sẵn yêu cầu gia hạn.
 51. ~~**M-166**~~ (Billing, Xong 2026-12-20) — Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once): Nút "Gán" trên từng SKU ở `/billing/licenses` (chọn ≤20 người/nhóm).
 52. ~~**M-169**~~ (Billing, Xong 2026-12-23) — Billing > Licenses — Errors & Issues tab (retry, View errors and issues).
-53. **M-170** (Billing, Một phần) — Billing > Licenses — Requests tab (approve/deny; Connect your request process): còn thiếu quy trình xin riêng của tổ chức; cần cổng tài khoản BlueID hiện nó.
+53. ~~**M-170**~~ (Billing, Xong 2026-12-14) — Billing > Licenses — Requests tab (approve/deny; Connect your request process): còn thiếu quy trình xin riêng của tổ chức; cần cổng tài khoản BlueID hiện nó.
 54. **M-181** (Billing, Một phần) — Billing notifications — Get invoices in email attachments; Add account payable contact: Thư hoá đơn mới kèm PDF khi chọn xong nhà cung cấp thanh toán.
 55. ~~**M-244** (Setup, Một phần) — Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel): Xuất CSV tiến độ các bước hướng dẫn.~~ Xong 2026-12-21.
 56. ~~**M-245** (Setup, Một phần) — Setup — Setup page overview: Thêm bước "bật MFA" (A-061) vào hướng dẫn thiết lập.~~ Xong 2026-12-21.
@@ -557,7 +557,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-DRIVE-15)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-DRIVE-16)
 - **BlueOffice**
-  - M-170 — Billing > Licenses — Requests tab: Connect your request process (chờ B-49)
   - M-203 — Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) (chờ P-OFFICE-15)
   - M-204 — Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update (chờ P-OFFICE-15)
   - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-OFFICE-14)

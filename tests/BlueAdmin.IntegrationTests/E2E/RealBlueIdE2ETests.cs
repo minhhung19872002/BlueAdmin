@@ -703,6 +703,16 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             (await CallAsync("POST", $"/api/billing/license-requests/{first}/deny", new { })).Body.GetProperty("code").GetString().Should().Be("license_request_decided");
             (await CallAsync("POST", $"/api/billing/license-requests/{second}/deny", new { })).Status.Should().Be(200);
             (await RequestsAsync("PENDING")).Should().BeEmpty();
+
+            // 1.57 (B-49): the organization's own process, put back as it was.
+            const string Process = "/api/billing/license-request-process";
+            var before = (await CallAsync("GET", Process)).Body.GetProperty("process");
+            before.GetProperty("state").GetString().Should().Be("Ok", "GET policies/license-requests (1.57)");
+            (await CallAsync("PUT", Process, new { ownProcess = true, message = "Ask the IT desk " + tag, url = "https://it.bluemail.test/licenses" })).Status.Should().Be(200);
+            var own = (await CallAsync("GET", Process)).Body.GetProperty("process").GetProperty("value");
+            (own.GetProperty("ownProcess").GetBoolean(), own.GetProperty("message").GetString()).Should().Be((true, "Ask the IT desk " + tag));
+            var old = before.GetProperty("value");
+            (await CallAsync("PUT", Process, new { ownProcess = old.GetProperty("ownProcess").GetBoolean(), message = old.GetProperty("message").GetString(), url = old.GetProperty("url").GetString() })).Status.Should().Be(200);
             (await CallAsync("GET", "/api/users/" + personId)).Body.GetProperty("user").GetProperty("licenses").EnumerateArray().Select(l => l.GetString()).Should().Equal(skus[0]);
         }
         finally

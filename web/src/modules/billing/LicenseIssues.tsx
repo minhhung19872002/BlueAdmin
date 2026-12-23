@@ -9,6 +9,7 @@ import { errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { SourceState } from '../../components/SourceState';
 import { formatDateTime } from '../../lib/format';
+import { OwnRequestProcess } from './OwnRequestProcess';
 
 /** The person, linked to their panel for who may open it. */
 function Person({ me, id, name, upn }: { me: Me; id: string; name: string | null; upn: string | null }) {
@@ -107,6 +108,7 @@ export function LicenseRequests({ me, free }: { me: Me; free: (sku: string) => n
   return (
     <>
       <Typography.Paragraph>{t('billing.requests.help')}</Typography.Paragraph>
+      <OwnRequestProcess />
       <div className="ba-command-row">
         <Space wrap className="ba-toolbar ba-commands">
           <Select

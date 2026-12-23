@@ -333,6 +333,25 @@ export function useBillingNotifications() {
   };
 }
 
+/** The organization's own way to ask for a license (docs/11 M-170, BlueID 1.57). */
+export interface LicenseRequestProcess {
+  ownProcess: boolean;
+  message: string | null;
+  url: string | null;
+}
+
+export function useLicenseRequestProcess() {
+  const qc = useQueryClient();
+  type Dto = { process: Source<LicenseRequestProcess>; canEdit: boolean };
+  return {
+    get: useQuery({ queryKey: ['license-request-process'], queryFn: ({ signal }) => http.get<Dto>('/api/billing/license-request-process', signal) }),
+    save: useMutation({
+      mutationFn: (body: LicenseRequestProcess) => http.put<Dto>('/api/billing/license-request-process', body),
+      onSuccess: (d) => qc.setQueryData(['license-request-process'], d),
+    }),
+  };
+}
+
 /** License auto-claim (A-048, BlueID 1.29): BlueID assigns the SKU when a member first opens the product. */
 export interface AutoClaimPolicy {
   enabled: boolean;

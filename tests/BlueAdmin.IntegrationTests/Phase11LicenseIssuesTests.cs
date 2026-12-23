@@ -85,4 +85,40 @@ public sealed class Phase11LicenseIssuesTests(BlueAdminFixture fx)
         using var billing = await fx.SignInAsync(fx.BillingAdmin);
         (await billing.SendAsync(HttpMethod.Post, $"/api/billing/license-requests/{no.Id}/approve", new { message = (string?)null })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    [Fact]
+    public async Task The_organizations_own_request_process_is_kept_at_BlueID_and_checked()
+    {
+        // docs/11 M-170 (BlueID contract 1.57).
+        const string Path = "/api/billing/license-request-process";
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        async Task<string?> RefusedAsync(object body)
+        {
+            var r = await b.SendAsync(HttpMethod.Put, Path, body);
+            r.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            return (await Json(r)).GetProperty("code").GetString();
+        }
+
+        (await b.GetJsonAsync<JsonElement>(Path)).GetProperty("process").GetProperty("value").GetProperty("ownProcess").GetBoolean().Should().BeFalse();
+        (await RefusedAsync(new { ownProcess = true, message = "  " })).Should().Be("license_request_policy_message_invalid");
+        (await RefusedAsync(new { ownProcess = true, message = "Ask IT", url = "http://it.acme.test" })).Should().Be("license_request_policy_url_invalid");
+        try
+        {
+            (await b.SendAsync(HttpMethod.Put, Path, new { ownProcess = true, message = " Ask IT\nat desk 4 ", url = "https://it.acme.test/licenses" })).StatusCode.Should().Be(HttpStatusCode.OK);
+            var saved = (await b.GetJsonAsync<JsonElement>(Path)).GetProperty("process").GetProperty("value");
+            (saved.GetProperty("message").GetString(), saved.GetProperty("url").GetString()).Should().Be(("Ask IT\nat desk 4", "https://it.acme.test/licenses"));
+            (await fx.AuditCountAsync("policy.license-requests.update", "license-requests")).Should().BeGreaterThan(0);
+            using var billing = await fx.SignInAsync(fx.BillingAdmin);
+            (await billing.SendAsync(HttpMethod.Put, Path, new { ownProcess = false })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            fx.BlueId.Data.OwnRequestProcessSupported = false;
+            var older = (await b.GetJsonAsync<JsonElement>(Path)).GetProperty("process");
+            (older.GetProperty("state").GetString(), older.GetProperty("request").GetString()).Should().Be(("AwaitingBlueId", "B-49"));
+        }
+        finally
+        {
+            fx.BlueId.Data.OwnRequestProcessSupported = true;
+            (await b.SendAsync(HttpMethod.Put, Path, new { ownProcess = false })).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+    }
 }

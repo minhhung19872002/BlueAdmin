@@ -189,6 +189,7 @@ public sealed class FakeDirectoryData
 
     /// <summary>False: a BlueID before contract 1.53, without links for the members of groups nobody owns.</summary>
     public bool OwnerClaimsSupported { get; set; } = true;
+    public bool OwnRequestProcessSupported { get; set; } = true;
 
     /// <summary>What platform domains end with; null = the platform gives none (contract 1.55).</summary>
     public string? PlatformSuffix { get; set; }

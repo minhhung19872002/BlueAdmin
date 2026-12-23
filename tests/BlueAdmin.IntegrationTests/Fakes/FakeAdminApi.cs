@@ -1189,6 +1189,7 @@ internal static class FakeAdminApi
             // Contract 1.29 default: off.
             "license-auto-claim" => new() { ["enabled"] = false, ["rules"] = new System.Text.Json.Nodes.JsonArray() },
             // Contract 1.52: null fields is BlueID's usual list.
+            "license-requests" => new() { ["ownProcess"] = false, ["message"] = null, ["url"] = null },
             "profile-card" => new() { ["fields"] = null },
             "profile-fields" => new() { ["pronouns"] = false, ["namePronunciation"] = false },
             "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["ownersMayInvite"] = false, ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
@@ -1272,6 +1273,25 @@ internal static class FakeAdminApi
             var fields = PolicyOf(tid, "profile-card")["fields"]?.AsArray().Select(f => f!.GetValue<string>()).ToArray();
             return new { fields = fields ?? usual, isDefault = fields is null, available = cardFields.Select(f => new { name = f.Name, label = f.Label, type = f.Type }) };
         }
+        // Contract 1.57 (B-49): the organization's own way to ask for a license.
+        a.MapGet("/policies/license-requests", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            if (c is null) return err!;
+            return blueId.Data.OwnRequestProcessSupported ? Ok(PolicyOf(c.Tid, "license-requests").DeepClone()) : Results.NotFound();
+        });
+        a.MapPut("/policies/license-requests", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Security);
+            if (c is null) return err!;
+            var body = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(ctx)).GetRawText())!.AsObject();
+            var text = body["message"]?.GetValue<string>();
+            if (body["ownProcess"]!.GetValue<bool>() && string.IsNullOrWhiteSpace(text) || text?.Length > 1000) return Fail(400, "license_request_policy_message_invalid", "message");
+            if (body["url"]?.GetValue<string>() is { } url && !url.StartsWith("https://", StringComparison.Ordinal)) return Fail(400, "license_request_policy_url_invalid", "url");
+            var policy = PolicyOf(c.Tid, "license-requests");
+            foreach (var k in new[] { "ownProcess", "message", "url" }) policy[k] = body[k]?.DeepClone();
+            return Ok(policy.DeepClone());
+        });
         a.MapGet("/policies/profile-card", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
