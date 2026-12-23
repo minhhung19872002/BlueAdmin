@@ -39,6 +39,8 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
   const navigate = useNavigate();
   const mfa = useReport("ID", "mfaCoverage", "D30", null);
   const failed = useReport("ID", "failedSignIns", "D7", null);
+  const methods = useReport("ID", "authMethods", "D30", null);
+  const apps = useReport("ID", "appUsage", "D30", null);
   const auditRead = can(me, "AuditRead");
   const [filter] = useState<AuditFilter>(() => ({
     from: dayjs().subtract(30, "day").toISOString(),
@@ -63,6 +65,20 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
     failures: number;
     distinctIps: number;
     last: string | null;
+  }[];
+  const methodRows = (methods.data?.data.rows ?? []) as {
+    method: string;
+    people: number;
+    usedRecently: number | null;
+    share: number;
+  }[];
+  const total = (method: string) =>
+    methodRows.find((r) => r.method === method)?.people ?? 0;
+  const appRows = (apps.data?.data.rows ?? []) as {
+    application: string;
+    people: number;
+    lastUsedAt: string | null;
+    refused: number;
   }[];
   const settingsLink = can(me, "SettingsRead") && (
     <Button type="link" onClick={() => navigate("/settings/security")}>
@@ -194,6 +210,155 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
                   />
                 </div>
               </>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card
+            title={
+              <h2 className="ba-card-title">
+                {t("securityPage.methods.title")}
+              </h2>
+            }
+            loading={methods.isPending}
+            extra={
+              <Button
+                type="link"
+                onClick={() => navigate("/reports?report=ID/authMethods")}
+              >
+                {t("securityPage.report")}
+              </Button>
+            }
+          >
+            {methods.isError && (
+              <Alert
+                type="warning"
+                showIcon
+                title={errorText(t, methods.error)}
+              />
+            )}
+            {methods.data && (
+              <>
+                <Typography.Paragraph>
+                  {t("securityPage.methods.none", {
+                    count: total("NONE"),
+                    people: formatNumber(total("NONE"), me.locale),
+                    share: formatNumber(
+                      methodRows.find((r) => r.method === "NONE")?.share ?? 0,
+                      me.locale,
+                    ),
+                  })}
+                </Typography.Paragraph>
+                <Typography.Paragraph>
+                  {t("securityPage.methods.strong", {
+                    count: total("PHISHING_RESISTANT"),
+                    people: formatNumber(
+                      total("PHISHING_RESISTANT"),
+                      me.locale,
+                    ),
+                  })}
+                </Typography.Paragraph>
+                <div
+                  className="ba-table-scroll"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t("securityPage.methods.title")}
+                >
+                  <Table
+                    size="small"
+                    pagination={false}
+                    rowKey="method"
+                    dataSource={methodRows.filter(
+                      (r) =>
+                        r.method !== "NONE" &&
+                        r.method !== "PHISHING_RESISTANT",
+                    )}
+                    columns={[
+                      {
+                        title: t("reports.identity.col.method"),
+                        dataIndex: "method",
+                        render: (v: string) =>
+                          t(`reports.identity.value.${v}`, { defaultValue: v }),
+                      },
+                      {
+                        title: t("reports.identity.col.people"),
+                        dataIndex: "people",
+                        render: (v: number) => formatNumber(v, me.locale),
+                      },
+                      {
+                        title: t("reports.identity.col.usedRecently"),
+                        dataIndex: "usedRecently",
+                        render: (v: number | null) =>
+                          formatNumber(v ?? 0, me.locale),
+                      },
+                    ]}
+                  />
+                </div>
+              </>
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card
+            title={
+              <h2 className="ba-card-title">{t("securityPage.apps.title")}</h2>
+            }
+            loading={apps.isPending}
+            extra={
+              <Button
+                type="link"
+                onClick={() => navigate("/reports?report=ID/appUsage")}
+              >
+                {t("securityPage.report")}
+              </Button>
+            }
+          >
+            {apps.isError && (
+              <Alert type="warning" showIcon title={errorText(t, apps.error)} />
+            )}
+            {apps.data && (
+              <div
+                className="ba-table-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label={t("securityPage.apps.title")}
+              >
+                <Table
+                  size="small"
+                  pagination={{
+                    pageSize: 8,
+                    hideOnSinglePage: true,
+                    showSizeChanger: false,
+                  }}
+                  rowKey={(r) => r.application + (r.lastUsedAt ?? "")}
+                  dataSource={appRows}
+                  locale={{ emptyText: t("securityPage.apps.empty") }}
+                  columns={[
+                    {
+                      title: t("reports.identity.col.application"),
+                      dataIndex: "application",
+                    },
+                    {
+                      title: t("reports.identity.col.people"),
+                      dataIndex: "people",
+                      render: (v: number) => formatNumber(v, me.locale),
+                    },
+                    {
+                      title: t("reports.identity.col.lastUsedAt"),
+                      dataIndex: "lastUsedAt",
+                      render: (v: string | null) =>
+                        v
+                          ? formatDateTime(v, me.locale, me.timeZone)
+                          : t("securityPage.apps.never"),
+                    },
+                    {
+                      title: t("reports.identity.col.refused"),
+                      dataIndex: "refused",
+                      render: (v: number) => formatNumber(v, me.locale),
+                    },
+                  ]}
+                />
+              </div>
             )}
           </Card>
         </Col>

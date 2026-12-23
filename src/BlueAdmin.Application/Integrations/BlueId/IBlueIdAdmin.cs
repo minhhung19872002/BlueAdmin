@@ -129,6 +129,12 @@ public interface IBlueIdAdmin
     /// <summary>GET /admin/v1/reports/mfa-coverage (B-13).</summary>
     Task<SourceResult<MfaCoverage>> MfaCoverageReportAsync(CancellationToken ct);
 
+    /// <summary>GET /admin/v1/reports/application-usage?days= (1.58, B-50); a BlueID without it → AwaitingBlueId B-50.</summary>
+    Task<SourceResult<IReadOnlyList<ApplicationUse>>> ApplicationUsageReportAsync(int days, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/reports/authentication-methods (1.58, B-50); a BlueID without it → AwaitingBlueId B-50.</summary>
+    Task<SourceResult<AuthenticationMethods>> AuthenticationMethodsReportAsync(CancellationToken ct);
+
     /// <summary>GET /admin/v1/audit-logs, newest first (contract 1.23, B-13).</summary>
     Task<SourceResult<IReadOnlyList<BlueIdAuditEntry>>> ListAuditLogsAsync(string? action, string? actorId, DateTimeOffset from, DateTimeOffset to, int top, CancellationToken ct);
 

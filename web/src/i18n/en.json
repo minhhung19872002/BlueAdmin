@@ -2204,7 +2204,30 @@
         "members": "Members",
         "withMfa": "With multifactor",
         "percent": "Coverage",
-        "required": "Required"
+        "required": "Required",
+        "method": "Method",
+        "people": "People",
+        "usedRecently": "Used in the last 30 days",
+        "share": "Share of members",
+        "kind": "Type",
+        "lastUsedAt": "Last opened",
+        "lastOwnUseAt": "Last ran on its own",
+        "refused": "Refused"
+      },
+      "authMethods": "Sign-in methods",
+      "appUsage": "Application usage",
+      "value": {
+        "SUCCESS": "Success",
+        "FAILURE": "Failed",
+        "oidc": "OpenID Connect",
+        "saml": "SAML",
+        "PASSKEY": "Passkey",
+        "SECURITY_KEY": "Security key",
+        "TOTP": "Authenticator app",
+        "EMAIL_OTP": "Code by email",
+        "RECOVERY_CODES": "Recovery codes",
+        "PHISHING_RESISTANT": "Any method that resists phishing",
+        "NONE": "No second step"
       }
     },
     "columns": "Choose columns",
@@ -3275,6 +3298,19 @@
       "title": "Security policy changes, last 30 days",
       "all": "Audit log",
       "none": "No security policy was changed here."
+    },
+    "report": "Full report",
+    "methods": {
+      "title": "Sign-in methods",
+      "none_one": "{{people}} member ({{share}}%) has no second step.",
+      "none_other": "{{people}} members ({{share}}%) have no second step.",
+      "strong_one": "{{people}} member has a method that resists phishing.",
+      "strong_other": "{{people}} members have a method that resists phishing."
+    },
+    "apps": {
+      "title": "Apps people open, last 30 days",
+      "never": "Never",
+      "empty": "No apps yet."
     }
   },
   "supportAccess": {

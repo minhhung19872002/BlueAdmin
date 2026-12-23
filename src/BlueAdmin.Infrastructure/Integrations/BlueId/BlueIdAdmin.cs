@@ -354,6 +354,15 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<MfaCoverage>> MfaCoverageReportAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/reports/mfa-coverage", null, null, ct)).As<MfaCoverage>();
 
+    public async Task<SourceResult<IReadOnlyList<ApplicationUse>>> ApplicationUsageReportAsync(int days, CancellationToken ct) =>
+        Since158((await Send(HttpMethod.Get, "/reports/application-usage?days=" + days.ToString(CultureInfo.InvariantCulture), null, null, ct)).AsItems<ApplicationUse>());
+
+    public async Task<SourceResult<AuthenticationMethods>> AuthenticationMethodsReportAsync(CancellationToken ct) =>
+        Since158((await Send(HttpMethod.Get, "/reports/authentication-methods", null, null, ct)).As<AuthenticationMethods>());
+
+    private static SourceResult<T> Since158<T>(SourceResult<T> r) =>
+        r.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<T>.Fail(SourceState.AwaitingBlueId, "B-50") : r;
+
     public async Task<SourceResult<IReadOnlyList<BlueIdAuditEntry>>> ListAuditLogsAsync(string? action, string? actorId, DateTimeOffset from, DateTimeOffset to, int top, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/audit-logs" + Query(("action", action), ("actorId", actorId), ("from", Time(from)), ("to", Time(to)), ("top", top.ToString(CultureInfo.InvariantCulture))), null, null, ct))
             .AsItems<BlueIdAuditEntry>();

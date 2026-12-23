@@ -188,6 +188,29 @@ public sealed record MfaCoverage
     public IReadOnlyList<PersonRef> Without { get; init; } = [];
 }
 
+/// <summary>GET /admin/v1/reports/application-usage (contract 1.58, B-50): one application, how many different people opened it and when it last ran on its own.</summary>
+public sealed record ApplicationUse
+{
+    public required string ClientId { get; init; }
+    public string? Name { get; init; }
+    public string? Kind { get; init; }
+    public int People { get; init; }
+    public DateTimeOffset? LastUsedAt { get; init; }
+    public DateTimeOffset? LastOwnUseAt { get; init; }
+    public int Refused { get; init; }
+}
+
+/// <summary>GET /admin/v1/reports/authentication-methods (contract 1.58, B-50): which second steps members have, and use.</summary>
+public sealed record AuthenticationMethods
+{
+    public int Members { get; init; }
+    public int PhishingResistant { get; init; }
+    public int None { get; init; }
+    public IReadOnlyList<MethodUse> Methods { get; init; } = [];
+}
+
+public sealed record MethodUse(string Method, int People, int UsedRecently);
+
 /// <summary>A group to create (BlueID CreateGroup, contract 1.23).</summary>
 public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility, string? OrgUnitId = null);
 

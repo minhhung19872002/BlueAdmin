@@ -2856,6 +2856,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByRole(AriaRole.Heading, new() { Name = "Multifactor authentication", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByText("members have a second step", new() { Exact = false }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Heading, new() { Name = "Failed sign-ins, last 7 days" }).WaitForAsync();
+            await page.GetByText("4 members (20%) have no second step.").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Row, new() { NameRegex = new Regex("^Authenticator app 11") }).WaitForAsync();
+            await page.GetByRole(AriaRole.Row, new() { NameRegex = new Regex("^Acme HR 0 Never") }).WaitForAsync(new() { Timeout = 20_000 });
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "security.png"), FullPage = true });
             await page.GetByText("People with failed sign-ins").WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Heading, new() { Name = "Security policy changes, last 30 days" }).WaitForAsync();
             await page.Mouse.MoveAsync(0, 0);

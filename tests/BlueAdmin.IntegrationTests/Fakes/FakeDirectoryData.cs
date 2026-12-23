@@ -247,6 +247,9 @@ public sealed class FakeDirectoryData
     public ConcurrentQueue<(string TenantId, DateTimeOffset At, string Action, string? ActorId, object Entry)> AuditLog { get; } = new();
     private long _logIds;
 
+    /// <summary>A BlueID older than contract 1.58: the two reports of B-50 are not there.</summary>
+    public bool ReportsBefore158 { get; set; }
+
     public void AddSignIn(FakeUser u, DateTimeOffset at, string result = "SUCCESS", string? failureCode = null) =>
         SignIns.Enqueue((u.TenantId, at, u.Id, result, new
         {

@@ -30,6 +30,9 @@ public static class IdentityReports
         Def("failedSignIns", "LIST", ["D7", "D30", "D90"], Col("user", "user"), Col("failures", "int"), Col("distinctIps", "int"), Col("last", "datetime")),
         Def("inactiveUsers", "LIST", ["D30", "D90", "D180"], Col("user", "user"), Col("lastSignInAt", "datetime")),
         Def("mfaCoverage", "SNAPSHOT", ReportRules.Periods, Col("members", "int"), Col("withMfa", "int"), Col("percent", "percent"), Col("required", "bool")),
+        Def("authMethods", "SNAPSHOT", ReportRules.Periods, Col("method", "string"), Col("people", "int"), Col("usedRecently", "int"), Col("share", "percent")),
+        Def("appUsage", "LIST", ["D7", "D30", "D90"], Col("application", "string"), Col("kind", "string"), Col("people", "int"), Col("lastUsedAt", "datetime"),
+            Col("lastOwnUseAt", "datetime"), Col("refused", "int")),
     ];
 
     public static ReportDefinition Find(string name) =>
@@ -59,6 +62,18 @@ public static class IdentityReports
             case "inactiveUsers":
                 return (await blueId.InactiveUsersReportAsync(days, ct)).Map(l => Data(l.OrderBy(x => x.LastSignInAt)
                     .Select(x => Row(("user", Person(x.Id, x.DisplayName, x.UserPrincipalName)), ("lastSignInAt", x.LastSignInAt)))));
+            case "authMethods":
+                // Two rows of totals follow the methods: members with a method that resists phishing, and members with none.
+                return (await blueId.AuthenticationMethodsReportAsync(ct)).Map(m =>
+                {
+                    double Share(int people) => m.Members == 0 ? 0 : Math.Round(100.0 * people / m.Members, 1);
+                    return Data(m.Methods.Select(x => Row(("method", x.Method), ("people", x.People), ("usedRecently", x.UsedRecently), ("share", Share(x.People))))
+                        .Append(Row(("method", "PHISHING_RESISTANT"), ("people", m.PhishingResistant), ("usedRecently", null), ("share", Share(m.PhishingResistant))))
+                        .Append(Row(("method", "NONE"), ("people", m.None), ("usedRecently", null), ("share", Share(m.None)))));
+                });
+            case "appUsage":
+                return (await blueId.ApplicationUsageReportAsync(days, ct)).Map(l => Data(l.Select(x => Row(("application", x.Name ?? x.ClientId), ("kind", x.Kind),
+                    ("people", x.People), ("lastUsedAt", x.LastUsedAt), ("lastOwnUseAt", x.LastOwnUseAt), ("refused", x.Refused)))));
             default:
                 return (await blueId.MfaCoverageReportAsync(ct)).Map(m => Data(
                     [Row(("members", m.Members), ("withMfa", m.WithMfa), ("percent", Math.Round(m.Percent, 1)), ("required", m.Required))]));

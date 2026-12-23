@@ -23,6 +23,9 @@ const readHidden = (): Record<string, string[]> => {
   }
 };
 
+/** Columns of BlueID's reports whose cells are codes with words of their own; anything else is shown as it came. */
+const codeColumns = new Set(['result', 'kind', 'method']);
+
 /** Cell text by the column's declared type (contract 10). Dates are UTC days, shown as dates. */
 export function cell(c: ReportColumn, v: unknown, me: Me, t: TFunction): string {
   if (v === null || v === undefined) return '';
@@ -34,6 +37,7 @@ export function cell(c: ReportColumn, v: unknown, me: Me, t: TFunction): string 
   }
   if (typeof v === 'number') return c.type === 'bytes' ? formatBytes(v, me.locale) : c.type === 'percent' ? `${formatNumber(v, me.locale)}%` : formatNumber(v, me.locale);
   if (c.type === 'date' && typeof v === 'string') return formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
+  if (c.labelKey?.startsWith('reports.identity.col.') && codeColumns.has(c.key)) return t(`reports.identity.value.${String(v)}`, { defaultValue: String(v) });
   return String(v);
 }
 

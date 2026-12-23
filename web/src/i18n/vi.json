@@ -2204,7 +2204,30 @@
         "members": "Thành viên",
         "withMfa": "Có đa yếu tố",
         "percent": "Độ phủ",
-        "required": "Bắt buộc"
+        "required": "Bắt buộc",
+        "method": "Phương thức",
+        "people": "Số người",
+        "usedRecently": "Dùng trong 30 ngày qua",
+        "share": "Tỉ lệ thành viên",
+        "kind": "Loại",
+        "lastUsedAt": "Mở lần cuối",
+        "lastOwnUseAt": "Tự chạy lần cuối",
+        "refused": "Bị từ chối"
+      },
+      "authMethods": "Phương thức đăng nhập",
+      "appUsage": "Mức dùng ứng dụng",
+      "value": {
+        "SUCCESS": "Thành công",
+        "FAILURE": "Thất bại",
+        "oidc": "OpenID Connect",
+        "saml": "SAML",
+        "PASSKEY": "Khoá truy cập (passkey)",
+        "SECURITY_KEY": "Khoá bảo mật",
+        "TOTP": "Ứng dụng xác thực",
+        "EMAIL_OTP": "Mã qua thư",
+        "RECOVERY_CODES": "Mã khôi phục",
+        "PHISHING_RESISTANT": "Có phương thức chống lừa đảo",
+        "NONE": "Không có bước thứ hai"
       }
     },
     "columns": "Chọn cột",
@@ -3275,6 +3298,19 @@
       "title": "Thay đổi chính sách bảo mật, 30 ngày qua",
       "all": "Nhật ký kiểm toán",
       "none": "Chưa có chính sách bảo mật nào được đổi ở đây."
+    },
+    "report": "Báo cáo đầy đủ",
+    "methods": {
+      "title": "Phương thức đăng nhập",
+      "none_one": "{{people}} thành viên ({{share}}%) không có bước thứ hai.",
+      "none_other": "{{people}} thành viên ({{share}}%) không có bước thứ hai.",
+      "strong_one": "{{people}} thành viên có phương thức chống lừa đảo.",
+      "strong_other": "{{people}} thành viên có phương thức chống lừa đảo."
+    },
+    "apps": {
+      "title": "Ứng dụng được mở, 30 ngày qua",
+      "never": "Chưa bao giờ",
+      "empty": "Chưa có ứng dụng."
     }
   },
   "supportAccess": {

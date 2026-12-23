@@ -957,8 +957,8 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             users.GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/users?" + view + " (B-03)");
             output.WriteLine($"view {view}: {users.GetProperty("value").GetArrayLength()} people");
         }
-        foreach (var report in new[] { "signIns?period=D7", "failedSignIns?period=D7", "inactiveUsers?period=D30", "mfaCoverage?period=D30" })
-            (await Read("/api/reports/ID/" + report)).GetProperty("data").GetProperty("rows").ValueKind.Should().Be(JsonValueKind.Array, "BlueID report " + report + " (B-13)");
+        foreach (var report in new[] { "signIns?period=D7", "failedSignIns?period=D7", "inactiveUsers?period=D30", "mfaCoverage?period=D30", "authMethods?period=D30", "appUsage?period=D30" })
+            (await Read("/api/reports/ID/" + report)).GetProperty("data").GetProperty("rows").ValueKind.Should().Be(JsonValueKind.Array, "BlueID report " + report + " (B-13, B-50)");
         var audit = await Read("/api/audit/search?services=ID");
         audit.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("service").GetString() == "ID").GetProperty("source").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/audit-logs (B-13)");
         var apps = await Read("/api/apps");

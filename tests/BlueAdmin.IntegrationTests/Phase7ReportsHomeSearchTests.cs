@@ -74,7 +74,7 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
             // BlueID's sign-in activity is a report source first in the list (contract 1.23, B-13).
             catalog.GetProperty("products")[0].GetProperty("product").GetString().Should().Be("ID");
             products["ID"].GetProperty("reports").GetProperty("value").EnumerateArray().Select(r => r.GetProperty("name").GetString())
-                .Should().Equal("signIns", "failedSignIns", "inactiveUsers", "mfaCoverage");
+                .Should().Equal("signIns", "failedSignIns", "inactiveUsers", "mfaCoverage", "authMethods", "appUsage");
 
             var active = await admin.GetJsonAsync<JsonElement>("/api/reports/active-users?period=D7");
             active.GetProperty("dates").GetArrayLength().Should().Be(7);
@@ -125,6 +125,36 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
         finally
         {
             await SetConcealAsync(admin, true);
+        }
+    }
+
+    /// <summary>B-50 (contract 1.58): second steps in use and the applications people open; an older BlueID says what it waits for.</summary>
+    [Fact]
+    public async Task Sign_in_methods_and_application_usage_come_from_BlueID_or_say_they_wait()
+    {
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var methods = (await admin.GetJsonAsync<JsonElement>("/api/reports/ID/authMethods?period=D30")).GetProperty("data").GetProperty("rows").EnumerateArray()
+            .ToDictionary(r => r.GetProperty("method").GetString()!);
+        methods["TOTP"].GetProperty("people").GetInt32().Should().Be(11);
+        methods["TOTP"].GetProperty("share").GetDouble().Should().Be(55);
+        methods["NONE"].GetProperty("people").GetInt32().Should().Be(4);
+        methods["PHISHING_RESISTANT"].GetProperty("share").GetDouble().Should().Be(25);
+        var apps = (await admin.GetJsonAsync<JsonElement>("/api/reports/ID/appUsage?period=D90")).GetProperty("data").GetProperty("rows").EnumerateArray().ToList();
+        apps.Select(r => r.GetProperty("application").GetString()).Should().Equal("BlueMail", "Acme HR");
+        apps[1].GetProperty("lastUsedAt").ValueKind.Should().Be(JsonValueKind.Null, "nobody opened it");
+        (await (await admin.GetAsync("/api/reports/ID/appUsage.csv?period=D7")).Content.ReadAsStringAsync()).Should().Contain("Acme HR");
+        (await admin.GetAsync("/api/reports/ID/appUsage?period=D180")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "BlueID keeps the count for 90 days");
+
+        fx.BlueId.Data.ReportsBefore158 = true;
+        try
+        {
+            var old = await admin.GetAsync("/api/reports/ID/authMethods?period=D30");
+            old.StatusCode.Should().Be(HttpStatusCode.NotImplemented);
+            (await old.Content.ReadAsStringAsync()).Should().Contain("B-50");
+        }
+        finally
+        {
+            fx.BlueId.Data.ReportsBefore158 = false;
         }
     }
 

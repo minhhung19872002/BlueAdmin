@@ -579,6 +579,29 @@ internal static class FakeAdminApi
             return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null && !active.Contains(u.Id))
                 .Select(u => new { id = u.Id, userPrincipalName = u.Upn, displayName = u.DisplayName, lastSignInAt = (DateTimeOffset?)null }).ToList());
         });
+        a.MapGet("/reports/application-usage", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, reportReaders);
+            if (c is null) return err!;
+            if (blueId.Data.ReportsBefore158) return Results.NotFound();
+            return Ok(new object[]
+            {
+                new { clientId = "bluemail-web", name = "BlueMail", kind = "oidc", people = 12, lastUsedAt = DateTimeOffset.UtcNow.AddHours(-1), lastOwnUseAt = (DateTimeOffset?)null, refused = 2 },
+                new { clientId = "https://hr.acme.test/saml", name = "Acme HR", kind = "saml", people = 0, lastUsedAt = (DateTimeOffset?)null, lastOwnUseAt = (DateTimeOffset?)null, refused = 0 },
+            });
+        });
+        a.MapGet("/reports/authentication-methods", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, reportReaders);
+            if (c is null) return err!;
+            if (blueId.Data.ReportsBefore158) return Results.NotFound();
+            return Ok(new
+            {
+                members = 20, phishingResistant = 5, none = 4,
+                methods = new[] { ("PASSKEY", 4, 3), ("SECURITY_KEY", 1, 0), ("TOTP", 11, 9), ("EMAIL_OTP", 6, 1), ("RECOVERY_CODES", 10, 0) }
+                    .Select(m => new { method = m.Item1, people = m.Item2, usedRecently = m.Item3 }),
+            });
+        });
         a.MapGet("/reports/mfa-coverage", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, reportReaders);
