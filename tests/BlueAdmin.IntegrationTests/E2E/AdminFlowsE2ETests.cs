@@ -694,7 +694,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/health/network?tab=test", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -1219,6 +1219,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     {
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         await page.GotoAsync(fx.BaseUrl + "/health/network");
+        await page.Locator(".ant-segmented-item-label", new() { HasText = "Connectivity test" }).ClickAsync(new() { Timeout = 20_000 });
         var test = page.GetByRole(AriaRole.Region, new() { Name = "Connectivity test" });
         await test.GetByRole(AriaRole.Button, new() { Name = "Run the test" }).ClickAsync();
         await test.GetByRole(AriaRole.Button, new() { Name = "Run again" }).WaitForAsync(new() { Timeout = 60_000 });
@@ -1847,7 +1848,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await table.GetByText(tag + " HQ").WaitForAsync(new() { Timeout = 20_000 });
             await table.GetByText("10.77.0.0/16").WaitForAsync();
 
-            await page.GetByLabel("Import CSV or TSV").SetInputFilesAsync(new FilePayload
+            await page.Locator(".ba-commands input[type=file]").SetInputFilesAsync(new FilePayload
             {
                 Name = "locations.csv", MimeType = "text/csv",
                 Buffer = System.Text.Encoding.UTF8.GetBytes($"name,city,subnets{'\n'}{tag} Branch,Saigon,10.78.0.0/16;10.79.0.0/16{'\n'}"),

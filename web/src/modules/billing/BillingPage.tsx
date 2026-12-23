@@ -95,7 +95,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         dataSource={shown}
         columns={[
           { title: t('billing.col.product'), key: 'product', render: (_, r) => r.product.name },
-          { title: t('billing.col.sku'), key: 'sku', render: (_, r) => <Typography.Text code>{r.sku.sku}</Typography.Text> },
+          { title: t('billing.col.sku'), key: 'sku', className: 'ba-nowrap', render: (_, r) => <Typography.Text code>{r.sku.sku}</Typography.Text> },
           { title: t('billing.col.seats'), key: 'seats', render: (_, r) => <Seats me={me} sku={r.sku} onRetry={() => void billing.refetch()} /> },
           {
             title: t('billing.col.actions'),

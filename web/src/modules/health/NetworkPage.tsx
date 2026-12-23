@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Drawer, Form, Input, Segmented, Select, Space, Table, Tag, Typography, Upload } from 'antd';
+import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { useNetworkLocations, type NetworkLocation, type NetworkLocationInput } from '../../api/network';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
@@ -18,6 +19,8 @@ export function NetworkPage() {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const { get, save } = useNetworkLocations();
+  const [params, setParams] = useSearchParams();
+  const testing = params.get('tab') === 'test';
   const [editing, setEditing] = useState<NetworkLocation | 'new' | null>(null);
   const [skipped, setSkipped] = useState<number[]>([]);
   const list = get.data?.locations ?? [];
@@ -46,33 +49,43 @@ export function NetworkPage() {
         {t('nav.health.network')}
       </Typography.Title>
       <Typography.Paragraph type="secondary">{t('network.intro')}</Typography.Paragraph>
-      <NetworkTest />
-      <Alert type="info" showIcon className="ba-gap" title={t('network.qualityPending')} />
-      <Typography.Title level={2} className="ba-h3">
-        {t('network.locations')}
-      </Typography.Title>
+      <Segmented
+        className="ba-pivot"
+        aria-label={t('nav.health.network')}
+        value={testing ? 'test' : 'locations'}
+        onChange={(v) => setParams(v === 'test' ? { tab: v } : {})}
+        options={[
+          { value: 'locations', label: t('network.locations') },
+          { value: 'test', label: t('network.test.title') },
+        ]}
+      />
+      {testing ? (
+        <NetworkTest />
+      ) : (
+        <>
       {canEdit && (
+        <div className="ba-command-row">
         <Space wrap className="ba-toolbar ba-commands">
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
             {t('network.add')}
           </Button>
-          <label className="ba-vertical">
-            <Typography.Text strong>{t('network.import.button')}</Typography.Text>
-            <input
-              type="file"
-              accept=".csv,.tsv,text/csv,text/tab-separated-values"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = '';
-                if (f) importFile(f);
-              }}
-            />
-          </label>
+          <Upload
+            accept=".csv,.tsv,text/csv,text/tab-separated-values"
+            showUploadList={false}
+            beforeUpload={(f) => {
+              importFile(f);
+              return false;
+            }}
+          >
+            <Button icon={<UploadOutlined />}>{t('network.import.button')}</Button>
+          </Upload>
           <Button icon={<DownloadOutlined />} href={`data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`} download="locations.csv">
             {t('network.import.template')}
           </Button>
         </Space>
+        </div>
       )}
+      <Alert type="info" showIcon className="ba-gap" title={t('network.qualityPending')} />
       {skipped.length > 0 && <Alert type="warning" showIcon className="ba-gap" title={t('network.import.skipped', { lines: skipped.join(', ') })} />}
       {get.isError && <ErrorView error={get.error} onRetry={() => void get.refetch()} />}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('network.locations')}>
@@ -102,6 +115,8 @@ export function NetworkPage() {
           ]}
         />
       </div>
+        </>
+      )}
       {editing && (
         <LocationDrawer
           value={editing === 'new' ? null : editing}

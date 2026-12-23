@@ -294,4 +294,6 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Khung thông báo, sự cố, yêu cầu hỗ trợ, tài khoản thanh toán, ứng dụng dùng cùng hàng lệnh và ô thông tin | `Facts`, `.ba-command-row` | `No_detail_operator_or_sign_in_page_scrolls_sideways`, `Every_page_fits_the_screen` |
 | Vai trò: tab trên hàng lệnh; bấm tên vai trò mở khung Chung / Đã gán / Quyền | `RolesPage` | `Assigns_an_admin_role_from_the_roles_page`; tên quyền đủ hai ngôn ngữ: `RoleTextTests` |
 | Chính sách tự nhận giấy phép là tab riêng của trang Giấy phép (`?tab=auto-claim`) | `BillingPage` | `Turns_on_license_auto_claim_for_a_product` |
+| Hành động nên làm và Trung tâm quản trị là bảng (tên, mô tả, dịch vụ, liên kết) | `RecommendationsPage`, `AdminCentersPage` | `Recommends_BlueID_actions_in_the_admins_language`; `Every_page_fits_the_screen` |
+| Kết nối mạng chia hai tab Địa điểm / Kiểm tra kết nối (`?tab=test`) | `NetworkPage` | hai E2E của trang; `Every_page_fits_the_screen` |
 | Trang riêng của tên miền và của sản phẩm là bước cuối của đường dẫn, thay nút "Quay lại" | `PageTrail` | `No_detail_operator_or_sign_in_page_scrolls_sideways` |

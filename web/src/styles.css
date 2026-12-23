@@ -226,6 +226,10 @@ body,
   margin-block: 12px;
 }
 
+.ba-nowrap {
+  white-space: nowrap;
+}
+
 .ba-grow {
   flex: 1;
 }
@@ -681,7 +685,10 @@ body,
 }
 
 /* Views of one list look like the admin center's tabs; they stay radio buttons, which fit a phone without an overflow menu. */
+/* Views stand on a line of their own, above the commands and filters. */
 .ba-page .ba-pivot.ant-segmented {
+  display: flex;
+  width: fit-content;
   background: transparent;
 }
 .ba-pivot .ant-segmented-thumb,

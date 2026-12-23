@@ -45,8 +45,8 @@ export function CatalogReviewsPage() {
       <Typography.Paragraph type="secondary">
         {t("catalogReview.intro")}
       </Typography.Paragraph>
-      <Space className="ba-toolbar" wrap>
         <Segmented
+          className="ba-pivot"
           aria-label={t("catalogReview.filter")}
           value={status}
           onChange={(v) => setStatus(v as Status)}
@@ -54,7 +54,6 @@ export function CatalogReviewsPage() {
             (s) => ({ value: s, label: t(`catalogReview.status.${s}`) }),
           )}
         />
-      </Space>
       {reviews.isError && (
         <ErrorView
           error={reviews.error}

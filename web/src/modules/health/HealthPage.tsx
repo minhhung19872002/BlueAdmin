@@ -52,11 +52,13 @@ export function HealthPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.health.service')}
       </Typography.Title>
+      <div className="ba-command-row">
       <Space wrap className="ba-toolbar ba-commands">
         <IncidentEmailSwitch />
         {d && prefs.data && <Button onClick={() => setCustomizing(true)}>{t('health.customize.button')}</Button>}
         {can(me, 'SupportWrite') && <ReportIssueButton me={me} />}
       </Space>
+      </div>
       {health.isPending && <Spin />}
       {d && (
         <HealthTabs

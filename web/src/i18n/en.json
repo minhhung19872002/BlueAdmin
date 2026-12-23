@@ -2030,10 +2030,14 @@
     "none": "Nothing to do right now.",
     "affected": "{{count}} items",
     "dismissed": "Dismissed",
-    "open": "Go there",
     "openIn": "Open in {{system}}",
     "restore": "Restore",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "col": {
+      "action": "Recommended action",
+      "service": "Service",
+      "importance": "Importance"
+    }
   },
   "audit": {
     "range": "Time",
@@ -2072,7 +2076,16 @@
       "import": "Import",
       "security": "Security",
       "reports": "Reports"
-    }
+    },
+    "about": {
+      "ID": "Accounts, sign-in, security policies and directory.",
+      "MAIL": "Mailboxes, mail flow, calendars and protection from spam.",
+      "CHAT": "Teams, channels, meetings and calling.",
+      "DRIVE": "Files, storage and sharing.",
+      "OFFICE": "Documents, templates and apps of BlueOffice.",
+      "SITE": "Sites, pages and who may see them."
+    },
+    "open": "Open"
   },
   "contacts": {
     "help": "Contacts are people outside your organisation. They appear in the address book and in recipient suggestions when writing mail. BlueMail keeps them.",

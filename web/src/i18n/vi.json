@@ -2030,10 +2030,14 @@
     "none": "Hiện không có việc cần làm.",
     "affected": "{{count}} mục",
     "dismissed": "Đã ẩn",
-    "open": "Tới trang",
     "openIn": "Mở trong {{system}}",
     "restore": "Hiện lại",
-    "dismiss": "Ẩn"
+    "dismiss": "Ẩn",
+    "col": {
+      "action": "Hành động nên làm",
+      "service": "Dịch vụ",
+      "importance": "Mức độ"
+    }
   },
   "audit": {
     "range": "Thời gian",
@@ -2072,7 +2076,16 @@
       "import": "Nhập dữ liệu",
       "security": "Bảo mật",
       "reports": "Báo cáo"
-    }
+    },
+    "about": {
+      "ID": "Tài khoản, đăng nhập, chính sách bảo mật và thư mục.",
+      "MAIL": "Hộp thư, luồng thư, lịch và chống thư rác.",
+      "CHAT": "Nhóm, kênh, cuộc họp và gọi điện.",
+      "DRIVE": "Tệp, dung lượng và chia sẻ.",
+      "OFFICE": "Tài liệu, mẫu và ứng dụng của BlueOffice.",
+      "SITE": "Trang, nội dung và người được xem."
+    },
+    "open": "Mở"
   },
   "contacts": {
     "help": "Liên hệ là người ngoài tổ chức. Họ có trong sổ địa chỉ và trong gợi ý người nhận khi soạn thư. BlueMail lưu giữ họ.",

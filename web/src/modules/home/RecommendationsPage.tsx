@@ -1,4 +1,4 @@
-import { App, Button, Card, Empty, List, Space, Spin, Switch, Tag, Typography } from 'antd';
+import { App, Button, Empty, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -50,37 +50,56 @@ export function RecommendationsPage({ me }: { me: Me }) {
       {items.length === 0 ? (
         <Empty description={t('recommended.none')} />
       ) : (
-        <List
-          split={false}
-          dataSource={items}
-          renderItem={(r) => (
-            <List.Item>
-              <Card className="ba-gap ba-full" size="small">
-                <Space orientation="vertical" className="ba-full">
-                  <Space wrap>
+        <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.recommendations')}>
+          <Table<Recommendation>
+            rowKey="id"
+            pagination={false}
+            dataSource={items}
+            columns={[
+              {
+                title: t('recommended.col.action'),
+                key: 'action',
+                render: (_, r) => {
+                  const { title, description } = recText(t, r);
+                  return (
+                    <Space orientation="vertical" size={0}>
+                      {r.path ? <Link to={r.path}>{title}</Link> : <Typography.Text strong>{title}</Typography.Text>}
+                      {description && <Typography.Text type="secondary">{description}</Typography.Text>}
+                    </Space>
+                  );
+                },
+              },
+              { title: t('recommended.col.service'), dataIndex: 'productName' },
+              {
+                title: t('recommended.col.importance'),
+                key: 'severity',
+                render: (_, r) => (
+                  <Space wrap size={4}>
                     <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
-                    <Tag>{r.productName}</Tag>
                     {r.count !== null && r.count > 1 && <Tag>{t('recommended.affected', { count: r.count })}</Tag>}
                     {r.dismissed && <Tag>{t('recommended.dismissed')}</Tag>}
                   </Space>
-                  <Typography.Text strong>{recText(t, r).title}</Typography.Text>
-                  {recText(t, r).description && <Typography.Text type="secondary">{recText(t, r).description}</Typography.Text>}
+                ),
+              },
+              {
+                title: t('billing.col.actions'),
+                key: 'actions',
+                render: (_, r) => (
                   <Space wrap>
-                    {r.path && <Link to={r.path}>{t('recommended.open')}</Link>}
+                    <Button size="small" loading={savePrefs.isPending} onClick={() => setDismissed(r, !r.dismissed)}>
+                      {r.dismissed ? t('recommended.restore') : t('recommended.dismiss')}
+                    </Button>
                     {r.url && (
                       <Typography.Link href={r.url} target="_blank" rel="noopener noreferrer">
                         {t('recommended.openIn', { system: r.productName })}
                       </Typography.Link>
                     )}
-                    <Button size="small" loading={savePrefs.isPending} onClick={() => setDismissed(r, !r.dismissed)}>
-                      {r.dismissed ? t('recommended.restore') : t('recommended.dismiss')}
-                    </Button>
                   </Space>
-                </Space>
-              </Card>
-            </List.Item>
-          )}
-        />
+                ),
+              },
+            ]}
+          />
+        </div>
       )}
     </div>
   );
