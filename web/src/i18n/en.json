@@ -1209,7 +1209,8 @@
       "AppsWrite": "Manage integrated apps",
       "AutoClaimWrite": "Change the auto-claim policy",
       "DirectorySyncRead": "Read directory sync status",
-      "FeedbackRead": "Read product feedback"
+      "FeedbackRead": "Read product feedback",
+      "SupportAccessWrite": "Approve support sessions"
     },
     "assignTitle": "Assign an admin role",
     "role": "Role",

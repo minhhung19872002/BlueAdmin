@@ -1209,7 +1209,8 @@
       "AppsWrite": "Quản lý ứng dụng tích hợp",
       "AutoClaimWrite": "Đổi chính sách tự nhận giấy phép",
       "DirectorySyncRead": "Xem trạng thái đồng bộ thư mục",
-      "FeedbackRead": "Xem phản hồi sản phẩm"
+      "FeedbackRead": "Xem phản hồi sản phẩm",
+      "SupportAccessWrite": "Duyệt phiên hỗ trợ"
     },
     "assignTitle": "Gán vai trò quản trị",
     "role": "Vai trò",
