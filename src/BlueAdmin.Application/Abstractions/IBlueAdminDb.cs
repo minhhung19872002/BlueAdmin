@@ -15,6 +15,9 @@ public interface IBlueAdminDb
     DbSet<Post> Posts { get; }
     DbSet<PostRead> PostReads { get; }
     DbSet<DigestPrefs> DigestPrefs { get; }
+    DbSet<OrgMessage> OrgMessages { get; }
+    DbSet<OrgMessageReceipt> OrgMessageReceipts { get; }
+    DbSet<OrgMessageReader> OrgMessageReaders { get; }
     DbSet<SupportRequest> SupportRequests { get; }
     DbSet<SupportMessage> SupportMessages { get; }
     DbSet<SupportAttachmentBlob> SupportAttachmentBlobs { get; }

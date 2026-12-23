@@ -92,7 +92,8 @@
     "operator.feedback": "Admin feedback",
     "reports.experience": "Experience insights",
     "security": "Security",
-    "trail": "Breadcrumb"
+    "trail": "Breadcrumb",
+    "reports.messages": "Organizational messages"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -597,7 +598,19 @@
     "license_not_assigned": "The license is no longer assigned.",
     "service_plan_unknown": "An app isn't part of this license any more. Refresh and try again.",
     "license_request_policy_message_invalid": "Enter a message of at most 1000 characters.",
-    "license_request_policy_url_invalid": "Enter a link that starts with https://."
+    "license_request_policy_url_invalid": "Enter a link that starts with https://.",
+    "url_invalid": "Enter a link that starts with https://.",
+    "product_unknown": "This app is not known.",
+    "org_message_text_required": "Write the title and the text in the same languages.",
+    "org_message_button_incomplete": "A button needs a link, and a text in every language of the message.",
+    "org_message_products_required": "Choose at least one app.",
+    "org_message_ended": "The end date has passed. Choose a later one.",
+    "org_message_dates_invalid": "The end must be after the start, at most a year later.",
+    "org_message_groups_invalid": "Choose at most 20 groups.",
+    "org_message_not_found": "The message is gone.",
+    "org_message_not_editable": "Only a draft or a message that was sent back can be changed.",
+    "org_message_state": "The message has moved on. Reload the page.",
+    "too_many_org_messages": "There are 500 messages. Delete old ones first."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1239,7 +1252,10 @@
       "AutoClaimWrite": "Change the auto-claim policy and the license request process",
       "DirectorySyncRead": "Read directory sync status",
       "FeedbackRead": "Read product feedback",
-      "SupportAccessWrite": "Approve support sessions"
+      "SupportAccessWrite": "Approve support sessions",
+      "OrgMessagesRead": "Read organizational messages",
+      "OrgMessagesWrite": "Write organizational messages",
+      "OrgMessagesApprove": "Approve organizational messages"
     },
     "assignTitle": "Assign an admin role",
     "role": "Role",
@@ -3332,6 +3348,96 @@
       "namePronunciation": "Name pronunciation",
       "employeeId": "Employee ID",
       "employeeHireDate": "Hire date"
+    }
+  },
+  "orgMessages": {
+    "intro": "Short messages your people see inside the Blue apps: what is new, what to do, where to learn more. A message is approved before anyone sees it.",
+    "create": "Create a message",
+    "fromTemplate": "Use a ready-made message",
+    "export": "Export",
+    "silent": "Not showing messages yet: {{products}}. A message for these apps appears once they support it.",
+    "status": "Status",
+    "anyStatus": "Any status",
+    "none": "No messages yet",
+    "title": "Message",
+    "products": "Apps",
+    "product": "App",
+    "start": "Starts",
+    "end": "Ends",
+    "shown": "People who saw it",
+    "clicked": "People who clicked",
+    "dismissed": "People who closed it",
+    "state": {
+      "DRAFT": "Draft",
+      "PENDING": "Waiting for approval",
+      "REJECTED": "Sent back",
+      "SCHEDULED": "Scheduled",
+      "ACTIVE": "Active",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Canceled"
+    },
+    "recipients": "Recipients",
+    "everyone": "Everyone in the organization",
+    "groupsOnly": "Members of some groups",
+    "groups": "Groups",
+    "groupsHelp": "Members of groups inside these groups see it too. Guests do not.",
+    "groupsRequired": "Choose at least one group.",
+    "author": "Written by",
+    "decided": "Decided by",
+    "note": "Note",
+    "noteOptional": "Note to the writer (optional)",
+    "approve": "Approve",
+    "reject": "Send back",
+    "approveTitle": "Approve “{{name}}”?",
+    "rejectTitle": "Send back “{{name}}”?",
+    "copy": "Copy",
+    "cancel": "Stop message",
+    "cancelTitle": "Stop “{{name}}”?",
+    "cancelBody": "Nobody sees it anymore. A stopped message cannot be started again, but you can copy it.",
+    "delete": "Delete message",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteBody": "The message and its numbers are removed.",
+    "activity": "Activity",
+    "totals": "Saw it: {{shown}} · Clicked: {{clicked}} · Closed it: {{dismissed}}",
+    "noActivity": "Nobody has seen it yet",
+    "day": "Day (UTC)",
+    "urgent": "Urgent",
+    "urgentHelp": "Shown before other messages.",
+    "editorTitle": "Message to your people",
+    "languages": "Write it in one language or both. People see it in the language of their app.",
+    "locale": {
+      "en": "English",
+      "vi": "Vietnamese"
+    },
+    "titleIn": "Title ({{language}})",
+    "bodyIn": "Text ({{language}})",
+    "buttonIn": "Button ({{language}})",
+    "titleRequired": "Enter a title in at least one language.",
+    "buttonUrl": "Button link",
+    "notYet": "{{product}} (not yet)",
+    "dateRequired": "Choose a date and time.",
+    "schedule": "Approve and schedule",
+    "submit": "Send for approval",
+    "saveDraft": "Save as draft",
+    "approved": "Approved. It shows from its start time.",
+    "submitted": "Sent for approval",
+    "templates": {
+      "mfa": {
+        "title": "Protect your account",
+        "body": "Turn on two-step sign-in in My account. It takes about two minutes and keeps others out even if they know your password."
+      },
+      "storage": {
+        "title": "Keep your files in BlueDrive",
+        "body": "Files in BlueDrive are backed up and open on any device. Move the ones you still keep on your computer."
+      },
+      "profile": {
+        "title": "Complete your profile",
+        "body": "Add your photo and job title so your colleagues can find you."
+      },
+      "phishing": {
+        "title": "Watch out for fake emails",
+        "body": "Do not open links or files you did not expect. Report a suspicious email from its menu."
+      }
     }
   }
 }

@@ -197,6 +197,9 @@ const SecurityOverviewPage = lazy(() =>
 const AdoptionPage = lazy(() =>
   import("../modules/reports/AdoptionPage").then((m) => ({ default: m.AdoptionPage })),
 );
+const OrgMessagesPage = lazy(() =>
+  import("../modules/reports/OrgMessagesPage").then((m) => ({ default: m.OrgMessagesPage })),
+);
 const AuditPage = lazy(() =>
   import("../modules/reports/AuditPage").then((m) => ({
     default: m.AuditPage,
@@ -385,6 +388,7 @@ function SignedInApp() {
             <>
               <Route path="/reports" element={<ReportsPage me={data} />} />
               <Route path="/reports/adoption" element={<AdoptionPage />} />
+              <Route path="/reports/messages" element={<OrgMessagesPage me={data} />} />
               <Route path="/reports/experience" element={<ExperiencePage me={data} />} />
               <Route path="/security" element={<SecurityOverviewPage me={data} />} />
             </>

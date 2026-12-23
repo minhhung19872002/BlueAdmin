@@ -20,6 +20,9 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<PostRead> PostReads => Set<PostRead>();
     public DbSet<DigestPrefs> DigestPrefs => Set<DigestPrefs>();
+    public DbSet<OrgMessage> OrgMessages => Set<OrgMessage>();
+    public DbSet<OrgMessageReceipt> OrgMessageReceipts => Set<OrgMessageReceipt>();
+    public DbSet<OrgMessageReader> OrgMessageReaders => Set<OrgMessageReader>();
     public DbSet<SupportRequest> SupportRequests => Set<SupportRequest>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportAttachmentBlob> SupportAttachmentBlobs => Set<SupportAttachmentBlob>();
@@ -85,6 +88,33 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.HealthServices));
             Json(e.Property(x => x.WatchedIncidents));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
+        });
+        b.Entity<OrgMessage>(e =>
+        {
+            e.ToTable("org_messages", "messages");
+            Json(e.Property(x => x.Title));
+            Json(e.Property(x => x.Body));
+            Json(e.Property(x => x.ButtonText));
+            e.Property(x => x.ButtonUrl).HasMaxLength(2048);
+            Json(e.Property(x => x.Products));
+            Json(e.Property(x => x.Groups));
+            e.Property(x => x.State).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.HasIndex(x => new { x.TenantId, x.State, x.EndAt });
+        });
+        b.Entity<OrgMessageReceipt>(e =>
+        {
+            e.ToTable("org_message_receipts", "messages");
+            e.Property(x => x.UserSub).HasMaxLength(128);
+            e.Property(x => x.Product).HasMaxLength(16);
+            e.HasIndex(x => new { x.MessageId, x.UserSub, x.Product }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.UserSub });
+        });
+        b.Entity<OrgMessageReader>(e =>
+        {
+            e.ToTable("org_message_readers", "messages");
+            e.Property(x => x.Product).HasMaxLength(16);
+            e.HasIndex(x => new { x.TenantId, x.Product }).IsUnique();
         });
         b.HasSequence<long>("request_number", "support");
         b.Entity<SupportRequest>(e =>

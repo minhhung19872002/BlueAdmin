@@ -92,7 +92,8 @@
     "operator.feedback": "Góp ý của quản trị viên",
     "reports.experience": "Trải nghiệm",
     "security": "Bảo mật",
-    "trail": "Đường dẫn trang"
+    "trail": "Đường dẫn trang",
+    "reports.messages": "Thông điệp của tổ chức"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -597,7 +598,19 @@
     "license_not_assigned": "Giấy phép không còn được gán.",
     "service_plan_unknown": "Có ứng dụng không còn thuộc giấy phép này. Hãy làm mới rồi thử lại.",
     "license_request_policy_message_invalid": "Nhập lời nhắn, tối đa 1000 ký tự.",
-    "license_request_policy_url_invalid": "Nhập đường dẫn bắt đầu bằng https://."
+    "license_request_policy_url_invalid": "Nhập đường dẫn bắt đầu bằng https://.",
+    "url_invalid": "Nhập đường dẫn bắt đầu bằng https://.",
+    "product_unknown": "Không có ứng dụng này.",
+    "org_message_text_required": "Viết tiêu đề và nội dung bằng cùng các ngôn ngữ.",
+    "org_message_button_incomplete": "Nút cần đường dẫn, và chữ bằng mọi ngôn ngữ của thông điệp.",
+    "org_message_products_required": "Chọn ít nhất một ứng dụng.",
+    "org_message_ended": "Ngày kết thúc đã qua. Chọn ngày muộn hơn.",
+    "org_message_dates_invalid": "Kết thúc phải sau bắt đầu, nhiều nhất một năm.",
+    "org_message_groups_invalid": "Chọn nhiều nhất 20 nhóm.",
+    "org_message_not_found": "Thông điệp không còn.",
+    "org_message_not_editable": "Chỉ sửa được bản nháp hoặc thông điệp bị trả lại.",
+    "org_message_state": "Thông điệp đã đổi trạng thái. Tải lại trang.",
+    "too_many_org_messages": "Đã có 500 thông điệp. Hãy xoá bớt thông điệp cũ."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1239,7 +1252,10 @@
       "AutoClaimWrite": "Đổi chính sách tự nhận giấy phép và quy trình yêu cầu giấy phép",
       "DirectorySyncRead": "Xem trạng thái đồng bộ thư mục",
       "FeedbackRead": "Xem phản hồi sản phẩm",
-      "SupportAccessWrite": "Duyệt phiên hỗ trợ"
+      "SupportAccessWrite": "Duyệt phiên hỗ trợ",
+      "OrgMessagesRead": "Xem thông điệp của tổ chức",
+      "OrgMessagesWrite": "Soạn thông điệp của tổ chức",
+      "OrgMessagesApprove": "Duyệt thông điệp của tổ chức"
     },
     "assignTitle": "Gán vai trò quản trị",
     "role": "Vai trò",
@@ -3332,6 +3348,96 @@
       "namePronunciation": "Cách đọc tên",
       "employeeId": "Mã nhân viên",
       "employeeHireDate": "Ngày vào làm"
+    }
+  },
+  "orgMessages": {
+    "intro": "Thông điệp ngắn mà người trong tổ chức thấy ngay trong các ứng dụng Blue: có gì mới, cần làm gì, xem thêm ở đâu. Thông điệp phải được duyệt rồi mới hiện.",
+    "create": "Tạo thông điệp",
+    "fromTemplate": "Dùng thông điệp soạn sẵn",
+    "export": "Xuất",
+    "silent": "Chưa hiện thông điệp: {{products}}. Thông điệp cho các ứng dụng này sẽ hiện khi chúng hỗ trợ.",
+    "status": "Trạng thái",
+    "anyStatus": "Mọi trạng thái",
+    "none": "Chưa có thông điệp",
+    "title": "Thông điệp",
+    "products": "Ứng dụng",
+    "product": "Ứng dụng",
+    "start": "Bắt đầu",
+    "end": "Kết thúc",
+    "shown": "Số người đã thấy",
+    "clicked": "Số người đã bấm",
+    "dismissed": "Số người đã đóng",
+    "state": {
+      "DRAFT": "Bản nháp",
+      "PENDING": "Chờ duyệt",
+      "REJECTED": "Bị trả lại",
+      "SCHEDULED": "Đã hẹn giờ",
+      "ACTIVE": "Đang hiện",
+      "COMPLETED": "Đã xong",
+      "CANCELLED": "Đã dừng"
+    },
+    "recipients": "Người nhận",
+    "everyone": "Mọi người trong tổ chức",
+    "groupsOnly": "Thành viên của một số nhóm",
+    "groups": "Nhóm",
+    "groupsHelp": "Thành viên của nhóm nằm trong các nhóm này cũng thấy. Khách không thấy.",
+    "groupsRequired": "Chọn ít nhất một nhóm.",
+    "author": "Người soạn",
+    "decided": "Người quyết định",
+    "note": "Ghi chú",
+    "noteOptional": "Ghi chú cho người soạn (tuỳ chọn)",
+    "approve": "Duyệt",
+    "reject": "Trả lại",
+    "approveTitle": "Duyệt “{{name}}”?",
+    "rejectTitle": "Trả lại “{{name}}”?",
+    "copy": "Sao chép",
+    "cancel": "Dừng thông điệp",
+    "cancelTitle": "Dừng “{{name}}”?",
+    "cancelBody": "Không ai thấy thông điệp này nữa. Đã dừng thì không bật lại được, nhưng có thể sao chép.",
+    "delete": "Xoá thông điệp",
+    "deleteTitle": "Xoá “{{name}}”?",
+    "deleteBody": "Thông điệp và số liệu của nó bị xoá.",
+    "activity": "Hoạt động",
+    "totals": "Đã thấy: {{shown}} · Đã bấm: {{clicked}} · Đã đóng: {{dismissed}}",
+    "noActivity": "Chưa ai thấy",
+    "day": "Ngày (UTC)",
+    "urgent": "Khẩn",
+    "urgentHelp": "Hiện trước các thông điệp khác.",
+    "editorTitle": "Thông điệp tới người trong tổ chức",
+    "languages": "Viết bằng một hoặc cả hai ngôn ngữ. Mỗi người thấy theo ngôn ngữ ứng dụng của họ.",
+    "locale": {
+      "en": "Tiếng Anh",
+      "vi": "Tiếng Việt"
+    },
+    "titleIn": "Tiêu đề ({{language}})",
+    "bodyIn": "Nội dung ({{language}})",
+    "buttonIn": "Nút ({{language}})",
+    "titleRequired": "Nhập tiêu đề bằng ít nhất một ngôn ngữ.",
+    "buttonUrl": "Đường dẫn của nút",
+    "notYet": "{{product}} (chưa hiện)",
+    "dateRequired": "Chọn ngày giờ.",
+    "schedule": "Duyệt và hẹn giờ",
+    "submit": "Gửi duyệt",
+    "saveDraft": "Lưu nháp",
+    "approved": "Đã duyệt. Thông điệp hiện từ giờ bắt đầu.",
+    "submitted": "Đã gửi duyệt",
+    "templates": {
+      "mfa": {
+        "title": "Bảo vệ tài khoản của bạn",
+        "body": "Bật đăng nhập hai bước trong Tài khoản của tôi. Chỉ mất khoảng hai phút, và người khác không vào được dù biết mật khẩu."
+      },
+      "storage": {
+        "title": "Lưu tệp vào BlueDrive",
+        "body": "Tệp trong BlueDrive được sao lưu và mở được trên mọi thiết bị. Hãy chuyển những tệp còn để trên máy tính."
+      },
+      "profile": {
+        "title": "Hoàn thiện hồ sơ",
+        "body": "Thêm ảnh và chức danh để đồng nghiệp dễ tìm thấy bạn."
+      },
+      "phishing": {
+        "title": "Cẩn thận thư giả mạo",
+        "body": "Đừng mở liên kết hoặc tệp mà bạn không chờ đợi. Báo thư đáng ngờ từ menu của thư."
+      }
     }
   }
 }

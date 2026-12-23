@@ -106,7 +106,7 @@ public sealed class ScanTests(BlueAdminFixture fx)
             .SelectMany(e => (e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["GET"]).Select(m => $"{m} /{e.RoutePattern.RawText!.TrimStart('/')}"))
             .Order(StringComparer.Ordinal)
             .ToList();
-        anonymousApi.Should().Equal("GET /api/launcher/tiles");
+        anonymousApi.Should().Equal("GET /api/launcher/messages", "GET /api/launcher/tiles", "POST /api/launcher/messages/{id:guid}/events");
     }
 
     private static string Segment(RoutePatternPathSegment s) => string.Concat(s.Parts.Select(p => p switch

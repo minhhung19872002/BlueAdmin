@@ -1,4 +1,5 @@
 using BlueAdmin.Api.Auth;
+using BlueAdmin.Application.Features.OrgMessages;
 using BlueAdmin.Application.Features.Settings;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -8,9 +9,9 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace BlueAdmin.Api.Controllers;
 
 /// <summary>
-/// The organisation's custom tiles for every Blue product's app launcher (A-062/A-068). Called by a product's server with the token it
+/// The organisation's custom tiles (A-062/A-068) and messages (docs/11 M-273) for every Blue product. Called by a product's server with the token it
 /// got by exchanging its member's token for BlueAdmin's <c>launcher.read</c> (BlueID contract 1.38, 3.5). No admin session: the
-/// token opens only this endpoint, and <see cref="CurrentAdmin"/> never takes it for an admin.
+/// token opens only these endpoints, and <see cref="CurrentAdmin"/> never takes it for an admin.
 /// </summary>
 [ApiController]
 [Route("api/launcher")]
@@ -23,6 +24,25 @@ public sealed class LauncherController(ISender mediator) : ControllerBase
     {
         Response.Headers.CacheControl = "private, max-age=3600";
         return await mediator.Send(new GetLauncherTiles(User.FindFirst(BaClaims.Tid)!.Value), ct);
+    }
+
+    /// <summary>The organization's messages for this member in one product (docs/05, 2.6; docs/11 M-273).</summary>
+    [HttpGet("messages")]
+    [RequireLauncherToken]
+    public async Task<OrgMessageFeedDto> Messages([FromQuery] string? product, [FromQuery] string? locale, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "private, max-age=300";
+        return await mediator.Send(new GetOrgMessageFeed(User.FindFirst(BaClaims.Tid)!.Value, User.FindFirst(BaClaims.Sub)!.Value, product, locale), ct);
+    }
+
+    public sealed record EventBody(string? Product, string? Event);
+
+    [HttpPost("messages/{id:guid}/events")]
+    [RequireLauncherToken]
+    public async Task<IActionResult> MessageEvent(Guid id, [FromBody] EventBody body, CancellationToken ct)
+    {
+        await mediator.Send(new RecordOrgMessageEvent(User.FindFirst(BaClaims.Tid)!.Value, User.FindFirst(BaClaims.Sub)!.Value, id, body.Product, body.Event), ct);
+        return NoContent();
     }
 }
 

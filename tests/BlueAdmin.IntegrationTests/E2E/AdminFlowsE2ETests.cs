@@ -706,7 +706,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/health/network?tab=test", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/health/network?tab=test", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/messages", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -1662,6 +1662,58 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Button, new() { Name = "Sales " + tag }).WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, $"shared mailboxes {width}x{height}");
         await page.Context.CloseAsync();
+    }
+
+    /// <summary>docs/11 M-273, M-274: a message is written from a template, scheduled, seen by a member in a product and counted.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Writes_schedules_and_stops_an_organizational_message(int width, int height)
+    {
+        var tag = "note" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/reports/messages");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Use a ready-made message" }).ClickAsync();
+            await page.GetByRole(AriaRole.Menuitem, new() { Name = "Protect your account" }).ClickAsync();
+            var editor = page.GetByRole(AriaRole.Dialog, new() { Name = "Message to your people" });
+            (await editor.GetByLabel("Title (Vietnamese)").InputValueAsync()).Should().Be("Bảo vệ tài khoản của bạn");
+            await editor.GetByLabel("Title (English)").FillAsync("Hello " + tag);
+            await AssertAccessibleAsync(page, $"message editor {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-message-editor.png") });
+            // Without an app it cannot be scheduled, but it is kept.
+            await editor.GetByRole(AriaRole.Button, new() { Name = "Approve and schedule" }).ClickAsync();
+            await page.GetByText("Choose at least one app.").WaitForAsync(new() { Timeout = 20_000 });
+            await editor.GetByRole(AriaRole.Checkbox, new() { NameRegex = new Regex("^BlueDrive") }).CheckAsync();
+            await editor.GetByRole(AriaRole.Button, new() { Name = "Approve and schedule" }).ClickAsync();
+            await editor.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            var row = page.GetByRole(AriaRole.Row, new() { NameRegex = new Regex("Hello " + tag) });
+            await row.GetByText("Active", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            (await row.CountAsync()).Should().Be(1, "saving again after the refusal did not make a second message");
+            await AssertAccessibleAsync(page, $"messages {width}x{height}");
+
+            using var product = new HttpClient { BaseAddress = new Uri(fx.BaseUrl) };
+            product.DefaultRequestHeaders.Authorization = new("Bearer", fx.BlueId.LauncherToken(fx.PlainUser));
+            var feed = await product.GetStringAsync("/api/launcher/messages?product=DRIVE&locale=en");
+            var id = System.Text.Json.JsonDocument.Parse(feed).RootElement.GetProperty("items").EnumerateArray().Single(m => m.GetProperty("title").GetString() == "Hello " + tag).GetProperty("id").GetString();
+            using var body = new StringContent("{\"product\":\"DRIVE\",\"event\":\"CLICKED\"}", System.Text.Encoding.UTF8, "application/json");
+            (await product.PostAsync($"/api/launcher/messages/{id}/events", body)).IsSuccessStatusCode.Should().BeTrue();
+
+            await page.ReloadAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Hello " + tag }).ClickAsync();
+            var pane = page.GetByRole(AriaRole.Dialog, new() { Name = "Hello " + tag });
+            await pane.GetByText("Saw it: 1 · Clicked: 1 · Closed it: 0").WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"message pane {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-message-pane.png") });
+            await pane.GetByRole(AriaRole.Button, new() { Name = "Stop message" }).ClickAsync();
+            await page.GetByRole(AriaRole.Dialog, new() { Name = $"Stop “Hello {tag}”?" }).GetByRole(AriaRole.Button, new() { Name = "Stop message" }).ClickAsync();
+            await pane.GetByText("Canceled", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
     }
 
     /// <summary>docs/11 M-123: a room's pane edits its name, size and place, and has no sign-in actions.</summary>

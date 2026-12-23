@@ -92,6 +92,28 @@ thành viên (P-MAIL-18, P-CHAT-15, P-DRIVE-15, P-OFFICE-14).
   `403 forbidden`. Thẻ `launcher.read` không mở endpoint quản trị nào khác của BlueAdmin.
 - BlueAdmin không trả lời → sản phẩm ẩn mục, không chặn trình chuyển ứng dụng; đệm phía sản phẩm tối đa 1 giờ.
 
+### 2.6. Chiều ngược lại: thông điệp của tổ chức — sản phẩm gọi BlueAdmin (thêm 2026-12-24, tuỳ chọn)
+
+Quản trị viên soạn thông điệp ngắn cho người trong tổ chức (Báo cáo › Thông điệp của tổ chức), được duyệt rồi mới hiện. Sản phẩm hiện chúng
+cho người đang đăng nhập (P-MAIL-25, P-CHAT-18, P-DRIVE-16, P-OFFICE-17).
+
+- Thẻ: **cùng thẻ với mục 2.5** (Token Exchange, phạm vi `launcher.read`, khách không có). Không cần phạm vi mới ở BlueID.
+- `GET {BlueAdmin}/api/launcher/messages?product=MAIL|CHAT|DRIVE|OFFICE&locale=vi|en` →
+  `200 { "items": [{ "id", "title", "body", "buttonText", "buttonUrl", "urgent", "startAt", "endAt" }] }`, tối đa 5, thông điệp gấp đứng trước;
+  `Cache-Control: private, max-age=300`.
+  - BlueAdmin **đã lọc** theo người trong thẻ: đúng tổ chức, đúng sản phẩm, trong thời hạn, đúng nhóm (kể cả nhóm lồng nhau), và chưa bị người
+    đó đóng ở sản phẩm nào. Vì vậy đệm phải **theo từng người**, tối đa 5 phút; không đệm chung cho tổ chức.
+  - `title` ≤ 60, `body` ≤ 300, `buttonText` ≤ 30 ký tự, văn bản thuần (`body` có thể xuống dòng): hiện như chữ, không dựng HTML.
+    `buttonText`/`buttonUrl` cùng có hoặc cùng `null`; `buttonUrl` luôn https, mở ở thẻ mới với `rel="noopener"`.
+  - Đã quá `endAt` thì thôi hiện, dù bản đệm còn. `locale` không có bản dịch → tiếng Anh, rồi tiếng có sẵn.
+- `POST {BlueAdmin}/api/launcher/messages/{id}/events` `{ "product": "MAIL", "event": "SHOWN" | "CLICKED" | "DISMISSED" }` → `204`.
+  - Gửi `SHOWN` khi thông điệp thật sự hiện trên màn hình, `CLICKED` khi bấm nút, `DISMISSED` khi người dùng đóng (sau đó thông điệp không trả về
+    nữa ở mọi sản phẩm). Gửi lại không sao: BlueAdmin chỉ giữ lần đầu của mỗi người trong mỗi sản phẩm. Không gửi số gộp.
+  - Quản trị viên chỉ thấy **số người** theo ngày và theo sản phẩm, không thấy là ai.
+- Lỗi: `401 unauthenticated`, `403 forbidden` như 2.5; `400 product_unknown`, `event_unknown`; `404 org_message_not_found` (đã xoá): bỏ qua.
+- BlueAdmin không trả lời → không hiện gì, không báo lỗi cho người dùng, không chặn trang. Sự kiện gửi hỏng thì bỏ, không cần hàng đợi.
+- Lần đọc đầu tiên làm sản phẩm chuyển sang "có hiện thông điệp" ở trang soạn (7 ngày không đọc thì thôi).
+
 ## 3. Khuôn chung
 
 ### 3.1. Khuôn trả lời
@@ -586,3 +608,4 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-07 | Thêm 10.3 báo cáo `adoption` (tuỳ chọn, thiếu → `404 report_not_found`). Không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-07 | Thêm 9.1 `POST /notifications/mail` (tuỳ chọn, chỉ MAIL, thiếu → `404`): thư thông báo từ tên miền của tổ chức. Không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |
+| 1.0 (mở rộng) | 2026-12-24 | Thêm 2.6: sản phẩm đọc thông điệp của tổ chức qua `GET /api/launcher/messages` và báo lượt hiện, bấm, đóng (cùng thẻ `launcher.read`). Tuỳ chọn; không đổi nghĩa gì sẵn có |

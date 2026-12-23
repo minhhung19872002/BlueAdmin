@@ -41,10 +41,10 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 3 | 1 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
-| 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
+| 14. Reports | 11 | 5 | 1 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **171** | **22** | **11** | **28** | **71** | **303** |
+| **Tổng** | **171** | **24** | **9** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -342,7 +342,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
 | M-237 | Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) | Có | Thương hiệu BlueID (A-062, A-068), logo cho nền tối, tối đa năm chủ đề theo nhóm có thứ tự ưu tiên, màu và logo riêng (BlueID 1.51, B-43; 2026-12-23, E2E `Adds_a_theme_for_a_group`); tab Copilot Chat không áp dụng | L/microsoft-365/admin/setup/customize-your-organization-theme |
-| M-238 | Org settings > Organization profile — Custom tiles for Apps | Một phần | Ô lưu ở BlueAdmin, `GET /api/launcher/tiles` (A-068); BlueDrive, BlueOffice chưa hiện — BlueDrive: P-DRIVE-15; BlueOffice: P-OFFICE-14 | L/microsoft-365/admin/manage/customize-the-app-launcher |
+| M-238 | Org settings > Organization profile — Custom tiles for Apps | Một phần | Ô lưu ở BlueAdmin, `GET /api/launcher/tiles` (A-068); BlueDrive (`c2df9cf`) và BlueOffice (`eb2b5ad9`, nhánh `feat/blueid`) báo đã làm xong (2026-12-24), chưa thử đầu cuối với BlueAdmin — P-DRIVE-15, P-OFFICE-14 | L/microsoft-365/admin/manage/customize-the-app-launcher |
 | M-239 | Org settings > Organization profile — Release preferences | Cố ý khác | A-068: sản phẩm phát hành theo nền tảng | L/microsoft-365/admin/manage/release-options-in-office-365 |
 | M-240 | Org settings > Organization profile — Send email notifications from your domain | Có | A-068; `Phase11NotificationSenderTests` | L/microsoft-365/admin/email/select-domain-to-use-for-email-from-microsoft-365-products |
 | M-241 | Org settings > Organization profile — Organization information (address, contacts) | Có | A-062 (PATCH `/admin/v1/tenant`) | L/microsoft-365/admin/manage/change-address-contact-and-more |
@@ -387,8 +387,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-270 | Reports > Adoption Score — Org score + categories: Communication, Meetings, Content collaboration, Teamwork, Mobility, AI adoption | Có | `/reports/adoption` (A-082) | L/microsoft-365/admin/adoption/adoption-score |
 | M-271 | Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health | Một phần | Hành động, chất lượng kết nối (A-082); lọc theo một nhóm BlueID (BlueAdmin đếm thành viên, `Scores_only_the_members_of_a_group_when_one_is_chosen`); sức khoẻ thiết bị không có | L/microsoft-365/admin/adoption/adoption-score |
 | M-272 | Reports > Adoption Score — AI adoption score | Ngoài phạm vi | D16, A-096/A-097: Copilot/Agents để cho một sản phẩm AI sau này | L/microsoft-365/admin/adoption/ai-adoption-score |
-| M-273 | Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery | Chưa | Chưa có thông điệp trong sản phẩm tới người dùng — chờ P-MAIL-25; chờ P-CHAT-18; chờ P-DRIVE-16; chờ P-OFFICE-17 | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
-| M-274 | Reports > Organizational messages — Review activity + export performance | Chưa | Như trên | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
+| M-273 | Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery | Một phần | `/reports/messages`: thông điệp soạn sẵn hoặc tự viết (Anh, Việt), nháp, gửi duyệt, duyệt/trả lại, sao chép, hẹn giờ, khẩn, theo nhóm, dừng; API cho sản phẩm ở docs/05 mục 2.6 — `A_message_waits_for_approval_then_reaches_its_people_once_and_is_counted`, `A_message_for_a_group_reaches_only_its_members`, E2E `Writes_schedules_and_stops_an_organizational_message` (2026-12-24). Chưa sản phẩm nào hiện — chờ P-MAIL-25; chờ P-CHAT-18; chờ P-DRIVE-16; chờ P-OFFICE-17 | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
+| M-274 | Reports > Organizational messages — Review activity + export performance | Một phần | Số người đã thấy, bấm, đóng theo ngày và sản phẩm; xuất CSV (`orgMessage.export`). Có số thật khi sản phẩm hiện thông điệp, như trên | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
 | M-275 | Reports — Microsoft 365 usage analytics (Power BI template app) | Ngoài phạm vi | Power BI | L/microsoft-365/admin/usage-analytics/usage-analytics |
 
 ## 15. Health

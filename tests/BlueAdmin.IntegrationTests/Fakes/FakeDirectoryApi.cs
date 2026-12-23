@@ -270,6 +270,15 @@ internal static class FakeDirectoryApi
             return Ok(new { items = data.Groups.Values.Where(g => g.TenantId == c.Tid && Sees(c, g) && g.Members.Any(m => m.Id == id)).Select(GroupJson), nextCursor = (string?)null });
         });
 
+        d.MapGet("/users/{id}/transitiveMemberOf", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, false);
+            if (c is null) return err!;
+            var found = data.Groups.Values.Where(g => g.TenantId == c.Tid && Sees(c, g) && g.Members.Any(m => m.Id == id)).ToList();
+            for (var i = 0; i < found.Count; i++) found.AddRange(data.Groups.Values.Where(g => g.TenantId == c.Tid && !found.Contains(g) && g.Members.Any(m => m.Id == found[i].Id)).ToList());
+            return Ok(new { items = found.Select(GroupJson), nextCursor = (string?)null });
+        });
+
         d.MapGet("/users/{id}/licenses", async (HttpContext ctx, string id) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, false);
