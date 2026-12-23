@@ -278,6 +278,10 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         return (base64 is null ? await Send(HttpMethod.Delete, path, null, audit, ct) : await Send(HttpMethod.Put, path, body, audit, ct)).As<TenantBranding>();
     }
 
+    public async Task<SourceResult<OwnerClaims>> IssueOwnerClaimsAsync(string groupId, IReadOnlyList<string> userIds, int days, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/groups/" + Q(groupId) + "/owner-claims", new { userIds, expiresInDays = days },
+            new AuditInfo("group.ownerClaims.issue", "group", groupId, null, new Dictionary<string, string> { ["people"] = userIds.Count.ToString(CultureInfo.InvariantCulture) }), ct)).As<OwnerClaims>();
+
     public async Task<SourceResult<IReadOnlyList<BrandingTheme>>> ListThemesAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/branding/themes", null, null, ct)).AsItems<BrandingTheme>();
 

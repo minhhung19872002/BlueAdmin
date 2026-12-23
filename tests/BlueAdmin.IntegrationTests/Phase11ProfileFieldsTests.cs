@@ -44,4 +44,35 @@ public sealed class Phase11ProfileFieldsTests(BlueAdminFixture fx)
             fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/profile-fields", out _);
         }
     }
+
+    [Fact]
+    public async Task The_fields_of_the_profile_card_are_chosen_ordered_and_reset()
+    {
+        // docs/11 M-224 (BlueID contract 1.52, B-44).
+        const string Url = "/api/settings/security/blueid/profile-card";
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        async Task<JsonElement> CardAsync() => (await a.GetJsonAsync<JsonElement>("/api/settings/security")).GetProperty("profileCard");
+        static IEnumerable<string?> Fields(JsonElement card) => card.GetProperty("value").GetProperty("fields").EnumerateArray().Select(f => f.GetString());
+        try
+        {
+            var usual = await CardAsync();
+            usual.GetProperty("value").GetProperty("isDefault").GetBoolean().Should().BeTrue();
+            (await a.SendAsync(HttpMethod.Put, Url, new { values = new { fields = new[] { "manager", "extensions.costCenter" } } })).StatusCode.Should().Be(HttpStatusCode.OK);
+            Fields(await CardAsync()).Should().Equal("manager", "extensions.costCenter");
+            (await a.SendAsync(HttpMethod.Put, Url, new { values = new { fields = new[] { "salary" } } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.SendAsync(HttpMethod.Put, Url, new { values = new { fields = Array.Empty<string>() } })).StatusCode.Should().Be(HttpStatusCode.OK);
+            Fields(await CardAsync()).Should().BeEmpty("only the name and photo");
+            (await a.SendAsync(HttpMethod.Put, Url, new { values = new { fields = (string[]?)null } })).StatusCode.Should().Be(HttpStatusCode.OK);
+            Fields(await CardAsync()).Should().Equal(Fields(usual));
+            (await fx.AuditCountAsync("policy.profile-card.update", "profile-card")).Should().BeGreaterThan(0);
+
+            fx.BlueId.Data.ProfileCardSupported = false;
+            (await CardAsync()).GetProperty("request").GetString().Should().Be("B-44");
+        }
+        finally
+        {
+            fx.BlueId.Data.ProfileCardSupported = true;
+            fx.BlueId.Policies.TryRemove(BlueAdminFixture.TenantA + "/profile-card", out _);
+        }
+    }
 }

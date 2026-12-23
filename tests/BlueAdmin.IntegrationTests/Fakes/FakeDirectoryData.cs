@@ -173,6 +173,32 @@ public sealed class FakeDirectoryData
     /// <summary>Organisational units (/admin/v1/org-units, /directory/v1/orgUnits): id → (tenant, parent, name).</summary>
     public ConcurrentDictionary<string, FakeOrgUnit> OrgUnits { get; } = new();
 
+    /// <summary>False: a BlueID before contract 1.52.</summary>
+    public bool ProfileCardSupported { get; set; } = true;
+
+    /// <summary>False: a BlueID before contract 1.53, without links for the members of groups nobody owns.</summary>
+    public bool OwnerClaimsSupported { get; set; } = true;
+
+    /// <summary>Members who said no to a group lately: "group/user".</summary>
+    public ConcurrentDictionary<string, byte> OwnerClaimsDeclined { get; } = new();
+
+    /// <summary>Contract 1.53: links for the members of a group nobody owns; null when this BlueID has none.</summary>
+    internal Microsoft.AspNetCore.Http.IResult IssueOwnerClaims(string issuer, FakeGroup g, System.Text.Json.JsonElement body)
+    {
+        if (g.Owners.Count > 0) return FakeDirectoryApi.Fail(409, "group_has_owner");
+        if (g.Membership == "DYNAMIC") return FakeDirectoryApi.Fail(422, "group_managed_elsewhere");
+        var ids = body.GetProperty("userIds").EnumerateArray().Select(x => x.GetString()!).ToList();
+        if (ids.Count is 0 or > 100) return FakeDirectoryApi.Fail(400, "owner_claim_people_invalid", "userIds");
+        string? Skip(string id) => !g.Members.Any(m => m.Id == id) ? "not_member"
+            : Users[id].AccountType == "GUEST" || !Users[id].AccountEnabled ? "not_eligible"
+            : OwnerClaimsDeclined.ContainsKey(g.Id + "/" + id) ? "declined" : null;
+        return FakeDirectoryApi.Ok(new
+        {
+            links = ids.Where(id => Skip(id) is null).Select(id => new { userId = id, url = $"{issuer}portal/owner-claim?code={g.Id}.{id}", expiresAt = DateTimeOffset.UtcNow.AddDays(body.GetProperty("expiresInDays").GetInt32()) }),
+            skipped = ids.Where(id => Skip(id) is not null).Select(id => new { userId = id, code = Skip(id) }),
+        });
+    }
+
     /// <summary>True: the unit admin has a role of the organization's own without directory.users.read, which may not read GET org-units.</summary>
     public bool HideUnitTree { get; set; }
     public ConcurrentDictionary<string, FakeLicenseRequest> LicenseRequests { get; } = new();

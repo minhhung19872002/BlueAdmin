@@ -63,7 +63,8 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
             var items = op.GetProperty("items").EnumerateArray().ToList();
             items.Should().Contain(x => x.GetProperty("key").GetString() == orphan.Id && x.GetProperty("state").GetString() == "Succeeded");
             items.Should().NotContain(x => x.GetProperty("key").GetString() == owned.Id);
-            fx.Emails.To(first.Upn).Should().Contain(m => m.Body.Contains(orphan.DisplayName, StringComparison.Ordinal) && m.Body.Contains("Thanks from IT " + tag, StringComparison.Ordinal));
+            fx.Emails.To(first.Upn).Should().Contain(m => m.Body.Contains(orphan.DisplayName, StringComparison.Ordinal) && m.Body.Contains("Thanks from IT " + tag, StringComparison.Ordinal)
+                && m.Body.Contains($"owner-claim?code={orphan.Id}.{first.Id}", StringComparison.Ordinal));
             fx.Emails.To(second.Upn).Should().BeEmpty("one member per group was asked");
 
             var after = await b.GetJsonAsync<JsonElement>("/api/groups/ownerless-policy");

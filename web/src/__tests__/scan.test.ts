@@ -40,11 +40,12 @@ describe('translations', () => {
 
   it('every t() key used in code exists in en', () => {
     const all = new Set(keys(en));
+    const parents = new Set([...all].flatMap((k) => k.split('.').map((_, i, parts) => parts.slice(0, i).join('.'))));
     const missing: string[] = [];
     for (const f of files(src, /\.tsx?$/)) {
       for (const m of readFileSync(f, 'utf8').matchAll(/\bt\('([a-zA-Z0-9_.]+)'/g)) {
         // A plural key ("x" with { count }) lives as x_one / x_other.
-        if (!all.has(m[1]) && !all.has(`${m[1]}_other`) && ![...all].some((k) => k.startsWith(`${m[1]}.`))) missing.push(`${relative(src, f)}: ${m[1]}`);
+        if (!all.has(m[1]) && !all.has(`${m[1]}_other`) && !parents.has(m[1]!)) missing.push(`${relative(src, f)}: ${m[1]}`);
       }
     }
     expect(missing).toEqual([]);

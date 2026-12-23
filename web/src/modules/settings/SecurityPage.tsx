@@ -11,6 +11,7 @@ import { OrgSettingsHeader } from './OrgSettingsHeader';
 import { ErrorView } from '../../components/Pages';
 import { IdleTimeoutCard } from './IdleTimeoutCard';
 import { GuestInvitationsForm } from './GuestInvitationsForm';
+import { ProfileCardForm } from './ProfileCardForm';
 import { ProfileFieldsForm } from './ProfileFieldsForm';
 import { SupportAccessCard } from './SupportAccessCard';
 
@@ -68,6 +69,21 @@ export function SecurityPage({ me }: { me: Me }) {
                 <ProfileFieldsForm policy={d.profileFields.value} canEdit={d.canEdit} />
               ) : (
                 <SourceState result={d.profileFields} systemName={t('systems.ID')} onRetry={retry} />
+              ),
+          },
+        ]
+      : []),
+    ...(d.profileCard
+      ? [
+          {
+            key: 'profileCard',
+            title: t('profileCard.title'),
+            description: desc('profileCard'),
+            content:
+              d.profileCard.ok && d.profileCard.value ? (
+                <ProfileCardForm policy={d.profileCard.value} canEdit={d.canEdit} />
+              ) : (
+                <SourceState result={d.profileCard} systemName={t('systems.ID')} onRetry={retry} />
               ),
           },
         ]

@@ -27,6 +27,7 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
         ['settings.security.selfServiceReset', 'selfServiceReset'],
         ['settings.security.guests.title', 'guests'],
         ['settings.security.profileFields.title', 'profileFields'],
+        ['profileCard.title', 'profileCard'],
         ['settings.security.idle.title', 'idle'],
         ['supportAccess.title', 'supportAccess'],
       ]),

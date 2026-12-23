@@ -310,3 +310,5 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Chủ nhóm được mời khách vào nhóm của mình | `GuestInvitationsForm` | `Phase5ProductsTests`, E2E `Limits_guest_invitations_to_partner_domains` |
 | Thay đổi gói đã hẹn | `BillingPage` (`PlannedChange`) | E2E `Shows_the_planned_changes_of_a_subscription` |
 | Chủ đề theo nhóm, logo nền tối | `OrgProfilePage` (`OrgThemesCard`) | `Phase11OrgThemesTests`; E2E `Adds_a_theme_for_a_group` |
+| Trường của thẻ hồ sơ | `SecurityPage` (`ProfileCardForm`) | `Phase11ProfileFieldsTests`; E2E `Chooses_the_fields_of_the_profile_card` |
+| Đường dẫn nhận làm chủ nhóm trong thư nhắc | `OwnerlessRules`, `OwnerlessReminderJob` | `Phase11OwnerlessReminderTests`, `Phase3GroupsRolesTests` |

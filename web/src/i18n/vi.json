@@ -581,7 +581,11 @@
     "theme_order_invalid": "Danh sách chủ đề vừa thay đổi. Hãy thử lại.",
     "theme_limit": "Mỗi tổ chức có tối đa năm chủ đề.",
     "theme_name_taken": "Đã có chủ đề khác mang tên này.",
-    "branding_color_contrast": "Chữ trắng khó đọc trên màu này. Hãy chọn màu đậm hơn."
+    "branding_color_contrast": "Chữ trắng khó đọc trên màu này. Hãy chọn màu đậm hơn.",
+    "profile_card_field_invalid": "Một trường trong danh sách không còn nữa. Hãy tải lại trang.",
+    "no_members_with_email": "Không thành viên nào có địa chỉ email.",
+    "no_members_to_ask": "Hiện không hỏi được thành viên nào: họ vừa từ chối, là khách hoặc đang bị chặn.",
+    "group_has_owner": "Nhóm đã có chủ."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1726,7 +1730,8 @@
       "adoptionScore": "Hiện hoặc ẩn điểm áp dụng.",
       "sender": "Gửi thông báo từ địa chỉ thuộc tên miền của bạn.",
       "supportAccess": "Duyệt phiên hỗ trợ trước khi mở.",
-      "themes": "Màu và logo cho người của một số nhóm."
+      "themes": "Màu và logo cho người của một số nhóm.",
+      "profileCard": "Các trường trên thẻ hồ sơ của mọi người và thứ tự của chúng."
     }
   },
   "health": {
@@ -1843,7 +1848,8 @@
     },
     "ownerless": {
       "subject": "[BlueAdmin] Nhóm {{group}} không có chủ",
-      "body": "Nhóm {{group}} mà bạn là thành viên đang không có chủ, nên không ai quản lý thành viên hay gia hạn nhóm.\n\nBạn có nhận làm chủ nhóm không? Hãy trả lời quản trị viên ({{from}}), họ sẽ đặt bạn làm chủ.\n\n{{note}}"
+      "body": "Nhóm {{group}} mà bạn là thành viên đang không có chủ, nên không ai quản lý thành viên hay gia hạn nhóm.\n\nBạn có nhận làm chủ nhóm không? Hãy trả lời quản trị viên ({{from}}), họ sẽ đặt bạn làm chủ.\n\n{{note}}",
+      "linkBody": "Nhóm {{group}} mà bạn là thành viên đang không có chủ, nên không ai quản lý thành viên hay gia hạn nhóm.\n\nBạn có nhận làm chủ nhóm không? Mở đường dẫn này để đồng ý hoặc từ chối:\n{{url}}\n\nĐường dẫn chỉ dành cho bạn và dùng được trong {{days}} ngày. Người đồng ý đầu tiên sẽ làm chủ nhóm.\n\nCó thắc mắc? Hãy hỏi quản trị viên ({{from}}).\n\n{{note}}"
     }
   },
   "messages": {
@@ -2554,7 +2560,7 @@
     "renewed": "Đã gia hạn nhóm",
     "ownerless": {
       "title": "Nhóm không có chủ",
-      "help": "Nhóm không có chủ thì không ai quản lý thành viên hay gia hạn nhóm. Chọn số thành viên của mỗi nhóm như vậy sẽ nhận thư mời nhận làm chủ. Ai đồng ý thì đặt họ làm chủ trong khung nhóm.",
+      "help": "Nhóm không có chủ thì không ai quản lý thành viên hay gia hạn nhóm. Chọn số thành viên của mỗi nhóm như vậy sẽ nhận thư mời nhận làm chủ. Trong thư có đường dẫn để đồng ý hoặc từ chối; người đồng ý đầu tiên sẽ làm chủ. Với nhóm động, nhóm đồng bộ và nhóm đặc quyền, thư mời họ trả lời quản trị viên.",
       "members": "Số thành viên nhận thư mỗi nhóm",
       "membersRule": "Nhập số từ 1 đến 90",
       "note": "Lời nhắn của quản trị viên (không bắt buộc)",
@@ -3255,5 +3261,31 @@
     "deleteName": "Xoá {{name}}",
     "deleteTitle": "Xoá chủ đề {{name}}?",
     "deleteBody": "Người của chủ đề sẽ thấy chủ đề kế tiếp phù hợp, hoặc thương hiệu của tổ chức."
+  },
+  "profileCard": {
+    "title": "Thẻ hồ sơ",
+    "help": "Chọn những gì mọi người thấy khi mở thẻ hồ sơ của ai đó trong các ứng dụng Blue, và theo thứ tự nào. Tên và ảnh luôn hiện; trường không có giá trị thì bỏ qua.",
+    "usual": "Thẻ đang hiện các trường thường dùng.",
+    "none": "Chỉ có tên và ảnh.",
+    "add": "Thêm trường",
+    "reset": "Dùng các trường thường dùng",
+    "up": "Đưa {{name}} lên",
+    "down": "Đưa {{name}} xuống",
+    "remove": "Bỏ {{name}}",
+    "field": {
+      "jobTitle": "Chức danh",
+      "department": "Phòng ban",
+      "office": "Văn phòng",
+      "orgUnit": "Đơn vị quản trị",
+      "manager": "Người quản lý",
+      "mail": "Email",
+      "businessPhone": "Điện thoại cơ quan",
+      "mobilePhone": "Điện thoại di động",
+      "timeZone": "Múi giờ",
+      "pronouns": "Đại từ nhân xưng",
+      "namePronunciation": "Cách đọc tên",
+      "employeeId": "Mã nhân viên",
+      "employeeHireDate": "Ngày vào làm"
+    }
   }
 }

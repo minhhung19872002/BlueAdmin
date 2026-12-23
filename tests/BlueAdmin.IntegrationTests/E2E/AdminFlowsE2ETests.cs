@@ -2509,6 +2509,41 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Chooses_the_fields_of_the_profile_card(int width, int height)
+    {
+        // docs/11 M-224 (BlueID contract 1.52).
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=profileCard");
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Profile card" });
+            await drawer.GetByText("The card shows the usual fields.").WaitForAsync(new() { Timeout = 20_000 });
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Remove Office", Exact = true }).ClickAsync();
+            await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Add a field" }).ClickAsync();
+            await page.Locator(".ant-select-item-option").Filter(new() { HasText = "Cost center" }).ClickAsync();
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Move Cost center up" }).ClickAsync();
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+            await page.GetByText("Saved in BlueID").First.WaitForAsync(new() { Timeout = 20_000 });
+            await drawer.GetByText("The card shows the usual fields.").WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            var fields = fx.BlueId.Policies[Infrastructure.BlueAdminFixture.TenantA + "/profile-card"]["fields"]!.AsArray().Select(f => f!.GetValue<string>()).ToList();
+            fields.Should().NotContain("office");
+            fields[^2..].Should().Equal("extensions.costCenter", "mobilePhone");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"profile card {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-profile-card.png") });
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Use the usual fields" }).ClickAsync();
+            await drawer.GetByText("The card shows the usual fields.").WaitForAsync(new() { Timeout = 20_000 });
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(Infrastructure.BlueAdminFixture.TenantA + "/profile-card", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Answers_a_license_request_and_lists_license_errors(int width, int height)
     {
         // docs/11 M-169, M-170.

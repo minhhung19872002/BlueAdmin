@@ -66,6 +66,9 @@ public interface IBlueIdAdmin
     /// <summary>PUT /admin/v1/branding.</summary>
     Task<SourceResult<TenantBranding>> SetBrandingAsync(BrandingChange change, CancellationToken ct);
 
+    /// <summary>POST /admin/v1/groups/{id}/owner-claims: links with which these members can become the owner of a group nobody owns (contract 1.53, B-45).</summary>
+    Task<SourceResult<OwnerClaims>> IssueOwnerClaimsAsync(string groupId, IReadOnlyList<string> userIds, int days, CancellationToken ct);
+
     /// <summary>GET /admin/v1/branding/themes, in order of precedence (contract 1.51, B-43).</summary>
     Task<SourceResult<IReadOnlyList<BrandingTheme>>> ListThemesAsync(CancellationToken ct);
 

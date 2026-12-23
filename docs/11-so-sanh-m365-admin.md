@@ -31,20 +31,20 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 43 | 7 | 1 | 1 | 0 | 52 |
-| 4. Teams & groups | 21 | 6 | 3 | 3 | 0 | 33 |
+| 4. Teams & groups | 22 | 5 | 3 | 3 | 0 | 33 |
 | 5. Roles | 9 | 1 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 14 | 2 | 1 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
-| 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
+| 10. Settings › Org settings › Services | 4 | 2 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 3 | 1 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **163** | **28** | **13** | **28** | **71** | **303** |
+| **Tổng** | **165** | **26** | **13** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -197,7 +197,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-130 | Shared mailbox pane — Email apps > Edit | Chưa | Chưa có ứng dụng thư được phép cho hộp dùng chung — chờ P-MAIL-21 | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-131 | Settings > Org settings > Microsoft 365 Groups — Let group members outside your organization access group content | Cố ý khác | A-022: không có nội dung nhóm Microsoft 365; chia sẻ ngoài theo sản phẩm (A-064) | L/microsoft-365/solutions/microsoft-365-guest-settings |
 | M-132 | Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups | Có | Cài đặt › Khách: ai được mời (A-064) và ô riêng cho chủ nhóm mời vào nhóm mình (BlueID 1.49, B-42; 2026-12-23, `Phase5ProductsTests`, E2E `Limits_guest_invitations_to_partner_domains`) | L/microsoft-365/solutions/microsoft-365-guest-settings |
-| M-133 | Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard) | Một phần | Nhóm › Chính sách › "Ownerless groups": số thành viên nhận thư mỗi nhóm (1–90), lời nhắn, "Email members now" chạy việc nền gửi thư cho thành viên các nhóm không chủ (`group.ownerless.notify`); **gửi định kỳ hằng tuần** 0–12 tuần mỗi nhóm, việc nền bằng thẻ ứng dụng (D25; 2026-12-22, `Phase11OwnerlessReminderTests`); thành viên chưa tự nhận làm chủ được — chờ B-45 — `Ownerless_policy_is_saved_and_emails_members_of_groups_nobody_owns`, E2E `Emails_members_of_groups_nobody_owns` | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
+| M-133 | Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard) | Có | Nhóm › Chính sách › "Ownerless groups": số thành viên nhận thư mỗi nhóm (1–90), lời nhắn, "Email members now" chạy việc nền gửi thư cho thành viên các nhóm không chủ (`group.ownerless.notify`); **gửi định kỳ hằng tuần** 0–12 tuần mỗi nhóm, việc nền bằng thẻ ứng dụng (D25; 2026-12-22, `Phase11OwnerlessReminderTests`); thư có đường dẫn riêng cho từng thành viên để đồng ý hoặc từ chối làm chủ (BlueID 1.53, B-45; 2026-12-23, `Phase11OwnerlessReminderTests`) — `Ownerless_policy_is_saved_and_emails_members_of_groups_nobody_owns`, E2E `Emails_members_of_groups_nobody_owns` | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
 | M-134 | Group policies (Entra) — Expiration policy | Có | A-023 (B-22) | L/microsoft-365/admin/create-groups/office-365-groups-expiration-policy |
 | M-135 | Group policies (Entra) — Naming policy (prefix/suffix, blocked words) | Có | A-023; không có biến theo thuộc tính | L/microsoft-365/admin/create-groups/groups-naming-policy |
 | M-136 | Billing > Licenses — Group-based licensing (Assign licenses to a group, Unassign, Reprocess) | Có | A-041 (B-12); chưa có "xử lý lại" | L/microsoft-365/admin/manage/manage-group-licenses |
@@ -318,7 +318,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-221 | Org settings > Services — Microsoft Forms | Ngoài phạm vi | Microsoft Forms | L/microsoft-forms/administrator-settings-microsoft-forms |
 | M-222 | Org settings > Services — News | Ngoài phạm vi | Tin tức Microsoft/Bing | L/microsoft-365/admin/manage/manage-industry-news |
 | M-223 | Org settings > Services — Office Scripts | Có | BlueOffice `blueScript` qua Cài đặt › Dịch vụ (A-060, P-OFFICE-08) | L/microsoft-365/admin/manage/manage-office-scripts-settings |
-| M-224 | Org settings > Services — People settings | Một phần | Đại từ, cách đọc tên (A-065); chưa chọn thuộc tính thẻ hồ sơ — chờ B-44 | L/microsoft-365/admin/manage/people-settings-in-microsoft-365-admin-center |
+| M-224 | Org settings > Services — People settings | Có | Đại từ, cách đọc tên (A-065); chọn và sắp thứ tự trường của thẻ hồ sơ, kể cả thuộc tính mở rộng (BlueID 1.52, B-44; 2026-12-23, E2E `Chooses_the_fields_of_the_profile_card`) | L/microsoft-365/admin/manage/people-settings-in-microsoft-365-admin-center |
 | M-225 | Org settings > Services — Reports | Có | Che tên trong báo cáo (A-062, A-080); Power BI ngoài phạm vi | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-226 | Org settings > Services — Self-service trials and purchases | Cố ý khác | D17, A-042: không có mua tự phục vụ | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-227 | Org settings > Services — Shared Bookings | Ngoài phạm vi | Microsoft Bookings | L/microsoft-365/bookings/turn-bookings-on-or-off |
@@ -535,7 +535,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
   - M-167 — Billing > Licenses — Turn apps and services on or off (chờ B-46)
   - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (chờ B-48)
-  - M-224 — Org settings > Services — People settings (chờ B-44)
 - **BlueMail**
   - M-085 — User pane > Mail tab — Read and manage permissions (chờ P-MAIL-19)
   - M-086 — User pane > Mail tab — Send as permissions (chờ P-MAIL-19)

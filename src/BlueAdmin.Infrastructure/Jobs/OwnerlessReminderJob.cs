@@ -76,8 +76,8 @@ public sealed partial class OwnerlessReminderJob(IBlueAdminDb db, IDownstream do
             var members = (await Get(tenant, "/groups/" + Uri.EscapeDataString(g.Id) + "/members", ct)).As<Page<GroupMember>>();
             if (!members.IsOk) continue;
             var count = await OwnerlessRules.EmailAsync(mailer, text, tenant, g.DisplayName, members.Value!.Items, policy.MembersToNotify, policy.Note,
-                policy.ContactName ?? "", policy.Locale, ct);
-            if (count is not > 0) continue;
+                policy.ContactName ?? "", policy.Locale, people => IssueAsync(tenant, g.Id, people, ct), ct);
+            if (count.Sent == 0) continue;
             // Kept group by group: a run that stops halfway does not email the same members again.
             await RememberAsync(tenant, g.Id, new OwnerlessReminder((before?.Sent ?? 0) + 1, now), ct);
             emailed++;
@@ -99,6 +99,14 @@ public sealed partial class OwnerlessReminderJob(IBlueAdminDb db, IDownstream do
         System = Systems.BlueId, Method = HttpMethod.Get, Path = "/directory/v1" + path, Identity = CallIdentity.App, AppTenant = tenant, Scope = "directory.read.all",
         Timeout = TimeSpan.FromSeconds(10),
     }, ct);
+
+    /// <summary>Links for the members, as the application (contract 1.53): the scope is BlueAdmin's own and covers nothing else.</summary>
+    private async Task<SourceResult<OwnerClaims>> IssueAsync(string tenant, string groupId, IReadOnlyList<string> userIds, CancellationToken ct) => (await downstream.SendAsync(new DownstreamRequest
+    {
+        System = Systems.BlueId, Method = HttpMethod.Post, Path = "/directory/v1/groups/" + Uri.EscapeDataString(groupId) + "/ownerClaims", Identity = CallIdentity.App, AppTenant = tenant,
+        Scope = "directory.groups.owner_claims", Body = new { userIds, expiresInDays = OwnerlessRules.LinkDays }, Timeout = TimeSpan.FromSeconds(10),
+        Audit = new AuditInfo("group.ownerClaims.issue", "group", groupId, null, new Dictionary<string, string> { ["people"] = userIds.Count.ToString(CultureInfo.InvariantCulture), ["schedule"] = "weekly" }),
+    }, ct)).As<OwnerClaims>();
 
     private Task RememberAsync(string tenant, string groupId, OwnerlessReminder? reminder, CancellationToken ct) => UpdateAsync(tenant, p =>
     {

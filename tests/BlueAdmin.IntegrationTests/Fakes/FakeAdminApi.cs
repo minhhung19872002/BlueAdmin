@@ -662,6 +662,12 @@ internal static class FakeAdminApi
             return Ok(new { items = page.Select(FakeDirectoryApi.GroupJson), nextCursor = next });
         });
         // Contract 1.48 (B-40).
+        a.MapPost("/groups/{id}/owner-claims", async (HttpContext ctx, string id) =>
+        {
+            if (!blueId.Data.OwnerClaimsSupported) return Results.NotFound();
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            return await OnGroup(ctx, id, GroupWriters, g => Task.FromResult(blueId.Data.IssueOwnerClaims(blueId.Issuer, g, body)));
+        });
         a.MapPut("/groups/{id}/org-unit", async (HttpContext ctx, string id) =>
         {
             var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
@@ -1119,6 +1125,8 @@ internal static class FakeAdminApi
             // Contract 1.26 default: as before 1.26, admins invite anyone.
             // Contract 1.29 default: off.
             "license-auto-claim" => new() { ["enabled"] = false, ["rules"] = new System.Text.Json.Nodes.JsonArray() },
+            // Contract 1.52: null fields is BlueID's usual list.
+            "profile-card" => new() { ["fields"] = null },
             "profile-fields" => new() { ["pronouns"] = false, ["namePronunciation"] = false },
             "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["ownersMayInvite"] = false, ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
             "self-service-reset" => new()
@@ -1188,6 +1196,35 @@ internal static class FakeAdminApi
                 return Ok(policy.DeepClone());
             });
         }
+        // Contract 1.52 (B-44): the fields of a person's card.
+        string[] usual = ["pronouns", "namePronunciation", "jobTitle", "department", "office", "manager", "mail", "businessPhone", "mobilePhone"];
+        (string Name, string? Label, string Type)[] cardFields =
+        [
+            .. new[] { "jobTitle", "department", "office", "orgUnit" }.Select(n => (n, (string?)null, "TEXT")), ("manager", null, "PERSON"), ("mail", null, "EMAIL"), ("businessPhone", null, "PHONE"),
+            ("mobilePhone", null, "PHONE"), ("timeZone", null, "TIME_ZONE"), ("pronouns", null, "TEXT"), ("namePronunciation", null, "TEXT"), ("employeeId", null, "TEXT"), ("employeeHireDate", null, "DATE"),
+            ("extensions.costCenter", "Cost center", "TEXT"),
+        ];
+        object CardJson(string tid)
+        {
+            var fields = PolicyOf(tid, "profile-card")["fields"]?.AsArray().Select(f => f!.GetValue<string>()).ToArray();
+            return new { fields = fields ?? usual, isDefault = fields is null, available = cardFields.Select(f => new { name = f.Name, label = f.Label, type = f.Type }) };
+        }
+        a.MapGet("/policies/profile-card", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            if (c is null) return err!;
+            return blueId.Data.ProfileCardSupported ? Ok(CardJson(c.Tid)) : Results.NotFound();
+        });
+        a.MapPut("/policies/profile-card", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Security);
+            if (c is null) return err!;
+            var fields = (await ReadAsync(ctx)).GetProperty("fields");
+            var names = fields.ValueKind == JsonValueKind.Null ? null : fields.EnumerateArray().Select(f => f.GetString()!).ToList();
+            if (names is not null && (names.Distinct().Count() != names.Count || names.Any(n => cardFields.All(f => f.Name != n)))) return Fail(400, "profile_card_field_invalid", "fields");
+            PolicyOf(c.Tid, "profile-card")["fields"] = System.Text.Json.Nodes.JsonNode.Parse(fields.GetRawText());
+            return Ok(CardJson(c.Tid));
+        });
         // Contract 1.28 (B-22): group naming and expiry, with ETag/If-Match.
         string GroupPolicyEtag(string tid) => "\"gp" + blueId.GroupPolicyVersions.GetOrAdd(tid, 1) + "\"";
         System.Text.Json.Nodes.JsonObject GroupPolicyOf(string tid) => blueId.Policies.GetOrAdd(tid + "/groups", _ => new()

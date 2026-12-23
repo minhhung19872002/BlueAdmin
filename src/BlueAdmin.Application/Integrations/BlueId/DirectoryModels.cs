@@ -247,6 +247,15 @@ public sealed record DirectoryGroup
 
 public sealed record GroupMember(string Type, string Id, string? DisplayName, string? Mail);
 
+/// <summary>A link one member may use once to become the owner of a group nobody owns. Whoever has it can only use it as that member; never logged.</summary>
+public sealed record OwnerClaimLink(string UserId, string Url, DateTimeOffset ExpiresAt);
+
+/// <summary>Someone BlueID made no link for: not_member, not_eligible, declined (in the last 90 days), out_of_scope, or a code added later.</summary>
+public sealed record OwnerClaimSkip(string UserId, string? Code);
+
+/// <summary>POST …/groups/{id}/owner-claims (contract 1.53, B-45).</summary>
+public sealed record OwnerClaims(IReadOnlyList<OwnerClaimLink>? Links, IReadOnlyList<OwnerClaimSkip>? Skipped);
+
 /// <summary>A domain as /admin/v1/domains gives it (contract 1.23, B-03): with its id and the TXT value that proves ownership.</summary>
 public sealed record AdminDomain
 {

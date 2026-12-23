@@ -341,7 +341,7 @@ public sealed class FakeBlueId : IAsyncDisposable
             if (resource == DirectoryResource)
             {
                 // Contract 3.3/3.5: directory.read.all / directory.delta with a tenant, internal.tenants.read without.
-                var allowed = string.IsNullOrEmpty(tenant) ? new[] { "internal.tenants.read" } : new[] { "directory.read.all", "directory.delta" };
+                var allowed = string.IsNullOrEmpty(tenant) ? new[] { "internal.tenants.read" } : Data.OwnerClaimsSupported ? new[] { "directory.read.all", "directory.delta", "directory.groups.owner_claims" } : ["directory.read.all", "directory.delta"];
                 var asked = scope.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (asked.Length == 0 || asked.Any(s => !allowed.Contains(s))) return TokenError(string.IsNullOrEmpty(tenant) ? "invalid_scope" : "invalid_request");
                 claims["scp"] = scope;

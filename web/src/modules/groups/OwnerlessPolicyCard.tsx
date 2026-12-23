@@ -25,7 +25,7 @@ interface Values {
 
 /**
  * Ownerless groups (docs/11 M-133, M-218): how many members of a group nobody owns are asked to take it on, and a note from the admins.
- * "Notify members now" finds those groups and emails them; an admin then makes the person who answers an owner in the group panel.
+ * "Notify members now" finds those groups and emails them a link of their own to accept or decline (BlueID contract 1.53).
  */
 export function OwnerlessPolicyCard() {
   const { t, i18n } = useTranslation();

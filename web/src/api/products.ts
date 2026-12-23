@@ -70,6 +70,7 @@ export interface SecuritySettings {
   selfServiceReset: Source<Record<string, unknown>>;
   guestInvitations: Source<Record<string, unknown>>;
   profileFields: Source<Record<string, unknown>> | null;
+  profileCard: Source<ProfileCardPolicy> | null;
   products: ProductSettings[];
   canEdit: boolean;
 }
@@ -110,6 +111,13 @@ export interface Branding {
   hasBackground: boolean;
   /** Contract 1.51; missing from an older BlueID. */
   hasDarkLogo?: boolean | null;
+}
+
+/** What a person's card shows in the Blue apps, in order (BlueID contract 1.52). */
+export interface ProfileCardPolicy {
+  fields: string[];
+  isDefault: boolean;
+  available: { name: string; label: string | null; type: string }[];
 }
 
 /** The color and logos the people of some groups get (BlueID contract 1.51). */

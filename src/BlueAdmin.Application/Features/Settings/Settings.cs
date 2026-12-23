@@ -70,7 +70,8 @@ public sealed record SecuritySettingsDto(
     IReadOnlyList<ProductSecurityDto> Products,
     SourceDto<JsonElement> GuestInvitations,
     bool CanEdit,
-    SourceDto<JsonElement>? ProfileFields = null);
+    SourceDto<JsonElement>? ProfileFields = null,
+    SourceDto<JsonElement>? ProfileCard = null);
 
 /// <summary>BlueID's tenant policies (contract 1.23, B-03) and the fields BlueAdmin lets an admin change in each.</summary>
 public static class BlueIdPolicies
@@ -86,6 +87,8 @@ public static class BlueIdPolicies
         ["guest-invitations"] = new HashSet<string>(StringComparer.Ordinal) { "whoMayInvite", "ownersMayInvite", "domainMode", "domains" },
         // Contract 1.30 (B-24): pronouns and name pronunciation on profiles. Turning one off erases the stored values (D69).
         ["profile-fields"] = new HashSet<string>(StringComparer.Ordinal) { "pronouns", "namePronunciation" },
+        // Contract 1.52 (B-44): what a person's card shows in the Blue apps, in order; null is BlueID's usual list.
+        ["profile-card"] = new HashSet<string>(StringComparer.Ordinal) { "fields" },
     };
 }
 
@@ -165,6 +168,9 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
         var selfServiceReset = await Policy("self-service-reset");
         var guestInvitations = await Policy("guest-invitations");
         var profileFields = await Policy("profile-fields");
+        var profileCard = await Policy("profile-card");
+        // A BlueID before contract 1.52 does not have it.
+        if (profileCard.State is nameof(SourceState.NotFound) or nameof(SourceState.Unsupported)) profileCard = SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-44");
         var perProduct = await Task.WhenAll(products.Products.Select(async p =>
         {
             var doc = await products.GetSettingsAsync(p.Key, ct);
@@ -176,7 +182,8 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
             perProduct.Where(x => x.Settings.State != "Ok" || (x.Settings.Value.TryGetProperty("fields", out var f) && f.GetArrayLength() > 0)).ToList(),
             guestInvitations,
             admin.Has(Permission.SecuritySettingsWrite),
-            profileFields);
+            profileFields,
+            profileCard);
     }
 }
 

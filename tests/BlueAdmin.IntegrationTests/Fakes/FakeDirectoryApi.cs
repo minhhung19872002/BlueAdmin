@@ -343,6 +343,17 @@ internal static class FakeDirectoryApi
             return Ok(new { items = g.Owners.Select(o => Member(data, "user", o)), nextCursor = (string?)null });
         });
 
+        // Contract 1.53: BlueAdmin's own application, with a scope that covers only this.
+        d.MapPost("/groups/{id}/ownerClaims", async (HttpContext ctx, string id) =>
+        {
+            if (!data.OwnerClaimsSupported) return Results.NotFound();
+            var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, blueId.DirectoryResource);
+            if (jwt is null) return Fail(401, "unauthorized");
+            if (!jwt.GetClaim("scp").Value.Split(' ').Contains("directory.groups.owner_claims")) return Fail(403, "insufficient_scope");
+            if (!data.Groups.TryGetValue(id, out var g) || g.TenantId != jwt.GetClaim("tid").Value) return Fail(404, "group_not_found");
+            return data.IssueOwnerClaims(blueId.Issuer, g, await ctx.Request.ReadFromJsonAsync<JsonElement>());
+        });
+
         d.MapPost("/groups/{id}/members", async (HttpContext ctx, string id) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, true);

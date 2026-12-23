@@ -13,8 +13,8 @@ namespace BlueAdmin.Application.Features.Groups;
 
 /// <summary>
 /// Ownerless group policy (docs/11 M-133, M-218): BlueAdmin keeps how many members to ask and the admins' note; "Notify members" looks for
-/// groups without an owner and emails that many members of each, asking them to take the group on. Making someone an owner stays an
-/// admin's step in the group panel: BlueID has no self-service "become owner" for members.
+/// groups without an owner and emails that many members of each, asking them to take the group on. The email carries a link of their own
+/// (BlueID contract 1.53); an older BlueID has none, and an admin then makes the one who answers an owner in the group panel.
 /// </summary>
 public static class OwnerlessRules
 {
@@ -23,17 +23,56 @@ public static class OwnerlessRules
     public const int MaxWeeks = 12;
     public const string NotifyKind = "groups.ownerless.notify";
 
-    /// <summary>Emails up to <paramref name="count"/> members of a group nobody owns; null when none of them has an address, else how many (0: not sent).</summary>
-    public static async Task<int?> EmailAsync(IOrgMailer mailer, ITextResources text, string tenantId, string groupName, IEnumerable<GroupMember> members, int count,
-        string? note, string contact, string? locale, CancellationToken ct)
+    /// <summary>Days a link in an email works: until the next weekly one.</summary>
+    public const int LinkDays = 7;
+
+    /// <summary>
+    /// Emails up to <paramref name="count"/> members of a group nobody owns. Each gets their own link to accept or decline (BlueID contract 1.53);
+    /// with a BlueID that has no links, or for a group it does not give them for, the email asks them to answer the admins.
+    /// </summary>
+    public static async Task<OwnerlessEmail> EmailAsync(IOrgMailer mailer, ITextResources text, string tenantId, string groupName, IEnumerable<GroupMember> members, int count,
+        string? note, string contact, string? locale, Func<IReadOnlyList<string>, Task<SourceResult<OwnerClaims>>> issue, CancellationToken ct)
     {
-        var to = members
+        var people = members
             .Where(m => string.Equals(m.Type, "user", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Mail))
-            .Select(m => m.Mail!).Distinct(StringComparer.OrdinalIgnoreCase).Take(count).ToList();
-        if (to.Count == 0) return null;
+            .DistinctBy(m => m.Mail!, StringComparer.OrdinalIgnoreCase).ToList();
+        if (people.Count == 0) return new OwnerlessEmail(0, "no_members_with_email");
         var args = new Dictionary<string, string> { ["group"] = groupName, ["note"] = note ?? "", ["from"] = contact };
-        return await mailer.SendAsync(tenantId, to, text.Get(locale, "email.ownerless.subject", args), text.Get(locale, "email.ownerless.body", args), ct) ? to.Count : 0;
+        var subject = text.Get(locale, "email.ownerless.subject", args);
+
+        var asked = 0;
+        var sent = 0;
+        while (asked < people.Count && sent < count)
+        {
+            // Those BlueID skips (they said no lately, or are guests) leave their place to the next members.
+            var next = people.Skip(asked).Take(count - sent).ToList();
+            var claims = await issue(next.Select(m => m.Id).ToList());
+            if (!claims.IsOk)
+            {
+                if (claims.ErrorCode == "group_has_owner") return new OwnerlessEmail(sent, sent > 0 ? null : "group_has_owner");
+                if (claims.State == SourceState.Unavailable) return new OwnerlessEmail(sent, sent > 0 ? null : "blueid_unavailable");
+                var to = next.Select(m => m.Mail!).ToList();
+                return await mailer.SendAsync(tenantId, to, subject, text.Get(locale, "email.ownerless.body", args), ct)
+                    ? new OwnerlessEmail(sent + to.Count, null) : new OwnerlessEmail(sent, sent > 0 ? null : "email_failed");
+            }
+            asked += next.Count;
+            foreach (var link in claims.Value!.Links ?? [])
+            {
+                if (next.Find(m => m.Id == link.UserId) is not { } member) continue;
+                var body = text.Get(locale, "email.ownerless.linkBody", new Dictionary<string, string>(args) { ["url"] = link.Url, ["days"] = LinkDays.ToString(CultureInfo.InvariantCulture) });
+                if (!await mailer.SendAsync(tenantId, [member.Mail!], subject, body, ct)) return new OwnerlessEmail(sent, sent > 0 ? null : "email_failed");
+                sent++;
+            }
+        }
+        return new OwnerlessEmail(sent, sent > 0 ? null : "no_members_to_ask");
     }
+}
+
+/// <summary>How many members of a group were emailed, or why nobody was.</summary>
+public sealed record OwnerlessEmail(int Sent, string? Code)
+{
+    /// <summary>Nothing went wrong: there was nobody to ask, or the group has an owner by now.</summary>
+    public bool NothingToDo => Code is "no_members_with_email" or "no_members_to_ask" or "group_has_owner";
 }
 
 public sealed record OwnerlessPolicyDto(int MembersToNotify, string? Note, int Weeks, DateTimeOffset? LastNotifiedAt, int LastGroups, bool CanEdit, bool EmailEnabled);
@@ -125,10 +164,11 @@ public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin 
                 }
                 var count = int.Parse(operation.Parameters["members"], CultureInfo.InvariantCulture);
                 var sent = await OwnerlessRules.EmailAsync(sp.GetRequiredService<IOrgMailer>(), sp.GetRequiredService<ITextResources>(), operation.TenantId ?? "",
-                    item.Label ?? item.Key, members.Value!.Items, count, operation.Parameters["note"], operation.Parameters["from"], operation.Parameters["locale"], token);
-                item.State = sent switch { null => "Skipped", 0 => "Failed", _ => "Succeeded" };
-                item.Code = sent switch { null => "no_members_with_email", 0 => "email_failed", _ => null };
-                item.ResultId = sent is > 0 ? sent.Value.ToString(CultureInfo.InvariantCulture) : null;
+                    item.Label ?? item.Key, members.Value!.Items, count, operation.Parameters["note"], operation.Parameters["from"], operation.Parameters["locale"],
+                    people => sp.GetRequiredService<IBlueIdAdmin>().IssueOwnerClaimsAsync(item.Key, people, OwnerlessRules.LinkDays, token), token);
+                item.State = sent.Code is null ? "Succeeded" : sent.NothingToDo ? "Skipped" : "Failed";
+                item.Code = sent.Code;
+                item.ResultId = sent.Sent > 0 ? sent.Sent.ToString(CultureInfo.InvariantCulture) : null;
             }, ct);
         return OperationDto.From(op);
     }

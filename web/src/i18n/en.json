@@ -581,7 +581,11 @@
     "theme_order_invalid": "The themes changed meanwhile. Try again.",
     "theme_limit": "An organization can have five themes.",
     "theme_name_taken": "Another theme has this name.",
-    "branding_color_contrast": "White text is hard to read on this color. Choose a darker one."
+    "branding_color_contrast": "White text is hard to read on this color. Choose a darker one.",
+    "profile_card_field_invalid": "One of these fields is no longer available. Reload the page.",
+    "no_members_with_email": "No member has an email address.",
+    "no_members_to_ask": "No member can be asked now: they declined lately, or are guests or blocked.",
+    "group_has_owner": "The group has an owner now."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1726,7 +1730,8 @@
       "adoptionScore": "Show or hide the adoption score.",
       "sender": "Send notifications from an address of your domain.",
       "supportAccess": "Approve support sessions before they open.",
-      "themes": "Colors and logos for the people of some groups."
+      "themes": "Colors and logos for the people of some groups.",
+      "profileCard": "The fields on people's profile cards, and their order."
     }
   },
   "health": {
@@ -1843,7 +1848,8 @@
     },
     "ownerless": {
       "subject": "[BlueAdmin] The group {{group}} has no owner",
-      "body": "The group {{group}} you are a member of has no owner, so nobody can manage its members or renew it.\n\nWould you take it on? Reply to your administrators ({{from}}) and they will make you an owner.\n\n{{note}}"
+      "body": "The group {{group}} you are a member of has no owner, so nobody can manage its members or renew it.\n\nWould you take it on? Reply to your administrators ({{from}}) and they will make you an owner.\n\n{{note}}",
+      "linkBody": "The group {{group}} you are a member of has no owner, so nobody can manage its members or renew it.\n\nWould you take it on? Open this link to accept or decline:\n{{url}}\n\nThe link is for you only and works for {{days}} days. The first member who accepts becomes the owner.\n\nQuestions? Ask your administrators ({{from}}).\n\n{{note}}"
     }
   },
   "messages": {
@@ -2554,7 +2560,7 @@
     "renewed": "Group renewed",
     "ownerless": {
       "title": "Ownerless groups",
-      "help": "A group without an owner has nobody to manage its members or renew it. Choose how many members of each such group get an email asking them to take it on. When someone agrees, make them an owner in the group panel.",
+      "help": "A group without an owner has nobody to manage its members or renew it. Choose how many members of each such group get an email asking them to take it on. The email has a link to accept or decline; the first who accepts becomes the owner. For dynamic, synced and privileged groups the email asks them to answer you instead.",
       "members": "Members to email per group",
       "membersRule": "Enter a number from 1 to 90",
       "note": "Note from the admins (optional)",
@@ -3255,5 +3261,31 @@
     "deleteName": "Delete {{name}}",
     "deleteTitle": "Delete the theme {{name}}?",
     "deleteBody": "Its people see the next theme that fits, or the organization's branding."
+  },
+  "profileCard": {
+    "title": "Profile card",
+    "help": "Choose what people see when they open someone's profile card in the Blue apps, and in which order. The name and photo always show; a field with no value is left out.",
+    "usual": "The card shows the usual fields.",
+    "none": "Only the name and photo.",
+    "add": "Add a field",
+    "reset": "Use the usual fields",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Remove {{name}}",
+    "field": {
+      "jobTitle": "Job title",
+      "department": "Department",
+      "office": "Office",
+      "orgUnit": "Administrative unit",
+      "manager": "Manager",
+      "mail": "Email",
+      "businessPhone": "Office phone",
+      "mobilePhone": "Mobile phone",
+      "timeZone": "Time zone",
+      "pronouns": "Pronouns",
+      "namePronunciation": "Name pronunciation",
+      "employeeId": "Employee ID",
+      "employeeHireDate": "Hire date"
+    }
   }
 }
