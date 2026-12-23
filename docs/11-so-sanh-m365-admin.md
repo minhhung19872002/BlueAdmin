@@ -37,14 +37,14 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 7. Billing | 15 | 2 | 0 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 9 | 0 | 2 | 5 | 9 | 25 |
-| 10. Settings › Org settings › Services | 4 | 2 | 1 | 2 | 7 | 16 |
+| 10. Settings › Org settings › Services | 5 | 1 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 3 | 1 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **169** | **24** | **11** | **28** | **71** | **303** |
+| **Tổng** | **170** | **23** | **11** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -249,7 +249,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-167 | Billing > Licenses — Turn apps and services on or off | Có | Ô chọn ứng dụng khi gán ở trang Giấy phép, ở người và ở nhóm (BlueID 1.54, B-46). Mail, Chat, Drive, Office chưa khai ứng dụng con nên với các SKU đó chưa hiện | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-168 | Billing > Licenses — Unassign licenses | Có | Gỡ theo người, hàng loạt (A-010), theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Có | Thẻ "Errors and issues" ở trang Giấy phép: người, SKU, nhóm, nguyên nhân, từ lúc nào; "Check again" đọc lại (BlueID tính ngay lúc hỏi nên không có lệnh gán lại) (B-37; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46) | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Một phần | Thẻ "Requests": lọc theo trạng thái, duyệt (gán ngay, báo số chỗ trống) hoặc từ chối kèm lời nhắn; số yêu cầu chờ ở thẻ Giấy phép của trang chủ (BlueID 1.46, B-38; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46). Thiếu "Connect your request process" (thay bằng quy trình riêng của tổ chức) | L/microsoft-365/commerce/licenses/manage-license-requests |
+| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Một phần | Thẻ "Requests": lọc theo trạng thái, duyệt (gán ngay, báo số chỗ trống) hoặc từ chối kèm lời nhắn; số yêu cầu chờ ở thẻ Giấy phép của trang chủ (BlueID 1.46, B-38; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46). Thiếu "Connect your request process" (thay bằng quy trình riêng của tổ chức) — chờ B-49 | L/microsoft-365/commerce/licenses/manage-license-requests |
 | M-171 | Billing > Licenses — Auto-claim policy tab (Turn on setting, create policy) | Có | A-048 (B-23) | L/microsoft-365/commerce/licenses/manage-auto-claim-policies |
 | M-172 | Billing > Licenses — ISV app licences (Assign/Unassign) | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/licenses/manage-third-party-app-licenses |
 | M-173 | Billing > Bills & payments — Invoices tab (date range, Change billing account, Download invoice PDF) | Có | `/billing/bills` (A-044); chờ chọn nhà cung cấp thật (D17) | L/microsoft-365/commerce/billing-and-payments/view-your-bill-or-invoice |
@@ -312,7 +312,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-215 | Org settings > Services — Adoption Score | Một phần | Công tắc "Adoption score" ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo: tắt thì ẩn trang, API trả `adoption_score_off`, ghi `org.adoptionScore.update` (A-082, `Turning_the_adoption_score_off_hides_its_page_and_stops_reading_it`, E2E `Turns_the_adoption_score_off_and_on`); không có organizational messages | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
 | M-216 | Org settings > Services — Calendar | Chưa | Cài đặt BlueMail (P-MAIL-08) không có chia sẻ lịch ra ngoài — chờ P-MAIL-23 | L/microsoft-365/admin/manage/share-calendars-with-external-users |
 | M-217 | Org settings > Services — Loop | Ngoài phạm vi | Microsoft Loop | L/microsoft-365/loop/loop-components-configuration |
-| M-218 | Org settings > Services — Microsoft 365 Groups | Một phần | Khách (A-064); chính sách nhóm không chủ ở Nhóm › Chính sách (M-133) | L/microsoft-365/solutions/microsoft-365-guest-settings |
+| M-218 | Org settings > Services — Microsoft 365 Groups | Có | Dòng "Groups" ở Cài đặt › Dịch vụ mở Nhóm › Chính sách (đặt tên, hết hạn, nhóm không chủ M-133) và phần chủ nhóm mời khách (M-132); tìm được ở ô tìm cài đặt (2026-12-23, E2E `Searches_all_settings_and_opens_the_one_found`) | L/microsoft-365/solutions/microsoft-365-guest-settings |
 | M-219 | Org settings > Services — Microsoft 365 installation options | Cố ý khác | A-099 (D16): không cài ứng dụng máy | L/microsoft-365-apps/deploy/manage-software-download-settings-office-365 |
 | M-220 | Org settings > Services — Microsoft Edge site lists | Ngoài phạm vi | Microsoft Edge | L/deployedge/edge-ie-mode-cloud-site-list-mgmt |
 | M-221 | Org settings > Services — Microsoft Forms | Ngoài phạm vi | Microsoft Forms | L/microsoft-forms/administrator-settings-microsoft-forms |
@@ -557,6 +557,7 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-DRIVE-15)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-DRIVE-16)
 - **BlueOffice**
+  - M-170 — Billing > Licenses — Requests tab: Connect your request process (chờ B-49)
   - M-203 — Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) (chờ P-OFFICE-15)
   - M-204 — Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update (chờ P-OFFICE-15)
   - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-OFFICE-14)

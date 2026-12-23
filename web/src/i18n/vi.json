@@ -1763,7 +1763,9 @@
       "sender": "Gửi thông báo từ địa chỉ thuộc tên miền của bạn.",
       "supportAccess": "Duyệt phiên hỗ trợ trước khi mở.",
       "themes": "Màu và logo cho người của một số nhóm.",
-      "profileCard": "Các trường trên thẻ hồ sơ của mọi người và thứ tự của chúng."
+      "profileCard": "Các trường trên thẻ hồ sơ của mọi người và thứ tự của chúng.",
+      "groups": "Cách đặt tên, thời hạn và nhóm không có chủ.",
+      "groupGuests": "Khách mà chủ nhóm được thêm"
     }
   },
   "health": {

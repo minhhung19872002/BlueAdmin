@@ -19,6 +19,7 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
       keys.map(([k, setting]) => ({ label: t(k), section: t(section), path: setting ? `${path}?setting=${setting}` : path }));
     return [
       ...(services.data ?? []).map((s) => ({ label: s.name, section: t('nav.settings.services'), path: `/settings/services/${encodeURIComponent(s.key)}` })),
+      ...at('groupPolicy.groups', '/groups/policies', [['nav.groups.policies'], ['groupPolicy.naming'], ['groupPolicy.expiration'], ['groupPolicy.ownerless.title']]),
       ...at('nav.settings.security', '/settings/security', [
         ['nav.settings.security'],
         ['settings.security.passwordPolicy', 'passwordPolicy'],

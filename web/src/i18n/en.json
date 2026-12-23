@@ -1763,7 +1763,9 @@
       "sender": "Send notifications from an address of your domain.",
       "supportAccess": "Approve support sessions before they open.",
       "themes": "Colors and logos for the people of some groups.",
-      "profileCard": "The fields on people's profile cards, and their order."
+      "profileCard": "The fields on people's profile cards, and their order.",
+      "groups": "Names, expiration and groups without an owner.",
+      "groupGuests": "Guests that group owners may add"
     }
   },
   "health": {

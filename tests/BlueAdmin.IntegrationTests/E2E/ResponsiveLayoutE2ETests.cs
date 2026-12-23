@@ -92,8 +92,8 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
             foreach (var path in Paths)
             {
                 await page.GotoAsync(fx.BaseUrl + path);
-                await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 });
-                await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+                await PageWaits.HeadingAsync(page, path, fx.ServerLog);
+                await PageWaits.IdleAsync(page, path, fx.ServerLog);
                 await page.WaitForTimeoutAsync(250); // entry animations
                 foreach (var f in await page.EvaluateAsync<string[]>(MeasureScript)) faults.Add($"{path}: {f}");
                 if (!string.IsNullOrEmpty(shots))

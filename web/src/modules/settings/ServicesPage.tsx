@@ -1,7 +1,7 @@
 import { Spin, Table, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import type { Me } from '../../api/me';
+import { can, type Me } from '../../api/me';
 import { usePatchSettings, useProductSettings, useServices } from '../../api/products';
 import { DescriptorForm } from '../../components/DescriptorForm';
 import { SourceState } from '../../components/SourceState';
@@ -24,10 +24,25 @@ export function ServicesPage({ me }: { me: Me }) {
           size="middle"
           pagination={false}
           loading={services.isPending}
-          dataSource={services.data ?? []}
+          dataSource={[
+            // Groups belong to no product: their settings are BlueID's and BlueAdmin's (docs/11 M-218).
+            ...(can(me, 'GroupsRead') ? [{ key: '', name: t('groupPolicy.groups'), adminCenterUrl: null }] : []),
+            ...(services.data ?? []),
+          ]}
           columns={[
-            { title: t('settings.list.name'), render: (_, s) => <Link to={`/settings/services/${encodeURIComponent(s.key)}`}>{s.name}</Link> },
-            { title: t('settings.list.description'), render: (_, s) => <Typography.Text type="secondary">{t('settings.desc.service', { name: s.name })}</Typography.Text> },
+            { title: t('settings.list.name'), render: (_, s) => <Link to={s.key ? `/settings/services/${encodeURIComponent(s.key)}` : '/groups/policies'}>{s.name}</Link> },
+            { title: t('settings.list.description'), render: (_, s) =>
+                s.key ? (
+                  <Typography.Text type="secondary">{t('settings.desc.service', { name: s.name })}</Typography.Text>
+                ) : (
+                  <>
+                    <Typography.Text type="secondary">{t('settings.desc.groups')}</Typography.Text>
+                    <div>
+                      <Link to="/settings/security?setting=guests">{t('settings.desc.groupGuests')}</Link>
+                    </div>
+                  </>
+                ),
+            },
             {
               title: t('nav.admincenters'),
               render: (_, s) =>

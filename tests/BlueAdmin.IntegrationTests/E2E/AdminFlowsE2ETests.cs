@@ -36,7 +36,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     /// <summary>Serious and critical WCAG 2.1 AA violations axe finds on the page once it has settled.</summary>
     internal static async Task<List<string>> SeriousAxeViolationsAsync(IPage page)
     {
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await PageWaits.IdleAsync(page, "axe");
         await page.WaitForTimeoutAsync(400); // let entry animations settle so colours are final
         var result = await page.RunAxe(new AxeRunOptions { RunOnly = new RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
         return result.Violations.Where(v => v.Impact is "serious" or "critical")
@@ -681,6 +681,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.WaitForURLAsync(new Regex(@"/settings/security\?setting=passwordPolicy$"));
             await page.GetByRole(AriaRole.Heading, new() { Name = "Security & privacy", Level = 1, IncludeHidden = true }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Dialog, new() { Name = "Password policy" }).WaitForAsync(new() { Timeout = 20_000 });
+
+            // docs/11 M-218: Groups stand among the services, with who may add guests.
+            await page.GotoAsync(fx.BaseUrl + "/settings");
+            await page.GetByRole(AriaRole.Link, new() { Name = "Guests that group owners may add" }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"services with groups {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-services-groups.png") });
+            await page.GetByRole(AriaRole.Link, new() { Name = "Groups", Exact = true }).ClickAsync();
+            await page.WaitForURLAsync(new Regex("/groups/policies$"));
         }
         finally
         {

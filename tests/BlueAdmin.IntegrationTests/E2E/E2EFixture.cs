@@ -48,6 +48,7 @@ public sealed class E2EFixture : BlueAdminFixture
             ColorScheme = dark ? ColorScheme.Dark : ColorScheme.Light,
         });
         var page = await context.NewPageAsync();
+        PageWaits.Watch(page);
         await page.GotoAsync(BaseUrl + "/");
         await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
         if (user.Locale?.StartsWith("vi", StringComparison.Ordinal) == true)
