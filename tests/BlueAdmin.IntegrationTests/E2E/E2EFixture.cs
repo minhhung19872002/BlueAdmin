@@ -50,7 +50,7 @@ public sealed class E2EFixture : BlueAdminFixture
         var page = await context.NewPageAsync();
         PageWaits.Watch(page);
         await page.GotoAsync(BaseUrl + "/");
-        await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+        await PageWaits.HeadingAsync(page, "/ after signing in", ServerLog);
         if (user.Locale?.StartsWith("vi", StringComparison.Ordinal) == true)
         {
             // English is the default whatever the browser or BlueID profile says; a Vietnamese admin picks Vietnamese in settings.
@@ -62,7 +62,7 @@ public sealed class E2EFixture : BlueAdminFixture
                 if (!r.ok) throw new Error('prefs ' + r.status);
             }");
             await page.ReloadAsync();
-            await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            await PageWaits.HeadingAsync(page, "/ after signing in", ServerLog);
         }
         return page;
     }

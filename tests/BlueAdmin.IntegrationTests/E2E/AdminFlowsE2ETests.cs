@@ -1686,17 +1686,22 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByLabel("Location", new() { Exact = true }).FillAsync("Floor 2");
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, "room pane");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Save details" }).ClickAsync();
-            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
-            for (var i = 0; i < 40 && room.Capacity != 12; i++) await Task.Delay(250);
+            // The answer says whether it was saved: the notice is gone after three seconds, sooner than a busy machine may look.
+            async Task SaveAsync(string button)
+            {
+                var answer = await page.RunAndWaitForResponseAsync(() => page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync(),
+                    r => r.Request.Method == "PATCH" && r.Url.EndsWith("/api/users/" + room.Id, StringComparison.Ordinal), new() { Timeout = 20_000 });
+                answer.Status.Should().Be(200, "{0} answered {1}", answer.Request.PostData, await answer.TextAsync());
+            }
+
+            await SaveAsync("Save details");
             (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
             await page.GetByRole(AriaRole.Button, new() { Name = "Manage contact information" }).ClickAsync(new() { Timeout = 20_000 });
             var name = page.GetByLabel("Display name", new() { Exact = true });
             await name.FillAsync($"Room {tag} big");
             // docs/11 M-149: the room's phone is the user's office phone.
             await page.GetByLabel("Office phone", new() { Exact = true }).FillAsync("+84 24 1234 5678");
-            await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
-            for (var i = 0; i < 40 && room.DisplayName != $"Room {tag} big"; i++) await Task.Delay(250);
+            await SaveAsync("Save");
             (room.DisplayName, room.BusinessPhone).Should().Be(($"Room {tag} big", "+84 24 1234 5678"));
         }
         finally
