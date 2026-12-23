@@ -654,6 +654,12 @@ body,
   border-block-end: 1px solid var(--ba-border);
   padding-block-end: 8px;
 }
+/* A page whose commands or filters are one group: the same line under them. */
+.ba-page > .ba-toolbar {
+  display: flex;
+  border-block-end: 1px solid var(--ba-border);
+  padding-block-end: 8px;
+}
 .ba-command-row .ba-toolbar {
   margin-block: 0;
 }

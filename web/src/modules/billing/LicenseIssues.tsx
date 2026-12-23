@@ -65,7 +65,7 @@ export function LicenseErrors({ me }: { me: Me }) {
       {(cursors.length > 1 || page?.nextCursor) && (
         <Space className="ba-gap">
           <Button disabled={cursors.length === 1} onClick={() => setCursors((c) => c.slice(0, -1))}>
-            {t('common.back')}
+            {t('common.previous')}
           </Button>
           <Button disabled={!page?.nextCursor} onClick={() => page?.nextCursor && setCursors((c) => [...c, page.nextCursor])}>
             {t('common.next')}

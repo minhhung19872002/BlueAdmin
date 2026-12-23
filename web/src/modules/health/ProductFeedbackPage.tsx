@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
+  Drawer,
   Rate,
   Segmented,
   Select,
@@ -10,14 +11,18 @@ import {
   Tag,
   Typography,
 } from "antd";
+import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
+  feedbackExportUrl,
   feedbackKinds,
   moreFeedback,
   useProductFeedback,
   type FeedbackRow,
 } from "../../api/feedback";
 import { errorText } from "../../components/Gated";
+import { Fact, Facts } from "../../components/Facts";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
 import { FeedbackSummary } from "./FeedbackSummary";
@@ -36,7 +41,12 @@ export function ProductFeedbackPage() {
   const { t, i18n } = useTranslation();
   const [days, setDays] = useState(30);
   const [kind, setKind] = useState<string | null>(null);
-  const feedback = useProductFeedback(days, kind);
+  const [product, setProduct] = useState<string | null>(null);
+  const [open, setOpen] = useState<FeedbackRow | null>(null);
+  // Feedback and Insights are two tabs, as in the Microsoft 365 admin center.
+  const [params, setParams] = useSearchParams();
+  const insights = params.get("tab") === "insights";
+  const feedback = useProductFeedback(days, kind, product);
   const d = feedback.data;
   const [extra, setExtra] = useState<FeedbackRow[]>([]);
   const [cursors, setCursors] = useState<Record<string, string>>({});
@@ -76,6 +86,22 @@ export function ProductFeedbackPage() {
       <Typography.Paragraph type="secondary">
         {t("feedback.intro")}
       </Typography.Paragraph>
+      <Segmented
+        className="ba-pivot"
+        aria-label={t("nav.health.feedback")}
+        value={insights ? "insights" : "feedback"}
+        onChange={(v) => setParams(v === "insights" ? { tab: "insights" } : {})}
+        options={[
+          { value: "feedback", label: t("feedback.tab.feedback") },
+          { value: "insights", label: t("feedback.tab.insights") },
+        ]}
+      />
+      <div className="ba-command-row">
+      <Space className="ba-toolbar ba-commands" wrap>
+        <Button icon={<DownloadOutlined />} href={feedbackExportUrl(days, kind, product)}>
+          {t("feedback.export")}
+        </Button>
+      </Space>
       <Space className="ba-toolbar" wrap>
         <Segmented
           aria-label={t("feedback.period")}
@@ -98,7 +124,20 @@ export function ProductFeedbackPage() {
             label: t(`feedback.kinds.${k}`),
           }))}
         />
+        <Select
+          allowClear
+          className="ba-filter-select"
+          aria-label={t("feedback.col.product")}
+          placeholder={t("feedback.allProducts")}
+          value={product}
+          onChange={(v: string | undefined) => setProduct(v ?? null)}
+          options={["MAIL", "CHAT", "DRIVE", "OFFICE"].map((s) => ({
+            value: s,
+            label: t(`systems.${s}`),
+          }))}
+        />
       </Space>
+      </div>
       {feedback.isError && (
         <ErrorView
           error={feedback.error}
@@ -128,11 +167,11 @@ export function ProductFeedbackPage() {
             />
           ),
         )}
-      <FeedbackSummary rows={rows} />
+      {insights && <FeedbackSummary rows={rows} loading={feedback.isFetching} />}
       {moreError && (
         <Alert type="error" showIcon className="ba-gap" title={moreError} />
       )}
-      <div
+      {!insights && <div
         className="ba-table-scroll"
         tabIndex={0}
         role="region"
@@ -183,7 +222,9 @@ export function ProductFeedbackPage() {
               key: "text",
               render: (_, r) => (
                 <>
-                  <Typography.Paragraph>{r.item.text}</Typography.Paragraph>
+                  <Button type="link" className="ba-link-cell" onClick={() => setOpen(r)}>
+                    {r.item.text.length > 160 ? r.item.text.slice(0, 160) + "…" : r.item.text}
+                  </Button>
                   <Typography.Text type="secondary">
                     {[
                       r.item.areaLabel ?? r.item.area,
@@ -212,7 +253,7 @@ export function ProductFeedbackPage() {
             },
           ]}
         />
-      </div>
+      </div>}
       {Object.keys(cursors).length > 0 && (
         <Space className="ba-pager" wrap>
           {Object.keys(cursors).map((service) => (
@@ -226,6 +267,26 @@ export function ProductFeedbackPage() {
           ))}
         </Space>
       )}
+      <Drawer open={!!open} size={480} title={t("feedback.details")} onClose={() => setOpen(null)}>
+        {open && (
+          <>
+            <Typography.Paragraph className="ba-pre">{open.item.text}</Typography.Paragraph>
+            <Facts>
+              <Fact label={t("feedback.col.product")}>{open.serviceName}</Fact>
+              <Fact label={t("feedback.kind")}>{t(`feedback.kinds.${open.item.kind}`)}</Fact>
+              <Fact label={t("feedback.col.submitted")}>{new Date(open.item.submittedAt).toLocaleString(i18n.language)}</Fact>
+              <Fact label={t("feedback.col.rating")}>{open.item.rating === null ? t("feedback.notRated") : t("feedback.rating", { count: open.item.rating })}</Fact>
+              <Fact label={t("feedback.summary.area")}>{open.item.areaLabel ?? open.item.area ?? t("feedback.summary.noArea")}</Fact>
+              {(open.item.platform || open.item.appVersion) && (
+                <Fact label={t("feedback.app")}>{[open.item.platform, open.item.appVersion].filter(Boolean).join(" · ")}</Fact>
+              )}
+              <Fact label={t("feedback.col.from")}>
+                {open.item.user ? (open.item.user.userPrincipalName ?? open.item.user.displayName ?? open.item.user.id) : t("feedback.anonymous")}
+              </Fact>
+            </Facts>
+          </>
+        )}
+      </Drawer>
     </div>
   );
 }

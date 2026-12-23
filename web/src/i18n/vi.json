@@ -2581,7 +2581,16 @@
       "area": "Khu vực",
       "count": "Số góp ý",
       "average": "Điểm trung bình"
-    }
+    },
+    "tab": {
+      "feedback": "Góp ý",
+      "insights": "Tổng hợp"
+    },
+    "export": "Xuất CSV",
+    "allProducts": "Mọi sản phẩm",
+    "details": "Góp ý",
+    "notRated": "Không chấm điểm",
+    "app": "Ứng dụng"
   },
   "catalogReview": {
     "intro": "Nhà phát hành muốn đưa các ứng dụng này vào danh mục mà tổ chức khác xem. Hãy kiểm tên, nhà phát hành và địa chỉ trả về có khớp nhau không — ứng dụng giả danh là cách hay dùng để lừa người dùng cấp quyền.",

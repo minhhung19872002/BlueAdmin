@@ -2511,7 +2511,15 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByRole(AriaRole.Combobox, new() { Name = "Type" }).ClickAsync();
             await page.Locator(".ant-select-item-option-content").GetByText("Praise", new() { Exact = true }).ClickAsync();
             await page.GetByText("Large attachments do not open").WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
-            await page.GetByText("Search is fast").WaitForAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Search is fast" }).ClickAsync();
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Feedback" });
+            await panel.GetByText("Praise", new() { Exact = true }).WaitForAsync();
+            await AssertAccessibleAsync(page, $"feedback details {width}x{height}");
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+            await page.Locator(".ant-segmented-item-label", new() { HasText = "Insights" }).ClickAsync();
+            await page.GetByText("Average rating").WaitForAsync();
+            await AssertAccessibleAsync(page, $"feedback insights {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-feedback.png") });
         }
         finally
         {

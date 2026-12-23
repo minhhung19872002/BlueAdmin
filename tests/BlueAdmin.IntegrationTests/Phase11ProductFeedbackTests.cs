@@ -45,6 +45,14 @@ public sealed class Phase11ProductFeedbackTests(BlueAdminFixture fx)
             var more = await a.GetJsonAsync<JsonElement>("/api/health/feedback?service=MAIL&cursor=2");
             more.GetProperty("items").EnumerateArray().Single().GetProperty("item").GetProperty("text").GetString().Should().Be("Mail old");
 
+            var mailOnly = await a.GetJsonAsync<JsonElement>("/api/health/feedback?service=MAIL");
+            mailOnly.GetProperty("sources").EnumerateArray().Select(s => s.GetProperty("system").GetString()).Should().Equal("MAIL");
+            var csv = await a.Client.GetStringAsync("/api/health/feedback/export");
+            csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Should().HaveCount(5, "the header and every page of both products");
+            csv.Should().Contain("Mail old").And.Contain("Chat idea").And.NotContain("Too old");
+            csv.Split("\r\n").Single(l => l.Contains("Mail problem", StringComparison.Ordinal)).Should().EndWith(",", "the person did not allow contact");
+            (await a.GetAsync("/api/health/feedback/export?service=DRIVE")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+
             using var r = await fx.SignInAsync(reader);
             var problems = await r.GetJsonAsync<JsonElement>("/api/health/feedback?kind=PROBLEM");
             problems.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("item").GetProperty("kind").GetString()).Should().OnlyContain(k => k == "PROBLEM");

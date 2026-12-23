@@ -2581,7 +2581,16 @@
       "area": "Area",
       "count": "Feedback",
       "average": "Average rating"
-    }
+    },
+    "tab": {
+      "feedback": "Feedback",
+      "insights": "Insights"
+    },
+    "export": "Export to CSV",
+    "allProducts": "All products",
+    "details": "Feedback",
+    "notRated": "Not rated",
+    "app": "App"
   },
   "catalogReview": {
     "intro": "Publishers want these apps in the catalog other organizations browse. Check that the name, publisher and redirect addresses belong together — a look-alike app is a common way to trick people into granting access.",

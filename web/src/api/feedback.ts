@@ -40,7 +40,7 @@ export const feedbackKinds = ["PROBLEM", "SUGGESTION", "PRAISE"] as const;
 function url(
   days: number,
   kind: string | null,
-  service?: string,
+  service?: string | null,
   cursor?: string,
   to?: string,
 ) {
@@ -50,17 +50,19 @@ function url(
     to: end.toISOString(),
   });
   if (kind) qs.set("kind", kind);
-  if (service && cursor) {
-    qs.set("service", service);
-    qs.set("cursor", cursor);
-  }
+  if (service) qs.set("service", service);
+  if (cursor) qs.set("cursor", cursor);
   return "/api/health/feedback?" + qs.toString();
 }
 
-export function useProductFeedback(days: number, kind: string | null) {
+/** The whole period as CSV, with the filters of the page. */
+export const feedbackExportUrl = (days: number, kind: string | null, service: string | null) =>
+  url(days, kind, service).replace("/feedback?", "/feedback/export?");
+
+export function useProductFeedback(days: number, kind: string | null, service: string | null = null) {
   return useQuery({
-    queryKey: ["feedback", days, kind],
-    queryFn: ({ signal }) => http.get<ProductFeedback>(url(days, kind), signal),
+    queryKey: ["feedback", days, kind, service],
+    queryFn: ({ signal }) => http.get<ProductFeedback>(url(days, kind, service), signal),
   });
 }
 

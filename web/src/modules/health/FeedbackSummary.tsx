@@ -1,4 +1,4 @@
-import { Card, Table, Typography } from "antd";
+import { Table, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import type { FeedbackRow } from "../../api/feedback";
 
@@ -32,19 +32,20 @@ export function feedbackSummary(rows: FeedbackRow[], noArea: string): SummaryRow
   return [...by.values()].sort((a, b) => b.count - a.count || a.serviceName.localeCompare(b.serviceName));
 }
 
-export function FeedbackSummary({ rows }: { rows: FeedbackRow[] }) {
+export function FeedbackSummary({ rows, loading }: { rows: FeedbackRow[]; loading?: boolean }) {
   const { t, i18n } = useTranslation();
   const data = feedbackSummary(rows, t("feedback.summary.noArea"));
-  if (data.length === 0) return null;
   const n = (v: number) => v.toLocaleString(i18n.language);
   return (
-    <Card className="ba-gap" title={<h2 className="ba-card-title">{t("feedback.summary.title")}</h2>}>
+    <>
       <Typography.Paragraph type="secondary">{t("feedback.summary.help")}</Typography.Paragraph>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t("feedback.summary.title")}>
         <Table<SummaryRow>
           size="small"
           rowKey="key"
+          loading={loading}
           pagination={false}
+          locale={{ emptyText: t("feedback.none") }}
           dataSource={data}
           columns={[
             { title: t("feedback.summary.product"), dataIndex: "serviceName" },
@@ -61,6 +62,6 @@ export function FeedbackSummary({ rows }: { rows: FeedbackRow[] }) {
           ]}
         />
       </div>
-    </Card>
+    </>
   );
 }

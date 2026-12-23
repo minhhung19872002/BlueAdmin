@@ -29,6 +29,14 @@ public sealed class HealthController(ISender mediator) : ControllerBase
         [FromQuery] string? service, [FromQuery] string? cursor, CancellationToken ct) =>
         mediator.Send(new GetProductFeedback(from, to, kind, service, cursor), ct);
 
+    [HttpGet("feedback/export")]
+    [RequirePermission(Permission.FeedbackRead)]
+    public async Task<IActionResult> ExportFeedback([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? kind, [FromQuery] string? service, CancellationToken ct)
+    {
+        var csv = await mediator.Send(new ExportProductFeedback(from, to, kind, service), ct);
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"feedback-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     [HttpGet]
     [RequirePermission(Permission.HealthRead)]
     public Task<HealthDto> Get(CancellationToken ct) => mediator.Send(new GetServiceHealth(), ct);
