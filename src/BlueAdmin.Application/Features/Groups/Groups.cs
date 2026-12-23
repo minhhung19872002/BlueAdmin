@@ -13,7 +13,8 @@ public sealed record GroupCapabilities(Capability Create, Capability Edit, Capab
 public sealed record GroupListDto(SourceDto<IReadOnlyList<DirectoryGroup>> Groups, string? NextCursor, GroupCapabilities Capabilities);
 
 public sealed record GroupDetailDto(DirectoryGroup Group, SourceDto<IReadOnlyList<GroupMember>> Members, string? MembersNextCursor,
-    SourceDto<IReadOnlyList<GroupMember>> Owners, SourceDto<IReadOnlyList<string>> Licenses, GroupCapabilities Capabilities, string? OrgUnitName);
+    SourceDto<IReadOnlyList<GroupMember>> Owners, SourceDto<IReadOnlyList<string>> Licenses, GroupCapabilities Capabilities, string? OrgUnitName,
+    IReadOnlyList<GroupLicensePlans>? LicensePlans = null);
 
 /// <summary>Teams and groups list (spec 6.3): security, distribution, mail-enabled security, dynamic — filtered at BlueID (contract 8.2).</summary>
 public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor, bool Ownerless = false) : IRequest<GroupListDto>
@@ -147,12 +148,14 @@ public sealed class GetGroupHandler(IBlueIdDirectory directory, IBlueIdAdmin blu
         var licenses = blueIdAdmin.ListGroupLicensesAsync(r.Id, ct);
         var units = g.OrgUnitId is null ? null : Users.UnitRules.ReadAsync(blueIdAdmin, admin, ct);
         await Task.WhenAll(members, owners, licenses);
+        var plans = licenses.Result.Value is { Count: > 0 } ? (await blueIdAdmin.ListGroupLicensePlansAsync(r.Id, ct)).Value : null;
         return new GroupDetailDto(g,
             SourceDto.From(Systems.BlueId, members.Result.Map<IReadOnlyList<GroupMember>>(p => p.Items)), members.Result.Value?.NextCursor,
             SourceDto.From(Systems.BlueId, owners.Result.Map<IReadOnlyList<GroupMember>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, licenses.Result),
             GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled, g),
-            units is null ? null : (await units).Value?.FirstOrDefault(u => u.Id == g.OrgUnitId)?.Name);
+            units is null ? null : (await units).Value?.FirstOrDefault(u => u.Id == g.OrgUnitId)?.Name,
+            plans);
     }
 }
 
@@ -316,7 +319,7 @@ public sealed class ChangeGroupOwnerHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDir
     }
 }
 
-public sealed record ChangeGroupLicense(string GroupId, string Sku, bool Assign) : IRequest<IReadOnlyList<string>>;
+public sealed record ChangeGroupLicense(string GroupId, string Sku, bool Assign, IReadOnlyList<string>? DisabledPlans = null) : IRequest<IReadOnlyList<string>>;
 
 public sealed class ChangeGroupLicenseHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<ChangeGroupLicense, IReadOnlyList<string>>
 {
@@ -324,8 +327,20 @@ public sealed class ChangeGroupLicenseHandler(IBlueIdAdmin blueIdAdmin, IBlueIdD
     {
         if (r.Assign && !products.Products.SelectMany(p => p.Skus).Contains(r.Sku, StringComparer.Ordinal)) throw AppException.Invalid("license_sku_unknown", "sku");
         var group = (await directory.GetGroupAsync(r.GroupId, ct)).OrThrow();
-        (await blueIdAdmin.ChangeGroupLicenseAsync(r.GroupId, r.Sku, r.Assign, group.DisplayName, ct)).OrThrow();
+        (await blueIdAdmin.ChangeGroupLicenseAsync(r.GroupId, r.Sku, r.Assign, group.DisplayName, ct, r.DisabledPlans)).OrThrow();
         return (await blueIdAdmin.ListGroupLicensesAsync(r.GroupId, ct)).OrThrow();
+    }
+}
+
+/// <summary>The apps a group's license turns off for its members (docs/11 M-167, contract 1.54).</summary>
+public sealed record SetGroupLicensePlans(string GroupId, string Sku, IReadOnlyList<string> DisabledPlans) : IRequest<IReadOnlyList<GroupLicensePlans>>;
+
+public sealed class SetGroupLicensePlansHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<SetGroupLicensePlans, IReadOnlyList<GroupLicensePlans>>
+{
+    public async Task<IReadOnlyList<GroupLicensePlans>> Handle(SetGroupLicensePlans r, CancellationToken ct)
+    {
+        var group = (await directory.GetGroupAsync(r.GroupId, ct)).OrThrow();
+        return (await blueIdAdmin.SetGroupLicensePlansAsync(r.GroupId, r.Sku, r.DisabledPlans ?? [], group.DisplayName, ct)).OrThrow();
     }
 }
 

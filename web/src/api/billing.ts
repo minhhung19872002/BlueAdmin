@@ -14,6 +14,13 @@ export interface Subscription {
   expiresSoon: boolean;
   /** Planned by the platform operator, by date; missing from a BlueID before contract 1.50. */
   scheduledChanges?: ScheduledChange[] | null;
+  /** Apps inside the license (contract 1.54); empty when it has none. */
+  servicePlans?: ServicePlan[] | null;
+}
+
+export interface ServicePlan {
+  id: string;
+  name: string;
 }
 
 export interface ScheduledChange {
@@ -68,7 +75,16 @@ export interface Domain {
   unicodeName: string | null;
   verified: boolean;
   isDefault: boolean;
+  isPlatform?: boolean;
+  isFallback?: boolean;
   supportedServices: string[] | null;
+}
+
+/** Domains the platform gives out (contract 1.55): `{name}.{suffix}`. */
+export interface PlatformDomains {
+  suffix: string;
+  max: number;
+  used: number;
 }
 
 export interface DomainCapabilities {
@@ -173,7 +189,7 @@ export const usePurchaseRequest = () =>
   useMutation({ mutationFn: (body: PurchaseRequestBody) => http.post<{ id: string; number: string; responseDueAt: string }>('/api/billing/purchase-requests', body) });
 
 export const useDomainList = () =>
-  useQuery({ queryKey: ['domain-list'], queryFn: ({ signal }) => http.get<{ domains: Source<Domain[]>; capabilities: DomainCapabilities }>('/api/domains', signal) });
+  useQuery({ queryKey: ['domain-list'], queryFn: ({ signal }) => http.get<{ domains: Source<Domain[]>; capabilities: DomainCapabilities; platform: PlatformDomains | null }>('/api/domains', signal) });
 
 /** Add, verify, services, default, remove through BlueID /admin/v1/domains (contract 1.23, B-03). */
 export function useDomainAdmin() {
@@ -189,7 +205,12 @@ export function useDomainAdmin() {
     verify: useMutation({ mutationFn: (name: string) => http.post<Domain>(`${d(name)}/verify`), onSuccess: done }),
     services: useMutation({ mutationFn: (v: { name: string; services: string[] }) => http.patch<Domain>(d(v.name), { supportedServices: v.services }), onSuccess: done }),
     setDefault: useMutation({ mutationFn: (name: string) => http.post<Domain>(`${d(name)}/default`), onSuccess: done }),
-    remove: useMutation({ mutationFn: (name: string) => http.del<void>(d(name)), onSuccess: done }),
+    addPlatform: useMutation({ mutationFn: (name: string) => http.post<Domain>('/api/domains/platform', { name }), onSuccess: done }),
+    setFallback: useMutation({ mutationFn: (name: string) => http.post<Domain>(`${d(name)}/fallback`), onSuccess: done }),
+    remove: useMutation({
+      mutationFn: (v: { name: string; useFallback: boolean }) => http.del<void>(`${d(v.name)}${v.useFallback ? '?useFallback=true' : ''}`),
+      onSuccess: done,
+    }),
   };
 }
 

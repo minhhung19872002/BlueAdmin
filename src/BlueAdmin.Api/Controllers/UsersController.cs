@@ -275,12 +275,20 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return await mediator.Send(new ResetUserPassword(id, string.IsNullOrEmpty(body.Password) ? null : body.Password, body.MustChange), ct);
     }
 
-    public sealed record LicenseBody(string Sku);
+    public sealed record LicenseBody(string Sku, IReadOnlyList<string>? DisabledPlans = null);
+
+    public sealed record LicensePlansBody(IReadOnlyList<string> DisabledPlans);
 
     [HttpPost("{id}/licenses")]
     [RequirePermission(Permission.LicensesWrite)]
     public Task<IReadOnlyList<LicenseAssignment>> AssignLicense(string id, [FromBody] LicenseBody body, CancellationToken ct) =>
-        mediator.Send(new ChangeLicense(id, body.Sku, true), ct);
+        mediator.Send(new ChangeLicense(id, body.Sku, true, body.DisabledPlans), ct);
+
+    /// <summary>Turn apps of the license on or off: the whole list of those that are off (contract 1.54).</summary>
+    [HttpPut("{id}/licenses/{sku}")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<IReadOnlyList<LicenseAssignment>> SetPlans(string id, string sku, [FromBody] LicensePlansBody body, CancellationToken ct) =>
+        mediator.Send(new SetLicensePlans(id, sku, body.DisabledPlans), ct);
 
     [HttpDelete("{id}/licenses/{sku}")]
     [RequirePermission(Permission.LicensesWrite)]

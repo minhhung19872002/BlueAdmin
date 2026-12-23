@@ -30,13 +30,13 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 43 | 7 | 1 | 1 | 0 | 52 |
+| 3. Users | 45 | 5 | 1 | 1 | 0 | 52 |
 | 4. Teams & groups | 22 | 5 | 3 | 3 | 0 | 33 |
 | 5. Roles | 9 | 1 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
-| 7. Billing | 14 | 2 | 1 | 13 | 3 | 33 |
+| 7. Billing | 15 | 2 | 0 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
-| 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
+| 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 9 | 0 | 2 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 4 | 2 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 3 | 1 | 0 | 1 | 0 | 5 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **165** | **26** | **13** | **28** | **71** | **303** |
+| **Tổng** | **169** | **24** | **11** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -119,7 +119,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-057 | Users > Active users — Edit filter / ⋯ > Delete (custom view) | Có | Filters › "Update … with the current filter" và "Delete this filter" (đổi tên qua cùng hộp lưu); 2026-12-15, cùng phép thử với M-055 | L/microsoft-365/admin/add-users/add-users |
 | M-058 | Users > Active users — Search (list > 2,000 users) | Có | Ô tìm `users.search` (A-010) | L/microsoft-365/admin/add-users/add-users |
 | M-059 | Users > Add a user (wizard) — Step 1 Set up the basics | Có | A-011; `Phase2UsersTests.Add_user_with_license_end_to_end_and_products_provision` | L/microsoft-365/admin/add-users/add-users |
-| M-060 | Users > Add a user (wizard) — Step 2 Assign product licenses | Một phần | Chọn giấy phép, ghế còn lại (A-011); không tắt từng ứng dụng trong gói — chờ B-46 | L/microsoft-365/admin/add-users/add-users |
+| M-060 | Users > Add a user (wizard) — Step 2 Assign product licenses | Có | Chọn giấy phép, ghế còn lại (A-011); bật/tắt từng ứng dụng trong gói (BlueID 1.54, B-46) | L/microsoft-365/admin/add-users/add-users |
 | M-061 | Users > Add a user (wizard) — Step 3 Optional settings: Roles, Profile info | Có | Bước "Optional settings" chọn vai trò quản trị; quyền, đăng nhập còn mới và mã vai trò được kiểm trước khi tạo tài khoản; đăng nhập cũ thì sang BlueID rồi về bước Xem lại (2026-12-22, `A_new_person_gets_admin_roles_and_a_refusal_comes_before_the_account`, E2E `Gives_an_admin_role_while_adding_a_person`) | L/microsoft-365/admin/add-users/add-users |
 | M-062 | Users > Add a user (wizard) — Step 4 Review and finish > Finish adding | Có | Bước Xem lại → Xong (A-011) | L/microsoft-365/admin/add-users/add-users |
 | M-063 | Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user | Một phần | Trang Xong có **In** (chỉ in phần kết quả, kể cả mật khẩu hiện một lần), **Lưu thành mẫu** (tên miền, giấy phép, hồ sơ; A-018), **Thêm người khác**, Mở người dùng; E2E `Saves_a_user_template_and_adds_a_person_from_it` (2026-12-14). Còn thiếu gửi thông tin qua thư — Cố ý khác: BlueAdmin không gửi mật khẩu qua thư (D56/B-15) | L/microsoft-365/admin/add-users/add-users |
@@ -143,7 +143,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-081 | User pane > Account tab — Sign out of all sessions | Có | A-013 "Sign out of all sessions" | L/microsoft-365/admin/add-users/remove-former-employee-step-1 |
 | M-082 | User pane > Account tab — Groups > Manage groups > Assign memberships | Có | Nút "Manage groups" trong khung người: thêm vào/bỏ khỏi nhóm (trừ nhóm động) qua API thành viên nhóm, có kiểm toán; E2E `Adds_a_person_to_a_group_and_takes_them_out_from_their_panel` (2026-12-14) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
 | M-083 | User pane > Account tab — Roles > Manage roles | Có | Nút "Manage roles" trong khung người: gán/bỏ vai trò toàn tenant (vai trò theo đơn vị tổ chức đổi ở trang Vai trò), BlueID quyết định ai được gán gì; E2E `Assigns_and_removes_an_admin_role_from_the_persons_panel` (2026-12-14) | L/microsoft-365/admin/add-users/admin-roles-page |
-| M-084 | User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes | Một phần | Gán/gỡ giấy phép (A-013, A-041); không bật/tắt ứng dụng trong gói — chờ B-46 | L/microsoft-365/admin/manage/assign-licenses-to-users |
+| M-084 | User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes | Có | Gán/gỡ giấy phép (A-013, A-041); bật/tắt từng ứng dụng trong gói (BlueID 1.54, B-46; 2026-12-23, `Phase11LicensePlansTests`, E2E `Turns_apps_of_a_license_off_for_a_person_and_adds_a_platform_domain`) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-085 | User pane > Mail tab — Read and manage permissions | Một phần | Quyền hộp thư chỉ cho tài khoản tài nguyên (thẻ BlueMail, P-MAIL-04) — chờ P-MAIL-19 | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
 | M-086 | User pane > Mail tab — Send as permissions | Một phần | Như trên: "gửi với tư cách" chỉ cho tài nguyên (P-MAIL-04) — chờ P-MAIL-19 | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
 | M-087 | User pane > Mail tab — Send on behalf of permissions | Một phần | Như trên: "gửi thay" chỉ cho tài nguyên (P-MAIL-04) — chờ P-MAIL-19 | L/microsoft-365/admin/add-users/give-mailbox-permissions-to-another-user |
@@ -246,7 +246,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-164 | Subscription details — Delete subscription | Cố ý khác | Người điều hành quản gói (`/admin/v1/platform`, A-102) | L/microsoft-365/commerce/close-your-account |
 | M-165 | Storage — SharePoint/OneDrive storage options (pay-as-you-go or packs) | Cố ý khác | D17: dung lượng không bán riêng; hạn mức đặt ở BlueDrive (A-027) | L/microsoft-365/commerce/add-storage-space |
 | M-166 | Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once) | Có | Nút "Gán" trên từng SKU ở trang Giấy phép: chọn tối đa 20 người và nhóm; người qua việc nền hàng loạt, nhóm qua gán theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-167 | Billing > Licenses — Turn apps and services on or off | Chưa | SKU Blue không tách ứng dụng con — chờ B-46 | L/microsoft-365/admin/manage/assign-licenses-to-users |
+| M-167 | Billing > Licenses — Turn apps and services on or off | Có | Ô chọn ứng dụng khi gán ở trang Giấy phép, ở người và ở nhóm (BlueID 1.54, B-46). Mail, Chat, Drive, Office chưa khai ứng dụng con nên với các SKU đó chưa hiện | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-168 | Billing > Licenses — Unassign licenses | Có | Gỡ theo người, hàng loạt (A-010), theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Có | Thẻ "Errors and issues" ở trang Giấy phép: người, SKU, nhóm, nguyên nhân, từ lúc nào; "Check again" đọc lại (BlueID tính ngay lúc hỏi nên không có lệnh gán lại) (B-37; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Một phần | Thẻ "Requests": lọc theo trạng thái, duyệt (gán ngay, báo số chỗ trống) hoặc từ chối kèm lời nhắn; số yêu cầu chờ ở thẻ Giấy phép của trang chủ (BlueID 1.46, B-38; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46). Thiếu "Connect your request process" (thay bằng quy trình riêng của tổ chức) | L/microsoft-365/commerce/licenses/manage-license-requests |
@@ -284,7 +284,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-192 | Settings > Domains — Status column + ⋯ > Check health | Có | Kiểm DNS ngay, trạng thái (A-050) | L/microsoft-365/admin/get-help-with-domains/find-and-fix-issues |
 | M-193 | Settings > Domains — Set as default | Có | Đặt mặc định (A-050) | L/microsoft-365/admin/setup/domains-faq |
 | M-194 | Domain properties — Remove domain | Có | Gỡ, chặn khi còn dùng (A-050) | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
-| M-195 | Domain properties — Add onmicrosoft domain / Make fallback domain | Chưa | Chưa thêm/đổi tên miền dự phòng của nền tảng — chờ B-48 | L/microsoft-365/admin/setup/add-or-replace-your-onmicrosoftcom-domain |
+| M-195 | Domain properties — Add onmicrosoft domain / Make fallback domain | Có | Thêm tên miền nền tảng, đặt làm dự phòng, gỡ tên miền mặc định về dự phòng (BlueID 1.55, B-48; `Phase11LicensePlansTests`) | L/microsoft-365/admin/setup/add-or-replace-your-onmicrosoftcom-domain |
 | M-196 | Domain properties — Transfer domain / Registration tab / Complete domain transfer | Cố ý khác | A-052: không bán nên không chuyển tên miền | L/microsoft-365/admin/get-help-with-domains/transfer-a-domain-from-microsoft-to-another-host |
 | M-197 | Domains — DNS records reference (any DNS host, per registrar) | Có | Bảng DNS gộp mọi sản phẩm, tải zone (A-050) | L/microsoft-365/admin/get-help-with-domains/create-dns-records-at-any-dns-hosting-provider |
 | M-198 | Settings > Search & intelligence — Microsoft Search admin portal | Ngoài phạm vi | Microsoft Search (A-098, D16) | L/microsoftsearch/setup-microsoft-search |
@@ -528,13 +528,9 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-34).
 
 - **BlueID**
-  - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (chờ B-46)
-  - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (chờ B-46)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
   - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
-  - M-167 — Billing > Licenses — Turn apps and services on or off (chờ B-46)
-  - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (chờ B-48)
 - **BlueMail**
   - M-085 — User pane > Mail tab — Read and manage permissions (chờ P-MAIL-19)
   - M-086 — User pane > Mail tab — Send as permissions (chờ P-MAIL-19)

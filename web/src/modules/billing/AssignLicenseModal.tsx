@@ -7,6 +7,8 @@ import type { Capability } from '../../api/users';
 import { useUserMutations } from '../../api/users';
 import type { GroupList } from '../../api/groups';
 import { useGroupAdmin } from '../../api/groups';
+import type { ServicePlan } from '../../api/billing';
+import { ServicePlans } from '../../components/ServicePlans';
 import { UserPicker } from '../../components/UserPicker';
 import { errorText } from '../../components/Gated';
 import { OperationProgress } from '../users/OperationProgress';
@@ -15,7 +17,7 @@ import { OperationProgress } from '../users/OperationProgress';
 export const MAX_ASSIGN = 20;
 
 /** Assign one SKU to up to 20 people and groups from the Licenses page (docs/11 M-166). People go through the bulk job; groups one call each. */
-export function AssignLicenseModal({ sku, groupLicensing, onClose }: { sku: string; groupLicensing: Capability; onClose: () => void }) {
+export function AssignLicenseModal({ sku, plans, groupLicensing, onClose }: { sku: string; plans?: ServicePlan[] | null; groupLicensing: Capability; onClose: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const users = useUserMutations();
@@ -23,6 +25,7 @@ export function AssignLicenseModal({ sku, groupLicensing, onClose }: { sku: stri
   const [userIds, setUserIds] = useState<string[]>([]);
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [groupSearch, setGroupSearch] = useState('');
+  const [off, setOff] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [operationId, setOperationId] = useState<string | null>(null);
   const found = useQuery({
@@ -40,7 +43,7 @@ export function AssignLicenseModal({ sku, groupLicensing, onClose }: { sku: stri
       let failed = 0;
       for (const id of groupIds) {
         try {
-          await groups.license.mutateAsync({ id, sku, assign: true });
+          await groups.license.mutateAsync({ id, sku, assign: true, disabledPlans: off });
         } catch {
           failed++;
         }
@@ -50,7 +53,7 @@ export function AssignLicenseModal({ sku, groupLicensing, onClose }: { sku: stri
         else void message.success(t('billing.assign.groupsDone', { count: groupIds.length }));
       }
       if (userIds.length) {
-        const op = await users.bulk.mutateAsync({ action: 'assignLicense', userIds, sku });
+        const op = await users.bulk.mutateAsync({ action: 'assignLicense', userIds, sku, disabledPlans: off });
         setOperationId(op.id);
       } else onClose();
     } catch (e) {
@@ -92,6 +95,11 @@ export function AssignLicenseModal({ sku, groupLicensing, onClose }: { sku: stri
               options={groupOptions}
               loading={found.isFetching}
             />
+          </Form.Item>
+        )}
+        {!!plans?.length && (
+          <Form.Item label={t('billing.apps.choose')}>
+            <ServicePlans name={sku} plans={plans} off={off} onChange={setOff} />
           </Form.Item>
         )}
       </Form>

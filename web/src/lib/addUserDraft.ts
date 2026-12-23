@@ -5,6 +5,8 @@
 export interface AddUserDraft {
   basics: { givenName?: string; familyName?: string; displayName: string; userNameLocalPart: string; domain: string; passwordMode: 'auto' | 'manual'; forceChange: boolean };
   licenses: string[];
+  /** Apps turned off, by license. */
+  plansOff?: Record<string, string[]>;
   profile: Record<string, string | undefined>;
   roles: string[];
 }

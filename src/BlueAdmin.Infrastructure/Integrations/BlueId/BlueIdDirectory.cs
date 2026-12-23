@@ -80,9 +80,13 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
             ? await blueIdAdmin.UserLicensesAsync(id, ct)
             : (await Get("/users/" + Q(id) + "/licenses", ct)).As<Page<LicenseAssignment>>();
 
-    public async Task<SourceResult<Page<LicenseAssignment>>> AssignLicenseAsync(string id, string sku, string? displayName, CancellationToken ct) =>
-        (await Write(HttpMethod.Post, "/users/" + Q(id) + "/licenses", new { sku },
-            new AuditInfo("license.assign", "user", id, displayName, new Dictionary<string, string> { ["sku"] = sku }), ct)).As<Page<LicenseAssignment>>();
+    public async Task<SourceResult<Page<LicenseAssignment>>> AssignLicenseAsync(string id, string sku, string? displayName, CancellationToken ct, IReadOnlyList<string>? disabledPlans = null) =>
+        (await Write(HttpMethod.Post, "/users/" + Q(id) + "/licenses", LicenseBody.For(sku, disabledPlans),
+            new AuditInfo("license.assign", "user", id, displayName, LicenseBody.Details(sku, disabledPlans)), ct)).As<Page<LicenseAssignment>>();
+
+    public async Task<SourceResult<Page<LicenseAssignment>>> SetLicensePlansAsync(string id, string sku, IReadOnlyList<string> disabledPlans, CancellationToken ct) =>
+        (await Write(HttpMethod.Put, "/users/" + Q(id) + "/licenses/" + Q(sku), new { disabledPlans },
+            new AuditInfo("license.plans", "user", id, null, LicenseBody.Details(sku, disabledPlans)), ct)).As<Page<LicenseAssignment>>();
 
     public async Task<SourceResult<Page<LicenseAssignment>>> RemoveLicenseAsync(string id, string sku, string? displayName, CancellationToken ct) =>
         (await Write(HttpMethod.Delete, "/users/" + Q(id) + "/licenses/" + Q(sku), null,

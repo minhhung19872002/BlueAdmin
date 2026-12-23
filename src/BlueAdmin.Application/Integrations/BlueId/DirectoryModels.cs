@@ -25,6 +25,9 @@ public sealed record Subscription
 
     /// <summary>Changes the platform operator has planned, by date (contract 1.50, B-41); null from an older BlueID.</summary>
     public IReadOnlyList<ScheduledChange>? ScheduledChanges { get; init; }
+
+    /// <summary>Apps inside the license that can be turned off one by one (contract 1.54, B-46); empty when it has none, null from an older BlueID.</summary>
+    public IReadOnlyList<ServicePlan>? ServicePlans { get; init; }
 }
 
 /// <summary>
@@ -265,6 +268,12 @@ public sealed record AdminDomain
     public bool Verified { get; init; }
     public DateTimeOffset? VerifiedAt { get; init; }
     public bool IsDefault { get; init; }
+
+    /// <summary>Given by the platform, no DNS needed (contract 1.55, B-48).</summary>
+    public bool IsPlatform { get; init; }
+
+    /// <summary>The platform domain the organization always keeps.</summary>
+    public bool IsFallback { get; init; }
     public bool Federated { get; init; }
     public string? VerificationRecord { get; init; }
     public IReadOnlyList<string>? SupportedServices { get; init; }
@@ -411,7 +420,25 @@ public sealed record SupportSessionStart(string? Url, DateTimeOffset? EndsAt, Su
 public sealed record LicenseRequest(string Id, string UserId, string? UserPrincipalName, string? DisplayName, string Sku, string? Reason, DateTimeOffset RequestedAt,
     string Status, DateTimeOffset? DecidedAt, string? DecisionMessage);
 
-public sealed record LicenseAssignment(string Sku, string? Resource, IReadOnlyList<string>? AssignedVia);
+public sealed record LicenseAssignment(string Sku, string? Resource, IReadOnlyList<string>? AssignedVia)
+{
+    /// <summary>The license's apps and whether any of its assignments turns them on (contract 1.54, B-46); null from an older BlueID.</summary>
+    public IReadOnlyList<LicensePlan>? Plans { get; init; }
+
+    /// <summary>What the direct assignment turns off; null without a direct assignment.</summary>
+    public IReadOnlyList<string>? DisabledPlans { get; init; }
+}
+
+/// <summary>An app inside a license (contract 1.54, B-46).</summary>
+public sealed record ServicePlan(string Id, string Name);
+
+public sealed record LicensePlan(string Id, string Name, bool Enabled);
+
+/// <summary>A group's license with its apps and those the group turns off.</summary>
+public sealed record GroupLicensePlans(string Sku, IReadOnlyList<ServicePlan>? Plans, IReadOnlyList<string>? DisabledPlans);
+
+/// <summary>Domains the platform gives out (contract 1.55, B-48): <c>{name}.{Suffix}</c>; no suffix = it gives none.</summary>
+public sealed record PlatformDomainInfo(string? Suffix, int Max, int Used);
 
 public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, long? Count = null);
 

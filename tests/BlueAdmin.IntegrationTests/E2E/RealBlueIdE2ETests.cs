@@ -29,6 +29,15 @@ public sealed class BlueIdDevOperatorFactAttribute : FactAttribute
 }
 
 /// <summary>Needs BlueMail's dev API on the host too (BlueMail scripts/dev-run.sh api; products.env BASEURL host.docker.internal:5080).</summary>
+public sealed class BlueIdDevSampleFactAttribute : FactAttribute
+{
+    public BlueIdDevSampleFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")) || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_MAIL_API")))
+            Skip = "Set BA_E2E_BLUEID_URL and BA_E2E_MAIL_API to run against BlueID dev with the SKU sample.standard.";
+    }
+}
+
 public sealed class BlueMailDevFactAttribute : FactAttribute
 {
     public BlueMailDevFactAttribute()
@@ -411,6 +420,101 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
                 await CallAsync(page, "DELETE", path);
                 // A unit is not empty while someone deleted could still come back to it.
                 if (path.StartsWith("/api/users/", StringComparison.Ordinal)) await CallAsync(page, "DELETE", path + "/permanent");
+            }
+        }
+        await page.Context.CloseAsync();
+    }
+
+    /// <summary>
+    /// Contract 1.52 to 1.55 (B-44, B-45, B-46, B-48). Needs a stack that knows the SKU sample.standard (the only one with apps at BlueID dev)
+    /// and sends mail to BlueID dev's mail catcher; its HTTP API is BA_E2E_MAIL_API.
+    /// </summary>
+    [BlueIdDevSampleFact]
+    public async Task Profile_card_owner_links_license_apps_and_platform_domains_round_trip_at_BlueID()
+    {
+        var mailApi = Environment.GetEnvironmentVariable("BA_E2E_MAIL_API")!.TrimEnd('/');
+        const string Sku = "sample.standard";
+        const string Card = "/api/settings/security/blueid/profile-card";
+        var tag = "ba" + Guid.NewGuid().ToString("N")[..6];
+        var page = await SignInAsync("admin@bluemail.test");
+        async Task<(int Status, JsonElement Body)> CallAsync(string method, string path, object? body = null)
+        {
+            var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await page.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {(path == "/api/users" ? "" : text[..Math.Min(500, text.Length)])}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        async Task<JsonElement> CardAsync() => (await CallAsync("GET", "/api/settings/security")).Body.GetProperty("profileCard");
+        static IEnumerable<string?> Ids(JsonElement list) => list.EnumerateArray().Select(x => x.GetString());
+
+        var cardBefore = await CardAsync();
+        cardBefore.GetProperty("state").GetString().Should().Be("Ok", "GET policies/profile-card (1.52)");
+        var cleanup = new Stack<string>();
+        try
+        {
+            // 1.52: the fields of the profile card, in order.
+            (await CallAsync("PUT", Card, new { values = new { fields = new[] { "mail", "jobTitle" } } })).Status.Should().Be(200);
+            Ids((await CardAsync()).GetProperty("value").GetProperty("fields")).Should().Equal("mail", "jobTitle");
+
+            // 1.54: apps of a license, for a new person, then changed; then for a group.
+            var plans = (await CallAsync("GET", "/api/users/license-options")).Body.GetProperty("seats").GetProperty("value").EnumerateArray()
+                .Single(s => s.GetProperty("sku").GetString() == Sku).GetProperty("servicePlans").EnumerateArray().Select(p => p.GetProperty("id").GetString()!).ToList();
+            plans.Should().HaveCountGreaterThan(1);
+            var made = await CallAsync("POST", "/api/users", new
+            {
+                userNameLocalPart = tag, domain = "bluemail.test", displayName = "Apps " + tag, licenses = new[] { Sku }, disabledPlans = new Dictionary<string, string[]> { [Sku] = [plans[0]] },
+                password = new { mode = "auto", forceChange = true },
+            });
+            made.Status.Should().Be(201);
+            var userId = made.Body.GetProperty("user").GetProperty("id").GetString()!;
+            cleanup.Push("/api/users/" + userId);
+            made.Body.GetProperty("steps").EnumerateArray().Should().Contain(s => s.GetProperty("step").GetString() == "license:" + Sku && s.GetProperty("state").GetString() == "Ok");
+            async Task<JsonElement> LicenseAsync() => (await CallAsync("GET", "/api/users/" + userId)).Body.GetProperty("licenses").GetProperty("value").EnumerateArray().Single(l => l.GetProperty("sku").GetString() == Sku);
+            Ids((await LicenseAsync()).GetProperty("disabledPlans")).Should().Equal(plans[0]);
+            (await CallAsync("PUT", $"/api/users/{userId}/licenses/{Sku}", new { disabledPlans = new[] { plans[1] } })).Status.Should().Be(200);
+            (await LicenseAsync()).GetProperty("plans").EnumerateArray().Where(p => !p.GetProperty("enabled").GetBoolean()).Select(p => p.GetProperty("id").GetString()).Should().Equal(plans[1]);
+            (await CallAsync("PUT", $"/api/users/{userId}/licenses/{Sku}", new { disabledPlans = new[] { "nope" } })).Body.GetProperty("code").GetString().Should().Be("service_plan_unknown");
+
+            var groupId = (await CallAsync("POST", "/api/groups", new { displayName = "BlueAdmin " + tag, type = "SECURITY", membership = "ASSIGNED" })).Body.GetProperty("id").GetString()!;
+            cleanup.Push("/api/groups/" + groupId);
+            (await CallAsync("POST", $"/api/groups/{groupId}/licenses", new { sku = Sku, disabledPlans = new[] { plans[0] } })).Status.Should().Be(200);
+            (await CallAsync("PUT", $"/api/groups/{groupId}/licenses/{Sku}", new { disabledPlans = new[] { plans[1] } })).Status.Should().Be(200);
+            Ids((await CallAsync("GET", "/api/groups/" + groupId)).Body.GetProperty("licensePlans")[0].GetProperty("disabledPlans")).Should().Equal(plans[1]);
+
+            // 1.53: the member of a group nobody owns gets a link of their own.
+            (await CallAsync("POST", $"/api/groups/{groupId}/members", new { type = "user", id = userId })).Status.Should().Be(204);
+            var owners = (await CallAsync("GET", "/api/groups/" + groupId)).Body.GetProperty("owners").GetProperty("value");
+            foreach (var o in owners.EnumerateArray()) (await CallAsync("DELETE", $"/api/groups/{groupId}/owners/{o.GetProperty("id").GetString()}")).Status.Should().Be(204);
+            (await CallAsync("POST", "/api/groups/ownerless-policy/notify")).Status.Should().BeOneOf(200, 202);
+            using var http = new HttpClient();
+            var mail = "";
+            for (var i = 0; i < 60 && mail.Length == 0; i++)
+            {
+                await Task.Delay(1000);
+                var found = JsonDocument.Parse(await http.GetStringAsync($"{mailApi}/api/v1/search?query=" + Uri.EscapeDataString($"subject:{tag}"))).RootElement.GetProperty("messages");
+                if (found.GetArrayLength() > 0) mail = JsonDocument.Parse(await http.GetStringAsync($"{mailApi}/api/v1/message/{found[0].GetProperty("ID").GetString()}")).RootElement.GetProperty("Text").GetString()!;
+            }
+
+            mail.Should().Contain("https://id.blue.test:54443/", "the link opens at BlueID");
+
+            // 1.55: read only here; the first platform domain of an organization can never be removed.
+            var domains = (await CallAsync("GET", "/api/domains")).Body;
+            domains.GetProperty("platform").GetProperty("suffix").GetString().Should().NotBeNullOrEmpty();
+            (await CallAsync("POST", "/api/domains/platform", new { name = "admin" })).Status.Should().BeOneOf(400, 409);
+            (await CallAsync("POST", "/api/domains/bluemail.test/fallback")).Body.GetProperty("code").GetString().Should().Be("domain_not_platform");
+        }
+        finally
+        {
+            // No list = the usual fields again.
+            var usual = cardBefore.GetProperty("value").GetProperty("isDefault").GetBoolean();
+            await CallAsync("PUT", Card, new { values = new { fields = usual ? null : Ids(cardBefore.GetProperty("value").GetProperty("fields")).ToArray() } });
+            (await CardAsync()).GetProperty("value").GetProperty("isDefault").GetBoolean().Should().Be(usual);
+            while (cleanup.TryPop(out var path))
+            {
+                await CallAsync("DELETE", path);
+                await CallAsync("DELETE", path + "/permanent");
             }
         }
         await page.Context.CloseAsync();

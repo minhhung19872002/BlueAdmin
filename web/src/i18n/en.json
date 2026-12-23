@@ -585,7 +585,17 @@
     "profile_card_field_invalid": "One of these fields is no longer available. Reload the page.",
     "no_members_with_email": "No member has an email address.",
     "no_members_to_ask": "No member can be asked now: they declined lately, or are guests or blocked.",
-    "group_has_owner": "The group has an owner now."
+    "group_has_owner": "The group has an owner now.",
+    "slug_invalid": "Use lowercase letters, numbers and hyphens, at most 63 characters.",
+    "slug_reserved": "The platform uses that name. Choose another one.",
+    "domain_taken": "Another organization has or had that name. Choose another one.",
+    "domain_exists": "Your organization already has this domain.",
+    "platform_domain_limit": "Your organization has as many platform domains as it can.",
+    "platform_domain_unavailable": "The platform doesn't give out domains.",
+    "domain_not_platform": "Only a domain from the platform can be the fallback.",
+    "domain_is_fallback": "Make another platform domain the fallback first.",
+    "license_not_assigned": "The license is no longer assigned.",
+    "service_plan_unknown": "An app isn't part of this license any more. Refresh and try again."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1396,6 +1406,14 @@
         "subscription_not_active": "The subscription is not active.",
         "subscription_exists": "The organization already has that subscription."
       }
+    },
+    "apps": {
+      "of": "Apps in {{name}}",
+      "choose": "Apps in this license",
+      "on_one": "{{on}} of {{count}} app on",
+      "on_other": "{{on}} of {{count}} apps on",
+      "onByGroup": "Still on through a group: {{names}}",
+      "without": "{{sku}} without {{names}}"
     }
   },
   "domains": {
@@ -1451,6 +1469,20 @@
       "label": "Filter by status",
       "all": "All statuses",
       "search": "Search domains"
+    },
+    "platform": {
+      "add": "Add a platform domain",
+      "addOk": "Add",
+      "help": "A domain from the platform is verified at once: there is nothing to prove. Your organization has {{used}} of {{max}}.",
+      "name": "Name",
+      "suffix": "The domain will be this name followed by .{{suffix}}",
+      "added": "{{name}} is ready",
+      "fallback": "Fallback",
+      "setFallback": "Make fallback",
+      "nowFallback": "{{name}} is now the fallback domain",
+      "fallbackHelp": "This is the fallback domain. Your organization always keeps it; to remove it, make another platform domain the fallback first.",
+      "removeDefaultBody": "This is the default domain. {{fallback}} becomes the default instead. A domain still used by people or addresses can't be removed.",
+      "dns": "The platform runs the DNS of this domain. If a product needs a record below, ask the platform operator."
     }
   },
   "setup": {

@@ -148,11 +148,19 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
-    public sealed record LicenseBody(string Sku);
+    public sealed record LicenseBody(string Sku, IReadOnlyList<string>? DisabledPlans = null);
+
+    public sealed record LicensePlansBody(IReadOnlyList<string> DisabledPlans);
 
     [HttpPost("{id}/licenses")]
     [RequirePermission(Permission.LicensesWrite)]
-    public Task<IReadOnlyList<string>> AssignLicense(string id, [FromBody] LicenseBody body, CancellationToken ct) => mediator.Send(new ChangeGroupLicense(id, body.Sku, true), ct);
+    public Task<IReadOnlyList<string>> AssignLicense(string id, [FromBody] LicenseBody body, CancellationToken ct) => mediator.Send(new ChangeGroupLicense(id, body.Sku, true, body.DisabledPlans), ct);
+
+    /// <summary>Turn apps of the license on or off: the whole list of those that are off (contract 1.54).</summary>
+    [HttpPut("{id}/licenses/{sku}")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<IReadOnlyList<GroupLicensePlans>> SetPlans(string id, string sku, [FromBody] LicensePlansBody body, CancellationToken ct) =>
+        mediator.Send(new SetGroupLicensePlans(id, sku, body.DisabledPlans), ct);
 
     [HttpDelete("{id}/licenses/{sku}")]
     [RequirePermission(Permission.LicensesWrite)]

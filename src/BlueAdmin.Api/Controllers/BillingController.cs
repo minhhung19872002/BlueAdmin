@@ -132,15 +132,23 @@ public sealed class DomainsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.DomainsWrite)]
     public async Task<AdminDomain> SetDefault(string domain, CancellationToken ct) => (await mediator.Send(new ChangeDomain(domain, "default", null), ct))!;
 
+    [HttpPost("{domain}/fallback")]
+    [RequirePermission(Permission.DomainsWrite)]
+    public async Task<AdminDomain> SetFallback(string domain, CancellationToken ct) => (await mediator.Send(new ChangeDomain(domain, "fallback", null), ct))!;
+
+    [HttpPost("platform")]
+    [RequirePermission(Permission.DomainsWrite)]
+    public Task<AdminDomain> AddPlatform([FromBody] AddPlatformDomain body, CancellationToken ct) => mediator.Send(body, ct);
+
     [HttpGet("{domain}/usage")]
     [RequirePermission(Permission.DomainsRead)]
     public Task<DomainUsage> Usage(string domain, CancellationToken ct) => mediator.Send(new GetDomainUsage(domain), ct);
 
     [HttpDelete("{domain}")]
     [RequirePermission(Permission.DomainsWrite)]
-    public async Task<IActionResult> Remove(string domain, CancellationToken ct)
+    public async Task<IActionResult> Remove(string domain, [FromQuery] bool useFallback, CancellationToken ct)
     {
-        await mediator.Send(new ChangeDomain(domain, "remove", null), ct);
+        await mediator.Send(new ChangeDomain(domain, "remove", null, useFallback), ct);
         return NoContent();
     }
 

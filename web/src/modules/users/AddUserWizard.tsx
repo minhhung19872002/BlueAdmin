@@ -7,6 +7,7 @@ import { ApiError, signInUrl } from '../../api/client';
 import { useRoles } from '../../api/groups';
 import { can, type Me } from '../../api/me';
 import { dropDraft, keepDraft, readDraft } from '../../lib/addUserDraft';
+import { ServicePlans } from '../../components/ServicePlans';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
@@ -42,6 +43,8 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   const [basics, setBasics] = useState<Basics | undefined>(draft?.basics);
   // A template fills licences and profile; the admin can still change everything before creating.
   const [licenses, setLicenses] = useState<string[]>(draft?.licenses ?? template?.licenses ?? []);
+  /** Apps turned off, by license. */
+  const [plansOff, setPlansOff] = useState<Record<string, string[]>>(draft?.plansOff ?? {});
   const [roles, setRoles] = useState<string[]>(draft?.roles ?? []);
   const [profile, setProfile] = useState<Profile>(() => draft?.profile ?? ({
     jobTitle: template?.jobTitle ?? undefined,
@@ -63,6 +66,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   const [profileForm] = Form.useForm<Profile>();
   const domains = useDomains();
   const options = useLicenseOptions(!inUnits);
+  const plansOf = (sku: string) => options.data?.seats.value?.find((s) => s.sku === sku)?.servicePlans;
   const caps = useCapabilities();
   const m = useUserMutations();
   const mayGiveRoles = can(me, 'RolesWrite');
@@ -96,6 +100,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
       familyName: basics.familyName,
       ...profile,
       licenses,
+      disabledPlans: Object.fromEntries(Object.entries(plansOff).filter(([sku, off]) => licenses.includes(sku) && off.length > 0)),
       roles,
       password: { mode: basics.passwordMode, value: basics.password, forceChange: basics.forceChange },
     });
@@ -109,7 +114,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
     } catch (e) {
       // BlueAdmin asks before the account is made, so nothing is half done. The error itself shows under the review.
       if (!(e instanceof ApiError && e.code === 'reauth_required') || !basics) return;
-      keepDraft({ basics, licenses, profile: { ...profile }, roles });
+      keepDraft({ basics, licenses, plansOff, profile: { ...profile }, roles });
       window.location.assign(signInUrl('/users?add=1', true));
     }
   };
@@ -118,6 +123,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
     setResult(undefined);
     setBasics(undefined);
     setRoles([]);
+    setPlansOff({});
     basicsForm.resetFields();
     setStep(0);
   };
@@ -255,6 +261,14 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
               };
             })}
           />
+          {(options.data?.options ?? [])
+            .filter((o) => licenses.includes(o.sku))
+            .map((o) => (
+              <div key={o.sku} className="ba-gap">
+                {!!plansOf(o.sku)?.length && <Typography.Text strong>{t('billing.apps.of', { name: o.productName ?? o.product })}</Typography.Text>}
+                <ServicePlans name={o.productName ?? o.product} plans={plansOf(o.sku)} off={plansOff[o.sku] ?? []} onChange={(off) => setPlansOff((p) => ({ ...p, [o.sku]: off }))} />
+              </div>
+            ))}
           <Space className="ba-gap">
             <Button onClick={() => setStep(0)}>{t('common.back')}</Button>
             <Button type="primary" onClick={() => setStep(2)}>
@@ -311,7 +325,10 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
               <Fact label={t('users.wizard.unit')}>{unitList.find((u) => u.id === basics.orgUnitId)?.name}</Fact>
             ) : (
               <Fact label={t('users.col.licenses')}>
-                {licenses.length === 0 ? t('users.unlicensed') : licenses.map((l) => <Tag key={l}>{l}</Tag>)}
+                {licenses.length === 0 ? t('users.unlicensed') : licenses.map((l) => {
+                      const off = (plansOf(l) ?? []).filter((p) => plansOff[l]?.includes(p.id));
+                      return <Tag key={l}>{off.length > 0 ? t('billing.apps.without', { sku: l, names: off.map((p) => p.name).join(', ') }) : l}</Tag>;
+                    })}
               </Fact>
             )}
             {mayGiveRoles && (

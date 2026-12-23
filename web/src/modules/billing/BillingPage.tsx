@@ -201,7 +201,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
           </Button>
         </Form>
       </Drawer>
-      {assignSku && d && <AssignLicenseModal sku={assignSku} groupLicensing={d.groupLicensing} onClose={() => { setAssignSku(null); void billing.refetch(); }} />}
+      {assignSku && d && <AssignLicenseModal sku={assignSku} plans={rows.find((r) => r.sku.sku === assignSku)?.sku.seats.value?.servicePlans} groupLicensing={d.groupLicensing} onClose={() => { setAssignSku(null); void billing.refetch(); }} />}
     </div>
   );
 }

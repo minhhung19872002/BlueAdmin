@@ -1,3 +1,4 @@
+import type { ServicePlan } from './billing';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
 import type { Capability, DirectoryUser, Operation, Source } from './users';
@@ -49,6 +50,8 @@ export interface GroupDetail {
   licenses: Source<string[]>;
   capabilities: GroupCapabilities;
   orgUnitName: string | null;
+  /** Apps inside the group's licenses (contract 1.54). */
+  licensePlans?: { sku: string; plans: ServicePlan[] | null; disabledPlans: string[] | null }[] | null;
 }
 
 export interface RoleHolder {
@@ -185,8 +188,12 @@ export function useGroupAdmin() {
     addOwner: useMutation({ mutationFn: (v: { id: string; userId: string }) => http.post<void>(`${g(v.id)}/owners`, { userId: v.userId }), onSuccess: (_, v) => one(v.id) }),
     removeOwner: useMutation({ mutationFn: (v: { id: string; userId: string }) => http.del<void>(`${g(v.id)}/owners/${encodeURIComponent(v.userId)}`), onSuccess: (_, v) => one(v.id) }),
     license: useMutation({
-      mutationFn: (v: { id: string; sku: string; assign: boolean }) =>
-        v.assign ? http.post<string[]>(`${g(v.id)}/licenses`, { sku: v.sku }) : http.del<string[]>(`${g(v.id)}/licenses/${encodeURIComponent(v.sku)}`),
+      mutationFn: (v: { id: string; sku: string; assign: boolean; disabledPlans?: string[] }) =>
+        v.assign ? http.post<string[]>(`${g(v.id)}/licenses`, { sku: v.sku, disabledPlans: v.disabledPlans }) : http.del<string[]>(`${g(v.id)}/licenses/${encodeURIComponent(v.sku)}`),
+      onSuccess: (_, v) => one(v.id),
+    }),
+    licensePlans: useMutation({
+      mutationFn: (v: { id: string; sku: string; disabledPlans: string[] }) => http.put<unknown>(`${g(v.id)}/licenses/${encodeURIComponent(v.sku)}`, { disabledPlans: v.disabledPlans }),
       onSuccess: (_, v) => one(v.id),
     }),
   };

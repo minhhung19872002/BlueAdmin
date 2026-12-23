@@ -3,7 +3,7 @@ import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Switch
 import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain } from '../../api/billing';
+import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain, type PlatformDomains } from '../../api/billing';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
@@ -17,6 +17,7 @@ export function DomainsPage() {
   const { domain } = useParams();
   const list = useDomainList();
   const [adding, setAdding] = useState(false);
+  const [addingPlatform, setAddingPlatform] = useState(false);
   const [status, setStatus] = useState<'all' | 'verified' | 'unverified'>('all');
   const [search, setSearch] = useState('');
   if (domain) return <DomainRecords domain={domain} />;
@@ -39,6 +40,11 @@ export function DomainsPage() {
           <GatedButton type="primary" capability={d.capabilities.add} onClick={() => setAdding(true)}>
             {t('domains.add')}
           </GatedButton>
+          {d.platform && (
+            <GatedButton capability={d.capabilities.add} onClick={() => setAddingPlatform(true)}>
+              {t('domains.platform.add')}
+            </GatedButton>
+          )}
           <Select
             className="ba-filter-select"
             aria-label={t('domains.filter.label')}
@@ -71,6 +77,7 @@ export function DomainsPage() {
           }}
         />
       )}
+      {addingPlatform && d?.platform && <AddPlatformDomainModal platform={d.platform} onClose={() => setAddingPlatform(false)} />}
       {d && !d.domains.ok && <SourceState result={d.domains} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<Domain>
@@ -89,7 +96,12 @@ export function DomainsPage() {
             ),
           },
           { title: t('domains.col.status'), dataIndex: 'verified', render: (v: boolean) => <Tag color={v ? 'success' : 'warning'}>{t(v ? 'domains.verified' : 'domains.unverified')}</Tag> },
-          { title: t('domains.col.default'), dataIndex: 'isDefault', render: (v: boolean) => (v ? <Tag>{t('domains.default')}</Tag> : '') },
+          { title: t('domains.col.default'), dataIndex: 'isDefault', render: (v: boolean, r) => (
+              <>
+                {v && <Tag>{t('domains.default')}</Tag>}
+                {r.isFallback && <Tag>{t('domains.platform.fallback')}</Tag>}
+              </>
+            ) },
           { title: t('domains.col.services'), dataIndex: 'supportedServices', render: (v: string[] | null) => (v ?? []).map((s) => <Tag key={s}>{t(`domains.service.${s}`, { defaultValue: s })}</Tag>) },
         ]}
       />
@@ -128,6 +140,56 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
   );
 }
 
+/** Another domain from the platform: a name under its suffix, ready at once (docs/11 M-195). */
+function AddPlatformDomainModal({ platform, onClose }: { platform: PlatformDomains; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const admin = useDomainAdmin();
+  const [form] = Form.useForm<{ name: string }>();
+  const full = platform.used >= platform.max;
+  return (
+    <Modal
+      open
+      title={t('domains.platform.add')}
+      okText={t('domains.platform.addOk')}
+      cancelText={t('home.cancel')}
+      confirmLoading={admin.addPlatform.isPending}
+      okButtonProps={{ disabled: full }}
+      onOk={() => form.submit()}
+      onCancel={onClose}
+    >
+      <Typography.Paragraph type="secondary">{t('domains.platform.help', { used: platform.used, max: platform.max })}</Typography.Paragraph>
+      {full && <Alert className="ba-gap" type="info" showIcon title={t('error.platform_domain_limit')} />}
+      <Form
+        form={form}
+        layout="vertical"
+        disabled={full}
+        onFinish={(v) =>
+          void admin.addPlatform.mutateAsync(v.name.trim().toLowerCase()).then(
+            (d) => {
+              void message.success(t('domains.platform.added', { name: d.name }));
+              onClose();
+            },
+            (e: unknown) => void message.error(errorText(t, e)),
+          )
+        }
+      >
+        <Form.Item
+          name="name"
+          label={t('domains.platform.name')}
+          extra={t('domains.platform.suffix', { suffix: platform.suffix })}
+          rules={[
+            { required: true, message: t('users.required') },
+            { pattern: /^\s*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\s*$/, message: t('error.slug_invalid') },
+          ]}
+        >
+          <Input maxLength={63} autoComplete="off" />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 function DomainRecords({ domain }: { domain: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -138,6 +200,7 @@ function DomainRecords({ domain }: { domain: string }) {
   const admin = useDomainAdmin();
   const caps = list.data?.capabilities;
   const info = list.data?.domains.value?.find((x) => x.name === domain);
+  const fallback = list.data?.domains.value?.find((x) => x.isFallback);
   const fail = (e: unknown) => void message.error(errorText(t, e));
   if (dns.isError) return <ErrorView error={dns.error} onRetry={() => void dns.refetch()} />;
   const d: DnsRecords | undefined = dns.data;
@@ -184,18 +247,27 @@ function DomainRecords({ domain }: { domain: string }) {
                 {t('domains.setDefault')}
               </GatedButton>
             )}
-            {!info.isDefault && (
+            {info.isPlatform && !info.isFallback && (
+              <GatedButton
+                capability={caps.setDefault}
+                loading={admin.setFallback.isPending}
+                onClick={() => void admin.setFallback.mutateAsync(domain).then(() => void message.success(t('domains.platform.nowFallback', { name: domain })), fail)}
+              >
+                {t('domains.platform.setFallback')}
+              </GatedButton>
+            )}
+            {!info.isFallback && (!info.isDefault || fallback) && (
               <GatedButton
                 capability={caps.remove}
                 danger
                 onClick={() =>
                   modal.confirm({
                     title: t('domains.removeTitle', { name: domain }),
-                    content: t('domains.removeBody'),
+                    content: info.isDefault && fallback ? t('domains.platform.removeDefaultBody', { fallback: fallback.name }) : t('domains.removeBody'),
                     okText: t('domains.remove'),
                     okButtonProps: { danger: true },
                     cancelText: t('home.cancel'),
-                    onOk: () => admin.remove.mutateAsync(domain).then(() => navigate('/setup/domains'), fail),
+                    onOk: () => admin.remove.mutateAsync({ name: domain, useFallback: info.isDefault }).then(() => navigate('/setup/domains'), fail),
                   })
                 }
               >
@@ -206,6 +278,8 @@ function DomainRecords({ domain }: { domain: string }) {
         )}
       </Space>
       </div>
+      {info?.isFallback && <Alert className="ba-gap" type="info" showIcon title={t('domains.platform.fallbackHelp')} />}
+      {info?.isPlatform && <Typography.Paragraph type="secondary">{t('domains.platform.dns')}</Typography.Paragraph>}
       {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon title={t('domains.verifyHelp')} />}
       {d && check && (
         <Alert

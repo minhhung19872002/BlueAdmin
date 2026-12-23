@@ -25,7 +25,11 @@ public interface IBlueIdDirectory
     Task<SourceResult<Page<DirectoryUser>>> DirectReportsAsync(string id, CancellationToken ct);
     Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct);
     Task<SourceResult<Page<LicenseAssignment>>> UserLicensesAsync(string id, CancellationToken ct);
-    Task<SourceResult<Page<LicenseAssignment>>> AssignLicenseAsync(string id, string sku, string? displayName, CancellationToken ct);
+    Task<SourceResult<Page<LicenseAssignment>>> AssignLicenseAsync(string id, string sku, string? displayName, CancellationToken ct, IReadOnlyList<string>? disabledPlans = null);
+
+    /// <summary>PUT /directory/v1/users/{id}/licenses/{sku} (contract 1.54, B-46): replaces the apps the direct assignment turns off.</summary>
+    Task<SourceResult<Page<LicenseAssignment>>> SetLicensePlansAsync(string id, string sku, IReadOnlyList<string> disabledPlans, CancellationToken ct);
+
     Task<SourceResult<Page<LicenseAssignment>>> RemoveLicenseAsync(string id, string sku, string? displayName, CancellationToken ct);
 
     Task<SourceResult<Page<DirectoryGroup>>> ListGroupsAsync(UserQuery query, CancellationToken ct);

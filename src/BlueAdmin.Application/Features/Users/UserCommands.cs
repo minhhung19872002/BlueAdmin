@@ -115,7 +115,9 @@ public sealed record CreateUser(
     IReadOnlyList<string>? Licenses,
     NewUserPassword? Password,
     // Tenant-wide BlueID admin roles (docs/11 M-061); checked before the account is made.
-    IReadOnlyList<string>? Roles = null) : IRequest<CreateUserResult>;
+    IReadOnlyList<string>? Roles = null,
+    // Apps turned off, by license (docs/11 M-060, contract 1.54).
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? DisabledPlans = null) : IRequest<CreateUserResult>;
 
 public sealed record StepResult(string Step, string State, string? Code, string? Request);
 
@@ -214,7 +216,7 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
         steps.Add(new("password", r.Password is null ? "Skipped" : "Ok", null, null));
         foreach (var sku in skus)
         {
-            var assigned = await directory.AssignLicenseAsync(created.Id, sku, created.DisplayName, ct);
+            var assigned = await directory.AssignLicenseAsync(created.Id, sku, created.DisplayName, ct, r.DisabledPlans?.GetValueOrDefault(sku));
             steps.Add(new("license:" + sku, assigned.State.ToString(), assigned.ErrorCode, assigned.State == SourceState.AwaitingBlueId ? assigned.Reason : null));
         }
         foreach (var role in roles)
@@ -297,7 +299,7 @@ public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediat
 
 // ---------- licenses ----------
 
-public sealed record ChangeLicense(string UserId, string Sku, bool Assign) : IRequest<IReadOnlyList<LicenseAssignment>>;
+public sealed record ChangeLicense(string UserId, string Sku, bool Assign, IReadOnlyList<string>? DisabledPlans = null) : IRequest<IReadOnlyList<LicenseAssignment>>;
 
 public sealed class ChangeLicenseHandler(IBlueIdDirectory directory, IProductAdmin products) : IRequestHandler<ChangeLicense, IReadOnlyList<LicenseAssignment>>
 {
@@ -305,10 +307,19 @@ public sealed class ChangeLicenseHandler(IBlueIdDirectory directory, IProductAdm
     {
         if (r.Assign && !products.Products.SelectMany(p => p.Skus).Contains(r.Sku, StringComparer.Ordinal)) throw AppException.Invalid("license_sku_unknown", "sku");
         var result = r.Assign
-            ? await directory.AssignLicenseAsync(r.UserId, r.Sku, null, ct)
+            ? await directory.AssignLicenseAsync(r.UserId, r.Sku, null, ct, r.DisabledPlans)
             : await directory.RemoveLicenseAsync(r.UserId, r.Sku, null, ct);
         return result.OrThrow().Items;
     }
+}
+
+/// <summary>The apps a person's own license turns off (docs/11 M-084, contract 1.54); BlueID checks the ids.</summary>
+public sealed record SetLicensePlans(string UserId, string Sku, IReadOnlyList<string> DisabledPlans) : IRequest<IReadOnlyList<LicenseAssignment>>;
+
+public sealed class SetLicensePlansHandler(IBlueIdDirectory directory) : IRequestHandler<SetLicensePlans, IReadOnlyList<LicenseAssignment>>
+{
+    public async Task<IReadOnlyList<LicenseAssignment>> Handle(SetLicensePlans r, CancellationToken ct) =>
+        (await directory.SetLicensePlansAsync(r.UserId, r.Sku, r.DisabledPlans ?? [], ct)).OrThrow().Items;
 }
 
 // ---------- delete, block ----------

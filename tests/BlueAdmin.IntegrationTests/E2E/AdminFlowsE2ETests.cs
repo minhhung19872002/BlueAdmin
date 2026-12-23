@@ -2423,6 +2423,78 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Turns_apps_of_a_license_off_for_a_person_and_adds_a_platform_domain(int width, int height)
+    {
+        // docs/11 M-084 (BlueID contract 1.54) and M-195 (1.55).
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var data = fx.BlueId.Data;
+        var tenant = data.Tenants[Infrastructure.BlueAdminFixture.TenantA];
+        var before = tenant.Domains.ToList();
+        var person = data.AddUser(Infrastructure.BlueAdminFixture.TenantA, $"apps{tag}@acme.test", "Apps " + tag);
+        person.Licenses.Add("mail.standard");
+        tenant.ServicePlans["mail.standard"] = [("mail.webmail", "Webmail"), ("mail.sync", "Phone sync")];
+        data.PlatformSuffix = "blue.example";
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        async Task ShotAsync(string name)
+        {
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-{name}.png") });
+        }
+
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+            if (width > 600)
+            {
+                await page.GetByRole(AriaRole.Tab, new() { Name = "Licenses and apps" }).ClickAsync(new() { Timeout = 20_000 });
+            }
+            else
+            {
+                // Tabs that do not fit are a select.
+                var view = page.GetByRole(AriaRole.Dialog).Locator(".ba-view-select");
+                await view.ClickAsync(new() { Timeout = 20_000 });
+                await page.Locator(".ant-select-item-option", new() { HasText = "Licenses and apps" }).ClickAsync();
+            }
+
+            var sync = page.GetByRole(AriaRole.Checkbox, new() { Name = "Phone sync" });
+            await sync.WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("2 of 2 apps on").WaitForAsync();
+            await AssertAccessibleAsync(page, $"apps of a license {width}x{height}");
+            await sync.ClickAsync();
+            await page.GetByText("1 of 2 apps on").WaitForAsync(new() { Timeout = 20_000 });
+            person.DisabledPlans["mail.standard"].Should().Equal("mail.sync");
+            await ShotAsync("license-apps");
+
+            await page.GotoAsync(fx.BaseUrl + "/setup/domains");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add a platform domain" }).ClickAsync(new() { Timeout = 20_000 });
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a platform domain" });
+            await dialog.GetByRole(AriaRole.Textbox, new() { Name = "Name" }).FillAsync("acme" + tag);
+            await AssertAccessibleAsync(page, $"add a platform domain {width}x{height}");
+            await ShotAsync("platform-domain");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
+            var row = page.GetByRole(AriaRole.Row).Filter(new() { HasText = $"acme{tag}.blue.example" });
+            await row.GetByText("Fallback").WaitForAsync(new() { Timeout = 20_000 });
+            await row.GetByRole(AriaRole.Button).ClickAsync();
+            await page.GetByText("Your organization always keeps it").WaitForAsync(new() { Timeout = 20_000 });
+            (await page.GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).CountAsync()).Should().Be(0, "the fallback cannot be removed");
+            await AssertAccessibleAsync(page, $"fallback domain {width}x{height}");
+            await ShotAsync("fallback-domain");
+        }
+        finally
+        {
+            tenant.ServicePlans.Clear();
+            data.PlatformSuffix = null;
+            tenant.PlatformDomains.Clear();
+            tenant.FallbackDomain = null;
+            tenant.Domains.Clear();
+            tenant.Domains.AddRange(before);
+            data.Users.TryRemove(person.Id, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Shows_the_planned_changes_of_a_subscription(int width, int height)
     {
         // docs/11 M-163 (BlueID contract 1.50).

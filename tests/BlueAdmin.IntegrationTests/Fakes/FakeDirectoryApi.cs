@@ -275,7 +275,7 @@ internal static class FakeDirectoryApi
             var (c, err) = await AuthAsync(ctx, blueId, false);
             if (c is null) return err!;
             var u = Find(data, c.Tid, id);
-            return u is null ? Fail(404, "user_not_found") : Ok(Licenses(u));
+            return u is null ? Fail(404, "user_not_found") : Ok(Licenses(data, u));
         });
 
         d.MapPost("/users/{id}/licenses", async (HttpContext ctx, string id) =>
@@ -285,15 +285,31 @@ internal static class FakeDirectoryApi
             if (!HasRole(c, LicenseRoles)) return Fail(403, "forbidden");
             var u = Find(data, c.Tid, id);
             if (u is null) return Fail(404, "user_not_found");
-            var sku = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("sku").GetString()!;
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var sku = body.GetProperty("sku").GetString()!;
             var tenant = data.Tenants[c.Tid];
             if (!tenant.Seats.TryGetValue(sku, out var seats)) return Fail(400, "license_sku_unknown", "sku");
             if (u.AccountType == "RESOURCE") return Fail(422, "resource_account_unlicensed");
             if (u.Licenses.Contains(sku)) return Fail(409, "license_already_assigned");
             if (data.SeatsUsed(c.Tid, sku) >= seats) return Fail(409, "license_seats_in_use");
+            if (data.DisabledPlans(c.Tid, sku, body) is not { } off) return Fail(400, "service_plan_unknown", "disabledPlans");
             u.Licenses.Add(sku);
+            u.DisabledPlans[sku] = off;
             blueId.RaiseLicenseChanged(u, sku, true);
-            return Ok(Licenses(u));
+            return Ok(Licenses(data, u));
+        });
+
+        d.MapPut("/users/{id}/licenses/{sku}", async (HttpContext ctx, string id, string sku) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, true);
+            if (c is null) return err!;
+            if (!HasRole(c, LicenseRoles)) return Fail(403, "forbidden");
+            var u = Find(data, c.Tid, id);
+            if (u is null) return Fail(404, "user_not_found");
+            if (!u.Licenses.Contains(sku)) return Fail(404, "license_not_assigned");
+            if (data.DisabledPlans(c.Tid, sku, await ctx.Request.ReadFromJsonAsync<JsonElement>()) is not { } off) return Fail(400, "service_plan_unknown", "disabledPlans");
+            u.DisabledPlans[sku] = off;
+            return Ok(Licenses(data, u));
         });
 
         d.MapDelete("/users/{id}/licenses/{sku}", async (HttpContext ctx, string id, string sku) =>
@@ -304,8 +320,9 @@ internal static class FakeDirectoryApi
             var u = Find(data, c.Tid, id);
             if (u is null) return Fail(404, "user_not_found");
             u.Licenses.Remove(sku);
+            u.DisabledPlans.Remove(sku);
             blueId.RaiseLicenseChanged(u, sku, false);
-            return Ok(Licenses(u));
+            return Ok(Licenses(data, u));
         });
 
         d.MapGet("/groups", async (HttpContext ctx) =>
@@ -404,9 +421,9 @@ internal static class FakeDirectoryApi
         });
     }
 
-    private static object Licenses(FakeUser u) => new
+    private static object Licenses(FakeDirectoryData data, FakeUser u) => new
     {
-        items = u.Licenses.Select(s => new { sku = s, resource = "https://api." + s.Split('.')[0] + ".blue.test", assignedVia = new[] { "direct" } }),
+        items = u.Licenses.Select(s => data.LicenseJson(u, s, "https://api." + s.Split('.')[0] + ".blue.test")),
         nextCursor = (string?)null,
     };
 

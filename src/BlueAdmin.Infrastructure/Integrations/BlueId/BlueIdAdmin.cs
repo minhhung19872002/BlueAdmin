@@ -329,8 +329,17 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<DomainUsage>> DomainUsageAsync(AdminDomain domain, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/domains/" + Q(domain.Id) + "/usage", null, null, ct)).As<DomainUsage>();
 
-    public async Task<SourceResult<bool>> RemoveDomainAsync(AdminDomain domain, CancellationToken ct) =>
-        (await Send(HttpMethod.Delete, "/domains/" + Q(domain.Id), null, new AuditInfo("domain.remove", "domain", domain.Name, domain.Name), ct)).AsDone();
+    public async Task<SourceResult<PlatformDomainInfo>> PlatformDomainsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/domains/platform", null, null, ct)).As<PlatformDomainInfo>();
+
+    public async Task<SourceResult<AdminDomain>> AddPlatformDomainAsync(string name, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/domains/platform", new { name }, new AuditInfo("domain.platform.add", "domain", name, name), ct)).As<AdminDomain>();
+
+    public async Task<SourceResult<bool>> SetFallbackDomainAsync(AdminDomain domain, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/domains/" + Q(domain.Id) + "/fallback", null, new AuditInfo("domain.fallback", "domain", domain.Name, domain.Name), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> RemoveDomainAsync(AdminDomain domain, bool useFallback, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/domains/" + Q(domain.Id) + (useFallback ? "?useFallback=true" : ""), null, new AuditInfo("domain.remove", "domain", domain.Name, domain.Name), ct)).AsDone();
 
     public async Task<SourceResult<IReadOnlyList<SignInEntry>>> ListSignInsAsync(string? userId, string? result, DateTimeOffset? from, DateTimeOffset? to, int top, CancellationToken ct, long? before = null) =>
         (await Send(HttpMethod.Get, "/sign-in-logs" + Query(("userId", userId), ("result", result), ("from", Time(from)), ("to", Time(to)),
@@ -452,9 +461,16 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<IReadOnlyList<string>>> ListGroupLicensesAsync(string id, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/groups/" + Q(id) + "/licenses", null, null, ct)).AsItems<string>();
 
-    public async Task<SourceResult<bool>> ChangeGroupLicenseAsync(string id, string sku, bool assign, string? displayName, CancellationToken ct) =>
-        (await Send(assign ? HttpMethod.Post : HttpMethod.Delete, "/groups/" + Q(id) + "/licenses" + (assign ? "" : "/" + Q(sku)), assign ? new { sku } : null,
-            new AuditInfo(assign ? "group.license.assign" : "group.license.remove", "group", id, displayName, new Dictionary<string, string> { ["sku"] = sku }), ct)).AsDone();
+    public async Task<SourceResult<bool>> ChangeGroupLicenseAsync(string id, string sku, bool assign, string? displayName, CancellationToken ct, IReadOnlyList<string>? disabledPlans = null) =>
+        (await Send(assign ? HttpMethod.Post : HttpMethod.Delete, "/groups/" + Q(id) + "/licenses" + (assign ? "" : "/" + Q(sku)), assign ? LicenseBody.For(sku, disabledPlans) : null,
+            new AuditInfo(assign ? "group.license.assign" : "group.license.remove", "group", id, displayName, LicenseBody.Details(sku, disabledPlans)), ct)).AsDone();
+
+    public async Task<SourceResult<IReadOnlyList<GroupLicensePlans>>> ListGroupLicensePlansAsync(string id, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/groups/" + Q(id) + "/license-plans", null, null, ct)).AsItems<GroupLicensePlans>();
+
+    public async Task<SourceResult<IReadOnlyList<GroupLicensePlans>>> SetGroupLicensePlansAsync(string id, string sku, IReadOnlyList<string> disabledPlans, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/groups/" + Q(id) + "/licenses/" + Q(sku), new { disabledPlans },
+            new AuditInfo("group.license.plans", "group", id, displayName, LicenseBody.Details(sku, disabledPlans)), ct)).AsItems<GroupLicensePlans>();
 
     public async Task<SourceResult<IReadOnlyList<Subscription>>> ListSubscriptionsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/subscriptions", null, null, ct)).AsItems<Subscription>(); // fresh: "used" must match the licence lists (lesson 5)

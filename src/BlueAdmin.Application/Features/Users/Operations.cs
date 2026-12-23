@@ -82,7 +82,8 @@ public static class OperationRunner
 /// A bulk action on users; <c>replaceLicense</c> moves them from <c>FromSku</c> to <c>Sku</c> (as "Replace" in the Microsoft 365 admin center);
 /// <c>changeDomain</c> gives each person the same user name on <c>Domain</c> ("Change domains", docs/11 M-072).
 /// </summary>
-public sealed record BulkUserAction(string Action, IReadOnlyList<string> UserIds, string? Sku, string? FromSku = null, string? Domain = null) : IRequest<OperationDto>
+public sealed record BulkUserAction(string Action, IReadOnlyList<string> UserIds, string? Sku, string? FromSku = null, string? Domain = null,
+    IReadOnlyList<string>? DisabledPlans = null) : IRequest<OperationDto>
 {
     public const int Max = 500;
 }
@@ -123,6 +124,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         var parameters = r.Sku is null ? new Dictionary<string, string>() : kind == OperationKinds.ReplaceLicense
             ? new Dictionary<string, string> { ["sku"] = r.Sku, ["fromSku"] = r.FromSku! }
             : new Dictionary<string, string> { ["sku"] = r.Sku };
+        if (kind == OperationKinds.AssignLicense && r.DisabledPlans is { Count: > 0 }) parameters["disabledPlans"] = string.Join(',', r.DisabledPlans);
         if (kind == OperationKinds.ChangeDomain)
         {
             // Only a verified domain of the tenant, as the single rename (A-013).
@@ -142,7 +144,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                 var sku = operation.Parameters.GetValueOrDefault("sku") ?? "";
                 SourceResult<bool> result = operation.Kind switch
                 {
-                    OperationKinds.AssignLicense => (await directory.AssignLicenseAsync(item.Key, sku, null, token)).Map(_ => true),
+                    OperationKinds.AssignLicense => (await directory.AssignLicenseAsync(item.Key, sku, null, token, operation.Parameters.GetValueOrDefault("disabledPlans")?.Split(','))).Map(_ => true),
                     OperationKinds.RemoveLicense => (await directory.RemoveLicenseAsync(item.Key, sku, null, token)).Map(_ => true),
                     OperationKinds.ReplaceLicense => await ReplaceAsync(directory, item.Key, operation.Parameters["fromSku"], sku, token),
                     OperationKinds.Delete => await directory.DeleteUserAsync(item.Key, null, token),

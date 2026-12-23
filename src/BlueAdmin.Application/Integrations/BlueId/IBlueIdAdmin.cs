@@ -106,7 +106,16 @@ public interface IBlueIdAdmin
     Task<SourceResult<DomainUsage>> DomainUsageAsync(AdminDomain domain, CancellationToken ct);
 
     /// <summary>DELETE /admin/v1/domains/{id}.</summary>
-    Task<SourceResult<bool>> RemoveDomainAsync(AdminDomain domain, CancellationToken ct);
+    Task<SourceResult<bool>> RemoveDomainAsync(AdminDomain domain, bool useFallback, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/domains/platform (contract 1.55, B-48).</summary>
+    Task<SourceResult<PlatformDomainInfo>> PlatformDomainsAsync(CancellationToken ct);
+
+    /// <summary>POST /admin/v1/domains/platform: ready at once, no DNS.</summary>
+    Task<SourceResult<AdminDomain>> AddPlatformDomainAsync(string name, CancellationToken ct);
+
+    /// <summary>POST /admin/v1/domains/{id}/fallback.</summary>
+    Task<SourceResult<bool>> SetFallbackDomainAsync(AdminDomain domain, CancellationToken ct);
 
     /// <summary>GET /admin/v1/sign-in-logs, newest first (contract 1.23, B-13).</summary>
     Task<SourceResult<IReadOnlyList<SignInEntry>>> ListSignInsAsync(string? userId, string? result, DateTimeOffset? from, DateTimeOffset? to, int top, CancellationToken ct, long? before = null);
@@ -205,7 +214,13 @@ public interface IBlueIdAdmin
     Task<SourceResult<IReadOnlyList<string>>> ListGroupLicensesAsync(string id, CancellationToken ct);
 
     /// <summary>POST /admin/v1/groups/{id}/licenses or DELETE …/licenses/{sku} (B-12).</summary>
-    Task<SourceResult<bool>> ChangeGroupLicenseAsync(string id, string sku, bool assign, string? displayName, CancellationToken ct);
+    Task<SourceResult<bool>> ChangeGroupLicenseAsync(string id, string sku, bool assign, string? displayName, CancellationToken ct, IReadOnlyList<string>? disabledPlans = null);
+
+    /// <summary>GET /admin/v1/groups/{id}/license-plans (contract 1.54, B-46).</summary>
+    Task<SourceResult<IReadOnlyList<GroupLicensePlans>>> ListGroupLicensePlansAsync(string id, CancellationToken ct);
+
+    /// <summary>PUT /admin/v1/groups/{id}/licenses/{sku}: replaces the list of apps the group turns off.</summary>
+    Task<SourceResult<IReadOnlyList<GroupLicensePlans>>> SetGroupLicensePlansAsync(string id, string sku, IReadOnlyList<string> disabledPlans, string? displayName, CancellationToken ct);
 
     /// <summary>GET /admin/v1/subscriptions — SKU, seats bought and used, validity, trial (contract 1.23, request B-11).</summary>
     Task<SourceResult<IReadOnlyList<Subscription>>> ListSubscriptionsAsync(CancellationToken ct);

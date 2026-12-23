@@ -6,6 +6,8 @@ namespace BlueAdmin.IntegrationTests.Fakes;
 
 public sealed class FakeUser
 {
+    /// <summary>Apps the direct assignment turns off, by SKU (contract 1.54).</summary>
+    public Dictionary<string, string[]> DisabledPlans { get; } = [];
     public string Id { get; init; } = Guid.NewGuid().ToString("D");
     public required string TenantId { get; init; }
     public required string Upn { get; set; }
@@ -83,6 +85,8 @@ public sealed class FakeTheme
 
 public sealed class FakeGroup
 {
+    /// <summary>Apps the group turns off, by SKU (contract 1.54).</summary>
+    public Dictionary<string, string[]> DisabledPlans { get; } = [];
     public string Id { get; init; } = Guid.NewGuid().ToString("D");
     public required string TenantId { get; init; }
     public required string DisplayName { get; set; }
@@ -151,6 +155,13 @@ public sealed class FakeTenant
     public bool ThemesSupported { get; set; } = true;
     public List<(string Name, bool IsDefault, string[] Services)> Domains { get; } = [];
 
+    /// <summary>Domains the platform gave (contract 1.55); the first one becomes the fallback.</summary>
+    public HashSet<string> PlatformDomains { get; } = [];
+    public string? FallbackDomain { get; set; }
+
+    /// <summary>Apps inside a SKU: id → name (contract 1.54).</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, (string Id, string Name)[]> ServicePlans { get; } = new();
+
     /// <summary>Domains added but not verified yet (/admin/v1, contract 1.23): name → services.</summary>
     public Dictionary<string, string[]> UnverifiedDomains { get; } = [];
 
@@ -178,6 +189,23 @@ public sealed class FakeDirectoryData
 
     /// <summary>False: a BlueID before contract 1.53, without links for the members of groups nobody owns.</summary>
     public bool OwnerClaimsSupported { get; set; } = true;
+
+    /// <summary>What platform domains end with; null = the platform gives none (contract 1.55).</summary>
+    public string? PlatformSuffix { get; set; }
+
+    /// <summary>The license object of /users/{id}/licenses: an app is on when any assignment turns it on (contract 1.54).</summary>
+    internal object LicenseJson(FakeUser u, string sku, string? resource) => new
+    {
+        sku, resource, assignedVia = new[] { "direct" }, disabledPlans = u.DisabledPlans.GetValueOrDefault(sku, []),
+        plans = Tenants[u.TenantId].ServicePlans.GetValueOrDefault(sku, []).Select(p => new { id = p.Id, name = p.Name, enabled = !u.DisabledPlans.GetValueOrDefault(sku, []).Contains(p.Id) }),
+    };
+
+    /// <summary>The ids in <c>disabledPlans</c>, or null when the SKU does not declare one of them.</summary>
+    internal string[]? DisabledPlans(string tenantId, string sku, System.Text.Json.JsonElement body)
+    {
+        var ids = body.TryGetProperty("disabledPlans", out var d) && d.ValueKind == System.Text.Json.JsonValueKind.Array ? d.EnumerateArray().Select(x => x.GetString()!).ToArray() : [];
+        return ids.All(i => Tenants[tenantId].ServicePlans.GetValueOrDefault(sku, []).Any(p => p.Id == i)) ? ids : null;
+    }
 
     /// <summary>Members who said no to a group lately: "group/user".</summary>
     public ConcurrentDictionary<string, byte> OwnerClaimsDeclined { get; } = new();

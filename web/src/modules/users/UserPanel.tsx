@@ -4,6 +4,7 @@ import { App, Button, Drawer, Form, Input, InputNumber, List, Space, Spin, Switc
 import { useTranslation } from 'react-i18next';
 import { can, canOnUser, type Me } from '../../api/me';
 import { useCapabilities, useLicenseOptions, usePriorityAccounts, useProvisioning, useUser, useUserMutations, type UserDetail } from '../../api/users';
+import { ServicePlans } from '../../components/ServicePlans';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 import { FittingTabs } from '../../components/FittingTabs';
@@ -389,7 +390,12 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
         bordered
         dataSource={options.data?.options ?? []}
         renderItem={(o) => {
-          const via = (detail.licenses.value ?? []).find((l) => l.sku === o.sku)?.assignedVia ?? [];
+          const license = (detail.licenses.value ?? []).find((l) => l.sku === o.sku);
+          const via = license?.assignedVia ?? [];
+          const direct = via.includes('direct');
+          // Without a direct assignment the apps come from the groups: shown as they are, changed on the group.
+          const off = direct ? (license?.disabledPlans ?? []) : (license?.plans ?? []).filter((p) => !p.enabled).map((p) => p.id);
+          const onByGroup = direct ? (license?.plans ?? []).filter((p) => p.enabled && off.includes(p.id)) : [];
           return (
             <List.Item
               actions={[
@@ -403,7 +409,24 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
                 />,
               ]}
             >
-              <List.Item.Meta title={o.productName ?? o.product} description={o.sku} />
+              <List.Item.Meta
+                title={o.productName ?? o.product}
+                description={
+                  <>
+                    {o.sku}
+                    <ServicePlans
+                      name={o.productName ?? o.product}
+                      plans={license?.plans}
+                      off={off}
+                      disabled={!writable || !direct || m.licensePlans.isPending}
+                      onChange={(disabledPlans) =>
+                        void m.licensePlans.mutateAsync({ id: detail.user.id, sku: o.sku, disabledPlans }).catch((e: unknown) => void message.error(errorText(t, e)))
+                      }
+                    />
+                    {onByGroup.length > 0 && <Typography.Text type="secondary">{t('billing.apps.onByGroup', { names: onByGroup.map((p) => p.name).join(', ') })}</Typography.Text>}
+                  </>
+                }
+              />
               {via.some((v) => v !== 'direct') && <Tag>{t('users.panel.viaGroup')}</Tag>}
             </List.Item>
           );

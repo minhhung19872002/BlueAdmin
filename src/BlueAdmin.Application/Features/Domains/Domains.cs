@@ -9,7 +9,8 @@ namespace BlueAdmin.Application.Features.Domains;
 
 public sealed record DomainCapabilities(Capability Add, Capability Verify, Capability ChooseServices, Capability SetDefault, Capability Remove);
 
-public sealed record DomainsDto(SourceDto<IReadOnlyList<AdminDomain>> Domains, DomainCapabilities Capabilities);
+/// <param name="Platform">Domains the platform gives out (contract 1.55, B-48); null when it gives none or BlueID is older.</param>
+public sealed record DomainsDto(SourceDto<IReadOnlyList<AdminDomain>> Domains, DomainCapabilities Capabilities, PlatformDomainInfo? Platform);
 
 /// <summary>A DNS record with the product that needs it (one merged table, spec 6.6).</summary>
 public sealed record MergedDnsRecord(string Product, string ProductName, DnsRecord Record);
@@ -55,8 +56,9 @@ public sealed class ListDomainsHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
                 Id = d.Name, Name = d.Name, UnicodeName = d.UnicodeName, Verified = d.Verified, VerifiedAt = d.VerifiedAt, IsDefault = d.IsDefault,
                 Federated = d.Federated, SupportedServices = d.SupportedServices,
             }).ToList());
+        var platform = blueIdAdmin.AdminApiEnabled ? (await blueIdAdmin.PlatformDomainsAsync(ct)).Value : null;
         return new(SourceDto.From(Systems.BlueId, list.Map<IReadOnlyList<AdminDomain>>(l => l.OrderByDescending(d => d.IsDefault).ThenBy(d => d.Name, StringComparer.Ordinal).ToList())),
-            DomainCaps.For(admin, blueIdAdmin.AdminApiEnabled));
+            DomainCaps.For(admin, blueIdAdmin.AdminApiEnabled), string.IsNullOrEmpty(platform?.Suffix) ? null : platform);
     }
 }
 
@@ -74,8 +76,21 @@ public sealed class AddDomainHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler
     }
 }
 
+/// <summary>Another domain from the platform, ready at once (docs/11 M-195, contract 1.55).</summary>
+public sealed record AddPlatformDomain(string Name) : IRequest<AdminDomain>;
+
+public sealed class AddPlatformDomainHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<AddPlatformDomain, AdminDomain>
+{
+    public async Task<AdminDomain> Handle(AddPlatformDomain r, CancellationToken ct)
+    {
+        var name = (r.Name ?? "").Trim().ToLowerInvariant();
+        if (name.Length is 0 or > 63 || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) throw AppException.Invalid("slug_invalid", "name");
+        return (await blueIdAdmin.AddPlatformDomainAsync(name, ct)).OrThrow();
+    }
+}
+
 /// <summary>A change to one domain: verify now, set its services, make it the default, or remove it.</summary>
-public sealed record ChangeDomain(string Domain, string Change, IReadOnlyList<string>? Services) : IRequest<AdminDomain?>;
+public sealed record ChangeDomain(string Domain, string Change, IReadOnlyList<string>? Services, bool UseFallback = false) : IRequest<AdminDomain?>;
 
 public sealed class ChangeDomainHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<ChangeDomain, AdminDomain?>
 {
@@ -94,11 +109,17 @@ public sealed class ChangeDomainHandler(IBlueIdAdmin blueIdAdmin) : IRequestHand
                 if (!d.Verified) throw new AppException(422, "domain_not_verified");
                 (await blueIdAdmin.SetDefaultDomainAsync(d, ct)).OrThrow();
                 return d with { IsDefault = true };
+            case "fallback":
+                if (!d.IsPlatform) throw new AppException(422, "domain_not_platform");
+                (await blueIdAdmin.SetFallbackDomainAsync(d, ct)).OrThrow();
+                return d with { IsFallback = true };
             case "remove":
-                if (d.IsDefault) throw new AppException(422, "domain_is_default");
+                if (d.IsFallback) throw new AppException(409, "domain_is_fallback");
+                // The default goes only when the admin agreed that the fallback domain takes its place.
+                if (d.IsDefault && !r.UseFallback) throw new AppException(422, "domain_is_default");
                 var usage = (await blueIdAdmin.DomainUsageAsync(d, ct)).OrThrow();
                 if (usage.Users > 0 || usage.Addresses > 0) throw new AppException(409, "domain_in_use");
-                (await blueIdAdmin.RemoveDomainAsync(d, ct)).OrThrow();
+                (await blueIdAdmin.RemoveDomainAsync(d, d.IsDefault, ct)).OrThrow();
                 return null;
             default:
                 throw AppException.Invalid("change_unknown", "change");

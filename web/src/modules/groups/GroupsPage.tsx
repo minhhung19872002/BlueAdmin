@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import { can, type Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
+import { ServicePlans } from '../../components/ServicePlans';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { SourceState } from '../../components/SourceState';
@@ -349,7 +350,21 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                             />,
                           ]}
                         >
-                          <List.Item.Meta title={o.productName ?? o.product} description={o.sku} />
+                          <List.Item.Meta
+                            title={o.productName ?? o.product}
+                            description={
+                              <>
+                                {o.sku}
+                                <ServicePlans
+                                  name={o.productName ?? o.product}
+                                  plans={d.licensePlans?.find((l) => l.sku === o.sku)?.plans}
+                                  off={d.licensePlans?.find((l) => l.sku === o.sku)?.disabledPlans ?? []}
+                                  disabled={!d.capabilities.licenses.available || admin.licensePlans.isPending}
+                                  onChange={(off) => void admin.licensePlans.mutateAsync({ id, sku: o.sku, disabledPlans: off }).catch(fail)}
+                                />
+                              </>
+                            }
+                          />
                         </List.Item>
                       )}
                     />

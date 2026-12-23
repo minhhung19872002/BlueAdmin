@@ -255,6 +255,7 @@ internal static class FakeAdminApi
                 validFrom = DateTimeOffset.UtcNow.AddDays(-30), validTo = kv.Key.StartsWith("chat", StringComparison.Ordinal) ? DateTimeOffset.UtcNow.AddDays(10) : (DateTimeOffset?)null,
                 status = tenant.SubscriptionStatus.GetValueOrDefault(kv.Key, "ACTIVE"), isTrial = kv.Key.StartsWith("chat", StringComparison.Ordinal), expiresSoon = kv.Key.StartsWith("chat", StringComparison.Ordinal), limits = new Dictionary<string, long>(),
                 scheduledChanges = tenant.ScheduledChanges.GetValueOrDefault(kv.Key, []),
+                servicePlans = tenant.ServicePlans.GetValueOrDefault(kv.Key, []).Select(p => new { id = p.Id, name = p.Name }),
             }).ToList());
         });
         a.MapGet("/sign-in-logs", async (HttpContext ctx) =>
@@ -437,6 +438,7 @@ internal static class FakeAdminApi
         var domainWriters = new[] { "GLOBAL_ADMIN", "DOMAIN_ADMIN" };
         object DomainJson(string name, bool verified, bool isDefault, string[] services) => new
         {
+            isPlatform = blueId.Data.Tenants.Values.Any(t => t.PlatformDomains.Contains(name)), isFallback = blueId.Data.Tenants.Values.Any(t => t.FallbackDomain == name),
             id = Uuid("domain/" + name), name, unicodeName = name, verified, verifiedAt = verified ? DateTimeOffset.UtcNow.AddDays(-1) : (DateTimeOffset?)null, isDefault, federated = false,
             verificationRecord = "blueid-verification=" + Uuid("txt/" + name)[..8], supportedServices = services,
         };
@@ -460,6 +462,39 @@ internal static class FakeAdminApi
             var services = b.TryGetProperty("supportedServices", out var s) && s.ValueKind == JsonValueKind.Array ? s.EnumerateArray().Select(x => x.GetString()!).ToArray() : [];
             blueId.Data.Tenants[c.Tid].UnverifiedDomains[name] = services;
             return Ok(DomainJson(name, false, false, services));
+        });
+        a.MapGet("/domains/platform", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. domainWriters, "GLOBAL_READER", "USER_ADMIN"]);
+            if (c is null) return err!;
+            return Ok(new { suffix = blueId.Data.PlatformSuffix, max = 5, used = blueId.Data.Tenants[c.Tid].PlatformDomains.Count });
+        });
+        a.MapPost("/domains/platform", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, domainWriters);
+            if (c is null) return err!;
+            if (blueId.Data.PlatformSuffix is not { } suffix) return Fail(422, "platform_domain_unavailable");
+            var t = blueId.Data.Tenants[c.Tid];
+            var label = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("name").GetString()!;
+            if (label == "admin") return Fail(400, "slug_reserved", "name");
+            var name = label + "." + suffix;
+            if (t.PlatformDomains.Contains(name)) return Fail(409, "domain_exists");
+            if (blueId.Data.Tenants.Values.Any(o => o.PlatformDomains.Contains(name))) return Fail(409, "domain_taken");
+            if (t.PlatformDomains.Count >= 5) return Fail(409, "platform_domain_limit");
+            t.PlatformDomains.Add(name);
+            t.FallbackDomain ??= name;
+            t.Domains.Add((name, false, []));
+            return Ok(DomainJson(name, true, false, []));
+        });
+        a.MapPost("/domains/{id}/fallback", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, domainWriters);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            if (DomainName(t, id) is not { } name) return Fail(404, "domain_not_found");
+            if (!t.PlatformDomains.Contains(name)) return Fail(422, "domain_not_platform");
+            t.FallbackDomain = name;
+            return Ok(new { });
         });
         a.MapPost("/domains/{id}/verify", async (HttpContext ctx, string id) =>
         {
@@ -516,7 +551,12 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             var t = blueId.Data.Tenants[c.Tid];
             if (DomainName(t, id) is not { } name) return Fail(404, "domain_not_found");
+            if (t.FallbackDomain == name) return Fail(409, "domain_is_fallback");
+            var wasDefault = t.Domains.Any(d => d.Name == name && d.IsDefault);
+            if (wasDefault && (ctx.Request.Query["useFallback"] != "true" || t.FallbackDomain is null)) return Fail(409, "domain_is_default");
             if (Users(c.Tid, name) + Addresses(c.Tid, name) > 0) return Fail(409, "domain_in_use");
+            t.PlatformDomains.Remove(name);
+            if (wasDefault) for (var i = 0; i < t.Domains.Count; i++) t.Domains[i] = (t.Domains[i].Name, t.Domains[i].Name == t.FallbackDomain, t.Domains[i].Services);
             if (!t.UnverifiedDomains.Remove(name)) t.Domains.RemoveAll(d => d.Name == name);
             return Ok(new { });
         });
@@ -841,11 +881,34 @@ internal static class FakeAdminApi
             var (c, err) = await AuthAsync(ctx, blueId, LicenseWriters);
             if (c is null) return err!;
             if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
-            var sku = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("sku").GetString()!;
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var sku = body.GetProperty("sku").GetString()!;
             if (!blueId.Data.Tenants[c.Tid].Seats.ContainsKey(sku)) return Fail(422, "license_not_purchased");
             if (g.Licenses.Contains(sku)) return Fail(409, "license_already_assigned");
+            if (blueId.Data.DisabledPlans(c.Tid, sku, body) is not { } off) return Fail(400, "service_plan_unknown", "disabledPlans");
             g.Licenses.Add(sku);
+            g.DisabledPlans[sku] = off;
             return Ok(new { });
+        });
+        object LicensePlans(FakeGroup g) => g.Licenses.Select(s => new
+        {
+            sku = s, plans = blueId.Data.Tenants[g.TenantId].ServicePlans.GetValueOrDefault(s, []).Select(p => new { id = p.Id, name = p.Name }), disabledPlans = g.DisabledPlans.GetValueOrDefault(s, []),
+        }).ToList();
+        a.MapGet("/groups/{id}/license-plans", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await UserAuthAsync(ctx, blueId, [.. GroupWriters, .. LicenseWriters, "GLOBAL_READER", "HELPDESK_ADMIN"]);
+            if (c is null) return err!;
+            return blueId.Data.Groups.TryGetValue(id, out var g) && g.TenantId == c.Tid && InUnits(c, g) ? Ok(LicensePlans(g)) : Fail(404, "group_not_found");
+        });
+        a.MapPut("/groups/{id}/licenses/{sku}", async (HttpContext ctx, string id, string sku) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, LicenseWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
+            if (!g.Licenses.Contains(sku)) return Fail(404, "license_not_assigned");
+            if (blueId.Data.DisabledPlans(c.Tid, sku, await ctx.Request.ReadFromJsonAsync<JsonElement>()) is not { } off) return Fail(400, "service_plan_unknown", "disabledPlans");
+            g.DisabledPlans[sku] = off;
+            return Ok(LicensePlans(g));
         });
         a.MapDelete("/groups/{id}/licenses/{sku}", async (HttpContext ctx, string id, string sku) =>
         {
@@ -923,7 +986,7 @@ internal static class FakeAdminApi
         {
             var (c, err) = await UserAuthAsync(ctx, blueId, Helpdesk);
             if (c is null) return err!;
-            return Target(blueId, c, id) is { } u ? Ok(u.Licenses.Select(s => new { sku = s, resource = (string?)null, assignedVia = new[] { "direct" } }).ToList()) : Fail(404, "user_not_found");
+            return Target(blueId, c, id) is { } u ? Ok(u.Licenses.Select(s => blueId.Data.LicenseJson(u, s, null)).ToList()) : Fail(404, "user_not_found");
         });
         a.MapMethods("/users/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
         {

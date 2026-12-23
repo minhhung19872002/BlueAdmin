@@ -87,6 +87,10 @@ export interface LicenseAssignment {
   sku: string;
   resource: string | null;
   assignedVia: string[] | null;
+  /** Apps inside the license; on when any of its assignments turns it on (contract 1.54). */
+  plans?: { id: string; name: string; enabled: boolean }[] | null;
+  /** Turned off by the direct assignment. */
+  disabledPlans?: string[] | null;
 }
 
 export interface ProductTab {
@@ -452,7 +456,12 @@ export function useUserMutations() {
           : http.del<LicenseAssignment[]>(`/api/users/${encodeURIComponent(v.id)}/licenses/${encodeURIComponent(v.sku)}`),
       onSuccess: (_, v) => refresh(v.id),
     }),
-    bulk: useMutation({ mutationFn: (body: { action: string; userIds: string[]; sku?: string; fromSku?: string; domain?: string }) => http.post<Operation>('/api/users/bulk', body) }),
+    licensePlans: useMutation({
+      mutationFn: (v: { id: string; sku: string; disabledPlans: string[] }) =>
+        http.put<LicenseAssignment[]>(`/api/users/${encodeURIComponent(v.id)}/licenses/${encodeURIComponent(v.sku)}`, { disabledPlans: v.disabledPlans }),
+      onSuccess: (_, v) => refresh(v.id),
+    }),
+    bulk: useMutation({ mutationFn: (body: { action: string; userIds: string[]; sku?: string; disabledPlans?: string[]; fromSku?: string; domain?: string }) => http.post<Operation>('/api/users/bulk', body) }),
     validateImport: useMutation({
       mutationFn: (body: { csv?: string; rows?: ImportRow[] }) => http.post<{ rows: ImportRow[]; issues: ImportIssue[] }>('/api/users/import/validate', body),
     }),

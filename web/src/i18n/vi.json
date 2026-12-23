@@ -585,7 +585,17 @@
     "profile_card_field_invalid": "Một trường trong danh sách không còn nữa. Hãy tải lại trang.",
     "no_members_with_email": "Không thành viên nào có địa chỉ email.",
     "no_members_to_ask": "Hiện không hỏi được thành viên nào: họ vừa từ chối, là khách hoặc đang bị chặn.",
-    "group_has_owner": "Nhóm đã có chủ."
+    "group_has_owner": "Nhóm đã có chủ.",
+    "slug_invalid": "Dùng chữ thường, số và gạch nối, tối đa 63 ký tự.",
+    "slug_reserved": "Nền tảng đang dùng tên này. Hãy chọn tên khác.",
+    "domain_taken": "Tên này đang hoặc từng thuộc tổ chức khác. Hãy chọn tên khác.",
+    "domain_exists": "Tổ chức đã có tên miền này.",
+    "platform_domain_limit": "Tổ chức đã có đủ số tên miền nền tảng cho phép.",
+    "platform_domain_unavailable": "Nền tảng không cấp tên miền.",
+    "domain_not_platform": "Chỉ tên miền do nền tảng cấp mới làm dự phòng được.",
+    "domain_is_fallback": "Hãy đặt một tên miền nền tảng khác làm dự phòng trước.",
+    "license_not_assigned": "Giấy phép không còn được gán.",
+    "service_plan_unknown": "Có ứng dụng không còn thuộc giấy phép này. Hãy làm mới rồi thử lại."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1396,6 +1406,14 @@
         "subscription_not_active": "Gói không còn hoạt động.",
         "subscription_exists": "Tổ chức đã có gói đó."
       }
+    },
+    "apps": {
+      "of": "Ứng dụng trong {{name}}",
+      "choose": "Ứng dụng trong giấy phép này",
+      "on_one": "Đang bật {{on}}/{{count}} ứng dụng",
+      "on_other": "Đang bật {{on}}/{{count}} ứng dụng",
+      "onByGroup": "Vẫn bật qua nhóm: {{names}}",
+      "without": "{{sku}}, không có {{names}}"
     }
   },
   "domains": {
@@ -1451,6 +1469,20 @@
       "label": "Lọc theo trạng thái",
       "all": "Mọi trạng thái",
       "search": "Tìm tên miền"
+    },
+    "platform": {
+      "add": "Thêm tên miền nền tảng",
+      "addOk": "Thêm",
+      "help": "Tên miền do nền tảng cấp được xác minh ngay, không phải chứng minh sở hữu. Tổ chức đang có {{used}}/{{max}}.",
+      "name": "Tên",
+      "suffix": "Tên miền sẽ là tên này kèm .{{suffix}}",
+      "added": "{{name}} đã sẵn sàng",
+      "fallback": "Dự phòng",
+      "setFallback": "Đặt làm dự phòng",
+      "nowFallback": "{{name}} đã là tên miền dự phòng",
+      "fallbackHelp": "Đây là tên miền dự phòng. Tổ chức luôn giữ tên miền này; muốn gỡ, hãy đặt một tên miền nền tảng khác làm dự phòng trước.",
+      "removeDefaultBody": "Đây là tên miền mặc định. {{fallback}} sẽ thành mặc định thay thế. Tên miền còn người hoặc địa chỉ dùng thì không gỡ được.",
+      "dns": "Nền tảng quản lý DNS của tên miền này. Nếu sản phẩm cần bản ghi nào bên dưới, hãy nhờ nhà vận hành nền tảng."
     }
   },
   "setup": {
