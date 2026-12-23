@@ -411,6 +411,10 @@ export function useUserMutations() {
       },
     }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}`), onSuccess: () => refresh() }),
+    setPhoto: useMutation({
+      mutationFn: (v: { id: string; sizes: Record<string, string> }) => http.put<void>(`/api/users/${encodeURIComponent(v.id)}/photo`, { sizes: v.sizes }),
+      onSuccess: (_, v) => refresh(v.id),
+    }),
     removePhoto: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/${encodeURIComponent(id)}/photo`), onSuccess: (_, id) => refresh(id) }),
     block: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/block`), onSuccess: (_, id) => refresh(id) }),
     unblock: useMutation({ mutationFn: (id: string) => http.post<void>(`/api/users/${encodeURIComponent(id)}/unblock`), onSuccess: (_, id) => refresh(id) }),

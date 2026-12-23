@@ -1026,6 +1026,13 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
             await AssertAccessibleAsync(page, "report columns");
 
+            // The report has its own address; "All reports" leads back to the list, where its name is a link.
+            page.Url.Should().Contain("report=");
+            await page.GetByRole(AriaRole.Link, new() { Name = "All reports" }).ClickAsync();
+            await page.GetByRole(AriaRole.Link, new() { Name = "Failed sign-ins", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Failed sign-ins", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Columnheader, new() { Name = "Failures" }).WaitForAsync(new() { Timeout = 20_000 });
+
             await OpenAsync();
             (await page.GetByRole(AriaRole.Columnheader, new() { Name = "IP addresses" }).CountAsync()).Should().Be(0, "the choice is kept for this report");
             await page.GetByRole(AriaRole.Button, new() { Name = "Choose columns" }).ClickAsync();
@@ -1249,6 +1256,39 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByText("Photo removed").WaitForAsync(new() { Timeout = 20_000 });
         await Assertions.Expect(photo).ToHaveCountAsync(0);
         person.Photo.Should().BeNull();
+    }
+
+    /// <summary>docs/11 M-075: a wide picture is cropped to a square and sent in every size BlueID keeps.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Sets_a_persons_photo_from_a_file(int width, int height)
+    {
+        var tag = "newphoto" + Guid.NewGuid().ToString("N")[..6];
+        var person = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Person " + tag);
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + person.Id);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add photo" }).WaitForAsync(new() { Timeout = 20_000 });
+            var input = page.GetByRole(AriaRole.Dialog, new() { Name = "Person " + tag }).Locator("input[type=file]");
+            await input.SetInputFilesAsync(new FilePayload { Name = "notes.png", MimeType = "image/png", Buffer = "not a picture"u8.ToArray() });
+            await page.GetByText("This file can't be read as a picture").WaitForAsync(new() { Timeout = 20_000 });
+            person.Photo.Should().BeNull();
+
+            var wide = await page.EvaluateAsync<string>("() => { const c = document.createElement('canvas'); c.width = 600; c.height = 300; const g = c.getContext('2d'); g.fillStyle = 'red'; g.fillRect(0, 0, 600, 300); return c.toDataURL('image/png').split(',')[1]; }");
+            await input.SetInputFilesAsync(new FilePayload { Name = "portrait.png", MimeType = "image/png", Buffer = Convert.FromBase64String(wide) });
+            var photo = page.GetByAltText("Photo of Person " + tag);
+            await photo.WaitForAsync(new() { Timeout = 20_000 });
+            await Assertions.Expect(photo).ToHaveJSPropertyAsync("naturalWidth", 96);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Change photo" }).WaitForAsync();
+            person.PhotoSizes.Keys.Should().BeEquivalentTo("48", "96", "240");
+            await AssertAccessibleAsync(page, $"user with a new photo {width}x{height}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
     }
 
     [Fact]

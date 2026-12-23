@@ -645,6 +645,30 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         (await helpdesk.GetAsync("/api/users/deleted/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    /// <summary>docs/11 M-101, M-102 (BlueID contract 1.43): restoring never meets a taken name, because the name stays reserved.</summary>
+    [Fact]
+    public async Task A_deleted_persons_name_stays_reserved_until_they_are_deleted_for_good()
+    {
+        var local = Unique("held");
+        var held = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, local + "@acme.test", "Held Name");
+        var late = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("late") + "@acme.test", "Too Late");
+        late.DeletedAt = DateTimeOffset.UtcNow.AddDays(-31);
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{held.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var again = new { userNameLocalPart = local, domain = "acme.test", displayName = "Same Name" };
+
+        var taken = await b.SendAsync(HttpMethod.Post, "/api/users", again);
+        taken.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await taken.Content.ReadAsStringAsync()).Should().Contain("upn_taken");
+
+        var closed = await b.SendAsync(HttpMethod.Post, $"/api/users/{late.Id}/restore");
+        closed.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await closed.Content.ReadAsStringAsync()).Should().Contain("user_restore_window_passed");
+
+        (await b.SendAsync(HttpMethod.Delete, $"/api/users/{held.Id}/permanent")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.SendAsync(HttpMethod.Post, "/api/users", again)).StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
     [Fact]
     public async Task One_broken_product_does_not_break_the_provisioning_view()
     {

@@ -3,9 +3,9 @@ import { Alert, Button, Card, Checkbox, Popover, Segmented, Select, Space, Spin,
 import { DownloadOutlined, SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
-import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportColumn } from '../../api/insights';
+import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportColumn, type ReportDefinition } from '../../api/insights';
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
 import { SourceState } from '../../components/SourceState';
@@ -37,12 +37,15 @@ export function cell(c: ReportColumn, v: unknown, me: Me, t: TFunction): string 
   return String(v);
 }
 
-/** Usage reports (spec 6.9): active users of every product on one chart, then each product's own reports. */
+/** Usage reports (spec 6.9): active users of every product and a list of all reports; `?report=product/name` is one report's own page. */
 export function ReportsPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const colLabel = (c: ReportColumn) => (c.labelKey ? t(c.labelKey, { defaultValue: c.label ?? c.key }) : (c.label ?? c.key));
   const [period, setPeriod] = useState('D30');
-  const [selected, setSelected] = useState<string | undefined>();
+  const [params, setParams] = useSearchParams();
+  const selected = params.get('report') ?? undefined;
+  const setSelected = (v: string) => setParams({ report: v });
+  const reportTitle = (r: ReportDefinition) => (r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.name }) : (r.title ?? r.name));
   const [asTable, setAsTable] = useState(false);
   const [hidden, setHidden] = useState<Record<string, string[]>>(readHidden);
   const catalog = useReportCatalog();
@@ -55,7 +58,7 @@ export function ReportsPage({ me }: { me: Me }) {
         .filter((p) => p.reports.ok)
         .map((p) => ({
           label: t(`systems.${p.product}`, { defaultValue: p.name }),
-          options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.name }) : (r.title ?? r.name) })),
+          options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: reportTitle(r) })),
         })),
     [catalog.data],
   );
@@ -93,6 +96,7 @@ export function ReportsPage({ me }: { me: Me }) {
           action={<Link to="/settings/profile?setting=reportPrivacy">{t('reports.privacySetting')}</Link>}
         />
       )}
+      {!selected && (
       <Card>
         {active.isError && <ErrorView error={active.error} onRetry={() => void active.refetch()} />}
         {active.isPending && <Spin />}
@@ -128,9 +132,10 @@ export function ReportsPage({ me }: { me: Me }) {
             ))}
         </Space>
       </Card>
+      )}
 
       <Typography.Title level={2} className="ba-h3">
-        {t('reports.productReports')}
+        {def ? reportTitle(def) : t('reports.productReports')}
       </Typography.Title>
       {catalog.isError && <ErrorView error={catalog.error} onRetry={() => void catalog.refetch()} />}
       <Space orientation="vertical" className="ba-full">
@@ -140,7 +145,9 @@ export function ReportsPage({ me }: { me: Me }) {
             <SourceState key={p.product} result={p.reports} systemName={p.name} onRetry={() => void catalog.refetch()} />
           ))}
       </Space>
-      <Space wrap className="ba-toolbar">
+      <div className="ba-command-row">
+      <Space wrap className="ba-toolbar ba-commands">
+        {selected && <Link to="/reports">{t('reports.all')}</Link>}
         <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={selected} onChange={setSelected} options={options} />
         {def && product && name && (
           <Button icon={<DownloadOutlined />} href={reportCsvUrl(product, name, usablePeriod)}>
@@ -165,7 +172,23 @@ export function ReportsPage({ me }: { me: Me }) {
         )}
         {def && usablePeriod !== period && <Tag>{t(`reports.periods.${usablePeriod}`)}</Tag>}
       </Space>
+      </div>
+      {!selected && (
+        <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('reports.productReports')}>
+          <Table
+            rowKey="value"
+            loading={catalog.isPending}
+            pagination={false}
+            dataSource={options.flatMap((g) => g.options.map((o) => ({ ...o, service: g.label })))}
+            columns={[
+              { title: t('reports.col.report'), key: 'report', render: (_, r) => <Link to={`/reports?report=${encodeURIComponent(r.value)}`}>{r.label}</Link> },
+              { title: t('reports.col.service'), dataIndex: 'service' },
+            ]}
+          />
+        </div>
+      )}
       {def?.description && <Typography.Paragraph type="secondary">{def.description}</Typography.Paragraph>}
+      {selected && report.isPending && <Spin />}
       {report.isError && <ErrorView error={report.error} onRetry={() => void report.refetch()} />}
       {report.data && (
         <>
@@ -173,7 +196,7 @@ export function ReportsPage({ me }: { me: Me }) {
           {def?.kind === 'DAILY' && !asTable && report.data.data.columns.some((c) => c.chart) && (
             <Card className="ba-gap">
               <LineChart
-                title={def.titleKey ? t(def.titleKey, { defaultValue: def.title ?? def.name }) : (def.title ?? def.name)}
+                title={reportTitle(def)}
                 x={[...report.data.data.rows].reverse().map((r) => String(r.date ?? ''))}
                 series={report.data.data.columns
                   .filter((c) => c.chart)

@@ -110,7 +110,8 @@ export const useReport = (product: string | undefined, name: string | undefined,
     queryFn: ({ signal }) =>
       http.get<{ product: string; data: ReportData; concealed: boolean }>(`/api/reports/${enc(product!)}/${enc(name!)}?period=${period}${cursor ? `&cursor=${enc(cursor)}` : ''}`, signal),
     enabled: !!product && !!name,
-    placeholderData: keepPreviousData,
+    // Another period keeps the rows on screen while it loads; another report must not show the previous one's rows under its title.
+    placeholderData: (previous, query) => (query?.queryKey[1] === product && query?.queryKey[2] === name ? previous : undefined),
   });
 
 export const reportCsvUrl = (product: string, name: string, period: string) => `/api/reports/${enc(product)}/${enc(name)}.csv?period=${period}`;

@@ -219,7 +219,10 @@ public interface IBlueIdAdmin
     /// <summary>The person's picture, 96 px (contract 8.4); not found when there is none.</summary>
     Task<SourceResult<PhotoContent>> GetPhotoAsync(string id, CancellationToken ct);
 
-    /// <summary><c>DELETE users/{id}/photo</c> (8.7). Setting one waits for its body to be described (B-34).</summary>
+    /// <summary><c>PUT users/{id}/photo</c> (8.7, contract 1.43): base64 of a square PNG or JPEG for each of 48, 96 and 240 px.</summary>
+    Task<SourceResult<bool>> SetPhotoAsync(string id, IReadOnlyDictionary<string, string> sizes, CancellationToken ct);
+
+    /// <summary><c>DELETE users/{id}/photo</c> (8.7).</summary>
     Task<SourceResult<bool>> DeletePhotoAsync(string id, CancellationToken ct);
 
     /// <summary>GET /admin/v1/users/{id}/member-of.</summary>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, App, Button, Checkbox, Descriptions, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
+import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, useUserTemplates, type CreateUserResult, type UserTemplate } from '../../api/users';
 import { ApiError, signInUrl } from '../../api/client';
@@ -278,23 +279,23 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
       )}
       {step === 3 && basics && (
         <div>
-          <Descriptions column={1} bordered size="small">
-            <Descriptions.Item label={t('users.field.displayName')}>{basics.displayName}</Descriptions.Item>
-            <Descriptions.Item label={t('users.field.userName')}>{`${basics.userNameLocalPart}@${basics.domain}`}</Descriptions.Item>
-            <Descriptions.Item label={t('users.col.licenses')}>
+          <Facts>
+            <Fact label={t('users.field.displayName')}>{basics.displayName}</Fact>
+            <Fact label={t('users.field.userName')}>{`${basics.userNameLocalPart}@${basics.domain}`}</Fact>
+            <Fact label={t('users.col.licenses')}>
               {licenses.length === 0 ? t('users.unlicensed') : licenses.map((l) => <Tag key={l}>{l}</Tag>)}
-            </Descriptions.Item>
+            </Fact>
             {mayGiveRoles && (
-              <Descriptions.Item label={t('users.wizard.roles')}>{roles.length === 0 ? t('users.wizard.noRoles') : roles.map((r) => <Tag key={r}>{roleName(r)}</Tag>)}</Descriptions.Item>
+              <Fact label={t('users.wizard.roles')}>{roles.length === 0 ? t('users.wizard.noRoles') : roles.map((r) => <Tag key={r}>{roleName(r)}</Tag>)}</Fact>
             )}
             {Object.entries(profile)
               .filter(([, v]) => v)
               .map(([k, v]) => (
-                <Descriptions.Item key={k} label={t(`users.field.${k}`)}>
+                <Fact key={k} label={t(`users.field.${k}`)}>
                   {v}
-                </Descriptions.Item>
+                </Fact>
               ))}
-          </Descriptions>
+          </Facts>
           {m.create.isError && <Alert type="error" showIcon className="ba-gap" title={errorText(t, m.create.error)} />}
           <Space className="ba-gap">
             <Button onClick={() => setStep(2)}>{t('common.back')}</Button>

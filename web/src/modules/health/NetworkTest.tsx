@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Button, Descriptions, Progress, Tag, Typography } from 'antd';
+import { Alert, Button, Progress, Tag, Typography } from 'antd';
+import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import { runNetworkTest, type NetworkTestResult } from '../../api/network';
 import { errorText } from '../../components/Gated';
@@ -45,18 +46,18 @@ export function NetworkTest() {
       {error !== undefined && <Alert type="error" showIcon className="ba-gap" title={errorText(t, error)} />}
       {result && (
         <div role="status" className="ba-gap">
-          <Descriptions bordered size="small" column={1}>
-            <Descriptions.Item label={t('network.test.address')}>{result.address ?? t('common.none')}</Descriptions.Item>
-            <Descriptions.Item label={t('network.test.office')}>{result.office ?? t('network.test.noOffice')}</Descriptions.Item>
+          <Facts>
+            <Fact label={t('network.test.address')}>{result.address ?? t('common.none')}</Fact>
+            <Fact label={t('network.test.office')}>{result.office ?? t('network.test.noOffice')}</Fact>
             {METRICS.map((m) => {
               const g = grade[m](result.metrics[m]);
               return (
-                <Descriptions.Item key={m} label={t(`network.test.${m}`)}>
+                <Fact key={m} label={t(`network.test.${m}`)}>
                   {t(`network.test.unit.${m}`, { value: number.format(result.metrics[m]) })} <Tag color={color[g]}>{t(`network.test.grade.${g}`)}</Tag>
-                </Descriptions.Item>
+                </Fact>
               );
             })}
-          </Descriptions>
+          </Facts>
         </div>
       )}
     </section>

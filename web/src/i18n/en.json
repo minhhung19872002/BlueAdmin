@@ -349,8 +349,8 @@
     "license_seats_in_use": "No seats left for this license.",
     "license_already_assigned": "The license is already assigned.",
     "resource_account_unlicensed": "Resource accounts can't have licenses.",
-    "upn_taken": "This user name is already used.",
-    "address_taken": "This address is already used.",
+    "upn_taken": "This user name is already used. If it belongs to someone you deleted, restore them or delete them permanently under Deleted users first.",
+    "address_taken": "This address is already used. A deleted person keeps their addresses until they are deleted permanently.",
     "user_name_invalid": "Use letters, digits and . _ - only.",
     "display_name_invalid": "Enter a display name.",
     "user_not_found": "The user no longer exists.",
@@ -551,7 +551,11 @@
     "weeks_invalid": "Enter a number from 0 to 12",
     "temporarily_unavailable": "The service isn't responding for a moment. Try again.",
     "role_unknown": "BlueID does not know this role.",
-    "file_too_large": "The file is too large."
+    "file_too_large": "The file is too large.",
+    "photo_invalid": "The picture is not accepted. Choose another PNG or JPEG.",
+    "photo_sizes_required": "The picture could not be prepared. Choose the file again.",
+    "user_restore_window_passed": "More than 30 days have passed since this person was deleted, so they can no longer be restored.",
+    "external_id_taken": "The system that syncs your people has already created this person again, so the deleted account can not be restored."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -937,7 +941,11 @@
       "remove": "Remove photo",
       "confirm": "Remove the photo of {{name}}?",
       "removed": "Photo removed",
-      "alt": "Photo of {{name}}"
+      "alt": "Photo of {{name}}",
+      "change": "Change photo",
+      "add": "Add photo",
+      "changed": "Photo changed",
+      "unreadable": "This file can't be read as a picture. Choose a PNG, JPEG or WebP file."
     }
   },
   "operation": {
@@ -2023,7 +2031,12 @@
         "required": "Required"
       }
     },
-    "columns": "Choose columns"
+    "columns": "Choose columns",
+    "all": "All reports",
+    "col": {
+      "report": "Report",
+      "service": "Service"
+    }
   },
   "recommended": {
     "severity": {

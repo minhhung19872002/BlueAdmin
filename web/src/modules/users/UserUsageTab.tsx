@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Card, Descriptions, Segmented, Space, Spin, Typography } from 'antd';
+import { Alert, Card, Segmented, Space, Spin, Typography } from 'antd';
+import { Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Me } from '../../api/me';
@@ -38,9 +39,7 @@ export function UserUsageTab({ me, userId }: { me: Me; userId: string }) {
                 <div key={r.name} className="ba-gap">
                   <Typography.Text strong>{r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.name }) : (r.title ?? r.name)}</Typography.Text>
                   {r.row ? (
-                    <Descriptions
-                      size="small"
-                      column={1}
+                    <Facts
                       items={r.columns.map((c) => ({
                         key: c.key,
                         label: c.labelKey ? t(c.labelKey, { defaultValue: c.label ?? c.key }) : (c.label ?? c.key),

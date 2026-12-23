@@ -305,6 +305,34 @@ public sealed class GetUserPhotoHandler(IBlueIdDirectory directory) : IRequestHa
     public async Task<PhotoContent> Handle(GetUserPhoto r, CancellationToken ct) => (await directory.GetPhotoAsync(r.Id, ct)).OrThrow();
 }
 
+/// <summary>Sets a person's picture: the browser crops, scales and redraws it, so no metadata of the original file is sent.</summary>
+public sealed record SetUserPhoto(string Id, IReadOnlyDictionary<string, string>? Sizes) : IRequest<Unit>;
+
+public sealed class SetUserPhotoHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SetUserPhoto, Unit>
+{
+    private const int MaxBytes = 256 * 1024;
+    private static readonly string[] Keys = ["48", "96", "240"];
+
+    public async Task<Unit> Handle(SetUserPhoto r, CancellationToken ct)
+    {
+        // BlueID reads missing sizes as "remove the picture", so an incomplete request must stop here.
+        if (r.Sizes is null || r.Sizes.Count != Keys.Length || !Keys.All(r.Sizes.ContainsKey)) throw AppException.Invalid("photo_sizes_required", "sizes");
+        foreach (var key in Keys)
+            if (!IsPicture(r.Sizes[key])) throw AppException.Invalid("photo_invalid", "sizes." + key);
+        (await blueIdAdmin.SetPhotoAsync(r.Id, r.Sizes, ct)).OrThrow();
+        return Unit.Value;
+    }
+
+    private static bool IsPicture(string? base64)
+    {
+        if (string.IsNullOrEmpty(base64)) return false;
+        var bytes = new byte[base64.Length / 4 * 3 + 3];
+        if (!Convert.TryFromBase64String(base64, bytes, out var length) || length > MaxBytes) return false;
+        var data = bytes.AsSpan(0, length);
+        return data is [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, ..] or [0xFF, 0xD8, 0xFF, ..];
+    }
+}
+
 public sealed record RemoveUserPhoto(string Id) : IRequest<Unit>;
 
 public sealed class RemoveUserPhotoHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RemoveUserPhoto, Unit>

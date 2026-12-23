@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, App, Button, Descriptions, Drawer, Form, Input, Modal, Radio, Select, Space, Steps } from 'antd';
+import { Alert, App, Button, Drawer, Form, Input, Modal, Radio, Select, Space, Steps } from 'antd';
+import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useGroupAdmin, useGroupMembers, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
@@ -167,19 +168,21 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
         )}
       </Form>
       {step === 4 && (
-        <Descriptions column={1} size="small" bordered className="ba-gap">
-          <Descriptions.Item label={t('groups.col.type')}>{t(`groups.type.${v.type}`)}</Descriptions.Item>
-          <Descriptions.Item label={t('groups.col.name')}>{v.displayName}</Descriptions.Item>
-          {v.description && <Descriptions.Item label={t('groups.field.description')}>{v.description}</Descriptions.Item>}
-          <Descriptions.Item label={t('groups.field.membership')}>{t(`groups.membership.${v.membership}`)}</Descriptions.Item>
-          {dynamic && <Descriptions.Item label={t('groups.field.dynamicRule')}>{v.dynamicRule}</Descriptions.Item>}
-          <Descriptions.Item label={t('groups.wizard.owners')}>{owners.length > 0 ? owners.map((o) => o.label).join(', ') : t('groups.wizard.none')}</Descriptions.Item>
+        <div className="ba-gap">
+        <Facts>
+          <Fact label={t('groups.col.type')}>{t(`groups.type.${v.type}`)}</Fact>
+          <Fact label={t('groups.col.name')}>{v.displayName}</Fact>
+          {v.description && <Fact label={t('groups.field.description')}>{v.description}</Fact>}
+          <Fact label={t('groups.field.membership')}>{t(`groups.membership.${v.membership}`)}</Fact>
+          {dynamic && <Fact label={t('groups.field.dynamicRule')}>{v.dynamicRule}</Fact>}
+          <Fact label={t('groups.wizard.owners')}>{owners.length > 0 ? owners.map((o) => o.label).join(', ') : t('groups.wizard.none')}</Fact>
           {!dynamic && (
-            <Descriptions.Item label={t('groups.wizard.members')}>{people.length > 0 ? people.map((o) => o.label).join(', ') : t('groups.wizard.none')}</Descriptions.Item>
+            <Fact label={t('groups.wizard.members')}>{people.length > 0 ? people.map((o) => o.label).join(', ') : t('groups.wizard.none')}</Fact>
           )}
-          {mail && <Descriptions.Item label={t('groups.col.mail')}>{mail}</Descriptions.Item>}
-          <Descriptions.Item label={t('groups.col.visibility')}>{t(`groups.visibility.${v.visibility}`)}</Descriptions.Item>
-        </Descriptions>
+          {mail && <Fact label={t('groups.col.mail')}>{mail}</Fact>}
+          <Fact label={t('groups.col.visibility')}>{t(`groups.visibility.${v.visibility}`)}</Fact>
+        </Facts>
+        </div>
       )}
       <Space className="ba-gap">
         {step > 0 && <Button onClick={() => setStep(step - 1)}>{t('common.back')}</Button>}

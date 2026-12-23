@@ -477,6 +477,9 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<PhotoContent>> GetPhotoAsync(string id, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/users/" + Q(id) + "/photo?size=96", null, null, ct)).AsPhoto();
 
+    public async Task<SourceResult<bool>> SetPhotoAsync(string id, IReadOnlyDictionary<string, string> sizes, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/users/" + Q(id) + "/photo", new { sizes }, new AuditInfo("user.photo.set", "user", id), ct)).AsDone();
+
     public async Task<SourceResult<bool>> DeletePhotoAsync(string id, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/users/" + Q(id) + "/photo", null, new AuditInfo("user.photo.remove", "user", id), ct)).AsDone();
 

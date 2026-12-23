@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   DatePicker,
-  Descriptions,
   Drawer,
   Form,
   Input,
@@ -19,6 +18,7 @@ import {
   Typography,
   Upload,
 } from "antd";
+import { Facts } from "../../components/Facts";
 import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { ApiError, signInUrl } from "../../api/client";
@@ -644,9 +644,7 @@ function CheckModal({
               title={t(`error.${check.detail}`, { defaultValue: check.detail })}
             />
           )}
-          <Descriptions
-            size="small"
-            column={1}
+          <Facts
             items={(
               [
                 ["users", check.canReadUsers],
@@ -892,9 +890,7 @@ function BatchDrawer({
       )}
       {d && (
         <Space orientation="vertical" className="ba-full" size="middle">
-          <Descriptions
-            size="small"
-            column={1}
+          <Facts
             items={[
               {
                 key: "status",

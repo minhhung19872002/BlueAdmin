@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, DatePicker, Descriptions, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, DatePicker, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { Fact, Facts } from '../../components/Facts';
 import { DownloadOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -115,20 +116,20 @@ export function AuditPage({ me }: { me: Me }) {
       </Space>
       <Drawer open={!!open} size={560} title={open?.actionLabel ?? open?.action} onClose={() => setOpen(null)}>
         {open && (
-          <Descriptions column={1} size="small" bordered>
-            <Descriptions.Item label={t('audit.col.at')}>{formatDateTime(open.occurredAt, me.locale, me.timeZone)}</Descriptions.Item>
-            <Descriptions.Item label={t('audit.col.service')}>{name(open.service)}</Descriptions.Item>
-            <Descriptions.Item label={t('audit.col.actor')}>{`${open.actorName ?? ''} ${open.actorId ? `(${open.actorId})` : ''}`}</Descriptions.Item>
-            <Descriptions.Item label={t('audit.action')}>{open.action}</Descriptions.Item>
-            <Descriptions.Item label={t('audit.col.target')}>{`${open.targetType ?? ''} ${open.targetName ?? ''} ${open.targetId ? `(${open.targetId})` : ''}`}</Descriptions.Item>
-            <Descriptions.Item label={t('audit.col.result')}>{open.result}</Descriptions.Item>
-            <Descriptions.Item label={t('audit.ip')}>{open.ip ?? ''}</Descriptions.Item>
+          <Facts>
+            <Fact label={t('audit.col.at')}>{formatDateTime(open.occurredAt, me.locale, me.timeZone)}</Fact>
+            <Fact label={t('audit.col.service')}>{name(open.service)}</Fact>
+            <Fact label={t('audit.col.actor')}>{`${open.actorName ?? ''} ${open.actorId ? `(${open.actorId})` : ''}`}</Fact>
+            <Fact label={t('audit.action')}>{open.action}</Fact>
+            <Fact label={t('audit.col.target')}>{`${open.targetType ?? ''} ${open.targetName ?? ''} ${open.targetId ? `(${open.targetId})` : ''}`}</Fact>
+            <Fact label={t('audit.col.result')}>{open.result}</Fact>
+            <Fact label={t('audit.ip')}>{open.ip ?? ''}</Fact>
             {Object.entries(open.details).map(([k, v]) => (
-              <Descriptions.Item key={k} label={k}>
+              <Fact key={k} label={k}>
                 {v}
-              </Descriptions.Item>
+              </Fact>
             ))}
-          </Descriptions>
+          </Facts>
         )}
       </Drawer>
     </div>

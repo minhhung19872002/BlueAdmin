@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -713,6 +714,29 @@ internal static class FakeAdminApi
             var (c, err) = await UserAuthAsync(ctx, blueId, Helpdesk);
             return c is null ? err! : FakeDirectoryApi.PhotoOf(Target(blueId, c, id), ctx);
         });
+        a.MapPut("/users/{id}/photo", async (HttpContext ctx, string id) =>
+        {
+            var body = await ReadAsync(ctx);
+            var sizes = body.TryGetProperty("sizes", out var s) && s.ValueKind == JsonValueKind.Object ? s.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()) : null;
+            var decoded = new Dictionary<string, byte[]>();
+            if (sizes is not null)
+            {
+                if (!sizes.Keys.ToHashSet().SetEquals(["48", "96", "240"])) return Fail(400, "photo_sizes_required", "sizes");
+                foreach (var (key, value) in sizes)
+                {
+                    var bytes = new byte[value?.Length ?? 0];
+                    if (!Convert.TryFromBase64String(value ?? "", bytes, out var n) || n > 262_144 || SquareSide(bytes[..n]) != int.Parse(key, CultureInfo.InvariantCulture))
+                        return Fail(400, "photo_invalid", "sizes." + key);
+                    decoded[key] = bytes[..n];
+                }
+            }
+            return await UserAction(ctx, blueId, id, UserWriters, u =>
+            {
+                u.PhotoSizes = decoded;
+                u.Photo = sizes is null ? null : (decoded["96"], decoded["96"][0] == 0xFF ? "image/jpeg" : "image/png");
+                return new { };
+            });
+        });
         a.MapDelete("/users/{id}/photo", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserWriters, u =>
         {
             u.Photo = null;
@@ -791,8 +815,10 @@ internal static class FakeAdminApi
             var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
             if (c is null) return err!;
             if (!blueId.Data.Users.TryGetValue(id, out var u) || u.TenantId != c.Tid || u.DeletedAt is null) return Fail(404, "user_not_found");
-            if (blueId.Data.Users.Values.Any(x => x.Id != u.Id && x.DeletedAt is null && string.Equals(x.Upn, u.Upn, StringComparison.OrdinalIgnoreCase))) return Fail(409, "upn_taken");
+            // Contract 1.43: the name and addresses stay reserved, so restoring never meets a conflict; the window does close.
+            if (u.DeletedAt < DateTimeOffset.UtcNow.AddDays(-30)) return Fail(409, "user_restore_window_passed");
             u.DeletedAt = null;
+            u.AccountEnabled = true;
             return Ok(UserJson(u));
         });
         a.MapDelete("/users/{id}/permanent", async (HttpContext ctx, string id) =>
@@ -1599,6 +1625,17 @@ internal static class FakeAdminApi
         // The change is made; a slow answer lets a test drop the caller in between.
         if (blueId.UserActionDelay > TimeSpan.Zero) await Task.Delay(blueId.UserActionDelay);
         return Ok(done);
+    }
+
+    /// <summary>Side of a square PNG or JPEG in pixels, 0 when it is neither or not square.</summary>
+    private static int SquareSide(byte[] b)
+    {
+        int Word(int at) => at + 1 < b.Length ? (b[at] << 8) | b[at + 1] : 0;
+        if (b.Length > 24 && b[0] == 0x89 && b[1] == 0x50) return Word(18) == Word(22) ? Word(18) : 0;
+        if (b.Length < 4 || b[0] != 0xFF || b[1] != 0xD8) return 0;
+        for (var i = 2; i + 9 < b.Length && b[i] == 0xFF; i += 2 + Word(i + 2))
+            if (b[i + 1] is 0xC0 or 0xC1 or 0xC2) return Word(i + 5) == Word(i + 7) ? Word(i + 5) : 0;
+        return 0;
     }
 
     private static async Task<JsonElement> ReadAsync(HttpContext ctx)

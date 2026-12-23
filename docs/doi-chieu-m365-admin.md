@@ -297,4 +297,5 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Hành động nên làm và Trung tâm quản trị là bảng (tên, mô tả, dịch vụ, liên kết) | `RecommendationsPage`, `AdminCentersPage` | `Recommends_BlueID_actions_in_the_admins_language`; `Every_page_fits_the_screen` |
 | Kết nối mạng chia hai tab Địa điểm / Kiểm tra kết nối (`?tab=test`) | `NetworkPage` | hai E2E của trang; `Every_page_fits_the_screen` |
 | Sự cố là bảng (tên, dịch vụ, loại, trạng thái, cập nhật), chi tiết là các ô thông tin; người điều hành thêm cập nhật và xoá bài đăng trong khung của mục đó | `IncidentTable`, `OperatorPages` | E2E `Operator_resolves_an_incident_and_deletes_a_post_from_their_panels` (1366, 375) |
+| Báo cáo sử dụng: danh sách mọi báo cáo theo dịch vụ, mỗi báo cáo có địa chỉ riêng `?report=sản phẩm/tên` với tiêu đề và hàng lệnh | `ReportsPage` | E2E `Chooses_the_columns_of_a_product_report`, `Shows_BlueIDs_failed_sign_ins_report` |
 | Trang riêng của tên miền và của sản phẩm là bước cuối của đường dẫn, thay nút "Quay lại" | `PageTrail` | `No_detail_operator_or_sign_in_page_scrolls_sideways` |

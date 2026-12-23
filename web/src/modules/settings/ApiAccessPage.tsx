@@ -1,4 +1,5 @@
-import { Alert, Card, Descriptions, Space, Spin, Typography } from "antd";
+import { Alert, Card, Space, Spin, Typography } from "antd";
+import { Fact, Facts } from "../../components/Facts";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { http } from "../../api/client";
@@ -57,33 +58,33 @@ export function ApiAccessPage() {
           <Card
             title={<h2 className="ba-card-title">{t("apiAccess.signIn")}</h2>}
           >
-            <Descriptions column={1} size="small">
-              <Descriptions.Item label={t("apiAccess.issuer")}>
+            <Facts>
+              <Fact label={t("apiAccess.issuer")}>
                 <Typography.Text code copyable>
                   {d.issuer}
                 </Typography.Text>
-              </Descriptions.Item>
-              <Descriptions.Item label={t("apiAccess.clientId")}>
+              </Fact>
+              <Fact label={t("apiAccess.clientId")}>
                 <Typography.Text code copyable>
                   {d.clientId ?? "—"}
                 </Typography.Text>
-              </Descriptions.Item>
-              <Descriptions.Item label={t("apiAccess.scope")}>
+              </Fact>
+              <Fact label={t("apiAccess.scope")}>
                 <Typography.Text code copyable>
                   {d.scope}
                 </Typography.Text>
-              </Descriptions.Item>
-              <Descriptions.Item label={t("apiAccess.resource")}>
+              </Fact>
+              <Fact label={t("apiAccess.resource")}>
                 <Typography.Text code copyable>
                   {d.resource}
                 </Typography.Text>
-              </Descriptions.Item>
-              <Descriptions.Item label={t("apiAccess.apiBase")}>
+              </Fact>
+              <Fact label={t("apiAccess.apiBase")}>
                 <Typography.Text code copyable>
                   {d.apiBase}
                 </Typography.Text>
-              </Descriptions.Item>
-            </Descriptions>
+              </Fact>
+            </Facts>
             <Typography.Paragraph>{t("apiAccess.steps")}</Typography.Paragraph>
             <pre
               className="ba-code"

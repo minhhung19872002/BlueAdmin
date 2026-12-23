@@ -179,6 +179,18 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return File(photo.Bytes, photo.MediaType);
     }
 
+    /// <summary>Three pictures of at most 256 KB each, as base64.</summary>
+    [HttpPut("{id}/photo")]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
+    [RequestSizeLimit(1_100_000)]
+    public async Task<IActionResult> SetPhoto(string id, [FromBody] UserPhotoBody body, CancellationToken ct)
+    {
+        await mediator.Send(new SetUserPhoto(id, body.Sizes), ct);
+        return NoContent();
+    }
+
+    public sealed record UserPhotoBody(Dictionary<string, string>? Sizes);
+
     [HttpDelete("{id}/photo")]
     [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
     public async Task<IActionResult> RemovePhoto(string id, CancellationToken ct)

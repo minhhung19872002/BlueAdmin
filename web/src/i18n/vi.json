@@ -349,8 +349,8 @@
     "license_seats_in_use": "Giấy phép này đã hết ghế.",
     "license_already_assigned": "Giấy phép đã được gán.",
     "resource_account_unlicensed": "Tài khoản tài nguyên không nhận giấy phép.",
-    "upn_taken": "Tên đăng nhập đã được dùng.",
-    "address_taken": "Địa chỉ đã được dùng.",
+    "upn_taken": "Tên đăng nhập này đã có người dùng. Nếu đó là của người đã xoá, hãy khôi phục hoặc xoá hẳn người đó ở Người dùng đã xoá trước.",
+    "address_taken": "Địa chỉ này đã có người dùng. Người đã xoá vẫn giữ các địa chỉ của mình cho tới khi bị xoá hẳn.",
     "user_name_invalid": "Chỉ dùng chữ, số và . _ -",
     "display_name_invalid": "Nhập tên hiển thị.",
     "user_not_found": "Người dùng không còn tồn tại.",
@@ -551,7 +551,11 @@
     "weeks_invalid": "Nhập số từ 0 đến 12",
     "temporarily_unavailable": "Dịch vụ tạm thời chưa phản hồi. Hãy thử lại.",
     "role_unknown": "BlueID không có vai trò này.",
-    "file_too_large": "Tệp quá lớn."
+    "file_too_large": "Tệp quá lớn.",
+    "photo_invalid": "Ảnh không được chấp nhận. Hãy chọn ảnh PNG hoặc JPEG khác.",
+    "photo_sizes_required": "Chưa chuẩn bị được ảnh. Hãy chọn lại tệp.",
+    "user_restore_window_passed": "Đã quá 30 ngày kể từ khi xoá nên không khôi phục được người này nữa.",
+    "external_id_taken": "Hệ thống đồng bộ người dùng đã tạo lại người này, nên không khôi phục được tài khoản đã xoá."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -937,7 +941,11 @@
       "remove": "Gỡ ảnh",
       "confirm": "Gỡ ảnh của {{name}}?",
       "removed": "Đã gỡ ảnh",
-      "alt": "Ảnh của {{name}}"
+      "alt": "Ảnh của {{name}}",
+      "change": "Đổi ảnh",
+      "add": "Thêm ảnh",
+      "changed": "Đã đổi ảnh",
+      "unreadable": "Không đọc được tệp này như một ảnh. Hãy chọn tệp PNG, JPEG hoặc WebP."
     }
   },
   "operation": {
@@ -2023,7 +2031,12 @@
         "required": "Bắt buộc"
       }
     },
-    "columns": "Chọn cột"
+    "columns": "Chọn cột",
+    "all": "Tất cả báo cáo",
+    "col": {
+      "report": "Báo cáo",
+      "service": "Dịch vụ"
+    }
   },
   "recommended": {
     "severity": {

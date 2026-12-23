@@ -30,7 +30,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 38 | 12 | 1 | 1 | 0 | 52 |
+| 3. Users | 41 | 9 | 1 | 1 | 0 | 52 |
 | 4. Teams & groups | 19 | 8 | 3 | 3 | 0 | 33 |
 | 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **151** | **36** | **17** | **28** | **71** | **303** |
+| **Tổng** | **154** | **33** | **17** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -134,7 +134,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-072 | Users > Active users (multi-select) — Change domains | Có | Actions › Change domains: chạy nền, mỗi người giữ phần tên và chuyển sang tên miền đã xác minh (đổi tên đăng nhập A-013, tên cũ thành bí danh, mỗi lần một dòng kiểm toán); `Bulk_change_domain_keeps_user_names_and_moves_them_to_the_new_domain`, E2E `Moves_selected_people_to_another_domain` (2026-12-14) | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
 | M-073 | Users > Active users (multi-select) — ⋯ > Delete user | Có | Xoá hàng loạt chạy nền (A-010) | L/microsoft-365/admin/add-users/delete-a-user |
 | M-074 | Users > Active users — Priority accounts page (Tag accounts / Remove tag) | Có | Đánh dấu/bỏ đánh dấu ở khung người và thao tác hàng loạt, nhãn trong danh sách, chế độ xem "Priority accounts" (lọc, xuất CSV), tối đa 250; danh sách là một nhóm riêng tư ở BlueID (D22) (2026-12-22; `Phase11PriorityAccountsTests`, E2E `Marks_a_priority_account_and_lists_it`) | L/microsoft-365/admin/security-and-compliance/priority-accounts |
-| M-075 | User pane (header) — Change photo | Một phần | **Hiện ảnh và gỡ ảnh** ở đầu khung người (`GET\|DELETE users/{id}/photo`, `user.photo.remove`; 2026-12-22, `Phase11UserPhotoTests`, E2E `Shows_and_removes_a_persons_photo`); đặt ảnh mới — **Chờ BlueID (B-34)**: có `PUT/DELETE users/{id}/photo` nhưng hợp đồng 1.42 chưa mô tả thân của nó (2026-12-22) | L/microsoft-365/admin/add-users/change-user-profile-photos |
+| M-075 | User pane (header) — Change photo | Có | Hiện, đặt và gỡ ảnh ở đầu khung người: trình duyệt cắt vuông, vẽ lại ba cỡ 48/96/240 qua canvas (bỏ EXIF), `GET\|PUT\|DELETE users/{id}/photo` (hợp đồng 1.43, B-34), `user.photo.set`, `user.photo.remove`; 2026-12-23, `Phase11UserPhotoTests`, E2E `Sets_a_persons_photo_from_a_file`, `Shows_and_removes_a_persons_photo` | L/microsoft-365/admin/add-users/change-user-profile-photos |
 | M-076 | User pane (header) — Reset password | Có | A-013 `ResetPasswordDialog` (hiện một lần); không in PDF | L/microsoft-365/admin/add-users/reset-passwords |
 | M-077 | User pane (header) — Block sign-in | Có | A-013 chặn/bỏ chặn | L/microsoft-365/admin/add-users/remove-former-employee-step-1 |
 | M-078 | User pane (header) — Delete user | Có | A-015 (xoá mềm) + trình nghỉ việc A-017 (giấy phép, hộp thư, tệp) | L/microsoft-365/admin/add-users/delete-a-user |
@@ -160,8 +160,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-098 | Users > Guest users — Guest list | Có | `/users/guests` (A-016) | L/microsoft-365/admin/add-users/about-guest-users |
 | M-099 | Users > Guest users — Delete a user (remove guest) | Có | Gỡ khách (A-016) | L/microsoft-365/admin/create-groups/manage-guest-access-in-groups |
 | M-100 | Users > Deleted users — Restore user (single or multi) | Có | Khôi phục từng người hoặc chọn nhiều người rồi **Restore N users** (chạy nền, kết quả từng người); khác: đặt mật khẩu mới là bước riêng (Reset password, tối đa 20 người) vì khôi phục ở BlueID không nhận mật khẩu; E2E `Restores_several_deleted_users_in_one_go` (2026-12-14) | L/microsoft-365/admin/add-users/restore-user |
-| M-101 | Users > Deleted users — Username conflict handling | Một phần | BlueID xử lý; BlueAdmin chỉ hiện lỗi — bước chọn tên mới khi trùng **Chờ BlueID (B-33)**: hợp đồng 1.41 không nói `restore` làm gì khi tên đã có chủ, cũng không nhận tên mới (2026-12-21) | L/microsoft-365/admin/add-users/restore-user |
-| M-102 | Users > Deleted users — Proxy-address conflict handling | Một phần | Như trên; chưa kiểm được cách BlueID gỡ địa chỉ trùng — chờ B-47 | L/microsoft-365/admin/add-users/restore-user |
+| M-101 | Users > Deleted users — Username conflict handling | Có | BlueID giữ chỗ tên của người đã xoá tới khi xoá hẳn nên khôi phục không bao giờ trùng (hợp đồng 1.43, B-33); đặt tên đang giữ chỗ cho người khác thì báo rõ phải khôi phục hoặc xoá hẳn người cũ trước; 2026-12-23, `A_deleted_persons_name_stays_reserved_until_they_are_deleted_for_good` | L/microsoft-365/admin/add-users/restore-user |
+| M-102 | Users > Deleted users — Proxy-address conflict handling | Có | Như M-101: mọi địa chỉ của người đã xoá cũng được giữ chỗ (hợp đồng 1.43, B-47) | L/microsoft-365/admin/add-users/restore-user |
 | M-103 | Users (sync) — Microsoft Entra preparation page / directory sync link | Có | `/health/directory-sync` (A-069); cài đặt ở cổng BlueID | L/microsoft-365/enterprise/set-up-directory-synchronization |
 
 ## 4. Teams & groups
@@ -455,7 +455,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
   `ownerless-reminders` đã đăng ký, 0 lần khởi động lại, nhật ký không có cảnh báo. Chưa thử khi đăng nhập với BlueID thật.
 - **Đã deploy** `8bffa04` (2026-12-23, người dùng đồng ý): giao diện theo Microsoft 365 admin center (`a0d0b23`…`8bffa04`), M-061, M-154, M-008, M-294; không có
   migration; sao lưu `deploy/backups/truoc-8bffa04-20261223-021742.dump`, image cũ `truoc-8bffa04`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại, log không có lỗi.
-- **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: M-101 (B-33), M-075 (B-34), tạo người theo đơn vị (B-35), địa chỉ phụ của nhóm (B-36). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
+- **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: địa chỉ phụ của nhóm (B-36). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
 - **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
 
 ## Việc tiếp theo của BlueAdmin
@@ -531,10 +531,7 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-054 — Users > Active users — Filter set: standard filters (chờ B-37)
   - M-056 — Users > Active users — Custom filter "Other conditions" (chờ B-37)
   - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (chờ B-46)
-  - M-075 — User pane (header) — Change photo (B-34)
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (chờ B-46)
-  - M-101 — Users > Deleted users — Username conflict handling (B-33)
-  - M-102 — Users > Deleted users — Proxy-address conflict handling (chờ B-47)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
   - M-113 — Group pane > General tab — Email addresses > Edit (primary + aliases) (B-36)
   - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
