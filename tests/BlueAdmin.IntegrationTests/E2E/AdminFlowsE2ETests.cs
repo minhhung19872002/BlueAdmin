@@ -2425,6 +2425,64 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Approves_a_support_session_before_the_operator_opens_it(int width, int height)
+    {
+        // docs/11 M-231 (BlueID contract 1.47): the switch, the operator's request, the approval, and the link that opens the session.
+        var tag = "Lockbox " + Guid.NewGuid().ToString("N")[..6];
+        var admin = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        IPage? desk = null;
+        try
+        {
+            await admin.GotoAsync(fx.BaseUrl + "/settings/security?setting=supportAccess");
+            var toggle = admin.GetByRole(AriaRole.Switch, new() { Name = "A global admin approves support sessions first" });
+            await toggle.ClickAsync(new() { Timeout = 20_000 });
+            await admin.GetByText("the session opens only after a global admin approves it", new() { Exact = false }).WaitForAsync(new() { Timeout = 20_000 });
+            var csrf = (await admin.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var created = await admin.APIRequest.PostAsync(fx.BaseUrl + "/api/support/requests", new()
+            {
+                DataObject = new { title = tag, description = "Please look", service = "MAIL", severity = "C", contact = new { name = "Admin", email = "admin@acme.test", preferredLanguage = "en" } },
+                Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf },
+            });
+            created.Status.Should().Be(201, await created.TextAsync());
+
+            desk = await fx.SignInAsync(fx.Operator, width, height);
+            await desk.GotoAsync(fx.BaseUrl + "/operator/support");
+            await desk.GetByText(tag).First.ClickAsync(new() { Timeout = 20_000 });
+            await desk.GetByLabel("User ID").FillAsync(fx.HelpdeskAdmin.Id);
+            await desk.GetByLabel("Reason", new() { Exact = true }).FillAsync("Check the mailbox");
+            await desk.GetByRole(AriaRole.Button, new() { Name = "Open support session" }).ClickAsync();
+            await desk.GetByText("The organization approves support sessions first.", new() { Exact = false }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(desk, $"support session waiting {width}x{height}");
+
+            await admin.ReloadAsync();
+            var row = admin.GetByRole(AriaRole.Row, new() { NameRegex = new Regex("Check the mailbox.*Approve") }).First;
+            await row.WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(admin, $"support access {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await admin.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-support-access.png") });
+            await row.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+            await admin.Locator(".ant-modal-confirm").GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+            await admin.GetByText("Session approved").WaitForAsync(new() { Timeout = 20_000 });
+
+            await desk.ReloadAsync();
+            var start = desk.GetByRole(AriaRole.Button, new() { Name = "Start session" });
+            await start.ClickAsync(new() { Timeout = 20_000 });
+            var go = desk.GetByRole(AriaRole.Link, new() { Name = "Go to the session" });
+            await go.WaitForAsync(new() { Timeout = 20_000 });
+            (await go.GetAttributeAsync("href")).Should().StartWith(fx.BlueId.Issuer + "support/");
+            await AssertAccessibleAsync(desk, $"support session ready {width}x{height}");
+        }
+        finally
+        {
+            fx.BlueId.Data.SupportApproval.TryRemove(Infrastructure.BlueAdminFixture.TenantA, out _);
+            fx.BlueId.Data.SupportRequests.Clear();
+            await admin.Context.CloseAsync();
+            if (desk is not null) await desk.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Turns_notifications_on_and_off_for_this_device()
     {

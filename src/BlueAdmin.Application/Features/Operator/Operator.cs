@@ -98,19 +98,50 @@ public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admi
     }
 }
 
-/// <summary>Opens a BlueID support session in the customer's tenant from a request (BlueID contract 9: reason and duration).</summary>
-public sealed record OpenSupportSession(Guid RequestId, string UserId, string Reason, int Minutes) : IRequest<JsonElement>;
+/// <summary>
+/// Opens a BlueID support session in the customer's tenant from a request (BlueID contract 9: reason and duration). When the organization
+/// approves sessions first (contract 1.47), the answer has no URL but the request that now waits for it.
+/// </summary>
+public sealed record OpenSupportSession(Guid RequestId, string UserId, string Reason, int Minutes) : IRequest<SupportSessionStart>;
 
-public sealed class OpenSupportSessionHandler(IBlueAdminDb db, ICurrentAdmin admin, IBlueIdAdmin blueIdAdmin) : IRequestHandler<OpenSupportSession, JsonElement>
+public sealed class OpenSupportSessionHandler(IBlueAdminDb db, ICurrentAdmin admin, IBlueIdAdmin blueIdAdmin) : IRequestHandler<OpenSupportSession, SupportSessionStart>
 {
-    public async Task<JsonElement> Handle(OpenSupportSession r, CancellationToken ct)
+    public async Task<SupportSessionStart> Handle(OpenSupportSession r, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(r.Reason) || r.Reason.Length > 500) throw AppException.Invalid("reason_invalid", "reason");
-        if (r.Minutes is < 5 or > 480) throw AppException.Invalid("minutes_invalid", "minutes");
+        if (r.Minutes is < 5 or > 120) throw AppException.Invalid("minutes_invalid", "minutes");
         if (string.IsNullOrWhiteSpace(r.UserId)) throw AppException.Invalid("user_required", "userId");
         var req = await SupportAccess.FindAsync(db, admin, r.RequestId, true, ct);
         if (!blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
         return (await blueIdAdmin.OpenSupportSessionAsync(req.TenantId!, r.UserId, req.Number + ": " + r.Reason.Trim(), r.Minutes, ct)).OrThrow();
+    }
+}
+
+/// <summary>The support sessions asked for from this request: BlueID keeps the reason, which starts with the request's number.</summary>
+public sealed record ListSupportSessionRequests(Guid RequestId) : IRequest<SourceDto<IReadOnlyList<SupportAccessRequest>>>;
+
+public sealed class ListSupportSessionRequestsHandler(IBlueAdminDb db, ICurrentAdmin admin, IBlueIdAdmin blueIdAdmin)
+    : IRequestHandler<ListSupportSessionRequests, SourceDto<IReadOnlyList<SupportAccessRequest>>>
+{
+    public async Task<SourceDto<IReadOnlyList<SupportAccessRequest>>> Handle(ListSupportSessionRequests r, CancellationToken ct)
+    {
+        var req = await SupportAccess.FindAsync(db, admin, r.RequestId, true, ct);
+        var all = await blueIdAdmin.ListTenantSupportRequestsAsync(req.TenantId!, ct);
+        // A BlueID before contract 1.47 opens every session at once: nothing waits.
+        if (all.State is SourceState.NotFound or SourceState.Unsupported) return SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<SupportAccessRequest>>.Ok([]));
+        return SourceDto.From(Systems.BlueId, all.Map<IReadOnlyList<SupportAccessRequest>>(l => l.Where(x => x.Reason?.StartsWith(req.Number + ": ", StringComparison.Ordinal) == true).ToList()));
+    }
+}
+
+/// <summary>Opens the session the organization approved: once, by the operator who asked, before the request expires.</summary>
+public sealed record StartSupportSession(Guid RequestId, string SessionRequestId) : IRequest<SupportSessionStart>;
+
+public sealed class StartSupportSessionHandler(IBlueAdminDb db, ICurrentAdmin admin, IBlueIdAdmin blueIdAdmin) : IRequestHandler<StartSupportSession, SupportSessionStart>
+{
+    public async Task<SupportSessionStart> Handle(StartSupportSession r, CancellationToken ct)
+    {
+        var req = await SupportAccess.FindAsync(db, admin, r.RequestId, true, ct);
+        return (await blueIdAdmin.StartSupportSessionAsync(req.TenantId!, r.SessionRequestId, ct)).OrThrow();
     }
 }
 

@@ -28,6 +28,7 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
         ['settings.security.guests.title', 'guests'],
         ['settings.security.profileFields.title', 'profileFields'],
         ['settings.security.idle.title', 'idle'],
+        ['supportAccess.title', 'supportAccess'],
       ]),
       ...at('nav.settings.profile', '/settings/profile', [
         ['nav.settings.profile'],

@@ -368,6 +368,16 @@ public sealed record OrgUnit(string Id, string? ParentId, string Name);
 /// <summary>An assignment that gives the person nothing now (contract 1.45, B-37). No group: assigned directly. Worked out when asked, never stored.</summary>
 public sealed record LicenseError(string UserId, string? UserPrincipalName, string? DisplayName, string Sku, string? GroupId, string? GroupName, string Code, DateTimeOffset? Since);
 
+/// <summary>
+/// A platform operator's request to open a support session (contract 1.47, B-39): PENDING, APPROVED, DENIED or EXPIRED (12 hours after it
+/// was sent and never opened). <see cref="StartedAt"/>: the session was opened.
+/// </summary>
+public sealed record SupportAccessRequest(string Id, string UserId, string? UserPrincipalName, string? OperatorName, string? Reason, int Minutes, DateTimeOffset RequestedAt,
+    DateTimeOffset ExpiresAt, string Status, DateTimeOffset? DecidedAt, DateTimeOffset? StartedAt);
+
+/// <summary>A support session that can be opened now (<see cref="Url"/>, once, in the operator's browser), or the request the organization must approve first.</summary>
+public sealed record SupportSessionStart(string? Url, DateTimeOffset? EndsAt, SupportAccessRequest? Request);
+
 /// <summary>A person's request for a license from BlueID's "My account" (contract 1.46, B-38): PENDING, APPROVED or DENIED.</summary>
 public sealed record LicenseRequest(string Id, string UserId, string? UserPrincipalName, string? DisplayName, string Sku, string? Reason, DateTimeOffset RequestedAt,
     string Status, DateTimeOffset? DecidedAt, string? DecisionMessage);

@@ -217,6 +217,44 @@ export function useIdleTimeout() {
   };
 }
 
+/** A platform operator's request to open a support session in the organization (BlueID contract 1.47); `startedAt`: it was opened. */
+export interface SupportAccessRequest {
+  id: string;
+  userId: string;
+  userPrincipalName: string | null;
+  operatorName: string | null;
+  reason: string | null;
+  minutes: number;
+  requestedAt: string;
+  expiresAt: string;
+  status: 'PENDING' | 'APPROVED' | 'DENIED' | 'EXPIRED';
+  decidedAt: string | null;
+  startedAt: string | null;
+}
+
+export interface SupportAccess {
+  approvalRequired: Source<boolean | null>;
+  requests: Source<SupportAccessRequest[]>;
+  canEdit: boolean;
+}
+
+/** Support access (docs/11 M-231): sessions of the platform's support wait for a global admin of the organization. */
+export function useSupportAccess() {
+  const qc = useQueryClient();
+  const key = ['support-access'];
+  return {
+    get: useQuery({ queryKey: key, queryFn: ({ signal }) => http.get<SupportAccess>('/api/settings/support-access', signal) }),
+    save: useMutation({
+      mutationFn: (approvalRequired: boolean) => http.put<SupportAccess>('/api/settings/support-access', { approvalRequired }),
+      onSuccess: (d) => qc.setQueryData(key, d),
+    }),
+    decide: useMutation({
+      mutationFn: (v: { id: string; approve: boolean }) => http.post<SupportAccessRequest>(`/api/settings/support-access/requests/${encodeURIComponent(v.id)}/${v.approve ? 'approve' : 'deny'}`),
+      onSettled: () => void qc.invalidateQueries({ queryKey: key }),
+    }),
+  };
+}
+
 /** Cross-tenant access (A-067): BlueID's cross-tenant settings (contract 4.1, 4.6). */
 export interface CrossTenantSettings {
   inboundAllowed: boolean;

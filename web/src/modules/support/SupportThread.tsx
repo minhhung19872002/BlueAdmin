@@ -8,6 +8,7 @@ import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { Fact, Facts } from '../../components/Facts';
 import { formatBytes, formatDateTime } from '../../lib/format';
+import { SupportSession } from './SupportSession';
 
 export const supportStatusColor: Record<string, string> = { New: 'processing', InProgress: 'processing', WaitingCustomer: 'warning', Resolved: 'success', Closed: 'default' };
 const statuses = ['New', 'InProgress', 'WaitingCustomer', 'Resolved', 'Closed'];
@@ -19,8 +20,6 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
   const request = useSupportRequest(operator, id);
   const a = useSupportActions(operator);
   const [body, setBody] = useState('');
-  const [sessionUser, setSessionUser] = useState('');
-  const [sessionReason, setSessionReason] = useState('');
   const r = request.data;
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const closed = r?.status === 'Closed';
@@ -116,27 +115,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
               </Space>
             </Space>
           )}
-          {operator && (
-            <>
-              <Typography.Title level={3} className="ba-h3">
-                {t('support.session')}
-              </Typography.Title>
-              <Typography.Text type="secondary">{t('support.sessionHelp')}</Typography.Text>
-              <Space wrap>
-                <Input aria-label={t('support.sessionUser')} placeholder={t('support.sessionUser')} value={sessionUser} onChange={(e) => setSessionUser(e.target.value)} />
-                <Input aria-label={t('support.sessionReason')} placeholder={t('support.sessionReason')} value={sessionReason} onChange={(e) => setSessionReason(e.target.value)} />
-                <Button
-                  disabled={!sessionUser || !sessionReason}
-                  loading={a.session.isPending}
-                  onClick={() =>
-                    void a.session.mutateAsync({ id, userId: sessionUser, reason: sessionReason, minutes: 60 }).then(() => message.success(t('support.sessionOpened')), fail)
-                  }
-                >
-                  {t('support.openSession')}
-                </Button>
-              </Space>
-            </>
-          )}
+          {operator && <SupportSession me={me} id={id} />}
         </Space>
       )}
     </Drawer>

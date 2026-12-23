@@ -38,13 +38,13 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
-| 11. Settings › Org settings › Security & privacy | 5 | 0 | 1 | 0 | 0 | 6 |
+| 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 2 | 2 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **158** | **31** | **15** | **28** | **71** | **303** |
+| **Tổng** | **159** | **31** | **14** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -330,7 +330,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-231 | Org settings > Security & privacy — Customer Lockbox | Chưa | Phiên hỗ trợ của người điều hành (A-100) không cần tổ chức duyệt — chờ B-39 | L/purview/customer-lockbox-requests |
+| M-231 | Org settings > Security & privacy — Customer Lockbox | Có | Cài đặt › Bảo mật & quyền riêng tư › "Support access requests": bật thì phiên hỗ trợ (A-100) chờ quản trị viên toàn cục duyệt; duyệt/từ chối tại đó; người điều hành thấy trạng thái và mở phiên đã duyệt ở yêu cầu hỗ trợ (BlueID 1.47, B-39; 2026-12-23, `Phase11SupportAccessTests`, E2E `Approves_a_support_session_before_the_operator_opens_it`) | L/purview/customer-lockbox-requests |
 | M-232 | Org settings > Security & privacy — Idle session timeout | Có | A-063; E2E `Sets_the_idle_timeout_and_is_warned_before_being_signed_out` | L/microsoft-365/admin/manage/idle-session-timeout-web-apps |
 | M-233 | Org settings > Security & privacy — Password expiration policy | Có | Chính sách mật khẩu BlueID (A-061) | L/microsoft-365/admin/manage/set-password-expiration-policy |
 | M-234 | Org settings > Security & privacy — Pronouns | Có | A-065 (B-24) | L/microsoft-365/admin/add-users/turn-pronouns-on-or-off |
@@ -489,7 +489,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 23. ~~**M-205**~~ (Domains / Integrated apps, Xong 2026-12-16) — Settings > Integrated apps — Controls matrix (add-in, SPFx, web app, Teams app, agents): Bảng "điều khiển được gì" theo loại ứng dụng trong trang trợ giúp của Ứng dụng tích hợp.
 24. ~~**M-215**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Adoption Score: Công tắc "Điểm áp dụng" ở Cài đặt › Dịch vụ (lưu `org_prefs`, ẩn trang khi tắt).
 25. ~~**M-218**~~ (Org settings, Xong phần BlueAdmin 2026-12-16) — Org settings > Services — Microsoft 365 Groups: Như chính sách nhóm không chủ.
-26. **M-231** (Org settings, Chưa) — Org settings > Security & privacy — Customer Lockbox: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
+26. ~~**M-231**~~ (Org settings, Xong 2026-12-23) — Org settings > Security & privacy — Customer Lockbox.
 27. ~~**M-250**~~ (Reports, Xong 2026-12-16) — Reports > Usage — Choose columns; legend filters; table export: Chọn cột cho bảng báo cáo theo bộ mô tả cột (hợp đồng 10).
 28. ~~**M-268**~~ (Reports, Xong 2026-12-16) — Reports > Usage — View usage for a specific user; licensing info: Tab "Sử dụng" trong khung người gộp báo cáo theo người của các sản phẩm.
 29. ~~**M-271**~~ (Reports, Xong phần BlueAdmin 2026-12-16) — Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health: Lọc Điểm áp dụng theo nhóm BlueID (đếm thành viên phía BlueAdmin).
@@ -539,7 +539,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-167 — Billing > Licenses — Turn apps and services on or off (chờ B-46)
   - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (chờ B-48)
   - M-224 — Org settings > Services — People settings (chờ B-44)
-  - M-231 — Org settings > Security & privacy — Customer Lockbox (chờ B-39)
   - M-237 — Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) (chờ B-43)
 - **BlueMail**
   - M-085 — User pane > Mail tab — Read and manage permissions (chờ P-MAIL-19)

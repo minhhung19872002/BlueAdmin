@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
+import type { SupportAccessRequest } from './products';
 import type { Source } from './users';
 
 export interface Component {
@@ -238,9 +239,26 @@ export function useSupportActions(operator: boolean) {
       mutationFn: (b: { id: string; file: File }) => http.upload<{ id: string }>(`${supportBase(operator)}/${enc(b.id)}/attachments`, b.file),
       onSuccess: (_, b) => void qc.invalidateQueries({ queryKey: ['support-request', operator, b.id] }),
     }),
-    session: useMutation({ mutationFn: (b: { id: string; userId: string; reason: string; minutes: number }) => http.post<unknown>(`/api/operator/support/${enc(b.id)}/support-session`, b) }),
+    session: useMutation({
+      mutationFn: (b: { id: string; userId: string; reason: string; minutes: number }) => http.post<SupportSessionStart>(`/api/operator/support/${enc(b.id)}/support-session`, b),
+      onSuccess: (_, b) => void qc.invalidateQueries({ queryKey: ['session-requests', b.id] }),
+    }),
+    startSession: useMutation({
+      mutationFn: (b: { id: string; sessionRequestId: string }) => http.post<SupportSessionStart>(`/api/operator/support/${enc(b.id)}/session-requests/${enc(b.sessionRequestId)}/start`),
+      onSettled: (_d, _e, b) => void qc.invalidateQueries({ queryKey: ['session-requests', b.id] }),
+    }),
   };
 }
+
+/** `url` opens the session once, in this browser; without it the organization must approve `request` first (BlueID contract 1.47). */
+export interface SupportSessionStart {
+  url: string | null;
+  endsAt: string | null;
+  request: SupportAccessRequest | null;
+}
+
+export const useSessionRequests = (id: string) =>
+  useQuery({ queryKey: ['session-requests', id], queryFn: ({ signal }) => http.get<Source<SupportAccessRequest[]>>(`/api/operator/support/${enc(id)}/session-requests`, signal) });
 
 export const useSuggestions = (q: string) =>
   useQuery({ queryKey: ['suggest', q], queryFn: ({ signal }) => http.get<Post[]>(`/api/support/suggestions?q=${enc(q)}`, signal), enabled: q.trim().length >= 3 });

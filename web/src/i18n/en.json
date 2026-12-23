@@ -566,7 +566,12 @@
     "password_banned_word": "This password contains a word your organization does not allow.",
     "license_request_decided": "Someone already answered this request.",
     "license_request_not_found": "This request is no longer there.",
-    "license_request_status_invalid": "Choose a status from the list."
+    "license_request_status_invalid": "Choose a status from the list.",
+    "support_request_decided": "Someone already answered this request.",
+    "support_request_expired": "This request has expired.",
+    "support_request_not_approved": "The organization has not approved this session.",
+    "support_request_used": "This session was already opened.",
+    "support_approval_required": "The organization now approves support sessions first. Send the request again."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1688,7 +1693,8 @@
       "tiles": "Your own links in the app launcher.",
       "reportPrivacy": "Hide names in usage reports.",
       "adoptionScore": "Show or hide the adoption score.",
-      "sender": "Send notifications from an address of your domain."
+      "sender": "Send notifications from an address of your domain.",
+      "supportAccess": "Approve support sessions before they open."
     }
   },
   "health": {
@@ -1944,7 +1950,6 @@
     "service": "Service",
     "session": "Support session",
     "sessionHelp": "Sign in as the user for a limited time through BlueID. The user's organization sees it in the audit log.",
-    "sessionOpened": "Support session opened",
     "sessionReason": "Reason",
     "sessionUser": "User ID",
     "severity": "Severity",
@@ -1958,7 +1963,15 @@
     "createdBy": "Created by",
     "createdBy_anyone": "Anyone",
     "createdBy_me": "Me",
-    "export": "Export"
+    "export": "Export",
+    "sessionMinutes": "Duration",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "sessionReady": "The session is ready until {{until}}. The link works once, in this browser.",
+    "sessionGo": "Go to the session",
+    "sessionWaiting": "The organization approves support sessions first. Its global admins were asked; the request ends {{until}}.",
+    "sessionStart": "Start session",
+    "sessionRequestsFailed": "The session requests could not be read from BlueID."
   },
   "operator": {
     "stat": {
@@ -3156,6 +3169,35 @@
       "title": "Security policy changes, last 30 days",
       "all": "Audit log",
       "none": "No security policy was changed here."
+    }
+  },
+  "supportAccess": {
+    "title": "Support access requests",
+    "required": "A global admin approves support sessions first",
+    "onHelp": "When Blue support needs to sign in as someone here, the session opens only after a global admin approves it. A request ends after 12 hours. Global admins get an email.",
+    "offHelp": "Blue support can open a session for a support request without asking. Every session is in the audit log.",
+    "requests": "Session requests",
+    "none": "No requests.",
+    "who": "Asked by",
+    "as": "as {{user}}, {{minutes}} minutes",
+    "user": "Signs in as",
+    "reason": "Reason",
+    "sent": "Sent",
+    "state": "Status",
+    "approve": "Approve",
+    "deny": "Deny",
+    "approveTitle": "Let {{name}} open a support session?",
+    "denyTitle": "Deny the request of {{name}}?",
+    "approveBody": "They sign in as {{user}} for {{minutes}} minutes, once, and must start before {{until}}. What they do is in the audit log.",
+    "denyBody": "No session opens. They get an email.",
+    "approved": "Session approved",
+    "denied": "Request denied",
+    "status": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "DENIED": "Denied",
+      "EXPIRED": "Expired",
+      "STARTED": "Session opened"
     }
   }
 }

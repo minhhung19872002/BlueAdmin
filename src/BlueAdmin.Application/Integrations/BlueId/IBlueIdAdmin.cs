@@ -270,8 +270,20 @@ public interface IBlueIdAdmin
     /// <summary>PUT /admin/v1/policies/{kind} (password, mfa, tokens — contract 1.23, B-03) with the whole policy.</summary>
     Task<SourceResult<JsonElement>> PutPolicyAsync(string kind, IReadOnlyDictionary<string, JsonElement> policy, IReadOnlyCollection<string> changed, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/policies/support-access/requests, newest first (contract 1.47, B-39).</summary>
+    Task<SourceResult<IReadOnlyList<SupportAccessRequest>>> ListSupportAccessRequestsAsync(CancellationToken ct);
+
+    /// <summary>POST …/policies/support-access/requests/{id}/approve or /deny.</summary>
+    Task<SourceResult<SupportAccessRequest>> DecideSupportAccessRequestAsync(string id, bool approve, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/platform/tenants/{id}/support-requests: the same, for the operator.</summary>
+    Task<SourceResult<IReadOnlyList<SupportAccessRequest>>> ListTenantSupportRequestsAsync(string tenantId, CancellationToken ct);
+
+    /// <summary>POST …/support-requests/{requestId}/start: opens an approved session; only who asked, once.</summary>
+    Task<SourceResult<SupportSessionStart>> StartSupportSessionAsync(string tenantId, string requestId, CancellationToken ct);
+
     /// <summary>POST /admin/v1/platform/tenants/{id}/support-sessions (contract 9, platform operators).</summary>
-    Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct);
+    Task<SourceResult<SupportSessionStart>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct);
 
     /// <summary><c>GET /admin/v1/federation</c> (contract 4.3).</summary>
     Task<SourceResult<FederationSetup>> GetFederationAsync(CancellationToken ct);

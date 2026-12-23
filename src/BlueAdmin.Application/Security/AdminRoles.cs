@@ -90,6 +90,7 @@ public enum Permission
     ProductDrive,
     ProductOffice,
     ProductSite,
+    SupportAccessWrite,
     Operator,
 }
 
@@ -146,6 +147,8 @@ public static class PermissionMap
         [Permission.ProductDrive] = [AdminRoles.GlobalAdmin, AdminRoles.DriveAdmin],
         [Permission.ProductOffice] = [AdminRoles.GlobalAdmin, AdminRoles.OfficeAdmin],
         [Permission.ProductSite] = [AdminRoles.GlobalAdmin, AdminRoles.SiteAdmin],
+        // BlueID roles.write for the support access policy and its requests (contract 1.47): the global admin alone.
+        [Permission.SupportAccessWrite] = [AdminRoles.GlobalAdmin],
         [Permission.Operator] = [AdminRoles.PlatformOperator],
     };
 

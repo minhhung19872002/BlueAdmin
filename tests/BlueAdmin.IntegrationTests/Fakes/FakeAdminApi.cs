@@ -1684,7 +1684,58 @@ internal static class FakeAdminApi
             if (reason.Length < 10) return Fail(400, "validation_failed", "reason");
             if (minutes is < 5 or > 120) return Fail(400, "validation_failed", "minutes");
             if (!blueId.Data.Tenants.ContainsKey(id)) return Fail(404, "tenant_not_found");
+            if (blueId.Data.SupportApproval.GetValueOrDefault(id))
+            {
+                var ask = new FakeSupportRequest { TenantId = id, UserId = body.GetProperty("userId").GetString()!, OperatorId = c.User.Id, Reason = reason, Minutes = minutes };
+                blueId.Data.SupportRequests[ask.Id] = ask;
+                return Results.Json(new { success = true, data = new { url = (string?)null, endsAt = (DateTimeOffset?)null, ticketExpiresAt = (DateTimeOffset?)null, request = SupportJson(blueId, ask) } }, statusCode: 202);
+            }
             return Ok(new { url = blueId.Issuer + "support/" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
+        });
+        // Contract 1.47 (B-39): the organization approves support sessions first.
+        a.MapGet("/policies/support-access", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            return c is null ? err! : Ok(new { approvalRequired = blueId.Data.SupportApproval.GetValueOrDefault(c.Tid) });
+        });
+        a.MapPut("/policies/support-access", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN"]);
+            if (c is null) return err!;
+            blueId.Data.SupportApproval[c.Tid] = (await ReadAsync(ctx)).GetProperty("approvalRequired").GetBoolean();
+            return Ok(new { approvalRequired = blueId.Data.SupportApproval[c.Tid] });
+        });
+        a.MapGet("/policies/support-access/requests", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            return c is null ? err! : Ok(blueId.Data.SupportRequests.Values.Where(r => r.TenantId == c.Tid).OrderByDescending(r => r.RequestedAt).Select(r => SupportJson(blueId, r)).ToList());
+        });
+        foreach (var approve in new[] { true, false })
+        {
+            a.MapPost("/policies/support-access/requests/{id}/" + (approve ? "approve" : "deny"), async (HttpContext ctx, string id) =>
+            {
+                var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN"]);
+                if (c is null) return err!;
+                if (!blueId.Data.SupportRequests.TryGetValue(id, out var r) || r.TenantId != c.Tid) return Fail(404, "support_request_not_found");
+                if (r.Status != "PENDING") return Fail(409, "support_request_decided");
+                (r.Status, r.DecidedAt) = (approve ? "APPROVED" : "DENIED", DateTimeOffset.UtcNow);
+                return Ok(SupportJson(blueId, r));
+            });
+        }
+        a.MapGet("/platform/tenants/{id}/support-requests", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Platform);
+            return c is null ? err! : Ok(blueId.Data.SupportRequests.Values.Where(r => r.TenantId == id).OrderByDescending(r => r.RequestedAt).Select(r => SupportJson(blueId, r)).ToList());
+        });
+        a.MapPost("/platform/tenants/{id}/support-requests/{requestId}/start", async (HttpContext ctx, string id, string requestId) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Platform);
+            if (c is null) return err!;
+            if (!blueId.Data.SupportRequests.TryGetValue(requestId, out var r) || r.TenantId != id || r.OperatorId != c.User.Id) return Fail(404, "support_request_not_found");
+            if (r.Status != "APPROVED") return Fail(409, "support_request_not_approved");
+            if (r.StartedAt is not null) return Fail(409, "support_request_used");
+            r.StartedAt = DateTimeOffset.UtcNow;
+            return Ok(new { url = blueId.Issuer + "support/" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(r.Minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
         });
     }
 
@@ -1707,6 +1758,12 @@ internal static class FakeAdminApi
         if (blueId.UserActionDelay > TimeSpan.Zero) await Task.Delay(blueId.UserActionDelay);
         return Ok(done);
     }
+
+    private static object SupportJson(FakeBlueId blueId, FakeSupportRequest r) => new
+    {
+        id = r.Id, userId = r.UserId, userPrincipalName = blueId.Data.Users.GetValueOrDefault(r.UserId)?.Upn, operatorName = blueId.Data.Users.GetValueOrDefault(r.OperatorId)?.DisplayName,
+        reason = r.Reason, minutes = r.Minutes, requestedAt = r.RequestedAt, expiresAt = r.RequestedAt.AddHours(12), status = r.Status, decidedAt = r.DecidedAt, startedAt = r.StartedAt,
+    };
 
     private static object LicenseRequestJson(FakeBlueId blueId, FakeLicenseRequest r) => new
     {

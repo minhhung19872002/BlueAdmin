@@ -91,6 +91,21 @@ public sealed class FakeGroup
     public List<string> Aliases { get; } = [];
 }
 
+/// <summary>A support session that waits for the organization (contract 1.47).</summary>
+public sealed class FakeSupportRequest
+{
+    public string Id { get; } = Guid.NewGuid().ToString("D");
+    public required string TenantId { get; init; }
+    public required string UserId { get; init; }
+    public required string OperatorId { get; init; }
+    public string Reason { get; init; } = "";
+    public int Minutes { get; init; }
+    public DateTimeOffset RequestedAt { get; init; } = DateTimeOffset.UtcNow;
+    public string Status { get; set; } = "PENDING";
+    public DateTimeOffset? DecidedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+}
+
 /// <summary>GET /admin/v1/license-requests (contract 1.46).</summary>
 public sealed class FakeLicenseRequest
 {
@@ -136,6 +151,10 @@ public sealed class FakeDirectoryData
     /// <summary>Organisational units (/admin/v1/org-units, /directory/v1/orgUnits): id → (tenant, parent, name).</summary>
     public ConcurrentDictionary<string, FakeOrgUnit> OrgUnits { get; } = new();
     public ConcurrentDictionary<string, FakeLicenseRequest> LicenseRequests { get; } = new();
+    public ConcurrentDictionary<string, FakeSupportRequest> SupportRequests { get; } = new();
+
+    /// <summary>Organizations that approve support sessions first (policies/support-access).</summary>
+    public ConcurrentDictionary<string, bool> SupportApproval { get; } = new();
 
     /// <summary>Deleted groups kept for 30 days (contract 1.25): id → (group, deleted at).</summary>
     public ConcurrentDictionary<string, (FakeGroup Group, DateTimeOffset DeletedAt)> DeletedGroups { get; } = new();

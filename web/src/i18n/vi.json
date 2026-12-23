@@ -566,7 +566,12 @@
     "password_banned_word": "Mật khẩu này có từ mà tổ chức của bạn không cho dùng.",
     "license_request_decided": "Yêu cầu này đã có người trả lời.",
     "license_request_not_found": "Yêu cầu này không còn nữa.",
-    "license_request_status_invalid": "Hãy chọn một trạng thái trong danh sách."
+    "license_request_status_invalid": "Hãy chọn một trạng thái trong danh sách.",
+    "support_request_decided": "Yêu cầu này đã có người trả lời.",
+    "support_request_expired": "Yêu cầu này đã hết hạn.",
+    "support_request_not_approved": "Tổ chức chưa duyệt phiên này.",
+    "support_request_used": "Phiên này đã được mở.",
+    "support_approval_required": "Tổ chức vừa bật duyệt phiên hỗ trợ. Hãy gửi lại yêu cầu."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1688,7 +1693,8 @@
       "tiles": "Liên kết riêng của bạn trong trình mở ứng dụng.",
       "reportPrivacy": "Ẩn tên trong báo cáo sử dụng.",
       "adoptionScore": "Hiện hoặc ẩn điểm áp dụng.",
-      "sender": "Gửi thông báo từ địa chỉ thuộc tên miền của bạn."
+      "sender": "Gửi thông báo từ địa chỉ thuộc tên miền của bạn.",
+      "supportAccess": "Duyệt phiên hỗ trợ trước khi mở."
     }
   },
   "health": {
@@ -1944,7 +1950,6 @@
     "service": "Dịch vụ",
     "session": "Phiên hỗ trợ",
     "sessionHelp": "Đăng nhập thay người dùng trong thời gian giới hạn qua BlueID. Tổ chức của người dùng thấy việc này trong nhật ký.",
-    "sessionOpened": "Đã mở phiên hỗ trợ",
     "sessionReason": "Lý do",
     "sessionUser": "Mã người dùng",
     "severity": "Mức độ",
@@ -1958,7 +1963,15 @@
     "createdBy": "Người tạo",
     "createdBy_anyone": "Mọi người",
     "createdBy_me": "Tôi",
-    "export": "Xuất"
+    "export": "Xuất",
+    "sessionMinutes": "Thời lượng",
+    "minutes_one": "{{count}} phút",
+    "minutes_other": "{{count}} phút",
+    "sessionReady": "Phiên sẵn sàng đến {{until}}. Đường dẫn dùng một lần, trong trình duyệt này.",
+    "sessionGo": "Vào phiên",
+    "sessionWaiting": "Tổ chức này duyệt phiên hỗ trợ trước. Quản trị viên toàn cục của họ đã được hỏi; yêu cầu hết hạn {{until}}.",
+    "sessionStart": "Bắt đầu phiên",
+    "sessionRequestsFailed": "Không đọc được yêu cầu mở phiên từ BlueID."
   },
   "operator": {
     "stat": {
@@ -3156,6 +3169,35 @@
       "title": "Thay đổi chính sách bảo mật, 30 ngày qua",
       "all": "Nhật ký kiểm toán",
       "none": "Chưa có chính sách bảo mật nào được đổi ở đây."
+    }
+  },
+  "supportAccess": {
+    "title": "Yêu cầu phiên hỗ trợ",
+    "required": "Quản trị viên toàn cục duyệt phiên hỗ trợ trước",
+    "onHelp": "Khi bộ phận hỗ trợ Blue cần đăng nhập thay một người ở đây, phiên chỉ mở sau khi quản trị viên toàn cục duyệt. Yêu cầu hết hạn sau 12 giờ. Quản trị viên toàn cục nhận thư.",
+    "offHelp": "Bộ phận hỗ trợ Blue mở được phiên cho một yêu cầu hỗ trợ mà không cần hỏi. Mọi phiên đều có trong nhật ký.",
+    "requests": "Yêu cầu mở phiên",
+    "none": "Không có yêu cầu nào.",
+    "who": "Người xin",
+    "as": "thay {{user}}, {{minutes}} phút",
+    "user": "Đăng nhập thay",
+    "reason": "Lý do",
+    "sent": "Đã gửi",
+    "state": "Trạng thái",
+    "approve": "Duyệt",
+    "deny": "Từ chối",
+    "approveTitle": "Cho {{name}} mở phiên hỗ trợ?",
+    "denyTitle": "Từ chối yêu cầu của {{name}}?",
+    "approveBody": "Họ đăng nhập thay {{user}} trong {{minutes}} phút, một lần, và phải bắt đầu trước {{until}}. Việc họ làm có trong nhật ký.",
+    "denyBody": "Không phiên nào được mở. Họ nhận thư báo.",
+    "approved": "Đã duyệt phiên",
+    "denied": "Đã từ chối yêu cầu",
+    "status": {
+      "PENDING": "Đang chờ",
+      "APPROVED": "Đã duyệt",
+      "DENIED": "Đã từ chối",
+      "EXPIRED": "Hết hạn",
+      "STARTED": "Đã mở phiên"
     }
   }
 }

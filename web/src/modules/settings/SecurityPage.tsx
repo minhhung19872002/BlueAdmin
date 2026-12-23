@@ -12,6 +12,7 @@ import { ErrorView } from '../../components/Pages';
 import { IdleTimeoutCard } from './IdleTimeoutCard';
 import { GuestInvitationsForm } from './GuestInvitationsForm';
 import { ProfileFieldsForm } from './ProfileFieldsForm';
+import { SupportAccessCard } from './SupportAccessCard';
 
 /** Security and privacy (spec 6.7): BlueID policies plus every product's settings tagged "security" (contract 9). */
 export function SecurityPage({ me }: { me: Me }) {
@@ -72,6 +73,7 @@ export function SecurityPage({ me }: { me: Me }) {
         ]
       : []),
     { key: 'idle', title: t('settings.security.idle.title'), description: desc('idle'), content: <IdleTimeoutCard canEdit={d.canEdit} /> },
+    { key: 'supportAccess', title: t('supportAccess.title'), description: desc('supportAccess'), content: <SupportAccessCard me={me} /> },
     ...d.products.map((p) => ({ key: p.product, title: p.name, description: t('settings.desc.productSecurity', { name: p.name }), content: <ProductSecurityCard me={me} p={p} onRetry={retry} /> })),
   ];
   return (

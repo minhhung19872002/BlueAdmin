@@ -555,9 +555,23 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Put, "/policies/" + Q(kind), policy,
             new AuditInfo("policy." + kind + ".update", "setting", kind, null, new Dictionary<string, string> { ["fields"] = string.Join(",", changed) }), ct)).AsJson();
 
-    public async Task<SourceResult<JsonElement>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct) =>
+    public async Task<SourceResult<IReadOnlyList<SupportAccessRequest>>> ListSupportAccessRequestsAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/policies/support-access/requests", null, null, ct)).AsItems<SupportAccessRequest>();
+
+    public async Task<SourceResult<SupportAccessRequest>> DecideSupportAccessRequestAsync(string id, bool approve, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/policies/support-access/requests/" + Q(id) + (approve ? "/approve" : "/deny"), null,
+            new AuditInfo(approve ? "support.access.approve" : "support.access.deny", "supportAccessRequest", id), ct)).As<SupportAccessRequest>();
+
+    public async Task<SourceResult<IReadOnlyList<SupportAccessRequest>>> ListTenantSupportRequestsAsync(string tenantId, CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/platform/tenants/" + Q(tenantId) + "/support-requests", null, null, ct)).AsItems<SupportAccessRequest>();
+
+    public async Task<SourceResult<SupportSessionStart>> StartSupportSessionAsync(string tenantId, string requestId, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/platform/tenants/" + Q(tenantId) + "/support-requests/" + Q(requestId) + "/start", null,
+            new AuditInfo("support.session.start", "supportAccessRequest", requestId, null, new Dictionary<string, string> { ["tenant"] = tenantId }), ct)).As<SupportSessionStart>();
+
+    public async Task<SourceResult<SupportSessionStart>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/platform/tenants/" + Q(tenantId) + "/support-sessions", new { userId, reason, minutes },
-            new AuditInfo("support.session.open", "user", userId, null, new Dictionary<string, string> { ["tenant"] = tenantId, ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) }), ct)).AsJson();
+            new AuditInfo("support.session.open", "user", userId, null, new Dictionary<string, string> { ["tenant"] = tenantId, ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) }), ct)).As<SupportSessionStart>();
 
     public async Task<SourceResult<JsonElement>> ListPlatformTenantsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/platform/tenants", null, null, ct)).AsJson();

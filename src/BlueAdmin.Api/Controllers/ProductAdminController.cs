@@ -82,6 +82,25 @@ public sealed class SettingsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.SecuritySettingsWrite)]
     public Task<IdleTimeoutDto> SetIdleTimeout([FromBody] SetIdleTimeout body, CancellationToken ct) => mediator.Send(body, ct);
 
+    /// <summary>Support access (docs/11 M-231): does the organization approve the platform's support sessions, and those that ask.</summary>
+    [HttpGet("support-access")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<SupportAccessDto> SupportAccess(CancellationToken ct) => mediator.Send(new GetSupportAccess(), ct);
+
+    [HttpPut("support-access")]
+    [RequirePermission(Permission.SupportAccessWrite)]
+    [RequireRecentSignIn]
+    public Task<SupportAccessDto> SetSupportAccess([FromBody] SetSupportAccess body, CancellationToken ct) => mediator.Send(body, ct);
+
+    [HttpPost("support-access/requests/{id}/approve")]
+    [RequirePermission(Permission.SupportAccessWrite)]
+    [RequireRecentSignIn]
+    public Task<BlueAdmin.Application.Integrations.BlueId.SupportAccessRequest> ApproveSupportAccess(string id, CancellationToken ct) => mediator.Send(new DecideSupportAccess(id, true), ct);
+
+    [HttpPost("support-access/requests/{id}/deny")]
+    [RequirePermission(Permission.SupportAccessWrite)]
+    public Task<BlueAdmin.Application.Integrations.BlueId.SupportAccessRequest> DenySupportAccess(string id, CancellationToken ct) => mediator.Send(new DecideSupportAccess(id, false), ct);
+
     [HttpGet("services")]
     [RequirePermission(Permission.SettingsRead)]
     public Task<IReadOnlyList<ServiceEntry>> Services(CancellationToken ct) => mediator.Send(new ListServices(), ct);

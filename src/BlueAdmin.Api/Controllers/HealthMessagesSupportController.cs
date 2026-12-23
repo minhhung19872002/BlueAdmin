@@ -278,8 +278,18 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpPost("support/{id:guid}/support-session")]
     [RequirePermission(Permission.Operator)]
-    public Task<System.Text.Json.JsonElement> Session(Guid id, [FromBody] SessionBody body, CancellationToken ct) =>
+    public Task<BlueAdmin.Application.Integrations.BlueId.SupportSessionStart> Session(Guid id, [FromBody] SessionBody body, CancellationToken ct) =>
         mediator.Send(new OpenSupportSession(id, body.UserId, body.Reason, body.Minutes), ct);
+
+    [HttpGet("support/{id:guid}/session-requests")]
+    [RequirePermission(Permission.Operator)]
+    public Task<BlueAdmin.Application.Features.Common.SourceDto<IReadOnlyList<BlueAdmin.Application.Integrations.BlueId.SupportAccessRequest>>> SessionRequests(Guid id, CancellationToken ct) =>
+        mediator.Send(new ListSupportSessionRequests(id), ct);
+
+    [HttpPost("support/{id:guid}/session-requests/{sessionRequestId}/start")]
+    [RequirePermission(Permission.Operator)]
+    public Task<BlueAdmin.Application.Integrations.BlueId.SupportSessionStart> StartSession(Guid id, string sessionRequestId, CancellationToken ct) =>
+        mediator.Send(new StartSupportSession(id, sessionRequestId), ct);
 
     [HttpGet("incidents")]
     [RequirePermission(Permission.Operator)]
