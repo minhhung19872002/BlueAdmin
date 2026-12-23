@@ -142,6 +142,9 @@ public sealed class FakeTenant
     public Dictionary<string, int> Seats { get; } = [];
     /// <summary>A subscription status other than ACTIVE (SUSPENDED, EXPIRED) for a SKU, as BlueID reports it.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, string> SubscriptionStatus { get; } = new();
+
+    /// <summary>Planned changes of a SKU as GET subscriptions answers them (contract 1.50).</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, object[]> ScheduledChanges { get; } = new();
 }
 
 /// <summary>The fake BlueID's state, shared with tests to arrange and assert.</summary>

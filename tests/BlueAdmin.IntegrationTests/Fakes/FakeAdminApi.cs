@@ -254,6 +254,7 @@ internal static class FakeAdminApi
                 sku = kv.Key, resource = (string?)null, seats = kv.Value, used = people.Count(u => u.Licenses.Contains(kv.Key)),
                 validFrom = DateTimeOffset.UtcNow.AddDays(-30), validTo = kv.Key.StartsWith("chat", StringComparison.Ordinal) ? DateTimeOffset.UtcNow.AddDays(10) : (DateTimeOffset?)null,
                 status = tenant.SubscriptionStatus.GetValueOrDefault(kv.Key, "ACTIVE"), isTrial = kv.Key.StartsWith("chat", StringComparison.Ordinal), expiresSoon = kv.Key.StartsWith("chat", StringComparison.Ordinal), limits = new Dictionary<string, long>(),
+                scheduledChanges = tenant.ScheduledChanges.GetValueOrDefault(kv.Key, []),
             }).ToList());
         });
         a.MapGet("/sign-in-logs", async (HttpContext ctx) =>

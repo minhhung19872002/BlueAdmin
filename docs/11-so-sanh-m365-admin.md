@@ -34,7 +34,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 4. Teams & groups | 21 | 6 | 3 | 3 | 0 | 33 |
 | 5. Roles | 9 | 1 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
-| 7. Billing | 13 | 2 | 2 | 13 | 3 | 33 |
+| 7. Billing | 14 | 2 | 1 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **161** | **29** | **14** | **28** | **71** | **303** |
+| **Tổng** | **162** | **29** | **13** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -242,7 +242,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-160 | Subscription details — Edit settings (subscription length & billing frequency) / Edit billing frequency | Cố ý khác | D17: kỳ thanh toán ở nhà cung cấp | L/microsoft-365/commerce/billing-and-payments/change-payment-frequency |
 | M-161 | Subscription details — Cancel subscription | Có | Yêu cầu **huỷ gói**: cảnh báo và gõ lại mã gói để xác nhận; người điều hành huỷ ở BlueID (`billing.purchase.request`) | L/microsoft-365/commerce/subscriptions/cancel-your-subscription |
 | M-162 | Subscription details — Reactivate (Subscription status) | Có | Gói SUSPENDED/EXPIRED hiện trạng thái và nút "Kích hoạt lại" mở sẵn yêu cầu gia hạn với số ghế cũ (A-042) | L/microsoft-365/commerce/subscriptions/reactivate-your-subscription |
-| M-163 | Subscription details — View scheduled changes | Chưa | Chưa có thay đổi đã hẹn của gói — chờ B-41 | L/microsoft-365/commerce/subscriptions/view-scheduled-changes |
+| M-163 | Subscription details — View scheduled changes | Có | Thay đổi đã hẹn (số ghế, đổi SKU) dưới số ghế của gói ở Sản phẩm và Giấy phép; thay đổi không thực hiện được hiện kèm lý do; ngày hết gói như trước (BlueID 1.50, B-41; 2026-12-23, E2E `Shows_the_planned_changes_of_a_subscription`) | L/microsoft-365/commerce/subscriptions/view-scheduled-changes |
 | M-164 | Subscription details — Delete subscription | Cố ý khác | Người điều hành quản gói (`/admin/v1/platform`, A-102) | L/microsoft-365/commerce/close-your-account |
 | M-165 | Storage — SharePoint/OneDrive storage options (pay-as-you-go or packs) | Cố ý khác | D17: dung lượng không bán riêng; hạn mức đặt ở BlueDrive (A-027) | L/microsoft-365/commerce/add-storage-space |
 | M-166 | Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once) | Có | Nút "Gán" trên từng SKU ở trang Giấy phép: chọn tối đa 20 người và nhóm; người qua việc nền hàng loạt, nhóm qua gán theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
@@ -533,7 +533,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
   - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
-  - M-163 — Subscription details — View scheduled changes (chờ B-41)
   - M-167 — Billing > Licenses — Turn apps and services on or off (chờ B-46)
   - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (chờ B-48)
   - M-224 — Org settings > Services — People settings (chờ B-44)

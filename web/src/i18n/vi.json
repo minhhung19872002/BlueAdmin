@@ -1372,6 +1372,18 @@
       "approved": "{{name}} đã có giấy phép",
       "denied": "Đã từ chối yêu cầu của {{name}}",
       "free_one": "Còn {{count}} chỗ trống."
+    },
+    "scheduled": {
+      "title": "Thay đổi đã hẹn",
+      "SEATS": "{{date}}: {{seats}} giấy phép",
+      "SKU": "{{date}}: đổi sang {{sku}}",
+      "other": "{{date}}: có thay đổi đã hẹn",
+      "failed": "Không thực hiện được — {{change}}. {{reason}}",
+      "reason": {
+        "license_seats_in_use": "Số giấy phép đang dùng nhiều hơn số mới.",
+        "subscription_not_active": "Gói không còn hoạt động.",
+        "subscription_exists": "Tổ chức đã có gói đó."
+      }
     }
   },
   "domains": {

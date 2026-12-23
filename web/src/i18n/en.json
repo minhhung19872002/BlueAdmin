@@ -1372,6 +1372,18 @@
       "message": "Message to the person (optional)",
       "approved": "{{name}} now has the license",
       "denied": "The request of {{name}} was denied"
+    },
+    "scheduled": {
+      "title": "Scheduled changes",
+      "SEATS": "{{date}}: {{seats}} seats",
+      "SKU": "{{date}}: changes to {{sku}}",
+      "other": "{{date}}: change planned",
+      "failed": "Not made — {{change}}. {{reason}}",
+      "reason": {
+        "license_seats_in_use": "More seats are in use than the new number.",
+        "subscription_not_active": "The subscription is not active.",
+        "subscription_exists": "The organization already has that subscription."
+      }
     }
   },
   "domains": {

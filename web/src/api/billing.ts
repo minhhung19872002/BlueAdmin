@@ -12,6 +12,19 @@ export interface Subscription {
   status: string | null;
   isTrial: boolean;
   expiresSoon: boolean;
+  /** Planned by the platform operator, by date; missing from a BlueID before contract 1.50. */
+  scheduledChanges?: ScheduledChange[] | null;
+}
+
+export interface ScheduledChange {
+  id: string | null;
+  /** SEATS, SKU, END (the subscription's validTo) or a kind added later. */
+  kind: string;
+  effectiveAt: string;
+  seats: number | null;
+  toSku: string | null;
+  status: 'PENDING' | 'FAILED';
+  failureCode: string | null;
 }
 
 export interface Sku {

@@ -2423,6 +2423,41 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Shows_the_planned_changes_of_a_subscription(int width, int height)
+    {
+        // docs/11 M-163 (BlueID contract 1.50).
+        var tenant = fx.BlueId.Data.Tenants[Infrastructure.BlueAdminFixture.TenantA];
+        var end = new DateTimeOffset(2027, 6, 30, 5, 0, 0, TimeSpan.Zero);
+        tenant.ScheduledChanges["mail.standard"] =
+        [
+            new { id = "1", kind = "SEATS", effectiveAt = end.AddMonths(-3), seats = 50, toSku = (string?)null, status = "PENDING", failureCode = (string?)null },
+            new { id = "2", kind = "SKU", effectiveAt = end.AddMonths(-2), seats = (int?)null, toSku = "mail.premium", status = "FAILED", failureCode = "subscription_exists" },
+            new { id = "3", kind = "PRICE", effectiveAt = end.AddMonths(-1), seats = (int?)null, toSku = (string?)null, status = "PENDING", failureCode = (string?)null },
+            new { id = (string?)null, kind = "END", effectiveAt = end, seats = (int?)null, toSku = (string?)null, status = "PENDING", failureCode = (string?)null },
+        ];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/billing");
+            var row = page.GetByRole(AriaRole.Row).Filter(new() { HasText = "mail.standard" });
+            await row.GetByText("Scheduled changes").WaitForAsync(new() { Timeout = 20_000 });
+            (await row.GetByText(": 50 seats").CountAsync()).Should().Be(1);
+            (await row.GetByText("The organization already has that subscription.").CountAsync()).Should().Be(1);
+            (await row.GetByText("change planned").CountAsync()).Should().Be(1, "a kind this version does not know still shows its date");
+            (await row.GetByText("Jun 30, 2027").CountAsync()).Should().Be(0, "the end is the subscription's own date");
+            await AssertAccessibleAsync(page, $"scheduled changes {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-scheduled-changes.png") });
+        }
+        finally
+        {
+            tenant.ScheduledChanges.Clear();
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Answers_a_license_request_and_lists_license_errors(int width, int height)
     {
         // docs/11 M-169, M-170.

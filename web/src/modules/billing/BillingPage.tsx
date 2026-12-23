@@ -3,7 +3,7 @@ import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Segmented, 
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useBilling, useLicenseErrors, useLicenseRequests, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
+import { useBilling, useLicenseErrors, useLicenseRequests, usePurchaseRequest, type PurchaseRequestBody, type ScheduledChange, type Sku } from '../../api/billing';
 import { can, type Me } from '../../api/me';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
@@ -242,7 +242,10 @@ function Seats({ me, sku, onRetry }: { me: Me; sku: Sku; onRetry: () => void }) 
   if (sku.seats.state !== 'Ok') return <SourceState result={sku.seats} systemName={t('systems.ID')} onRetry={onRetry} />;
   const s = sku.seats.value;
   if (!s) return <Typography.Text type="secondary">{t('billing.notBought')}</Typography.Text>;
+  // The end of the subscription is the date shown beside the seats.
+  const planned = (s.scheduledChanges ?? []).filter((c) => c.kind !== 'END');
   return (
+    <>
     <Space wrap size="small">
       <Typography.Text>{t('billing.seatsUsed', { used: s.used, seats: s.seats })}</Typography.Text>
       {s.status && s.status !== 'ACTIVE' && <Tag color="error">{t(`billing.subscriptionStatus.${s.status}`, { defaultValue: s.status })}</Tag>}
@@ -250,5 +253,29 @@ function Seats({ me, sku, onRetry }: { me: Me; sku: Sku; onRetry: () => void }) 
       {s.expiresSoon && <Tag color="warning">{t('billing.expiresSoon')}</Tag>}
       {s.validTo && <Typography.Text type="secondary">{t('billing.validTo', { date: formatDateTime(s.validTo, me.locale, me.timeZone) })}</Typography.Text>}
     </Space>
+    {planned.length > 0 && (
+      <div>
+        <Typography.Text strong>{t('billing.scheduled.title')}</Typography.Text>
+        {planned.map((c, i) => (
+          <PlannedChange key={c.id ?? i} me={me} change={c} />
+        ))}
+      </div>
+    )}
+    </>
+  );
+}
+
+/** One planned change of a subscription (docs/11 M-163), and why it could not be made. */
+function PlannedChange({ me, change: c }: { me: Me; change: ScheduledChange }) {
+  const { t } = useTranslation();
+  const values = { date: formatDateTime(c.effectiveAt, me.locale, me.timeZone), seats: c.seats, sku: c.toSku };
+  const text = t(`billing.scheduled.${c.kind}`, { ...values, defaultValue: t('billing.scheduled.other', values) });
+  if (c.status !== 'FAILED') return <div>{text}</div>;
+  return (
+    <div>
+      <Typography.Text type="danger">
+        {t('billing.scheduled.failed', { change: text, reason: t(`billing.scheduled.reason.${c.failureCode}`, { defaultValue: c.failureCode ?? '' }) })}
+      </Typography.Text>
+    </div>
   );
 }

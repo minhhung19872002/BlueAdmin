@@ -308,3 +308,4 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Tổ chức duyệt phiên hỗ trợ (như Customer Lockbox); người điều hành nhận liên kết mở phiên | `SupportAccessCard`, `SupportSession`, `SupportAccessPolicy.cs` | `A_support_session_waits_for_the_organization_when_it_asks_for_that`, E2E `Approves_a_support_session_before_the_operator_opens_it` |
 | Nhóm trong đơn vị quản trị; quản trị viên theo đơn vị quản lý nhóm của đơn vị | `OrgUnitsPage`, `GroupsPage`, `CreateGroupDrawer`, `OrgUnits.cs`, `UnitScope` | `A_unit_admin_manages_only_the_groups_of_the_unit`, E2E `A_unit_groups_admin_adds_a_group_to_their_unit`, `Adds_an_administrative_unit_and_puts_a_person_in_it` |
 | Chủ nhóm được mời khách vào nhóm của mình | `GuestInvitationsForm` | `Phase5ProductsTests`, E2E `Limits_guest_invitations_to_partner_domains` |
+| Thay đổi gói đã hẹn | `BillingPage` (`PlannedChange`) | E2E `Shows_the_planned_changes_of_a_subscription` |

@@ -22,7 +22,16 @@ public sealed record Subscription
     public string? Status { get; init; }
     public bool IsTrial { get; init; }
     public bool ExpiresSoon { get; init; }
+
+    /// <summary>Changes the platform operator has planned, by date (contract 1.50, B-41); null from an older BlueID.</summary>
+    public IReadOnlyList<ScheduledChange>? ScheduledChanges { get; init; }
 }
+
+/// <summary>
+/// SEATS (<see cref="Seats"/>), SKU (<see cref="ToSku"/>) or END (the subscription's validTo); other kinds may come. FAILED stays, with why,
+/// until the operator takes it away.
+/// </summary>
+public sealed record ScheduledChange(string? Id, string Kind, DateTimeOffset EffectiveAt, int? Seats, string? ToSku, string Status, string? FailureCode);
 
 /// <summary>A person's picture (contract 8.3): null when there is none; the etag changes with the picture.</summary>
 public sealed record UserPhoto(string? Etag);
