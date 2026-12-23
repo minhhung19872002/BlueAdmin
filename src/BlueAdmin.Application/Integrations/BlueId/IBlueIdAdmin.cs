@@ -207,6 +207,15 @@ public interface IBlueIdAdmin
     /// <summary>POST /admin/v1/groups/{id}/aliases, DELETE …/aliases/{address} (contract 1.44, B-36).</summary>
     Task<SourceResult<DirectoryGroup>> ChangeGroupAliasAsync(string id, string address, bool add, string? displayName, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/license-errors (contract 1.45).</summary>
+    Task<SourceResult<Page<LicenseError>>> ListLicenseErrorsAsync(string? cursor, int top, CancellationToken ct);
+
+    /// <summary>GET /admin/v1/license-requests, newest first (contract 1.46).</summary>
+    Task<SourceResult<IReadOnlyList<LicenseRequest>>> ListLicenseRequestsAsync(string? status, CancellationToken ct);
+
+    /// <summary>POST …/license-requests/{id}/approve (assigns the license at once) or /deny.</summary>
+    Task<SourceResult<LicenseRequest>> DecideLicenseRequestAsync(string id, bool approve, string? message, CancellationToken ct);
+
     /// <summary>POST /admin/v1/users/{id}/aliases (contract 13).</summary>
     Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct);
 

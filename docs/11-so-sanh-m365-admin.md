@@ -30,11 +30,11 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|---|---|
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
-| 3. Users | 41 | 9 | 1 | 1 | 0 | 52 |
+| 3. Users | 43 | 7 | 1 | 1 | 0 | 52 |
 | 4. Teams & groups | 20 | 7 | 3 | 3 | 0 | 33 |
 | 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
-| 7. Billing | 12 | 1 | 4 | 13 | 3 | 33 |
+| 7. Billing | 13 | 2 | 2 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **155** | **32** | **17** | **28** | **71** | **303** |
+| **Tổng** | **158** | **31** | **15** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -113,9 +113,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 |---|---|---|---|---|
 | M-052 | Users > Active users — User list with sortable columns | Có | `/users` (A-010), sắp xếp `users.sort` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-053 | Users > Active users — Choose columns | Có | "Choose columns" (A-010) | L/microsoft-365/admin/admin-overview/admin-center-overview |
-| M-054 | Users > Active users — Filter set: standard filters | Một phần | Chế độ xem tất cả/thành viên/khách/tài nguyên/bị chặn/quản trị/có-không giấy phép (A-010); **lọc theo từng vai trò** ở chế độ Admins (2026-12-14, `Admins_view_lists_the_holders_of_one_role`, E2E `Lists_the_holders_of_one_admin_role`); còn thiếu "Users with errors" — chờ B-37 | L/microsoft-365/admin/add-users/add-users |
+| M-054 | Users > Active users — Filter set: standard filters | Có | Chế độ xem tất cả/thành viên/khách/tài nguyên/bị chặn/quản trị/có-không giấy phép (A-010); **lọc theo từng vai trò** ở chế độ Admins (2026-12-14, `Admins_view_lists_the_holders_of_one_role`, E2E `Lists_the_holders_of_one_admin_role`); **"Users with errors"** = "Lỗi giấy phép" ở menu Filters (BlueID 1.45, B-37; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46) | L/microsoft-365/admin/add-users/add-users |
 | M-055 | Users > Active users — Filter set > New filter (custom filter pane) | Có | Lọc tên miền, quốc gia (A-010), **phòng ban, chức danh, nguồn** (`filter` của BlueID, mục 8.3); **lưu bộ lọc** cho cả tổ chức (nút Filters, `prefs.org_prefs.user_filters`, mỗi lần ghi một dòng kiểm toán); `Department_job_title_and_source_filter_the_list_and_filters_are_saved_for_the_organization`, E2E `Saves_a_filter_of_active_users_and_applies_it_again` (2026-12-15). Thành phố: BlueID chưa có thuộc tính lọc `city` — chỉ lọc được văn phòng | L/microsoft-365/admin/add-users/add-users |
-| M-056 | Users > Active users — Custom filter "Other conditions" | Một phần | Có "không giấy phép" và **"chỉ người đồng bộ"** (lọc Nguồn: SCIM, LDAP, đăng nhập lần đầu; 2026-12-15); **"còn hộp thư, không giấy phép"** (menu Filters, báo cáo `mailboxUsage` của BlueMail, D24; 2026-12-22, `Phase11MailboxUnlicensedTests`, E2E `Lists_people_with_a_mailbox_and_no_license`); chưa có "có lỗi" — chờ B-37 | L/microsoft-365/admin/add-users/add-users |
+| M-056 | Users > Active users — Custom filter "Other conditions" | Có | Có "không giấy phép" và **"chỉ người đồng bộ"** (lọc Nguồn: SCIM, LDAP, đăng nhập lần đầu; 2026-12-15); **"còn hộp thư, không giấy phép"** (menu Filters, báo cáo `mailboxUsage` của BlueMail, D24; 2026-12-22, `Phase11MailboxUnlicensedTests`, E2E `Lists_people_with_a_mailbox_and_no_license`); **"có lỗi giấy phép"** (B-37; 2026-12-23) | L/microsoft-365/admin/add-users/add-users |
 | M-057 | Users > Active users — Edit filter / ⋯ > Delete (custom view) | Có | Filters › "Update … with the current filter" và "Delete this filter" (đổi tên qua cùng hộp lưu); 2026-12-15, cùng phép thử với M-055 | L/microsoft-365/admin/add-users/add-users |
 | M-058 | Users > Active users — Search (list > 2,000 users) | Có | Ô tìm `users.search` (A-010) | L/microsoft-365/admin/add-users/add-users |
 | M-059 | Users > Add a user (wizard) — Step 1 Set up the basics | Có | A-011; `Phase2UsersTests.Add_user_with_license_end_to_end_and_products_provision` | L/microsoft-365/admin/add-users/add-users |
@@ -248,8 +248,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-166 | Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once) | Có | Nút "Gán" trên từng SKU ở trang Giấy phép: chọn tối đa 20 người và nhóm; người qua việc nền hàng loạt, nhóm qua gán theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-167 | Billing > Licenses — Turn apps and services on or off | Chưa | SKU Blue không tách ứng dụng con — chờ B-46 | L/microsoft-365/admin/manage/assign-licenses-to-users |
 | M-168 | Billing > Licenses — Unassign licenses | Có | Gỡ theo người, hàng loạt (A-010), theo nhóm (A-041) | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Chưa | Chưa có danh sách lỗi gán giấy phép — chờ B-37 | L/microsoft-365/admin/manage/assign-licenses-to-users |
-| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Chưa | Chưa có người dùng xin giấy phép — chờ B-38 | L/microsoft-365/commerce/licenses/manage-license-requests |
+| M-169 | Billing > Licenses — Errors & Issues tab (retry, View errors and issues) | Có | Thẻ "Errors and issues" ở trang Giấy phép: người, SKU, nhóm, nguyên nhân, từ lúc nào; "Check again" đọc lại (BlueID tính ngay lúc hỏi nên không có lệnh gán lại) (B-37; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46) | L/microsoft-365/admin/manage/assign-licenses-to-users |
+| M-170 | Billing > Licenses — Requests tab (approve/deny; Connect your request process) | Một phần | Thẻ "Requests": lọc theo trạng thái, duyệt (gán ngay, báo số chỗ trống) hoặc từ chối kèm lời nhắn; số yêu cầu chờ ở thẻ Giấy phép của trang chủ (BlueID 1.46, B-38; 2026-12-23, `Phase11LicenseIssuesTests`, E2E `Answers_a_license_request_and_lists_license_errors`; chạy thật với BlueID dev 1.46). Thiếu "Connect your request process" (thay bằng quy trình riêng của tổ chức) | L/microsoft-365/commerce/licenses/manage-license-requests |
 | M-171 | Billing > Licenses — Auto-claim policy tab (Turn on setting, create policy) | Có | A-048 (B-23) | L/microsoft-365/commerce/licenses/manage-auto-claim-policies |
 | M-172 | Billing > Licenses — ISV app licences (Assign/Unassign) | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/licenses/manage-third-party-app-licenses |
 | M-173 | Billing > Bills & payments — Invoices tab (date range, Change billing account, Download invoice PDF) | Có | `/billing/bills` (A-044); chờ chọn nhà cung cấp thật (D17) | L/microsoft-365/commerce/billing-and-payments/view-your-bill-or-invoice |
@@ -468,14 +468,14 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 2. ~~**M-083**~~ (Users, Xong 2026-12-14) — User pane > Account tab — Roles > Manage roles: Liên kết "Quản lý vai trò" mở hộp gán vai trò sẵn có cho đúng người.
 3. ~~**M-071**~~ (Users, Xong 2026-12-14) — Users > Active users (multi-select) — Manage product licenses: Assign more / Replace / Remove: Thao tác hàng loạt "Thay" = gỡ SKU cũ + gán SKU mới trong một thao tác nền.
 4. ~~**M-100**~~ (Users, Xong 2026-12-14) — Users > Deleted users — Restore user (single or multi): Chọn nhiều người đã xoá + tuỳ chọn đặt lại mật khẩu sau khôi phục (API sẵn có).
-5. **M-054** (Users, Một phần) — Users > Active users — Filter set: standard filters: Thêm chế độ xem theo vai trò (từ `admin-role-assignments`); "có lỗi" cần BlueID trả lỗi giấy phép.
+5. ~~**M-054**~~ (Users, Xong 2026-12-23) — Users > Active users — Filter set.
 6. ~~**M-072**~~ (Users, Xong 2026-12-14) — Users > Active users (multi-select) — Change domains: Thao tác nền gọi đổi tên đăng nhập (A-013) cho từng người đã chọn.
 7. **M-063** (Users, Một phần) — Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user: Trang Xong: nút In (trang in không lưu), Lưu thành mẫu (A-018), Thêm người khác.
 8. ~~**M-055**~~ (Users, Xong 2026-12-14) — Users > Active users — Filter set > New filter (custom filter pane): Lưu bộ lọc theo tổ chức trong `prefs.org_prefs`; thêm lọc phòng ban/chức danh nếu `filter` của BlueID nhận.
 9. ~~**M-057**~~ (Users, Xong 2026-12-14) — Users > Active users — Edit filter / ⋯ > Delete (custom view): Sửa/xoá chế độ xem tuỳ chỉnh (cùng việc lưu bộ lọc).
 10. ~~**M-064**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Add users via rows on the page: Lưới nhập trực tiếp dùng chung bộ kiểm dòng của A-012.
 11. ~~**M-066**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Licenses step + Review > Add users: Bước "Giấy phép cho mọi dòng" trước khi chạy nhập CSV.
-12. **M-056** (Users, Một phần) — Users > Active users — Custom filter "Other conditions": Chế độ xem "đồng bộ" theo nguồn SCIM khi BlueID trả trường nguồn.
+12. ~~**M-056**~~ (Users, Xong 2026-12-23) — Users > Active users — Custom filter "Other conditions".
 13. ~~**M-079**~~ (Users, Xong 2026-12-22) — User pane > Account tab — Manage username and email: Phần bí danh trong khung người khi BlueID có API.
 14. ~~**M-101** (Users, Một phần) — Users > Deleted users — Username conflict handling~~ — chờ BlueID (B-33), 2026-12-21.
 15. ~~**M-108**~~ (Teams & groups, Xong 2026-12-14) — Active teams & groups — Filter > Ownerless groups: Lọc "không có chủ" (đếm chủ từ BlueID; nếu BlueID không lọc được thì lọc phía BlueAdmin theo trang).
@@ -515,8 +515,8 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 49. ~~**M-161**~~ (Billing, Xong 2026-12-16) — Subscription details — Cancel subscription: Thêm loại yêu cầu "Huỷ gói" (xác nhận hai lần).
 50. ~~**M-162**~~ (Billing, Xong 2026-12-20) — Subscription details — Reactivate (Subscription status): Nút "Kích hoạt lại" trên gói đã treo mở sẵn yêu cầu gia hạn.
 51. ~~**M-166**~~ (Billing, Xong 2026-12-20) — Billing > Licenses — Product list → Assign licenses (≤20 users/groups at once): Nút "Gán" trên từng SKU ở `/billing/licenses` (chọn ≤20 người/nhóm).
-52. **M-169** (Billing, Chưa) — Billing > Licenses — Errors & Issues tab (retry, View errors and issues): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
-53. **M-170** (Billing, Chưa) — Billing > Licenses — Requests tab (approve/deny; Connect your request process): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
+52. ~~**M-169**~~ (Billing, Xong 2026-12-23) — Billing > Licenses — Errors & Issues tab (retry, View errors and issues).
+53. **M-170** (Billing, Một phần) — Billing > Licenses — Requests tab (approve/deny; Connect your request process): còn thiếu quy trình xin riêng của tổ chức; cần cổng tài khoản BlueID hiện nó.
 54. **M-181** (Billing, Một phần) — Billing notifications — Get invoices in email attachments; Add account payable contact: Thư hoá đơn mới kèm PDF khi chọn xong nhà cung cấp thanh toán.
 55. ~~**M-244** (Setup, Một phần) — Setup — Advanced deployment guides & assistance (Suggested guides, tags, export progress to Excel): Xuất CSV tiến độ các bước hướng dẫn.~~ Xong 2026-12-21.
 56. ~~**M-245** (Setup, Một phần) — Setup — Setup page overview: Thêm bước "bật MFA" (A-061) vào hướng dẫn thiết lập.~~ Xong 2026-12-21.
@@ -528,8 +528,6 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-34).
 
 - **BlueID**
-  - M-054 — Users > Active users — Filter set: standard filters (chờ B-37)
-  - M-056 — Users > Active users — Custom filter "Other conditions" (chờ B-37)
   - M-060 — Users > Add a user (wizard) — Step 2 Assign product licenses (chờ B-46)
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (chờ B-46)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
@@ -539,14 +537,11 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-144 — Roles > Administrative units — Add or remove members (chờ B-40)
   - M-163 — Subscription details — View scheduled changes (chờ B-41)
   - M-167 — Billing > Licenses — Turn apps and services on or off (chờ B-46)
-  - M-169 — Billing > Licenses — Errors & Issues tab (retry, View errors and issues) (chờ B-37)
-  - M-170 — Billing > Licenses — Requests tab (approve/deny; Connect your request process) (chờ B-38)
   - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (chờ B-48)
   - M-224 — Org settings > Services — People settings (chờ B-44)
   - M-231 — Org settings > Security & privacy — Customer Lockbox (chờ B-39)
   - M-237 — Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) (chờ B-43)
 - **BlueMail**
-  - M-056 — Users > Active users — Custom filter "Other conditions" (chờ B-37)
   - M-085 — User pane > Mail tab — Read and manage permissions (chờ P-MAIL-19)
   - M-086 — User pane > Mail tab — Send as permissions (chờ P-MAIL-19)
   - M-087 — User pane > Mail tab — Send on behalf of permissions (chờ P-MAIL-19)

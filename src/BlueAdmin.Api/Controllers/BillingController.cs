@@ -1,5 +1,6 @@
 using BlueAdmin.Api.Auth;
 using BlueAdmin.Application.Features.Billing;
+using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Domains;
 using BlueAdmin.Application.Integrations.Billing;
 using BlueAdmin.Application.Integrations.BlueId;
@@ -34,6 +35,24 @@ public sealed class BillingController(ISender mediator) : ControllerBase
         var csv = await mediator.Send(new ExportLicenses(), ct);
         return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"licenses-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
+
+    [HttpGet("license-errors")]
+    [RequirePermission(Permission.BillingRead)]
+    public Task<SourceDto<Page<LicenseError>>> LicenseErrors([FromQuery] string? cursor, CancellationToken ct) => mediator.Send(new GetLicenseErrors(cursor), ct);
+
+    [HttpGet("license-requests")]
+    [RequirePermission(Permission.BillingRead)]
+    public Task<SourceDto<IReadOnlyList<LicenseRequest>>> LicenseRequests([FromQuery] string? status, CancellationToken ct) => mediator.Send(new GetLicenseRequests(status), ct);
+
+    public sealed record DecisionBody(string? Message);
+
+    [HttpPost("license-requests/{id}/approve")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<LicenseRequest> ApproveLicenseRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) => mediator.Send(new DecideLicenseRequest(id, true, body.Message), ct);
+
+    [HttpPost("license-requests/{id}/deny")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public Task<LicenseRequest> DenyLicenseRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) => mediator.Send(new DecideLicenseRequest(id, false, body.Message), ct);
 
     [HttpPost("purchase-requests")]
     [RequirePermission(Permission.PurchaseRequest)]

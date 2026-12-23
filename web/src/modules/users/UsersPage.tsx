@@ -23,7 +23,7 @@ type OptionalColumn = (typeof optionalColumns)[number];
 const userSources = ['LOCAL', 'SCIM', 'LDAP_SYNC', 'JIT'];
 const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'];
 /** Built-in filters, in the Filters menu so the tabs still fit a laptop; the one in use shows as a tab. */
-const filterViews = ['priority', 'mailboxUnlicensed'];
+const filterViews = ['priority', 'mailboxUnlicensed', 'licenseErrors'];
 
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
 export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {

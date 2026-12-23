@@ -116,7 +116,9 @@
       "billing": {
         "title": "Thanh toán",
         "body": "Sản phẩm, số ghế và mức dùng giấy phép.",
-        "skus": "sản phẩm có giấy phép"
+        "skus": "sản phẩm có giấy phép",
+        "requests_other": "{{count}} yêu cầu giấy phép chờ trả lời",
+        "requests_one": "{{count}} yêu cầu giấy phép chờ trả lời"
       },
       "domains": {
         "title": "Tên miền",
@@ -561,7 +563,10 @@
     "address_is_primary": "Đây là địa chỉ chính. Muốn đổi, hãy sửa nhóm.",
     "password_too_short": "Mật khẩu này quá ngắn.",
     "password_contains_name": "Mật khẩu không được chứa tên hay tên đăng nhập của người đó.",
-    "password_banned_word": "Mật khẩu này có từ mà tổ chức của bạn không cho dùng."
+    "password_banned_word": "Mật khẩu này có từ mà tổ chức của bạn không cho dùng.",
+    "license_request_decided": "Yêu cầu này đã có người trả lời.",
+    "license_request_not_found": "Yêu cầu này không còn nữa.",
+    "license_request_status_invalid": "Hãy chọn một trạng thái trong danh sách."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -637,7 +642,8 @@
       "licensed": "Có giấy phép",
       "unlicensed": "Chưa có giấy phép",
       "priority": "Tài khoản ưu tiên",
-      "mailboxUnlicensed": "Còn hộp thư, không giấy phép"
+      "mailboxUnlicensed": "Còn hộp thư, không giấy phép",
+      "licenseErrors": "Lỗi giấy phép"
     },
     "type": {
       "MEMBER": "Thành viên",
@@ -1308,7 +1314,54 @@
       "groupsFailed_other": "Không gán được cho {{count}} nhóm."
     },
     "exportUsers": "Xuất người dùng",
-    "exportUsersOf": "Xuất người dùng của {{product}} ({{sku}})"
+    "exportUsersOf": "Xuất người dùng của {{product}} ({{sku}})",
+    "tabCount": "{{name}} ({{count}})",
+    "errors": {
+      "title": "Lỗi và vấn đề",
+      "help": "Giấy phép đã gán nhưng hiện chưa có hiệu lực với người đó. Dòng tự mất khi hết nguyên nhân.",
+      "check": "Kiểm lại",
+      "none": "Không có lỗi giấy phép.",
+      "via": "Gán qua",
+      "direct": "Trực tiếp",
+      "problem": "Vấn đề",
+      "since": "Từ lúc",
+      "code": {
+        "license_subscription_missing": "Tổ chức chưa có gói cho giấy phép này.",
+        "license_subscription_expired": "Gói đã hết hạn. Hãy gia hạn.",
+        "license_subscription_suspended": "Gói đang bị tạm ngưng. Hãy kích hoạt lại.",
+        "license_subscription_not_started": "Gói chưa đến ngày bắt đầu.",
+        "resource_account_unlicensed": "Hộp thư dùng chung, phòng hoặc thiết bị nằm trong nhóm có giấy phép. Tài khoản này không cần giấy phép; hãy đưa ra khỏi nhóm."
+      }
+    },
+    "requests": {
+      "title": "Yêu cầu",
+      "help": "Người dùng xin giấy phép ở trang tài khoản BlueID của họ. Cả hai bên nhận thư khi có yêu cầu và khi có câu trả lời.",
+      "person": "Người dùng",
+      "reason": "Lý do",
+      "requestedAt": "Ngày xin",
+      "state": "Trạng thái",
+      "status": {
+        "PENDING": "Đang chờ",
+        "APPROVED": "Đã duyệt",
+        "DENIED": "Đã từ chối",
+        "ALL": "Mọi yêu cầu"
+      },
+      "nonePending": "Không có yêu cầu nào đang chờ.",
+      "none": "Không có yêu cầu nào.",
+      "approve": "Duyệt",
+      "deny": "Từ chối",
+      "approveFor": "Duyệt {{sku}} cho {{name}}",
+      "denyFor": "Từ chối {{sku}} cho {{name}}",
+      "approveTitle": "Duyệt yêu cầu của {{name}}?",
+      "denyTitle": "Từ chối yêu cầu của {{name}}?",
+      "approveBody": "{{sku}} được gán ngay.",
+      "denyBody": "{{sku}} không được gán. Người đó có thể xin lại.",
+      "free_other": "Còn {{count}} chỗ trống.",
+      "message": "Lời nhắn cho người đó (không bắt buộc)",
+      "approved": "{{name}} đã có giấy phép",
+      "denied": "Đã từ chối yêu cầu của {{name}}",
+      "free_one": "Còn {{count}} chỗ trống."
+    }
   },
   "domains": {
     "add": "Thêm tên miền",

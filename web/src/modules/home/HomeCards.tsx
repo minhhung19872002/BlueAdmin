@@ -1,8 +1,8 @@
 import { Button, List, Space, Spin, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { Me } from '../../api/me';
-import { useBilling, useDomainList, useSetupGuide } from '../../api/billing';
+import { can, type Me } from '../../api/me';
+import { useBilling, useLicenseRequests, useDomainList, useSetupGuide } from '../../api/billing';
 import { useHealth, usePosts, useSupportList } from '../../api/service';
 import { useUsers } from '../../api/users';
 import { useOrgProfile } from '../../api/products';
@@ -18,9 +18,9 @@ const severityColor: Record<string, string> = { CRITICAL: 'error', WARNING: 'war
 export function CardBody({ cardKey, me }: { cardKey: string; me: Me }) {
   switch (cardKey) {
     case 'users':
-      return <UsersCard />;
+      return <UsersCard me={me} />;
     case 'billing':
-      return <BillingCard />;
+      return <BillingCard me={me} />;
     case 'domains':
       return <DomainsCard />;
     case 'health':
@@ -67,7 +67,7 @@ function Big({ value, label }: { value: string | number; label: string }) {
   );
 }
 
-function UsersCard() {
+function UsersCard({ me }: { me: Me }) {
   const { t } = useTranslation();
   const q = useUsers({ view: 'active', search: '', orderBy: 'displayName', top: 1, cursor: null });
   if (q.isPending) return <Spin />;
@@ -77,15 +77,16 @@ function UsersCard() {
       {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count')} /> : <SourceState result={q.data.users} onRetry={() => void q.refetch()} />}
       <Space wrap>
         <Link to="/users?add=1">{t('home.cards.users.add')}</Link>
-        <Link to="/users">{t('home.cards.users.resetPassword')}</Link>
+        {can(me, 'UsersResetPassword') && <Link to="/users">{t('home.cards.users.resetPassword')}</Link>}
       </Space>
     </Space>
   );
 }
 
-function BillingCard() {
+function BillingCard({ me }: { me: Me }) {
   const { t } = useTranslation();
   const q = useBilling();
+  const waiting = useLicenseRequests('PENDING', can(me, 'LicensesWrite')).data?.value?.length ?? 0;
   if (q.isPending) return <Spin />;
   if (q.isError) return <ErrorView error={q.error} />;
   const skus = q.data.products.flatMap((p) => p.skus);
@@ -93,6 +94,7 @@ function BillingCard() {
     <Space orientation="vertical">
       <Big value={skus.length} label={t('home.cards.billing.skus')} />
       {skus[0] && !skus[0].seats.ok && <SourceState result={skus[0].seats} onRetry={() => void q.refetch()} />}
+      {waiting > 0 && <Link to="/billing/licenses?tab=requests">{t('home.cards.billing.requests', { count: waiting })}</Link>}
     </Space>
   );
 }

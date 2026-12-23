@@ -417,6 +417,105 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueIdDevFact]
+    public async Task License_errors_and_requests_round_trip_at_BlueID()
+    {
+        // Contract 1.45 (license errors) and 1.46 (requests from "My account"). Everything made here is deleted again.
+        var tag = "ba" + Guid.NewGuid().ToString("N")[..6];
+        const string FirstPassword = "Quiet-Harbour-Lamp-58";
+        var page = await SignInAsync("admin@bluemail.test");
+        async Task<(int Status, JsonElement Body)> CallAsync(string method, string path, object? body = null)
+        {
+            var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await page.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {(path == "/api/users" && r.Status == 201 ? "" : text[..Math.Min(400, text.Length)])}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        var skus = (await CallAsync("GET", "/api/billing")).Body.GetProperty("subscriptions").GetProperty("value").EnumerateArray()
+            .Where(s => s.GetProperty("status").GetString() == "ACTIVE" && s.GetProperty("seats").GetInt32() > s.GetProperty("used").GetInt32()).Select(s => s.GetProperty("sku").GetString()!).ToList();
+        skus.Should().HaveCountGreaterThan(1, "the sample organization has free seats");
+        var cleanup = new Stack<string>();
+        try
+        {
+            // A room in a group that gives a license: BlueID says it needs none.
+            var group = await CallAsync("POST", "/api/groups", new { displayName = "BlueAdmin " + tag, type = "SECURITY", membership = "ASSIGNED" });
+            group.Status.Should().Be(200);
+            var groupId = group.Body.GetProperty("id").GetString();
+            cleanup.Push("/api/groups/" + groupId);
+            var room = await CallAsync("POST", "/api/resources", new { kind = "ROOM", userNameLocalPart = tag + "r", domain = "bluemail.test", displayName = "Room " + tag });
+            room.Status.Should().Be(201);
+            var roomId = room.Body.GetProperty("id").GetString();
+            cleanup.Push("/api/users/" + roomId);
+            (await CallAsync("POST", $"/api/groups/{groupId}/licenses", new { sku = skus[0] })).Status.Should().Be(200);
+            (await CallAsync("POST", $"/api/groups/{groupId}/members", new { type = "user", id = roomId })).Status.Should().BeOneOf(200, 204);
+            var errors = (await CallAsync("GET", "/api/billing/license-errors")).Body.GetProperty("value").GetProperty("items").EnumerateArray().Where(e => e.GetProperty("userId").GetString() == roomId).ToList();
+            errors.Should().ContainSingle();
+            (errors[0].GetProperty("code").GetString(), errors[0].GetProperty("groupId").GetString(), errors[0].GetProperty("sku").GetString()).Should().Be(("resource_account_unlicensed", groupId, skus[0]));
+            (await CallAsync("DELETE", $"/api/groups/{groupId}/licenses/{skus[0]}")).Status.Should().Be(200);
+            (await CallAsync("GET", "/api/billing/license-errors")).Body.GetProperty("value").GetProperty("items").EnumerateArray().Should().NotContain(e => e.GetProperty("userId").GetString() == roomId);
+
+            // A person asks for two licenses in BlueID's "My account".
+            var person = await CallAsync("POST", "/api/users", new
+            {
+                userNameLocalPart = tag + "p", domain = "bluemail.test", displayName = "Asker " + tag, password = new { mode = "manual", value = FirstPassword, forceChange = false },
+            });
+            person.Status.Should().Be(201);
+            var personId = person.Body.GetProperty("user").GetProperty("id").GetString()!;
+            cleanup.Push("/api/users/" + personId);
+            await AskInMyAccountAsync(tag + "p@bluemail.test", FirstPassword, skus[0], skus[1]);
+
+            async Task<Dictionary<string, JsonElement>> RequestsAsync(string status) =>
+                (await CallAsync("GET", "/api/billing/license-requests?status=" + status)).Body.GetProperty("value").EnumerateArray().Where(r => r.GetProperty("userId").GetString() == personId)
+                    .ToDictionary(r => r.GetProperty("sku").GetString()!);
+            var waiting = await RequestsAsync("PENDING");
+            waiting.Keys.Should().BeEquivalentTo(skus.Take(2));
+            waiting[skus[0]].GetProperty("reason").GetString().Should().Be("Needed for " + tag);
+            var (first, second) = (waiting[skus[0]].GetProperty("id").GetString(), waiting[skus[1]].GetProperty("id").GetString());
+            var approved = await CallAsync("POST", $"/api/billing/license-requests/{first}/approve", new { message = "Welcome" });
+            (approved.Status, approved.Body.GetProperty("status").GetString(), approved.Body.GetProperty("decisionMessage").GetString()).Should().Be((200, "APPROVED", "Welcome"));
+            (await CallAsync("POST", $"/api/billing/license-requests/{first}/deny", new { })).Body.GetProperty("code").GetString().Should().Be("license_request_decided");
+            (await CallAsync("POST", $"/api/billing/license-requests/{second}/deny", new { })).Status.Should().Be(200);
+            (await RequestsAsync("PENDING")).Should().BeEmpty();
+            (await CallAsync("GET", "/api/users/" + personId)).Body.GetProperty("user").GetProperty("licenses").EnumerateArray().Select(l => l.GetString()).Should().Equal(skus[0]);
+        }
+        finally
+        {
+            while (cleanup.TryPop(out var path))
+            {
+                await CallAsync("DELETE", path);
+                if (path.StartsWith("/api/users/", StringComparison.Ordinal)) await CallAsync("DELETE", path + "/permanent");
+            }
+        }
+        await page.Context.CloseAsync();
+    }
+
+    /// <summary>Signs the person in to BlueID's account portal (BlueID docs/12) and asks there with their own session.</summary>
+    private async Task AskInMyAccountAsync(string userName, string secret, params string[] skus)
+    {
+        var portal = Environment.GetEnvironmentVariable("BA_E2E_BLUEID_PORTAL") ?? "https://id.blue.test:54443/portal/";
+        await using var context = await _browser!.NewContextAsync(new() { IgnoreHTTPSErrors = true, Locale = "en-US" });
+        var page = await context.NewPageAsync();
+        var asked = page.WaitForRequestAsync(r => r.Url.Contains("/me/v1/", StringComparison.Ordinal), new() { Timeout = 60_000 });
+        await page.GotoAsync(portal);
+        await page.Locator("#UserName").FillAsync(userName);
+        await page.Locator("#login-next").ClickAsync();
+        var password = page.Locator("input[type=password]").First;
+        await password.WaitForAsync();
+        await password.FillAsync(secret);
+        await password.PressAsync("Enter");
+        await asked;
+        // The portal's session is a cookie; a write also needs this header (BlueID docs/00).
+        var sent = new Dictionary<string, string> { ["X-BlueID-CSRF"] = "1" };
+        foreach (var sku in skus)
+        {
+            var r = await context.APIRequest.PostAsync(new Uri(new Uri(portal), "/me/v1/license-requests").ToString(), new() { DataObject = new { sku, reason = "Needed for " + userName[..^"p@bluemail.test".Length] }, Headers = sent });
+            output.WriteLine($"POST /me/v1/license-requests {sku}: {r.Status} {await r.TextAsync()}");
+            r.Status.Should().Be(200);
+        }
+    }
+
+    [BlueIdDevFact]
     public async Task Group_policy_and_renewal_round_trip_at_BlueID()
     {
         // A-023: /admin/v1/policies/groups and groups/{id}/renew (contract 1.28). Only a random blocked word is added, so groups other

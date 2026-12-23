@@ -2377,6 +2377,54 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Answers_a_license_request_and_lists_license_errors(int width, int height)
+    {
+        // docs/11 M-169, M-170.
+        var tag = "lic" + Guid.NewGuid().ToString("N")[..6];
+        var data = fx.BlueId.Data;
+        var person = data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Asker " + tag);
+        person.Licenses.Add("drive.standard");
+        var request = new Fakes.FakeLicenseRequest { UserId = person.Id, Sku = "mail.standard", Reason = "I answer customers " + tag };
+        data.LicenseRequests[request.Id] = request;
+        var tenant = data.Tenants[Infrastructure.BlueAdminFixture.TenantA];
+        var seats = tenant.Seats["mail.standard"];
+        tenant.Seats["mail.standard"] = 1000;
+        tenant.SubscriptionStatus["drive.standard"] = "SUSPENDED";
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/billing/licenses?tab=requests");
+            await page.GetByText("I answer customers " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"license requests {width}x{height}");
+            await page.GetByRole(AriaRole.Button, new() { Name = $"Approve mail.standard for Asker {tag}" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Approve the request of Asker {tag}?" });
+            await dialog.GetByLabel("Message to the person (optional)").FillAsync("Welcome");
+            await AssertAccessibleAsync(page, $"approve license request {width}x{height}");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+            await page.GetByText("I answer customers " + tag).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            (request.Status, request.DecisionMessage).Should().Be(("APPROVED", "Welcome"));
+            person.Licenses.Should().Contain("mail.standard");
+
+            await page.GotoAsync(fx.BaseUrl + "/billing/licenses?tab=errors");
+            var row = page.GetByRole(AriaRole.Row, new() { NameRegex = new Regex("Asker " + tag) });
+            await row.GetByText("The subscription is suspended. Reactivate it.").WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"license errors {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-license-errors.png") });
+            tenant.SubscriptionStatus.TryRemove("drive.standard", out _);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Check again" }).ClickAsync();
+            await row.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        }
+        finally
+        {
+            tenant.Seats["mail.standard"] = seats;
+            tenant.SubscriptionStatus.TryRemove("drive.standard", out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Turns_notifications_on_and_off_for_this_device()
     {

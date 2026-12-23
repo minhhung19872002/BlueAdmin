@@ -458,6 +458,23 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         return (add ? await Send(HttpMethod.Post, path, new { address }, audit, ct) : await Send(HttpMethod.Delete, path + "/" + Q(address), null, audit, ct)).As<DirectoryGroup>();
     }
 
+    public async Task<SourceResult<Page<LicenseError>>> ListLicenseErrorsAsync(string? cursor, int top, CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Get, "/license-errors" + Query(("top", top.ToString(CultureInfo.InvariantCulture)), ("cursor", cursor), ("count", "true")), null, null, ct)).As<Page<LicenseError>>();
+        // A BlueID before contract 1.45 has no such address.
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<Page<LicenseError>>.Fail(SourceState.AwaitingBlueId, "B-37") : result;
+    }
+
+    public async Task<SourceResult<IReadOnlyList<LicenseRequest>>> ListLicenseRequestsAsync(string? status, CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Get, "/license-requests" + Query(("status", status)), null, null, ct)).AsItems<LicenseRequest>();
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<IReadOnlyList<LicenseRequest>>.Fail(SourceState.AwaitingBlueId, "B-38") : result;
+    }
+
+    public async Task<SourceResult<LicenseRequest>> DecideLicenseRequestAsync(string id, bool approve, string? message, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/license-requests/" + Q(id) + (approve ? "/approve" : "/deny"), new { message },
+            new AuditInfo(approve ? "license.request.approve" : "license.request.deny", "licenseRequest", id), ct)).As<LicenseRequest>();
+
     public async Task<SourceResult<bool>> AddAliasAsync(string id, string address, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/users/" + Q(id) + "/aliases", new { address },
             new AuditInfo("user.alias.add", "user", id, displayName, new Dictionary<string, string> { ["address"] = address }), ct)).AsDone();

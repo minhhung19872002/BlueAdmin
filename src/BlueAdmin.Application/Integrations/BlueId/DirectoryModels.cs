@@ -365,6 +365,13 @@ public sealed record DirectoryTenant(string Id, string Name, string? DefaultLoca
 
 public sealed record OrgUnit(string Id, string? ParentId, string Name);
 
+/// <summary>An assignment that gives the person nothing now (contract 1.45, B-37). No group: assigned directly. Worked out when asked, never stored.</summary>
+public sealed record LicenseError(string UserId, string? UserPrincipalName, string? DisplayName, string Sku, string? GroupId, string? GroupName, string Code, DateTimeOffset? Since);
+
+/// <summary>A person's request for a license from BlueID's "My account" (contract 1.46, B-38): PENDING, APPROVED or DENIED.</summary>
+public sealed record LicenseRequest(string Id, string UserId, string? UserPrincipalName, string? DisplayName, string Sku, string? Reason, DateTimeOffset RequestedAt,
+    string Status, DateTimeOffset? DecidedAt, string? DecisionMessage);
+
 public sealed record LicenseAssignment(string Sku, string? Resource, IReadOnlyList<string>? AssignedVia);
 
 public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, long? Count = null);

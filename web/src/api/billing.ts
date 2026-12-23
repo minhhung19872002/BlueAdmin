@@ -102,6 +102,60 @@ export interface SetupStep {
 
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: ({ signal }) => http.get<Billing>('/api/billing', signal) });
 
+/** An assignment that gives the person nothing now (BlueID contract 1.45); no group: assigned directly. */
+export interface LicenseError {
+  userId: string;
+  userPrincipalName: string | null;
+  displayName: string | null;
+  sku: string;
+  groupId: string | null;
+  groupName: string | null;
+  code: string;
+  since: string | null;
+}
+
+/** What a person asked for in BlueID's "My account" (contract 1.46). */
+export interface LicenseRequest {
+  id: string;
+  userId: string;
+  userPrincipalName: string | null;
+  displayName: string | null;
+  sku: string;
+  reason: string | null;
+  requestedAt: string;
+  status: 'PENDING' | 'APPROVED' | 'DENIED';
+  decidedAt: string | null;
+  decisionMessage: string | null;
+}
+
+export const useLicenseErrors = (cursor: string | null) =>
+  useQuery({
+    queryKey: ['billing', 'license-errors', cursor],
+    queryFn: ({ signal }) =>
+      http.get<Source<{ items: LicenseError[]; nextCursor: string | null; count: number | null }>>(`/api/billing/license-errors${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const useLicenseRequests = (status: string, enabled = true) =>
+  useQuery({
+    queryKey: ['billing', 'license-requests', status],
+    queryFn: ({ signal }) => http.get<Source<LicenseRequest[]>>(`/api/billing/license-requests${status ? `?status=${status}` : ''}`, signal),
+    enabled,
+  });
+
+export function useDecideLicenseRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; approve: boolean; message: string }) =>
+      http.post<LicenseRequest>(`/api/billing/license-requests/${encodeURIComponent(v.id)}/${v.approve ? 'approve' : 'deny'}`, { message: v.message || null }),
+    // Also after a refusal: someone else may have answered it already.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['billing'] });
+      void qc.invalidateQueries({ queryKey: ['users'] });
+    },
+  });
+}
+
 export const usePurchaseRequest = () =>
   useMutation({ mutationFn: (body: PurchaseRequestBody) => http.post<{ id: string; number: string; responseDueAt: string }>('/api/billing/purchase-requests', body) });
 

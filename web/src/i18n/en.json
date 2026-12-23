@@ -116,7 +116,9 @@
       "billing": {
         "title": "Billing",
         "body": "Products, seats and license use.",
-        "skus": "licensed products"
+        "skus": "licensed products",
+        "requests_one": "{{count}} license request to answer",
+        "requests_other": "{{count}} license requests to answer"
       },
       "domains": {
         "title": "Domains",
@@ -561,7 +563,10 @@
     "address_is_primary": "This is the primary address. To change it, edit the group.",
     "password_too_short": "This password is too short.",
     "password_contains_name": "A password cannot contain the person's name or user name.",
-    "password_banned_word": "This password contains a word your organization does not allow."
+    "password_banned_word": "This password contains a word your organization does not allow.",
+    "license_request_decided": "Someone already answered this request.",
+    "license_request_not_found": "This request is no longer there.",
+    "license_request_status_invalid": "Choose a status from the list."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -637,7 +642,8 @@
       "licensed": "Licensed",
       "unlicensed": "Unlicensed",
       "priority": "Priority accounts",
-      "mailboxUnlicensed": "Mailbox without a license"
+      "mailboxUnlicensed": "Mailbox without a license",
+      "licenseErrors": "License errors"
     },
     "type": {
       "MEMBER": "Member",
@@ -1308,7 +1314,54 @@
       "groupsFailed_other": "Could not assign to {{count}} groups."
     },
     "exportUsers": "Export users",
-    "exportUsersOf": "Export users of {{product}} ({{sku}})"
+    "exportUsersOf": "Export users of {{product}} ({{sku}})",
+    "tabCount": "{{name}} ({{count}})",
+    "errors": {
+      "title": "Errors and issues",
+      "help": "Licenses that are assigned but give the person nothing now. A row goes away by itself once its cause is fixed.",
+      "check": "Check again",
+      "none": "No license errors.",
+      "via": "Assigned through",
+      "direct": "Directly",
+      "problem": "Problem",
+      "since": "Since",
+      "code": {
+        "license_subscription_missing": "Your organization has no subscription for this license.",
+        "license_subscription_expired": "The subscription has expired. Renew it.",
+        "license_subscription_suspended": "The subscription is suspended. Reactivate it.",
+        "license_subscription_not_started": "The subscription has not started yet.",
+        "resource_account_unlicensed": "A shared mailbox, room or equipment is in a group that gives licenses. It needs none; take it out of the group."
+      }
+    },
+    "requests": {
+      "title": "Requests",
+      "help": "People ask for a license on their BlueID account page. Both of you get an email about the request and the answer.",
+      "person": "User",
+      "reason": "Reason",
+      "requestedAt": "Requested",
+      "state": "Status",
+      "status": {
+        "PENDING": "Waiting",
+        "APPROVED": "Approved",
+        "DENIED": "Denied",
+        "ALL": "All requests"
+      },
+      "nonePending": "No requests are waiting.",
+      "none": "No requests.",
+      "approve": "Approve",
+      "deny": "Deny",
+      "approveFor": "Approve {{sku}} for {{name}}",
+      "denyFor": "Deny {{sku}} for {{name}}",
+      "approveTitle": "Approve the request of {{name}}?",
+      "denyTitle": "Deny the request of {{name}}?",
+      "approveBody": "{{sku}} is assigned at once.",
+      "denyBody": "{{sku}} is not assigned. They can ask again.",
+      "free_one": "{{count}} seat is free.",
+      "free_other": "{{count}} seats are free.",
+      "message": "Message to the person (optional)",
+      "approved": "{{name}} now has the license",
+      "denied": "The request of {{name}} was denied"
+    }
   },
   "domains": {
     "add": "Add domain",

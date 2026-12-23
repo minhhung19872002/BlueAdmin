@@ -83,6 +83,7 @@ public sealed class UserPages(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdm
     {
         UserViews.Priority => (Systems.BlueId, await priority.PeopleAsync(query.Filter, ct)),
         UserViews.MailboxUnlicensed => await MailboxUnlicensedAsync(query, ct),
+        UserViews.LicenseErrors => (Systems.BlueId, await LicenseErrorsAsync(query, ct)),
         _ when UserViews.AdminApi.TryGetValue(view, out var flags) => (Systems.BlueId, await blueIdAdmin.ListUsersAsync(query, flags.IsAdmin, flags.Licensed, ct)),
         _ => (Systems.BlueId, await directory.ListUsersAsync(query, ct)),
     };
@@ -112,18 +113,40 @@ public sealed class UserPages(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdm
         }
         while (cursor is not null && ++pages < MaxPages);
 
+        return (Systems.BlueId, await EveryoneAsync(query, u => owners.Contains(u.Id) && !(u.Licenses ?? []).Any(l => mail.Skus.Contains(l, StringComparer.Ordinal)), ct));
+    }
+
+    /// <summary>The people named by BlueID's license errors (contract 1.45, B-37). One page, no cursor.</summary>
+    private async Task<SourceResult<Page<DirectoryUser>>> LicenseErrorsAsync(UserQuery query, CancellationToken ct)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var errors = await blueIdAdmin.ListLicenseErrorsAsync(cursor, 200, ct);
+            if (!errors.IsOk) return errors.Map(_ => new Page<DirectoryUser>([], null));
+            ids.UnionWith(errors.Value!.Items.Select(e => e.UserId));
+            cursor = errors.Value.NextCursor;
+        }
+        while (cursor is not null && ++pages < MaxPages);
+        return ids.Count == 0 ? SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>([], null, 0)) : await EveryoneAsync(query, u => ids.Contains(u.Id), ct);
+    }
+
+    private async Task<SourceResult<Page<DirectoryUser>>> EveryoneAsync(UserQuery query, Func<DirectoryUser, bool> keep, CancellationToken ct)
+    {
         var people = new List<DirectoryUser>();
-        cursor = null;
-        pages = 0;
+        string? cursor = null;
+        var pages = 0;
         do
         {
             var page = await directory.ListUsersAsync(query with { Top = 999, Cursor = cursor, Count = false }, ct);
-            if (!page.IsOk) return (Systems.BlueId, page);
-            people.AddRange(page.Value!.Items.Where(u => owners.Contains(u.Id) && !(u.Licenses ?? []).Any(l => mail.Skus.Contains(l, StringComparer.Ordinal))));
+            if (!page.IsOk) return page;
+            people.AddRange(page.Value!.Items.Where(keep));
             cursor = page.Value.NextCursor;
         }
         while (cursor is not null && ++pages < MaxPages);
-        return (Systems.BlueId, SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, null, people.Count)));
+        return SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, null, people.Count));
     }
 }
 

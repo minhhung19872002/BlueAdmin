@@ -3,13 +3,14 @@ import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Segmented, 
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useBilling, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
+import { useBilling, useLicenseErrors, useLicenseRequests, usePurchaseRequest, type PurchaseRequestBody, type Sku } from '../../api/billing';
 import { can, type Me } from '../../api/me';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
 import { AutoClaimCard } from './AutoClaimCard';
+import { LicenseErrors, LicenseRequests } from './LicenseIssues';
 import { AssignLicenseModal } from './AssignLicenseModal';
 import { skuStatus, type SkuStatus } from '../../lib/skuStatus';
 
@@ -22,8 +23,9 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const purchase = usePurchaseRequest();
   // ?buy=<sku> opens the request directly (Marketplace, A-043).
   const [params, setParams] = useSearchParams();
-  // Auto-claim policy is a tab of its own, as in the Microsoft 365 admin center.
-  const autoClaim = !!licenses && params.get('tab') === 'auto-claim';
+  // Errors, requests and the auto-claim policy are tabs of their own, as in the Microsoft 365 admin center.
+  const tab = licenses ? (licenseTabs.find((x) => x === params.get('tab')) ?? 'licenses') : 'products';
+  const list = tab === 'licenses' || tab === 'products';
   const [buySku, setBuySku] = useState<string | null>(params.get('buy'));
   // Kind the request form opens with: Reactivate opens a renewal (M-162).
   const [buyKind, setBuyKind] = useState('more');
@@ -56,15 +58,12 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         <Segmented
           className="ba-pivot"
           aria-label={t('nav.billing.licenses')}
-          value={autoClaim ? 'auto-claim' : 'licenses'}
-          onChange={(v) => setParams(v === 'auto-claim' ? { tab: v } : {})}
-          options={[
-            { value: 'licenses', label: t('nav.billing.licenses') },
-            { value: 'auto-claim', label: t('billing.autoClaim.title') },
-          ]}
+          value={tab}
+          onChange={(v) => setParams(v === 'licenses' ? {} : { tab: v })}
+          options={licenseTabs.map((v) => ({ value: v, label: v === 'errors' || v === 'requests' ? <TabCount kind={v} /> : t(v === 'licenses' ? 'nav.billing.licenses' : 'billing.autoClaim.title') }))}
         />
       )}
-      {d && !autoClaim && (
+      {d && list && (
         <div className="ba-command-row">
         <Space className="ba-toolbar ba-commands" wrap>
           {licenses && <GatedButton capability={d.groupLicensing} onClick={() => navigate('/groups')}>{t('billing.groupLicensing')}</GatedButton>}
@@ -81,11 +80,13 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         </Space>
         </div>
       )}
-      {d && autoClaim && (
+      {tab === 'errors' && <LicenseErrors me={me} />}
+      {tab === 'requests' && <LicenseRequests me={me} free={(sku) => seatsLeft(rows, sku)} />}
+      {d && tab === 'auto-claim' && (
         <AutoClaimCard skus={rows.filter((r) => r.sku.seats.ok && r.sku.seats.value).map((r) => ({ sku: r.sku.sku, product: r.product.name }))} />
       )}
       {d && !licenses && <SourceState result={d.subscriptions} systemName={t('systems.ID')} onRetry={() => void billing.refetch()} />}
-      {!autoClaim && (
+      {list && (
         <>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t(licenses ? 'nav.billing.licenses' : 'nav.billing.products')}>
       <Table
@@ -203,6 +204,23 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
       {assignSku && d && <AssignLicenseModal sku={assignSku} groupLicensing={d.groupLicensing} onClose={() => { setAssignSku(null); void billing.refetch(); }} />}
     </div>
   );
+}
+
+const licenseTabs = ['licenses', 'errors', 'requests', 'auto-claim'] as const;
+
+/** A tab's name with how many rows wait there. */
+function TabCount({ kind }: { kind: 'errors' | 'requests' }) {
+  const { t } = useTranslation();
+  const errors = useLicenseErrors(null);
+  const requests = useLicenseRequests('PENDING');
+  const n = kind === 'errors' ? (errors.data?.value?.count ?? errors.data?.value?.items.length ?? 0) : (requests.data?.value?.length ?? 0);
+  return <>{n > 0 ? t('billing.tabCount', { name: t(`billing.${kind}.title`), count: n }) : t(`billing.${kind}.title`)}</>;
+}
+
+/** Free seats of a SKU as BlueID counts them; undefined when it did not say. */
+function seatsLeft(rows: { sku: Sku }[], sku: string): number | undefined {
+  const s = rows.find((r) => r.sku.sku === sku)?.sku.seats;
+  return s?.state === 'Ok' && s.value ? Math.max(0, s.value.seats - s.value.used) : undefined;
 }
 
 /** A subscription BlueID reports as suspended or expired: it can be reactivated by a renewal request (M-162). */

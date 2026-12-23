@@ -91,6 +91,19 @@ public sealed class FakeGroup
     public List<string> Aliases { get; } = [];
 }
 
+/// <summary>GET /admin/v1/license-requests (contract 1.46).</summary>
+public sealed class FakeLicenseRequest
+{
+    public string Id { get; } = Guid.NewGuid().ToString("D");
+    public required string UserId { get; init; }
+    public required string Sku { get; init; }
+    public string Reason { get; init; } = "";
+    public DateTimeOffset RequestedAt { get; init; } = DateTimeOffset.UtcNow;
+    public string Status { get; set; } = "PENDING";
+    public DateTimeOffset? DecidedAt { get; set; }
+    public string? DecisionMessage { get; set; }
+}
+
 public sealed class FakeTenant
 {
     public required string Id { get; init; }
@@ -122,6 +135,7 @@ public sealed class FakeDirectoryData
 
     /// <summary>Organisational units (/admin/v1/org-units, /directory/v1/orgUnits): id → (tenant, parent, name).</summary>
     public ConcurrentDictionary<string, FakeOrgUnit> OrgUnits { get; } = new();
+    public ConcurrentDictionary<string, FakeLicenseRequest> LicenseRequests { get; } = new();
 
     /// <summary>Deleted groups kept for 30 days (contract 1.25): id → (group, deleted at).</summary>
     public ConcurrentDictionary<string, (FakeGroup Group, DateTimeOffset DeletedAt)> DeletedGroups { get; } = new();

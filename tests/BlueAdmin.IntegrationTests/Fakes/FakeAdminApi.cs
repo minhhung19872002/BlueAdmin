@@ -199,6 +199,47 @@ internal static class FakeAdminApi
             });
         });
 
+        // Contract 1.45: worked out from what is there now; 1.46: requests.
+        a.MapGet("/license-errors", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Billing);
+            if (c is null) return err!;
+            var tenant = blueId.Data.Tenants[c.Tid];
+            var items = blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal)
+                .SelectMany(u => u.Licenses.Where(s => tenant.SubscriptionStatus.GetValueOrDefault(s, "ACTIVE") != "ACTIVE").Select(s => (object)new
+                {
+                    userId = u.Id, userPrincipalName = u.Upn, displayName = u.DisplayName, sku = s, groupId = (string?)null, groupName = (string?)null,
+                    code = tenant.SubscriptionStatus[s] == "EXPIRED" ? "license_subscription_expired" : "license_subscription_suspended", since = DateTimeOffset.UtcNow.AddDays(-1),
+                })).ToList();
+            return Ok(new { items, nextCursor = (string?)null, count = items.Count });
+        });
+        a.MapGet("/license-requests", async (HttpContext ctx, string? status) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Billing);
+            if (c is null) return err!;
+            return Ok(blueId.Data.LicenseRequests.Values.Where(r => blueId.Data.Users[r.UserId].TenantId == c.Tid && (status is null || r.Status == status))
+                .OrderByDescending(r => r.RequestedAt).Select(r => LicenseRequestJson(blueId, r)).ToList());
+        });
+        foreach (var approve in new[] { true, false })
+        {
+            a.MapPost("/license-requests/{id}/" + (approve ? "approve" : "deny"), async (HttpContext ctx, string id) =>
+            {
+                var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"]);
+                if (c is null) return err!;
+                if (!blueId.Data.LicenseRequests.TryGetValue(id, out var r) || blueId.Data.Users[r.UserId] is not { } person || person.TenantId != c.Tid) return Fail(404, "license_request_not_found");
+                if (r.Status != "PENDING") return Fail(409, "license_request_decided");
+                if (approve && !person.Licenses.Contains(r.Sku))
+                {
+                    var used = blueId.Data.Users.Values.Count(u => u.TenantId == c.Tid && u.DeletedAt is null && u.Licenses.Contains(r.Sku));
+                    if (used >= blueId.Data.Tenants[c.Tid].Seats.GetValueOrDefault(r.Sku)) return Fail(409, "license_seats_exhausted");
+                    person.Licenses.Add(r.Sku);
+                }
+                var body = await ReadAsync(ctx);
+                (r.Status, r.DecidedAt) = (approve ? "APPROVED" : "DENIED", DateTimeOffset.UtcNow);
+                r.DecisionMessage = body.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                return Ok(LicenseRequestJson(blueId, r));
+            });
+        }
         a.MapGet("/subscriptions", async (HttpContext ctx) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, Billing);
@@ -1666,6 +1707,12 @@ internal static class FakeAdminApi
         if (blueId.UserActionDelay > TimeSpan.Zero) await Task.Delay(blueId.UserActionDelay);
         return Ok(done);
     }
+
+    private static object LicenseRequestJson(FakeBlueId blueId, FakeLicenseRequest r) => new
+    {
+        id = r.Id, userId = r.UserId, userPrincipalName = blueId.Data.Users[r.UserId].Upn, displayName = blueId.Data.Users[r.UserId].DisplayName, sku = r.Sku, reason = r.Reason,
+        requestedAt = r.RequestedAt, status = r.Status, decidedAt = r.DecidedAt, decisionMessage = r.DecisionMessage,
+    };
 
     /// <summary>One address space for people (deleted ones keep theirs), resource accounts and groups (contract 8.6, 1.43).</summary>
     private static bool AddressTaken(FakeBlueId blueId, string address, string? exceptGroup) =>
