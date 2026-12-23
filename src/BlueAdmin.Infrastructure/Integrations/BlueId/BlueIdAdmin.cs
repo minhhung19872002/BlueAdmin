@@ -590,13 +590,17 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<IReadOnlyList<SupportAccessRequest>>> ListTenantSupportRequestsAsync(string tenantId, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/platform/tenants/" + Q(tenantId) + "/support-requests", null, null, ct)).AsItems<SupportAccessRequest>();
 
+    /// <summary>BlueID gives the link that opens the session as a path of its own site: the operator's browser needs the whole address.</summary>
+    private SupportSessionStart AtBlueId(SupportSessionStart s) =>
+        s.Url is null ? s : s with { Url = new Uri(new Uri(options.Value.BlueId.Issuer), s.Url).AbsoluteUri };
+
     public async Task<SourceResult<SupportSessionStart>> StartSupportSessionAsync(string tenantId, string requestId, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/platform/tenants/" + Q(tenantId) + "/support-requests/" + Q(requestId) + "/start", null,
-            new AuditInfo("support.session.start", "supportAccessRequest", requestId, null, new Dictionary<string, string> { ["tenant"] = tenantId }), ct)).As<SupportSessionStart>();
+            new AuditInfo("support.session.start", "supportAccessRequest", requestId, null, new Dictionary<string, string> { ["tenant"] = tenantId }), ct)).As<SupportSessionStart>().Map(AtBlueId);
 
     public async Task<SourceResult<SupportSessionStart>> OpenSupportSessionAsync(string tenantId, string userId, string reason, int minutes, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/platform/tenants/" + Q(tenantId) + "/support-sessions", new { userId, reason, minutes },
-            new AuditInfo("support.session.open", "user", userId, null, new Dictionary<string, string> { ["tenant"] = tenantId, ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) }), ct)).As<SupportSessionStart>();
+            new AuditInfo("support.session.open", "user", userId, null, new Dictionary<string, string> { ["tenant"] = tenantId, ["minutes"] = minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) }), ct)).As<SupportSessionStart>().Map(AtBlueId);
 
     public async Task<SourceResult<JsonElement>> ListPlatformTenantsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/platform/tenants", null, null, ct)).AsJson();

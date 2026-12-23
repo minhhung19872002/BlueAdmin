@@ -580,7 +580,8 @@
     "theme_groups_invalid": "Chọn từ 1 đến 20 nhóm.",
     "theme_order_invalid": "Danh sách chủ đề vừa thay đổi. Hãy thử lại.",
     "theme_limit": "Mỗi tổ chức có tối đa năm chủ đề.",
-    "theme_name_taken": "Đã có chủ đề khác mang tên này."
+    "theme_name_taken": "Đã có chủ đề khác mang tên này.",
+    "branding_color_contrast": "Chữ trắng khó đọc trên màu này. Hãy chọn màu đậm hơn."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",

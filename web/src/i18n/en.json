@@ -580,7 +580,8 @@
     "theme_groups_invalid": "Choose 1 to 20 groups.",
     "theme_order_invalid": "The themes changed meanwhile. Try again.",
     "theme_limit": "An organization can have five themes.",
-    "theme_name_taken": "Another theme has this name."
+    "theme_name_taken": "Another theme has this name.",
+    "branding_color_contrast": "White text is hard to read on this color. Choose a darker one."
   },
   "page": {
     "notFound": "This page doesn't exist.",

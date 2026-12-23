@@ -416,6 +416,128 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Context.CloseAsync();
     }
 
+    [BlueIdDevOperatorFact]
+    public async Task Support_approval_unit_groups_and_themes_round_trip_at_BlueID()
+    {
+        // Contract 1.47 to 1.51 (B-39 to B-43). Everything made here is deleted, and both policies are put back.
+        var tag = "ba" + Guid.NewGuid().ToString("N")[..6];
+        const string FirstPassword = "Quiet-Harbour-Lamp-58";
+        var page = await SignInAsync("admin@bluemail.test");
+        async Task<(int Status, JsonElement Body)> CallAsync(IPage p, string method, string path, object? body = null)
+        {
+            var csrf = (await p.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await p.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            // Neither a one-time password nor the link that opens a session is written to the log.
+            var secret = (path == "/api/users" && r.Status == 201) || path.EndsWith("/start", StringComparison.Ordinal);
+            output.WriteLine($"{method} {path}: {r.Status} {(secret ? "" : text[..Math.Min(500, text.Length)])}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        const string Themes = "/api/settings/profile/themes";
+        var supportBefore = (await CallAsync(page, "GET", "/api/settings/support-access")).Body.GetProperty("approvalRequired");
+        supportBefore.GetProperty("state").GetString().Should().Be("Ok", "GET policies/support-access (1.47)");
+        var guestsBefore = (await CallAsync(page, "GET", "/api/settings/security")).Body.GetProperty("guestInvitations");
+        guestsBefore.GetProperty("state").GetString().Should().Be("Ok");
+        guestsBefore.GetProperty("value").TryGetProperty("ownersMayInvite", out var owners).Should().BeTrue("contract 1.49");
+        var cleanup = new Stack<string>();
+        try
+        {
+            // 1.49: group owners may invite guests.
+            (await CallAsync(page, "PUT", "/api/settings/security/blueid/guest-invitations", new { values = new { ownersMayInvite = !owners.GetBoolean() } })).Status.Should().Be(200);
+            (await CallAsync(page, "GET", "/api/settings/security")).Body.GetProperty("guestInvitations").GetProperty("value").GetProperty("ownersMayInvite").GetBoolean().Should().Be(!owners.GetBoolean());
+
+            // 1.50: read only; planned changes are the platform operator's to make.
+            (await CallAsync(page, "GET", "/api/billing")).Body.ToString().Should().Contain("scheduledChanges");
+
+            // 1.48: a unit's admin of groups.
+            var unitId = (await CallAsync(page, "POST", "/api/org-units", new { name = "BlueAdmin " + tag })).Body.GetProperty("id").GetString()!;
+            cleanup.Push("/api/org-units/" + unitId);
+            var admin = await CallAsync(page, "POST", "/api/users", new
+            {
+                userNameLocalPart = tag + "a", domain = "bluemail.test", displayName = "Unit admin " + tag, password = new { mode = "manual", value = FirstPassword, forceChange = false },
+            });
+            admin.Status.Should().Be(201);
+            var adminId = admin.Body.GetProperty("user").GetProperty("id").GetString()!;
+            cleanup.Push("/api/users/" + adminId);
+            var elsewhere = (await CallAsync(page, "POST", "/api/groups", new { displayName = "BlueAdmin else " + tag, type = "SECURITY", membership = "ASSIGNED" })).Body.GetProperty("id").GetString()!;
+            cleanup.Push("/api/groups/" + elsewhere);
+            var ours = (await CallAsync(page, "POST", "/api/groups", new { displayName = "BlueAdmin ours " + tag, type = "SECURITY", membership = "ASSIGNED" })).Body.GetProperty("id").GetString()!;
+            cleanup.Push("/api/groups/" + ours);
+            (await CallAsync(page, "POST", $"/api/org-units/{unitId}/groups", new { add = new[] { ours } })).Status.Should().Be(204);
+            (await CallAsync(page, "GET", "/api/org-units/" + unitId)).Body.GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(ours);
+            (await CallAsync(page, "POST", $"/api/org-units/{unitId}/admins", new { role = "GROUPS_ADMIN", userId = adminId })).Status.Should().Be(204);
+            var unitPage = await SignInAsync(tag + "a@bluemail.test", secret: FirstPassword);
+            (await CallAsync(unitPage, "GET", "/api/groups/units")).Body.GetProperty("value").EnumerateArray().Select(u => u.GetProperty("name").GetString()).Should().Equal("BlueAdmin " + tag);
+            (await CallAsync(unitPage, "GET", "/api/groups?top=50")).Body.GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(ours);
+            (await CallAsync(unitPage, "GET", "/api/groups/" + ours)).Body.GetProperty("orgUnitName").GetString().Should().Be("BlueAdmin " + tag);
+            (await CallAsync(unitPage, "GET", "/api/groups/" + elsewhere)).Status.Should().Be(404);
+            (await CallAsync(unitPage, "POST", "/api/groups", new { displayName = "BlueAdmin no " + tag, type = "SECURITY", membership = "ASSIGNED" })).Body.GetProperty("code").GetString().Should().Be("org_unit_outside_scope");
+            var made = await CallAsync(unitPage, "POST", "/api/groups", new { displayName = "BlueAdmin new " + tag, type = "SECURITY", membership = "ASSIGNED", orgUnitId = unitId });
+            made.Status.Should().Be(200);
+            cleanup.Push("/api/groups/" + made.Body.GetProperty("id").GetString());
+            await unitPage.Context.CloseAsync();
+
+            // 1.51: themes and dark logos, in the pixels a browser makes.
+            var png = await page.EvaluateAsync<string>("() => { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').fillRect(0, 0, 64, 64); return c.toDataURL('image/png').split(',')[1]; }");
+            var before = (await CallAsync(page, "GET", Themes)).Body.GetProperty("value").EnumerateArray().Select(x => x.GetProperty("id").GetString()!).ToList();
+            var ids = new List<string>();
+            foreach (var n in new[] { "1", "2" })
+            {
+                var theme = await CallAsync(page, "POST", Themes, new { name = tag + n, accentColor = "#0b4f2a", groupIds = new[] { ours } });
+                theme.Status.Should().Be(200);
+                ids.Add(theme.Body.GetProperty("id").GetString()!);
+                cleanup.Push($"{Themes}/{ids[^1]}");
+            }
+            (await CallAsync(page, "POST", Themes, new { name = tag + "3", accentColor = "#ffff00", groupIds = new[] { ours } })).Status.Should().Be(400, "white is not readable on yellow");
+            (await CallAsync(page, "PUT", $"{Themes}/{ids[0]}/logo-dark", new { image = png })).Status.Should().Be(204);
+            (await CallAsync(page, "PUT", $"{Themes}/{ids[0]}", new { name = tag + "one", accentColor = "#112233", groupIds = new[] { ours, elsewhere } })).Status.Should().Be(200);
+            (await CallAsync(page, "PUT", Themes + "/order", new { ids = new[] { ids[1], ids[0] }.Concat(before) })).Status.Should().Be(204);
+            var themes = (await CallAsync(page, "GET", Themes)).Body.GetProperty("value").EnumerateArray().ToList();
+            themes.Select(x => x.GetProperty("id").GetString()).Should().Equal(new[] { ids[1], ids[0] }.Concat(before));
+            (themes[1].GetProperty("hasDarkLogo").GetBoolean(), themes[1].GetProperty("groups").GetArrayLength(), themes[1].GetProperty("name").GetString()).Should().Be((true, 2, tag + "one"));
+            (await CallAsync(page, "DELETE", $"{Themes}/{ids[0]}/logo-dark")).Status.Should().Be(204);
+            var profile = (await CallAsync(page, "GET", "/api/settings/profile")).Body.GetProperty("brandingValue").GetProperty("value");
+            if (!profile.GetProperty("hasDarkLogo").GetBoolean())
+            {
+                (await CallAsync(page, "PUT", "/api/settings/profile/branding/logo-dark", new { image = png })).Body.GetProperty("brandingValue").GetProperty("value").GetProperty("hasDarkLogo").GetBoolean().Should().BeTrue();
+                (await CallAsync(page, "DELETE", "/api/settings/profile/branding/logo-dark")).Body.GetProperty("brandingValue").GetProperty("value").GetProperty("hasDarkLogo").GetBoolean().Should().BeFalse();
+            }
+
+            // 1.47: the organization approves a support session, on the person made above, before the operator gets its link.
+            (await CallAsync(page, "PUT", "/api/settings/support-access", new { approvalRequired = true })).Status.Should().Be(200);
+            var ticket = await CallAsync(page, "POST", "/api/support/requests", new
+            {
+                title = "BlueAdmin " + tag, description = "Automated check of support approval", service = "ID", severity = "C", contact = new { name = "Admin", email = "admin@bluemail.test", preferredLanguage = "en" },
+            });
+            ticket.Status.Should().Be(201);
+            var op = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_OPERATOR_USER")!, secret: Environment.GetEnvironmentVariable("BA_E2E_OPERATOR_PASSWORD"));
+            var support = "/api/operator/support/" + ticket.Body.GetProperty("id").GetString();
+            var asked = await CallAsync(op, "POST", support + "/support-session", new { userId = adminId, reason = "BlueAdmin " + tag, minutes = 5 });
+            asked.Status.Should().Be(200);
+            asked.Body.GetProperty("url").ValueKind.Should().Be(JsonValueKind.Null, "the organization has not approved yet");
+            var request = asked.Body.GetProperty("request").GetProperty("id").GetString()!;
+            (await CallAsync(op, "POST", $"{support}/session-requests/{request}/start")).Status.Should().BeGreaterThanOrEqualTo(400);
+            (await CallAsync(page, "POST", $"/api/settings/support-access/requests/{request}/approve")).Status.Should().BeOneOf(200, 204);
+            var started = await CallAsync(op, "POST", $"{support}/session-requests/{request}/start");
+            started.Status.Should().Be(200);
+            started.Body.GetProperty("url").GetString().Should().StartWith("https://", "the browser opens it at BlueID, not here").And.NotStartWith(BaseUrl);
+            await op.Context.CloseAsync();
+        }
+        finally
+        {
+            await CallAsync(page, "PUT", "/api/settings/support-access", new { approvalRequired = supportBefore.GetProperty("value").GetBoolean() });
+            await CallAsync(page, "PUT", "/api/settings/security/blueid/guest-invitations", new { values = new { ownersMayInvite = owners.GetBoolean() } });
+            while (cleanup.TryPop(out var path))
+            {
+                await CallAsync(page, "DELETE", path);
+                // A unit is not empty while someone or something deleted could still come back to it.
+                if (!path.StartsWith(Themes, StringComparison.Ordinal) && !path.StartsWith("/api/org-units/", StringComparison.Ordinal)) await CallAsync(page, "DELETE", path + "/permanent");
+            }
+        }
+        await page.Context.CloseAsync();
+    }
+
     [BlueIdDevFact]
     public async Task License_errors_and_requests_round_trip_at_BlueID()
     {

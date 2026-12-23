@@ -1775,7 +1775,7 @@ internal static class FakeAdminApi
                 blueId.Data.SupportRequests[ask.Id] = ask;
                 return Results.Json(new { success = true, data = new { url = (string?)null, endsAt = (DateTimeOffset?)null, ticketExpiresAt = (DateTimeOffset?)null, request = SupportJson(blueId, ask) } }, statusCode: 202);
             }
-            return Ok(new { url = blueId.Issuer + "support/" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
+            return Ok(new { url = "/support/start?ticket=" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
         });
         // Contract 1.47 (B-39): the organization approves support sessions first.
         a.MapGet("/policies/support-access", async (HttpContext ctx) =>
@@ -1820,7 +1820,7 @@ internal static class FakeAdminApi
             if (r.Status != "APPROVED") return Fail(409, "support_request_not_approved");
             if (r.StartedAt is not null) return Fail(409, "support_request_used");
             r.StartedAt = DateTimeOffset.UtcNow;
-            return Ok(new { url = blueId.Issuer + "support/" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(r.Minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
+            return Ok(new { url = "/support/start?ticket=" + Guid.NewGuid().ToString("N"), endsAt = DateTimeOffset.UtcNow.AddMinutes(r.Minutes), ticketExpiresAt = DateTimeOffset.UtcNow.AddMinutes(2) });
         });
     }
 
