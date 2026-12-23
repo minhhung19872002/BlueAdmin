@@ -177,7 +177,7 @@ public sealed record MfaCoverage
 }
 
 /// <summary>A group to create (BlueID CreateGroup, contract 1.23).</summary>
-public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility);
+public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility, string? OrgUnitId = null);
 
 /// <summary>A deleted group BlueID keeps for 30 days (contract 1.25, B-19).</summary>
 public sealed record DeletedGroup
@@ -227,6 +227,9 @@ public sealed record DirectoryGroup
     public string Membership { get; init; } = "ASSIGNED";
     public string? DynamicRule { get; init; }
     public string? Visibility { get; init; }
+
+    /// <summary>The unit whose admins manage the group (contract 1.48, B-40); null: none, or a BlueID before 1.48.</summary>
+    public string? OrgUnitId { get; init; }
     public string? Source { get; init; }
     public string? ExternalId { get; init; }
     public DateTimeOffset? CreatedAt { get; init; }

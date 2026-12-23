@@ -26,6 +26,9 @@ export interface OrgUnitDetail {
   >;
   scopableRoles: string[];
   canEdit: boolean;
+  groups: Source<{ id: string; displayName: string; mail: string | null }[]>;
+  moreGroups: boolean;
+  canEditGroups: boolean;
 }
 
 export function useOrgUnits() {
@@ -89,6 +92,14 @@ export function useOrgUnitMutations() {
           remove: v.remove,
         }),
       onSuccess: done,
+    }),
+    groups: useMutation({
+      mutationFn: (v: { id: string; add?: string[]; remove?: string[] }) =>
+        http.post<void>(`${unit(v.id)}/groups`, {
+          add: v.add,
+          remove: v.remove,
+        }),
+      onSettled: done,
     }),
     assignAdmin: useMutation({
       mutationFn: (v: { id: string; role: string; userId: string }) =>

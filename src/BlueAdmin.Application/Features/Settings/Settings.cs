@@ -83,7 +83,7 @@ public static class BlueIdPolicies
         // Contract 1.25 (B-20): who may reset their own password and how they prove it.
         ["self-service-reset"] = new HashSet<string>(StringComparer.Ordinal) { "enabled", "appliesTo", "groupIds", "emailMethods", "secondFactor" },
         // Contract 1.26: who may invite guests and to which domains (A-064).
-        ["guest-invitations"] = new HashSet<string>(StringComparer.Ordinal) { "whoMayInvite", "domainMode", "domains" },
+        ["guest-invitations"] = new HashSet<string>(StringComparer.Ordinal) { "whoMayInvite", "ownersMayInvite", "domainMode", "domains" },
         // Contract 1.30 (B-24): pronouns and name pronunciation on profiles. Turning one off erases the stored values (D69).
         ["profile-fields"] = new HashSet<string>(StringComparer.Ordinal) { "pronouns", "namePronunciation" },
     };

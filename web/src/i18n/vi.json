@@ -488,7 +488,7 @@
     "org_unit_name_invalid": "Nhập tên đơn vị (tối đa 128 ký tự).",
     "org_unit_name_taken": "Đã có đơn vị trùng tên ở đây.",
     "org_unit_cycle": "Không đặt được đơn vị vào chính nó hoặc đơn vị con của nó.",
-    "org_unit_not_empty": "Hãy chuyển người và đơn vị con ra khỏi đơn vị này trước.",
+    "org_unit_not_empty": "Hãy chuyển người, nhóm và đơn vị con ra khỏi đơn vị này trước.",
     "scope_not_allowed": "Vai trò này không giới hạn theo đơn vị được.",
     "migration_app_refused": "Nguồn từ chối ứng dụng: kiểm tra mã, bí mật và đồng ý quản trị",
     "migration_connection_failed": "Không kết nối được tới nguồn",
@@ -571,7 +571,9 @@
     "support_request_expired": "Yêu cầu này đã hết hạn.",
     "support_request_not_approved": "Tổ chức chưa duyệt phiên này.",
     "support_request_used": "Phiên này đã được mở.",
-    "support_approval_required": "Tổ chức vừa bật duyệt phiên hỗ trợ. Hãy gửi lại yêu cầu."
+    "support_approval_required": "Tổ chức vừa bật duyệt phiên hỗ trợ. Hãy gửi lại yêu cầu.",
+    "group_rule_tenant_wide": "Quy tắc thành viên xét cả tổ chức. Hãy nhờ quản trị viên của cả tổ chức đặt.",
+    "too_many_groups": "Mỗi lần đổi tối đa 100 nhóm."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1091,7 +1093,10 @@
     "general": "Chung",
     "viewMembers": "Xem chủ sở hữu và thành viên",
     "description": "Mô tả",
-    "addressesHelp": "Thư gửi tới bất kỳ địa chỉ nào ở đây đều đến các thành viên của nhóm. Muốn đổi địa chỉ chính, dùng Sửa nhóm."
+    "addressesHelp": "Thư gửi tới bất kỳ địa chỉ nào ở đây đều đến các thành viên của nhóm. Muốn đổi địa chỉ chính, dùng Sửa nhóm.",
+    "unit": "Đơn vị quản trị",
+    "unitHelp": "Quản trị viên của đơn vị này quản lý nhóm.",
+    "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}."
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",
@@ -1579,7 +1584,11 @@
         "modeBLOCK": "Mọi tên miền trừ các tên miền này",
         "domains": "Tên miền",
         "domainsHelp": "Gồm cả tên miền con. Tối đa 500.",
-        "domainsRule": "Thêm ít nhất một tên miền"
+        "domainsRule": "Thêm ít nhất một tên miền",
+        "owners": "Chủ nhóm được mời khách vào nhóm của mình",
+        "ownersADMINS": "Chủ nhóm mời ở cổng tài khoản của họ; khách vào nhóm ngay.",
+        "ownersMEMBERS": "Mọi thành viên đã được mời khách.",
+        "ownersNOBODY": "Không ai được mời khách, kể cả chủ nhóm."
       },
       "profileFields": {
         "title": "Đại từ nhân xưng và cách đọc tên",
@@ -2223,7 +2232,7 @@
     "export": "Xuất danh sách liên hệ"
   },
   "orgUnits": {
-    "help": "Đơn vị quản trị gom người lại, ví dụ theo chi nhánh hoặc phòng ban. Vai trò quản trị giao cho một đơn vị chỉ áp cho người trong đơn vị đó.",
+    "help": "Đơn vị quản trị gom người lại, ví dụ theo chi nhánh hoặc phòng ban. Vai trò quản trị giao cho một đơn vị chỉ áp dụng cho người và nhóm trong đơn vị đó.",
     "add": "Thêm đơn vị",
     "empty": "Chưa có đơn vị quản trị",
     "name": "Tên",
@@ -2241,11 +2250,17 @@
     "removeName": "Gỡ {{name}}",
     "moreMembers": "Chỉ hiện 100 người đầu.",
     "admins": "Quản trị viên của đơn vị",
-    "adminsHelp": "Vai trò của họ chỉ áp cho người trong đơn vị này.",
+    "adminsHelp": "Vai trò của họ chỉ áp dụng cho người và nhóm trong đơn vị này.",
     "role": "Vai trò",
     "adminPerson": "Người",
     "assign": "Giao",
-    "noAdmins": "Đơn vị chưa có quản trị viên"
+    "noAdmins": "Đơn vị chưa có quản trị viên",
+    "groups": "Nhóm",
+    "groupsHelp": "Quản trị viên của đơn vị quản lý các nhóm này. Thành viên không đổi. Mỗi nhóm thuộc nhiều nhất một đơn vị: thêm vào đây thì nhóm rời đơn vị cũ.",
+    "findGroup": "Tìm nhóm",
+    "addGroup": "Thêm nhóm",
+    "noGroups": "Đơn vị này chưa có nhóm nào.",
+    "moreGroups": "Chỉ hiện 200 nhóm đầu."
   },
   "migration": {
     "help": "Chuyển thư, lịch, danh bạ, quy tắc và chữ ký từ Microsoft 365 hoặc Google Workspace sang BlueMail. Kết nối đọc nguồn bằng một ứng dụng bạn đăng ký ở đó; mỗi đợt ghi ai chuyển vào hộp thư BlueMail nào. Chạy lại một đợt chỉ chép phần mới hoặc đã đổi. Không sửa gì ở nguồn.",

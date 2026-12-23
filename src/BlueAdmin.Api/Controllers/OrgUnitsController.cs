@@ -47,6 +47,15 @@ public sealed class OrgUnitsController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Groups the unit's admins manage (docs/11 M-144); a group is in one unit at most.</summary>
+    [HttpPost("{id}/groups")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public async Task<IActionResult> Groups(string id, [FromBody] MembersBody body, CancellationToken ct)
+    {
+        await mediator.Send(new SetOrgUnitGroups(id, body.Add, body.Remove), ct);
+        return NoContent();
+    }
+
     public sealed record AdminBody(string Role, string UserId);
 
     [HttpPost("{id}/admins")]

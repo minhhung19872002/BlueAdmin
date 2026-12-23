@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
-import type { Me } from '../../api/me';
+import { can, type Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
@@ -39,6 +39,7 @@ export function GroupsPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.groups.active')}
       </Typography.Title>
+      {!can(me, 'GroupsRead') && <Alert type="info" showIcon className="ba-gap" title={t('groups.unitNotice', { units: (me.units ?? []).filter((u) => u.permissions.includes('GroupsRead')).map((u) => u.name).join(', ') })} />}
       {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a phone, which screen readers cannot use (axe). */}
       <Segmented
         className="ba-gap ba-pivot"
@@ -116,6 +117,7 @@ export function GroupsPage({ me }: { me: Me }) {
       {id && <GroupPanel me={me} id={id} onClose={() => navigate('/groups')} />}
       {creating && (
         <CreateGroupDrawer
+          inUnits={!can(me, 'GroupsWrite')}
           onClose={() => setCreating(false)}
           onCreated={(g) => {
             setCreating(false);
@@ -133,7 +135,9 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
   const group = useGroup(id);
   const members = useGroupMembers();
   const admin = useGroupAdmin();
-  const options = useLicenseOptions();
+  // Licenses are given for the whole organization: an admin of some units does not see them.
+  const wholeOrg = can(me, 'GroupsRead');
+  const options = useLicenseOptions(wholeOrg);
   const [adding, setAdding] = useState<string>();
   const [owner, setOwner] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -221,6 +225,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                         )}
                       </Fact>
                       {d.group.visibility && <Fact label={t('groups.col.visibility')}>{t(`groups.visibility.${d.group.visibility}`, { defaultValue: d.group.visibility })}</Fact>}
+                      {d.orgUnitName && <Fact label={t('groups.unit')}>{d.orgUnitName}</Fact>}
                       {d.group.createdAt && <Fact label={t('users.col.createdAt')}>{formatDateTime(d.group.createdAt, me.locale, me.timeZone)}</Fact>}
                       <Fact wide label={t('groups.description')}>{d.group.description || t('common.none')}</Fact>
                     </Facts>
@@ -352,7 +357,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                   </Space>
                 ),
               },
-            ]}
+            ].filter((i) => wholeOrg || i.key !== 'licenses')}
           />
           {editing && <EditGroupModal group={d.group} onClose={() => setEditing(false)} />}
         </>

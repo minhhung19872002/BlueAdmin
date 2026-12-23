@@ -3,7 +3,7 @@ import { Alert, App, Button, Drawer, Form, Input, Modal, Radio, Select, Space, S
 import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useGroupAdmin, useGroupMembers, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
+import { useGroupAdmin, useGroupMembers, useGroupUnits, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
 import { useDomains } from '../../api/users';
 import { SourceState } from '../../components/SourceState';
 import { errorText } from '../../components/Gated';
@@ -19,14 +19,16 @@ const mailNameRules = (t: TFunction) => [
 
 /** Add a group (spec 6.3) in the steps of the Microsoft 365 admin center (docs/11 M-109): Basics → Owners → Members → Settings → Review.
  * BlueID creates the group (POST /admin/v1/groups, contract 1.23, B-14); owners and members are then added one by one through the
- * same audited calls as the group's panel. Mail-enabled kinds get an address on a verified domain. */
-export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void; onCreated: (g: Group) => void }) {
+ * same audited calls as the group's panel. Mail-enabled kinds get an address on a verified domain. An admin of some units (`inUnits`)
+ * chooses one of them, and no membership rule: a rule looks at the whole organization. */
+export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: boolean; onClose: () => void; onCreated: (g: Group) => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const [form] = Form.useForm<NewGroupBody>();
   const admin = useGroupAdmin();
   const members = useGroupMembers();
   const domains = useDomains();
+  const units = useGroupUnits(inUnits);
   const verified = (domains.data?.value ?? []).filter((d) => d.verified);
   const type = Form.useWatch('type', { form, preserve: true });
   const membership = Form.useWatch('membership', { form, preserve: true });
@@ -38,7 +40,7 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
   const steps = ['basics', 'owners', 'members', 'settings', 'review'];
   // Fields checked before leaving each step.
   const fieldsOf: Record<number, (keyof NewGroupBody)[]> = {
-    0: ['type', 'displayName', 'description', 'membership', 'dynamicRule'],
+    0: ['type', 'orgUnitId', 'displayName', 'description', 'membership', 'dynamicRule'],
     3: ['mailLocalPart', 'domain', 'visibility'],
   };
 
@@ -105,9 +107,25 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
             <Form.Item name="description" label={t('groups.field.description')}>
               <Input.TextArea maxLength={1024} rows={2} />
             </Form.Item>
-            <Form.Item name="membership" label={t('groups.field.membership')}>
-              <Radio.Group options={['ASSIGNED', 'DYNAMIC'].map((k) => ({ value: k, label: t(`groups.membership.${k}`) }))} />
-            </Form.Item>
+            {inUnits ? (
+              <>
+                {units.data && !units.data.ok && <SourceState result={units.data} systemName={t('systems.ID')} onRetry={() => void units.refetch()} />}
+                {/* A validator rather than required: antd would put aria-required on the Select wrapper, which has no role (WCAG 4.1.2). */}
+                <Form.Item
+                  name="orgUnitId"
+                  label={t('groups.unit')}
+                  extra={t('groups.unitHelp')}
+                  required
+                  rules={[{ validator: (_, v) => (v ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}
+                >
+                  <Select aria-label={t('groups.unit')} showSearch={{ optionFilterProp: 'label' }} loading={units.isPending} options={(units.data?.value ?? []).map((u) => ({ value: u.id, label: u.name }))} />
+                </Form.Item>
+              </>
+            ) : (
+              <Form.Item name="membership" label={t('groups.field.membership')}>
+                <Radio.Group options={['ASSIGNED', 'DYNAMIC'].map((k) => ({ value: k, label: t(`groups.membership.${k}`) }))} />
+              </Form.Item>
+            )}
             {dynamic && (
               <Form.Item name="dynamicRule" label={t('groups.field.dynamicRule')} extra={t('groups.field.dynamicRuleHelp')} rules={[{ required: true, message: t('users.required') }]}>
                 <Input.TextArea maxLength={2048} rows={3} />
@@ -172,6 +190,7 @@ export function CreateGroupDrawer({ onClose, onCreated }: { onClose: () => void;
         <Facts>
           <Fact label={t('groups.col.type')}>{t(`groups.type.${v.type}`)}</Fact>
           <Fact label={t('groups.col.name')}>{v.displayName}</Fact>
+          {inUnits && <Fact label={t('groups.unit')}>{units.data?.value?.find((u) => u.id === v.orgUnitId)?.name}</Fact>}
           {v.description && <Fact label={t('groups.field.description')}>{v.description}</Fact>}
           <Fact label={t('groups.field.membership')}>{t(`groups.membership.${v.membership}`)}</Fact>
           {dynamic && <Fact label={t('groups.field.dynamicRule')}>{v.dynamicRule}</Fact>}

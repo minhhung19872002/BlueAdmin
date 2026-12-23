@@ -42,16 +42,16 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         me.GetProperty("isTenantAdmin").GetBoolean().Should().BeFalse();
         me.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal(["SignedIn"], "a unit role gives nothing tenant-wide");
         me.GetProperty("units")[0].GetProperty("name").GetString().Should().Be("Sales " + s.Tag);
-        me.GetProperty("units")[0].GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().Equal("UsersRead", "UsersWrite");
-        var nav = me.GetProperty("navigation").EnumerateArray().Single();
-        nav.GetProperty("key").GetString().Should().Be("users");
-        nav.GetProperty("children").EnumerateArray().Select(c => c.GetProperty("key").GetString()).Should().Equal("users.active");
+        me.GetProperty("units")[0].GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should().BeEquivalentTo("UsersRead", "UsersWrite", "GroupsRead", "GroupsWrite");
+        var nav = me.GetProperty("navigation").EnumerateArray().ToList();
+        nav.Select(n => n.GetProperty("key").GetString()).Should().Equal("users", "teams");
+        nav.SelectMany(n => n.GetProperty("children").EnumerateArray()).Select(c => c.GetProperty("key").GetString()).Should().Equal("users.active", "groups.active", "groups.deleted");
 
         var list = await b.GetJsonAsync<JsonElement>("/api/users?search=" + s.Tag);
         list.GetProperty("users").GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()).Should().BeEquivalentTo(s.Inside.Id, s.Below.Id);
         var search = await b.GetJsonAsync<JsonElement>("/api/search?q=" + s.Tag);
         search.GetProperty("users").GetProperty("value").GetArrayLength().Should().Be(2);
-        search.GetProperty("groups").ValueKind.Should().Be(JsonValueKind.Null);
+        search.GetProperty("groups").GetProperty("value").GetArrayLength().Should().Be(0);
         (await (await b.GetAsync("/api/users/export?search=" + s.Tag)).Content.ReadAsStringAsync()).Should().Contain(s.Below.Upn).And.NotContain(s.Outside.Upn);
 
         s.Inside.Photo = s.Outside.Photo = (BlueAdminFixture.Png, "image/png");
@@ -99,7 +99,7 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         s.Outside.DeletedAt.Should().BeNull();
 
         // Everything that is not about the people of the units stays closed.
-        foreach (var path in new[] { "/api/home", "/api/users/guests", "/api/users/deleted", "/api/users/templates", "/api/users/filters", "/api/groups", "/api/roles", "/api/org-units", "/api/domains", "/api/billing" })
+        foreach (var path in new[] { "/api/home", "/api/users/guests", "/api/users/deleted", "/api/users/templates", "/api/users/filters", "/api/groups/policy", "/api/groups/ownerless-policy", "/api/roles", "/api/org-units", "/api/domains", "/api/billing" })
         {
             (await b.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden, path);
         }
@@ -153,6 +153,62 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         typed.StatusCode.Should().Be(HttpStatusCode.Created);
         fx.BlueId.Data.Users.Values.Single(u => u.Upn == s.Tag + "t@acme.test").AdminSetPassword.Should().Be("Quiet-Harbour-58");
         (await CreateAsync("n", s.Below.OrgUnitId)).Body.GetProperty("code").GetString().Should().Be("upn_taken");
+    }
+
+    [Theory]
+    [InlineData("USER_ADMIN")]
+    [InlineData("GROUPS_ADMIN")]
+    public async Task A_unit_admin_manages_only_the_groups_of_the_unit(string role)
+    {
+        // docs/11 M-144 (BlueID contract 1.48, B-40).
+        var s = Arrange(role);
+        var data = fx.BlueId.Data;
+        var ours = data.AddGroup(BlueAdminFixture.TenantA, s.Tag + " ours", "SECURITY", "ASSIGNED");
+        var theirs = data.AddGroup(BlueAdminFixture.TenantA, s.Tag + " theirs", "SECURITY", "ASSIGNED");
+        async Task<List<string?>> Seen(AdminBrowser x) => (await x.GetJsonAsync<JsonElement>("/api/groups?search=" + s.Tag)).GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).ToList();
+
+        // The whole organization's admin puts a group in the unit.
+        using var global = await fx.SignInAsync(fx.GlobalAdmin);
+        var unitPath = "/api/org-units/" + s.Inside.OrgUnitId;
+        (await global.SendAsync(HttpMethod.Post, unitPath + "/groups", new { add = new[] { ours.Id, theirs.Id } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await global.SendAsync(HttpMethod.Post, unitPath + "/groups", new { remove = new[] { theirs.Id } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (ours.OrgUnitId, theirs.OrgUnitId).Should().Be((s.Inside.OrgUnitId, null));
+        (await global.GetJsonAsync<JsonElement>(unitPath)).GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(ours.Id);
+        (await fx.AuditCountAsync("group.orgUnit.set", theirs.Id)).Should().Be(2);
+
+        using var b = await fx.SignInAsync(s.Admin);
+        (await Seen(b)).Should().Equal(ours.Id);
+        var detail = await b.GetJsonAsync<JsonElement>("/api/groups/" + ours.Id);
+        detail.GetProperty("orgUnitName").GetString().Should().Be("Sales " + s.Tag);
+        detail.GetProperty("capabilities").GetProperty("edit").GetProperty("available").GetBoolean().Should().BeTrue();
+        detail.GetProperty("capabilities").GetProperty("licenses").GetProperty("available").GetBoolean().Should().BeFalse();
+        (await b.GetAsync("/api/groups/" + theirs.Id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Patch, "/api/groups/" + theirs.Id, new { displayName = "X" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await b.SendAsync(HttpMethod.Post, $"/api/groups/{ours.Id}/members", new { type = "user", id = s.Below.Id })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.SendAsync(HttpMethod.Post, $"/api/groups/{ours.Id}/members", new { type = "user", id = s.Outside.Id })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await b.SendAsync(HttpMethod.Post, $"/api/groups/{ours.Id}/owners", new { userId = s.Outside.Id })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        ours.Members.Select(m => m.Id).Should().Equal(s.Below.Id);
+        (await b.SendAsync(HttpMethod.Post, $"/api/groups/{ours.Id}/licenses", new { sku = "mail.standard" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await b.SendAsync(HttpMethod.Post, unitPath + "/groups", new { add = new[] { theirs.Id } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        (await b.GetJsonAsync<JsonElement>("/api/groups/units")).GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()).Should().BeEquivalentTo(s.Inside.OrgUnitId, s.Below.OrgUnitId);
+        async Task<(HttpStatusCode Status, JsonElement Body)> CreateAsync(string? unit, string membership = "ASSIGNED")
+        {
+            var r = await b.SendAsync(HttpMethod.Post, "/api/groups", new { displayName = s.Tag + " new", type = "SECURITY", membership, dynamicRule = membership == "DYNAMIC" ? "department eq \"Sales\"" : null, orgUnitId = unit });
+            return (r.StatusCode, await Json(r));
+        }
+        (await CreateAsync(null)).Body.GetProperty("code").GetString().Should().Be("org_unit_outside_scope");
+        (await CreateAsync(s.Below.OrgUnitId, "DYNAMIC")).Body.GetProperty("code").GetString().Should().Be("group_rule_tenant_wide");
+        var made = await CreateAsync(s.Below.OrgUnitId);
+        made.Status.Should().Be(HttpStatusCode.OK, made.Body.ToString());
+        var id = made.Body.GetProperty("id").GetString()!;
+        data.Groups[id].OrgUnitId.Should().Be(s.Below.OrgUnitId);
+
+        (await b.SendAsync(HttpMethod.Delete, "/api/groups/" + id)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.GetJsonAsync<JsonElement>("/api/groups/deleted")).GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(id);
+        (await b.SendAsync(HttpMethod.Post, $"/api/groups/{id}/restore")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Seen(b)).Should().BeEquivalentTo(ours.Id, id);
     }
 
     [Fact]

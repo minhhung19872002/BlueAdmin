@@ -87,6 +87,9 @@ public sealed class FakeGroup
     public List<(string Type, string Id)> Members { get; } = [];
     public List<string> Owners { get; } = [];
 
+    /// <summary>Contract 1.48: the unit whose admins manage the group.</summary>
+    public string? OrgUnitId { get; set; }
+
     /// <summary>Extra addresses (contract 1.44).</summary>
     public List<string> Aliases { get; } = [];
 }

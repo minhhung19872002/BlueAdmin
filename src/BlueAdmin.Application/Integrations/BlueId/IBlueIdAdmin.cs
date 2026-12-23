@@ -165,6 +165,9 @@ public interface IBlueIdAdmin
     /// <summary>PATCH /admin/v1/groups/{id}: only the fields given change.</summary>
     Task<SourceResult<DirectoryGroup>> UpdateGroupAsync(string id, IReadOnlyDictionary<string, object?> changes, string? displayName, CancellationToken ct);
 
+    /// <summary>PUT /admin/v1/groups/{id}/org-unit (contract 1.48, B-40): null takes the group out of its unit.</summary>
+    Task<SourceResult<DirectoryGroup>> SetGroupOrgUnitAsync(string id, string? orgUnitId, string? displayName, CancellationToken ct);
+
     /// <summary>DELETE /admin/v1/groups/{id}.</summary>
     Task<SourceResult<bool>> DeleteGroupAsync(string id, string? displayName, CancellationToken ct);
 

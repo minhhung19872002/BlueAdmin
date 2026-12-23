@@ -38,7 +38,8 @@ internal static class FakeAdminApi
     /// <summary>Contract 1.42 (8.7): what a unit-scoped role allows.</summary>
     private static readonly Dictionary<string, string[]> UnitRolePermissions = new()
     {
-        ["USER_ADMIN"] = ["directory.users.read", "directory.users.write"],
+        ["USER_ADMIN"] = ["directory.users.read", "directory.users.write", "directory.groups.read", "directory.groups.write"],
+        ["GROUPS_ADMIN"] = ["directory.users.read", "directory.groups.read", "directory.groups.write"],
         ["HELPDESK_ADMIN"] = ["directory.users.read", "directory.users.security"],
     };
 
@@ -74,6 +75,8 @@ internal static class FakeAdminApi
         blueId.Data.Users.TryGetValue(id, out var u) && u.TenantId == c.Tid && u.DeletedAt is null && InUnits(c, u) ? u : null;
 
     private static bool InUnits(Caller c, FakeUser u) => c.Units is null || (u.OrgUnitId is not null && c.Units.Contains(u.OrgUnitId));
+
+    private static bool InUnits(Caller c, FakeGroup g) => c.Units is null || (g.OrgUnitId is not null && c.Units.Contains(g.OrgUnitId));
 
     public static void Map(WebApplication app, FakeBlueId blueId)
     {
@@ -587,19 +590,31 @@ internal static class FakeAdminApi
 
         a.MapGet("/groups", async (HttpContext ctx) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupReaders);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupReaders);
             if (c is null) return err!;
             var filter = FakeDirectoryApi.GroupFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
-            var all = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
+            var all = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid && InUnits(c, g)).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
             var (page, next) = FakeDirectoryApi.Paginate(all, int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100, ctx.Request.Query["cursor"]);
             return Ok(new { items = page.Select(FakeDirectoryApi.GroupJson), nextCursor = next });
         });
+        // Contract 1.48 (B-40).
+        a.MapPut("/groups/{id}/org-unit", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
+            if (c is null) return err!;
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
+            var unit = (await ReadAsync(ctx)).GetProperty("orgUnitId").GetString();
+            if (unit is not null && !blueId.Data.OrgUnits.ContainsKey(unit)) return Fail(404, "org_unit_not_found");
+            if (c.Units is not null && (unit is null || !c.Units.Contains(unit))) return Fail(403, "org_unit_outside_scope");
+            g.OrgUnitId = unit;
+            return Ok(FakeDirectoryApi.GroupJson(g));
+        });
         async Task<IResult> OnGroup(HttpContext ctx, string id, string[] roles, Func<FakeGroup, Task<IResult>> act)
         {
-            var (c, err) = await AuthAsync(ctx, blueId, roles);
+            var (c, err) = await UserAuthAsync(ctx, blueId, roles);
             if (c is null) return err!;
-            return blueId.Data.Groups.TryGetValue(id, out var g) && g.TenantId == c.Tid ? await act(g) : Fail(404, "group_not_found");
+            return blueId.Data.Groups.TryGetValue(id, out var g) && g.TenantId == c.Tid && InUnits(c, g) ? await act(g) : Fail(404, "group_not_found");
         }
         a.MapGet("/groups/{id}", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g => Task.FromResult(Ok(FakeDirectoryApi.GroupJson(g)))));
         a.MapGet("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
@@ -608,10 +623,12 @@ internal static class FakeAdminApi
             Task.FromResult(Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()))));
         a.MapPost("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupWriters, async g =>
         {
+            var (c, _) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (g.Membership == "DYNAMIC") return Fail(422, "group_is_dynamic");
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             var user = b.TryGetProperty("userId", out var u) ? u.GetString() : null;
             var memberId = user ?? b.GetProperty("groupId").GetString()!;
+            if (user is not null && blueId.Data.Users.TryGetValue(user, out var person) && !InUnits(c!, person)) return Fail(404, "user_not_found");
             if (g.Members.Any(m => m.Id == memberId)) return Fail(409, "member_exists");
             g.Members.Add((user is null ? "group" : "user", memberId));
             return Ok(new { });
@@ -624,7 +641,7 @@ internal static class FakeAdminApi
 
         a.MapPost("/groups", async (HttpContext ctx) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -632,10 +649,15 @@ internal static class FakeAdminApi
             if (mail is not null && blueId.Data.Groups.Values.Any(g => string.Equals(g.Mail, mail, StringComparison.OrdinalIgnoreCase))) return Fail(409, "mail_taken");
             // admin-v1 CreateGroup: visibility is a non-nullable enum (BlueID dev answers null with 400 bad_request).
             if (b.TryGetProperty("visibility", out var vis) && vis.ValueKind == JsonValueKind.Null) return Fail(400, "bad_request");
+            var unit = S("orgUnitId");
+            if (unit is not null && !blueId.Data.OrgUnits.ContainsKey(unit)) return Fail(404, "org_unit_not_found");
+            if (c.Units is not null && (unit is null || !c.Units.Contains(unit))) return Fail(403, "org_unit_outside_scope");
+            if (c.Units is not null && S("membership") == "DYNAMIC") return Fail(403, "group_rule_tenant_wide");
             var (name, nameError) = NameByPolicy(c.Tid, S("displayName")!);
             if (nameError is not null) return nameError;
             var g = blueId.Data.AddGroup(c.Tid, name, S("type") ?? "SECURITY", S("membership") ?? "ASSIGNED");
             g.Mail = mail;
+            g.OrgUnitId = unit;
             g.Description = S("description");
             g.DynamicRule = S("dynamicRule");
             g.Visibility = S("visibility") ?? "PUBLIC";
@@ -643,9 +665,9 @@ internal static class FakeAdminApi
         });
         a.MapMethods("/groups/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             foreach (var p in b.EnumerateObject())
             {
@@ -684,18 +706,18 @@ internal static class FakeAdminApi
         }));
         a.MapDelete("/groups/{id}", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             blueId.Data.Groups.TryRemove(id, out _);
             blueId.Data.DeletedGroups[id] = (g, DateTimeOffset.UtcNow);
             return Ok(new { });
         });
         a.MapGet("/groups/deleted", async (HttpContext ctx) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            return Ok(blueId.Data.DeletedGroups.Values.Where(d => d.Group.TenantId == c.Tid).OrderByDescending(d => d.DeletedAt).Select(d => new
+            return Ok(blueId.Data.DeletedGroups.Values.Where(d => d.Group.TenantId == c.Tid && InUnits(c, d.Group)).OrderByDescending(d => d.DeletedAt).Select(d => new
             {
                 id = d.Group.Id, displayName = d.Group.DisplayName, description = d.Group.Description, mail = d.Group.Mail, type = d.Group.Type,
                 membership = d.Group.Membership, source = "LOCAL", deletedAt = d.DeletedAt, restoreUntil = d.DeletedAt.AddDays(30),
@@ -703,9 +725,9 @@ internal static class FakeAdminApi
         });
         a.MapPost("/groups/{id}/restore", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            if (!blueId.Data.DeletedGroups.TryGetValue(id, out var d) || d.Group.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.DeletedGroups.TryGetValue(id, out var d) || d.Group.TenantId != c.Tid || !InUnits(c, d.Group)) return Fail(404, "group_not_found");
             if (d.Group.Mail is { } mail && (blueId.Data.Groups.Values.Any(x => string.Equals(x.Mail, mail, StringComparison.OrdinalIgnoreCase))
                 || blueId.Data.Users.Values.Any(u => string.Equals(u.Upn, mail, StringComparison.OrdinalIgnoreCase)))) return Fail(409, "group_mail_taken");
             blueId.Data.DeletedGroups.TryRemove(id, out _);
@@ -714,42 +736,42 @@ internal static class FakeAdminApi
         });
         a.MapDelete("/groups/{id}/permanent", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            if (!blueId.Data.DeletedGroups.TryGetValue(id, out var d) || d.Group.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.DeletedGroups.TryGetValue(id, out var d) || d.Group.TenantId != c.Tid || !InUnits(c, d.Group)) return Fail(404, "group_not_found");
             blueId.Data.DeletedGroups.TryRemove(id, out _);
             return Ok(new { });
         });
         a.MapPost("/groups/{id}/owners", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             var userId = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetString()!;
-            if (!blueId.Data.Users.TryGetValue(userId, out var u) || u.TenantId != c.Tid) return Fail(404, "user_not_found");
+            if (!blueId.Data.Users.TryGetValue(userId, out var u) || u.TenantId != c.Tid || !InUnits(c, u)) return Fail(404, "user_not_found");
             if (g.Owners.Contains(userId)) return Fail(409, "owner_already_exists");
             g.Owners.Add(userId);
             return Ok(new { });
         });
         a.MapDelete("/groups/{id}/owners/{userId}", async (HttpContext ctx, string id, string userId) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             return g.Owners.Remove(userId) ? Ok(new { }) : Fail(404, "owner_not_found");
         });
         a.MapGet("/groups/{id}/licenses", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, [.. GroupWriters, .. LicenseWriters, "GLOBAL_READER", "HELPDESK_ADMIN"]);
+            var (c, err) = await UserAuthAsync(ctx, blueId, [.. GroupWriters, .. LicenseWriters, "GLOBAL_READER", "HELPDESK_ADMIN"]);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             return Ok(g.Licenses.ToList());
         });
         a.MapPost("/groups/{id}/licenses", async (HttpContext ctx, string id) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, LicenseWriters);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             var sku = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("sku").GetString()!;
             if (!blueId.Data.Tenants[c.Tid].Seats.ContainsKey(sku)) return Fail(422, "license_not_purchased");
             if (g.Licenses.Contains(sku)) return Fail(409, "license_already_assigned");
@@ -760,7 +782,7 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, LicenseWriters);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             return g.Licenses.Remove(sku) ? Ok(new { }) : Fail(404, "license_not_assigned");
         });
 
@@ -995,7 +1017,7 @@ internal static class FakeAdminApi
             var (c, err) = await AuthAsync(ctx, blueId, OrgUnitWriters);
             if (c is null) return err!;
             if (!blueId.Data.OrgUnits.TryGetValue(id, out var unit) || unit.TenantId != c.Tid) return Fail(404, "org_unit_not_found");
-            if (blueId.Data.OrgUnits.Values.Any(o => o.ParentId == id) || blueId.Data.Users.Values.Any(u => u.OrgUnitId == id)) return Fail(409, "org_unit_not_empty");
+            if (blueId.Data.OrgUnits.Values.Any(o => o.ParentId == id) || blueId.Data.Users.Values.Any(u => u.OrgUnitId == id) || blueId.Data.Groups.Values.Any(g => g.OrgUnitId == id)) return Fail(409, "org_unit_not_empty");
             blueId.Data.OrgUnits.TryRemove(id, out _);
             return Ok(new { id });
         });
@@ -1035,7 +1057,7 @@ internal static class FakeAdminApi
             // Contract 1.29 default: off.
             "license-auto-claim" => new() { ["enabled"] = false, ["rules"] = new System.Text.Json.Nodes.JsonArray() },
             "profile-fields" => new() { ["pronouns"] = false, ["namePronunciation"] = false },
-            "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
+            "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["ownersMayInvite"] = false, ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
             "self-service-reset" => new()
             {
                 ["enabled"] = true, ["appliesTo"] = "ALL", ["groupIds"] = new System.Text.Json.Nodes.JsonArray(),
@@ -1174,16 +1196,16 @@ internal static class FakeAdminApi
         }
         a.MapGet("/groups/{id}/expiration", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, [.. GroupWriters, "GLOBAL_READER", "HELPDESK_ADMIN"]);
+            var (c, err) = await UserAuthAsync(ctx, blueId, [.. GroupWriters, "GLOBAL_READER", "HELPDESK_ADMIN"]);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             return Ok(Expiration(g));
         });
         a.MapPost("/groups/{id}/renew", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, GroupWriters);
+            var (c, err) = await UserAuthAsync(ctx, blueId, GroupWriters);
             if (c is null) return err!;
-            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid) return Fail(404, "group_not_found");
+            if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             blueId.GroupRenewals[g.Id] = DateTimeOffset.UtcNow;
             return Ok(Expiration(g));
         });

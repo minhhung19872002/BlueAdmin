@@ -90,13 +90,14 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
 
     /// <summary>
     /// Groups come from /admin/v1: /directory/v1 answers an admin like any other member and hides the private groups they are not in
-    /// (contract 8.4). It stays the way in when /admin/v1 is off or refuses the admin's role, for reads only.
+    /// (contract 8.4). It stays the way in when /admin/v1 is off or refuses the admin's role, for reads only;
+    /// never for someone who reads only the groups of their units.
     /// </summary>
     private async Task<SourceResult<T>> GroupsRead<T>(Func<Task<SourceResult<T>>> adminApi, Func<Task<SourceResult<T>>> directoryApi)
     {
         if (!blueIdAdmin.AdminApiEnabled) return await directoryApi();
         var r = await adminApi();
-        return r.State == SourceState.Forbidden ? await directoryApi() : r;
+        return r.State == SourceState.Forbidden && !OnlyInUnits(Permission.GroupsRead) ? await directoryApi() : r;
     }
 
     public Task<SourceResult<Page<DirectoryGroup>>> ListGroupsAsync(UserQuery query, CancellationToken ct) =>

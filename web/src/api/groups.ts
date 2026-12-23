@@ -12,6 +12,8 @@ export interface Group {
   type: string;
   membership: string;
   visibility: string | null;
+  /** The unit whose admins manage the group (BlueID contract 1.48). */
+  orgUnitId?: string | null;
   dynamicRule?: string | null;
   createdAt: string | null;
 }
@@ -46,6 +48,7 @@ export interface GroupDetail {
   owners: Source<GroupMember[]>;
   licenses: Source<string[]>;
   capabilities: GroupCapabilities;
+  orgUnitName: string | null;
 }
 
 export interface RoleHolder {
@@ -140,6 +143,12 @@ export interface NewGroupBody {
   domain?: string;
   dynamicRule?: string;
   visibility?: string;
+  orgUnitId?: string;
+}
+
+/** Units an admin of some units may add groups to. */
+export function useGroupUnits(enabled: boolean) {
+  return useQuery({ queryKey: ['groups', 'units'], queryFn: ({ signal }) => http.get<Source<{ id: string; parentId: string | null; name: string }[]>>('/api/groups/units', signal), enabled });
 }
 
 export interface GroupChanges {

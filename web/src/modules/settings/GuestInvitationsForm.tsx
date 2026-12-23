@@ -1,10 +1,12 @@
-import { App, Button, Form, Radio, Select } from "antd";
+import { App, Button, Checkbox, Form, Radio, Select } from "antd";
 import { useTranslation } from "react-i18next";
 import { useSetBlueIdPolicy } from "../../api/products";
 import { errorText } from "../../components/Gated";
 
 interface Policy {
   whoMayInvite?: "NOBODY" | "ADMINS" | "MEMBERS";
+  /** Contract 1.49; missing from an older BlueID. */
+  ownersMayInvite?: boolean;
   domainMode?: "ALL" | "ALLOW" | "BLOCK";
   domains?: string[];
 }
@@ -22,6 +24,7 @@ export function GuestInvitationsForm({
   const save = useSetBlueIdPolicy();
   const [form] = Form.useForm<Policy>();
   const mode = Form.useWatch("domainMode", form) ?? policy.domainMode;
+  const who = Form.useWatch("whoMayInvite", form) ?? policy.whoMayInvite;
   const label = (key: string) => t(`settings.security.guests.${key}`);
   return (
     <Form
@@ -55,6 +58,17 @@ export function GuestInvitationsForm({
           }))}
         />
       </Form.Item>
+      {policy.ownersMayInvite !== undefined && (
+        <Form.Item
+          name="ownersMayInvite"
+          valuePropName="checked"
+          extra={label(`owners${who ?? "ADMINS"}`)}
+        >
+          <Checkbox disabled={!canEdit || who !== "ADMINS"}>
+            {label("owners")}
+          </Checkbox>
+        </Form.Item>
+      )}
       <Form.Item name="domainMode" label={label("domainMode")}>
         <Radio.Group
           options={(["ALL", "ALLOW", "BLOCK"] as const).map((x) => ({

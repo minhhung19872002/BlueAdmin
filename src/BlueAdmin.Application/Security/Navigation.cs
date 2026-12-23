@@ -24,12 +24,12 @@ public static class Navigation
         ]),
         new("teams", "groups", "/groups", Permission.GroupsRead, true,
         [
-            Leaf("groups.active", "groups", "/groups", Permission.GroupsRead),
+            Leaf("groups.active", "groups", "/groups", Permission.GroupsRead) with { UnitScoped = true },
             Leaf("groups.sharedMailboxes", "groups", "/groups/shared-mailboxes", Permission.GroupsRead, false),
             Leaf("groups.resources", "groups", "/groups/resources", Permission.GroupsRead, false),
             Leaf("groups.policies", "groups", "/groups/policies", Permission.GroupsRead, false),
             Leaf("groups.sites", "groups", "/groups/sites", Permission.GroupsRead, false),
-            Leaf("groups.deleted", "groups", "/groups/deleted", Permission.GroupsWrite, false),
+            Leaf("groups.deleted", "groups", "/groups/deleted", Permission.GroupsWrite, false) with { UnitScoped = true },
         ]),
         new("roles", "roles", "/roles", Permission.RolesRead, false,
         [

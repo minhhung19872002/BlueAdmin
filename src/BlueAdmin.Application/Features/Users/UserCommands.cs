@@ -628,21 +628,21 @@ public sealed class GetLicenseOptionsHandler(IProductAdmin products, IBlueIdAdmi
 
 // ---------- domains for the user name ----------
 
-/// <summary>Units an admin of some units may add people to: theirs and those below, by name (docs/11 M-146).</summary>
-public sealed record GetUserUnits : IRequest<SourceDto<IReadOnlyList<OrgUnit>>>;
+/// <summary>Units an admin of some units may add people, or groups, to: theirs and those below, by name (docs/11 M-146, M-144).</summary>
+public sealed record GetUserUnits(Permission Permission = Permission.UsersWrite) : IRequest<SourceDto<IReadOnlyList<OrgUnit>>>;
 
 public sealed class GetUserUnitsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetUserUnits, SourceDto<IReadOnlyList<OrgUnit>>>
 {
     /// <summary>BlueID answers with the organization's whole tree.</summary>
     public async Task<SourceDto<IReadOnlyList<OrgUnit>>> Handle(GetUserUnits request, CancellationToken ct) =>
         SourceDto.From(Systems.BlueId, (await blueIdAdmin.ListOrgUnitsAsync(ct)).Map<IReadOnlyList<OrgUnit>>(units =>
-            units.Where(u => UnitRules.MayCreateIn(admin, u.Id)).OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList()));
+            units.Where(u => UnitRules.MayCreateIn(admin, u.Id, request.Permission)).OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList()));
 }
 
 internal static class UnitRules
 {
-    public static bool MayCreateIn(ICurrentAdmin admin, string unitId) =>
-        admin.Has(Permission.UsersWrite) || admin.UnitScope?.Units.Any(u => u.Permissions.Contains(Permission.UsersWrite) && u.UnitIds.Contains(unitId)) == true;
+    public static bool MayCreateIn(ICurrentAdmin admin, string? unitId, Permission permission = Permission.UsersWrite) =>
+        admin.Has(permission) || admin.UnitScope?.AllowsIn(permission, unitId) == true;
 }
 
 public sealed record GetUserDomains : IRequest<SourceDto<IReadOnlyList<DirectoryDomain>>>;

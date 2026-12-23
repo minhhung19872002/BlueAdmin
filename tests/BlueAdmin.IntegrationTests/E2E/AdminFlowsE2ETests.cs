@@ -520,7 +520,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GotoAsync(fx.BaseUrl + "/settings/security?setting=guests");
             var sharing = page.GetByRole(AriaRole.Dialog, new() { Name = "Guest invitations" });
             await sharing.WaitForAsync(new() { Timeout = 20_000 });
+            // docs/11 M-132: a choice of its own for group owners while only admins invite.
+            await sharing.GetByRole(AriaRole.Checkbox, new() { Name = "Group owners may invite guests to the groups they own" }).CheckAsync();
             await sharing.GetByText("Everyone in the organization (not guests)").ClickAsync();
+            await sharing.GetByText("Everyone may already invite guests.").WaitForAsync();
             await sharing.GetByText("Only these domains").ClickAsync();
             var domains = sharing.GetByRole(AriaRole.Combobox, new() { Name = "Domains" });
             await domains.FillAsync("partner.example");
@@ -531,6 +534,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("Saved in BlueID").First.WaitForAsync(new() { Timeout = 20_000 });
             var policy = fx.BlueId.Policies[Infrastructure.BlueAdminFixture.TenantA + "/guest-invitations"];
             policy["whoMayInvite"]!.GetValue<string>().Should().Be("MEMBERS");
+            policy["ownersMayInvite"]!.GetValue<bool>().Should().BeTrue();
             policy["domainMode"]!.GetValue<string>().Should().Be("ALLOW");
             policy["domains"]!.AsArray().Select(d => d!.GetValue<string>()).Should().Equal("partner.example");
         }
@@ -2380,6 +2384,45 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task A_unit_groups_admin_adds_a_group_to_their_unit(int width, int height)
+    {
+        // docs/11 M-144 (BlueID contract 1.48).
+        var tag = "ug" + Guid.NewGuid().ToString("N")[..6];
+        var data = fx.BlueId.Data;
+        var unit = new Fakes.FakeOrgUnit { TenantId = Infrastructure.BlueAdminFixture.TenantA, Name = "Sales " + tag };
+        data.OrgUnits[unit.Id] = unit;
+        var admin = data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "a@acme.test", "Admin " + tag);
+        admin.ScopedAdminRoles.Add(("GROUPS_ADMIN", unit.Id));
+        data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, tag + " elsewhere", "SECURITY", "ASSIGNED");
+        var page = await fx.SignInAsync(admin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/groups");
+            await page.GetByText("Your admin role covers only the groups of: Sales " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add a group" }).ClickAsync();
+            var wizard = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a group" });
+            await wizard.GetByLabel("Group name").FillAsync(tag + " team");
+            await wizard.GetByLabel("Administrative unit").ClickAsync();
+            await page.Locator(".ant-select-item-option").Filter(new() { HasText = "Sales " + tag }).ClickAsync();
+            await AssertAccessibleAsync(page, $"unit admin add group {width}x{height}");
+            for (var i = 0; i < 4; i++) await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+            await wizard.GetByText("Sales " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            await wizard.Locator("button.ant-btn-primary").Last.ClickAsync();
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = tag + " team" });
+            await panel.GetByText("Sales " + tag).WaitForAsync(new() { Timeout = 20_000 });
+            (await panel.GetByRole(AriaRole.Tab).CountAsync()).Should().Be(2, "licenses are given for the whole organization");
+            await AssertAccessibleAsync(page, $"unit admin group {width}x{height}");
+            data.Groups.Values.Single(g => g.DisplayName == tag + " team").OrgUnitId.Should().Be(unit.Id);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Answers_a_license_request_and_lists_license_errors(int width, int height)
     {
         // docs/11 M-169, M-170.
@@ -3330,7 +3373,17 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Remove " + person.DisplayName }).WaitForAsync(new() { Timeout = 20_000 });
         var unit = fx.BlueId.Data.OrgUnits.Values.Single(o => o.Name == "Branch " + tag);
         person.OrgUnitId.Should().Be(unit.Id);
+        // docs/11 M-144: a group for the unit's admins to manage.
+        var group = fx.BlueId.Data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, tag + " Team", "SECURITY", "ASSIGNED");
+        await drawer.GetByLabel("Find a group").ClickAsync();
+        await page.Keyboard.TypeAsync(group.DisplayName);
+        await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(group.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Add group" }).ClickAsync();
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Remove " + group.DisplayName }).WaitForAsync(new() { Timeout = 20_000 });
+        group.OrgUnitId.Should().Be(unit.Id);
         await AssertAccessibleAsync(page, $"unit drawer {width}x{height}");
+        if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-unit-drawer.png") });
         await page.Context.CloseAsync();
     }
 

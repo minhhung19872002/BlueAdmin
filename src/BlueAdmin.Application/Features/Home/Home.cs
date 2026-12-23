@@ -133,7 +133,7 @@ public sealed class AdminSearchHandler(IBlueIdDirectory directory, IBlueIdAdmin 
         var users = admin.HasInUnit(Permission.UsersRead)
             ? directory.ListUsersAsync(new UserQuery { Filter = ListUsers.BuildFilter(UserViews.Active, q), OrderBy = "displayName", Top = Top }, ct)
             : null;
-        var groups = admin.Has(Permission.GroupsRead)
+        var groups = admin.HasInUnit(Permission.GroupsRead)
             ? directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(null, q), Top = Top }, ct)
             : null;
         var domains = admin.Has(Permission.DomainsRead) ? blueIdAdmin.ListDomainsAsync(ct) : null;

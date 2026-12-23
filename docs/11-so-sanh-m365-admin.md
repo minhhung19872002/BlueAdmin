@@ -31,8 +31,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 43 | 7 | 1 | 1 | 0 | 52 |
-| 4. Teams & groups | 20 | 7 | 3 | 3 | 0 | 33 |
-| 5. Roles | 8 | 2 | 0 | 0 | 1 | 11 |
+| 4. Teams & groups | 21 | 6 | 3 | 3 | 0 | 33 |
+| 5. Roles | 9 | 1 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 13 | 2 | 2 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **159** | **31** | **14** | **28** | **71** | **303** |
+| **Tổng** | **161** | **29** | **14** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -196,7 +196,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-129 | Shared mailbox pane — Sent items > Edit | Chưa | Chưa có "lưu thư đã gửi vào hộp dùng chung" — chờ P-MAIL-21 | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-130 | Shared mailbox pane — Email apps > Edit | Chưa | Chưa có ứng dụng thư được phép cho hộp dùng chung — chờ P-MAIL-21 | L/microsoft-365/admin/email/configure-a-shared-mailbox |
 | M-131 | Settings > Org settings > Microsoft 365 Groups — Let group members outside your organization access group content | Cố ý khác | A-022: không có nội dung nhóm Microsoft 365; chia sẻ ngoài theo sản phẩm (A-064) | L/microsoft-365/solutions/microsoft-365-guest-settings |
-| M-132 | Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups | Một phần | Ai được mời khách (A-064); chưa tách riêng quyền của chủ nhóm — chờ B-42 | L/microsoft-365/solutions/microsoft-365-guest-settings |
+| M-132 | Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups | Có | Cài đặt › Khách: ai được mời (A-064) và ô riêng cho chủ nhóm mời vào nhóm mình (BlueID 1.49, B-42; 2026-12-23, `Phase5ProductsTests`, E2E `Limits_guest_invitations_to_partner_domains`) | L/microsoft-365/solutions/microsoft-365-guest-settings |
 | M-133 | Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard) | Một phần | Nhóm › Chính sách › "Ownerless groups": số thành viên nhận thư mỗi nhóm (1–90), lời nhắn, "Email members now" chạy việc nền gửi thư cho thành viên các nhóm không chủ (`group.ownerless.notify`); **gửi định kỳ hằng tuần** 0–12 tuần mỗi nhóm, việc nền bằng thẻ ứng dụng (D25; 2026-12-22, `Phase11OwnerlessReminderTests`); thành viên chưa tự nhận làm chủ được — chờ B-45 — `Ownerless_policy_is_saved_and_emails_members_of_groups_nobody_owns`, E2E `Emails_members_of_groups_nobody_owns` | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
 | M-134 | Group policies (Entra) — Expiration policy | Có | A-023 (B-22) | L/microsoft-365/admin/create-groups/office-365-groups-expiration-policy |
 | M-135 | Group policies (Entra) — Naming policy (prefix/suffix, blocked words) | Có | A-023; không có biến theo thuộc tính | L/microsoft-365/admin/create-groups/groups-naming-policy |
@@ -213,7 +213,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-141 | Roles > Role assignments — Search / Filter | Có | Ô **Search roles** lọc cả vai trò BlueID và vai trò sản phẩm theo tên, mã, mô tả, sản phẩm (phía máy khách); cùng phép thử với M-139 (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-142 | Roles > Role assignments — Role descriptions (built-in roles list) | Có | `roles.description` (A-030) | L/microsoft-365/admin/add-users/about-admin-roles |
 | M-143 | Roles > Administrative units — Create or delete administrative units | Có | `/roles/org-units` (A-032) | L/entra/identity/role-based-access-control/administrative-units |
-| M-144 | Roles > Administrative units — Add or remove members | Một phần | Thêm/gỡ người (A-032); nhóm trong đơn vị chưa — chờ B-40 | L/entra/identity/role-based-access-control/administrative-units |
+| M-144 | Roles > Administrative units — Add or remove members | Có | Thêm/gỡ người (A-032) và nhóm ở khung của đơn vị; quản trị viên theo đơn vị xem, tạo, sửa, xoá, khôi phục nhóm của đơn vị mình (BlueID 1.48, B-40; 2026-12-23, `A_unit_admin_manages_only_the_groups_of_the_unit`, E2E `A_unit_groups_admin_adds_a_group_to_their_unit`) | L/entra/identity/role-based-access-control/administrative-units |
 | M-145 | Roles > Administrative units — Assign administrative unit-scoped administrators | Có | Giao vai trò cho đơn vị (A-032) | L/entra/identity/role-based-access-control/administrative-units |
 | M-146 | Roles > Administrative units — AU-scoped admin abilities | Có | Người có vai trò theo đơn vị (BlueID `me/admin-access`, hợp đồng 1.42, B-32) vào được BlueAdmin: chỉ thấy Người dùng › Đang hoạt động với người của đơn vị mình và đơn vị con; sửa, đổi tên, địa chỉ email, chặn, đặt lại mật khẩu/MFA, xoá, thao tác hàng loạt theo đúng vai trò; mọi phần toàn tenant đóng. Có thêm vai trò toàn tenant thì đọc theo vai trò đó, ghi chỉ trong đơn vị (D21). Thêm người vào đơn vị của mình và đơn vị con (hợp đồng 1.43, B-35; không giấy phép, không vai trò; `A_unit_user_admin_adds_people_to_their_units_only`, chạy thật với BlueID dev 2026-12-23). BlueID chưa lên 1.42 thì như cũ (2026-12-22) | L/entra/identity/role-based-access-control/administrative-units |
 | M-147 | Roles — Privileged Identity Management (just-in-time roles) | Ngoài phạm vi | Thuộc cổng quản trị BlueID (như Entra), không ở admin center | L/entra/id-governance/privileged-identity-management/pim-configure |
@@ -532,9 +532,7 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-084 — User pane > Licenses and apps tab — Licenses section + Apps toggles > Save changes (chờ B-46)
   - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
   - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
-  - M-132 — Settings > Org settings > Microsoft 365 Groups — Let group owners add people outside your organization to groups (chờ B-42)
   - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
-  - M-144 — Roles > Administrative units — Add or remove members (chờ B-40)
   - M-163 — Subscription details — View scheduled changes (chờ B-41)
   - M-167 — Billing > Licenses — Turn apps and services on or off (chờ B-46)
   - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (chờ B-48)

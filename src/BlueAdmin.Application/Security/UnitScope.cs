@@ -6,7 +6,8 @@ namespace BlueAdmin.Application.Security;
 public sealed record ScopedUnit(string Name, IReadOnlyList<string> UnitIds, IReadOnlySet<Permission> Permissions);
 
 /// <summary>
-/// What an admin may do only on the people of some organizational units (docs/11 M-146; BlueID contract 1.42, 8.7 <c>me/admin-access</c>).
+/// What an admin may do only on the people, and since contract 1.48 the groups, of some organizational units (docs/11 M-146, M-144;
+/// BlueID 8.7 <c>me/admin-access</c>).
 /// It never widens a tenant-wide permission: endpoints take it only when they say so (<c>RequirePermission(…, UnitScoped = true)</c>), and
 /// the calls go to BlueID /admin/v1, which itself refuses anyone outside the units.
 /// </summary>
@@ -18,9 +19,14 @@ public sealed record UnitScope(IReadOnlyList<ScopedUnit> Units)
         ["directory.users.read"] = Permission.UsersRead,
         ["directory.users.write"] = Permission.UsersWrite,
         ["directory.users.security"] = Permission.UsersResetPassword,
+        ["directory.groups.read"] = Permission.GroupsRead,
+        ["directory.groups.write"] = Permission.GroupsWrite,
     };
 
     public bool Allows(Permission permission) => Units.Any(u => permission == Permission.AdminCenter || u.Permissions.Contains(permission));
+
+    /// <summary>In the unit <paramref name="unitId"/>; nothing covers someone or something in no unit.</summary>
+    public bool AllowsIn(Permission permission, string? unitId) => unitId is not null && Units.Any(u => u.Permissions.Contains(permission) && u.UnitIds.Contains(unitId));
 
     /// <summary>Null when no role is limited to a unit, or none of its permissions is known here.</summary>
     public static UnitScope? From(MyAdminAccess access)

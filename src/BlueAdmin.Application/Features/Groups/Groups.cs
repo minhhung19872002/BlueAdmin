@@ -13,7 +13,7 @@ public sealed record GroupCapabilities(Capability Create, Capability Edit, Capab
 public sealed record GroupListDto(SourceDto<IReadOnlyList<DirectoryGroup>> Groups, string? NextCursor, GroupCapabilities Capabilities);
 
 public sealed record GroupDetailDto(DirectoryGroup Group, SourceDto<IReadOnlyList<GroupMember>> Members, string? MembersNextCursor,
-    SourceDto<IReadOnlyList<GroupMember>> Owners, SourceDto<IReadOnlyList<string>> Licenses, GroupCapabilities Capabilities);
+    SourceDto<IReadOnlyList<GroupMember>> Owners, SourceDto<IReadOnlyList<string>> Licenses, GroupCapabilities Capabilities, string? OrgUnitName);
 
 /// <summary>Teams and groups list (spec 6.3): security, distribution, mail-enabled security, dynamic — filtered at BlueID (contract 8.2).</summary>
 public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor, bool Ownerless = false) : IRequest<GroupListDto>
@@ -42,18 +42,20 @@ public sealed record ListGroups(string? Type, string? Search, int Top, string? C
 
 public static class GroupCaps
 {
-    /// <summary>Create, edit, delete, owners (B-14) and group licences (B-12) are in /admin/v1 (contract 1.23); restoring a deleted group since 1.25 (B-19).</summary>
-    public static GroupCapabilities For(ICurrentAdmin admin, bool adminApi)
+    /// <summary>Create, edit, delete, owners (B-14) and group licences (B-12) are in /admin/v1 (contract 1.23); restoring a deleted group since 1.25 (B-19).
+    /// An admin of some units has them on the groups of those units (contract 1.48, B-40), never the licences.</summary>
+    public static GroupCapabilities For(ICurrentAdmin admin, bool adminApi, DirectoryGroup? group = null)
     {
-        Capability AdminApi(Permission p) => adminApi ? new(admin.Has(p), null) : new(false, "B-02");
+        var write = group is null ? admin.HasInUnit(Permission.GroupsWrite) : UnitRules.MayCreateIn(admin, group.OrgUnitId, Permission.GroupsWrite);
+        Capability AdminApi(bool allowed) => adminApi ? new(allowed, null) : new(false, "B-02");
         return new(
-            Create: AdminApi(Permission.GroupsWrite),
-            Edit: AdminApi(Permission.GroupsWrite),
-            Delete: AdminApi(Permission.GroupsWrite),
-            Restore: AdminApi(Permission.GroupsWrite),
-            Members: new(admin.Has(Permission.GroupsWrite), null),
-            Owners: AdminApi(Permission.GroupsWrite),
-            Licenses: AdminApi(Permission.LicensesWrite));
+            Create: AdminApi(write),
+            Edit: AdminApi(write),
+            Delete: AdminApi(write),
+            Restore: AdminApi(write),
+            Members: new(write, null),
+            Owners: AdminApi(write),
+            Licenses: AdminApi(admin.Has(Permission.LicensesWrite)));
     }
 }
 
@@ -143,12 +145,14 @@ public sealed class GetGroupHandler(IBlueIdDirectory directory, IBlueIdAdmin blu
         var members = directory.GroupMembersAsync(r.Id, r.MembersCursor, ct);
         var owners = directory.GroupOwnersAsync(r.Id, ct);
         var licenses = blueIdAdmin.ListGroupLicensesAsync(r.Id, ct);
+        var units = g.OrgUnitId is null ? null : blueIdAdmin.ListOrgUnitsAsync(ct);
         await Task.WhenAll(members, owners, licenses);
         return new GroupDetailDto(g,
             SourceDto.From(Systems.BlueId, members.Result.Map<IReadOnlyList<GroupMember>>(p => p.Items)), members.Result.Value?.NextCursor,
             SourceDto.From(Systems.BlueId, owners.Result.Map<IReadOnlyList<GroupMember>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, licenses.Result),
-            GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
+            GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled, g),
+            units is null ? null : (await units).Value?.FirstOrDefault(u => u.Id == g.OrgUnitId)?.Name);
     }
 }
 
@@ -172,10 +176,10 @@ public sealed class ChangeGroupMemberHandler(IBlueIdDirectory directory) : IRequ
 
 // ---------- create, edit, delete, owners, licences (contract 1.23: B-14, B-12) ----------
 
-public sealed record CreateGroup(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility)
-    : IRequest<DirectoryGroup>;
+public sealed record CreateGroup(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility,
+    string? OrgUnitId = null) : IRequest<DirectoryGroup>;
 
-public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<CreateGroup, DirectoryGroup>
+public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<CreateGroup, DirectoryGroup>
 {
     private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal) { "SECURITY", "DISTRIBUTION", "MAIL_SECURITY" };
 
@@ -188,10 +192,14 @@ public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
         if (r.Membership is not ("ASSIGNED" or "DYNAMIC")) throw AppException.Invalid("group_membership_invalid", "membership");
         if (r.Membership == "DYNAMIC") GroupRules.Rule(r.DynamicRule);
         else if (!string.IsNullOrEmpty(r.DynamicRule)) throw AppException.Invalid("dynamic_rule_not_dynamic", "dynamicRule");
+        // An admin of some units adds groups there only, and a rule would look at the whole organization (contract 1.48, 8.7).
+        var unit = Blank(r.OrgUnitId);
+        if (!UnitRules.MayCreateIn(admin, unit, Permission.GroupsWrite)) throw new AppException(403, "org_unit_outside_scope", field: "orgUnitId");
+        if (r.Membership == "DYNAMIC" && !admin.Has(Permission.GroupsWrite)) throw new AppException(403, "group_rule_tenant_wide", field: "membership");
         // Mail-enabled kinds need an address on one of the tenant's verified domains; a security group has none.
         var mail = r.Type == "SECURITY" ? null : await GroupRules.AddressAsync(directory, r.MailLocalPart, r.Domain, ct);
         return (await blueIdAdmin.CreateGroupAsync(new NewGroup(r.DisplayName.Trim(), r.Type, Blank(r.Description), mail, r.Membership,
-            r.Membership == "DYNAMIC" ? r.DynamicRule!.Trim() : null, r.Visibility), ct)).OrThrow();
+            r.Membership == "DYNAMIC" ? r.DynamicRule!.Trim() : null, r.Visibility, unit), ct)).OrThrow();
     }
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

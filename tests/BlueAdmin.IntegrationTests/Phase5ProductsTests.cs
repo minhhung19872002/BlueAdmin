@@ -461,8 +461,10 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
         (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/guest-invitations", new { values = new { whoMayInvite = "MEMBERS", domainMode = "ALLOW", domains = new[] { "partner.example" } } }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         fx.BlueId.Policies[BlueAdminFixture.TenantA + "/guest-invitations"]["whoMayInvite"]!.GetValue<string>().Should().Be("MEMBERS");
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/guest-invitations", new { values = new { ownersMayInvite = true } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        fx.BlueId.Policies[BlueAdminFixture.TenantA + "/guest-invitations"]["ownersMayInvite"]!.GetValue<bool>().Should().BeTrue();
         (await fx.AuditCountAsync("policy.guest-invitations.update", "guest-invitations")).Should().BeGreaterThan(0);
-        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/guest-invitations", new { values = new { whoMayInvite = "ADMINS", domainMode = "ALL", domains = Array.Empty<string>() } }))
+        (await b.SendAsync(HttpMethod.Put, "/api/settings/security/blueid/guest-invitations", new { values = new { whoMayInvite = "ADMINS", ownersMayInvite = false, domainMode = "ALL", domains = Array.Empty<string>() } }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Self-service password reset (contract 1.25, B-20): BlueID checks the values; only the members of chosen groups.

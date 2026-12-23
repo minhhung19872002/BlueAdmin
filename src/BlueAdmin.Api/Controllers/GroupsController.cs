@@ -15,12 +15,12 @@ namespace BlueAdmin.Api.Controllers;
 public sealed class GroupsController(ISender mediator) : ControllerBase
 {
     [HttpGet]
-    [RequirePermission(Permission.GroupsRead)]
+    [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
     public Task<GroupListDto> List([FromQuery] string? type = null, [FromQuery] string? search = null, [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool ownerless = false, CancellationToken ct = default) =>
         mediator.Send(new ListGroups(type, search, top, cursor, ownerless), ct);
 
     [HttpGet("export")]
-    [RequirePermission(Permission.GroupsRead)]
+    [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
     public async Task<IActionResult> Export([FromQuery] string? type = null, [FromQuery] string? search = null, CancellationToken ct = default)
     {
         var csv = await mediator.Send(new ExportGroups(type, search), ct);
@@ -63,45 +63,50 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     public Task<BlueAdmin.Application.Features.Users.OperationDto> NotifyOwnerless(CancellationToken ct) => mediator.Send(new NotifyOwnerlessGroups(), ct);
 
     [HttpGet("{id}/expiration")]
-    [RequirePermission(Permission.GroupsRead)]
+    [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
     public Task<SourceDto<GroupExpiration>> Expiration(string id, CancellationToken ct) => mediator.Send(new GetGroupExpiration(id), ct);
 
     public sealed record RenewBody(string? DisplayName);
 
     [HttpPost("{id}/renew")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<GroupExpiration> Renew(string id, [FromBody] RenewBody? b, CancellationToken ct) => mediator.Send(new RenewGroup(id, b?.DisplayName), ct);
 
     [HttpGet("{id}")]
-    [RequirePermission(Permission.GroupsRead)]
+    [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
     public Task<GroupDetailDto> Get(string id, [FromQuery] string? membersCursor = null, CancellationToken ct = default) => mediator.Send(new GetGroup(id, membersCursor), ct);
 
-    public sealed record CreateBody(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility);
+    public sealed record CreateBody(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility, string? OrgUnitId);
 
     [HttpPost]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<DirectoryGroup> Create([FromBody] CreateBody b, CancellationToken ct) =>
-        mediator.Send(new CreateGroup(b.DisplayName, b.Type, b.Description, b.MailLocalPart, b.Domain, b.Membership, b.DynamicRule, b.Visibility), ct);
+        mediator.Send(new CreateGroup(b.DisplayName, b.Type, b.Description, b.MailLocalPart, b.Domain, b.Membership, b.DynamicRule, b.Visibility, b.OrgUnitId), ct);
+
+    /// <summary>Units an admin of some units may add groups to (docs/11 M-144).</summary>
+    [HttpGet("units")]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
+    public Task<SourceDto<IReadOnlyList<OrgUnit>>> Units(CancellationToken ct) => mediator.Send(new BlueAdmin.Application.Features.Users.GetUserUnits(Permission.GroupsWrite), ct);
 
     public sealed record UpdateBody(string? DisplayName, string? Description, string? Visibility, string? DynamicRule, string? MailLocalPart, string? Domain);
 
     [HttpPatch("{id}")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<DirectoryGroup> Update(string id, [FromBody] UpdateBody b, CancellationToken ct) =>
         mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule, b.MailLocalPart, b.Domain), ct);
 
     public sealed record AliasBody(string? MailLocalPart, string? Domain);
 
     [HttpPost("{id}/aliases")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<DirectoryGroup> AddAlias(string id, [FromBody] AliasBody b, CancellationToken ct) => mediator.Send(new AddGroupAlias(id, b.MailLocalPart, b.Domain), ct);
 
     [HttpDelete("{id}/aliases/{address}")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<DirectoryGroup> RemoveAlias(string id, string address, CancellationToken ct) => mediator.Send(new RemoveGroupAlias(id, address), ct);
 
     [HttpDelete("{id}")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
         await mediator.Send(new DeleteGroup(id), ct);
@@ -110,15 +115,15 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
 
     /// <summary>Deleted groups BlueID keeps for 30 days (contract 1.25, B-19).</summary>
     [HttpGet("deleted")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<SourceDto<IReadOnlyList<DeletedGroup>>> Deleted(CancellationToken ct) => mediator.Send(new GetDeletedGroups(), ct);
 
     [HttpPost("{id}/restore")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<RestoredGroup> Restore(string id, CancellationToken ct) => mediator.Send(new RestoreGroup(id), ct);
 
     [HttpDelete("{id}/permanent")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public async Task<IActionResult> DeletePermanently(string id, CancellationToken ct)
     {
         await mediator.Send(new DeleteGroupPermanently(id), ct);
@@ -128,7 +133,7 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     public sealed record OwnerBody(string UserId);
 
     [HttpPost("{id}/owners")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public async Task<IActionResult> AddOwner(string id, [FromBody] OwnerBody body, CancellationToken ct)
     {
         await mediator.Send(new ChangeGroupOwner(id, body.UserId, true), ct);
@@ -136,7 +141,7 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     }
 
     [HttpDelete("{id}/owners/{userId}")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public async Task<IActionResult> RemoveOwner(string id, string userId, CancellationToken ct)
     {
         await mediator.Send(new ChangeGroupOwner(id, userId, false), ct);
@@ -156,7 +161,7 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     public sealed record MemberBody(string Type, string Id);
 
     [HttpPost("{id}/members")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public async Task<IActionResult> AddMember(string id, [FromBody] MemberBody body, CancellationToken ct)
     {
         await mediator.Send(new ChangeGroupMember(id, body.Type, body.Id, true), ct);
@@ -164,7 +169,7 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     }
 
     [HttpDelete("{id}/members/{memberId}")]
-    [RequirePermission(Permission.GroupsWrite)]
+    [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public async Task<IActionResult> RemoveMember(string id, string memberId, CancellationToken ct)
     {
         await mediator.Send(new ChangeGroupMember(id, "user", memberId, false), ct);

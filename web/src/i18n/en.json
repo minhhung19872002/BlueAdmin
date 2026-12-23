@@ -488,7 +488,7 @@
     "org_unit_name_invalid": "Enter a unit name (up to 128 characters).",
     "org_unit_name_taken": "A unit with this name is already there.",
     "org_unit_cycle": "A unit cannot go inside itself or one of its own units.",
-    "org_unit_not_empty": "Move the people and units out of this unit first.",
+    "org_unit_not_empty": "Move the people, groups and units out of this unit first.",
     "scope_not_allowed": "This role cannot be limited to a unit.",
     "migration_app_refused": "The source refused the app: check the IDs, the secret and the admin consent",
     "migration_connection_failed": "Could not reach the source",
@@ -571,7 +571,9 @@
     "support_request_expired": "This request has expired.",
     "support_request_not_approved": "The organization has not approved this session.",
     "support_request_used": "This session was already opened.",
-    "support_approval_required": "The organization now approves support sessions first. Send the request again."
+    "support_approval_required": "The organization now approves support sessions first. Send the request again.",
+    "group_rule_tenant_wide": "A membership rule looks at the whole organization. Ask an admin of the whole organization to set it.",
+    "too_many_groups": "Change at most 100 groups at a time."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1091,7 +1093,10 @@
     "general": "General",
     "viewMembers": "View owners and members",
     "description": "Description",
-    "addressesHelp": "Mail sent to any of these addresses reaches the members of the group. To change the primary address, use Edit group."
+    "addressesHelp": "Mail sent to any of these addresses reaches the members of the group. To change the primary address, use Edit group.",
+    "unit": "Administrative unit",
+    "unitHelp": "Admins of this unit manage the group.",
+    "unitNotice": "Your admin role covers only the groups of: {{units}}."
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",
@@ -1579,7 +1584,11 @@
         "modeBLOCK": "Any domain except these",
         "domains": "Domains",
         "domainsHelp": "Subdomains are included. Up to 500.",
-        "domainsRule": "Add at least one domain"
+        "domainsRule": "Add at least one domain",
+        "owners": "Group owners may invite guests to the groups they own",
+        "ownersADMINS": "Owners invite from their account portal; the guest joins the group at once.",
+        "ownersMEMBERS": "Everyone may already invite guests.",
+        "ownersNOBODY": "Nobody may invite guests, group owners included."
       },
       "profileFields": {
         "title": "Pronouns and name pronunciation",
@@ -2223,7 +2232,7 @@
     "export": "Export contacts"
   },
   "orgUnits": {
-    "help": "An administrative unit groups people, for example by branch or department. An admin role given for a unit covers only its people.",
+    "help": "An administrative unit groups people, for example by branch or department. An admin role given for a unit covers only its people and groups.",
     "add": "Add a unit",
     "empty": "No administrative units",
     "name": "Name",
@@ -2241,11 +2250,17 @@
     "removeName": "Remove {{name}}",
     "moreMembers": "Only the first 100 people are shown.",
     "admins": "Admins of this unit",
-    "adminsHelp": "Their role covers only the people of this unit.",
+    "adminsHelp": "Their role covers only the people and groups of this unit.",
     "role": "Role",
     "adminPerson": "Person",
     "assign": "Assign",
-    "noAdmins": "No admins for this unit"
+    "noAdmins": "No admins for this unit",
+    "groups": "Groups",
+    "groupsHelp": "The unit's admins manage these groups. The members stay the same. A group is in one unit at most: adding it here takes it out of its other unit.",
+    "findGroup": "Find a group",
+    "addGroup": "Add group",
+    "noGroups": "No groups in this unit.",
+    "moreGroups": "Only the first 200 groups are shown."
   },
   "migration": {
     "help": "Bring mail, calendars, contacts, rules and signatures over from Microsoft 365 or Google Workspace into BlueMail. A connection reads the source with an app you register there; each batch lists who moves to which BlueMail mailbox. Running a batch again copies only what is new or changed. Nothing is changed at the source.",

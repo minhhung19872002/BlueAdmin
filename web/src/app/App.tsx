@@ -243,15 +243,15 @@ function SignedInApp() {
     );
   const data = me.data;
   const unitsOnly = !data.isTenantAdmin && !data.permissions.includes("Operator");
-  if (unitsOnly && !canInUnits(data, "UsersRead"))
+  if (unitsOnly && !canInUnits(data, "UsersRead") && !canInUnits(data, "GroupsRead"))
     return <NoAccessPage />;
 
   return (
     <AppShell me={data}>
       <Suspense fallback={<Spin className="ba-page" />}>
         <Routes>
-          {/* A role over some units only opens the people of those units; the home cards are about the whole organization. */}
-          <Route path="/" element={unitsOnly ? <Navigate to="/users" replace /> : <HomePage me={data} />} />
+          {/* A role over some units only opens the people and groups of those units; the home cards are about the whole organization. */}
+          <Route path="/" element={unitsOnly ? <Navigate to={canInUnits(data, "UsersRead") ? "/users" : "/groups"} replace /> : <HomePage me={data} />} />
           <Route path="/api-access" element={<ApiAccessPage />} />
           {data.permissions.includes("AdminCenter") && (
             <>
@@ -278,9 +278,17 @@ function SignedInApp() {
               <Route path="/users/contacts" element={<ContactsPage />} />
             </>
           )}
-          {data.permissions.includes("GroupsRead") && (
+          {canInUnits(data, "GroupsRead") && (
             <>
               <Route path="/groups" element={<GroupsPage me={data} />} />
+              <Route path="/groups/:id" element={<GroupsPage me={data} />} />
+            </>
+          )}
+          {canInUnits(data, "GroupsWrite") && (
+            <Route path="/groups/deleted" element={<DeletedGroupsPage me={data} />} />
+          )}
+          {data.permissions.includes("GroupsRead") && (
+            <>
               <Route
                 path="/groups/resources"
                 element={<ResourcesPage me={data} />}
@@ -288,10 +296,6 @@ function SignedInApp() {
               <Route path="/groups/shared-mailboxes" element={<ResourcesPage me={data} view="sharedMailboxes" />} />
               <Route path="/groups/policies" element={<GroupPoliciesPage />} />
               <Route path="/groups/sites" element={<SitesPage />} />
-              {data.permissions.includes("GroupsWrite") && (
-                <Route path="/groups/deleted" element={<DeletedGroupsPage me={data} />} />
-              )}
-              <Route path="/groups/:id" element={<GroupsPage me={data} />} />
             </>
           )}
           {data.permissions.includes("RolesRead") && (

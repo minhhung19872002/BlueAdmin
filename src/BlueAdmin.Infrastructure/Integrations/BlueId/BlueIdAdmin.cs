@@ -392,6 +392,7 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             ["membership"] = group.Membership, ["dynamicRule"] = group.DynamicRule,
         };
         if (group.Visibility is not null) body["visibility"] = group.Visibility;
+        if (group.OrgUnitId is not null) body["orgUnitId"] = group.OrgUnitId;
         return body;
     }
 
@@ -403,6 +404,10 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
             new AuditInfo("group.update", "group", id, displayName, changes.TryGetValue("mail", out var mail)
                 ? new Dictionary<string, string> { ["fields"] = string.Join(",", changes.Keys), ["mail"] = mail?.ToString() ?? "" }
                 : new Dictionary<string, string> { ["fields"] = string.Join(",", changes.Keys) }), ct)).As<DirectoryGroup>();
+
+    public async Task<SourceResult<DirectoryGroup>> SetGroupOrgUnitAsync(string id, string? orgUnitId, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/groups/" + Q(id) + "/org-unit", new { orgUnitId },
+            new AuditInfo("group.orgUnit.set", "group", id, displayName, new Dictionary<string, string> { ["orgUnitId"] = orgUnitId ?? "" }), ct)).As<DirectoryGroup>();
 
     public async Task<SourceResult<bool>> DeleteGroupAsync(string id, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Delete, "/groups/" + Q(id), null, new AuditInfo("group.delete", "group", id, displayName), ct)).AsDone();

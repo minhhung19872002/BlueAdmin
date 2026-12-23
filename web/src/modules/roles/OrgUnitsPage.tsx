@@ -26,6 +26,7 @@ import {
 } from "../../api/orgUnits";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
+import { GroupPicker } from "../../components/GroupPicker";
 import { UserPicker } from "../../components/UserPicker";
 
 const ROOT = "__root";
@@ -173,6 +174,7 @@ function OrgUnitDrawer({
   const d = useOrgUnit(id);
   const m = useOrgUnitMutations();
   const [people, setPeople] = useState<string[]>([]);
+  const [group, setGroup] = useState<string>();
   const [role, setRole] = useState<string>();
   const [adminId, setAdminId] = useState<string>();
   const data = d.data;
@@ -331,6 +333,75 @@ function OrgUnitDrawer({
           {data.membersNextCursor && (
             <Typography.Text type="secondary">
               {t("orgUnits.moreMembers")}
+            </Typography.Text>
+          )}
+
+          <Typography.Title level={2} className="ba-h3">
+            {t("orgUnits.groups")}
+          </Typography.Title>
+          <Typography.Paragraph type="secondary">
+            {t("orgUnits.groupsHelp")}
+          </Typography.Paragraph>
+          {!data.groups.ok && (
+            <SourceState result={data.groups} systemName={t("systems.ID")} />
+          )}
+          {data.canEditGroups && (
+            <Space.Compact block className="ba-gap">
+              <GroupPicker
+                value={group}
+                onChange={setGroup}
+                label={t("orgUnits.findGroup")}
+                without={(data.groups.value ?? []).map((g) => g.id)}
+              />
+              <Button
+                disabled={!group}
+                loading={m.groups.isPending}
+                onClick={() =>
+                  void m.groups
+                    .mutateAsync({ id, add: [group!] })
+                    .then(() => setGroup(undefined), fail)
+                }
+              >
+                {t("orgUnits.addGroup")}
+              </Button>
+            </Space.Compact>
+          )}
+          {data.groups.ok && (
+            <List
+              dataSource={data.groups.value ?? []}
+              locale={{ emptyText: t("orgUnits.noGroups") }}
+              renderItem={(g) => (
+                <List.Item
+                  actions={
+                    data.canEditGroups
+                      ? [
+                          <Button
+                            key="remove"
+                            type="link"
+                            danger
+                            aria-label={t("orgUnits.removeName", {
+                              name: g.displayName,
+                            })}
+                            onClick={() =>
+                              void m.groups
+                                .mutateAsync({ id, remove: [g.id] })
+                                .catch(fail)
+                            }
+                          >
+                            {t("orgUnits.remove")}
+                          </Button>,
+                        ]
+                      : []
+                  }
+                >
+                  <List.Item.Meta title={g.displayName} description={g.mail} />
+                </List.Item>
+              )}
+            />
+          )}
+          {data.moreGroups && (
+            <Typography.Text type="secondary">
+              {t("orgUnits.moreGroups")}
             </Typography.Text>
           )}
 

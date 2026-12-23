@@ -22,7 +22,10 @@ public sealed record OrgUnitMember(string Id, string DisplayName, string UserPri
 public sealed record ScopedAdmin(string AssignmentId, string Role, string UserId, string? UserPrincipalName);
 
 public sealed record OrgUnitDetailDto(OrgUnitRow Unit, SourceDto<IReadOnlyList<OrgUnitMember>> Members, string? MembersNextCursor,
-    SourceDto<IReadOnlyList<ScopedAdmin>> Admins, IReadOnlyList<string> ScopableRoles, bool CanEdit);
+    SourceDto<IReadOnlyList<ScopedAdmin>> Admins, IReadOnlyList<string> ScopableRoles, bool CanEdit,
+    SourceDto<IReadOnlyList<OrgUnitGroup>> Groups, bool MoreGroups, bool CanEditGroups);
+
+public sealed record OrgUnitGroup(string Id, string DisplayName, string? Mail);
 
 public sealed record ListOrgUnits : IRequest<OrgUnitListDto>;
 
@@ -35,6 +38,8 @@ public sealed record UpdateOrgUnit(string Id, string? Name, string? ParentId, bo
 public sealed record DeleteOrgUnit(string Id) : IRequest<Unit>;
 
 public sealed record SetOrgUnitMembers(string Id, IReadOnlyList<string>? Add, IReadOnlyList<string>? Remove) : IRequest<Unit>;
+
+public sealed record SetOrgUnitGroups(string Id, IReadOnlyList<string>? Add, IReadOnlyList<string>? Remove) : IRequest<Unit>;
 
 public sealed record AssignScopedAdmin(string Id, string Role, string UserId) : IRequest<Unit>;
 
@@ -87,7 +92,12 @@ public sealed class GetOrgUnitHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory
         var membersTask = directory.ListUsersAsync(new UserQuery { Filter = $"orgUnitId eq {DirectoryFilter.Quote(r.Id)}", OrderBy = "displayName", Top = 100, Cursor = r.MembersCursor }, ct);
         var assignmentsTask = blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
         var rolesTask = blueIdAdmin.ListAdminRolesAsync(ct);
-        await Task.WhenAll(membersTask, assignmentsTask, rolesTask);
+        var groupsTask = blueIdAdmin.ListGroupsAsync(new UserQuery { Filter = $"orgUnitId eq {DirectoryFilter.Quote(r.Id)}", Top = 200 }, ct);
+        await Task.WhenAll(membersTask, assignmentsTask, rolesTask, groupsTask);
+        // A BlueID before contract 1.48 does not know the filter: groups have no unit there.
+        var groups = groupsTask.Result.State == SourceState.Rejected
+            ? SourceDto.Awaiting<IReadOnlyList<OrgUnitGroup>>(Systems.BlueId, "B-40")
+            : SourceDto.From(Systems.BlueId, groupsTask.Result.Map<IReadOnlyList<OrgUnitGroup>>(p => p.Items.Select(g => new OrgUnitGroup(g.Id, g.DisplayName, g.Mail)).ToList()));
         var members = membersTask.Result;
         return new OrgUnitDetailDto(
             unit,
@@ -97,7 +107,8 @@ public sealed class GetOrgUnitHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory
                 .Where(a => a.Scope == "ORG_UNIT" && a.OrgUnitId == r.Id && a.UserId is not null)
                 .Select(a => new ScopedAdmin(a.Id, a.Role, a.UserId!, a.UserPrincipalName)).ToList())),
             (rolesTask.Result.Value ?? []).Where(d => d.Source == "blueid" && d.Scopes.Contains("ORG_UNIT")).Select(d => d.Code).ToList(),
-            blueIdAdmin.AdminApiEnabled && admin.Has(Permission.OrgUnitsWrite));
+            blueIdAdmin.AdminApiEnabled && admin.Has(Permission.OrgUnitsWrite),
+            groups, groupsTask.Result.Value?.NextCursor is not null, groups.Ok && admin.Has(Permission.GroupsWrite));
     }
 }
 
@@ -149,6 +160,26 @@ public sealed class SetOrgUnitMembersHandler(IBlueIdAdmin blueIdAdmin) : IReques
         // A person is in one unit at most (BlueID orgUnitId): adding moves them here, removing leaves them in none.
         foreach (var id in add) (await blueIdAdmin.SetUserOrgUnitAsync(id, r.Id, null, ct)).OrThrow();
         foreach (var id in remove) (await blueIdAdmin.SetUserOrgUnitAsync(id, null, null, ct)).OrThrow();
+        return Unit.Value;
+    }
+}
+
+public sealed class SetOrgUnitGroupsHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<SetOrgUnitGroups, Unit>
+{
+    public async Task<Unit> Handle(SetOrgUnitGroups r, CancellationToken ct)
+    {
+        var add = (r.Add ?? []).Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.Ordinal).ToList();
+        var remove = (r.Remove ?? []).Where(i => !string.IsNullOrWhiteSpace(i)).Distinct(StringComparer.Ordinal).ToList();
+        if (add.Count + remove.Count == 0) throw AppException.Invalid("no_changes");
+        if (add.Count + remove.Count > SetOrgUnitMembersHandler.Max) throw AppException.Invalid("too_many_groups", "add");
+        await OrgUnitTree.FindAsync(blueIdAdmin, r.Id, ct);
+        foreach (var (id, unit) in add.Select(i => (i, (string?)r.Id)).Concat(remove.Select(i => (i, (string?)null))))
+        {
+            var group = (await blueIdAdmin.GetGroupAsync(id, ct)).OrThrow();
+            // Someone else may have moved the group since the list was read.
+            if (unit is null && group.OrgUnitId != r.Id) continue;
+            (await blueIdAdmin.SetGroupOrgUnitAsync(id, unit, group.DisplayName, ct)).OrThrow();
+        }
         return Unit.Value;
     }
 }
