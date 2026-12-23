@@ -573,7 +573,14 @@
     "support_request_used": "Phiên này đã được mở.",
     "support_approval_required": "Tổ chức vừa bật duyệt phiên hỗ trợ. Hãy gửi lại yêu cầu.",
     "group_rule_tenant_wide": "Quy tắc thành viên xét cả tổ chức. Hãy nhờ quản trị viên của cả tổ chức đặt.",
-    "too_many_groups": "Mỗi lần đổi tối đa 100 nhóm."
+    "too_many_groups": "Mỗi lần đổi tối đa 100 nhóm.",
+    "logo_too_large": "Logo lớn hơn 256 KB.",
+    "theme_not_found": "Chủ đề này không còn nữa.",
+    "theme_name_invalid": "Nhập tên tối đa 64 ký tự.",
+    "theme_groups_invalid": "Chọn từ 1 đến 20 nhóm.",
+    "theme_order_invalid": "Danh sách chủ đề vừa thay đổi. Hãy thử lại.",
+    "theme_limit": "Mỗi tổ chức có tối đa năm chủ đề.",
+    "theme_name_taken": "Đã có chủ đề khác mang tên này."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1667,7 +1674,8 @@
       "helpdeskNone": "Chưa đặt: người dùng thấy hỗ trợ của nhà cung cấp",
       "httpsRule": "Dùng địa chỉ https://",
       "adoptionScore": "Điểm áp dụng",
-      "adoptionScoreHelp": "Tắt: không ai thấy trang Điểm áp dụng và BlueAdmin ngừng đọc dữ liệu áp dụng từ các sản phẩm. Báo cáo sử dụng vẫn còn."
+      "adoptionScoreHelp": "Tắt: không ai thấy trang Điểm áp dụng và BlueAdmin ngừng đọc dữ liệu áp dụng từ các sản phẩm. Báo cáo sử dụng vẫn còn.",
+      "logo-dark": "Logo cho nền tối"
     },
     "sender": {
       "title": "Thư thông báo từ tên miền của bạn",
@@ -1716,7 +1724,8 @@
       "reportPrivacy": "Ẩn tên trong báo cáo sử dụng.",
       "adoptionScore": "Hiện hoặc ẩn điểm áp dụng.",
       "sender": "Gửi thông báo từ địa chỉ thuộc tên miền của bạn.",
-      "supportAccess": "Duyệt phiên hỗ trợ trước khi mở."
+      "supportAccess": "Duyệt phiên hỗ trợ trước khi mở.",
+      "themes": "Màu và logo cho người của một số nhóm."
     }
   },
   "health": {
@@ -3227,5 +3236,23 @@
       "EXPIRED": "Hết hạn",
       "STARTED": "Đã mở phiên"
     }
+  },
+  "themes": {
+    "title": "Chủ đề riêng",
+    "help": "Người trong các nhóm này thấy màu và logo của chủ đề trong các ứng dụng Blue. Ai thuộc nhiều chủ đề thì nhận chủ đề đứng trước. Trang đăng nhập vẫn dùng thương hiệu của tổ chức.",
+    "none": "Chưa có chủ đề riêng: mọi người thấy thương hiệu của tổ chức.",
+    "noGroups": "Không còn nhóm nào: không ai nhận chủ đề này.",
+    "add": "Thêm chủ đề",
+    "name": "Tên chủ đề",
+    "colorHelp": "Chữ trắng phải đọc được trên màu này.",
+    "groups": "Nhóm",
+    "groupsHelp": "Tối đa 20 nhóm; tính cả người trong nhóm con.",
+    "logos": "Logo",
+    "logosHelp": "PNG, tối đa 256 KB. Không có logo thì chủ đề dùng logo của tổ chức.",
+    "up": "Đưa {{name}} lên",
+    "down": "Đưa {{name}} xuống",
+    "deleteName": "Xoá {{name}}",
+    "deleteTitle": "Xoá chủ đề {{name}}?",
+    "deleteBody": "Người của chủ đề sẽ thấy chủ đề kế tiếp phù hợp, hoặc thương hiệu của tổ chức."
   }
 }

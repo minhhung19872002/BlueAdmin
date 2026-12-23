@@ -273,9 +273,29 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<TenantBranding>> SetBrandingImageAsync(string kind, string? base64, CancellationToken ct)
     {
         var path = "/branding/" + Q(kind);
-        object body = kind == "logo" ? new { png = base64 } : new { image = base64 };
+        object body = kind is "logo" or "logo-dark" ? new { png = base64 } : new { image = base64 };
         var audit = new AuditInfo(base64 is null ? "org.branding." + kind + ".remove" : "org.branding." + kind + ".set", "org", kind, kind);
         return (base64 is null ? await Send(HttpMethod.Delete, path, null, audit, ct) : await Send(HttpMethod.Put, path, body, audit, ct)).As<TenantBranding>();
+    }
+
+    public async Task<SourceResult<IReadOnlyList<BrandingTheme>>> ListThemesAsync(CancellationToken ct) =>
+        (await Send(HttpMethod.Get, "/branding/themes", null, null, ct)).AsItems<BrandingTheme>();
+
+    public async Task<SourceResult<BrandingTheme>> SaveThemeAsync(string? id, string name, string accentColor, IReadOnlyList<string> groupIds, CancellationToken ct) =>
+        (await Send(id is null ? HttpMethod.Post : HttpMethod.Put, "/branding/themes" + (id is null ? "" : "/" + Q(id)), new { name, accentColor, groupIds },
+            new AuditInfo(id is null ? "org.theme.create" : "org.theme.update", "theme", id ?? name, name, new Dictionary<string, string> { ["groups"] = string.Join(",", groupIds) }), ct)).As<BrandingTheme>();
+
+    public async Task<SourceResult<bool>> DeleteThemeAsync(string id, string? name, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/branding/themes/" + Q(id), null, new AuditInfo("org.theme.delete", "theme", id, name), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> OrderThemesAsync(IReadOnlyList<string> ids, CancellationToken ct) =>
+        (await Send(HttpMethod.Put, "/branding/themes/order", new { ids }, new AuditInfo("org.theme.order", "theme", "order", null, new Dictionary<string, string> { ["ids"] = string.Join(",", ids) }), ct)).AsDone();
+
+    public async Task<SourceResult<bool>> SetThemeLogoAsync(string id, string kind, string? base64, CancellationToken ct)
+    {
+        var path = "/branding/themes/" + Q(id) + "/" + Q(kind);
+        var audit = new AuditInfo("org.theme." + kind + (base64 is null ? ".remove" : ".set"), "theme", id);
+        return (base64 is null ? await Send(HttpMethod.Delete, path, null, audit, ct) : await Send(HttpMethod.Put, path, new { png = base64 }, audit, ct)).AsDone();
     }
 
     public async Task<SourceResult<IReadOnlyList<AdminDomain>>> ListDomainsAsync(CancellationToken ct) =>

@@ -2458,6 +2458,57 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Adds_a_theme_for_a_group(int width, int height)
+    {
+        // docs/11 M-237 (BlueID contract 1.51).
+        var tag = "th" + Guid.NewGuid().ToString("N")[..6];
+        var data = fx.BlueId.Data;
+        var tenant = data.Tenants[Infrastructure.BlueAdminFixture.TenantA];
+        var group = data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, tag + " sales", "SECURITY", "ASSIGNED");
+        tenant.Themes.Clear();
+        tenant.Themes.Add(new Fakes.FakeTheme { Name = tag + " first", AccentColor = "#0b4f2a", GroupIds = [group.Id] });
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=themes");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add a theme" }).ClickAsync(new() { Timeout = 20_000 });
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a theme" });
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await drawer.GetByText("Choose 1 to 20 groups.").WaitForAsync(new() { Timeout = 20_000 });
+            await drawer.GetByLabel("Theme name").FillAsync(tag + " second");
+            await drawer.Locator(".ant-color-picker-trigger").ClickAsync();
+            await page.Locator(".ant-color-picker-hex-input input").FillAsync("7a1f3d");
+            await drawer.GetByLabel("Theme name").ClickAsync();
+            await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Groups" }).FillAsync(tag);
+            await page.Locator(".ant-select-item-option").Filter(new() { HasText = tag + " sales" }).ClickAsync();
+            await drawer.GetByLabel("Theme name").ClickAsync();
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            var saved = page.GetByRole(AriaRole.Dialog, new() { Name = tag + " second" });
+            await saved.GetByText("PNG, at most 256 KB").WaitForAsync(new() { Timeout = 20_000 });
+            tenant.Themes.Single(x => x.Name == tag + " second").AccentColor.Should().Be("#7a1f3d");
+            await saved.Locator("input[type=file]").Nth(1).SetInputFilesAsync(new FilePayload { Name = "dark.png", MimeType = "image/png", Buffer = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0] });
+            await saved.GetByRole(AriaRole.Button, new() { Name = "Remove Logo for dark backgrounds" }).WaitForAsync(new() { Timeout = 20_000 });
+            tenant.Themes.Single(x => x.Name == tag + " second").HasDarkLogo.Should().BeTrue();
+            await AssertAccessibleAsync(page, $"theme {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-theme.png") });
+            await saved.GetByRole(AriaRole.Button, new() { Name = "Close" }).ClickAsync();
+            var ordered = await page.RunAndWaitForResponseAsync(
+                () => page.GetByRole(AriaRole.Button, new() { Name = $"Move {tag} second up" }).ClickAsync(), r => r.Url.EndsWith("/themes/order", StringComparison.Ordinal));
+            ordered.Status.Should().Be(204);
+            tenant.Themes[0].Name.Should().Be(tag + " second");
+            await AssertAccessibleAsync(page, $"themes {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } list) await page.ScreenshotAsync(new() { Path = Path.Combine(list, $"{width}x{height}-themes.png") });
+        }
+        finally
+        {
+            tenant.Themes.Clear();
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Answers_a_license_request_and_lists_license_errors(int width, int height)
     {
         // docs/11 M-169, M-170.

@@ -145,7 +145,7 @@ public sealed class GetGroupHandler(IBlueIdDirectory directory, IBlueIdAdmin blu
         var members = directory.GroupMembersAsync(r.Id, r.MembersCursor, ct);
         var owners = directory.GroupOwnersAsync(r.Id, ct);
         var licenses = blueIdAdmin.ListGroupLicensesAsync(r.Id, ct);
-        var units = g.OrgUnitId is null ? null : blueIdAdmin.ListOrgUnitsAsync(ct);
+        var units = g.OrgUnitId is null ? null : Users.UnitRules.ReadAsync(blueIdAdmin, admin, ct);
         await Task.WhenAll(members, owners, licenses);
         return new GroupDetailDto(g,
             SourceDto.From(Systems.BlueId, members.Result.Map<IReadOnlyList<GroupMember>>(p => p.Items)), members.Result.Value?.NextCursor,

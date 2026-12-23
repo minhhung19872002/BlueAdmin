@@ -546,6 +546,11 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
             (await Json(logo)).GetProperty("brandingValue").GetProperty("value").GetProperty("hasLogo").GetBoolean().Should().BeTrue();
             (await b.SendAsync(HttpMethod.Delete, "/api/settings/profile/branding/logo")).StatusCode.Should().Be(HttpStatusCode.OK);
             tenant.Branding["hasLogo"]!.GetValue<bool>().Should().BeFalse();
+            (await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding/logo-dark", new { image = Convert.ToBase64String([.. Convert.FromBase64String(png), .. new byte[256 * 1024]]) }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest, "BlueID takes a logo of at most 256 KB");
+            var dark = await b.SendAsync(HttpMethod.Put, "/api/settings/profile/branding/logo-dark", new { image = png });
+            (await Json(dark)).GetProperty("brandingValue").GetProperty("value").GetProperty("hasDarkLogo").GetBoolean().Should().BeTrue();
+            (await b.SendAsync(HttpMethod.Delete, "/api/settings/profile/branding/logo-dark")).StatusCode.Should().Be(HttpStatusCode.OK);
 
             foreach (var (action, target) in new[] { ("org.profile.update", "profile"), ("org.branding.update", "branding"), ("org.branding.logo.set", "logo"), ("org.branding.logo.remove", "logo") })
                 (await fx.AuditCountAsync(action, target)).Should().BeGreaterThan(0, action);

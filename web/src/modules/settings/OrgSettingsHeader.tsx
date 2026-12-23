@@ -35,6 +35,7 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
         ['settings.profile.organization', 'organization'],
         ['settings.profile.helpdesk', 'organization'],
         ['settings.profile.branding', 'branding'],
+        ['themes.title', 'themes'],
         ['settings.profile.tiles', 'tiles'],
         ['settings.profile.reportPrivacy', 'reportPrivacy'],
         ['settings.profile.adoptionScore', 'adoptionScore'],

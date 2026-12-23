@@ -309,3 +309,4 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Nhóm trong đơn vị quản trị; quản trị viên theo đơn vị quản lý nhóm của đơn vị | `OrgUnitsPage`, `GroupsPage`, `CreateGroupDrawer`, `OrgUnits.cs`, `UnitScope` | `A_unit_admin_manages_only_the_groups_of_the_unit`, E2E `A_unit_groups_admin_adds_a_group_to_their_unit`, `Adds_an_administrative_unit_and_puts_a_person_in_it` |
 | Chủ nhóm được mời khách vào nhóm của mình | `GuestInvitationsForm` | `Phase5ProductsTests`, E2E `Limits_guest_invitations_to_partner_domains` |
 | Thay đổi gói đã hẹn | `BillingPage` (`PlannedChange`) | E2E `Shows_the_planned_changes_of_a_subscription` |
+| Chủ đề theo nhóm, logo nền tối | `OrgProfilePage` (`OrgThemesCard`) | `Phase11OrgThemesTests`; E2E `Adds_a_theme_for_a_group` |

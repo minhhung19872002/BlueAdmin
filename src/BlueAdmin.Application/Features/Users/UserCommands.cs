@@ -633,9 +633,9 @@ public sealed record GetUserUnits(Permission Permission = Permission.UsersWrite)
 
 public sealed class GetUserUnitsHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin) : IRequestHandler<GetUserUnits, SourceDto<IReadOnlyList<OrgUnit>>>
 {
-    /// <summary>BlueID answers with the organization's whole tree.</summary>
+    /// <summary>BlueID answers with the organization's whole tree, or not at all to a role that may not read it (<see cref="UnitRules.ReadAsync"/>).</summary>
     public async Task<SourceDto<IReadOnlyList<OrgUnit>>> Handle(GetUserUnits request, CancellationToken ct) =>
-        SourceDto.From(Systems.BlueId, (await blueIdAdmin.ListOrgUnitsAsync(ct)).Map<IReadOnlyList<OrgUnit>>(units =>
+        SourceDto.From(Systems.BlueId, (await UnitRules.ReadAsync(blueIdAdmin, admin, ct)).Map<IReadOnlyList<OrgUnit>>(units =>
             units.Where(u => UnitRules.MayCreateIn(admin, u.Id, request.Permission)).OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList()));
 }
 
@@ -643,6 +643,13 @@ internal static class UnitRules
 {
     public static bool MayCreateIn(ICurrentAdmin admin, string? unitId, Permission permission = Permission.UsersWrite) =>
         admin.Has(permission) || admin.UnitScope?.AllowsIn(permission, unitId) == true;
+
+    /// <summary>The organization's units. An admin of some units whose role may not read the tree gets those units, by the names me/admin-access gives.</summary>
+    public static async Task<SourceResult<IReadOnlyList<OrgUnit>>> ReadAsync(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, CancellationToken ct)
+    {
+        var units = await blueIdAdmin.ListOrgUnitsAsync(ct);
+        return units.State == SourceState.Forbidden && admin.UnitScope is { } scope ? SourceResult<IReadOnlyList<OrgUnit>>.Ok(scope.Named) : units;
+    }
 }
 
 public sealed record GetUserDomains : IRequest<SourceDto<IReadOnlyList<DirectoryDomain>>>;

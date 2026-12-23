@@ -146,6 +146,55 @@ public sealed class SettingsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.OrgProfileWrite)]
     public Task<OrgProfileDto> RemoveImage(string kind, CancellationToken ct) => mediator.Send(new SetBrandingImage(kind, null), ct);
 
+    /// <summary>Custom themes for groups (docs/11 M-237).</summary>
+    [HttpGet("profile/themes")]
+    [RequirePermission(Permission.SettingsRead)]
+    public Task<BlueAdmin.Application.Features.Common.SourceDto<IReadOnlyList<BlueAdmin.Application.Integrations.BlueId.BrandingTheme>>> Themes(CancellationToken ct) => mediator.Send(new GetOrgThemes(), ct);
+
+    public sealed record ThemeBody(string? Name, string? AccentColor, IReadOnlyList<string>? GroupIds);
+
+    [HttpPost("profile/themes")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<BlueAdmin.Application.Integrations.BlueId.BrandingTheme> AddTheme([FromBody] ThemeBody b, CancellationToken ct) => mediator.Send(new SaveOrgTheme(null, b.Name, b.AccentColor, b.GroupIds), ct);
+
+    [HttpPut("profile/themes/{id}")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public Task<BlueAdmin.Application.Integrations.BlueId.BrandingTheme> UpdateTheme(string id, [FromBody] ThemeBody b, CancellationToken ct) => mediator.Send(new SaveOrgTheme(id, b.Name, b.AccentColor, b.GroupIds), ct);
+
+    [HttpDelete("profile/themes/{id}")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public async Task<IActionResult> DeleteTheme(string id, CancellationToken ct)
+    {
+        await mediator.Send(new DeleteOrgTheme(id), ct);
+        return NoContent();
+    }
+
+    public sealed record ThemeOrderBody(IReadOnlyList<string>? Ids);
+
+    [HttpPut("profile/themes/order")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public async Task<IActionResult> OrderThemes([FromBody] ThemeOrderBody b, CancellationToken ct)
+    {
+        await mediator.Send(new OrderOrgThemes(b.Ids), ct);
+        return NoContent();
+    }
+
+    [HttpPut("profile/themes/{id}/{kind}")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public async Task<IActionResult> SetThemeLogo(string id, string kind, [FromBody] ImageBody body, CancellationToken ct)
+    {
+        await mediator.Send(new SetOrgThemeLogo(id, kind, string.IsNullOrEmpty(body.Image) ? throw Application.Abstractions.AppException.Invalid("image_invalid", "image") : body.Image), ct);
+        return NoContent();
+    }
+
+    [HttpDelete("profile/themes/{id}/{kind}")]
+    [RequirePermission(Permission.OrgProfileWrite)]
+    public async Task<IActionResult> RemoveThemeLogo(string id, string kind, CancellationToken ct)
+    {
+        await mediator.Send(new SetOrgThemeLogo(id, kind, null), ct);
+        return NoContent();
+    }
+
     [HttpPut("profile/prefs")]
     [RequirePermission(Permission.OrgProfileWrite)]
     public Task<OrgProfileDto> UpdatePrefs([FromBody] UpdateOrgPrefs body, CancellationToken ct) => mediator.Send(body, ct);

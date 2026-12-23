@@ -193,6 +193,16 @@ public sealed class Phase11UnitAdminsTests(BlueAdminFixture fx)
         (await b.SendAsync(HttpMethod.Post, unitPath + "/groups", new { add = new[] { theirs.Id } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         (await b.GetJsonAsync<JsonElement>("/api/groups/units")).GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()).Should().BeEquivalentTo(s.Inside.OrgUnitId, s.Below.OrgUnitId);
+        data.HideUnitTree = true;
+        try
+        {
+            (await b.GetJsonAsync<JsonElement>("/api/groups/units")).GetProperty("value").EnumerateArray().Select(u => u.GetProperty("name").GetString()).Should().Equal(["Sales " + s.Tag], "the role names its own unit");
+            (await b.GetJsonAsync<JsonElement>("/api/groups/" + ours.Id)).GetProperty("orgUnitName").GetString().Should().Be("Sales " + s.Tag);
+        }
+        finally
+        {
+            data.HideUnitTree = false;
+        }
         async Task<(HttpStatusCode Status, JsonElement Body)> CreateAsync(string? unit, string membership = "ASSIGNED")
         {
             var r = await b.SendAsync(HttpMethod.Post, "/api/groups", new { displayName = s.Tag + " new", type = "SECURITY", membership, dynamicRule = membership == "DYNAMIC" ? "department eq \"Sales\"" : null, orgUnitId = unit });

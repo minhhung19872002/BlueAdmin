@@ -11,6 +11,7 @@ import { Fact, Facts } from '../../components/Facts';
 import { ErrorView } from '../../components/Pages';
 import { BrandingForm, EditOrgModal } from './OrgForms';
 import { NotificationSenderCard } from './NotificationSender';
+import { OrgThemesCard } from './OrgThemes';
 
 /** Organization profile (spec 6.7): BlueID tenant data, custom launcher tiles and report privacy (BlueAdmin's own data). */
 export function OrgProfilePage() {
@@ -102,6 +103,7 @@ export function OrgProfilePage() {
         </>
       ),
     },
+    { key: 'themes', title: t('themes.title'), description: t('settings.desc.themes'), content: <OrgThemesCard canEdit={d!.branding.available} /> },
     {
       key: 'tiles',
       title: t('settings.profile.tiles'),

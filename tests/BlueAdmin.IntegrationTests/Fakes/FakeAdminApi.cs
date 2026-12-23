@@ -349,18 +349,19 @@ internal static class FakeAdminApi
                 branding[p.Name] = System.Text.Json.Nodes.JsonNode.Parse(p.Value.GetRawText());
             return Ok(branding.DeepClone());
         });
-        foreach (var image in new[] { "logo", "background" })
+        foreach (var image in new[] { "logo", "logo-dark", "background" })
         {
-            var key = image == "logo" ? "Logo" : "Background";
+            var key = image switch { "logo" => "Logo", "logo-dark" => "DarkLogo", _ => "Background" };
+            var version = image == "logo-dark" ? "darkLogoVersion" : image + "Version";
             a.MapPut("/branding/" + image, async (HttpContext ctx) =>
             {
                 var (c, err) = await AuthAsync(ctx, blueId, ["GLOBAL_ADMIN"]);
                 if (c is null) return err!;
                 var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
-                if (!b.TryGetProperty(image == "logo" ? "png" : "image", out var data) || data.GetString() is not { Length: > 0 }) return Fail(400, "validation_failed", "image");
+                if (!b.TryGetProperty(image != "background" ? "png" : "image", out var data) || data.GetString() is not { Length: > 0 }) return Fail(400, "validation_failed", "image");
                 var branding = blueId.Data.Tenants[c.Tid].Branding;
                 branding["has" + key] = true;
-                branding[image + "Version"] = branding[image + "Version"]!.GetValue<int>() + 1;
+                branding[version] = branding[version]!.GetValue<int>() + 1;
                 return Ok(branding.DeepClone());
             });
             a.MapDelete("/branding/" + image, async (HttpContext ctx) =>
@@ -371,6 +372,67 @@ internal static class FakeAdminApi
                 branding["has" + key] = false;
                 return Ok(branding.DeepClone());
             });
+        }
+        // Themes per group (contract 1.51).
+        async Task<IResult> OnThemes(HttpContext ctx, bool write, Func<Caller, FakeTenant, Task<IResult>> act)
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, write ? ["GLOBAL_ADMIN"] : ["GLOBAL_ADMIN", "GLOBAL_READER"]);
+            if (c is null) return err!;
+            var t = blueId.Data.Tenants[c.Tid];
+            return t.ThemesSupported ? await act(c, t) : Results.NotFound();
+        }
+        object ThemeJson(FakeTheme x) => new
+        {
+            id = x.Id, name = x.Name, accentColor = x.AccentColor, hasLogo = x.HasLogo, hasDarkLogo = x.HasDarkLogo, logoVersion = 1,
+            groups = x.GroupIds.Where(blueId.Data.Groups.ContainsKey).Select(g => new { id = g, displayName = blueId.Data.Groups[g].DisplayName }),
+        };
+        async Task<IResult> SaveTheme(HttpContext ctx, Caller c, FakeTenant t, FakeTheme? theme)
+        {
+            var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            var name = b.GetProperty("name").GetString()!;
+            var groups = b.GetProperty("groupIds").EnumerateArray().Select(g => g.GetString()!).ToList();
+            if (groups.Count is 0 or > 20 || groups.Any(g => !blueId.Data.Groups.TryGetValue(g, out var found) || found.TenantId != c.Tid)) return Fail(400, "theme_groups_invalid", "groupIds");
+            if (t.Themes.Any(x => x != theme && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))) return Fail(409, "theme_name_taken", "name");
+            if (theme is null && t.Themes.Count >= 5) return Fail(409, "theme_limit");
+            var created = theme is null;
+            if (theme is null) t.Themes.Add(theme = new FakeTheme { Name = name, AccentColor = "" });
+            (theme.Name, theme.AccentColor, theme.GroupIds) = (name, b.GetProperty("accentColor").GetString()!, groups);
+            return created ? Results.Json(ThemeJson(theme), statusCode: 201) : Ok(ThemeJson(theme));
+        }
+        a.MapGet("/branding/themes", async (HttpContext ctx) =>
+        {
+            return await OnThemes(ctx, false, (_, t) => Task.FromResult(Ok(t.Themes.Select(ThemeJson).ToList())));
+        });
+        a.MapPost("/branding/themes", async (HttpContext ctx) =>
+        {
+            return await OnThemes(ctx, true, (c, t) => SaveTheme(ctx, c, t, null));
+        });
+        a.MapPut("/branding/themes/order", async (HttpContext ctx) =>
+        {
+            return await OnThemes(ctx, true, async (_, t) =>
+            {
+                var ids = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("ids").EnumerateArray().Select(x => x.GetString()!).ToList();
+                if (!ids.Order(StringComparer.Ordinal).SequenceEqual(t.Themes.Select(x => x.Id).Order(StringComparer.Ordinal))) return Fail(400, "theme_order_invalid", "ids");
+                t.Themes.Sort((x, y) => ids.IndexOf(x.Id).CompareTo(ids.IndexOf(y.Id)));
+                return Results.NoContent();
+            });
+        });
+        a.MapPut("/branding/themes/{id}", (HttpContext ctx, string id) => OnThemes(ctx, true, (c, t) =>
+            t.Themes.Find(x => x.Id == id) is { } theme ? SaveTheme(ctx, c, t, theme) : Task.FromResult(Fail(404, "theme_not_found"))));
+        a.MapDelete("/branding/themes/{id}", (HttpContext ctx, string id) => OnThemes(ctx, true, (_, t) =>
+            Task.FromResult(t.Themes.RemoveAll(x => x.Id == id) == 1 ? Results.NoContent() : Fail(404, "theme_not_found"))));
+        foreach (var kind in new[] { "logo", "logo-dark" })
+        {
+            async Task<IResult> SetLogo(HttpContext ctx, string id, bool put) => await OnThemes(ctx, true, async (_, t) =>
+            {
+                if (t.Themes.Find(x => x.Id == id) is not { } theme) return Fail(404, "theme_not_found");
+                if (put && (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("png").GetString() is not { Length: > 0 }) return Fail(400, "validation_failed", "png");
+                if (kind == "logo") theme.HasLogo = put;
+                else theme.HasDarkLogo = put;
+                return Ok(ThemeJson(theme));
+            });
+            a.MapPut("/branding/themes/{id}/" + kind, (HttpContext ctx, string id) => SetLogo(ctx, id, true));
+            a.MapDelete("/branding/themes/{id}/" + kind, (HttpContext ctx, string id) => SetLogo(ctx, id, false));
         }
         var domainWriters = new[] { "GLOBAL_ADMIN", "DOMAIN_ADMIN" };
         object DomainJson(string name, bool verified, bool isDefault, string[] services) => new
@@ -968,8 +1030,8 @@ internal static class FakeAdminApi
         object OrgUnitJson(FakeOrgUnit o) => new { id = o.Id, parentId = o.ParentId, name = o.Name };
         a.MapGet("/org-units", async (HttpContext ctx) =>
         {
-            // The whole tree, also for someone who manages only some units (contract 1.43).
-            var (c, err) = await UserAuthAsync(ctx, blueId, RoleReaders);
+            // The whole tree, also for someone who manages the people or groups of only some units (contract 1.43, 1.48).
+            var (c, err) = await UserAuthAsync(ctx, blueId, blueId.Data.HideUnitTree ? ["GLOBAL_ADMIN"] : [.. RoleReaders, "GROUPS_ADMIN"]);
             if (c is null) return err!;
             return Ok(blueId.Data.OrgUnits.Values.Where(o => o.TenantId == c.Tid).Select(OrgUnitJson).ToList());
         });

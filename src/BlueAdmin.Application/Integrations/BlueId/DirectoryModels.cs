@@ -369,7 +369,15 @@ public sealed record TenantBranding
     public int LogoVersion { get; init; }
     public bool HasBackground { get; init; }
     public int BackgroundVersion { get; init; }
+
+    /// <summary>A logo for dark backgrounds (contract 1.51, B-43); null from an older BlueID.</summary>
+    public bool? HasDarkLogo { get; init; }
 }
+
+public sealed record ThemeGroup(string Id, string? DisplayName);
+
+/// <summary>GET /admin/v1/branding/themes (contract 1.51): the color and logos the people of some groups get in the Blue apps; the first that fits wins.</summary>
+public sealed record BrandingTheme(string Id, string Name, string? AccentColor, IReadOnlyList<ThemeGroup> Groups, bool HasLogo, bool HasDarkLogo);
 
 public sealed record BrandingChange(string? DisplayName, string? AccentColor, string? SignInMessage, string? TermsUrl, string? PrivacyUrl);
 

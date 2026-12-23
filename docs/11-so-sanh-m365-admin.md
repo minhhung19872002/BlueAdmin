@@ -39,12 +39,12 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 8 | 0 | 3 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 3 | 3 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
-| 12. Settings › Org settings › Organization profile | 2 | 2 | 0 | 1 | 0 | 5 |
+| 12. Settings › Org settings › Organization profile | 3 | 1 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 11 | 3 | 3 | 1 | 10 | 28 |
 | 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **162** | **29** | **13** | **28** | **71** | **303** |
+| **Tổng** | **163** | **28** | **13** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -341,7 +341,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-237 | Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) | Một phần | Thương hiệu BlueID (A-062, A-068); chưa có chủ đề theo nhóm, logo tối — chờ B-43 | L/microsoft-365/admin/setup/customize-your-organization-theme |
+| M-237 | Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) | Có | Thương hiệu BlueID (A-062, A-068), logo cho nền tối, tối đa năm chủ đề theo nhóm có thứ tự ưu tiên, màu và logo riêng (BlueID 1.51, B-43; 2026-12-23, E2E `Adds_a_theme_for_a_group`); tab Copilot Chat không áp dụng | L/microsoft-365/admin/setup/customize-your-organization-theme |
 | M-238 | Org settings > Organization profile — Custom tiles for Apps | Một phần | Ô lưu ở BlueAdmin, `GET /api/launcher/tiles` (A-068); BlueDrive, BlueOffice chưa hiện — BlueDrive: P-DRIVE-15; BlueOffice: P-OFFICE-14 | L/microsoft-365/admin/manage/customize-the-app-launcher |
 | M-239 | Org settings > Organization profile — Release preferences | Cố ý khác | A-068: sản phẩm phát hành theo nền tảng | L/microsoft-365/admin/manage/release-options-in-office-365 |
 | M-240 | Org settings > Organization profile — Send email notifications from your domain | Có | A-068; `Phase11NotificationSenderTests` | L/microsoft-365/admin/email/select-domain-to-use-for-email-from-microsoft-365-products |
@@ -536,7 +536,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-167 — Billing > Licenses — Turn apps and services on or off (chờ B-46)
   - M-195 — Domain properties — Add onmicrosoft domain / Make fallback domain (chờ B-48)
   - M-224 — Org settings > Services — People settings (chờ B-44)
-  - M-237 — Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) (chờ B-43)
 - **BlueMail**
   - M-085 — User pane > Mail tab — Read and manage permissions (chờ P-MAIL-19)
   - M-086 — User pane > Mail tab — Send as permissions (chờ P-MAIL-19)

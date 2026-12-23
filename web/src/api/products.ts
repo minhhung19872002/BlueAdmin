@@ -108,6 +108,18 @@ export interface Branding {
   privacyUrl: string | null;
   hasLogo: boolean;
   hasBackground: boolean;
+  /** Contract 1.51; missing from an older BlueID. */
+  hasDarkLogo?: boolean | null;
+}
+
+/** The color and logos the people of some groups get (BlueID contract 1.51). */
+export interface OrgTheme {
+  id: string;
+  name: string;
+  accentColor: string | null;
+  groups: { id: string; displayName: string | null }[];
+  hasLogo: boolean;
+  hasDarkLogo: boolean;
 }
 
 export interface OrgProfile {
@@ -187,6 +199,33 @@ export function useOrgAdmin() {
     }),
   };
 }
+
+/** Custom themes (docs/11 M-237), in order of precedence. */
+export function useOrgThemes() {
+  const qc = useQueryClient();
+  const base = '/api/settings/profile/themes';
+  // Waited for: the panel of a new theme opens on what the list then says.
+  const onSettled = () => qc.invalidateQueries({ queryKey: ['org-themes'] });
+  return {
+    list: useQuery({ queryKey: ['org-themes'], queryFn: ({ signal }) => http.get<Source<OrgTheme[]>>(base, signal) }),
+    save: useMutation({
+      mutationFn: (v: { id?: string; name: string; accentColor: string; groupIds: string[] }) => {
+        const body = { name: v.name, accentColor: v.accentColor, groupIds: v.groupIds };
+        return v.id ? http.put<OrgTheme>(`${base}/${enc(v.id)}`, body) : http.post<OrgTheme>(base, body);
+      },
+      onSettled,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(`${base}/${enc(id)}`), onSettled }),
+    order: useMutation({ mutationFn: (ids: string[]) => http.put<void>(`${base}/order`, { ids }), onSettled }),
+    logo: useMutation({
+      mutationFn: (v: { id: string; kind: LogoKind; image: string | null }) =>
+        v.image === null ? http.del<void>(`${base}/${enc(v.id)}/${v.kind}`) : http.put<void>(`${base}/${enc(v.id)}/${v.kind}`, { image: v.image }),
+      onSettled,
+    }),
+  };
+}
+
+export type LogoKind = 'logo' | 'logo-dark';
 
 export function useSaveOrgPrefs() {
   const qc = useQueryClient();

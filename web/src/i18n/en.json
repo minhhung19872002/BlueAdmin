@@ -573,7 +573,14 @@
     "support_request_used": "This session was already opened.",
     "support_approval_required": "The organization now approves support sessions first. Send the request again.",
     "group_rule_tenant_wide": "A membership rule looks at the whole organization. Ask an admin of the whole organization to set it.",
-    "too_many_groups": "Change at most 100 groups at a time."
+    "too_many_groups": "Change at most 100 groups at a time.",
+    "logo_too_large": "The logo is larger than 256 KB.",
+    "theme_not_found": "This theme is no longer there.",
+    "theme_name_invalid": "Enter a name of at most 64 characters.",
+    "theme_groups_invalid": "Choose 1 to 20 groups.",
+    "theme_order_invalid": "The themes changed meanwhile. Try again.",
+    "theme_limit": "An organization can have five themes.",
+    "theme_name_taken": "Another theme has this name."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1667,7 +1674,8 @@
       "helpdeskNone": "Not set: people see the provider’s support",
       "httpsRule": "Use an https:// address",
       "adoptionScore": "Adoption score",
-      "adoptionScoreHelp": "Off: nobody sees the adoption score page and BlueAdmin stops reading adoption data from the products. Usage reports stay."
+      "adoptionScoreHelp": "Off: nobody sees the adoption score page and BlueAdmin stops reading adoption data from the products. Usage reports stay.",
+      "logo-dark": "Logo for dark backgrounds"
     },
     "sender": {
       "title": "Email notifications from your domain",
@@ -1716,7 +1724,8 @@
       "reportPrivacy": "Hide names in usage reports.",
       "adoptionScore": "Show or hide the adoption score.",
       "sender": "Send notifications from an address of your domain.",
-      "supportAccess": "Approve support sessions before they open."
+      "supportAccess": "Approve support sessions before they open.",
+      "themes": "Colors and logos for the people of some groups."
     }
   },
   "health": {
@@ -3227,5 +3236,23 @@
       "EXPIRED": "Expired",
       "STARTED": "Session opened"
     }
+  },
+  "themes": {
+    "title": "Custom themes",
+    "help": "People in these groups see the theme's color and logos in the Blue apps. Someone in more than one theme gets the first. The sign-in page keeps the organization's branding.",
+    "none": "No custom themes: everyone sees the organization's branding.",
+    "noGroups": "No groups left: nobody gets this theme.",
+    "add": "Add a theme",
+    "name": "Theme name",
+    "colorHelp": "White text must be readable on it.",
+    "groups": "Groups",
+    "groupsHelp": "Up to 20 groups; people in nested groups count.",
+    "logos": "Logos",
+    "logosHelp": "PNG, at most 256 KB. Without a logo the theme uses the organization's.",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "deleteName": "Delete {{name}}",
+    "deleteTitle": "Delete the theme {{name}}?",
+    "deleteBody": "Its people see the next theme that fits, or the organization's branding."
   }
 }

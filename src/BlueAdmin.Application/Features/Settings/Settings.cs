@@ -302,22 +302,27 @@ public sealed record SetBrandingImage(string Kind, string? Base64) : IRequest<Or
 
 public sealed class SetBrandingImageHandler(IBlueIdAdmin blueIdAdmin, ISender mediator) : IRequestHandler<SetBrandingImage, OrgProfileDto>
 {
-    public const int MaxBytes = 1024 * 1024;
-
     public async Task<OrgProfileDto> Handle(SetBrandingImage r, CancellationToken ct)
     {
-        if (r.Kind is not ("logo" or "background")) throw AppException.NotFound("image_not_found");
-        if (r.Base64 is not null)
-        {
-            var bytes = new byte[r.Base64.Length];
-            if (!Convert.TryFromBase64String(r.Base64, bytes, out var n)) throw AppException.Invalid("image_invalid", "image");
-            if (n > MaxBytes) throw AppException.Invalid("image_too_large", "image");
-            var png = n > 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
-            var jpeg = n > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
-            if (!(png || (r.Kind == "background" && jpeg))) throw AppException.Invalid(r.Kind == "logo" ? "logo_must_be_png" : "image_invalid", "image");
-        }
+        if (r.Kind is not ("logo" or "logo-dark" or "background")) throw AppException.NotFound("image_not_found");
+        if (r.Base64 is not null) BrandingImages.Check(r.Base64, r.Kind);
         (await blueIdAdmin.SetBrandingImageAsync(r.Kind, r.Base64, ct)).OrThrow();
         return await mediator.Send(new GetOrgProfile(), ct);
+    }
+}
+
+internal static class BrandingImages
+{
+    /// <summary>BlueID's limits (contract 8.7): a logo is a PNG of at most 256 KB; the background a PNG or JPEG of at most 1 MB.</summary>
+    public static void Check(string base64, string kind)
+    {
+        var logo = kind != "background";
+        var bytes = new byte[base64.Length];
+        if (!Convert.TryFromBase64String(base64, bytes, out var n)) throw AppException.Invalid("image_invalid", "image");
+        if (n > (logo ? 256 : 1024) * 1024) throw AppException.Invalid(logo ? "logo_too_large" : "image_too_large", "image");
+        var png = n > 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
+        var jpeg = n > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+        if (!(png || (!logo && jpeg))) throw AppException.Invalid(logo ? "logo_must_be_png" : "image_invalid", "image");
     }
 }
 

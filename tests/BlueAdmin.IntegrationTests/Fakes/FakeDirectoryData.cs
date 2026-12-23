@@ -71,6 +71,16 @@ public sealed class FakeUser
     public string ETag => "W/\"" + Version + "\"";
 }
 
+public sealed class FakeTheme
+{
+    public string Id { get; } = Guid.NewGuid().ToString("D");
+    public required string Name { get; set; }
+    public required string AccentColor { get; set; }
+    public List<string> GroupIds { get; set; } = [];
+    public bool HasLogo { get; set; }
+    public bool HasDarkLogo { get; set; }
+}
+
 public sealed class FakeGroup
 {
     public string Id { get; init; } = Guid.NewGuid().ToString("D");
@@ -132,7 +142,13 @@ public sealed class FakeTenant
 
     /// <summary>/admin/v1/tenant profile and /admin/v1/branding (contract 1.23), as BlueID returns them.</summary>
     public System.Text.Json.Nodes.JsonObject Profile { get; set; } = [];
-    public System.Text.Json.Nodes.JsonObject Branding { get; } = new() { ["hasLogo"] = false, ["logoVersion"] = 0, ["hasBackground"] = false, ["backgroundVersion"] = 0 };
+    public System.Text.Json.Nodes.JsonObject Branding { get; } = new() { ["hasLogo"] = false, ["logoVersion"] = 0, ["hasBackground"] = false, ["backgroundVersion"] = 0, ["hasDarkLogo"] = false, ["darkLogoVersion"] = 0 };
+
+    /// <summary>Themes per group, in order of precedence (contract 1.51).</summary>
+    public List<FakeTheme> Themes { get; } = [];
+
+    /// <summary>False: a BlueID before contract 1.51.</summary>
+    public bool ThemesSupported { get; set; } = true;
     public List<(string Name, bool IsDefault, string[] Services)> Domains { get; } = [];
 
     /// <summary>Domains added but not verified yet (/admin/v1, contract 1.23): name → services.</summary>
@@ -156,6 +172,9 @@ public sealed class FakeDirectoryData
 
     /// <summary>Organisational units (/admin/v1/org-units, /directory/v1/orgUnits): id → (tenant, parent, name).</summary>
     public ConcurrentDictionary<string, FakeOrgUnit> OrgUnits { get; } = new();
+
+    /// <summary>True: the unit admin has a role of the organization's own without directory.users.read, which may not read GET org-units.</summary>
+    public bool HideUnitTree { get; set; }
     public ConcurrentDictionary<string, FakeLicenseRequest> LicenseRequests { get; } = new();
     public ConcurrentDictionary<string, FakeSupportRequest> SupportRequests { get; } = new();
 

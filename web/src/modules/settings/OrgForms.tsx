@@ -1,9 +1,9 @@
-import { App, Button, ColorPicker, Form, Input, Modal, Select, Space, Switch, Typography, Upload } from 'antd';
-import { DeleteOutlined, UploadOutlined } from '@ant-design/icons';
+import { App, Button, ColorPicker, Form, Input, Modal, Select, Space, Switch, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { supportedLocales } from '../../i18n';
 import { useOrgAdmin, type Branding, type TenantSettings } from '../../api/products';
 import { errorText } from '../../components/Gated';
+import { ImageRow } from './ImageRow';
 
 const timeZones = (): string[] => (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
 
@@ -89,14 +89,6 @@ export function EditOrgModal({ settings, onClose }: { settings: TenantSettings; 
   );
 }
 
-const readBase64 = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''));
-    r.onerror = () => reject(r.error ?? new Error('read'));
-    r.readAsDataURL(file);
-  });
-
 /** What people see on BlueID's sign-in page (PUT /admin/v1/branding, logo and background). */
 export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdit: boolean }) {
   const { t } = useTranslation();
@@ -104,34 +96,8 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
   const org = useOrgAdmin();
   const [form] = Form.useForm<Branding>();
   const fail = (e: unknown) => void message.error(errorText(t, e));
-  const image = (kind: 'logo' | 'background', has: boolean, accept: string) => (
-    <Space>
-      <Typography.Text>{t(`settings.profile.${kind}`)}</Typography.Text>
-      <Typography.Text type="secondary">{t(has ? 'settings.profile.imageSet' : 'settings.profile.imageNone')}</Typography.Text>
-      {canEdit && (
-        <>
-          <Upload
-            accept={accept}
-            showUploadList={false}
-            beforeUpload={(file) => {
-              void readBase64(file)
-                .then((b64) => org.image.mutateAsync({ kind, image: b64 }))
-                .then(() => void message.success(t('common.saved')), fail);
-              return false;
-            }}
-          >
-            <Button icon={<UploadOutlined />}>{t('settings.profile.upload', { name: t(`settings.profile.${kind}`) })}</Button>
-          </Upload>
-          {has && (
-            <Button
-              icon={<DeleteOutlined />}
-              aria-label={t('settings.profile.removeImage', { name: t(`settings.profile.${kind}`) })}
-              onClick={() => void org.image.mutateAsync({ kind, image: null }).catch(fail)}
-            />
-          )}
-        </>
-      )}
-    </Space>
+  const image = (kind: 'logo' | 'logo-dark' | 'background', has: boolean, accept: string) => (
+    <ImageRow name={t(`settings.profile.${kind}`)} has={has} accept={accept} canEdit={canEdit} save={(image) => org.image.mutateAsync({ kind, image })} />
   );
   return (
     <Space orientation="vertical" className="ba-full">
@@ -171,6 +137,7 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
         )}
       </Form>
       {image('logo', branding.hasLogo, 'image/png')}
+      {typeof branding.hasDarkLogo === 'boolean' && image('logo-dark', branding.hasDarkLogo, 'image/png')}
       {image('background', branding.hasBackground, 'image/png,image/jpeg')}
     </Space>
   );

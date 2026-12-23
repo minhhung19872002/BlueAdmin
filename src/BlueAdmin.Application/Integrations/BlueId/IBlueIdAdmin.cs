@@ -66,6 +66,21 @@ public interface IBlueIdAdmin
     /// <summary>PUT /admin/v1/branding.</summary>
     Task<SourceResult<TenantBranding>> SetBrandingAsync(BrandingChange change, CancellationToken ct);
 
+    /// <summary>GET /admin/v1/branding/themes, in order of precedence (contract 1.51, B-43).</summary>
+    Task<SourceResult<IReadOnlyList<BrandingTheme>>> ListThemesAsync(CancellationToken ct);
+
+    /// <summary>POST …/branding/themes, or PUT …/themes/{id} when <paramref name="id"/> is given.</summary>
+    Task<SourceResult<BrandingTheme>> SaveThemeAsync(string? id, string name, string accentColor, IReadOnlyList<string> groupIds, CancellationToken ct);
+
+    /// <summary>DELETE …/branding/themes/{id}.</summary>
+    Task<SourceResult<bool>> DeleteThemeAsync(string id, string? name, CancellationToken ct);
+
+    /// <summary>PUT …/branding/themes/order: every theme, first to last.</summary>
+    Task<SourceResult<bool>> OrderThemesAsync(IReadOnlyList<string> ids, CancellationToken ct);
+
+    /// <summary>PUT or DELETE …/branding/themes/{id}/logo or /logo-dark (PNG).</summary>
+    Task<SourceResult<bool>> SetThemeLogoAsync(string id, string kind, string? base64, CancellationToken ct);
+
     /// <summary>PUT /admin/v1/branding/logo (<c>png</c>) or /background (<c>image</c>), base64; null removes it (DELETE).</summary>
     Task<SourceResult<TenantBranding>> SetBrandingImageAsync(string kind, string? base64, CancellationToken ct);
 
