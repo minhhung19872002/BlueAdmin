@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import type { SupportRequest } from '../../api/service';
 import { formatDateTime } from '../../lib/format';
+import { NudgeTag } from './Nudge';
 import { supportStatusColor } from './SupportThread';
 
 /** Support requests as a table: the organization's (Support page) and every organization's (operator support desk). */
@@ -31,9 +32,10 @@ export function SupportTable({ me, rows, loading, onOpen, operator }: { me: Me; 
           title: t('support.statusLabel'),
           dataIndex: 'status',
           render: (v: string, r) => (
-            <Space>
+            <Space wrap>
               <Tag color={supportStatusColor[v]}>{t(`support.status.${v}`)}</Tag>
               {r.overdue && <Tag color="error">{t('support.overdue')}</Tag>}
+              {r.nudge && r.nudge.status !== 'Actioned' && <NudgeTag status={r.nudge.status} />}
             </Space>
           ),
         },

@@ -175,6 +175,13 @@ public sealed class SupportController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.SupportWrite)]
     public Task<SupportRequestDto> Reply(Guid id, [FromBody] MessageBody body, CancellationToken ct) => mediator.Send(new ReplySupportRequest(id, body.Body), ct);
 
+    public sealed record NudgeBody(string Reason, string? Note);
+
+    /// <summary>Nudge support on an open request (docs/11 M-188).</summary>
+    [HttpPost("requests/{id:guid}/nudge")]
+    [RequirePermission(Permission.SupportWrite)]
+    public Task<SupportRequestDto> Nudge(Guid id, [FromBody] NudgeBody body, CancellationToken ct) => mediator.Send(new NudgeSupportRequest(id, body.Reason, body.Note), ct);
+
     [HttpPost("requests/{id:guid}/close")]
     [RequirePermission(Permission.SupportWrite)]
     public Task<SupportRequestDto> Close(Guid id, CancellationToken ct) => mediator.Send(new CloseSupportRequest(id), ct);
@@ -246,19 +253,19 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
     [HttpGet("support")]
     [RequirePermission(Permission.Operator)]
     public Task<IReadOnlyList<SupportRequestDto>> Desk([FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] string? assigned = null,
-        [FromQuery] bool overdue = false, [FromQuery] string? kind = null, [FromQuery] string? q = null, CancellationToken ct = default) =>
-        mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q), ct);
+        [FromQuery] bool overdue = false, [FromQuery] string? kind = null, [FromQuery] string? q = null, [FromQuery] bool nudged = false, CancellationToken ct = default) =>
+        mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q, nudged), ct);
 
     [HttpGet("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
     public Task<SupportRequestDto> DeskGet(Guid id, CancellationToken ct) => mediator.Send(new GetSupportRequest(id, true), ct);
 
-    public sealed record DeskUpdateBody(bool? AssignToMe, bool? Unassign, string? Status, string? Severity);
+    public sealed record DeskUpdateBody(bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge);
 
     [HttpPatch("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
     public Task<SupportRequestDto> DeskUpdate(Guid id, [FromBody] DeskUpdateBody body, CancellationToken ct) =>
-        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity), ct);
+        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity, body.Nudge), ct);
 
     [HttpPost("support/{id:guid}/messages")]
     [RequirePermission(Permission.Operator)]

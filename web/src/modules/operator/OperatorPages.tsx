@@ -144,6 +144,10 @@ export function OperatorSupportPage({ me }: { me: Me }) {
           <Switch checked={f.overdue === 'true'} onChange={(v) => set('overdue', v ? 'true' : undefined)} aria-label={t('support.overdue')} />
           <Typography.Text>{t('support.overdue')}</Typography.Text>
         </Space>
+        <Space>
+          <Switch checked={f.nudged === 'true'} onChange={(v) => set('nudged', v ? 'true' : undefined)} aria-label={t('nudge.waiting')} />
+          <Typography.Text>{t('nudge.waiting')}</Typography.Text>
+        </Space>
       </Space>
       {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
       <SupportTable me={me} operator rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />

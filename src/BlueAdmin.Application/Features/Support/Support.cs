@@ -15,9 +15,13 @@ public sealed record AttachmentDto(Guid Id, string FileName, string ContentType,
 
 public sealed record SupportMessageDto(Guid Id, string AuthorSide, string? AuthorName, string Body, DateTimeOffset CreatedAt);
 
+public sealed record NudgeEventDto(string Step, DateTimeOffset At, string? ByName, string? Reason, string? Note);
+
+public sealed record NudgeDto(string Status, int Count, string? LastByName, DateTimeOffset LastAt, IReadOnlyList<NudgeEventDto> Timeline);
+
 public sealed record SupportRequestDto(Guid Id, string Number, string Title, string Description, string Service, string Kind, string Severity, string Status,
     SupportContact Contact, string? AssignedToName, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, DateTimeOffset? ResponseDueAt, DateTimeOffset? FirstResponseAt,
-    bool Overdue, string? Sku, int? Seats, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<SupportMessageDto>? Messages, string? TenantId, string? TenantName, string? AssignedTo);
+    bool Overdue, string? Sku, int? Seats, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<SupportMessageDto>? Messages, string? TenantId, string? TenantName, string? AssignedTo, NudgeDto? Nudge);
 
 public static class SupportRules
 {
@@ -41,7 +45,19 @@ public static class SupportRules
         r.CreatedAt, r.UpdatedAt, r.ResponseDueAt, r.FirstResponseAt, IsOverdue(r, now), r.Sku, r.Seats,
         r.Attachments.Select(a => new AttachmentDto(a.Id, a.FileName, a.ContentType, a.Size)).ToList(),
         messages?.OrderBy(m => m.CreatedAt).Select(m => new SupportMessageDto(m.Id, m.AuthorSide.ToString(), m.AuthorName, m.Body, m.CreatedAt)).ToList(),
-        operatorView ? r.TenantId : null, operatorView ? r.TenantName : null, operatorView ? r.AssignedTo : null);
+        operatorView ? r.TenantId : null, operatorView ? r.TenantName : null, operatorView ? r.AssignedTo : null, Nudge(r));
+
+    public static readonly IReadOnlyList<string> NudgeReasons = ["NoUpdate", "MoreUrgent", "NotSolved", OtherReason];
+    public const string OtherReason = "Other";
+    public const int MaxNudges = 50;
+
+    private static NudgeDto? Nudge(SupportRequest r)
+    {
+        if (r.NudgeStatus() is not { } status) return null;
+        var asked = r.Nudges.Where(n => n.Step == NudgeStep.Nudged).ToList();
+        return new NudgeDto(status.ToString(), asked.Count, asked[^1].ByName, asked[^1].At,
+            r.Nudges.Select(n => new NudgeEventDto(n.Step.ToString(), n.At, n.ByName, n.Reason, n.Note)).ToList());
+    }
 
     public static void ValidateContact(SupportContact c)
     {
@@ -200,6 +216,8 @@ public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
         if (r.Operator)
         {
             req.FirstResponseAt ??= now;
+            // An answer is what a nudge asks for.
+            req.AnswerNudge(NudgeStep.Actioned, admin.Sub, admin.DisplayName, now);
             req.Status = r.Status is null ? SupportStatus.WaitingCustomer : ParseStatus(r.Status);
             if (req.AssignedTo is null)
             {
@@ -225,6 +243,29 @@ public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
 
     public static SupportStatus ParseStatus(string s) =>
         Enum.TryParse<SupportStatus>(s, false, out var v) && Enum.IsDefined(v) ? v : throw AppException.Invalid("status_invalid", "status");
+}
+
+/// <summary>Nudge support on an open request (docs/11 M-188): a reason, and a note when the reason is "Other".</summary>
+public sealed record NudgeSupportRequest(Guid Id, string Reason, string? Note) : IRequest<SupportRequestDto>;
+
+public sealed class NudgeSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<NudgeSupportRequest, SupportRequestDto>
+{
+    public async Task<SupportRequestDto> Handle(NudgeSupportRequest r, CancellationToken ct)
+    {
+        var note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim();
+        if (!SupportRules.NudgeReasons.Contains(r.Reason)) throw AppException.Invalid("nudge_reason_invalid", "reason");
+        if (note is { Length: > 1000 }) throw AppException.Invalid("too_long", "note");
+        if (note is null && r.Reason == SupportRules.OtherReason) throw AppException.Invalid("nudge_note_required", "note");
+        var req = await SupportAccess.FindAsync(db, admin, r.Id, false, ct);
+        if (req.Status is SupportStatus.Closed or SupportStatus.Resolved) throw new AppException(409, "support_request_closed");
+        if (req.Nudges.Count(n => n.Step == NudgeStep.Nudged) >= SupportRules.MaxNudges) throw AppException.Invalid("too_many_nudges", null);
+        var now = clock.UtcNow;
+        req.Nudges = [.. req.Nudges, new SupportNudge { Step = NudgeStep.Nudged, At = now, By = admin.Sub, ByName = admin.DisplayName, Reason = r.Reason, Note = note }];
+        req.UpdatedAt = now;
+        await db.SaveChangesAsync(ct);
+        await recorder.RecordAsync("support.nudge", "support", req.Number, req.Title, true, details: new Dictionary<string, string> { ["reason"] = r.Reason }, ct: ct);
+        return await mediator.Send(new GetSupportRequest(req.Id), ct);
+    }
 }
 
 public sealed record CloseSupportRequest(Guid Id) : IRequest<SupportRequestDto>;

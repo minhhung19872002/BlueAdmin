@@ -102,6 +102,19 @@ export interface SupportRequest {
   tenantId: string | null;
   tenantName: string | null;
   assignedTo: string | null;
+  nudge: SupportNudge | null;
+}
+
+export type NudgeStep = 'Nudged' | 'Acknowledged' | 'Actioned';
+export const nudgeReasons = ['NoUpdate', 'MoreUrgent', 'NotSolved', 'Other'] as const;
+
+/** Where a nudge stands and everything that happened to it, oldest first (docs/11 M-188). */
+export interface SupportNudge {
+  status: NudgeStep;
+  count: number;
+  lastByName: string | null;
+  lastAt: string;
+  timeline: { step: NudgeStep; at: string; byName: string | null; reason: string | null; note: string | null }[];
 }
 
 export interface Overview {
@@ -230,9 +243,10 @@ export function useSupportActions(operator: boolean) {
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['support', false] }),
     }),
     reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.post<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),
+    nudge: useMutation({ mutationFn: (b: { id: string; reason: string; note?: string }) => http.post<SupportRequest>(`/api/support/requests/${enc(b.id)}/nudge`, b), onSuccess: refresh }),
     close: useMutation({ mutationFn: (id: string) => http.post<SupportRequest>(`/api/support/requests/${enc(id)}/close`), onSuccess: refresh }),
     update: useMutation({
-      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string }) => http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b),
+      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string; nudge?: string }) => http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b),
       onSuccess: refresh,
     }),
     attach: useMutation({

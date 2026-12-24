@@ -125,6 +125,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
             Json(e.Property(x => x.Contact));
             Json(e.Property(x => x.Attachments));
+            Json(e.Property(x => x.Nudges));
             e.HasIndex(x => x.Number).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.Status });
         });

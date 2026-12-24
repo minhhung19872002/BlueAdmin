@@ -493,6 +493,56 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task An_organization_nudges_support_and_follows_what_became_of_it()
+    {
+        // docs/11 M-188: Nudged → Acknowledged → Actioned; nudging again after "Acknowledged" keeps it, after "Actioned" starts over.
+        using var a = await fx.SignInAsync(fx.HelpdeskAdmin);
+        var created = await Json(await a.SendAsync(HttpMethod.Post, "/api/support/requests", new
+        {
+            title = Unique("Nudge me "), description = "Still waiting.", service = "MAIL", severity = "C",
+            contact = new { name = "Helpdesk", email = "helpdesk-contact@acme.test", preferredLanguage = "en" },
+        }));
+        var id = created.GetProperty("id").GetString();
+        created.GetProperty("nudge").ValueKind.Should().Be(JsonValueKind.Null);
+        async Task<JsonElement> NudgeAsync(string reason, string? note = null)
+        {
+            var r = await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason, note });
+            r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+            return (await Json(r)).GetProperty("nudge");
+        }
+        (await Json(await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason = "Because" }))).GetProperty("code").GetString().Should().Be("nudge_reason_invalid");
+        (await Json(await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason = "Other", note = " " }))).GetProperty("code").GetString().Should().Be("nudge_note_required");
+        using var other = await fx.SignInAsync(fx.OtherTenantAdmin);
+        (await other.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason = "NoUpdate" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        using var op = await fx.SignInAsync(fx.Operator);
+        async Task<HttpResponseMessage> StepAsync(string nudge) => await op.SendAsync(HttpMethod.Patch, $"/api/operator/support/{id}", new { nudge });
+        async Task<bool> WaitsAsync() => (await op.GetJsonAsync<JsonElement>("/api/operator/support?nudged=true")).EnumerateArray().Any(x => x.GetProperty("id").GetString() == id);
+        (await StepAsync("Acknowledged")).StatusCode.Should().Be(HttpStatusCode.Conflict, "nobody nudged yet");
+        (await WaitsAsync()).Should().BeFalse();
+
+        (await NudgeAsync("NoUpdate")).GetProperty("status").GetString().Should().Be("Nudged");
+        (await WaitsAsync()).Should().BeTrue();
+        (await StepAsync("Nudged")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "only the organization nudges");
+        (await StepAsync("Acknowledged")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var again = await NudgeAsync("Other", "The board meets at noon.");
+        again.GetProperty("status").GetString().Should().Be("Acknowledged");
+        again.GetProperty("count").GetInt32().Should().Be(2);
+        (await op.SendAsync(HttpMethod.Post, $"/api/operator/support/{id}/messages", new { body = "Fixed now." })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var done = (await a.GetJsonAsync<JsonElement>($"/api/support/requests/{id}")).GetProperty("nudge");
+        done.GetProperty("status").GetString().Should().Be("Actioned", "an answer is what the nudge asked for");
+        done.GetProperty("timeline").EnumerateArray().Select(e => e.GetProperty("step").GetString()).Should().Equal("Nudged", "Acknowledged", "Nudged", "Actioned");
+        done.GetProperty("timeline")[2].GetProperty("note").GetString().Should().Be("The board meets at noon.");
+        (await WaitsAsync()).Should().BeFalse();
+        (await NudgeAsync("NotSolved")).GetProperty("status").GetString().Should().Be("Nudged");
+
+        (await op.SendAsync(HttpMethod.Patch, $"/api/operator/support/{id}", new { status = "Resolved" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var late = await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason = "NoUpdate" });
+        late.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await a.GetJsonAsync<JsonElement>($"/api/support/requests/{id}")).GetProperty("nudge").GetProperty("status").GetString().Should().Be("Actioned", "resolving answers the nudge");
+    }
+
+    [Fact]
     public async Task Support_request_flows_between_tenant_and_operator_desk()
     {
         using var a = await fx.SignInAsync(fx.HelpdeskAdmin);

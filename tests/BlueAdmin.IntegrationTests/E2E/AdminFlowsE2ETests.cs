@@ -2840,6 +2840,60 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Nudges_support_and_follows_the_timeline(int width, int height)
+    {
+        // docs/11 M-188: the reason form, the status and the timeline, and the operator desk that answers.
+        var tag = "Nudge " + Guid.NewGuid().ToString("N")[..6];
+        var admin = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        IPage? desk = null;
+        try
+        {
+            await admin.GotoAsync(fx.BaseUrl + "/support");
+            var csrf = (await admin.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var created = await admin.APIRequest.PostAsync(fx.BaseUrl + "/api/support/requests", new()
+            {
+                DataObject = new { title = tag, description = "Please look", service = "MAIL", severity = "C", contact = new { name = "Admin", email = "admin@acme.test", preferredLanguage = "en" } },
+                Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf },
+            });
+            created.Status.Should().Be(201, await created.TextAsync());
+            await admin.ReloadAsync();
+            await admin.GetByRole(AriaRole.Button, new() { Name = tag }).ClickAsync(new() { Timeout = 20_000 });
+            await admin.GetByRole(AriaRole.Button, new() { Name = "Nudge support" }).ClickAsync(new() { Timeout = 20_000 });
+            var form = admin.GetByRole(AriaRole.Dialog, new() { Name = "Nudge support" });
+            await form.GetByText("Something else").ClickAsync();
+            await form.GetByRole(AriaRole.Button, new() { Name = "Send nudge" }).ClickAsync();
+            await form.GetByText("Required", new() { Exact = false }).First.WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(admin, $"nudge form {width}x{height}");
+            await form.GetByLabel("Details for support").FillAsync("The board meets at noon.");
+            await form.GetByRole(AriaRole.Button, new() { Name = "Send nudge" }).ClickAsync();
+            await admin.GetByText("Number of nudges").WaitForAsync(new() { Timeout = 20_000 });
+
+            desk = await fx.SignInAsync(fx.Operator, width, height);
+            await desk.GotoAsync(fx.BaseUrl + "/operator/support");
+            await desk.GetByRole(AriaRole.Switch, new() { Name = "Nudged" }).ClickAsync(new() { Timeout = 20_000 });
+            await desk.GetByRole(AriaRole.Button, new() { Name = tag }).ClickAsync(new() { Timeout = 20_000 });
+            await desk.GetByRole(AriaRole.Button, new() { Name = "Acknowledge nudge" }).ClickAsync(new() { Timeout = 20_000 });
+            await desk.GetByRole(AriaRole.Button, new() { Name = "Mark nudge as actioned" }).WaitForAsync(new() { Timeout = 20_000 });
+            await desk.GetByText("Nudge acknowledged").First.WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(desk, $"nudge desk {width}x{height}");
+
+            await admin.ReloadAsync();
+            await admin.GetByRole(AriaRole.Button, new() { Name = "Nudge timeline" }).ClickAsync(new() { Timeout = 20_000 });
+            await admin.GetByText("The board meets at noon.").WaitForAsync(new() { Timeout = 20_000 });
+            await admin.GetByText(new Regex("^Acknowledged by ")).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(admin, $"nudge timeline {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await admin.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-nudge.png") });
+        }
+        finally
+        {
+            await admin.Context.CloseAsync();
+            if (desk is not null) await desk.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Turns_notifications_on_and_off_for_this_device()
     {

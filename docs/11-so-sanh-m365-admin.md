@@ -35,7 +35,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 5. Roles | 9 | 0 | 0 | 1 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 16 | 1 | 0 | 13 | 3 | 33 |
-| 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
+| 8. Support | 3 | 1 | 0 | 1 | 1 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 9 | 0 | 2 | 5 | 9 | 25 |
 | 10. Settings › Org settings › Services | 6 | 0 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 12 | 4 | 1 | 1 | 10 | 28 |
 | 15. Health | 14 | 1 | 0 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **176** | **18** | **8** | **30** | **71** | **303** |
+| **Tổng** | **176** | **19** | **8** | **30** | **70** | **303** |
 
 ## 1. Shell / Home
 
@@ -272,7 +272,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-185 | Support > New service request — Contact support (phone or email, Contact me) | Có | Yêu cầu `BA-…`, liên hệ, mức (A-090); cố ý không gọi lại điện thoại | L/microsoft-365/admin/get-help-support |
 | M-186 | Support > New service request — Volume licensing support request (License ID/VL agreement) | Ngoài phạm vi | Volume licensing của Microsoft | L/microsoft-365/admin/get-help-support |
 | M-187 | Support > View service requests — Service request list / status | Có | Trang Hỗ trợ, lọc, xuất CSV (A-091) | L/microsoft-365/admin/admin-overview/admin-mobile-app |
-| M-188 | Support (Enhanced engagements) — Engineering escalations, nudge status/timeline | Ngoài phạm vi | Gói Premier/MCS của Microsoft | L/microsoft-365/admin/whats-new-in-preview |
+| M-188 | Support (Enhanced engagements) — Engineering escalations, nudge status/timeline | Một phần | "Nhắc hỗ trợ" ở yêu cầu đang mở: lý do, ghi chú, trạng thái (đã gửi/đã tiếp nhận/đã xử lý), số lần, người và lúc nhắc gần nhất, diễn biến; bàn hỗ trợ lọc và trả lời lời nhắc (`support.nudge`) — `An_organization_nudges_support_and_follows_what_became_of_it`, E2E `Nudges_support_and_follows_the_timeline` (2026-12-25). Bảng escalation kỹ thuật là của gói Premier/MCS, không làm; lời nhắc không kèm tệp (đính kèm ngay trong yêu cầu) | L/microsoft-365/admin/whats-new-in-preview |
 | M-189 | Support integration — ServiceNow integration (retired May 2025) | Cố ý khác | A-068: tích hợp hỗ trợ ngoài ngoài phạm vi; đi qua bàn hỗ trợ A-100 | L/microsoft-365/admin/manage/servicenow-overview |
 
 ## 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva

@@ -16,7 +16,7 @@ namespace BlueAdmin.Application.Features.Operator;
 
 // Platform operator area (spec 7). Every handler here is reached only through endpoints that require Permission.Operator.
 
-public sealed record DeskQuery(string? Status, string? Severity, string? Assigned, bool OverdueOnly, string? Kind, string? Q) : IRequest<IReadOnlyList<SupportRequestDto>>;
+public sealed record DeskQuery(string? Status, string? Severity, string? Assigned, bool OverdueOnly, string? Kind, string? Q, bool NudgedOnly = false) : IRequest<IReadOnlyList<SupportRequestDto>>;
 
 public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<DeskQuery, IReadOnlyList<SupportRequestDto>>
 {
@@ -53,12 +53,12 @@ public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         }
         var now = clock.UtcNow;
         var list = (await q.OrderBy(x => x.ResponseDueAt).ThenBy(x => x.CreatedAt).Take(500).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, true));
-        return (r.OverdueOnly ? list.Where(x => x.Overdue) : list).ToList();
+        return list.Where(x => (!r.OverdueOnly || x.Overdue) && (!r.NudgedOnly || x.Nudge is { Status: not nameof(NudgeStep.Actioned) })).ToList();
     }
 }
 
 /// <summary>Assign, change status or severity of a request (operator); severity change moves the response target.</summary>
-public sealed record UpdateDeskRequest(Guid Id, bool? AssignToMe, bool? Unassign, string? Status, string? Severity) : IRequest<SupportRequestDto>;
+public sealed record UpdateDeskRequest(Guid Id, bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge = null) : IRequest<SupportRequestDto>;
 
 public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<UpdateDeskRequest, SupportRequestDto>
 {
@@ -82,6 +82,7 @@ public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admi
         {
             req.Status = ReplySupportRequestHandler.ParseStatus(r.Status);
             changes["status"] = req.Status.ToString();
+            if (req.Status is SupportStatus.Resolved or SupportStatus.Closed) req.AnswerNudge(NudgeStep.Actioned, admin.Sub, admin.DisplayName, clock.UtcNow);
         }
         if (r.Severity is not null)
         {
@@ -89,6 +90,12 @@ public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admi
             req.Severity = sev;
             req.ResponseDueAt = req.CreatedAt + SupportRequest.ResponseTarget(sev);
             changes["severity"] = sev.ToString();
+        }
+        if (r.Nudge is not null)
+        {
+            if (!Enum.TryParse<NudgeStep>(r.Nudge, false, out var step) || step is not (NudgeStep.Acknowledged or NudgeStep.Actioned)) throw AppException.Invalid("nudge_step_invalid", "nudge");
+            if (!req.AnswerNudge(step, admin.Sub, admin.DisplayName, clock.UtcNow)) throw new AppException(409, "nudge_not_waiting");
+            changes["nudge"] = step.ToString();
         }
         if (changes.Count == 0) throw AppException.Invalid("no_changes", null);
         req.UpdatedAt = clock.UtcNow;

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { App, Button, Drawer, Input, Select, Space, Spin, Tag, Typography, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import type { Me } from '../../api/me';
+import { can, type Me } from '../../api/me';
 import { supportBase, useSupportActions, useSupportRequest } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { Fact, Facts } from '../../components/Facts';
 import { formatBytes, formatDateTime } from '../../lib/format';
+import { NudgeButton, NudgeDetails } from './Nudge';
 import { SupportSession } from './SupportSession';
 
 export const supportStatusColor: Record<string, string> = { New: 'processing', InProgress: 'processing', WaitingCustomer: 'warning', Resolved: 'success', Closed: 'default' };
@@ -61,6 +62,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
                 options={['A', 'B', 'C'].map((s) => ({ value: s, label: t(`support.severities.${s}`) }))} />
             </Space>
           )}
+          <NudgeDetails me={me} request={r} operator={operator} />
           <Typography.Title level={3} className="ba-h3">
             {t('support.attachments')}
           </Typography.Title>
@@ -103,10 +105,11 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
           {!closed && (
             <Space orientation="vertical" className="ba-full">
               <Input.TextArea rows={4} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} aria-label={t('support.reply')} placeholder={t('support.reply')} />
-              <Space>
+              <Space wrap>
                 <Button type="primary" disabled={!body.trim()} loading={a.reply.isPending} onClick={() => void send()}>
                   {t('support.send')}
                 </Button>
+                {!operator && r.status !== 'Resolved' && can(me, 'SupportWrite') && <NudgeButton id={id} />}
                 {!operator && (
                   <Button onClick={() => void a.close.mutateAsync(id).catch(fail)} loading={a.close.isPending}>
                     {t('support.close')}

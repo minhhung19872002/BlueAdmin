@@ -1303,6 +1303,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("kind");
 
+                    b.Property<string>("Nudges")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("nudges");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasColumnType("text")

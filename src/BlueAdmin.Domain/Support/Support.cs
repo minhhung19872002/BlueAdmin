@@ -46,6 +46,31 @@ public sealed class SupportAttachment
     public string Sha256 { get; set; } = "";
 }
 
+public enum NudgeStep
+{
+    /// <summary>The organization asks support to move on.</summary>
+    Nudged,
+
+    /// <summary>Support has seen it.</summary>
+    Acknowledged,
+
+    /// <summary>Support answered or finished what was asked.</summary>
+    Actioned,
+}
+
+/// <summary>One entry of a request's nudge timeline (docs/11 M-188).</summary>
+public sealed class SupportNudge
+{
+    public NudgeStep Step { get; set; }
+    public DateTimeOffset At { get; set; }
+    public string By { get; set; } = "";
+    public string? ByName { get; set; }
+
+    /// <summary>Nudged only: NoUpdate, MoreUrgent, NotSolved or Other.</summary>
+    public string? Reason { get; set; }
+    public string? Note { get; set; }
+}
+
 public sealed class SupportRequest : Entity
 {
     /// <summary>Human number, unique: BA-000123.</summary>
@@ -61,6 +86,28 @@ public sealed class SupportRequest : Entity
     public string? AssignedToName { get; set; }
     public List<SupportAttachment> Attachments { get; set; } = [];
     public string? TenantName { get; set; }
+
+    /// <summary>Oldest first.</summary>
+    public List<SupportNudge> Nudges { get; set; } = [];
+
+    /// <summary>Where the nudge stands. Nudging again after support has seen it does not take it back to the start; after it is done, it does.</summary>
+    public NudgeStep? NudgeStatus()
+    {
+        NudgeStep? status = null;
+        foreach (var n in Nudges)
+            status = n.Step == NudgeStep.Nudged && status == NudgeStep.Acknowledged ? status : n.Step;
+        return status;
+    }
+
+    public bool NudgeWaits => NudgeStatus() is NudgeStep.Nudged or NudgeStep.Acknowledged;
+
+    /// <summary>Support's step on a nudge that still waits for it; false when there is nothing to answer.</summary>
+    public bool AnswerNudge(NudgeStep step, string by, string? byName, DateTimeOffset at)
+    {
+        if (!NudgeWaits || NudgeStatus() == step) return false;
+        Nudges = [.. Nudges, new SupportNudge { Step = step, At = at, By = by, ByName = byName }];
+        return true;
+    }
 
     /// <summary>First operator answer due (by severity, spec 7).</summary>
     public DateTimeOffset? ResponseDueAt { get; set; }

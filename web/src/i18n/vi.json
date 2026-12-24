@@ -610,7 +610,12 @@
     "org_message_not_found": "Thông điệp không còn.",
     "org_message_not_editable": "Chỉ sửa được bản nháp hoặc thông điệp bị trả lại.",
     "org_message_state": "Thông điệp đã đổi trạng thái. Tải lại trang.",
-    "too_many_org_messages": "Đã có 500 thông điệp. Hãy xoá bớt thông điệp cũ."
+    "too_many_org_messages": "Đã có 500 thông điệp. Hãy xoá bớt thông điệp cũ.",
+    "nudge_reason_invalid": "Hãy chọn lý do.",
+    "nudge_note_required": "Hãy viết điều bộ phận hỗ trợ cần biết.",
+    "too_many_nudges": "Yêu cầu này đã được nhắc quá nhiều lần. Hãy viết trả lời.",
+    "nudge_step_invalid": "Bước này không hợp lệ.",
+    "nudge_not_waiting": "Yêu cầu này không có lời nhắc nào đang chờ."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -3499,5 +3504,38 @@
         "body": "Đừng mở liên kết hoặc tệp mà bạn không chờ đợi. Báo thư đáng ngờ từ menu của thư."
       }
     }
+  },
+  "nudge": {
+    "title": "Nhắc hỗ trợ",
+    "action": "Nhắc hỗ trợ",
+    "help": "Báo cho bộ phận hỗ trợ rằng yêu cầu này cần được chú ý. Họ thấy lý do của bạn ngay trong yêu cầu.",
+    "reasonLabel": "Vì sao bạn nhắc?",
+    "reason": {
+      "NoUpdate": "Chưa có phản hồi mới",
+      "MoreUrgent": "Việc đã trở nên gấp hơn",
+      "NotSolved": "Câu trả lời gần nhất chưa giải quyết được",
+      "Other": "Lý do khác"
+    },
+    "note": "Chi tiết cho bộ phận hỗ trợ",
+    "submit": "Gửi lời nhắc",
+    "sent": "Đã nhắc bộ phận hỗ trợ",
+    "statusLabel": "Trạng thái lời nhắc",
+    "status": {
+      "Nudged": "Đã gửi lời nhắc",
+      "Acknowledged": "Đã tiếp nhận lời nhắc",
+      "Actioned": "Đã xử lý lời nhắc"
+    },
+    "count": "Số lần nhắc",
+    "lastBy": "Người nhắc gần nhất",
+    "lastAt": "Lần nhắc gần nhất",
+    "timeline": "Diễn biến lời nhắc",
+    "event": {
+      "Nudged": "{{name}} đã nhắc",
+      "Acknowledged": "{{name}} đã tiếp nhận",
+      "Actioned": "{{name}} đã xử lý"
+    },
+    "acknowledge": "Tiếp nhận lời nhắc",
+    "markDone": "Đánh dấu đã xử lý",
+    "waiting": "Có lời nhắc"
   }
 }

@@ -610,7 +610,12 @@
     "org_message_not_found": "The message is gone.",
     "org_message_not_editable": "Only a draft or a message that was sent back can be changed.",
     "org_message_state": "The message has moved on. Reload the page.",
-    "too_many_org_messages": "There are 500 messages. Delete old ones first."
+    "too_many_org_messages": "There are 500 messages. Delete old ones first.",
+    "nudge_reason_invalid": "Choose a reason.",
+    "nudge_note_required": "Write what support should know.",
+    "too_many_nudges": "This request was nudged too many times. Write a reply instead.",
+    "nudge_step_invalid": "This step is not valid.",
+    "nudge_not_waiting": "There is no nudge waiting on this request."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -3499,5 +3504,38 @@
         "body": "Do not open links or files you did not expect. Report a suspicious email from its menu."
       }
     }
+  },
+  "nudge": {
+    "title": "Nudge",
+    "action": "Nudge support",
+    "help": "Tell support that this request needs attention. They see your reason on the request.",
+    "reasonLabel": "Why are you nudging?",
+    "reason": {
+      "NoUpdate": "There has been no update",
+      "MoreUrgent": "It has become more urgent",
+      "NotSolved": "The last answer did not solve it",
+      "Other": "Something else"
+    },
+    "note": "Details for support",
+    "submit": "Send nudge",
+    "sent": "Support was nudged",
+    "statusLabel": "Nudge status",
+    "status": {
+      "Nudged": "Nudge sent",
+      "Acknowledged": "Nudge acknowledged",
+      "Actioned": "Nudge actioned"
+    },
+    "count": "Number of nudges",
+    "lastBy": "Last nudged by",
+    "lastAt": "Last nudged",
+    "timeline": "Nudge timeline",
+    "event": {
+      "Nudged": "Nudged by {{name}}",
+      "Acknowledged": "Acknowledged by {{name}}",
+      "Actioned": "Actioned by {{name}}"
+    },
+    "acknowledge": "Acknowledge nudge",
+    "markDone": "Mark nudge as actioned",
+    "waiting": "Nudged"
   }
 }
