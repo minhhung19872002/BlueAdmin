@@ -19,6 +19,7 @@ import {
   SignInErrorPage,
 } from "../components/Pages";
 import { HomePage } from "../modules/home/HomePage";
+import { retryRead } from "../lib/retryRead";
 import { UiPrefsContext } from "./prefs";
 
 // Pages load on first visit so the shell and home render fast (spec 8: home frame < 1 s).
@@ -217,7 +218,7 @@ const AdminCentersPage = lazy(() =>
 );
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: retryRead, refetchOnWindowFocus: false } },
 });
 
 function initialMode(): Mode {
