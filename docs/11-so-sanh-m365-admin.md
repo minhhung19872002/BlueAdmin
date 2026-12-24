@@ -31,20 +31,20 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 45 | 5 | 1 | 1 | 0 | 52 |
-| 4. Teams & groups | 22 | 5 | 3 | 3 | 0 | 33 |
-| 5. Roles | 9 | 1 | 0 | 0 | 1 | 11 |
+| 4. Teams & groups | 22 | 4 | 3 | 4 | 0 | 33 |
+| 5. Roles | 9 | 0 | 0 | 1 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 16 | 1 | 0 | 13 | 3 | 33 |
 | 8. Support | 3 | 0 | 0 | 1 | 2 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 9 | 0 | 2 | 5 | 9 | 25 |
-| 10. Settings › Org settings › Services | 5 | 1 | 1 | 2 | 7 | 16 |
+| 10. Settings › Org settings › Services | 6 | 0 | 1 | 2 | 7 | 16 |
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 3 | 1 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
 | 14. Reports | 12 | 4 | 1 | 1 | 10 | 28 |
 | 15. Health | 14 | 1 | 0 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **175** | **21** | **8** | **28** | **71** | **303** |
+| **Tổng** | **176** | **18** | **8** | **30** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -175,7 +175,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-108 | Active teams & groups — Filter > Ownerless groups | Có | Công tắc "Only groups without an owner" ở Active teams & groups: BlueAdmin đọc chủ của từng nhóm (tối đa 500 nhóm theo loại và tìm kiếm); `Ownerless_filter_lists_only_groups_nobody_owns` (2026-12-14) | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
 | M-109 | Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group | Có | Trình 5 bước: Cơ bản (loại, tên, mô tả, kiểu thành viên/luật) → Chủ nhóm → Thành viên (bỏ qua với nhóm động) → Cài đặt (địa chỉ thư, quyền riêng tư) → Xem lại; tạo nhóm ở BlueID rồi thêm từng chủ/thành viên qua API có kiểm toán; E2E `Creates_a_group_gives_it_a_licence_and_deletes_it` (2026-12-15); không tạo không gian BlueChat kèm (A-022) | L/microsoft-365/admin/create-groups/create-groups |
 | M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Một phần | Tạo nhóm phân phối (A-020); thiếu "cho người ngoài gửi thư" — chờ P-MAIL-22 | L/microsoft-365/admin/setup/create-distribution-lists |
-| M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Một phần | Tạo nhóm bảo mật (A-020); thiếu tuỳ chọn "gán được vai trò" — BlueID: B-10 | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
+| M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Cố ý khác | Tạo nhóm bảo mật (A-020); không có tuỳ chọn "gán được vai trò": BlueID chỉ gán vai trò quản trị cho người (BlueID D56, xác nhận lại 2026-12-24) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-112 | Group pane > General tab — Edit name and description | Có | Sửa tên/mô tả (A-020) | L/microsoft-365/admin/create-groups/manage-groups |
 | M-113 | Group pane > General tab — Email addresses > Edit (primary + aliases) | Có | Đổi địa chỉ của nhóm có thư ở "Edit group" (`PATCH groups/{id}`, tên miền đã xác minh; 2026-12-22, `A_group_gets_another_address_on_a_verified_domain`, E2E `Changes_the_address_of_a_distribution_list`); địa chỉ phụ thêm/gỡ ở thẻ General › "Manage email addresses" (`POST/DELETE groups/{id}/aliases`, hợp đồng BlueID 1.44; 2026-12-23, `A_group_has_extra_addresses`, chạy thật với BlueID dev); BlueID trước 1.44 không trả `addresses` thì không hiện nút | L/microsoft-365/admin/create-groups/manage-groups |
 | M-114 | Group pane > General tab — Add owners | Có | Thêm chủ (A-020) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
@@ -207,7 +207,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
 | M-137 | Roles > Role assignments — Tabs: Microsoft Entra ID, Exchange, Intune, Billing | Có | Tab nguồn BlueID / sản phẩm (A-031) | L/microsoft-365/admin/add-users/admin-roles-page |
-| M-138 | Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups | Một phần | Gán cho người (A-030); vai trò sản phẩm cho nhóm; vai trò BlueID cho nhóm chưa — BlueID: B-10 | L/microsoft-365/admin/add-users/admin-roles-page |
+| M-138 | Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups | Cố ý khác | Gán cho người (A-030); vai trò sản phẩm cho nhóm; vai trò BlueID cho nhóm: không làm, chỉ gán cho người (BlueID D56, xác nhận lại 2026-12-24) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-139 | Roles > Role assignments — Compare roles (up to 3) | Có | Chọn tối đa 3 vai trò (ô chọn ở bảng vai trò BlueID) → **Compare roles**: bảng từng quyền BlueAdmin (`roles.permission`) × vai trò; E2E `Searches_roles_and_compares_up_to_three` (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-140 | Roles > Role assignments — Export admin list | Có | A-031 "Xuất danh sách quản trị" | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-141 | Roles > Role assignments — Search / Filter | Có | Ô **Search roles** lọc cả vai trò BlueID và vai trò sản phẩm theo tên, mã, mô tả, sản phẩm (phía máy khách); cùng phép thử với M-139 (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
@@ -309,7 +309,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-215 | Org settings > Services — Adoption Score | Một phần | Công tắc "Adoption score" ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo: tắt thì ẩn trang, API trả `adoption_score_off`, ghi `org.adoptionScore.update` (A-082, `Turning_the_adoption_score_off_hides_its_page_and_stops_reading_it`, E2E `Turns_the_adoption_score_off_and_on`); không có organizational messages | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
+| M-215 | Org settings > Services — Adoption Score | Có | Công tắc "Adoption score" ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo: tắt thì ẩn trang, API trả `adoption_score_off`, ghi `org.adoptionScore.update` (A-082, `Turning_the_adoption_score_off_hides_its_page_and_stops_reading_it`, E2E `Turns_the_adoption_score_off_and_on`); thông điệp của tổ chức: M-273 | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
 | M-216 | Org settings > Services — Calendar | Chưa | Cài đặt BlueMail (P-MAIL-08) không có chia sẻ lịch ra ngoài — chờ P-MAIL-23 | L/microsoft-365/admin/manage/share-calendars-with-external-users |
 | M-217 | Org settings > Services — Loop | Ngoài phạm vi | Microsoft Loop | L/microsoft-365/loop/loop-components-configuration |
 | M-218 | Org settings > Services — Microsoft 365 Groups | Có | Dòng "Groups" ở Cài đặt › Dịch vụ mở Nhóm › Chính sách (đặt tên, hết hạn, nhóm không chủ M-133) và phần chủ nhóm mời khách (M-132); tìm được ở ô tìm cài đặt (2026-12-23, E2E `Searches_all_settings_and_opens_the_one_found`) | L/microsoft-365/solutions/microsoft-365-guest-settings |
@@ -342,7 +342,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
 | M-237 | Org settings > Organization profile — Custom themes (General, Logos, Copilot Chat, Colors tabs) | Có | Thương hiệu BlueID (A-062, A-068), logo cho nền tối, tối đa năm chủ đề theo nhóm có thứ tự ưu tiên, màu và logo riêng (BlueID 1.51, B-43; 2026-12-23, E2E `Adds_a_theme_for_a_group`); tab Copilot Chat không áp dụng | L/microsoft-365/admin/setup/customize-your-organization-theme |
-| M-238 | Org settings > Organization profile — Custom tiles for Apps | Một phần | Ô lưu ở BlueAdmin, `GET /api/launcher/tiles` (A-068); BlueDrive (`c2df9cf`) và BlueOffice (`eb2b5ad9`, nhánh `feat/blueid`) báo đã làm xong (2026-12-24), chưa thử đầu cuối với BlueAdmin — P-DRIVE-15, P-OFFICE-14 | L/microsoft-365/admin/manage/customize-the-app-launcher |
+| M-238 | Org settings > Organization profile — Custom tiles for Apps | Một phần | Ô lưu ở BlueAdmin, `GET /api/launcher/tiles` (A-068); BlueDrive (`c2df9cf`) và BlueOffice (`eb2b5ad9`, nhánh `feat/blueid`) báo đã làm xong (2026-12-24), BlueDrive đã thử đầu cuối trên dev, BlueOffice chưa — P-OFFICE-14 | L/microsoft-365/admin/manage/customize-the-app-launcher |
 | M-239 | Org settings > Organization profile — Release preferences | Cố ý khác | A-068: sản phẩm phát hành theo nền tảng | L/microsoft-365/admin/manage/release-options-in-office-365 |
 | M-240 | Org settings > Organization profile — Send email notifications from your domain | Có | A-068; `Phase11NotificationSenderTests` | L/microsoft-365/admin/email/select-domain-to-use-for-email-from-microsoft-365-products |
 | M-241 | Org settings > Organization profile — Organization information (address, contacts) | Có | A-062 (PATCH `/admin/v1/tenant`) | L/microsoft-365/admin/manage/change-address-contact-and-more |
@@ -387,8 +387,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-270 | Reports > Adoption Score — Org score + categories: Communication, Meetings, Content collaboration, Teamwork, Mobility, AI adoption | Có | `/reports/adoption` (A-082) | L/microsoft-365/admin/adoption/adoption-score |
 | M-271 | Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health | Một phần | Hành động, chất lượng kết nối (A-082); lọc theo một nhóm BlueID (BlueAdmin đếm thành viên, `Scores_only_the_members_of_a_group_when_one_is_chosen`); sức khoẻ thiết bị không có | L/microsoft-365/admin/adoption/adoption-score |
 | M-272 | Reports > Adoption Score — AI adoption score | Ngoài phạm vi | D16, A-096/A-097: Copilot/Agents để cho một sản phẩm AI sau này | L/microsoft-365/admin/adoption/ai-adoption-score |
-| M-273 | Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery | Một phần | `/reports/messages`: thông điệp soạn sẵn hoặc tự viết (Anh, Việt), nháp, gửi duyệt, duyệt/trả lại, sao chép, hẹn giờ, khẩn, theo nhóm, dừng; API cho sản phẩm ở docs/05 mục 2.6 — `A_message_waits_for_approval_then_reaches_its_people_once_and_is_counted`, `A_message_for_a_group_reaches_only_its_members`, E2E `Writes_schedules_and_stops_an_organizational_message` (2026-12-24). Chưa sản phẩm nào hiện — chờ P-MAIL-25; chờ P-CHAT-18; chờ P-DRIVE-16; chờ P-OFFICE-17 | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
-| M-274 | Reports > Organizational messages — Review activity + export performance | Một phần | Số người đã thấy, bấm, đóng theo ngày và sản phẩm; xuất CSV (`orgMessage.export`). Có số thật khi sản phẩm hiện thông điệp, như trên | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
+| M-273 | Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery | Một phần | `/reports/messages`: thông điệp soạn sẵn hoặc tự viết (Anh, Việt), nháp, gửi duyệt, duyệt/trả lại, sao chép, hẹn giờ, khẩn, theo nhóm, dừng; API cho sản phẩm ở docs/05 mục 2.6 — `A_message_waits_for_approval_then_reaches_its_people_once_and_is_counted`, `A_message_for_a_group_reaches_only_its_members`, E2E `Writes_schedules_and_stops_an_organizational_message` (2026-12-24). BlueDrive và BlueChat hiện được, thử đầu cuối trên dev 2026-12-24 (chưa ở bản thật); còn chờ P-MAIL-25, P-OFFICE-17 | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
+| M-274 | Reports > Organizational messages — Review activity + export performance | Một phần | Số người đã thấy, bấm, đóng theo ngày và sản phẩm; xuất CSV (`orgMessage.export`). Số đếm đã khớp với BlueDrive và BlueChat trên dev (2026-12-24); còn chờ BlueMail, BlueOffice | L/microsoft-365/admin/misc/organizational-messages-microsoft-365 |
 | M-275 | Reports — Microsoft 365 usage analytics (Power BI template app) | Ngoài phạm vi | Power BI | L/microsoft-365/admin/usage-analytics/usage-analytics |
 
 ## 15. Health
@@ -527,10 +527,6 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 
 Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu mới" là chưa có dòng nào — thêm vào tệp yêu cầu của sản phẩm đó (BlueID: từ B-34).
 
-- **BlueID**
-  - M-111 — Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group (B-10)
-  - M-118 — Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members (chờ P-MAIL-22)
-  - M-138 — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups (B-10)
 - **BlueMail**
   - M-085 — User pane > Mail tab — Read and manage permissions (chờ P-MAIL-19)
   - M-086 — User pane > Mail tab — Send as permissions (chờ P-MAIL-19)
@@ -547,11 +543,6 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-216 — Org settings > Services — Calendar (chờ P-MAIL-23)
   - M-258 — Reports > Usage — Email apps usage (chờ P-MAIL-24)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-MAIL-25)
-- **BlueChat**
-  - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-CHAT-18)
-- **BlueDrive**
-  - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-DRIVE-15)
-  - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-DRIVE-16)
 - **BlueOffice**
   - M-203 — Settings > Integrated apps — Add-ins > Deploy Add-in (Marketplace, manifest file, manifest URL; Everyone/Specific users/Just me) (chờ P-OFFICE-15)
   - M-204 — Integrated apps > add-in pane — Overview (Remove) / Users (edit access) / Update (chờ P-OFFICE-15)
