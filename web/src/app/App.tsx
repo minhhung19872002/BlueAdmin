@@ -359,7 +359,7 @@ function SignedInApp() {
             <>
               <Route path="/health" element={<HealthPage me={data} />} />
               <Route path="/health/directory-sync" element={<DirectorySyncPage me={data} />} />
-              <Route path="/health/network" element={<NetworkPage />} />
+              <Route path="/health/network" element={<NetworkPage me={data} />} />
               {data.permissions.includes("FeedbackRead") && (
                 <Route path="/health/feedback" element={<ProductFeedbackPage />} />
               )}

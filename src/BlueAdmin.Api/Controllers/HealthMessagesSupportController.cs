@@ -57,6 +57,11 @@ public sealed class HealthController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.HealthRead)]
     public Task<NetworkLocationsDto> Locations(CancellationToken ct) => mediator.Send(new GetNetworkLocations(), ct);
 
+    /// <summary>Network connectivity › Overview and each office's own quality (docs/11 M-291, M-293).</summary>
+    [HttpGet("network/quality")]
+    [RequirePermission(Permission.HealthRead)]
+    public Task<NetworkQualityDto> NetworkQuality([FromQuery] string period, CancellationToken ct) => mediator.Send(new GetNetworkQuality(period), ct);
+
     /// <summary>Connectivity test (docs/11 M-294): the browser times these three calls; nothing is kept.</summary>
     [HttpGet("network/test")]
     [RequirePermission(Permission.HealthRead)]

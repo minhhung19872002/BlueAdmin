@@ -3194,8 +3194,7 @@
     "openApi": "Open the OpenAPI description"
   },
   "network": {
-    "intro": "Add your offices and the address ranges they use, so connection quality can be shown per office.",
-    "qualityPending": "Connection quality per office appears here once the products report it by address range.",
+    "intro": "How calls and meetings go in each of your offices. Add your offices and the address ranges they use to see them apart.",
     "locations": "Locations",
     "add": "Add location",
     "save": "Save",
@@ -3205,7 +3204,7 @@
     "none": "No locations yet",
     "nameRequired": "Enter a name",
     "subnetsHelp": "Address ranges in CIDR form, such as 10.1.0.0/16. Press Enter after each.",
-    "egressHelp": "Public addresses this office reaches the internet from (optional).",
+    "egressHelp": "Public addresses this office reaches the internet from. Calls and meetings are counted for the office by these addresses.",
     "col": {
       "name": "Name",
       "city": "City",
@@ -3245,6 +3244,31 @@
         "fair": "Fair",
         "poor": "Poor"
       }
+    },
+    "overview": "Overview",
+    "quality": {
+      "title": "All connections",
+      "period": "Period",
+      "good": "Good connections",
+      "total": "{{sessions}} calls and meetings joined, {{poor}} with a poor connection.",
+      "measuredBy": "Measured by {{products}}.",
+      "unknown": "{{sessions}} without a known address range. A range that only one person used is not shown, so nobody's home can be recognized.",
+      "byOffice": "Offices",
+      "office": "Office",
+      "sessions": "Calls and meetings",
+      "poor": "Poor",
+      "grade": "Quality",
+      "noSessions": "No calls yet",
+      "noOffice": "Address ranges without an office",
+      "noOfficeHelp": "People join from these addresses, but no office lists them among its egress addresses.",
+      "range": "Address range",
+      "action": "Action",
+      "add": "Add as an office",
+      "addNamed": "Add as an office: {{network}}",
+      "last30": "Connection quality, last 30 days",
+      "byDay": "Quality by day",
+      "failed": "Could not read: {{products}}. The numbers below leave them out.",
+      "nobody": "No product reports connection quality by address range yet."
     }
   },
   "giveFeedback": {

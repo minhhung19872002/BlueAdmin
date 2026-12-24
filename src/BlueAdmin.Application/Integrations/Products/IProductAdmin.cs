@@ -29,7 +29,7 @@ public interface IProductAdmin
     Task<SourceResult<OperationInfo>> GetOperationAsync(string product, string id, CancellationToken ct);
     Task<SourceResult<IReadOnlyList<DnsRecord>>> GetDomainRecordsAsync(string product, string domain, bool check, CancellationToken ct);
     Task<SourceResult<IReadOnlyList<ReportDefinition>>> ListReportsAsync(string product, CancellationToken ct);
-    Task<SourceResult<ReportData>> GetReportAsync(string product, string name, string period, string? cursor, CancellationToken ct);
+    Task<SourceResult<ReportData>> GetReportAsync(string product, string name, string period, string? cursor, CancellationToken ct, string? groupBy = null);
     Task<SourceResult<JsonElement>> GetSettingsAsync(string product, CancellationToken ct);
     Task<SourceResult<JsonElement>> PatchSettingsAsync(string product, string etag, IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct);
     Task<SourceResult<JsonElement>> GetAuditAsync(string product, AuditQuery query, CancellationToken ct);

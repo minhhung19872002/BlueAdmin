@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, http } from './client';
+import type { Source } from './users';
 import { jitter, mbps, median, type Metric } from '../lib/networkTest';
 
 /** An office and its address ranges (docs/11 M-292). */
@@ -31,6 +32,40 @@ export function useNetworkLocations() {
     }),
   };
 }
+
+export interface NetworkUse {
+  network: string;
+  sessions: number;
+  poorSessions: number;
+}
+
+export interface OfficeQuality {
+  id: string;
+  name: string;
+  sessions: number;
+  poorSessions: number;
+  days: { date: string; sessions: number; poorSessions: number }[];
+}
+
+/** Calls and meetings by the office they came from (docs/11 M-291 to M-293). */
+export interface NetworkQuality {
+  period: string;
+  sessions: number;
+  poorSessions: number;
+  offices: OfficeQuality[];
+  networks: NetworkUse[];
+  unknown: NetworkUse;
+  products: string[];
+  sources: Source<boolean>[];
+}
+
+/** Read again when the offices change: they decide which sessions are whose. */
+export const useNetworkQuality = (period: string, offices: NetworkLocation[] | undefined) =>
+  useQuery({
+    queryKey: ['network-quality', period, offices?.map((o) => o.id + o.egressRanges.join()).join('|')],
+    queryFn: ({ signal }) => http.get<NetworkQuality>(`/api/health/network/quality?period=${period}`, signal),
+    enabled: offices !== undefined,
+  });
 
 export interface NetworkTestPlace {
   address: string | null;

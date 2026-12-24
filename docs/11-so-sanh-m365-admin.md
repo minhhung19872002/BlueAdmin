@@ -41,10 +41,10 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 3 | 1 | 0 | 1 | 0 | 5 |
 | 13. Setup | 3 | 1 | 0 | 0 | 2 | 6 |
-| 14. Reports | 11 | 5 | 1 | 1 | 10 | 28 |
-| 15. Health | 11 | 3 | 1 | 1 | 4 | 20 |
+| 14. Reports | 12 | 4 | 1 | 1 | 10 | 28 |
+| 15. Health | 14 | 1 | 0 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **171** | **24** | **9** | **28** | **71** | **303** |
+| **Tổng** | **175** | **21** | **8** | **28** | **71** | **303** |
 
 ## 1. Shell / Home
 
@@ -379,7 +379,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-262 | Reports > Usage — Microsoft Office activations | Ngoài phạm vi | Kích hoạt Office trên máy | L/microsoft-365/admin/activity-reports/microsoft-office-activations-ww |
 | M-263 | Reports > Usage — OneDrive activity / OneDrive usage | Có | BlueDrive `fileActivity`, `storagePerUser` (P-DRIVE-07) | L/microsoft-365/admin/activity-reports/onedrive-for-business-activity-ww |
 | M-264 | Reports > Usage — SharePoint activity / site usage / storage | Có | BlueDrive `storagePerSite` (P-DRIVE-07) | L/microsoft-365/admin/activity-reports/sharepoint-activity-ww |
-| M-265 | Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity | Một phần | BlueChat `chatActivity`, `meetingActivity` (P-CHAT-07); chưa có thiết bị — chờ P-CHAT-16 | L/microsoft-365/admin/activity-reports/microsoft-teams-user-activity-preview |
+| M-265 | Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity | Có | BlueChat `chatActivity`, `meetingActivity` (P-CHAT-07), `deviceUsage` (P-CHAT-16, BlueChat `9a8c8f6c`, 2026-12-24): hiện ở Reports theo danh mục báo cáo của sản phẩm. Chưa xem với BlueChat thật | L/microsoft-365/admin/activity-reports/microsoft-teams-user-activity-preview |
 | M-266 | Reports > Usage — Viva Engage activity / device usage / groups activity | Ngoài phạm vi | Viva Engage | L/microsoft-365/admin/activity-reports/activity-reports |
 | M-267 | Reports > Usage — Forms activity / Dynamics 365 Customer Voice activity | Ngoài phạm vi | Microsoft Forms | L/microsoft-365/admin/activity-reports/forms-activity-ww |
 | M-268 | Reports > Usage — View usage for a specific user; licensing info | Có | Tab "Usage" trong khung người: dòng của người đó trong mọi báo cáo `PER_USER` của sản phẩm (kỳ D7–D180); ẩn khi tổ chức che tên trong báo cáo; giấy phép ở tab Licenses — `Usage_of_one_person_shows_their_row_of_each_product_unless_names_are_concealed` | L/microsoft-365/admin/activity-reports/activity-reports |
@@ -410,9 +410,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-288 | Health > Windows release health — Preferences > Email | Ngoài phạm vi | Windows release health (A-099) | L/windows/deployment/update/check-release-health |
 | M-289 | Health > Windows release health — Issue detail / View history | Ngoài phạm vi | Windows release health (A-099) | L/windows/deployment/update/check-release-health |
 | M-290 | Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic) | Một phần | Góp ý gộp mọi sản phẩm (A-103); bảng tổng hợp theo sản phẩm và khu vực (số góp ý, điểm trung bình, vấn đề/đề xuất/khen) trên các góp ý đã tải, ở thẻ Insights riêng; lọc theo thời gian, loại, sản phẩm; khung chi tiết; xuất CSV trọn kỳ (`feedback.export`; 2026-12-23); chưa có khảo sát NPS (cần sản phẩm gửi) | L/microsoft-365/admin/whats-new-in-preview |
-| M-291 | Health > Network connectivity — Overview (network assessment, insights) | Một phần | Chất lượng kết nối ở Điểm áp dụng (A-082, P-CHAT-13); chưa theo văn phòng — chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
-| M-292 | Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) | Một phần | `/health/network`: địa điểm văn phòng (tên, thành phố, quốc gia, subnet, địa chỉ ra Internet) lưu ở BlueAdmin, thêm/sửa/xoá và nhập CSV/TSV (`network.locations.update`) — `Office_locations_keep_valid_address_ranges_and_only_global_admins_change_them`; số đo chất lượng theo subnet chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
-| M-293 | Health > Network connectivity — Location detail page (details tab) | Chưa | Như trên — chờ P-CHAT-17 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
+| M-291 | Health > Network connectivity — Overview (network assessment, insights) | Có | `/health/network` › Tổng quan: tỉ lệ kết nối tốt 7/30 ngày, văn phòng xếp từ kém nhất, dải địa chỉ chưa thuộc văn phòng nào và nút thêm thành văn phòng (P-CHAT-17, BlueChat `9a8c8f6c`, 2026-12-24) — `Sessions_are_counted_per_office_and_the_rest_stays_visible`, E2E `Shows_connection_quality_per_office_and_makes_an_office_of_a_range`. Chưa xem với BlueChat thật | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
+| M-292 | Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) | Có | `/health/network`: địa điểm văn phòng (tên, thành phố, quốc gia, subnet, địa chỉ ra Internet) lưu ở BlueAdmin, thêm/sửa/xoá và nhập CSV/TSV (`network.locations.update`) — `Office_locations_keep_valid_address_ranges_and_only_global_admins_change_them`; số đo chất lượng theo địa chỉ ra Internet: M-291 | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
+| M-293 | Health > Network connectivity — Location detail page (details tab) | Có | Khung của văn phòng: chất lượng 30 ngày và từng ngày, cạnh thông tin văn phòng (2026-12-24) | L/microsoft-365/enterprise/office-365-network-mac-perf-overview |
 | M-294 | Health > Network connectivity — Microsoft 365 network connectivity test tool | Có | `/health/network` › Đo kết nối: thời gian phản hồi, dao động, yêu cầu lỗi, tải xuống/lên từ trình duyệt tới BlueAdmin và văn phòng theo địa chỉ ra Internet (2026-12-22, E2E `Tests_the_connection_from_the_browser`); chưa đo tới từng sản phẩm | L/microsoft-365/enterprise/office-365-network-mac-perf-onboarding-tool |
 | M-295 | Health > Software updates — Microsoft 365 Apps update status | Cố ý khác | A-099 (D16) | — |
 
@@ -456,7 +456,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `8bffa04` (2026-12-23, người dùng đồng ý): giao diện theo Microsoft 365 admin center (`a0d0b23`…`8bffa04`), M-061, M-154, M-008, M-294; không có
   migration; sao lưu `deploy/backups/truoc-8bffa04-20261223-021742.dump`, image cũ `truoc-8bffa04`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động lại, log không có lỗi.
 - **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: địa chỉ phụ của nhóm (B-36). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
-- **Chờ người dùng:** M-291/M-293 chờ BlueChat báo số đo theo dải địa chỉ.
+- M-265, M-291, M-292, M-293: BlueChat đã có số đo (2026-12-24), BlueAdmin đã nối.
 
 ## Việc tiếp theo của BlueAdmin
 
@@ -493,7 +493,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 27. ~~**M-250**~~ (Reports, Xong 2026-12-16) — Reports > Usage — Choose columns; legend filters; table export: Chọn cột cho bảng báo cáo theo bộ mô tả cột (hợp đồng 10).
 28. ~~**M-268**~~ (Reports, Xong 2026-12-16) — Reports > Usage — View usage for a specific user; licensing info: Tab "Sử dụng" trong khung người gộp báo cáo theo người của các sản phẩm.
 29. ~~**M-271**~~ (Reports, Xong phần BlueAdmin 2026-12-16) — Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health: Lọc Điểm áp dụng theo nhóm BlueID (đếm thành viên phía BlueAdmin).
-30. **M-273** (Reports, Chưa) — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery: Soạn/duyệt thông điệp ở BlueAdmin; sản phẩm hiện (cần hợp đồng mới).
+30. ~~**M-273**~~ (Reports, Xong phần BlueAdmin 2026-12-24) — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery: Soạn/duyệt thông điệp ở BlueAdmin; sản phẩm hiện (cần hợp đồng mới).
 31. **M-274** (Reports, Chưa) — Reports > Organizational messages — Review activity + export performance: Thống kê lượt xem/bấm khi sản phẩm báo về.
 32. ~~**M-279**~~ (Health / Message center, Xong 2026-12-16) — Health > Service health — Customize > Custom view / Email: Chọn dịch vụ theo người trong `user_prefs`, áp cho trang và thư.
 33. ~~**M-280**~~ (Health / Message center, Xong 2026-12-16) — Health > Service health — Issue detail page (feed, Manage notifications, translate): Nút "Báo tôi khi cập nhật" trên trang sự cố.
@@ -501,7 +501,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 35. ~~**M-284**~~ (Health / Message center, Xong 2026-12-16) — Health > Message center — Choose columns, filters (Tags e.g. Major update, Message state): Chọn cột cho danh sách bài.
 36. ~~**M-285**~~ (Health / Message center, Xong 2026-12-16) — Health > Message center — Favorites, Read/unread, Archive/restore, Share, Get a link, Give feedback: Nút "Hữu ích?" trên bài, kết quả cho người điều hành (A-101).
 37. ~~**M-290**~~ (Health / Message center, Xong phần BlueAdmin 2026-12-16) — Health > Product feedback — NPS survey insights tab (date filter, sentiment per topic): Tổng hợp đánh giá theo sản phẩm/khu vực trên trang Góp ý.
-38. **M-291** (Health / Message center, Một phần) — Health > Network connectivity — Overview (network assessment, insights): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
+38. ~~**M-291**~~ (Health / Message center, Xong 2026-12-24) — Health > Network connectivity — Overview (network assessment, insights): Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 39. ~~**M-292**~~ (Health / Message center, Xong phần BlueAdmin 2026-12-16) — Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations): Trang địa điểm (tên, subnet) lưu ở BlueAdmin; số đo theo subnet cần BlueChat.
 40. ~~**M-005**~~ (Shell / Home, Xong 2026-12-16) — Home (simplified) — Teams tab: Thêm nút "tạo không gian" dẫn sang trang quản trị BlueChat (liên kết `links`) trong tab Nhóm.
 41. ~~**M-011**~~ (Shell / Home, Xong 2026-12-16) — Home (dashboard) — Data location card: Thêm thẻ "Vùng dữ liệu" trên trang chủ đọc từ `GET /admin/v1/tenant`.
@@ -548,11 +548,7 @@ Mã `B-`/`P-` là yêu cầu đã có trong `docs/yeu-cau/`; "cần yêu cầu m
   - M-258 — Reports > Usage — Email apps usage (chờ P-MAIL-24)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-MAIL-25)
 - **BlueChat**
-  - M-265 — Reports > Usage — Microsoft Teams user activity / usage activity / device usage / team activity (chờ P-CHAT-16)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-CHAT-18)
-  - M-291 — Health > Network connectivity — Overview (network assessment, insights) (chờ P-CHAT-17)
-  - M-292 — Health > Network connectivity — Locations tab (add, Import CSV, CQD TSV import, Manage multiple locations) (chờ P-CHAT-17)
-  - M-293 — Health > Network connectivity — Location detail page (details tab) (chờ P-CHAT-17)
 - **BlueDrive**
   - M-238 — Org settings > Organization profile — Custom tiles for Apps (P-DRIVE-15)
   - M-273 — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery (chờ P-DRIVE-16)

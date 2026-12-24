@@ -3194,8 +3194,7 @@
     "openApi": "Mở mô tả OpenAPI"
   },
   "network": {
-    "intro": "Thêm các văn phòng và dải địa chỉ họ dùng để xem chất lượng kết nối theo từng văn phòng.",
-    "qualityPending": "Chất lượng kết nối theo văn phòng sẽ hiện ở đây khi các sản phẩm báo số đo theo dải địa chỉ.",
+    "intro": "Cuộc gọi và cuộc họp ở từng văn phòng chạy thế nào. Thêm văn phòng và dải địa chỉ của họ để xem riêng từng nơi.",
     "locations": "Địa điểm",
     "add": "Thêm địa điểm",
     "save": "Lưu",
@@ -3205,7 +3204,7 @@
     "none": "Chưa có địa điểm",
     "nameRequired": "Nhập tên",
     "subnetsHelp": "Dải địa chỉ dạng CIDR, ví dụ 10.1.0.0/16. Nhấn Enter sau mỗi dải.",
-    "egressHelp": "Địa chỉ công khai văn phòng dùng để ra Internet (không bắt buộc).",
+    "egressHelp": "Địa chỉ công cộng văn phòng này dùng để ra Internet. Cuộc gọi và cuộc họp được tính cho văn phòng theo các địa chỉ này.",
     "col": {
       "name": "Tên",
       "city": "Thành phố",
@@ -3245,6 +3244,31 @@
         "fair": "Tạm được",
         "poor": "Kém"
       }
+    },
+    "overview": "Tổng quan",
+    "quality": {
+      "title": "Mọi kết nối",
+      "period": "Kỳ",
+      "good": "Kết nối tốt",
+      "total": "{{sessions}} lượt gọi và họp, {{poor}} lượt có kết nối kém.",
+      "measuredBy": "Đo bởi {{products}}.",
+      "unknown": "{{sessions}} lượt không biết dải địa chỉ. Dải chỉ có một người dùng không được hiện, để không ai bị nhận ra qua mạng nhà.",
+      "byOffice": "Văn phòng",
+      "office": "Văn phòng",
+      "sessions": "Lượt gọi và họp",
+      "poor": "Kém",
+      "grade": "Chất lượng",
+      "noSessions": "Chưa có cuộc gọi",
+      "noOffice": "Dải địa chỉ chưa thuộc văn phòng nào",
+      "noOfficeHelp": "Có người tham gia từ các địa chỉ này nhưng chưa văn phòng nào khai chúng trong địa chỉ ra Internet.",
+      "range": "Dải địa chỉ",
+      "action": "Thao tác",
+      "add": "Thêm thành văn phòng",
+      "addNamed": "Thêm thành văn phòng: {{network}}",
+      "last30": "Chất lượng kết nối, 30 ngày qua",
+      "byDay": "Chất lượng theo ngày",
+      "failed": "Không đọc được: {{products}}. Số liệu dưới đây không gồm các ứng dụng này.",
+      "nobody": "Chưa ứng dụng nào báo chất lượng kết nối theo dải địa chỉ."
     }
   },
   "giveFeedback": {

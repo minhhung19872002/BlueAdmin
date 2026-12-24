@@ -101,8 +101,8 @@ public sealed class ProductAdmin(IDownstream downstream, IOptions<BlueAdminOptio
     public async Task<SourceResult<IReadOnlyList<ReportDefinition>>> ListReportsAsync(string product, CancellationToken ct) =>
         (await Get(product, "/reports", ct, TimeSpan.FromMinutes(10))).AsItems<ReportDefinition>();
 
-    public async Task<SourceResult<ReportData>> GetReportAsync(string product, string name, string period, string? cursor, CancellationToken ct) =>
-        (await Get(product, "/reports/" + Q(name) + "?period=" + Q(period) + "&top=500" + (cursor is null ? "" : "&cursor=" + Q(cursor)), ct, TimeSpan.FromMinutes(5), timeout: TimeSpan.FromSeconds(10))).As<ReportData>();
+    public async Task<SourceResult<ReportData>> GetReportAsync(string product, string name, string period, string? cursor, CancellationToken ct, string? groupBy = null) =>
+        (await Get(product, "/reports/" + Q(name) + "?period=" + Q(period) + "&top=500" + (groupBy is null ? "" : "&groupBy=" + Q(groupBy)) + (cursor is null ? "" : "&cursor=" + Q(cursor)), ct, TimeSpan.FromMinutes(5), timeout: TimeSpan.FromSeconds(10))).As<ReportData>();
 
     public async Task<SourceResult<JsonElement>> GetSettingsAsync(string product, CancellationToken ct) =>
         (await Get(product, "/settings", ct)).AsJson();

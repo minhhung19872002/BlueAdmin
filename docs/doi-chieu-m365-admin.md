@@ -316,3 +316,5 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Tên miền nền tảng và tên miền dự phòng | `DomainsPage` | `Phase11LicensePlansTests`; E2E như trên |
 | Quy trình xin giấy phép riêng của tổ chức | `OwnRequestProcess` | `Phase11LicenseIssuesTests`; E2E `Answers_a_license_request_and_lists_license_errors` |
 | Thông điệp của tổ chức (soạn, duyệt, hẹn giờ, số người đã thấy) | `OrgMessagesPage`, `OrgMessageFeed`, docs/05 mục 2.6 | `Phase11OrgMessagesTests`; E2E `Writes_schedules_and_stops_an_organizational_message`; chờ sản phẩm hiện (P-MAIL-25, P-CHAT-18, P-DRIVE-16, P-OFFICE-17) |
+| Chất lượng kết nối theo văn phòng (tổng quan, từng văn phòng, dải chưa có văn phòng) | `NetworkQuality.cs`, `NetworkOverview.tsx` | `Phase11NetworkQualityTests`, vitest `networkQuality`; E2E `Shows_connection_quality_per_office_and_makes_an_office_of_a_range` |
+| Phương thức đăng nhập, ứng dụng được mở (Bảo mật, Reports) | `IdentityReports`, `SecurityOverviewPage` | `Sign_in_methods_and_application_usage_come_from_BlueID_or_say_they_wait`; E2E trang Bảo mật |

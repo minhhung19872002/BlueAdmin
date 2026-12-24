@@ -4,8 +4,10 @@ import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icon
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useNetworkLocations, type NetworkLocation, type NetworkLocationInput } from '../../api/network';
+import type { Me } from '../../api/me';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
+import { NetworkOverview, OfficeDays } from './NetworkOverview';
 import { NetworkTest } from './NetworkTest';
 import { mergeLocations, parseLocationsCsv } from '../../lib/locationsCsv';
 
@@ -13,15 +15,16 @@ const TEMPLATE = 'name,city,country,subnets,egress\r\nHead office,Hanoi,VN,10.1.
 
 /**
  * Network connectivity › Locations (docs/11 M-292): the organization's offices and their address ranges, added one by one or from a CSV or
- * TSV file. Connection quality per office shows when the products report it by address range (docs/yeu-cau, BlueChat).
+ * TSV file. The Overview tab and each office's pane show how its calls and meetings went (M-291, M-293).
  */
-export function NetworkPage() {
+export function NetworkPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const { get, save } = useNetworkLocations();
   const [params, setParams] = useSearchParams();
-  const testing = params.get('tab') === 'test';
-  const [editing, setEditing] = useState<NetworkLocation | 'new' | null>(null);
+  const asked = params.get('tab');
+  const tab = asked === 'test' || asked === 'locations' ? asked : 'overview';
+  const [editing, setEditing] = useState<NetworkLocation | { egressRanges: string[] } | null>(null);
   const [skipped, setSkipped] = useState<number[]>([]);
   const list = get.data?.locations ?? [];
   const canEdit = get.data?.canEdit ?? false;
@@ -52,21 +55,31 @@ export function NetworkPage() {
       <Segmented
         className="ba-pivot"
         aria-label={t('nav.health.network')}
-        value={testing ? 'test' : 'locations'}
-        onChange={(v) => setParams(v === 'test' ? { tab: v } : {})}
+        value={tab}
+        onChange={(v) => setParams(v === 'overview' ? {} : { tab: String(v) })}
         options={[
+          { value: 'overview', label: t('network.overview') },
           { value: 'locations', label: t('network.locations') },
           { value: 'test', label: t('network.test.title') },
         ]}
       />
-      {testing ? (
-        <NetworkTest />
-      ) : (
+      {get.isError && tab !== 'test' && <ErrorView error={get.error} onRetry={() => void get.refetch()} />}
+      {tab === 'test' && <NetworkTest />}
+      {tab === 'overview' && (
+        <NetworkOverview
+          me={me}
+          offices={get.data?.locations}
+          canEdit={canEdit}
+          onOpen={(id) => setEditing(list.find((l) => l.id === id) ?? null)}
+          onAdd={(network) => setEditing({ egressRanges: [network] })}
+        />
+      )}
+      {tab === 'locations' && (
         <>
       {canEdit && (
         <div className="ba-command-row">
         <Space wrap className="ba-toolbar ba-commands">
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing('new')}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing({ egressRanges: [] })}>
             {t('network.add')}
           </Button>
           <Upload
@@ -85,9 +98,7 @@ export function NetworkPage() {
         </Space>
         </div>
       )}
-      <Alert type="info" showIcon className="ba-gap" title={t('network.qualityPending')} />
       {skipped.length > 0 && <Alert type="warning" showIcon className="ba-gap" title={t('network.import.skipped', { lines: skipped.join(', ') })} />}
-      {get.isError && <ErrorView error={get.error} onRetry={() => void get.refetch()} />}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('network.locations')}>
         <Table<NetworkLocation>
           rowKey="id"
@@ -99,14 +110,11 @@ export function NetworkPage() {
             {
               title: t('network.col.name'),
               dataIndex: 'name',
-              render: (v: string, r) =>
-                canEdit ? (
-                  <Button type="link" className="ba-link-cell" onClick={() => setEditing(r)}>
-                    {v}
-                  </Button>
-                ) : (
-                  v
-                ),
+              render: (v: string, r) => (
+                <Button type="link" className="ba-link-cell" onClick={() => setEditing(r)}>
+                  {v}
+                </Button>
+              ),
             },
             { title: t('network.col.city'), dataIndex: 'city' },
             { title: t('network.col.country'), dataIndex: 'country' },
@@ -119,14 +127,17 @@ export function NetworkPage() {
       )}
       {editing && (
         <LocationDrawer
-          value={editing === 'new' ? null : editing}
+          me={me}
+          offices={list}
+          value={editing}
+          canEdit={canEdit}
           busy={save.isPending}
           onClose={() => setEditing(null)}
           onSave={(v) =>
-            saveAll(editing === 'new' ? [...list, v] : list.map((l) => (l.id === editing.id ? { ...v, id: l.id } : l)), t('network.saved')).then(() => setEditing(null))
+            saveAll(!('id' in editing) ? [...list, v] : list.map((l) => (l.id === editing.id ? { ...v, id: l.id } : l)), t('network.saved')).then(() => setEditing(null))
           }
           onDelete={
-            editing === 'new' ? undefined : () => saveAll(list.filter((l) => l.id !== editing.id), t('network.deleted')).then(() => setEditing(null))
+            !('id' in editing) ? undefined : () => saveAll(list.filter((l) => l.id !== editing.id), t('network.deleted')).then(() => setEditing(null))
           }
         />
       )}
@@ -135,13 +146,20 @@ export function NetworkPage() {
 }
 
 function LocationDrawer({
-  value,
+  me,
+  offices,
+  value: given,
+  canEdit,
   busy,
   onClose,
   onSave,
   onDelete,
 }: {
-  value: NetworkLocation | null;
+  me: Me;
+  offices: NetworkLocation[];
+  /** An office, or the ranges a new one starts with. */
+  value: NetworkLocation | { egressRanges: string[] };
+  canEdit: boolean;
   busy: boolean;
   onClose: () => void;
   onSave: (v: NetworkLocationInput) => Promise<void>;
@@ -149,6 +167,7 @@ function LocationDrawer({
 }) {
   const { t } = useTranslation();
   const [form] = Form.useForm<NetworkLocationInput>();
+  const value = 'id' in given ? given : null;
   return (
     <Drawer
       open
@@ -156,6 +175,7 @@ function LocationDrawer({
       title={value ? value.name : t('network.add')}
       onClose={onClose}
       footer={
+        canEdit && (
         <Space wrap>
           <Button type="primary" loading={busy} onClick={() => void form.validateFields().then((v) => onSave(v).catch(() => undefined))}>
             {t('network.save')}
@@ -167,9 +187,11 @@ function LocationDrawer({
           )}
           <Button onClick={onClose}>{t('home.cancel')}</Button>
         </Space>
+        )
       }
     >
-      <Form form={form} layout="vertical" initialValues={value ?? { name: '', city: null, country: null, subnets: [], egressRanges: [] }}>
+      {value && <OfficeDays me={me} id={value.id} offices={offices} />}
+      <Form form={form} layout="vertical" disabled={!canEdit} initialValues={value ?? { name: '', city: null, country: null, subnets: [], egressRanges: given.egressRanges }}>
         <Form.Item name="name" label={t('network.col.name')} rules={[{ required: true, whitespace: true, message: t('network.nameRequired') }, { max: 100 }]}>
           <Input />
         </Form.Item>

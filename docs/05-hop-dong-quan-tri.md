@@ -484,6 +484,9 @@ theo ngưỡng của sản phẩm, vd. mất gói > 5 %, độ trễ khứ hồi
 - Sản phẩm không có phiên thời gian thực thì không làm (`404 report_not_found`); BlueAdmin chỉ ghi sản phẩm nào đo.
 - BlueAdmin cộng tất cả sản phẩm: tỉ lệ tốt = 1 − Σ`poorSessions` / Σ`sessions`; không tính vào điểm áp dụng của mục 10.3.
 - Không có tên người hay địa chỉ IP trong báo cáo này.
+- **`&groupBy=network`** (thêm 2026-12-24, tuỳ chọn): thêm cột `network` (`string`, dải `/24` IPv4 hoặc `/48` IPv6 của địa chỉ ra Internet), mỗi ngày
+  có thể nhiều dòng. `network` = `null` khi không biết dải **hoặc dải chỉ có một người dùng trong kỳ** (tránh nhận ra mạng nhà). Sản phẩm không chia được thì trả
+  `400 group_by_unsupported`. BlueAdmin ghép dải với địa chỉ ra Internet của văn phòng (Health › Network connectivity).
 
 ## 11. `GET /blueadmin/v1/audit` — nhật ký cho trang tìm nhật ký gộp
 
@@ -609,3 +612,4 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-07 | Thêm 9.1 `POST /notifications/mail` (tuỳ chọn, chỉ MAIL, thiếu → `404`): thư thông báo từ tên miền của tổ chức. Không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | Thêm 2.6: sản phẩm đọc thông điệp của tổ chức qua `GET /api/launcher/messages` và báo lượt hiện, bấm, đóng (cùng thẻ `launcher.read`). Tuỳ chọn; không đổi nghĩa gì sẵn có |
+| 1.0 (mở rộng) | 2026-12-24 | 10.4: `groupBy=network` cho báo cáo `experience` (P-CHAT-17) |

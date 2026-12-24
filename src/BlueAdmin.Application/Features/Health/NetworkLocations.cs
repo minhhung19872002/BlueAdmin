@@ -10,7 +10,7 @@ namespace BlueAdmin.Application.Features.Health;
 
 /// <summary>
 /// Network connectivity › Locations (docs/11 M-292): the organization's offices with their address ranges, kept in BlueAdmin. Connection
-/// quality per office needs the products to report it by address range (BlueChat, docs/yeu-cau), so the page lists the offices only.
+/// quality per office is in <see cref="GetNetworkQuality"/>.
 /// </summary>
 public static class NetworkLocationRules
 {
@@ -30,6 +30,24 @@ public static class NetworkLocationRules
             .OrderByDescending(x => x.Net!.Value.PrefixLength)
             .Select(x => x.Office)
             .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The office a product's network (/24 or /48, contract 10.4) belongs to: the narrowest egress range that holds all of it, else the only
+    /// office with a range inside it. Null when no office, or several, use it.
+    /// </summary>
+    public static NetworkLocation? OfficeOfNetwork(string? network, IEnumerable<NetworkLocation> offices)
+    {
+        if (!IPNetwork.TryParse(network, out var net)) return null;
+        var ranges = offices
+            .SelectMany(o => o.EgressRanges.Select(r => (Office: o, Net: IPNetwork.TryParse(r, out var n) ? n : (IPNetwork?)null)))
+            .Where(x => x.Net is { } n && n.BaseAddress.AddressFamily == net.BaseAddress.AddressFamily)
+            .Select(x => (x.Office, Net: x.Net!.Value))
+            .ToList();
+        var holders = ranges.Where(x => x.Net.PrefixLength <= net.PrefixLength && x.Net.Contains(net.BaseAddress)).ToList();
+        if (holders.Count > 0) return holders.MaxBy(x => x.Net.PrefixLength).Office;
+        var inside = ranges.Where(x => net.Contains(x.Net.BaseAddress)).Select(x => x.Office).DistinctBy(o => o.Id).Take(2).ToList();
+        return inside.Count == 1 ? inside[0] : null;
     }
 
     /// <summary>Canonical CIDR ("10.1.0.0/16"), or null when the text is not one. A bare address counts as a single-host range.</summary>

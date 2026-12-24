@@ -55,6 +55,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// Without an entry BlueChat measures 20 sessions a day with 1 poor and the others do not provide the report.</summary>
     public ConcurrentDictionary<string, (int Sessions, int Poor)[]> Experience { get; } = new();
 
+    /// <summary>Sessions by address range (contract 10.4, groupBy=network) per tenant; only BlueChat groups by network.</summary>
+    public ConcurrentDictionary<string, (string? Network, int Sessions, int Poor)[]> ExperienceByNetwork { get; } = new();
+
     /// <summary>People with a mailbox, as mailboxUsage reports them (BlueMail only).</summary>
     public ConcurrentBag<string> Mailboxes { get; } = [];
 
@@ -559,6 +562,16 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (name == "experience")
             {
                 if (days > 30) return Fail(400, "period_unsupported");
+                if (ctx.Request.Query["groupBy"] == "network" && Key == "CHAT")
+                {
+                    var byNetwork = ExperienceByNetwork.GetValueOrDefault(tid!) ?? [];
+                    return Ok(new
+                    {
+                        name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, nextCursor = (string?)null,
+                        columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "network", type = "string", label = "Network" }, new { key = "sessions", type = "int", label = "Sessions" }, new { key = "poorSessions", type = "int", label = "Poor sessions" } },
+                        rows = byNetwork.Select(x => new { date = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), network = x.Network, sessions = x.Sessions, poorSessions = x.Poor }),
+                    }, ctx);
+                }
                 (int Sessions, int Poor)[] daily;
                 if (Experience.TryGetValue(tid!, out var set)) daily = set;
                 else if (Key == "CHAT") daily = Enumerable.Repeat((20, 1), days).ToArray();

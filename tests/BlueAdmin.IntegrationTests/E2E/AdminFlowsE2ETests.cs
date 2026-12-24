@@ -706,7 +706,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/health/network?tab=test", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/messages", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/health/network?tab=locations", "/health/network?tab=test", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/messages", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -1949,6 +1949,44 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>docs/11 M-291, M-293: quality per office; an address range without an office becomes one.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Shows_connection_quality_per_office_and_makes_an_office_of_a_range(int width, int height)
+    {
+        fx.Chat.ExperienceByNetwork[Infrastructure.BlueAdminFixture.TenantA] = [("203.0.113.0/24", 50, 16), ("198.51.100.0/24", 100, 2), (null, 3, 0)];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/health/network");
+            await page.GetByText("153 calls and meetings joined, 18 with a poor connection.").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add as an office: 203.0.113.0/24" }).ClickAsync();
+            var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Add location" });
+            await drawer.GetByText("203.0.113.0/24").WaitForAsync();
+            await drawer.GetByLabel("Name").FillAsync("Quality HQ");
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await drawer.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Row, new() { Name = "Quality HQ 50 68% Poor" }).WaitForAsync(new() { Timeout = 20_000 });
+            await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Add as an office: 203.0.113.0/24" })).ToHaveCountAsync(0);
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"network overview {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-network-overview.png"), FullPage = true });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Quality HQ" }).ClickAsync();
+            var pane = page.GetByRole(AriaRole.Dialog, new() { Name = "Quality HQ" });
+            await pane.GetByText("50 calls and meetings joined, 16 with a poor connection.").WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"office pane {width}x{height}");
+        }
+        finally
+        {
+            fx.Chat.ExperienceByNetwork.TryRemove(Infrastructure.BlueAdminFixture.TenantA, out _);
+            var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            await page.APIRequest.PutAsync(fx.BaseUrl + "/api/health/network/locations",
+                new() { DataObject = new { locations = Array.Empty<object>() }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>docs/11 M-292: adds an office with its subnets, then imports another from a CSV file.</summary>
     [Theory]
     [InlineData(1366, 768)]
@@ -1959,7 +1997,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
-            await page.GotoAsync(fx.BaseUrl + "/health/network");
+            await page.GotoAsync(fx.BaseUrl + "/health/network?tab=locations");
             await page.GetByRole(AriaRole.Button, new() { Name = "Add location" }).ClickAsync();
             var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Add location" });
             await drawer.GetByLabel("Name").FillAsync(tag + " HQ");
