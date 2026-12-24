@@ -37,8 +37,10 @@ public class BlueAdminFixture : IAsyncLifetime
     /// <summary>E2E: BlueAdmin on a real HTTP port (Kestrel) serving the built web, for a real browser; otherwise an in-memory test server.</summary>
     protected virtual bool RealServer => false;
 
-    /// <summary>E2E: warnings and errors of the server, so a page that fails can be traced to its cause.</summary>
-    public string ServerLog { get; } = Path.Combine(Path.GetTempPath(), "blueadmin-e2e-" + Guid.NewGuid().ToString("N")[..8] + ".log");
+    /// <summary>Warnings and errors of the server, so a test or a page that fails can be traced to its cause.</summary>
+    public string ServerLog => _serverLog ??= Path.Combine(Path.GetTempPath(), (RealServer ? "blueadmin-e2e-" : "blueadmin-test-") + Guid.NewGuid().ToString("N")[..8] + ".log");
+
+    private string? _serverLog;
 
     /// <summary>A one-pixel PNG.</summary>
     public static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
@@ -77,7 +79,7 @@ public class BlueAdminFixture : IAsyncLifetime
         var settings = new Dictionary<string, string?>
         {
             ["ConnectionStrings:Db"] = ConnectionString,
-            ["Valkey"] = _valkey.GetConnectionString(),
+            ["Valkey"] = _valkey.GetConnectionString() + ",syncTimeout=12000,asyncTimeout=12000", // a busy build machine is not an outage
             ["BlueId:Issuer"] = BlueId.Issuer,
             ["BlueId:Resource"] = "https://api.admin.blue.test",
             ["BlueId:KeyPem"] = BlueId.ClientKeyPem,
@@ -91,11 +93,8 @@ public class BlueAdminFixture : IAsyncLifetime
             ["Billing:Resource"] = FakeBillingGateway.ResourceId,
             ["Billing:PortalName"] = "Test provider",
         };
-        if (RealServer)
-        {
-            settings["Serilog:WriteTo:0:Name"] = "File";
-            settings["Serilog:WriteTo:0:Args:path"] = ServerLog;
-        }
+        settings["Serilog:WriteTo:0:Name"] = "File";
+        settings["Serilog:WriteTo:0:Args:path"] = ServerLog;
         var i = 0;
         foreach (var p in new[] { Mail, Chat, Drive })
         {

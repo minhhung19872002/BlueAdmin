@@ -1,8 +1,12 @@
 using System.Net;
+using BlueAdmin.Api.Http;
 using BlueAdmin.Infrastructure.Integrations.Downstream;
 using BlueAdmin.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using StackExchange.Redis;
 
 namespace BlueAdmin.IntegrationTests;
 
@@ -31,7 +35,7 @@ public sealed class Phase11CacheOutageTests(BlueAdminFixture fx)
     }
 
     [Fact]
-    public async Task Only_a_read_is_answered_with_try_again_when_a_store_is_away()
+    public async Task A_read_or_a_write_that_never_began_is_answered_with_try_again_when_a_store_is_away()
     {
         using var b = await fx.SignInAsync(fx.GlobalAdmin);
         await fx.WithoutValkeyAsync(async () =>
@@ -42,7 +46,21 @@ public sealed class Phase11CacheOutageTests(BlueAdminFixture fx)
             (await read.Content.ReadAsStringAsync()).Should().Contain("temporarily_unavailable");
 
             var write = await b.SendAsync(HttpMethod.Put, "/api/groups/ownerless-policy", new { membersToNotify = 2, weeks = 0 });
-            write.StatusCode.Should().Be(HttpStatusCode.InternalServerError, "a write may already be made, so nobody is told to repeat it");
+            write.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, "the session could not be checked, so nothing was written");
         });
+    }
+
+    [Theory]
+    [InlineData("GET", true, 503)]
+    [InlineData("PUT", false, 503)]
+    [InlineData("PUT", true, 500)]
+    public async Task A_write_under_way_is_not_invited_to_be_repeated(string method, bool reached, int status)
+    {
+        RequestDelegate fails = _ => throw new RedisTimeoutException(CommandFlags.None, "no answer", CommandStatus.Unknown);
+        var middleware = new ErrorHandlingMiddleware(reached ? ctx => ErrorHandlingMiddleware.MarkReachedAsync(ctx, fails) : fails, NullLogger<ErrorHandlingMiddleware>.Instance);
+        var ctx = new DefaultHttpContext();
+        ctx.Request.Method = method;
+        await middleware.InvokeAsync(ctx);
+        ctx.Response.StatusCode.Should().Be(status);
     }
 }

@@ -105,6 +105,7 @@ public static class BlueAdminHost
         app.UseMiddleware<CsrfMiddleware>();
         app.UseMiddleware<UnitScopeMiddleware>();
         app.UseAuthorization();
+        app.Use(ErrorHandlingMiddleware.MarkReachedAsync);
 
         app.MapGet("/healthz", () => Results.Ok(new { status = "OPERATIONAL" })).AllowAnonymous();
         app.MapSignIn();
