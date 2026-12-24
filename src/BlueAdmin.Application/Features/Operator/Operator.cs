@@ -155,7 +155,7 @@ public sealed class StartSupportSessionHandler(IBlueAdminDb db, ICurrentAdmin ad
 // ---------- incidents (spec 7: compose, many languages, affected tenants or all, schedule) ----------
 
 public sealed record IncidentInput(string Service, Dictionary<string, string> Title, Dictionary<string, string> Impact, string Classification, string Status,
-    DateTimeOffset? StartAt, IReadOnlyList<string>? AffectedTenants, DateTimeOffset? PublishAt);
+    DateTimeOffset? StartAt, IReadOnlyList<string>? AffectedTenants, DateTimeOffset? PublishAt, string? Origin = null);
 
 public static class ComposeRules
 {
@@ -211,9 +211,10 @@ public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             Title = ComposeRules.Text(i.Title, "title", 300),
             Impact = ComposeRules.Text(i.Impact, "impact", 4000),
             Classification = ComposeRules.Enum<IncidentClassification>(i.Classification, "classification"),
+            Origin = i.Origin is null ? IncidentOrigin.Platform : ComposeRules.Enum<IncidentOrigin>(i.Origin, "origin"),
             Status = status,
             StartAt = i.StartAt ?? now,
-            EndAt = status is IncidentStatus.Resolved or IncidentStatus.PostIncidentReport ? now : null,
+            EndAt = Incident.IsClosed(status) ? now : null,
             AffectedTenants = ComposeRules.Tenants(i.AffectedTenants),
             PublishAt = i.PublishAt,
         };
@@ -238,7 +239,7 @@ public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admi
         var status = ComposeRules.Enum<IncidentStatus>(r.Status, "status");
         incident.Updates = [.. incident.Updates, new IncidentUpdate { At = now, Status = status, Text = ComposeRules.Text(r.Text, "text", 4000), Author = admin.DisplayName }];
         incident.Status = status;
-        incident.EndAt = status is IncidentStatus.Resolved or IncidentStatus.PostIncidentReport ? incident.EndAt ?? now : null;
+        incident.EndAt = Incident.IsClosed(status) ? incident.EndAt ?? now : null;
         incident.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("health.incident.update", "incident", incident.Id.ToString("D"), incident.Title.Resolve("en"), true,
@@ -251,10 +252,10 @@ public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admi
 // ---------- message center posts ----------
 
 public sealed record PostInput(Dictionary<string, string> Title, Dictionary<string, string> Body, string Category, IReadOnlyList<string>? Services,
-    IReadOnlyList<string>? Tags, DateTimeOffset? ActBy, DateTimeOffset? PublishedAt, IReadOnlyList<string>? Audience);
+    IReadOnlyList<string>? Tags, DateTimeOffset? ActBy, DateTimeOffset? PublishedAt, IReadOnlyList<string>? Audience, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null);
 
 public sealed record OperatorPostDto(Guid Id, Dictionary<string, string> Title, Dictionary<string, string> Body, string Category, IReadOnlyList<string> Services,
-    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled, int Helpful = 0, int NotHelpful = 0);
+    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled, int Helpful = 0, int NotHelpful = 0, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null);
 
 public static class PostCompose
 {
@@ -267,6 +268,9 @@ public static class PostCompose
         if (services.Any(s => !ServiceKeys.IsKnown(s))) throw AppException.Invalid("service_unknown", "services");
         var tags = (i.Tags ?? []).Distinct(StringComparer.Ordinal).ToList();
         if (tags.Any(t => !PostTags.All.Contains(t))) throw AppException.Invalid("tag_unknown", "tags");
+        if (i.RolloutEndAt is { } end && (i.RolloutStartAt is not { } start || end < start)) throw AppException.Invalid("rollout_invalid", "rolloutEndAt");
+        p.RolloutStartAt = i.RolloutStartAt;
+        p.RolloutEndAt = i.RolloutEndAt;
         p.Services = services;
         p.Tags = tags;
         p.ActBy = i.ActBy;
@@ -275,7 +279,7 @@ public static class PostCompose
     }
 
     public static OperatorPostDto ToDto(Post p, DateTimeOffset now) =>
-        new(p.Id, p.Title, p.Body, p.Category.ToString(), p.Services, p.Tags, p.ActBy, p.PublishedAt, p.Audience, p.PublishedAt > now);
+        new(p.Id, p.Title, p.Body, p.Category.ToString(), p.Services, p.Tags, p.ActBy, p.PublishedAt, p.Audience, p.PublishedAt > now, RolloutStartAt: p.RolloutStartAt, RolloutEndAt: p.RolloutEndAt);
 }
 
 public sealed record ListOperatorPosts : IRequest<IReadOnlyList<OperatorPostDto>>;

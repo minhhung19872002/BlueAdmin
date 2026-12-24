@@ -82,6 +82,7 @@ internal static class FakeDirectoryApi
         "familyName" => u => u.FamilyName,
         "jobTitle" => u => u.JobTitle,
         "department" => u => u.Department,
+        "office" => u => u.Office,
         "managerId" => u => u.ManagerId,
         "orgUnitId" => u => u.OrgUnitId,
         "accountType" => u => u.AccountType,

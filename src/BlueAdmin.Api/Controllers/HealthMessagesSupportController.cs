@@ -94,8 +94,8 @@ public sealed class MessagesController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.MessagesRead)]
     public Task<PostListDto> List([FromQuery] string view = "inbox", [FromQuery] string? service = null, [FromQuery] string? category = null, [FromQuery] string? tag = null,
         [FromQuery] string? q = null, [FromQuery] int top = 50, [FromQuery] int skip = 0, [FromQuery] string? relevance = null, [FromQuery] string? timing = null,
-        CancellationToken ct = default) =>
-        mediator.Send(new ListPosts(view, service, category, tag, q, top, skip, relevance, timing), ct);
+        [FromQuery] string? sort = null, [FromQuery] bool descending = false, [FromQuery] bool withRelevance = false, CancellationToken ct = default) =>
+        mediator.Send(new ListPosts(view, service, category, tag, q, top, skip, relevance, timing, sort, descending, withRelevance), ct);
 
     [HttpGet("{id:guid}")]
     [RequirePermission(Permission.MessagesRead)]
@@ -120,13 +120,13 @@ public sealed class MessagesController(ISender mediator) : ControllerBase
         return NoContent();
     }
 
-    public sealed record ShareBody(IReadOnlyList<string> Emails, string? Note);
+    public sealed record ShareBody(IReadOnlyList<string> Emails, string? Note, bool CopyToMe = false);
 
     [HttpPost("{id:guid}/share")]
     [RequirePermission(Permission.MessagesRead)]
     public async Task<IActionResult> Share(Guid id, [FromBody] ShareBody body, CancellationToken ct)
     {
-        await mediator.Send(new SharePost(id, body.Emails, body.Note), ct);
+        await mediator.Send(new SharePost(id, body.Emails, body.Note, body.CopyToMe), ct);
         return NoContent();
     }
 

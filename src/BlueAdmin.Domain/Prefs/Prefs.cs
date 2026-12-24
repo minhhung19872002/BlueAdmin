@@ -61,6 +61,11 @@ public sealed class UserFilter
     public string? JobTitle { get; set; }
     public string? Source { get; set; }
     public string? Role { get; set; }
+    public string? Office { get; set; }
+    /// <summary>"allowed" or "blocked".</summary>
+    public string? SignIn { get; set; }
+    /// <summary>The licence the people hold.</summary>
+    public string? Sku { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 }
 

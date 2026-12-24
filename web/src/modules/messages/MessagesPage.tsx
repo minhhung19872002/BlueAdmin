@@ -1,24 +1,27 @@
 import { useState } from 'react';
 import { App, Button, Checkbox, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
-import { InboxOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
+import { DownOutlined, InboxOutlined, LinkOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined, UpOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import { useDigestPrefs, usePost, usePostActions, usePosts, useSaveDigestPrefs, type Post } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
+import { Fact, Facts } from '../../components/Facts';
 import { useLabelledSelection } from '../../components/labelledSelection';
 import { formatDate, formatDateTime } from '../../lib/format';
 
 const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
-const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'FEATURE_UPDATE', 'RETIREMENT'];
+const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'NEW_FEATURE', 'FEATURE_UPDATE', 'DEFERRED_FEATURE', 'RETIREMENT'];
 const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN'];
 /** Columns an admin may show or hide (docs/11 M-282, M-284), kept in this browser; the title always shows. */
-const optionalColumns = ['messageId', 'services', 'tags', 'category', 'actBy', 'published', 'state'] as const;
+const optionalColumns = ['messageId', 'services', 'tags', 'category', 'actBy', 'rollout', 'relevance', 'published', 'updated', 'state'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
 const COLUMNS_KEY = 'ba-message-columns';
-const defaultColumns: OptionalColumn[] = ['messageId', 'services', 'category', 'actBy', 'published'];
+const defaultColumns: OptionalColumn[] = ['messageId', 'services', 'category', 'actBy', 'rollout', 'published'];
+/** Columns the server sorts by; the others say something per admin or per organization. */
+const sortable = ['title', 'category', 'actBy', 'rollout', 'published', 'updated'];
 /** Short message ID shown and searched like the Microsoft 365 "MC" numbers: the first 8 characters of the post id. */
 export const messageId = (id: string) => `MC${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
@@ -28,7 +31,7 @@ export function MessagesPage({ me }: { me: Me }) {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { id } = useParams();
-  const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '' });
+  const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '', sort: '', descending: false });
   const [selected, setSelected] = useState<string[]>([]);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [columns, setColumns] = useState<OptionalColumn[]>(() => {
@@ -39,7 +42,7 @@ export function MessagesPage({ me }: { me: Me }) {
       return defaultColumns;
     }
   });
-  const posts = usePosts(f);
+  const posts = usePosts({ ...f, withRelevance: columns.includes('relevance') });
   const selection = useLabelledSelection(posts.data?.items ?? [], (p) => p.id, (p) => p.title, selected, setSelected);
   const actions = usePostActions();
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch, skip: 0 });
@@ -48,6 +51,7 @@ export function MessagesPage({ me }: { me: Me }) {
       () => setSelected([]),
       (e: unknown) => void message.error(errorText(t, e)),
     );
+  const sorter = (key: string) => (sortable.includes(key) ? { sorter: true, sortOrder: f.sort === key ? (f.descending ? ('descend' as const) : ('ascend' as const)) : null } : {});
   const optional: Record<OptionalColumn, TableColumnsType<Post>[number]> = {
     messageId: { title: t('messages.col.messageId'), key: 'messageId', render: (_, r) => messageId(r.id) },
     services: { title: t('messages.col.services'), dataIndex: 'services', render: (v: string[]) => v.map((s) => <Tag key={s}>{t(`systems.${s}`)}</Tag>) },
@@ -55,6 +59,9 @@ export function MessagesPage({ me }: { me: Me }) {
     category: { title: t('messages.col.category'), dataIndex: 'category', render: (v: string) => t(`messages.categories.${v}`) },
     actBy: { title: t('messages.col.actBy'), dataIndex: 'actBy', render: (v: string | null) => (v ? formatDate(v, me.locale, me.timeZone) : '') },
     published: { title: t('messages.col.published'), dataIndex: 'publishedAt', render: (v: string) => formatDate(v, me.locale, me.timeZone) },
+    rollout: { title: t('messages.col.rollout'), dataIndex: 'rollout', render: (v: string | null) => (v ? t(`messages.rollout.${v}`) : '') },
+    relevance: { title: t('messages.col.relevance'), dataIndex: 'relevance', render: (v: string | null) => (v ? t(`messages.relevanceShort.${v}`) : '') },
+    updated: { title: t('messages.col.updated'), dataIndex: 'updatedAt', render: (v: string) => formatDate(v, me.locale, me.timeZone) },
     state: {
       title: t('messages.col.state'),
       key: 'state',
@@ -64,14 +71,16 @@ export function MessagesPage({ me }: { me: Me }) {
   const tableColumns: TableColumnsType<Post> = [
     {
       title: t('messages.col.title'),
+      key: 'title',
       dataIndex: 'title',
+      ...sorter('title'),
       render: (v: string, r) => (
         <Button type="link" className={r.read ? 'ba-link-cell' : 'ba-link-cell ba-unread'} onClick={() => navigate(`/messages/${r.id}`)}>
           {v}
         </Button>
       ),
     },
-    ...columns.map((c) => optional[c]),
+    ...columns.map((c) => ({ ...optional[c], key: c, ...sorter(c) })),
   ];
   return (
     <div className="ba-page">
@@ -136,31 +145,51 @@ export function MessagesPage({ me }: { me: Me }) {
         loading={posts.isFetching}
         dataSource={posts.data?.items ?? []}
         rowSelection={selection}
-        pagination={{ current: f.skip / 50 + 1, pageSize: 50, total: posts.data?.total ?? 0, onChange: (p) => setF({ ...f, skip: (p - 1) * 50 }), showSizeChanger: false }}
+        pagination={{ current: f.skip / 50 + 1, pageSize: 50, total: posts.data?.total ?? 0, showSizeChanger: false }}
+        onChange={(page, _filters, sorting, extra) => {
+          const s = Array.isArray(sorting) ? sorting[0] : sorting;
+          if (extra.action === 'sort') set({ sort: s?.order ? String(s.columnKey) : '', descending: s?.order === 'descend' });
+          else setF({ ...f, skip: ((page.current ?? 1) - 1) * 50 });
+        }}
         columns={tableColumns}
       />
       </div>
-      {id && <PostDrawer me={me} id={id} onClose={() => navigate('/messages')} />}
+      {id && <PostDrawer key={id} me={me} id={id} list={(posts.data?.items ?? []).map((p) => p.id)} onGo={(to) => navigate(`/messages/${to}`)} onClose={() => navigate('/messages')} />}
       {prefsOpen && <DigestPrefsModal onClose={() => setPrefsOpen(false)} />}
     </div>
   );
 }
 
-function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => void }) {
+function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list: string[]; onGo: (id: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const post = usePost(id);
   const actions = usePostActions();
   const [share, setShare] = useState(false);
-  const [form] = Form.useForm<{ emails: string[]; note?: string }>();
+  const [form] = Form.useForm<{ emails: string[]; note?: string; copyToMe?: boolean }>();
   const p = post.data;
+  const at = list.indexOf(id);
+  const day = (v: string) => formatDate(v, me.locale, me.timeZone);
   const act = (b: { archived?: boolean; favorite?: boolean }) =>
     actions.state.mutateAsync({ ids: [id], ...b }).then(
       () => post.refetch(),
       (e: unknown) => message.error(errorText(t, e)),
     );
   return (
-    <Drawer open size={720} onClose={onClose} title={p?.title ?? t('app.loading')}>
+    <Drawer
+      open
+      size={720}
+      onClose={onClose}
+      title={p?.title ?? t('app.loading')}
+      extra={
+        at >= 0 && (
+          <Space>
+            <Button type="text" icon={<UpOutlined />} aria-label={t('messages.previous')} disabled={at === 0} onClick={() => onGo(list[at - 1]!)} />
+            <Button type="text" icon={<DownOutlined />} aria-label={t('messages.next')} disabled={at === list.length - 1} onClick={() => onGo(list[at + 1]!)} />
+          </Space>
+        )
+      }
+    >
       {post.isPending && <Spin />}
       {post.isError && <ErrorView error={post.error} />}
       {p && (
@@ -172,6 +201,19 @@ function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
             </Button>
             <Button icon={<InboxOutlined />} onClick={() => void act({ archived: !p.archived })}>{t(p.archived ? 'messages.unarchive' : 'messages.archive')}</Button>
             <Button icon={<ShareAltOutlined />} onClick={() => setShare(true)}>{t('messages.share')}</Button>
+            <Button
+              icon={<LinkOutlined />}
+              onClick={() =>
+                void navigator.clipboard.writeText(`${window.location.origin}/messages/${id}`).then(
+                  () => message.success(t('messages.linkCopied')),
+                  () => message.error(t('messages.linkNotCopied')),
+                )
+              }
+            >
+              {t('messages.copyLink')}
+            </Button>
+            {/* Opening a post marks it read, so the pane closes once it is unread again. */}
+            <Button onClick={() => void actions.state.mutateAsync({ ids: [id], read: false }).then(onClose, (e: unknown) => message.error(errorText(t, e)))}>{t('messages.markUnread')}</Button>
           </Space>
           </div>
           <Space wrap>
@@ -187,6 +229,15 @@ function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
             {formatDateTime(p.publishedAt, me.locale, me.timeZone)}
             {p.actBy && ` · ${t('messages.actByDate', { date: formatDate(p.actBy, me.locale, me.timeZone) })}`}
           </Typography.Text>
+          <Facts>
+            {p.rollout && (
+              <Fact label={t('messages.col.rollout')}>
+                {t(`messages.rollout.${p.rollout}`)}
+                {p.rolloutStartAt && ` · ${p.rolloutEndAt ? t('messages.rolloutRange', { from: day(p.rolloutStartAt), to: day(p.rolloutEndAt) }) : day(p.rolloutStartAt)}`}
+              </Fact>
+            )}
+            <Fact label={t('messages.col.updated')}>{day(p.updatedAt)}</Fact>
+          </Facts>
           <Typography.Paragraph className="ba-pre">{p.body}</Typography.Paragraph>
           <Typography.Text type="secondary">{t('messages.col.messageId')}: {messageId(p.id)}</Typography.Text>
           <Space wrap>
@@ -219,7 +270,7 @@ function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
         onCancel={() => setShare(false)}
         onOk={() =>
           form.validateFields().then((v) =>
-            actions.share.mutateAsync({ id, emails: v.emails, note: v.note }).then(
+            actions.share.mutateAsync({ id, emails: v.emails, note: v.note, copyToMe: v.copyToMe }).then(
               () => {
                 setShare(false);
                 void message.success(t('messages.shared'));
@@ -236,6 +287,11 @@ function PostDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
           <Form.Item name="note" label={t('billing.note')}>
             <Input.TextArea rows={3} maxLength={2000} />
           </Form.Item>
+          {me.email && (
+            <Form.Item name="copyToMe" valuePropName="checked">
+              <Checkbox>{t('messages.copyToMe', { email: me.email })}</Checkbox>
+            </Form.Item>
+          )}
         </Form>
       </Modal>
     </Drawer>
@@ -247,7 +303,7 @@ function DigestPrefsModal({ onClose }: { onClose: () => void }) {
   const { message } = App.useApp();
   const prefs = useDigestPrefs();
   const save = useSaveDigestPrefs();
-  const [form] = Form.useForm<{ frequency: string; services: string[]; extraEmails: string[]; incidentEmails: boolean }>();
+  const [form] = Form.useForm<{ frequency: string; services: string[]; extraEmails: string[]; incidentEmails: boolean; majorUpdateEmails: boolean; dataPrivacyEmails: boolean }>();
   const p = prefs.data;
   return (
     <Modal
@@ -277,6 +333,12 @@ function DigestPrefsModal({ onClose }: { onClose: () => void }) {
           </Form.Item>
           <Form.Item name="services" label={t('messages.digestServices')}>
             <Select mode="multiple" allowClear options={services.map((s) => ({ value: s, label: t(`systems.${s}`) }))} />
+          </Form.Item>
+          <Form.Item name="majorUpdateEmails" label={t('messages.majorEmails')} valuePropName="checked">
+            <Switch />
+          </Form.Item>
+          <Form.Item name="dataPrivacyEmails" label={t('messages.privacyEmails')} valuePropName="checked">
+            <Switch />
           </Form.Item>
           <Form.Item name="extraEmails" label={t('messages.extraEmails')}>
             <Select mode="tags" tokenSeparators={[',', ' ', ';']} maxCount={10} open={false} />

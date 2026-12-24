@@ -429,6 +429,41 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Office_sign_in_and_license_narrow_the_list_and_the_export()
+    {
+        // More conditions of a custom filter in the Microsoft 365 admin center (docs/11 M-055).
+        var tag = Unique("flo");
+        Fakes.FakeUser Add(string suffix, string sku, bool enabled, string office)
+        {
+            var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + suffix + "@acme.test", "Narrow " + tag + " " + suffix);
+            u.Licenses.Add(sku);
+            (u.AccountEnabled, u.Office) = (enabled, office);
+            return u;
+        }
+        var a = Add("a", "mail.standard", true, "HN-" + tag);
+        var c = Add("c", "drive.standard", false, "HN-" + tag);
+        var d = Add("d", "mail.standard", false, "SG-" + tag);
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        async Task<List<string?>> IdsAsync(string query) =>
+            (await b.GetJsonAsync<JsonElement>("/api/users?view=active&top=200&search=" + Uri.EscapeDataString("Narrow " + tag) + "&" + query)).GetProperty("users").GetProperty("value")
+                .EnumerateArray().Select(r => r.GetProperty("id").GetString()).ToList();
+        (await IdsAsync("office=hn-" + tag)).Should().BeEquivalentTo([a.Id, c.Id]);
+        (await IdsAsync("signIn=blocked")).Should().BeEquivalentTo([c.Id, d.Id]);
+        (await IdsAsync("signIn=allowed")).Should().Equal(a.Id);
+        (await IdsAsync("sku=mail.standard")).Should().BeEquivalentTo([a.Id, d.Id]);
+        (await IdsAsync("sku=mail.standard&signIn=blocked")).Should().Equal(d.Id);
+        (await b.GetAsync("/api/users?view=active&signIn=maybe")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await b.GetAsync("/api/users?view=active&sku=nope")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var csv = await (await b.GetAsync($"/api/users/export?view=active&columns=displayName&sku=mail.standard&signIn=blocked&office=SG-{tag}")).Content.ReadAsStringAsync();
+        csv.Should().Contain(d.DisplayName).And.NotContain(a.DisplayName).And.NotContain(c.DisplayName);
+
+        (await b.SendAsync(HttpMethod.Post, "/api/users/filters", new { name = tag + "x", view = "active", sku = "nope" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var saved = await Json(await b.SendAsync(HttpMethod.Post, "/api/users/filters", new { name = tag, view = "active", office = "HN-" + tag, signIn = "blocked", sku = "drive.standard" }));
+        (saved.GetProperty("office").GetString(), saved.GetProperty("signIn").GetString(), saved.GetProperty("sku").GetString()).Should().Be(("HN-" + tag, "blocked", "drive.standard"));
+        (await b.SendAsync(HttpMethod.Delete, "/api/users/filters/" + saved.GetProperty("id").GetString())).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task Department_job_title_and_source_filter_the_list_and_filters_are_saved_for_the_organization()
     {
         // "Filter set > New filter" of Active users in the Microsoft 365 admin center (docs/11 M-055, M-056, M-057).

@@ -11,7 +11,7 @@ namespace BlueAdmin.Application.Features.Users;
 
 /// <summary>Active users list (spec 6.2.1): view, search, sort, cursor paging; licenses and sign-in state come with each row.</summary>
 public sealed record ListUsers(string View, string? Search, string? OrderBy, int Top, string? Cursor, bool Count, string? Domain = null, string? Location = null, string? Role = null,
-    string? Department = null, string? JobTitle = null, string? Source = null) : IRequest<UserListDto>
+    string? Department = null, string? JobTitle = null, string? Source = null, string? Office = null, string? SignIn = null, string? Sku = null) : IRequest<UserListDto>
 {
     /// <summary>Most admins one role view lists (people holding one admin role are few; BlueID has no role filter on users).</summary>
     public const int MaxRoleHolders = 1000;
@@ -21,10 +21,10 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
 
     /// <summary>
     /// View, search, and the filters of the admin center: Domain (sign-in name on a domain), Location (usage location, ISO 3166 alpha-2),
-    /// Department and Job title (exact, any case), and Source (synced or not, docs/11 M-055, M-056).
+    /// Department, Job title and Office (exact, any case), Source (synced or not) and sign-in status (docs/11 M-055, M-056).
     /// </summary>
     public static string BuildFilter(string view, string? search, string? domain = null, string? location = null,
-        string? department = null, string? jobTitle = null, string? source = null)
+        string? department = null, string? jobTitle = null, string? source = null, string? office = null, string? signIn = null)
     {
         var parts = new List<string>();
         var viewFilter = UserViews.Filter(view) ?? throw AppException.Invalid("view_unknown", "view");
@@ -46,7 +46,7 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
             if (l.Length != 2 || !l.All(char.IsAsciiLetterUpper)) throw AppException.Invalid("location_invalid", "location");
             parts.Add($"usageLocation eq {DirectoryFilter.Quote(l)}");
         }
-        foreach (var (value, attr) in new[] { (department, "department"), (jobTitle, "jobTitle") })
+        foreach (var (value, attr) in new[] { (department, "department"), (jobTitle, "jobTitle"), (office, "office") })
         {
             if (string.IsNullOrWhiteSpace(value)) continue;
             if (value.Trim().Length > 128) throw AppException.Invalid("too_long", attr);
@@ -56,6 +56,15 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
         {
             if (!Sources.Contains(source)) throw AppException.Invalid("source_invalid", "source");
             parts.Add($"source eq {DirectoryFilter.Quote(source)}");
+        }
+        if (!string.IsNullOrWhiteSpace(signIn))
+        {
+            parts.Add(signIn switch
+            {
+                "allowed" => "accountEnabled eq true",
+                "blocked" => "accountEnabled eq false",
+                _ => throw AppException.Invalid("sign_in_filter_invalid", "signIn"),
+            });
         }
         return string.Join(" and ", parts);
     }
@@ -78,6 +87,35 @@ public sealed class UserPages(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdm
 {
     /// <summary>Pages of people and of the mailbox report read for <see cref="UserViews.MailboxUnlicensed"/>.</summary>
     private const int MaxPages = 100;
+
+    /// <summary>Pages of 200 people read for one page of <see cref="FetchWithLicenseAsync"/>.</summary>
+    private const int MaxLicensePages = 25;
+
+    public void CheckSku(string sku)
+    {
+        if (!products.Products.SelectMany(p => p.Skus).Contains(sku, StringComparer.Ordinal)) throw AppException.Invalid("license_sku_unknown", "sku");
+    }
+
+    /// <summary>
+    /// A view narrowed to the holders of one licence ("Assigned product license" of a custom filter, docs/11 M-055). BlueID has no licence
+    /// filter, so its pages are read on until enough holders are found; the cursor stays BlueID's, and a page may hold more or fewer rows than asked.
+    /// </summary>
+    public async Task<(string System, SourceResult<Page<DirectoryUser>> Result)> FetchWithLicenseAsync(string view, UserQuery query, string? sku, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(sku)) return await FetchAsync(view, query, ct);
+        CheckSku(sku);
+        var people = new List<DirectoryUser>();
+        var cursor = query.Cursor;
+        for (var pages = 0; pages < MaxLicensePages; pages++)
+        {
+            var (system, page) = await FetchAsync(view, query with { Top = 200, Cursor = cursor, Count = false }, ct);
+            if (!page.IsOk) return (system, page);
+            people.AddRange(page.Value!.Items.Where(u => (u.Licenses ?? []).Contains(sku, StringComparer.Ordinal)));
+            cursor = page.Value.NextCursor;
+            if (cursor is null || people.Count >= query.Top) break;
+        }
+        return (Systems.BlueId, SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, cursor)));
+    }
 
     public async Task<(string System, SourceResult<Page<DirectoryUser>> Result)> FetchAsync(string view, UserQuery query, CancellationToken ct) => view switch
     {
@@ -156,14 +194,14 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         if (!string.IsNullOrEmpty(r.Role)) return await ByRoleAsync(r, ct);
-        var (system, result) = await pages.FetchAsync(r.View, new UserQuery
+        var (system, result) = await pages.FetchWithLicenseAsync(r.View, new UserQuery
         {
-            Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
+            Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source, r.Office, r.SignIn),
             OrderBy = ListUsers.Order(r.OrderBy),
             Top = Math.Clamp(r.Top, 1, 200),
             Cursor = r.Cursor,
             Count = r.Count,
-        }, ct);
+        }, r.Sku, ct);
         return new UserListDto(
             SourceDto.From<IReadOnlyList<UserRow>>(system, result.Map<IReadOnlyList<UserRow>>(p => p.Items.Select(UserRow.From).ToList())),
             result.Value?.NextCursor,
@@ -178,6 +216,7 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
     {
         if (r.View != UserViews.Admins) throw AppException.Invalid("role_needs_admins_view", "role");
         if (r.Role!.Length > 64 || !r.Role.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')) throw AppException.Invalid("role_invalid", "role");
+        if (!string.IsNullOrEmpty(r.Sku)) pages.CheckSku(r.Sku);
         var assignments = await blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
         if (!assignments.IsOk)
             return new UserListDto(SourceDto.From<IReadOnlyList<UserRow>>(Systems.BlueId, assignments.Map<IReadOnlyList<UserRow>>(_ => [])), null, null);
@@ -188,13 +227,13 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
         {
             var (_, page) = await pages.FetchAsync(UserViews.Admins, new UserQuery
             {
-                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source),
+                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source, r.Office, r.SignIn),
                 OrderBy = ListUsers.Order(r.OrderBy),
                 Top = 200,
                 Cursor = cursor,
             }, ct);
             if (!page.IsOk) return new UserListDto(SourceDto.From<IReadOnlyList<UserRow>>(Systems.BlueId, page.Map<IReadOnlyList<UserRow>>(_ => [])), null, null);
-            rows.AddRange(page.Value!.Items.Where(u => holders.Contains(u.Id)).Select(UserRow.From));
+            rows.AddRange(page.Value!.Items.Where(u => holders.Contains(u.Id) && (string.IsNullOrEmpty(r.Sku) || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal))).Select(UserRow.From));
             cursor = page.Value.NextCursor;
         }
         while (cursor is not null && rows.Count < ListUsers.MaxRoleHolders);
@@ -205,7 +244,7 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
 
 /// <summary>CSV export of a whole view (spec 6.2.1), all pages, UTF-8 with BOM so spreadsheet tools read Vietnamese.</summary>
 public sealed record ExportUsers(string View, string? Search, IReadOnlyList<string> Columns, string? Domain = null, string? Location = null,
-    string? Department = null, string? JobTitle = null, string? Source = null, string? Sku = null) : IRequest<string>
+    string? Department = null, string? JobTitle = null, string? Source = null, string? Sku = null, string? Office = null, string? SignIn = null) : IRequest<string>
 {
     public static readonly IReadOnlyList<string> AllColumns =
         ["displayName", "userPrincipalName", "mail", "accountType", "accountEnabled", "licenses", "jobTitle", "department", "office", "usageLocation", "createdAt", "lastSignInAt", "id"];
@@ -214,14 +253,14 @@ public sealed record ExportUsers(string View, string? Search, IReadOnlyList<stri
     public const int MaxRows = 99_900;
 }
 
-public sealed class ExportUsersHandler(UserPages pages, IProductAdmin products, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
+public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
 {
     public async Task<string> Handle(ExportUsers r, CancellationToken ct)
     {
         var columns = r.Columns.Count == 0 ? ExportUsers.AllColumns : r.Columns;
         if (columns.Any(c => !ExportUsers.AllColumns.Contains(c))) throw AppException.Invalid("column_unknown", "columns");
         // The people of one product ("Export users" of Your products, docs/11 M-154): BlueID has no licence filter, so its rows are matched here.
-        if (r.Sku is not null && !products.Products.SelectMany(p => p.Skus).Contains(r.Sku, StringComparer.Ordinal)) throw AppException.Invalid("license_sku_unknown", "sku");
+        if (r.Sku is not null) pages.CheckSku(r.Sku);
         var sb = new StringBuilder(Csv.Bom);
         sb.AppendJoin(',', columns.Select(Csv.Escape)).Append("\r\n");
         string? cursor = null;
@@ -230,7 +269,7 @@ public sealed class ExportUsersHandler(UserPages pages, IProductAdmin products, 
         {
             var page = (await pages.FetchAsync(r.View, new UserQuery
             {
-                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source), OrderBy = "displayName", Top = 999, Cursor = cursor,
+                Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source, r.Office, r.SignIn), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).Result.OrThrow();
             foreach (var u in page.Items.Where(u => r.Sku is null || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal)))
             {

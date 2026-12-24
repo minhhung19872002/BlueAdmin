@@ -87,6 +87,45 @@ public sealed class Phase11LicenseIssuesTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task An_approval_can_leave_apps_of_the_license_off()
+    {
+        // Microsoft's request pane: "Turn apps and services on or off" before approving (docs/11 M-170).
+        var tag = "lapp" + Guid.NewGuid().ToString("N")[..6];
+        var tenant = fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA];
+        FakeLicenseRequest Ask(string suffix)
+        {
+            var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + suffix + "@acme.test", tag + " " + suffix);
+            var r = new FakeLicenseRequest { UserId = u.Id, Sku = "drive.standard", Reason = "Apps" };
+            return fx.BlueId.Data.LicenseRequests[r.Id] = r;
+        }
+        var (first, second) = (Ask("a"), Ask("b"));
+        var before = tenant.Seats["drive.standard"];
+        var hadPlans = tenant.ServicePlans.TryGetValue("drive.standard", out var plans);
+        tenant.Seats["drive.standard"] = 1000;
+        tenant.ServicePlans["drive.standard"] = [("sync", "Desktop sync"), ("sites", "Sites")];
+        using var b = await fx.SignInAsync(fx.UserAdmin);
+        try
+        {
+            var r = await b.SendAsync(HttpMethod.Post, $"/api/billing/license-requests/{first.Id}/approve", new { disabledPlans = new[] { "sync" } });
+            r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+            var done = await Json(r);
+            done.GetProperty("request").GetProperty("status").GetString().Should().Be("APPROVED");
+            done.GetProperty("appsError").ValueKind.Should().Be(JsonValueKind.Null);
+            fx.BlueId.Data.Users[first.UserId].DisabledPlans["drive.standard"].Should().Equal("sync");
+
+            var wrong = await Json(await b.SendAsync(HttpMethod.Post, $"/api/billing/license-requests/{second.Id}/approve", new { disabledPlans = new[] { "nope" } }));
+            wrong.GetProperty("appsError").GetString().Should().Be("service_plan_unknown", "the license is assigned all the same, and the admin is told");
+            (second.Status, fx.BlueId.Data.Users[second.UserId].Licenses.Contains("drive.standard")).Should().Be(("APPROVED", true));
+        }
+        finally
+        {
+            tenant.Seats["drive.standard"] = before;
+            if (hadPlans) tenant.ServicePlans["drive.standard"] = plans!;
+            else tenant.ServicePlans.TryRemove("drive.standard", out _);
+        }
+    }
+
+    [Fact]
     public async Task The_organizations_own_request_process_is_kept_at_BlueID_and_checked()
     {
         // docs/11 M-170 (BlueID contract 1.57).

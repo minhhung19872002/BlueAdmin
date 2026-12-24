@@ -18,6 +18,7 @@ export function HealthPage({ me }: { me: Me }) {
   const health = useHealth();
   const prefs = useDigestPrefs();
   const [customizing, setCustomizing] = useState(false);
+  const [days, setDays] = useState(30);
   if (health.isError) return <ErrorView error={health.error} onRetry={() => void health.refetch()} />;
   const d = health.data;
   // M-279: the services this admin chose to see (empty = all); incidents follow the same choice.
@@ -84,17 +85,37 @@ export function HealthPage({ me }: { me: Me }) {
                     ]}
                   />
                   </div>
+                  {d.open.some((i) => i.origin === 'Organization' && shows(i.service)) && (
+                    <>
+                      <Typography.Title level={2} className="ba-h3">
+                        {t('health.toActOn')}
+                      </Typography.Title>
+                      {incidentList(d.open.filter((i) => i.origin === 'Organization' && shows(i.service)), t('health.toActOn'))}
+                    </>
+                  )}
                   <Typography.Title level={2} className="ba-h3">
                     {t('health.open')}
                   </Typography.Title>
                   {chosen.length > 0 && (
                     <Typography.Text type="secondary">{t('health.customize.showing', { count: chosen.length, total: d.services.length })}</Typography.Text>
                   )}
-                  {incidentList(d.open.filter((i) => shows(i.service)), t('health.open'))}
+                  {incidentList(d.open.filter((i) => i.origin !== 'Organization' && shows(i.service)), t('health.open'))}
                 </Space>
               ),
             },
-            { key: 'history', label: t('health.history'), children: incidentList(d.history.filter((i) => shows(i.service)), t('health.history')) },
+            {
+              key: 'history',
+              label: t('health.issueHistory'),
+              children: (
+                <Space orientation="vertical" className="ba-full" size="middle">
+                  <Segmented aria-label={t('health.historyRange')} value={days} onChange={(v) => setDays(v)} options={[7, 30].map((n) => ({ value: n, label: t('health.lastDays', { count: n }) }))} />
+                  {incidentList(
+                    d.history.filter((i) => shows(i.service) && Date.parse(d.generatedAt) - Date.parse(i.endAt ?? i.startAt) <= days * 86_400_000),
+                    t('health.issueHistory'),
+                  )}
+                </Space>
+              ),
+            },
             ...(can(me, 'SupportRead') ? [{ key: 'reported', label: t('health.report.tab'), children: <ReportedIssues me={me} /> }] : []),
           ]}
         />

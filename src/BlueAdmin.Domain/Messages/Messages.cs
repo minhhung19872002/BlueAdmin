@@ -17,8 +17,18 @@ public static class PostTags
     public const string DataPrivacy = "DATA_PRIVACY";
     public const string FeatureUpdate = "FEATURE_UPDATE";
     public const string Retirement = "RETIREMENT";
+    public const string NewFeature = "NEW_FEATURE";
+    public const string DeferredFeature = "DEFERRED_FEATURE";
 
-    public static readonly IReadOnlyList<string> All = [MajorUpdate, AdminImpact, UserImpact, DataPrivacy, FeatureUpdate, Retirement];
+    public static readonly IReadOnlyList<string> All = [MajorUpdate, AdminImpact, UserImpact, DataPrivacy, FeatureUpdate, Retirement, NewFeature, DeferredFeature];
+}
+
+/// <summary>"Status for your org" of a change (docs/11 M-282).</summary>
+public enum RolloutStatus
+{
+    Scheduled,
+    RollingOut,
+    Launched,
 }
 
 public sealed class Post : Entity
@@ -30,6 +40,16 @@ public sealed class Post : Entity
     public List<string> Tags { get; set; } = [];
     public DateTimeOffset? ActBy { get; set; }
     public DateTimeOffset PublishedAt { get; set; }
+
+    /// <summary>When the change starts reaching organizations, and when it has reached all of them; null = the post is not about a rollout.</summary>
+    public DateTimeOffset? RolloutStartAt { get; set; }
+    public DateTimeOffset? RolloutEndAt { get; set; }
+
+    public RolloutStatus? RolloutAt(DateTimeOffset now) =>
+        RolloutStartAt is not { } start ? null
+        : now < start ? RolloutStatus.Scheduled
+        : RolloutEndAt is { } end && now < end ? RolloutStatus.RollingOut
+        : RolloutStatus.Launched;
 
     /// <summary>Tenants that see it; null = every tenant.</summary>
     public List<string>? Audience { get; set; }
@@ -79,4 +99,14 @@ public sealed class DigestPrefs : Entity
     public List<Guid> WatchedIncidents { get; set; } = [];
 
     public DateTimeOffset? LastSentAt { get; set; }
+
+    /// <summary>An email of its own for each new post tagged "Major update" or "Data privacy", whatever the digest (docs/11 M-283).</summary>
+    public bool MajorUpdateEmails { get; set; }
+    public bool DataPrivacyEmails { get; set; }
+
+    /// <summary>When either was turned on: older posts are not sent.</summary>
+    public DateTimeOffset? NoticesSince { get; set; }
+
+    /// <summary>Posts of the last days already sent.</summary>
+    public List<Guid> NotifiedPosts { get; set; } = [];
 }

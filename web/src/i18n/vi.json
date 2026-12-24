@@ -615,7 +615,11 @@
     "nudge_note_required": "Hãy viết điều bộ phận hỗ trợ cần biết.",
     "too_many_nudges": "Yêu cầu này đã được nhắc quá nhiều lần. Hãy viết trả lời.",
     "nudge_step_invalid": "Bước này không hợp lệ.",
-    "nudge_not_waiting": "Yêu cầu này không có lời nhắc nào đang chờ."
+    "nudge_not_waiting": "Yêu cầu này không có lời nhắc nào đang chờ.",
+    "rollout_invalid": "Phải có ngày bắt đầu triển khai, và ngày xong phải sau ngày đó.",
+    "sort_unknown": "Không sắp xếp được danh sách theo cách này.",
+    "sign_in_filter_invalid": "Chọn được đăng nhập hoặc bị chặn.",
+    "too_many": "Đã chọn quá nhiều mục."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -926,7 +930,17 @@
       "location": "Quốc gia (mã)",
       "department": "Phòng ban",
       "jobTitle": "Chức danh",
-      "source": "Nguồn"
+      "source": "Nguồn",
+      "office": "Văn phòng",
+      "signIn": "Trạng thái đăng nhập",
+      "signInValue": {
+        "allowed": "Được đăng nhập",
+        "blocked": "Bị chặn đăng nhập"
+      },
+      "sku": "Giấy phép",
+      "more": "Điều kiện khác",
+      "moreActive_one": "Điều kiện khác (đang dùng {{count}})",
+      "moreActive_other": "Điều kiện khác (đang dùng {{count}})"
     },
     "viewLabel": "Chế độ xem",
     "templates": {
@@ -1416,7 +1430,8 @@
       "message": "Lời nhắn cho người đó (không bắt buộc)",
       "approved": "{{name}} đã có giấy phép",
       "denied": "Đã từ chối yêu cầu của {{name}}",
-      "free_one": "Còn {{count}} chỗ trống."
+      "free_one": "Còn {{count}} chỗ trống.",
+      "appsFailed": "{{name}} đã có giấy phép, nhưng chưa tắt được các ứng dụng đã bỏ chọn. Hãy tắt chúng ở thẻ Giấy phép và ứng dụng của người đó."
     },
     "scheduled": {
       "title": "Thay đổi đã hẹn",
@@ -1808,7 +1823,10 @@
       "ServiceInterrupted": "Dịch vụ gián đoạn",
       "Restoring": "Đang khôi phục",
       "Resolved": "Đã khắc phục",
-      "PostIncidentReport": "Đã có báo cáo sau sự cố"
+      "PostIncidentReport": "Đã có báo cáo sau sự cố",
+      "ExtendedRecovery": "Phục hồi kéo dài",
+      "InvestigationSuspended": "Tạm dừng điều tra",
+      "FalsePositive": "Cảnh báo nhầm"
     },
     "auto": {
       "title": "{{service}} không phản hồi",
@@ -1878,7 +1896,18 @@
       "type": "Loại sự cố",
       "updated": "Cập nhật lần cuối",
       "started": "Bắt đầu",
-      "ended": "Kết thúc"
+      "ended": "Kết thúc",
+      "id": "Mã sự cố"
+    },
+    "issueHistory": "Lịch sử sự cố",
+    "historyRange": "Khoảng thời gian",
+    "lastDays_one": "{{count}} ngày qua",
+    "lastDays_other": "{{count}} ngày qua",
+    "toActOn": "Vấn đề tổ chức của bạn cần xử lý",
+    "origin": {
+      "label": "Nguồn gốc",
+      "Platform": "Ở phía dịch vụ",
+      "Organization": "Ở môi trường của bạn"
     }
   },
   "email": {
@@ -1917,6 +1946,10 @@
       "subject": "[BlueAdmin] Nhóm {{group}} không có chủ",
       "body": "Nhóm {{group}} mà bạn là thành viên đang không có chủ, nên không ai quản lý thành viên hay gia hạn nhóm.\n\nBạn có nhận làm chủ nhóm không? Hãy trả lời quản trị viên ({{from}}), họ sẽ đặt bạn làm chủ.\n\n{{note}}",
       "linkBody": "Nhóm {{group}} mà bạn là thành viên đang không có chủ, nên không ai quản lý thành viên hay gia hạn nhóm.\n\nBạn có nhận làm chủ nhóm không? Mở đường dẫn này để đồng ý hoặc từ chối:\n{{url}}\n\nĐường dẫn chỉ dành cho bạn và dùng được trong {{days}} ngày. Người đồng ý đầu tiên sẽ làm chủ nhóm.\n\nCó thắc mắc? Hãy hỏi quản trị viên ({{from}}).\n\n{{note}}"
+    },
+    "notice": {
+      "subject": "[BlueAdmin] {{tags}}: {{title}}",
+      "body": "{{title}}\n\n{{body}}\n\nMở ở trung tâm thông báo: {{link}}\n\nBạn nhận thư này vì đã đăng ký nhận thay đổi lớn hoặc bài về dữ liệu riêng tư trong BlueAdmin."
     }
   },
   "messages": {
@@ -1938,7 +1971,9 @@
       "USER_IMPACT": "Ảnh hưởng người dùng",
       "DATA_PRIVACY": "Quyền riêng tư dữ liệu",
       "FEATURE_UPDATE": "Cập nhật tính năng",
-      "RETIREMENT": "Ngừng hỗ trợ"
+      "RETIREMENT": "Ngừng hỗ trợ",
+      "NEW_FEATURE": "Tính năng mới",
+      "DEFERRED_FEATURE": "Tính năng hoãn"
     },
     "frequencies": {
       "None": "Không gửi",
@@ -1953,7 +1988,10 @@
       "published": "Ngày đăng",
       "messageId": "Mã bài",
       "tags": "Nhãn",
-      "state": "Trạng thái với bạn"
+      "state": "Trạng thái với bạn",
+      "rollout": "Trạng thái với tổ chức",
+      "relevance": "Mức liên quan",
+      "updated": "Cập nhật gần nhất"
     },
     "actByDate": "Cần làm trước {{date}}",
     "archive": "Lưu trữ",
@@ -2001,6 +2039,25 @@
       "yes": "Có",
       "no": "Không",
       "thanks": "Cảm ơn góp ý của bạn"
+    },
+    "copyLink": "Sao chép liên kết",
+    "linkCopied": "Đã sao chép liên kết",
+    "linkNotCopied": "Trình duyệt không cho sao chép",
+    "previous": "Bài trước",
+    "next": "Bài sau",
+    "copyToMe": "Gửi một bản cho tôi ({{email}})",
+    "majorEmails": "Gửi thư cho tôi về mỗi thay đổi lớn",
+    "privacyEmails": "Gửi thư cho tôi về mỗi bài liên quan đến dữ liệu riêng tư",
+    "rolloutRange": "{{from}} – {{to}}",
+    "rollout": {
+      "Scheduled": "Đã lên lịch",
+      "RollingOut": "Đang triển khai",
+      "Launched": "Đã triển khai"
+    },
+    "relevanceShort": {
+      "high": "Cao",
+      "medium": "Trung bình",
+      "low": "Thấp"
     }
   },
   "support": {
@@ -2150,7 +2207,10 @@
         "page": "Trang",
         "contact": "Liên hệ"
       }
-    }
+    },
+    "rolloutStart": "Bắt đầu triển khai",
+    "rolloutEnd": "Triển khai xong",
+    "rolloutHelp": "Quản trị viên thấy ở \"Trạng thái với tổ chức\". Để trống nếu bài không nói về việc triển khai."
   },
   "search": {
     "prefix": {

@@ -218,6 +218,12 @@ body,
   gap: 8px;
 }
 
+.ba-filter-pane {
+  display: flex;
+  width: 260px;
+  max-width: 100%;
+}
+
 .ba-full {
   width: 100%;
 }

@@ -51,6 +51,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.Property(x => x.Service).HasMaxLength(16);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Classification).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Origin).HasConversion<string>().HasMaxLength(16);
             Json(e.Property(x => x.Title));
             Json(e.Property(x => x.Impact));
             Json(e.Property(x => x.AffectedTenants));
@@ -87,6 +88,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.ExtraEmails));
             Json(e.Property(x => x.HealthServices));
             Json(e.Property(x => x.WatchedIncidents));
+            Json(e.Property(x => x.NotifiedPosts));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
         });
         b.Entity<OrgMessage>(e =>

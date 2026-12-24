@@ -615,7 +615,11 @@
     "nudge_note_required": "Write what support should know.",
     "too_many_nudges": "This request was nudged too many times. Write a reply instead.",
     "nudge_step_invalid": "This step is not valid.",
-    "nudge_not_waiting": "There is no nudge waiting on this request."
+    "nudge_not_waiting": "There is no nudge waiting on this request.",
+    "rollout_invalid": "The rollout must have a start, and end after it.",
+    "sort_unknown": "This list can't be sorted that way.",
+    "sign_in_filter_invalid": "Choose allowed or blocked.",
+    "too_many": "Too many items were chosen."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -926,7 +930,17 @@
       "location": "Country (code)",
       "department": "Department",
       "jobTitle": "Job title",
-      "source": "Source"
+      "source": "Source",
+      "office": "Office",
+      "signIn": "Sign-in status",
+      "signInValue": {
+        "allowed": "Sign-in allowed",
+        "blocked": "Sign-in blocked"
+      },
+      "sku": "License",
+      "more": "More conditions",
+      "moreActive_one": "More conditions ({{count}} in use)",
+      "moreActive_other": "More conditions ({{count}} in use)"
     },
     "viewLabel": "View",
     "templates": {
@@ -1416,7 +1430,8 @@
       "free_other": "{{count}} seats are free.",
       "message": "Message to the person (optional)",
       "approved": "{{name}} now has the license",
-      "denied": "The request of {{name}} was denied"
+      "denied": "The request of {{name}} was denied",
+      "appsFailed": "{{name}} has the license, but its apps could not be turned off. Turn them off on the Licenses and apps tab of the person."
     },
     "scheduled": {
       "title": "Scheduled changes",
@@ -1808,7 +1823,10 @@
       "ServiceInterrupted": "Service interrupted",
       "Restoring": "Restoring service",
       "Resolved": "Resolved",
-      "PostIncidentReport": "Post-incident report published"
+      "PostIncidentReport": "Post-incident report published",
+      "ExtendedRecovery": "Extended recovery",
+      "InvestigationSuspended": "Investigation suspended",
+      "FalsePositive": "False positive"
     },
     "auto": {
       "title": "{{service}} is not responding",
@@ -1878,7 +1896,18 @@
       "type": "Issue type",
       "updated": "Last updated",
       "started": "Started",
-      "ended": "Ended"
+      "ended": "Ended",
+      "id": "Issue ID"
+    },
+    "issueHistory": "Issue history",
+    "historyRange": "Period",
+    "lastDays_one": "Last {{count}} day",
+    "lastDays_other": "Last {{count}} days",
+    "toActOn": "Issues for your organization to act on",
+    "origin": {
+      "label": "Issue origin",
+      "Platform": "Found in the service",
+      "Organization": "Found in your environment"
     }
   },
   "email": {
@@ -1917,6 +1946,10 @@
       "subject": "[BlueAdmin] The group {{group}} has no owner",
       "body": "The group {{group}} you are a member of has no owner, so nobody can manage its members or renew it.\n\nWould you take it on? Reply to your administrators ({{from}}) and they will make you an owner.\n\n{{note}}",
       "linkBody": "The group {{group}} you are a member of has no owner, so nobody can manage its members or renew it.\n\nWould you take it on? Open this link to accept or decline:\n{{url}}\n\nThe link is for you only and works for {{days}} days. The first member who accepts becomes the owner.\n\nQuestions? Ask your administrators ({{from}}).\n\n{{note}}"
+    },
+    "notice": {
+      "subject": "[BlueAdmin] {{tags}}: {{title}}",
+      "body": "{{title}}\n\n{{body}}\n\nOpen in the message center: {{link}}\n\nYou get this email because you asked for major updates or data privacy messages in BlueAdmin."
     }
   },
   "messages": {
@@ -1938,7 +1971,9 @@
       "USER_IMPACT": "User impact",
       "DATA_PRIVACY": "Data privacy",
       "FEATURE_UPDATE": "Feature update",
-      "RETIREMENT": "Retirement"
+      "RETIREMENT": "Retirement",
+      "NEW_FEATURE": "New feature",
+      "DEFERRED_FEATURE": "Deferred feature"
     },
     "frequencies": {
       "None": "Never",
@@ -1953,7 +1988,10 @@
       "published": "Published",
       "messageId": "Message ID",
       "tags": "Tags",
-      "state": "Status for you"
+      "state": "Status for you",
+      "rollout": "Status for your org",
+      "relevance": "Relevance",
+      "updated": "Last updated"
     },
     "actByDate": "Act by {{date}}",
     "archive": "Archive",
@@ -2001,6 +2039,25 @@
       "yes": "Yes",
       "no": "No",
       "thanks": "Thanks for your feedback"
+    },
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "linkNotCopied": "The browser didn't allow copying",
+    "previous": "Previous message",
+    "next": "Next message",
+    "copyToMe": "Send a copy to me ({{email}})",
+    "majorEmails": "Email me about each major update",
+    "privacyEmails": "Email me about each data privacy message",
+    "rolloutRange": "{{from}} – {{to}}",
+    "rollout": {
+      "Scheduled": "Scheduled",
+      "RollingOut": "Rolling out",
+      "Launched": "Launched"
+    },
+    "relevanceShort": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
     }
   },
   "support": {
@@ -2150,7 +2207,10 @@
         "page": "Page",
         "contact": "Contact"
       }
-    }
+    },
+    "rolloutStart": "Rollout starts",
+    "rolloutEnd": "Rollout complete",
+    "rolloutHelp": "Shown to admins as \"Status for your org\". Leave empty when the post is not about a rollout."
   },
   "search": {
     "prefix": {

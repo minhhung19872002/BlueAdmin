@@ -12,10 +12,11 @@ namespace BlueAdmin.Application.Features.Users;
 /// </summary>
 public sealed record UserFilterDto(
     Guid Id, string Name, string View, string? Search, string? Domain, string? Location, string? Department, string? JobTitle, string? Source, string? Role,
-    DateTimeOffset? UpdatedAt);
+    string? Office, string? SignIn, string? Sku, DateTimeOffset? UpdatedAt);
 
 public sealed record UserFilterInput(
-    string Name, string? View, string? Search, string? Domain, string? Location, string? Department, string? JobTitle, string? Source, string? Role);
+    string Name, string? View, string? Search, string? Domain, string? Location, string? Department, string? JobTitle, string? Source, string? Role,
+    string? Office = null, string? SignIn = null, string? Sku = null);
 
 public sealed record GetUserFilters : IRequest<IReadOnlyList<UserFilterDto>>;
 
@@ -26,7 +27,7 @@ public sealed record DeleteUserFilter(Guid Id) : IRequest<Unit>;
 internal static class UserFilterMap
 {
     public static UserFilterDto Dto(UserFilter f) =>
-        new(f.Id, f.Name, f.View, f.Search, f.Domain, f.Location, f.Department, f.JobTitle, f.Source, f.Role, f.UpdatedAt);
+        new(f.Id, f.Name, f.View, f.Search, f.Domain, f.Location, f.Department, f.JobTitle, f.Source, f.Role, f.Office, f.SignIn, f.Sku, f.UpdatedAt);
 }
 
 public sealed class GetUserFiltersHandler(IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetUserFilters, IReadOnlyList<UserFilterDto>>
@@ -38,7 +39,7 @@ public sealed class GetUserFiltersHandler(IBlueAdminDb db, ICurrentAdmin admin) 
     }
 }
 
-public sealed class SaveUserFilterHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder) : IRequestHandler<SaveUserFilter, UserFilterDto>
+public sealed class SaveUserFilterHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder, UserPages pages) : IRequestHandler<SaveUserFilter, UserFilterDto>
 {
     public const int MaxFilters = 50;
 
@@ -50,7 +51,8 @@ public sealed class SaveUserFilterHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         var view = string.IsNullOrWhiteSpace(i.View) ? UserViews.Active : i.View.Trim();
         if (i.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         // The same checks as running it: a saved filter that BlueID would refuse is refused now.
-        ListUsers.BuildFilter(view, i.Search, i.Domain, i.Location, i.Department, i.JobTitle, Clean(i.Source));
+        ListUsers.BuildFilter(view, i.Search, i.Domain, i.Location, i.Department, i.JobTitle, Clean(i.Source), i.Office, Clean(i.SignIn));
+        if (Clean(i.Sku) is { } sku) pages.CheckSku(sku);
         var role = Clean(i.Role);
         if (role is not null)
         {
@@ -86,6 +88,9 @@ public sealed class SaveUserFilterHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         filter.JobTitle = Clean(i.JobTitle);
         filter.Source = Clean(i.Source);
         filter.Role = role;
+        filter.Office = Clean(i.Office);
+        filter.SignIn = Clean(i.SignIn);
+        filter.Sku = Clean(i.Sku);
         filter.UpdatedAt = DateTimeOffset.UtcNow;
         // A new list instance so EF sees the JSON column change.
         prefs.UserFilters = list;

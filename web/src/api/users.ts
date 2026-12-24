@@ -205,6 +205,9 @@ export interface UserQuery {
   department?: string;
   jobTitle?: string;
   source?: string;
+  office?: string;
+  signIn?: string;
+  sku?: string;
 }
 
 const qs = (o: Record<string, string | number | boolean | null | undefined>) =>
@@ -348,6 +351,9 @@ export interface UserFilterInput {
   jobTitle: string | null;
   source: string | null;
   role: string | null;
+  office: string | null;
+  signIn: string | null;
+  sku: string | null;
 }
 
 export interface UserFilter extends UserFilterInput {

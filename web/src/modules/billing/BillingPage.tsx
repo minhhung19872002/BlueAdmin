@@ -81,7 +81,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         </div>
       )}
       {tab === 'errors' && <LicenseErrors me={me} />}
-      {tab === 'requests' && <LicenseRequests me={me} free={(sku) => seatsLeft(rows, sku)} />}
+      {tab === 'requests' && <LicenseRequests me={me} free={(sku) => seatsLeft(rows, sku)} plans={(sku) => rows.find((r) => r.sku.sku === sku)?.sku.seats.value?.servicePlans} />}
       {d && tab === 'auto-claim' && (
         <AutoClaimCard skus={rows.filter((r) => r.sku.seats.ok && r.sku.seats.value).map((r) => ({ sku: r.sku.sku, product: r.product.name }))} />
       )}

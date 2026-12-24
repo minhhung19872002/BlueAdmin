@@ -339,6 +339,6 @@ public sealed class SuggestArticlesHandler(IBlueAdminDb db, ICurrentAdmin admin,
             .Select(p => (p, score: words.Count(w => p.Title.Values.Any(t => t.Contains(w, StringComparison.CurrentCultureIgnoreCase))) * 3
                 + words.Count(w => p.Body.Values.Any(t => t.Contains(w, StringComparison.CurrentCultureIgnoreCase)))))
             .Where(x => x.score > 0).OrderByDescending(x => x.score).ThenByDescending(x => x.p.PublishedAt).Take(5)
-            .Select(x => PostRules.ToDto(x.p, null, admin.Locale)).ToList();
+            .Select(x => PostRules.ToDto(x.p, null, admin.Locale, clock.UtcNow)).ToList();
     }
 }

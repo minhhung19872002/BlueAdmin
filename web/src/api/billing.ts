@@ -175,8 +175,11 @@ export const useLicenseRequests = (status: string, enabled = true) =>
 export function useDecideLicenseRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { id: string; approve: boolean; message: string }) =>
-      http.post<LicenseRequest>(`/api/billing/license-requests/${encodeURIComponent(v.id)}/${v.approve ? 'approve' : 'deny'}`, { message: v.message || null }),
+    mutationFn: (v: { id: string; approve: boolean; message: string; disabledPlans?: string[] }) =>
+      http.post<{ request: LicenseRequest; appsError: string | null }>(`/api/billing/license-requests/${encodeURIComponent(v.id)}/${v.approve ? 'approve' : 'deny'}`, {
+        message: v.message || null,
+        ...(v.approve ? { disabledPlans: v.disabledPlans ?? [] } : {}),
+      }),
     // Also after a refusal: someone else may have answered it already.
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['billing'] });

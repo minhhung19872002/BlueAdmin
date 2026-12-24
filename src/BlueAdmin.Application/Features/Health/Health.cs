@@ -15,7 +15,7 @@ public sealed record ServiceHealthDto(string Service, string? Name, string Statu
 public sealed record IncidentUpdateDto(DateTimeOffset At, string Text, string Status);
 
 public sealed record IncidentDto(Guid Id, string Service, string Title, string Status, string Classification, string Impact, DateTimeOffset StartAt,
-    DateTimeOffset? EndAt, bool AutoDetected, bool IsOpen, DateTimeOffset LastUpdatedAt, IReadOnlyList<IncidentUpdateDto> Updates, IReadOnlyList<string>? AffectedTenants);
+    DateTimeOffset? EndAt, bool AutoDetected, bool IsOpen, DateTimeOffset LastUpdatedAt, IReadOnlyList<IncidentUpdateDto> Updates, IReadOnlyList<string>? AffectedTenants, string Origin);
 
 public sealed record HealthDto(IReadOnlyList<ServiceHealthDto> Services, IReadOnlyList<IncidentDto> Open, IReadOnlyList<IncidentDto> History, DateTimeOffset GeneratedAt);
 
@@ -34,7 +34,7 @@ public static class HealthRules
         i.Id, i.Service, i.Title.Resolve(locale), i.Status.ToString(), i.Classification.ToString(), i.Impact.Resolve(locale), i.StartAt, i.EndAt,
         i.AutoDetected, i.IsOpen, i.Updates.Count > 0 ? i.Updates.Max(u => u.At) : i.StartAt,
         i.Updates.OrderByDescending(u => u.At).Select(u => new IncidentUpdateDto(u.At, u.Text.Resolve(locale), u.Status.ToString())).ToList(),
-        operatorView ? i.AffectedTenants : null);
+        operatorView ? i.AffectedTenants : null, i.Origin.ToString());
 
     private static int Rank(string s) => s switch { "Interrupted" => 3, "Degraded" => 2, "Advisory" => 1, _ => 0 };
 

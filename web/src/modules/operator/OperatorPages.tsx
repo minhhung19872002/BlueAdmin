@@ -25,9 +25,9 @@ import { SupportTable } from '../support/SupportTable';
 import { SupportThread } from '../support/SupportThread';
 
 const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN'];
-const incidentStatuses = ['Investigating', 'ServiceDegraded', 'ServiceInterrupted', 'Restoring', 'Resolved', 'PostIncidentReport'];
+const incidentStatuses = ['Investigating', 'ServiceDegraded', 'ServiceInterrupted', 'Restoring', 'ExtendedRecovery', 'InvestigationSuspended', 'Resolved', 'FalsePositive', 'PostIncidentReport'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
-const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'FEATURE_UPDATE', 'RETIREMENT'];
+const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'NEW_FEATURE', 'FEATURE_UPDATE', 'DEFERRED_FEATURE', 'RETIREMENT'];
 
 /** Platform overview for operators (spec 7). */
 export function OperatorOverviewPage() {
@@ -159,6 +159,7 @@ export function OperatorSupportPage({ me }: { me: Me }) {
 interface IncidentForm {
   service: string;
   classification: string;
+  origin: string;
   status: string;
   titleEn: string;
   titleVi?: string;
@@ -225,12 +226,13 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
         <Form<IncidentForm>
           form={form}
           layout="vertical"
-          initialValues={{ service: 'MAIL', classification: 'Incident', status: 'Investigating' }}
+          initialValues={{ service: 'MAIL', classification: 'Incident', origin: 'Platform', status: 'Investigating' }}
           onFinish={(v) =>
             void actions.create
               .mutateAsync({
                 service: v.service,
                 classification: v.classification,
+                origin: v.origin,
                 status: v.status,
                 title: text(v.titleEn, v.titleVi),
                 impact: text(v.impactEn, v.impactVi),
@@ -248,6 +250,9 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
           </Form.Item>
           <Form.Item name="classification" label={t('operator.classification')}>
             <Select options={['Incident', 'Advisory'].map((s) => ({ value: s, label: t(`health.classification.${s}`) }))} />
+          </Form.Item>
+          <Form.Item name="origin" label={t('health.origin.label')}>
+            <Select options={['Platform', 'Organization'].map((s) => ({ value: s, label: t(`health.origin.${s}`) }))} />
           </Form.Item>
           <Form.Item name="status" label={t('health.col.status')}>
             <Select options={incidentStatuses.map((s) => ({ value: s, label: t(`health.incidentStatus.${s}`) }))} />
@@ -314,6 +319,8 @@ interface PostForm {
   tags?: string[];
   audience?: string[];
   actBy?: Dayjs;
+  rolloutStartAt?: Dayjs;
+  rolloutEndAt?: Dayjs;
   publishedAt?: Dayjs;
 }
 
@@ -329,7 +336,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
   const open = (p: OperatorPost | 'new') => {
     form.setFieldsValue(
       p === 'new'
-        ? { titleEn: '', titleVi: '', bodyEn: '', bodyVi: '', category: 'StayInformed', services: [], tags: [], audience: [], actBy: undefined, publishedAt: undefined }
+        ? { titleEn: '', titleVi: '', bodyEn: '', bodyVi: '', category: 'StayInformed', services: [], tags: [], audience: [], actBy: undefined, rolloutStartAt: undefined, rolloutEndAt: undefined, publishedAt: undefined }
         : {
             titleEn: p.title.en ?? '',
             titleVi: p.title.vi,
@@ -340,6 +347,8 @@ export function OperatorPostsPage({ me }: { me: Me }) {
             tags: p.tags,
             audience: p.audience ?? [],
             actBy: p.actBy ? dayjs(p.actBy) : undefined,
+            rolloutStartAt: p.rolloutStartAt ? dayjs(p.rolloutStartAt) : undefined,
+            rolloutEndAt: p.rolloutEndAt ? dayjs(p.rolloutEndAt) : undefined,
             publishedAt: dayjs(p.publishedAt),
           },
     );
@@ -426,6 +435,8 @@ export function OperatorPostsPage({ me }: { me: Me }) {
                   tags: v.tags ?? [],
                   audience: v.audience?.length ? v.audience : null,
                   actBy: v.actBy ? v.actBy.toISOString() : null,
+                  rolloutStartAt: v.rolloutStartAt ? v.rolloutStartAt.toISOString() : null,
+                  rolloutEndAt: v.rolloutEndAt ? v.rolloutEndAt.toISOString() : null,
                   publishedAt: v.publishedAt ? v.publishedAt.toISOString() : null,
                 },
               })
@@ -457,6 +468,12 @@ export function OperatorPostsPage({ me }: { me: Me }) {
             <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
           </Form.Item>
           <Form.Item name="actBy" label={t('messages.col.actBy')}>
+            <DatePicker />
+          </Form.Item>
+          <Form.Item name="rolloutStartAt" label={t('operator.rolloutStart')} extra={t('operator.rolloutHelp')}>
+            <DatePicker />
+          </Form.Item>
+          <Form.Item name="rolloutEndAt" label={t('operator.rolloutEnd')}>
             <DatePicker />
           </Form.Item>
           <Form.Item name="publishedAt" label={t('operator.publishAt')}>

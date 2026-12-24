@@ -41,6 +41,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [department, setDepartment] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [source, setSource] = useState<string>();
+  const [office, setOffice] = useState('');
+  const [signIn, setSignIn] = useState<string>();
+  const [heldSku, setHeldSku] = useState<string>();
   const [activeFilter, setActiveFilter] = useState<UserFilter>();
   const [filterForm, setFilterForm] = useState<{ id?: string; name: string } | null>(null);
   // Text boxes keep their own typing; a new key shows the values of an applied saved filter.
@@ -75,9 +78,10 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const roleFilter = view === 'admins' ? role : undefined;
   const list = useUsers({
     view, search, orderBy, top: 50, cursor, domain, location: location || undefined, role: roleFilter,
-    department: department || undefined, jobTitle: jobTitle || undefined, source,
+    department: department || undefined, jobTitle: jobTitle || undefined, source, office: office || undefined, signIn, sku: heldSku,
   });
-  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location, department, jobTitle, source: source ?? '' }).toString();
+  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
+  const moreFilters = [office, signIn, heldSku].filter(Boolean).length;
 
   const applyFilter = (f?: UserFilter) => {
     setActiveFilter(f);
@@ -88,6 +92,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     setDepartment(f?.department ?? '');
     setJobTitle(f?.jobTitle ?? '');
     setSource(f?.source ?? undefined);
+    setOffice(f?.office ?? '');
+    setSignIn(f?.signIn ?? undefined);
+    setHeldSku(f?.sku ?? undefined);
     setRole(f?.role ?? undefined);
     setInputsKey((k) => k + 1);
     resetPaging();
@@ -98,6 +105,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     const body = {
       name: filterForm.name.trim(), view, search: search || null, domain: domain ?? null, location: location || null,
       department: department || null, jobTitle: jobTitle || null, source: source ?? null, role: roleFilter ?? null,
+      office: office || null, signIn: signIn ?? null, sku: heldSku ?? null,
     };
     try {
       const saved = filterForm.id ? await savedFilters.update.mutateAsync({ id: filterForm.id, ...body }) : await savedFilters.create.mutateAsync(body);
@@ -452,6 +460,54 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             if (v.length !== 1) resetPaging();
           }}
         />
+        <Popover
+          trigger="click"
+          placement="bottomLeft"
+          content={
+            <Space orientation="vertical" className="ba-filter-pane">
+              <Input.Search
+                key={`office-${inputsKey}`}
+                defaultValue={office}
+                allowClear
+                maxLength={128}
+                aria-label={t('users.filter.office')}
+                placeholder={t('users.filter.office')}
+                onSearch={(v) => {
+                  setOffice(v.trim());
+                  resetPaging();
+                }}
+              />
+              <Select
+                allowClear
+                className="ba-full"
+                aria-label={t('users.filter.signIn')}
+                placeholder={t('users.filter.signIn')}
+                value={signIn}
+                onChange={(v?: string) => {
+                  setSignIn(v);
+                  resetPaging();
+                }}
+                options={['allowed', 'blocked'].map((v) => ({ value: v, label: t(`users.filter.signInValue.${v}`) }))}
+              />
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                className="ba-full"
+                aria-label={t('users.filter.sku')}
+                placeholder={t('users.filter.sku')}
+                value={heldSku}
+                onChange={(v?: string) => {
+                  setHeldSku(v);
+                  resetPaging();
+                }}
+                options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+              />
+            </Space>
+          }
+        >
+          <Button icon={<FilterOutlined />}>{moreFilters ? t('users.filter.moreActive', { count: moreFilters }) : t('users.filter.more')}</Button>
+        </Popover>
         {!unitsOnly && (
           <Select
             aria-label={t('users.sort')}

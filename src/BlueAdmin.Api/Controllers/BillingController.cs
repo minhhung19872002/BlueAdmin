@@ -55,13 +55,16 @@ public sealed class BillingController(ISender mediator) : ControllerBase
 
     public sealed record DecisionBody(string? Message);
 
+    public sealed record ApprovalBody(string? Message, IReadOnlyList<string>? DisabledPlans = null);
+
     [HttpPost("license-requests/{id}/approve")]
     [RequirePermission(Permission.LicensesWrite)]
-    public Task<LicenseRequest> ApproveLicenseRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) => mediator.Send(new DecideLicenseRequest(id, true, body.Message), ct);
+    public Task<LicenseDecision> ApproveLicenseRequest(string id, [FromBody] ApprovalBody body, CancellationToken ct) =>
+        mediator.Send(new DecideLicenseRequest(id, true, body.Message, body.DisabledPlans), ct);
 
     [HttpPost("license-requests/{id}/deny")]
     [RequirePermission(Permission.LicensesWrite)]
-    public Task<LicenseRequest> DenyLicenseRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) => mediator.Send(new DecideLicenseRequest(id, false, body.Message), ct);
+    public Task<LicenseDecision> DenyLicenseRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) => mediator.Send(new DecideLicenseRequest(id, false, body.Message), ct);
 
     [HttpPost("purchase-requests")]
     [RequirePermission(Permission.PurchaseRequest)]

@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueAdmin.Application.Features.Messages;
 
 public sealed record PostDto(Guid Id, string Title, string Body, string Category, IReadOnlyList<string> Services, IReadOnlyList<string> Tags,
-    DateTimeOffset? ActBy, DateTimeOffset PublishedAt, bool Read, bool Archived, bool Favorite, bool? Helpful = null);
+    DateTimeOffset? ActBy, DateTimeOffset PublishedAt, bool Read, bool Archived, bool Favorite, bool? Helpful = null,
+    DateTimeOffset? UpdatedAt = null, string? Rollout = null, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null, string? Relevance = null);
 
 public sealed record PostListDto(IReadOnlyList<PostDto> Items, int Total, int Unread);
 
@@ -19,6 +20,24 @@ public static class PostRules
     public static readonly IReadOnlySet<string> Views = new HashSet<string>(StringComparer.Ordinal) { "inbox", "unread", "archived", "favorites", "all" };
     public static readonly IReadOnlySet<string> Relevances = new HashSet<string>(StringComparer.Ordinal) { "high", "medium", "low" };
     public static readonly IReadOnlySet<string> Timings = new HashSet<string>(StringComparer.Ordinal) { "overdue", "soon", "later", "none" };
+    public static readonly IReadOnlySet<string> Sorts = new HashSet<string>(StringComparer.Ordinal) { "title", "category", "actBy", "published", "updated", "rollout" };
+
+    /// <summary>Sorted by a column; a post without a date comes last either way.</summary>
+    public static IEnumerable<Post> Sorted(IEnumerable<Post> posts, string sort, bool descending, string? locale, DateTimeOffset now)
+    {
+        IOrderedEnumerable<Post> By<T>(Func<Post, T> key, IComparer<T>? order = null) => descending ? posts.OrderByDescending(key, order) : posts.OrderBy(key, order);
+        IOrderedEnumerable<Post> ByOptional<T>(Func<Post, T?> key) where T : struct, IComparable<T> =>
+            descending ? posts.OrderBy(p => key(p) is null).ThenByDescending(key) : posts.OrderBy(p => key(p) is null).ThenBy(key);
+        return sort switch
+        {
+            "title" => By(p => p.Title.Resolve(locale), StringComparer.CurrentCultureIgnoreCase),
+            "category" => By(p => p.Category),
+            "actBy" => ByOptional(p => p.ActBy),
+            "rollout" => ByOptional(p => (int?)p.RolloutAt(now)),
+            "updated" => By(p => p.UpdatedAt ?? p.PublishedAt),
+            _ => By(p => p.PublishedAt),
+        };
+    }
 
     public static string TimingOf(DateTimeOffset? actBy, DateTimeOffset now) => actBy switch
     {
@@ -46,14 +65,17 @@ public static class PostRules
         return visible;
     }
 
-    public static PostDto ToDto(Post p, PostRead? r, string? locale) => new(p.Id, p.Title.Resolve(locale), p.Body.Resolve(locale), p.Category.ToString(),
-        p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false, r?.Helpful);
+    public static PostDto ToDto(Post p, PostRead? r, string? locale, DateTimeOffset now, string? relevance = null) => new(p.Id, p.Title.Resolve(locale), p.Body.Resolve(locale), p.Category.ToString(),
+        p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false, r?.Helpful,
+        p.UpdatedAt ?? p.PublishedAt, p.RolloutAt(now)?.ToString(), p.RolloutStartAt, p.RolloutEndAt, relevance);
 }
 
 /// <summary>Message center (spec 6.8): posts by category, service and tag, with the admin's own read/archived/favorite state.</summary>
 /// <param name="Relevance">A-071: high (a service the organization has, with an act-by date), medium (a service it has, or the whole platform), low (none of its services).</param>
+/// <param name="WithRelevance">Also says how relevant each post is (the Relevance column); left out when BlueID does not answer.</param>
 /// <param name="Timing">A-071: when the change asks for action: overdue, soon (within 30 days), later, none.</param>
-public sealed record ListPosts(string View, string? Service, string? Category, string? Tag, string? Q, int Top, int Skip, string? Relevance = null, string? Timing = null) : IRequest<PostListDto>;
+public sealed record ListPosts(string View, string? Service, string? Category, string? Tag, string? Q, int Top, int Skip, string? Relevance = null, string? Timing = null,
+    string? Sort = null, bool Descending = false, bool WithRelevance = false) : IRequest<PostListDto>;
 
 public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<ListPosts, PostListDto>
 {
@@ -62,8 +84,10 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (!PostRules.Views.Contains(r.View)) throw AppException.Invalid("view_unknown", "view");
         if (r.Q is { Length: > 200 }) throw AppException.Invalid("search_too_long", "q");
         if (r.Relevance is { Length: > 0 } && !PostRules.Relevances.Contains(r.Relevance)) throw AppException.Invalid("relevance_unknown", "relevance");
+        if (r.Sort is { Length: > 0 } && !PostRules.Sorts.Contains(r.Sort)) throw AppException.Invalid("sort_unknown", "sort");
         if (r.Timing is { Length: > 0 } && !PostRules.Timings.Contains(r.Timing)) throw AppException.Invalid("timing_unknown", "timing");
-        var posts = await PostRules.VisibleAsync(db, admin.TenantId, clock.UtcNow, ct);
+        var now = clock.UtcNow;
+        var posts = await PostRules.VisibleAsync(db, admin.TenantId, now, ct);
         var ids = posts.Select(p => p.Id).ToList();
         var reads = (await db.PostReads.AsNoTracking().Where(x => x.UserSub == admin.Sub && ids.Contains(x.PostId)).ToListAsync(ct)).ToDictionary(x => x.PostId);
         var unread = posts.Count(p => !(reads.TryGetValue(p.Id, out var x) && (x.ReadAt is not null || x.Archived)));
@@ -72,18 +96,19 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (!string.IsNullOrEmpty(r.Category)) q = q.Where(p => p.Category.ToString() == r.Category);
         if (!string.IsNullOrEmpty(r.Tag)) q = q.Where(p => p.Tags.Contains(r.Tag, StringComparer.Ordinal));
         if (!string.IsNullOrEmpty(r.Timing))
-        {
-            var now = clock.UtcNow;
             q = q.Where(p => PostRules.TimingOf(p.ActBy, now) == r.Timing);
-        }
-        if (!string.IsNullOrEmpty(r.Relevance))
+        var filterRelevance = !string.IsNullOrEmpty(r.Relevance);
+        HashSet<string>? used = null;
+        if (filterRelevance || r.WithRelevance)
         {
             // The organization's services: BlueID and BlueAdmin always, plus every product with an active subscription that has seats
             // (a SUSPENDED or EXPIRED one keeps its seat count at BlueID but does not serve the organization).
-            var subs = (await blueIdAdmin.ListSubscriptionsAsync(ct)).OrThrow();
-            var bought = subs.Where(s => s.Seats > 0 && s.Status is null or "ACTIVE").Select(s => s.Sku).ToHashSet(StringComparer.Ordinal);
-            var used = products.Products.Where(p => p.Skus.Any(bought.Contains)).Select(p => p.Key).Append(Systems.BlueId).Append(ServiceKeys.Admin).ToHashSet(StringComparer.Ordinal);
-            q = q.Where(p => PostRules.RelevanceOf(p.Services, p.ActBy, used) == r.Relevance);
+            var answer = await blueIdAdmin.ListSubscriptionsAsync(ct);
+            var subs = filterRelevance ? answer.OrThrow() : answer.Value;
+            var bought = subs?.Where(s => s.Seats > 0 && s.Status is null or "ACTIVE").Select(s => s.Sku).ToHashSet(StringComparer.Ordinal);
+            if (bought is not null)
+                used = products.Products.Where(p => p.Skus.Any(bought.Contains)).Select(p => p.Key).Append(Systems.BlueId).Append(ServiceKeys.Admin).ToHashSet(StringComparer.Ordinal);
+            if (filterRelevance) q = q.Where(p => PostRules.RelevanceOf(p.Services, p.ActBy, used!) == r.Relevance);
         }
         if (!string.IsNullOrWhiteSpace(r.Q))
         {
@@ -101,9 +126,10 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
             "favorites" => q.Where(p => reads.TryGetValue(p.Id, out var x) && x.Favorite),
             _ => q,
         };
+        if (!string.IsNullOrEmpty(r.Sort)) q = PostRules.Sorted(q, r.Sort, r.Descending, admin.Locale, now);
         var list = q.ToList();
         return new PostListDto(list.Skip(Math.Max(r.Skip, 0)).Take(Math.Clamp(r.Top, 1, 200))
-            .Select(p => PostRules.ToDto(p, reads.GetValueOrDefault(p.Id), admin.Locale)).ToList(), list.Count, unread);
+            .Select(p => PostRules.ToDto(p, reads.GetValueOrDefault(p.Id), admin.Locale, now, used is null ? null : PostRules.RelevanceOf(p.Services, p.ActBy, used))).ToList(), list.Count, unread);
     }
 }
 
@@ -124,7 +150,7 @@ public sealed class GetPostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock 
         }
         read.ReadAt ??= clock.UtcNow;
         await db.SaveChangesAsync(ct);
-        return PostRules.ToDto(post, read, admin.Locale);
+        return PostRules.ToDto(post, read, admin.Locale, clock.UtcNow);
     }
 }
 
@@ -181,7 +207,7 @@ public sealed class RatePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock
 }
 
 /// <summary>Shares a post by email with colleagues (spec 6.8); audited.</summary>
-public sealed record SharePost(Guid Id, IReadOnlyList<string> Emails, string? Note) : IRequest<Unit>;
+public sealed record SharePost(Guid Id, IReadOnlyList<string> Emails, string? Note, bool CopyToMe = false) : IRequest<Unit>;
 
 public sealed class SharePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IOrgMailer email, ITextResources text, IActionRecorder recorder, IPublicUrl publicUrl)
     : IRequestHandler<SharePost, Unit>
@@ -190,6 +216,11 @@ public sealed class SharePostHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
     {
         var to = r.Emails.Select(e => e.Trim()).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (to.Count is 0 or > 10 || to.Any(e => e.Length > 320 || !EmailRules.IsValid(e))) throw AppException.Invalid("emails_invalid", "emails");
+        if (r.CopyToMe)
+        {
+            if (string.IsNullOrEmpty(admin.Email)) throw AppException.Invalid("no_email_address", null);
+            if (!to.Contains(admin.Email, StringComparer.OrdinalIgnoreCase)) to.Add(admin.Email);
+        }
         if (r.Note is { Length: > 2000 }) throw AppException.Invalid("too_long", "note");
         if (!email.Enabled) throw new AppException(503, "email_not_configured");
         var post = await db.Posts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == r.Id, ct);
@@ -226,7 +257,7 @@ public interface IPublicUrl
 }
 
 public sealed record DigestPrefsDto(string Frequency, IReadOnlyList<string> Services, IReadOnlyList<string> ExtraEmails, bool IncidentEmails, string? Email, bool EmailEnabled,
-    IReadOnlyList<string>? HealthServices = null, IReadOnlyList<Guid>? WatchedIncidents = null);
+    IReadOnlyList<string>? HealthServices = null, IReadOnlyList<Guid>? WatchedIncidents = null, bool MajorUpdateEmails = false, bool DataPrivacyEmails = false);
 
 public sealed record GetDigestPrefs : IRequest<DigestPrefsDto>;
 
@@ -236,16 +267,16 @@ public sealed class GetDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
     {
         var p = await db.DigestPrefs.AsNoTracking().FirstOrDefaultAsync(x => x.UserSub == admin.Sub && x.TenantId == admin.TenantId, ct);
         return new DigestPrefsDto((p?.Frequency ?? DigestFrequency.None).ToString(), p?.Services ?? [], p?.ExtraEmails ?? [], p?.IncidentEmails ?? false, admin.Email, email.Enabled,
-            p?.HealthServices ?? [], p?.WatchedIncidents ?? []);
+            p?.HealthServices ?? [], p?.WatchedIncidents ?? [], p?.MajorUpdateEmails ?? false, p?.DataPrivacyEmails ?? false);
     }
 }
 
 /// <summary>Daily/weekly digest and incident notices (spec 6.8), sent to the admin's own email from the session.</summary>
-/// <summary><paramref name="HealthServices"/> null keeps what was saved (the message center does not send it).</summary>
+/// <summary>A null <paramref name="HealthServices"/>, <paramref name="MajorUpdateEmails"/> or <paramref name="DataPrivacyEmails"/> keeps what was saved: the two pages send only their own.</summary>
 public sealed record SaveDigestPrefs(string Frequency, IReadOnlyList<string>? Services, IReadOnlyList<string>? ExtraEmails, bool IncidentEmails,
-    IReadOnlyList<string>? HealthServices = null) : IRequest<DigestPrefsDto>;
+    IReadOnlyList<string>? HealthServices = null, bool? MajorUpdateEmails = null, bool? DataPrivacyEmails = null) : IRequest<DigestPrefsDto>;
 
-public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder, ISender mediator) : IRequestHandler<SaveDigestPrefs, DigestPrefsDto>
+public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<SaveDigestPrefs, DigestPrefsDto>
 {
     public async Task<DigestPrefsDto> Handle(SaveDigestPrefs r, CancellationToken ct)
     {
@@ -256,7 +287,7 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
         if (health is not null && health.Any(s => !ServiceKeys.IsKnown(s))) throw AppException.Invalid("service_unknown", "healthServices");
         var extra = (r.ExtraEmails ?? []).Select(e => e.Trim()).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (extra.Count > 10 || extra.Any(e => !EmailRules.IsValid(e))) throw AppException.Invalid("emails_invalid", "extraEmails");
-        if ((freq != DigestFrequency.None || r.IncidentEmails) && string.IsNullOrEmpty(admin.Email)) throw AppException.Invalid("no_email_address", null);
+        if ((freq != DigestFrequency.None || r.IncidentEmails || r.MajorUpdateEmails == true || r.DataPrivacyEmails == true) && string.IsNullOrEmpty(admin.Email)) throw AppException.Invalid("no_email_address", null);
         var p = await db.DigestPrefs.FirstOrDefaultAsync(x => x.UserSub == admin.Sub && x.TenantId == admin.TenantId, ct);
         if (p is null)
         {
@@ -268,13 +299,18 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
         p.ExtraEmails = extra;
         p.IncidentEmails = r.IncidentEmails;
         if (health is not null) p.HealthServices = health;
+        var wanted = p.MajorUpdateEmails || p.DataPrivacyEmails;
+        p.MajorUpdateEmails = r.MajorUpdateEmails ?? p.MajorUpdateEmails;
+        p.DataPrivacyEmails = r.DataPrivacyEmails ?? p.DataPrivacyEmails;
+        if (!wanted && (p.MajorUpdateEmails || p.DataPrivacyEmails)) p.NoticesSince = clock.UtcNow;
         p.Email = admin.Email;
         p.Locale = admin.Locale;
         p.TimeZone = admin.TimeZone;
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("messages.digest.update", "user", admin.Sub, admin.DisplayName, true,
             details: new Dictionary<string, string> { ["frequency"] = freq.ToString(), ["incidentEmails"] = r.IncidentEmails ? "true" : "false", ["extraEmails"] = extra.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["healthServices"] = health is null ? "unchanged" : health.Count == 0 ? "all" : string.Join(' ', health) }, ct: ct);
+                ["healthServices"] = health is null ? "unchanged" : health.Count == 0 ? "all" : string.Join(' ', health),
+                ["majorUpdateEmails"] = p.MajorUpdateEmails ? "true" : "false", ["dataPrivacyEmails"] = p.DataPrivacyEmails ? "true" : "false" }, ct: ct);
         return await mediator.Send(new GetDigestPrefs(), ct);
     }
 }
@@ -282,6 +318,41 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
 /// <summary>Builds and sends due digests (Hangfire job, every 15 minutes).</summary>
 public static class Digests
 {
+    /// <summary>Major updates and data privacy posts, one email each (docs/11 M-283). A post is remembered once sent, so a failed one is tried again for two days.</summary>
+    public static async Task<int> SendNoticesAsync(IBlueAdminDb db, IOrgMailer email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!email.Enabled) return 0;
+        var sent = 0;
+        var oldest = now.AddDays(-2);
+        var prefs = await db.DigestPrefs.Where(p => (p.MajorUpdateEmails || p.DataPrivacyEmails) && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
+        foreach (var tenant in prefs.Where(p => p.TenantId is not null).GroupBy(p => p.TenantId!))
+        {
+            var recent = (await PostRules.VisibleAsync(db, tenant.Key, now, ct)).Where(x => x.PublishedAt > oldest).ToList();
+            foreach (var p in tenant)
+            {
+                var due = recent.Where(x => x.PublishedAt > (p.NoticesSince ?? oldest) && !p.NotifiedPosts.Contains(x.Id)
+                    && ((p.MajorUpdateEmails && x.Tags.Contains(PostTags.MajorUpdate, StringComparer.Ordinal)) || (p.DataPrivacyEmails && x.Tags.Contains(PostTags.DataPrivacy, StringComparer.Ordinal)))
+                    && (p.Services.Count == 0 || x.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
+                if (due.Count == 0) continue;
+                var notified = p.NotifiedPosts.Where(id => recent.Any(x => x.Id == id)).ToList();
+                foreach (var x in due)
+                {
+                    var args = new Dictionary<string, string>
+                    {
+                        ["title"] = x.Title.Resolve(p.Locale), ["body"] = x.Body.Resolve(p.Locale), ["link"] = publicUrl.TrimEnd('/') + "/messages/" + x.Id,
+                        ["tags"] = string.Join(", ", x.Tags.Select(t => text.Get(p.Locale, "messages.tags." + t))),
+                    };
+                    if (!await email.SendAsync(tenant.Key, [p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.notice.subject", args), text.Get(p.Locale, "email.notice.body", args), ct)) continue;
+                    notified.Add(x.Id);
+                    sent++;
+                }
+                p.NotifiedPosts = notified;
+                await db.SaveChangesAsync(ct);
+            }
+        }
+        return sent;
+    }
+
     public static async Task<int> SendDueAsync(IBlueAdminDb db, IOrgMailer email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
     {
         if (!email.Enabled) return 0;

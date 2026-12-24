@@ -281,6 +281,43 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Narrows_active_users_by_office_sign_in_and_license(int width, int height)
+    {
+        // docs/11 M-055.
+        var tag = "nar" + Guid.NewGuid().ToString("N")[..6];
+        var keep = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "a@acme.test", "Narrow " + tag + " A");
+        (keep.Office, keep.AccountEnabled) = ("HN-" + tag, false);
+        keep.Licenses.Add("drive.standard");
+        var drop = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "b@acme.test", "Narrow " + tag + " B");
+        drop.Office = "HN-" + tag;
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users");
+            await page.GetByRole(AriaRole.Button, new() { Name = "More conditions" }).ClickAsync();
+            var office = page.GetByRole(AriaRole.Searchbox, new() { Name = "Office" });
+            await office.FillAsync("HN-" + tag);
+            await office.PressAsync("Enter");
+            await page.GetByText(drop.DisplayName).First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Sign-in status" }).ClickAsync();
+            await page.Locator(".ant-select-item-option").Filter(new() { HasText = "Sign-in blocked" }).ClickAsync();
+            await page.GetByText(drop.DisplayName).First.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "License", Exact = true }).ClickAsync();
+            await page.Locator(".ant-select-item-option").Filter(new() { HasText = "drive.standard" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "More conditions (3 in use)" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText(keep.DisplayName).First.WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"more user filters {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-more-filters.png") });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Saves_a_filter_of_active_users_and_applies_it_again()
     {
@@ -2079,6 +2116,82 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         {
             await page.EvaluateAsync("() => localStorage.removeItem('ba-message-columns')");
             await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-279…M-285: rollout status and sorting, the reading pane's commands, preferences; origin and range on Service health.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Reads_posts_one_after_another_and_sees_issues_to_act_on(int width, int height)
+    {
+        var tag = "Pane " + Guid.NewGuid().ToString("N")[..6];
+        var op = await fx.SignInAsync(fx.Operator, width, height);
+        string? incident = null;
+        try
+        {
+            var csrf = (await op.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            async Task<string> Send(string path, object body)
+            {
+                var r = await op.APIRequest.PostAsync(fx.BaseUrl + path, new() { DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+                r.Ok.Should().BeTrue(await r.TextAsync());
+                return System.Text.Json.JsonDocument.Parse(await r.TextAsync()).RootElement.GetProperty("id").GetString()!;
+            }
+            static Dictionary<string, string> En(string text) => new() { ["en"] = text };
+            foreach (var s in new[] { "alpha", "beta" })
+                await Send("/api/operator/posts", new { title = En($"{tag} {s}"), body = En("Body"), category = "PlanForChange", services = new[] { "MAIL" }, tags = new[] { "NEW_FEATURE" }, rolloutStartAt = DateTimeOffset.UtcNow.AddDays(-1), rolloutEndAt = DateTimeOffset.UtcNow.AddDays(6) });
+            incident = await Send("/api/operator/incidents", new { service = "MAIL", classification = "Advisory", origin = "Organization", status = "Investigating", title = En($"{tag} connector"), impact = En("Your connector refuses mail."), affectedTenants = new[] { Infrastructure.BlueAdminFixture.TenantA } });
+
+            var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+            try
+            {
+                await page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"], new() { Origin = fx.BaseUrl });
+                await page.GotoAsync(fx.BaseUrl + "/messages");
+                var search = page.GetByPlaceholder("Search messages");
+                await search.FillAsync(tag, new() { Timeout = 20_000 });
+                await search.PressAsync("Enter");
+                await page.GetByRole(AriaRole.Row).Filter(new() { HasText = tag + " alpha" }).GetByText("Rolling out").WaitForAsync(new() { Timeout = 20_000 });
+                await page.GetByRole(AriaRole.Columnheader, new() { Name = "Title" }).ClickAsync();
+                await page.WaitForFunctionAsync("t => { const r = [...document.querySelectorAll('.ant-table-tbody tr')].map(x => x.innerText).filter(x => x.includes(t)); return r.length === 2 && r[0].includes('alpha'); }", tag, new() { Timeout = 20_000 });
+                await page.Mouse.MoveAsync(0, 0);
+                await AssertAccessibleAsync(page, $"messages sorted {width}x{height}");
+                await page.GetByRole(AriaRole.Button, new() { Name = tag + " alpha" }).ClickAsync();
+                var first = page.GetByRole(AriaRole.Dialog, new() { Name = tag + " alpha" });
+                await first.GetByRole(AriaRole.Button, new() { Name = "Copy link" }).ClickAsync(new() { Timeout = 20_000 });
+                await page.GetByText("Link copied").WaitForAsync(new() { Timeout = 20_000 });
+                (await page.EvaluateAsync<string>("() => navigator.clipboard.readText()")).Should().Be(page.Url);
+                await first.GetByRole(AriaRole.Button, new() { Name = "Next message" }).ClickAsync();
+                var second = page.GetByRole(AriaRole.Dialog, new() { Name = tag + " beta" });
+                await second.GetByText("New feature").WaitForAsync(new() { Timeout = 20_000 });
+                await AssertAccessibleAsync(page, $"message pane {width}x{height}");
+                if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-message-pane.png") });
+                await second.GetByRole(AriaRole.Button, new() { Name = "Mark as unread" }).ClickAsync();
+                await second.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+                await page.Locator(".ba-unread", new() { HasText = tag + " beta" }).WaitForAsync(new() { Timeout = 20_000 });
+                await page.GetByRole(AriaRole.Button, new() { Name = "Preferences" }).ClickAsync();
+                await page.GetByRole(AriaRole.Switch, new() { Name = "Email me about each major update" }).WaitForAsync(new() { Timeout = 20_000 });
+                await AssertAccessibleAsync(page, $"message preferences {width}x{height}");
+
+                await page.GotoAsync(fx.BaseUrl + "/health");
+                await page.GetByRole(AriaRole.Heading, new() { Name = "Issues for your organization to act on" }).WaitForAsync(new() { Timeout = 20_000 });
+                await page.GetByRole(AriaRole.Button, new() { Name = tag + " connector" }).ClickAsync();
+                await page.GetByText("Found in your environment").WaitForAsync(new() { Timeout = 20_000 });
+                await AssertAccessibleAsync(page, $"incident origin {width}x{height}");
+                if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-incident-origin.png") });
+                await page.GotoAsync(fx.BaseUrl + "/health");
+                await page.GetByText("Issue history").ClickAsync(new() { Timeout = 20_000 });
+                await page.GetByText("Last 7 days").ClickAsync();
+                await AssertAccessibleAsync(page, $"issue history {width}x{height}");
+            }
+            finally
+            {
+                await page.Context.CloseAsync();
+            }
+            await Send($"/api/operator/incidents/{incident}/updates", new { status = "FalsePositive", text = En("No problem.") });
+        }
+        finally
+        {
+            await op.Context.CloseAsync();
         }
     }
 

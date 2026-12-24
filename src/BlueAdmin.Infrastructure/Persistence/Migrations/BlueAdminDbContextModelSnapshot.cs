@@ -177,6 +177,12 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("impact");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("origin");
+
                     b.Property<DateTimeOffset?>("PublishAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("publish_at");
@@ -303,6 +309,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("created_by");
 
+                    b.Property<bool>("DataPrivacyEmails")
+                        .HasColumnType("boolean")
+                        .HasColumnName("data_privacy_emails");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -338,6 +348,19 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.Property<string>("Locale")
                         .HasColumnType("text")
                         .HasColumnName("locale");
+
+                    b.Property<bool>("MajorUpdateEmails")
+                        .HasColumnType("boolean")
+                        .HasColumnName("major_update_emails");
+
+                    b.Property<DateTimeOffset?>("NoticesSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notices_since");
+
+                    b.Property<string>("NotifiedPosts")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("notified_posts");
 
                     b.Property<string>("Services")
                         .IsRequired()
@@ -637,6 +660,14 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
+
+                    b.Property<DateTimeOffset?>("RolloutEndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rollout_end_at");
+
+                    b.Property<DateTimeOffset?>("RolloutStartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rollout_start_at");
 
                     b.Property<string>("Services")
                         .IsRequired()

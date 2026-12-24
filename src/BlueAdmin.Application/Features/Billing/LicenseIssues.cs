@@ -27,14 +27,23 @@ public sealed class GetLicenseRequestsHandler(IBlueIdAdmin blueIdAdmin) : IReque
 }
 
 /// <summary>Approving assigns the license in the same step at BlueID; without a free seat the request stays open.</summary>
-public sealed record DecideLicenseRequest(string Id, bool Approve, string? Message) : IRequest<LicenseRequest>;
+/// <param name="DisabledPlans">Apps of the license to leave off (BlueID contract 1.54); only with an approval.</param>
+public sealed record DecideLicenseRequest(string Id, bool Approve, string? Message, IReadOnlyList<string>? DisabledPlans = null) : IRequest<LicenseDecision>;
 
-public sealed class DecideLicenseRequestHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<DecideLicenseRequest, LicenseRequest>
+/// <param name="AppsError">Why the apps could not be turned off, when the license itself was assigned; null when all went well.</param>
+public sealed record LicenseDecision(LicenseRequest Request, string? AppsError);
+
+public sealed class DecideLicenseRequestHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<DecideLicenseRequest, LicenseDecision>
 {
-    public async Task<LicenseRequest> Handle(DecideLicenseRequest r, CancellationToken ct)
+    public async Task<LicenseDecision> Handle(DecideLicenseRequest r, CancellationToken ct)
     {
         var message = string.IsNullOrWhiteSpace(r.Message) ? null : r.Message.Trim();
         if (message is { Length: > 500 }) throw AppException.Invalid("too_long", "message");
-        return (await blueIdAdmin.DecideLicenseRequestAsync(r.Id, r.Approve, message, ct)).OrThrow();
+        if (r.DisabledPlans is { Count: > 100 }) throw AppException.Invalid("too_many", "disabledPlans");
+        var decided = (await blueIdAdmin.DecideLicenseRequestAsync(r.Id, r.Approve, message, ct)).OrThrow();
+        if (!r.Approve || r.DisabledPlans is not { Count: > 0 }) return new LicenseDecision(decided, null);
+        // The answer stands whatever happens to the apps: the person has the license, and the admin is told what is left to do.
+        var apps = await directory.SetLicensePlansAsync(decided.UserId, decided.Sku, r.DisabledPlans, ct);
+        return new LicenseDecision(decided, apps.IsOk ? null : apps.ErrorCode ?? "upstream_failed");
     }
 }

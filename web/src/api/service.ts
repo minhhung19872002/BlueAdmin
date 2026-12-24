@@ -32,6 +32,8 @@ export interface Incident {
   autoDetected: boolean;
   isOpen: boolean;
   lastUpdatedAt: string;
+  /** Organization = the cause is in the organization's own environment. */
+  origin: 'Platform' | 'Organization';
   updates: { at: string; text: string; status: string }[];
   affectedTenants: string[] | null;
 }
@@ -57,6 +59,13 @@ export interface Post {
   favorite: boolean;
   /** "Was this helpful?" (docs/11 M-285): null = not answered. */
   helpful: boolean | null;
+  updatedAt: string;
+  /** "Status for your org": null when the post is not about a rollout. */
+  rollout: 'Scheduled' | 'RollingOut' | 'Launched' | null;
+  rolloutStartAt: string | null;
+  rolloutEndAt: string | null;
+  /** Only when asked for and BlueID answered. */
+  relevance: 'high' | 'medium' | 'low' | null;
 }
 
 export interface DigestPrefs {
@@ -70,6 +79,8 @@ export interface DigestPrefs {
   healthServices: string[];
   /** Incidents this admin follows (docs/11 M-280). */
   watchedIncidents: string[];
+  majorUpdateEmails: boolean;
+  dataPrivacyEmails: boolean;
 }
 
 export interface SupportContact {
@@ -152,6 +163,8 @@ export interface OperatorPost {
   scheduled: boolean;
   helpful: number;
   notHelpful: number;
+  rolloutStartAt: string | null;
+  rolloutEndAt: string | null;
 }
 
 const enc = encodeURIComponent;
@@ -161,7 +174,7 @@ export const useHealth = () => useQuery({ queryKey: ['health'], queryFn: ({ sign
 export const useIncident = (id: string | undefined) =>
   useQuery({ queryKey: ['incident', id], queryFn: ({ signal }) => http.get<Incident>(`/api/health/incidents/${enc(id!)}`, signal), enabled: !!id });
 
-export function usePosts(f: { view: string; service: string; category: string; tag: string; q: string; skip: number; relevance?: string; timing?: string }) {
+export function usePosts(f: { view: string; service: string; category: string; tag: string; q: string; skip: number; relevance?: string; timing?: string; sort?: string; descending?: boolean; withRelevance?: boolean }) {
   const p = new URLSearchParams({ view: f.view, top: '50', skip: String(f.skip) });
   if (f.service) p.set('service', f.service);
   if (f.category) p.set('category', f.category);
@@ -169,6 +182,9 @@ export function usePosts(f: { view: string; service: string; category: string; t
   if (f.q) p.set('q', f.q);
   if (f.relevance) p.set('relevance', f.relevance);
   if (f.timing) p.set('timing', f.timing);
+  if (f.sort) p.set('sort', f.sort);
+  if (f.descending) p.set('descending', 'true');
+  if (f.withRelevance) p.set('withRelevance', 'true');
   return useQuery({
     queryKey: ['posts', f],
     queryFn: ({ signal }) => http.get<{ items: Post[]; total: number; unread: number }>(`/api/messages?${p.toString()}`, signal),
@@ -186,7 +202,8 @@ export function usePostActions() {
       mutationFn: (b: { ids: string[]; read?: boolean; archived?: boolean; favorite?: boolean }) => http.post<void>('/api/messages/state', b),
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['posts'] }),
     }),
-    share: useMutation({ mutationFn: (b: { id: string; emails: string[]; note?: string }) => http.post<void>(`/api/messages/${enc(b.id)}/share`, { emails: b.emails, note: b.note }) }),
+    share: useMutation({ mutationFn: (b: { id: string; emails: string[]; note?: string; copyToMe?: boolean }) =>
+        http.post<void>(`/api/messages/${enc(b.id)}/share`, { emails: b.emails, note: b.note, copyToMe: b.copyToMe ?? false }) }),
     rate: useMutation({
       mutationFn: (b: { id: string; helpful: boolean | null }) => http.put<void>(`/api/messages/${enc(b.id)}/feedback`, { helpful: b.helpful }),
       onSuccess: (_d, b) => {
@@ -202,7 +219,7 @@ export const useDigestPrefs = () => useQuery({ queryKey: ['digest'], queryFn: ({
 export function useSaveDigestPrefs() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (b: { frequency: string; services: string[]; extraEmails: string[]; incidentEmails: boolean; healthServices?: string[] }) => http.put<DigestPrefs>('/api/messages/prefs', b),
+    mutationFn: (b: { frequency: string; services: string[]; extraEmails: string[]; incidentEmails: boolean; healthServices?: string[]; majorUpdateEmails?: boolean; dataPrivacyEmails?: boolean }) => http.put<DigestPrefs>('/api/messages/prefs', b),
     onSuccess: (d) => qc.setQueryData(['digest'], d),
   });
 }

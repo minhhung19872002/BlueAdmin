@@ -26,6 +26,20 @@ public enum IncidentStatus
     Restoring,
     Resolved,
     PostIncidentReport,
+
+    /// <summary>Fixed, but some people need longer to get back to normal.</summary>
+    ExtendedRecovery,
+
+    /// <summary>Waits for more information from the organizations affected.</summary>
+    InvestigationSuspended,
+    FalsePositive,
+}
+
+/// <summary>Where the cause is; one in the organization's own environment is for its admins to fix.</summary>
+public enum IncidentOrigin
+{
+    Platform,
+    Organization,
 }
 
 public enum IncidentClassification
@@ -55,6 +69,7 @@ public sealed class Incident : Entity
     public LocalizedText Title { get; set; } = new();
     public IncidentStatus Status { get; set; }
     public IncidentClassification Classification { get; set; }
+    public IncidentOrigin Origin { get; set; }
     public LocalizedText Impact { get; set; } = new();
     public DateTimeOffset StartAt { get; set; }
     public DateTimeOffset? EndAt { get; set; }
@@ -68,7 +83,9 @@ public sealed class Incident : Entity
     /// <summary>When an operator schedules it; not visible to tenants before.</summary>
     public DateTimeOffset? PublishAt { get; set; }
 
-    public bool IsOpen => Status is not (IncidentStatus.Resolved or IncidentStatus.PostIncidentReport);
+    public static bool IsClosed(IncidentStatus status) => status is IncidentStatus.Resolved or IncidentStatus.PostIncidentReport or IncidentStatus.FalsePositive;
+
+    public bool IsOpen => !IsClosed(Status);
 
     public bool AppliesTo(string tenantId) => AffectedTenants is null || AffectedTenants.Contains(tenantId, StringComparer.Ordinal);
 }

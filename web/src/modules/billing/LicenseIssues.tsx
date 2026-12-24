@@ -3,10 +3,11 @@ import { Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag, Typo
 import { ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useDecideLicenseRequest, useLicenseErrors, useLicenseRequests, type LicenseError, type LicenseRequest } from '../../api/billing';
+import { useDecideLicenseRequest, useLicenseErrors, useLicenseRequests, type LicenseError, type LicenseRequest, type ServicePlan } from '../../api/billing';
 import { can, type Me } from '../../api/me';
 import { errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
+import { ServicePlans } from '../../components/ServicePlans';
 import { SourceState } from '../../components/SourceState';
 import { formatDateTime } from '../../lib/format';
 import { OwnRequestProcess } from './OwnRequestProcess';
@@ -80,7 +81,7 @@ export function LicenseErrors({ me }: { me: Me }) {
 const statusColor = { PENDING: 'processing', APPROVED: 'success', DENIED: 'default' } as const;
 
 /** Licenses › Requests (docs/11 M-170): approving assigns the license at once; without a free seat the request stays open. */
-export function LicenseRequests({ me, free }: { me: Me; free: (sku: string) => number | undefined }) {
+export function LicenseRequests({ me, free, plans }: { me: Me; free: (sku: string) => number | undefined; plans: (sku: string) => ServicePlan[] | null | undefined }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const [status, setStatus] = useState('PENDING');
@@ -88,17 +89,20 @@ export function LicenseRequests({ me, free }: { me: Me; free: (sku: string) => n
   const decide = useDecideLicenseRequest();
   const [open, setOpen] = useState<{ request: LicenseRequest; approve: boolean }>();
   const [text, setText] = useState('');
+  const [off, setOff] = useState<string[]>([]);
   if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   const start = (request: LicenseRequest, approve: boolean) => {
     decide.reset();
     setText('');
+    setOff([]);
     setOpen({ request, approve });
   };
   const send = async () => {
     if (!open) return;
     try {
-      await decide.mutateAsync({ id: open.request.id, approve: open.approve, message: text.trim() });
+      const done = await decide.mutateAsync({ id: open.request.id, approve: open.approve, message: text.trim(), disabledPlans: off });
       void message.success(t(open.approve ? 'billing.requests.approved' : 'billing.requests.denied', { name: open.request.displayName ?? open.request.userPrincipalName }));
+      if (done.appsError) void message.warning(t('billing.requests.appsFailed', { name: open.request.displayName ?? open.request.userPrincipalName }), 10);
       setOpen(undefined);
     } catch {
       // Shown in the dialog.
@@ -188,6 +192,11 @@ export function LicenseRequests({ me, free }: { me: Me; free: (sku: string) => n
               {open.approve && seats !== undefined && ` ${t('billing.requests.free', { count: seats })}`}
             </Typography.Paragraph>
             <Form layout="vertical">
+              {open.approve && !!plans(open.request.sku)?.length && (
+                <Form.Item label={t('billing.apps.choose')}>
+                  <ServicePlans name={open.request.sku} plans={plans(open.request.sku)} off={off} onChange={setOff} />
+                </Form.Item>
+              )}
               <Form.Item label={t('billing.requests.message')} htmlFor="license-request-message">
                 <Input.TextArea id="license-request-message" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
               </Form.Item>

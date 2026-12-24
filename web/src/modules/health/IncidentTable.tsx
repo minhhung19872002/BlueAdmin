@@ -5,6 +5,9 @@ import type { Incident } from '../../api/service';
 import { Fact, Facts } from '../../components/Facts';
 import { formatDateTime } from '../../lib/format';
 
+/** Short issue ID, like the message IDs of the message center: the first 8 characters of the incident's id. */
+const issueId = (id: string) => `SH${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+
 /** Incidents and advisories, one row each, as on the Microsoft 365 "Service health" page; the title opens the details. */
 export function IncidentTable({
   me,
@@ -42,6 +45,7 @@ export function IncidentTable({
               </Button>
             ),
           },
+          { title: t('health.issueCol.id'), key: 'id', render: (_, r) => issueId(r.id) },
           { title: t('health.col.service'), dataIndex: 'service', render: (v: string) => service(v) },
           {
             title: t('health.issueCol.type'),
@@ -71,12 +75,15 @@ export function IncidentDetails({ me, incident: i, service, showTenants }: { me:
   return (
     <>
       <Facts>
+        <Fact label={t('health.issueCol.id')}>{issueId(i.id)}</Fact>
         <Fact label={t('health.col.service')}>{service}</Fact>
         <Fact label={t('health.col.status')}>{t(`health.incidentStatus.${i.status}`)}</Fact>
         <Fact label={t('health.issueCol.type')}>
           {t(`health.classification.${i.classification}`)}
           {i.autoDetected && ` · ${t('health.autoDetected')}`}
         </Fact>
+        <Fact label={t('health.origin.label')}>{t(`health.origin.${i.origin}`)}</Fact>
+        <Fact label={t('health.issueCol.updated')}>{at(i.lastUpdatedAt)}</Fact>
         <Fact label={t('health.issueCol.started')}>{at(i.startAt)}</Fact>
         {i.endAt && <Fact label={t('health.issueCol.ended')}>{at(i.endAt)}</Fact>}
         {showTenants && <Fact label={t('operator.col.tenants')}>{i.affectedTenants?.length ? i.affectedTenants.join(', ') : t('operator.allTenants')}</Fact>}

@@ -148,7 +148,7 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
         var allDown = roundTimes.All(Down);
         var allUp = roundTimes.All(at => components.Where(c => c.CheckedAt == at).All(c => c.Status == ComponentStatus.Operational));
         var open = await db.Incidents.FirstOrDefaultAsync(i => i.Service == service && i.AutoDetected && i.DeletedAt == null
-            && i.Status != IncidentStatus.Resolved && i.Status != IncidentStatus.PostIncidentReport, ct);
+            && i.Status != IncidentStatus.Resolved && i.Status != IncidentStatus.PostIncidentReport && i.Status != IncidentStatus.FalsePositive, ct);
         var args = new Dictionary<string, string> { ["service"] = service == ServiceKeys.Id ? text.Get(null, "systems.ID") : products.Find(service)?.Name ?? service };
         if (allDown && open is null)
         {
@@ -177,7 +177,8 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
 /// <summary>Daily/weekly message-center digests (spec 6.8).</summary>
 public sealed class DigestJob(IBlueAdminDb db, IOrgMailer email, ITextResources text, IPublicUrl publicUrl, IClock clock)
 {
-    public Task<int> RunAsync(CancellationToken ct) => Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
+    public async Task<int> RunAsync(CancellationToken ct) =>
+        await Digests.SendNoticesAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct) + await Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
 }
 
 /// <summary>The bell on the admins' devices (docs/11 M-021). Looks up to ten seconds back, so rows still being committed are not skipped.</summary>
