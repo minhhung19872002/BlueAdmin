@@ -22,6 +22,8 @@ public static class OrgMessageRules
     public const int MaxMessages = 500;
     public static readonly TimeSpan MaxLength = TimeSpan.FromDays(365);
     public static readonly IReadOnlyList<string> Locales = ["en", "vi"];
+    public static readonly IReadOnlyList<string> Objectives = ["ADOPTION", "ONBOARDING", "SECURITY", "SUSTAINABILITY", "TECH_UPDATES", "OTHER"];
+    public static readonly IReadOnlyList<int> Repeats = [0, 1, 7, 30];
 
     /// <summary>A product that asked within this time shows the messages.</summary>
     public static readonly TimeSpan ReaderIsLive = TimeSpan.FromDays(7);
@@ -30,10 +32,12 @@ public static class OrgMessageRules
     public static string Status(OrgMessage m, DateTimeOffset now) => m.State switch
     {
         OrgMessageState.Approved => now < m.StartAt ? "SCHEDULED" : now < m.EndAt ? "ACTIVE" : "COMPLETED",
+        // Nobody decided before it ended: sent back, so the writer can give it new dates.
+        OrgMessageState.Pending when now >= m.EndAt => "REJECTED",
         _ => m.State.ToString().ToUpperInvariant(),
     };
 
-    public static bool Editable(OrgMessage m) => m.State is OrgMessageState.Draft or OrgMessageState.Rejected;
+    public static bool Editable(OrgMessage m, DateTimeOffset now) => m.State is OrgMessageState.Draft or OrgMessageState.Rejected || (m.State == OrgMessageState.Pending && now >= m.EndAt);
 
     public static LocalizedText Text(IReadOnlyDictionary<string, string>? values, int max, string field)
     {
@@ -63,7 +67,8 @@ public static class OrgMessageRules
 
 public sealed record OrgMessageDto(Guid Id, IReadOnlyDictionary<string, string> Title, IReadOnlyDictionary<string, string> Body, IReadOnlyDictionary<string, string> ButtonText,
     string? ButtonUrl, IReadOnlyList<string> Products, IReadOnlyList<OrgMessageGroup> Groups, DateTimeOffset StartAt, DateTimeOffset EndAt, bool Urgent, string Status,
-    string? AuthorName, DateTimeOffset CreatedAt, string? DecidedByName, DateTimeOffset? DecidedAt, string? DecisionNote, int Shown, int Clicked, int Dismissed);
+    string? AuthorName, DateTimeOffset CreatedAt, string? DecidedByName, DateTimeOffset? DecidedAt, string? DecisionNote, int Shown, int Clicked, int Dismissed,
+    string Objective, int RepeatDays);
 
 public sealed record OrgMessageProduct(string Product, bool ShowsMessages, DateTimeOffset? LastReadAt);
 
@@ -92,7 +97,8 @@ public sealed class GetOrgMessagesHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             {
                 var c = counts.GetValueOrDefault(m.Id);
                 return new OrgMessageDto(m.Id, m.Title, m.Body, m.ButtonText, m.ButtonUrl, m.Products, m.Groups, m.StartAt, m.EndAt, m.Urgent, OrgMessageRules.Status(m, now),
-                    m.AuthorName, m.CreatedAt, m.DecidedByName, m.DecidedAt, m.DecisionNote, c?.Shown ?? 0, c?.Clicked ?? 0, c?.Dismissed ?? 0);
+                    m.AuthorName, m.CreatedAt, m.DecidedByName, m.DecidedAt, m.DecisionNote, c?.Shown ?? 0, c?.Clicked ?? 0, c?.Dismissed ?? 0,
+                    m.Objective, m.RepeatDays);
             }).ToList(),
             Systems.Products.Select(p => new OrgMessageProduct(p, readers.TryGetValue(p, out var at) && now - at < OrgMessageRules.ReaderIsLive, readers.TryGetValue(p, out var last) ? last : null)).ToList(),
             admin.Has(Permission.OrgMessagesWrite), admin.Has(Permission.OrgMessagesApprove));
@@ -101,9 +107,10 @@ public sealed class GetOrgMessagesHandler(IBlueAdminDb db, ICurrentAdmin admin, 
 
 /// <summary>Saves a draft: new without an id, otherwise one that was not sent for approval or was sent back.</summary>
 public sealed record SaveOrgMessage(Guid? Id, IReadOnlyDictionary<string, string>? Title, IReadOnlyDictionary<string, string>? Body, IReadOnlyDictionary<string, string>? ButtonText,
-    string? ButtonUrl, IReadOnlyList<string>? Products, IReadOnlyList<OrgMessageGroup>? Groups, DateTimeOffset StartAt, DateTimeOffset EndAt, bool Urgent) : IRequest<Guid>;
+    string? ButtonUrl, IReadOnlyList<string>? Products, IReadOnlyList<OrgMessageGroup>? Groups, DateTimeOffset StartAt, DateTimeOffset EndAt, bool Urgent,
+    string? Objective = null, int RepeatDays = 0) : IRequest<Guid>;
 
-public sealed class SaveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder) : IRequestHandler<SaveOrgMessage, Guid>
+public sealed class SaveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<SaveOrgMessage, Guid>
 {
     public async Task<Guid> Handle(SaveOrgMessage r, CancellationToken ct)
     {
@@ -119,11 +126,15 @@ public sealed class SaveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         if (groups.Count > OrgMessageRules.MaxGroups || groups.Any(g => g.Id.Length > 128 || g.Name is null || g.Name.Length > 256)) throw AppException.Invalid("org_message_groups_invalid", "groups");
         if (r.EndAt <= r.StartAt || r.EndAt - r.StartAt > OrgMessageRules.MaxLength) throw AppException.Invalid("org_message_dates_invalid", "endAt");
 
+        var objective = r.Objective ?? "OTHER";
+        if (!OrgMessageRules.Objectives.Contains(objective, StringComparer.Ordinal)) throw AppException.Invalid("org_message_objective_invalid", "objective");
+        if (!OrgMessageRules.Repeats.Contains(r.RepeatDays)) throw AppException.Invalid("org_message_repeat_invalid", "repeatDays");
+
         OrgMessage m;
         if (r.Id is { } id)
         {
             m = await db.OrgMessages.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == admin.TenantId && x.DeletedAt == null, ct) ?? throw AppException.NotFound("org_message_not_found");
-            if (!OrgMessageRules.Editable(m)) throw AppException.Conflict("org_message_not_editable");
+            if (!OrgMessageRules.Editable(m, clock.UtcNow)) throw AppException.Conflict("org_message_not_editable");
         }
         else
         {
@@ -134,6 +145,7 @@ public sealed class SaveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         (m.Title, m.Body, m.ButtonText, m.ButtonUrl, m.Products, m.Groups) = (title, body, button, url, products, groups);
         // PostgreSQL keeps instants; an offset is the browser's business.
         (m.StartAt, m.EndAt, m.Urgent, m.State) = (r.StartAt.ToUniversalTime(), r.EndAt.ToUniversalTime(), r.Urgent, OrgMessageState.Draft);
+        (m.Objective, m.RepeatDays) = (objective, r.RepeatDays);
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync(r.Id is null ? "orgMessage.create" : "orgMessage.update", "orgMessage", m.Id.ToString(), m.Title.Resolve("en"), true, ct: ct);
         return m.Id;
@@ -163,12 +175,12 @@ public sealed class MoveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         var from = m.State;
         var allowed = r.Step switch
         {
-            OrgMessageStep.Submit => OrgMessageRules.Editable(m),
-            OrgMessageStep.Approve or OrgMessageStep.Reject => from == OrgMessageState.Pending,
+            OrgMessageStep.Submit => OrgMessageRules.Editable(m, now),
+            OrgMessageStep.Approve or OrgMessageStep.Reject => from == OrgMessageState.Pending && now < m.EndAt,
             // Stops one that waits, is scheduled or is showing.
-            OrgMessageStep.Cancel => from == OrgMessageState.Pending || (from == OrgMessageState.Approved && now < m.EndAt),
+            OrgMessageStep.Cancel => from is OrgMessageState.Pending or OrgMessageState.Approved && now < m.EndAt,
             // What people can see is cancelled first.
-            _ => from != OrgMessageState.Pending && !(from == OrgMessageState.Approved && now < m.EndAt),
+            _ => !(from is OrgMessageState.Pending or OrgMessageState.Approved && now < m.EndAt),
         };
         if (!allowed) throw AppException.Conflict("org_message_state");
         var decided = r.Step is OrgMessageStep.Approve or OrgMessageStep.Reject || (r.Step == OrgMessageStep.Submit && admin.Has(Permission.OrgMessagesApprove));
@@ -214,6 +226,31 @@ public sealed class GetOrgMessageActivityHandler(IBlueAdminDb db, ICurrentAdmin 
     }
 }
 
+/// <summary>How many times messages were seen, clicked and closed per day, over all messages: one person counts once per message and product.</summary>
+public sealed record OrgMessageTotals(DateOnly Date, int Shown, int Clicked, int Dismissed);
+
+/// <summary>The last <paramref name="Days"/> UTC days with today, oldest first and without gaps.</summary>
+public sealed record GetOrgMessagesActivity(int Days) : IRequest<IReadOnlyList<OrgMessageTotals>>
+{
+    public static readonly IReadOnlyList<int> Periods = [7, 30, 90, 180];
+}
+
+public sealed class GetOrgMessagesActivityHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<GetOrgMessagesActivity, IReadOnlyList<OrgMessageTotals>>
+{
+    public async Task<IReadOnlyList<OrgMessageTotals>> Handle(GetOrgMessagesActivity r, CancellationToken ct)
+    {
+        if (!GetOrgMessagesActivity.Periods.Contains(r.Days)) throw AppException.Invalid("period_unsupported", "days");
+        var first = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime).AddDays(1 - r.Days);
+        var from = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var of = db.OrgMessageReceipts.AsNoTracking().Where(x => x.TenantId == admin.TenantId);
+        var shown = await of.Where(x => x.ShownAt >= from).GroupBy(x => x.ShownAt!.Value.Date).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => DateOnly.FromDateTime(x.Key), x => x.Count, ct);
+        var clicked = await of.Where(x => x.ClickedAt >= from).GroupBy(x => x.ClickedAt!.Value.Date).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => DateOnly.FromDateTime(x.Key), x => x.Count, ct);
+        var dismissed = await of.Where(x => x.DismissedAt >= from).GroupBy(x => x.DismissedAt!.Value.Date).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => DateOnly.FromDateTime(x.Key), x => x.Count, ct);
+        return Enumerable.Range(0, r.Days).Select(i => first.AddDays(i))
+            .Select(d => new OrgMessageTotals(d, shown.GetValueOrDefault(d), clicked.GetValueOrDefault(d), dismissed.GetValueOrDefault(d))).ToList();
+    }
+}
+
 public sealed record ExportOrgMessages : IRequest<string>;
 
 public sealed class ExportOrgMessagesHandler(ISender mediator, IActionRecorder recorder) : IRequestHandler<ExportOrgMessages, string>
@@ -221,13 +258,14 @@ public sealed class ExportOrgMessagesHandler(ISender mediator, IActionRecorder r
     public async Task<string> Handle(ExportOrgMessages request, CancellationToken ct)
     {
         var list = (await mediator.Send(new GetOrgMessages(), ct)).Messages;
-        var sb = new StringBuilder(Csv.Bom).Append("title,status,products,groups,startAt,endAt,author,peopleShown,peopleClicked,peopleDismissed\r\n");
+        var sb = new StringBuilder(Csv.Bom).Append("title,status,products,groups,startAt,endAt,author,peopleShown,peopleClicked,peopleDismissed,clickthroughPercent,objective\r\n");
         foreach (var m in list)
         {
             var title = m.Title.TryGetValue("en", out var en) ? en : m.Title.Values.FirstOrDefault();
             sb.AppendJoin(',', Csv.Escape(title), m.Status, Csv.Escape(string.Join(' ', m.Products)), Csv.Escape(string.Join("; ", m.Groups.Select(g => g.Name))),
                 m.StartAt.ToString("O", CultureInfo.InvariantCulture), m.EndAt.ToString("O", CultureInfo.InvariantCulture), Csv.Escape(m.AuthorName),
-                m.Shown.ToString(CultureInfo.InvariantCulture), m.Clicked.ToString(CultureInfo.InvariantCulture), m.Dismissed.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+                m.Shown.ToString(CultureInfo.InvariantCulture), m.Clicked.ToString(CultureInfo.InvariantCulture), m.Dismissed.ToString(CultureInfo.InvariantCulture),
+                m.Shown == 0 ? "" : Math.Round(m.Clicked * 100.0 / m.Shown, 1).ToString(CultureInfo.InvariantCulture), m.Objective).Append("\r\n");
         }
         await recorder.RecordAsync("orgMessage.export", "orgMessage", null, null, true, details: new Dictionary<string, string> { ["rows"] = list.Count.ToString(CultureInfo.InvariantCulture) }, ct: ct);
         return sb.ToString();

@@ -103,6 +103,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.Groups));
             e.Property(x => x.State).HasConversion<string>().HasMaxLength(16);
             e.Property(x => x.DecisionNote).HasMaxLength(500);
+            e.Property(x => x.Objective).HasMaxLength(24);
             e.HasIndex(x => new { x.TenantId, x.State, x.EndAt });
         });
         b.Entity<OrgMessageReceipt>(e =>

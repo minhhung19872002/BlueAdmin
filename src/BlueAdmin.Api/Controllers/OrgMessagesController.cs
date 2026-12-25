@@ -15,6 +15,10 @@ public sealed class OrgMessagesController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.OrgMessagesRead)]
     public Task<OrgMessagesDto> List(CancellationToken ct) => mediator.Send(new GetOrgMessages(), ct);
 
+    [HttpGet("activity")]
+    [RequirePermission(Permission.OrgMessagesRead)]
+    public Task<IReadOnlyList<OrgMessageTotals>> Totals([FromQuery] int days = 30, CancellationToken ct = default) => mediator.Send(new GetOrgMessagesActivity(days), ct);
+
     [HttpGet("export")]
     [RequirePermission(Permission.OrgMessagesRead)]
     public async Task<IActionResult> Export(CancellationToken ct) =>

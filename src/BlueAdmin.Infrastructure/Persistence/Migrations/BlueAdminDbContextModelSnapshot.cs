@@ -463,10 +463,20 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("groups");
 
+                    b.Property<string>("Objective")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("objective");
+
                     b.Property<string>("Products")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("products");
+
+                    b.Property<int>("RepeatDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("repeat_days");
 
                     b.Property<DateTimeOffset>("StartAt")
                         .HasColumnType("timestamp with time zone")
@@ -577,6 +587,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DismissedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("dismissed_at");
+
+                    b.Property<DateTimeOffset?>("LastDismissedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_dismissed_at");
 
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uuid")

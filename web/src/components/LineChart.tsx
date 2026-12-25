@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react';
+import { Grid } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../lib/format';
 import { spread } from '../lib/spread';
@@ -9,14 +10,16 @@ export interface Series {
   values: (number | null)[];
 }
 
-const W = 720;
-const H = 260;
-const PAD = { top: 16, right: 96, bottom: 28, left: 48 };
+const wide = { W: 720, H: 260, PAD: { top: 16, right: 96, bottom: 28, left: 48 } };
+/** A phone draws at about its own width, so the text keeps its size; the legend names the lines instead of end labels. */
+const narrow = { W: 340, H: 220, PAD: { top: 16, right: 12, bottom: 28, left: 40 } };
 
 /** Line chart with fixed-order series colours, legend + direct end labels, crosshair tooltip (dataviz rules). Text uses text tokens. */
 export function LineChart({ title, x, series, locale, formatX }: { title: string; x: string[]; series: Series[]; locale: string; formatX: (v: string) => string }) {
   const { t } = useTranslation();
   const id = useId();
+  const isNarrow = Grid.useBreakpoint().sm === false;
+  const { W, H, PAD } = isNarrow ? narrow : wide;
   const [hover, setHover] = useState<number | null>(null);
   const max = useMemo(() => Math.max(1, ...series.flatMap((s) => s.values.filter((v): v is number => v !== null))), [series]);
   const step = Math.pow(10, Math.floor(Math.log10(max)));
@@ -73,7 +76,7 @@ export function LineChart({ title, x, series, locale, formatX }: { title: string
             return (
               <g key={s.key}>
                 <path d={path(s.values)} className={`ba-chart-line ba-stroke-${(i % 4) + 1}`} />
-                {end >= 0 && series.length <= 4 && (
+                {end >= 0 && series.length <= 4 && !isNarrow && (
                   <text x={px(ends[end].last) + 6} y={labelYs[end]} className="ba-chart-label" dominantBaseline="middle">
                     {s.label}
                   </text>

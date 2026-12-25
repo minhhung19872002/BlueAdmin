@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Dropdown, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Drawer, Dropdown, Input, Modal, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import {
-  orgMessagesExportUrl, orgMessageStatuses, useOrgMessageActivity, useOrgMessages,
+  orgMessageObjectives, orgMessagesExportUrl, orgMessageStatuses, useOrgMessageActivity, useOrgMessages, useOrgMessagesActivity,
   type OrgMessage, type OrgMessageDay, type OrgMessageInput, type OrgMessages, type OrgMessageStatus, type OrgMessageStep,
 } from '../../api/orgMessages';
 import { errorText } from '../../components/Gated';
+import { LineChart } from '../../components/LineChart';
 import { Facts } from '../../components/Facts';
 import { ErrorView } from '../../components/Pages';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
@@ -15,13 +16,18 @@ import { OrgMessageEditor, templateMessage, templates } from './OrgMessageEditor
 
 const color: Partial<Record<OrgMessageStatus, string>> = { ACTIVE: 'success', PENDING: 'warning', REJECTED: 'error', SCHEDULED: 'processing' };
 const text = (v: Partial<Record<string, string>>, locale: string) => v[locale] ?? v.en ?? Object.values(v)[0] ?? '';
+/** Of the people who saw it, how many clicked. */
+const rate = (m: { shown: number; clicked: number }, locale: string) => (m.shown === 0 ? '—' : `${formatNumber(Math.round((m.clicked * 1000) / m.shown) / 10, locale)}%`);
 
 /** Reports › Organizational messages (docs/11 M-273, M-274): short messages for the organization's own people inside the Blue products. */
 export function OrgMessagesPage({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
   const { message } = App.useApp();
   const { get, save, move } = useOrgMessages();
+  const [view, setView] = useState<'messages' | 'activity'>('messages');
   const [status, setStatus] = useState<OrgMessageStatus | ''>('');
+  const [objective, setObjective] = useState('');
+  const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<{ id?: string; value?: OrgMessageInput } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const d = get.data;
@@ -50,6 +56,13 @@ export function OrgMessagesPage({ me }: { me: Me }) {
         {t('nav.reports.messages')}
       </Typography.Title>
       <Typography.Paragraph type="secondary">{t('orgMessages.intro')}</Typography.Paragraph>
+      <Segmented
+        className="ba-gap ba-pivot"
+        aria-label={t('orgMessages.view')}
+        value={view}
+        onChange={(v) => setView(v as 'messages' | 'activity')}
+        options={[{ value: 'messages', label: t('orgMessages.manage') }, { value: 'activity', label: t('orgMessages.review') }]}
+      />
       <div className="ba-command-row">
         <Space wrap className="ba-toolbar ba-commands">
           {d?.canWrite && (
@@ -72,18 +85,30 @@ export function OrgMessagesPage({ me }: { me: Me }) {
       </div>
       {silent.length > 0 && <Alert type="info" showIcon className="ba-gap" title={t('orgMessages.silent', { products: silent.map((p) => t(`systems.${p.product}`)).join(', ') })} />}
       {get.isError && <ErrorView error={get.error} onRetry={() => void get.refetch()} />}
+      {view === 'activity' && <Review me={me} />}
+      {view === 'messages' && (<>
+      <Space wrap className="ba-gap">
+      <Input.Search allowClear className="ba-filter-wide" aria-label={t('orgMessages.search')} placeholder={t('orgMessages.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <Select
+        aria-label={t('orgMessages.objective')}
+        className="ba-filter-wide"
+        value={objective}
+        onChange={setObjective}
+        options={[{ value: '', label: t('orgMessages.anyObjective') }, ...orgMessageObjectives.map((o) => ({ value: o, label: t(`orgMessages.objectives.${o}`) }))]}
+      />
       <Select
         aria-label={t('orgMessages.status')}
-        className="ba-filter-select ba-gap"
+        className="ba-filter-select"
         value={status}
         onChange={setStatus}
         options={[{ value: '' as const, label: t('orgMessages.anyStatus') }, ...orgMessageStatuses.map((s) => ({ value: s, label: t(`orgMessages.state.${s}`) }))]}
       />
+      </Space>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.reports.messages')}>
         <Table<OrgMessage>
           rowKey="id"
           loading={get.isPending}
-          dataSource={(d?.messages ?? []).filter((m) => !status || m.status === status)}
+          dataSource={(d?.messages ?? []).filter((m) => (!status || m.status === status) && (!objective || m.objective === objective) && Object.values(m.title).some((x) => x.toLowerCase().includes(search.trim().toLowerCase())))}
           pagination={{ pageSize: 25, hideOnSinglePage: true, showSizeChanger: false }}
           locale={{ emptyText: t('orgMessages.none') }}
           columns={[
@@ -102,9 +127,12 @@ export function OrgMessagesPage({ me }: { me: Me }) {
             { title: t('orgMessages.end'), dataIndex: 'endAt', render: when },
             { title: t('orgMessages.shown'), dataIndex: 'shown', render: count },
             { title: t('orgMessages.clicked'), dataIndex: 'clicked', render: count },
+            { title: t('orgMessages.dismissed'), dataIndex: 'dismissed', render: count },
+            { title: t('orgMessages.rate'), key: 'rate', render: (_, m) => rate(m, me.locale) },
           ]}
         />
       </div>
+      </>)}
       {open && d && (
         <Details
           me={me}
@@ -137,6 +165,52 @@ export function OrgMessagesPage({ me }: { me: Me }) {
   );
 }
 
+/** How messages do together (docs/11 M-274): seen, clicked and closed per day. */
+function Review({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  const [days, setDays] = useState(30);
+  const q = useOrgMessagesActivity(days);
+  const list = q.data ?? [];
+  const total = { shown: 0, clicked: 0, dismissed: 0 };
+  for (const d of list) for (const k of ['shown', 'clicked', 'dismissed'] as const) total[k] += d[k];
+  const day = (v: string) => formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Segmented aria-label={t('reports.period')} value={days} onChange={(v) => setDays(Number(v))} options={[7, 30, 90, 180].map((v) => ({ value: v, label: t(`reports.periods.D${v}`) }))} />
+      {q.isError && <ErrorView error={q.error} onRetry={() => void q.refetch()} />}
+      {q.isPending && <Spin />}
+      {q.data && (
+        <>
+          <Row gutter={[16, 16]}>
+            {(['shown', 'clicked', 'dismissed'] as const).map((k) => (
+              <Col key={k} xs={12} md={6}>
+                <Card size="small">
+                  <Statistic title={t(`orgMessages.total.${k}`)} value={formatNumber(total[k], me.locale)} />
+                </Card>
+              </Col>
+            ))}
+            <Col xs={12} md={6}>
+              <Card size="small">
+                <Statistic title={t('orgMessages.rate')} value={rate(total, me.locale)} />
+              </Card>
+            </Col>
+          </Row>
+          <Card>
+            <LineChart
+              title={t('orgMessages.review')}
+              x={list.map((d) => d.date)}
+              series={(['shown', 'clicked', 'dismissed'] as const).map((k) => ({ key: k, label: t(`orgMessages.total.${k}`), values: list.map((d) => d[k]) }))}
+              locale={me.locale}
+              formatX={day}
+            />
+          </Card>
+          <Typography.Text type="secondary">{t('orgMessages.reviewHelp')}</Typography.Text>
+        </>
+      )}
+    </Space>
+  );
+}
+
 function Details({ me, data, m, onClose, onEdit, onMove }: {
   me: Me;
   data: OrgMessages;
@@ -160,6 +234,8 @@ function Details({ me, data, m, onClose, onEdit, onMove }: {
     [t('orgMessages.recipients'), m.groups.length ? m.groups.map((g) => g.name).join(', ') : t('orgMessages.everyone')],
     [t('orgMessages.start'), formatDateTime(m.startAt, me.locale, me.timeZone)],
     [t('orgMessages.end'), formatDateTime(m.endAt, me.locale, me.timeZone)],
+    [t('orgMessages.objective'), t(`orgMessages.objectives.${m.objective}`)],
+    [t('orgMessages.repeat'), t(`orgMessages.repeats.${m.repeatDays}`)],
     [t('orgMessages.author'), m.authorName ?? ''],
     ...(m.decidedAt ? [[t('orgMessages.decided'), `${m.decidedByName ?? ''} · ${formatDateTime(m.decidedAt, me.locale, me.timeZone)}`] as [string, string]] : []),
     ...(m.decisionNote ? [[t('orgMessages.note'), m.decisionNote] as [string, string]] : []),

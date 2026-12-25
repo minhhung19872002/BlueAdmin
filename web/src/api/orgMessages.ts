@@ -1,8 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
 
 export type Texts = Partial<Record<'en' | 'vi', string>>;
 export type OrgMessageStatus = 'DRAFT' | 'PENDING' | 'REJECTED' | 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+export const orgMessageObjectives = ['ADOPTION', 'ONBOARDING', 'SECURITY', 'SUSTAINABILITY', 'TECH_UPDATES', 'OTHER'];
+export const orgMessageRepeats = [0, 1, 7, 30];
 export const orgMessageStatuses: OrgMessageStatus[] = ['DRAFT', 'PENDING', 'REJECTED', 'SCHEDULED', 'ACTIVE', 'COMPLETED', 'CANCELLED'];
 
 export interface OrgMessageInput {
@@ -15,6 +17,8 @@ export interface OrgMessageInput {
   startAt: string;
   endAt: string;
   urgent: boolean;
+  objective: string;
+  repeatDays: number;
 }
 
 export interface OrgMessage extends OrgMessageInput {
@@ -66,6 +70,10 @@ export function useOrgMessages() {
     }),
   };
 }
+
+/** All messages together, one row per day of the period. */
+export const useOrgMessagesActivity = (days: number) =>
+  useQuery({ queryKey: ['org-messages', 'activity', days], queryFn: ({ signal }) => http.get<Omit<OrgMessageDay, 'product'>[]>(`${url}/activity?days=${days}`, signal), placeholderData: keepPreviousData });
 
 export const useOrgMessageActivity = (id: string) =>
   useQuery({ queryKey: ['org-messages', id, 'activity'], queryFn: ({ signal }) => http.get<OrgMessageDay[]>(`${url}/${id}/activity`, signal) });

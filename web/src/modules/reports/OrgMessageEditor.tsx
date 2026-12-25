@@ -4,7 +4,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import type { i18n as I18n } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useGroups } from '../../api/groups';
-import type { OrgMessageInput, OrgMessages, Texts } from '../../api/orgMessages';
+import { orgMessageObjectives, orgMessageRepeats, type OrgMessageInput, type OrgMessages, type Texts } from '../../api/orgMessages';
 
 const locales = ['en', 'vi'] as const;
 export const templates = ['mfa', 'storage', 'profile', 'phishing'] as const;
@@ -12,11 +12,11 @@ export const templates = ['mfa', 'storage', 'profile', 'phishing'] as const;
 /** A ready-made message in both languages; the writer adds the link, the products and the dates. */
 export function templateMessage(i18n: I18n, key: string): OrgMessageInput {
   const all = (part: 'title' | 'body'): Texts => Object.fromEntries(locales.map((l) => [l, i18n.getFixedT(l)(`orgMessages.templates.${key}.${part}`)]));
-  return { ...blank(), title: all('title'), body: all('body') };
+  return { ...blank(), title: all('title'), body: all('body'), objective: key === 'storage' ? 'ADOPTION' : key === 'profile' ? 'ONBOARDING' : 'SECURITY' };
 }
 
 const blank = (): OrgMessageInput => ({
-  title: {}, body: {}, buttonText: {}, buttonUrl: null, products: [], groups: [], urgent: false,
+  title: {}, body: {}, buttonText: {}, buttonUrl: null, products: [], groups: [], urgent: false, objective: 'OTHER', repeatDays: 0,
   startAt: dayjs().toISOString(), endAt: dayjs().add(14, 'day').endOf('day').toISOString(),
 });
 
@@ -46,7 +46,7 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
     const over = dayjs(v.endAt).isBefore(dayjs());
     const dates = over ? blank() : v;
     return {
-      title: v.title, body: v.body, buttonText: v.buttonText, buttonUrl: v.buttonUrl ?? '', products: v.products, urgent: v.urgent,
+      title: v.title, body: v.body, buttonText: v.buttonText, buttonUrl: v.buttonUrl ?? '', products: v.products, urgent: v.urgent, objective: v.objective, repeatDays: v.repeatDays,
       startAt: dayjs(dates.startAt), endAt: dayjs(dates.endAt), audience: v.groups.length ? 'groups' : 'everyone',
       groups: v.groups.map((g) => ({ value: g.id, label: g.name })),
     } as Values;
@@ -57,7 +57,7 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
       (v) =>
         onSave(
           {
-            title: clean(v.title), body: clean(v.body), buttonText: clean(v.buttonText), buttonUrl: v.buttonUrl?.trim() || null, products: v.products ?? [], urgent: !!v.urgent,
+            title: clean(v.title), body: clean(v.body), buttonText: clean(v.buttonText), buttonUrl: v.buttonUrl?.trim() || null, products: v.products ?? [], urgent: !!v.urgent, objective: v.objective, repeatDays: v.repeatDays,
             groups: v.audience === 'groups' ? (v.groups ?? []).map((g) => ({ id: g.value, name: g.label })) : [],
             startAt: v.startAt.toISOString(), endAt: v.endAt.toISOString(),
           },
@@ -84,6 +84,9 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
       }
     >
       <Form form={form} layout="vertical" initialValues={first}>
+        <Form.Item name="objective" label={t('orgMessages.objective')}>
+          <Select options={orgMessageObjectives.map((o) => ({ value: o, label: t(`orgMessages.objectives.${o}`) }))} />
+        </Form.Item>
         <Typography.Paragraph type="secondary">{t('orgMessages.languages')}</Typography.Paragraph>
         {locales.map((l) => (
           <Card key={l} size="small" className="ba-gap" title={<h3 className="ba-card-title">{t(`orgMessages.locale.${l}`)}</h3>}>
@@ -132,6 +135,9 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
           ]}
         >
           <DatePicker showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
+        </Form.Item>
+        <Form.Item name="repeatDays" label={t('orgMessages.repeat')} extra={t('orgMessages.repeatHelp')}>
+          <Select options={orgMessageRepeats.map((r) => ({ value: r, label: t(`orgMessages.repeats.${r}`) }))} />
         </Form.Item>
         <Form.Item name="urgent" valuePropName="checked" extra={t('orgMessages.urgentHelp')}>
           <Checkbox>{t('orgMessages.urgent')}</Checkbox>

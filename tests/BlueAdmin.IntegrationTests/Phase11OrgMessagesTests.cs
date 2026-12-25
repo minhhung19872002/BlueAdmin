@@ -2,9 +2,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BlueAdmin.Infrastructure.Persistence;
 using BlueAdmin.IntegrationTests.Fakes;
 using BlueAdmin.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BlueAdmin.IntegrationTests;
 
@@ -19,6 +22,12 @@ public sealed class Phase11OrgMessagesTests(BlueAdminFixture fx)
         var c = new HttpClient(fx.Server.CreateHandler()) { BaseAddress = new Uri("https://localhost") };
         c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", fx.BlueId.LauncherToken(member, acct: acct));
         return c;
+    }
+
+    private async Task DbAsync(Func<BlueAdminDbContext, Task> work)
+    {
+        await using var scope = fx.App.Services.CreateAsyncScope();
+        await work(scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>());
     }
 
     private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
@@ -107,6 +116,68 @@ public sealed class Phase11OrgMessagesTests(BlueAdminFixture fx)
         (await w.SendAsync(HttpMethod.Delete, $"{Path}/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         foreach (var action in new[] { "create", "submit", "reject", "update", "approve", "cancel", "delete" })
             (await fx.AuditCountAsync("orgMessage." + action, id)).Should().BeGreaterThan(0, action);
+    }
+
+    [Fact]
+    public async Task A_message_can_come_back_after_it_is_closed_and_all_messages_are_counted_together()
+    {
+        // docs/11 M-273, M-274: objective, frequency, totals per day, and a request nobody decided in time.
+        var tag = "rep" + Guid.NewGuid().ToString("N")[..6];
+        var reader = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "r@acme.test", "Reader " + tag);
+        var writer = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "w@acme.test", "Writer " + tag);
+        writer.AdminRoles.Add("USER_ADMIN");
+        using var g = await fx.SignInAsync(fx.GlobalAdmin);
+        using var w = await fx.SignInAsync(writer);
+        using var product = Product(reader);
+        async Task<JsonElement> TodayAsync() => (await g.GetJsonAsync<JsonElement>(Path + "/activity?days=7")).EnumerateArray().Last();
+        var before = await TodayAsync();
+
+        var draft = Draft(tag);
+        (draft["objective"], draft["repeatDays"]) = ("SECURITY", 7);
+        (await Json(await g.SendAsync(HttpMethod.Post, Path, new Dictionary<string, object?>(draft) { ["objective"] = "FUN" }))).GetProperty("code").GetString().Should().Be("org_message_objective_invalid");
+        (await Json(await g.SendAsync(HttpMethod.Post, Path, new Dictionary<string, object?>(draft) { ["repeatDays"] = 3 }))).GetProperty("code").GetString().Should().Be("org_message_repeat_invalid");
+        var id = await CreateAsync(g, draft);
+        (await g.SendAsync(HttpMethod.Post, $"{Path}/{id}/submit")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await OneAsync(g, id)).GetProperty("objective").GetString().Should().Be("SECURITY");
+        Task<HttpResponseMessage> Tell(string what) => product.PostAsJsonAsync($"/api/launcher/messages/{id}/events", new { product = "MAIL", @event = what });
+        (await FeedAsync(product)).Should().Contain(tag);
+        (await Tell("DISMISSED")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await FeedAsync(product)).Should().NotContain(tag, "a week has not passed");
+
+        async Task ClosedAsync(int daysAgo) => await DbAsync(async db =>
+        {
+            var at = DateTimeOffset.UtcNow.AddDays(-daysAgo);
+            await db.OrgMessageReceipts.Where(x => x.MessageId == Guid.Parse(id)).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastDismissedAt, at));
+        });
+        await ClosedAsync(8);
+        (await FeedAsync(product)).Should().Contain(tag, "it comes back after a week");
+        (await Tell("DISMISSED")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await FeedAsync(product)).Should().NotContain(tag, "closed again");
+        (await Tell("CLICKED")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await ClosedAsync(8);
+        (await FeedAsync(product)).Should().NotContain(tag, "the person already did what it asks");
+
+        var after = await TodayAsync();
+        foreach (var k in new[] { "shown", "clicked", "dismissed" })
+            (after.GetProperty(k).GetInt32() - before.GetProperty(k).GetInt32()).Should().Be(1, k);
+        (await g.GetJsonAsync<JsonElement>(Path + "/activity?days=7")).GetArrayLength().Should().Be(7);
+        (await g.GetAsync(Path + "/activity?days=8")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await (await g.GetAsync(Path + "/export")).Content.ReadAsStringAsync()).Should().Contain("1,1,1,100,SECURITY");
+
+        // Nobody decided before it ended: it is the writer's again.
+        var late = await CreateAsync(w, Draft(tag + " late"));
+        (await w.SendAsync(HttpMethod.Post, $"{Path}/{late}/submit")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await DbAsync(async db =>
+        {
+            var past = DateTimeOffset.UtcNow.AddMinutes(-1);
+            await db.OrgMessages.Where(x => x.Id == Guid.Parse(late)).ExecuteUpdateAsync(s => s.SetProperty(x => x.EndAt, past));
+        });
+        (await OneAsync(w, late)).GetProperty("status").GetString().Should().Be("REJECTED");
+        (await g.SendAsync(HttpMethod.Post, $"{Path}/{late}/approve", new { })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await w.SendAsync(HttpMethod.Put, $"{Path}/{late}", Draft(tag + " late"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await w.SendAsync(HttpMethod.Delete, $"{Path}/{late}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await g.SendAsync(HttpMethod.Post, $"{Path}/{id}/cancel")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await g.SendAsync(HttpMethod.Delete, $"{Path}/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]

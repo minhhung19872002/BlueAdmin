@@ -34,8 +34,15 @@ public sealed class GetOrgMessageFeedHandler(IBlueAdminDb db, IMemberGroups memb
             .Where(m => m.Products.Contains(r.Product, StringComparer.Ordinal)).ToList();
         if (current.Count == 0) return new([]);
         var ids = current.Select(m => m.Id).ToList();
-        var dismissed = await db.OrgMessageReceipts.AsNoTracking().Where(x => ids.Contains(x.MessageId) && x.UserSub == r.UserSub && x.DismissedAt != null).Select(x => x.MessageId).ToListAsync(ct);
-        current.RemoveAll(m => dismissed.Contains(m.Id));
+        var closed = (await db.OrgMessageReceipts.AsNoTracking().Where(x => ids.Contains(x.MessageId) && x.UserSub == r.UserSub && (x.DismissedAt != null || x.ClickedAt != null))
+            .Select(x => new { x.MessageId, x.ClickedAt, x.DismissedAt, x.LastDismissedAt }).ToListAsync(ct)).ToLookup(x => x.MessageId);
+        current.RemoveAll(m =>
+        {
+            var last = closed[m.Id].Max(x => x.LastDismissedAt ?? x.DismissedAt);
+            if (last is null) return false;
+            // A message that repeats comes back, unless the person already did what it asks.
+            return m.RepeatDays == 0 || closed[m.Id].Any(x => x.ClickedAt is not null) || now < last.Value.AddDays(m.RepeatDays);
+        });
         if (current.Any(m => m.Groups.Count > 0))
         {
             // Without an answer nobody can tell whether it is for them: it waits for the next read.
@@ -91,7 +98,7 @@ public sealed class RecordOrgMessageEventHandler(IBlueAdminDb db, IClock clock) 
         {
             TenantId = r.TenantId, MessageId = r.MessageId, UserSub = r.UserSub, Product = r.Product, CreatedBy = "system",
             // Nobody clicks or closes what they did not see.
-            ShownAt = now, ClickedAt = r.Event == "CLICKED" ? now : null, DismissedAt = r.Event == "DISMISSED" ? now : null,
+            ShownAt = now, ClickedAt = r.Event == "CLICKED" ? now : null, DismissedAt = r.Event == "DISMISSED" ? now : null, LastDismissedAt = r.Event == "DISMISSED" ? now : null,
         };
         db.OrgMessageReceipts.Add(row);
         try
@@ -113,7 +120,7 @@ public sealed class RecordOrgMessageEventHandler(IBlueAdminDb db, IClock clock) 
         return await (r.Event switch
         {
             "CLICKED" => mine.ExecuteUpdateAsync(s => s.SetProperty(x => x.ClickedAt, x => x.ClickedAt ?? now), ct),
-            "DISMISSED" => mine.ExecuteUpdateAsync(s => s.SetProperty(x => x.DismissedAt, x => x.DismissedAt ?? now), ct),
+            "DISMISSED" => mine.ExecuteUpdateAsync(s => s.SetProperty(x => x.DismissedAt, x => x.DismissedAt ?? now).SetProperty(x => x.LastDismissedAt, now), ct),
             _ => mine.ExecuteUpdateAsync(s => s.SetProperty(x => x.ShownAt, x => x.ShownAt ?? now), ct),
         }) > 0;
     }

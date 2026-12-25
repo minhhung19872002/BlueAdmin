@@ -35,6 +35,12 @@ public sealed class OrgMessage : Entity
 
     /// <summary>Shown before the others.</summary>
     public bool Urgent { get; set; }
+
+    /// <summary>What it is for, to find and compare messages: one of the objectives the page offers.</summary>
+    public string Objective { get; set; } = "OTHER";
+
+    /// <summary>Days after which someone who closed it without clicking sees it again; 0 = closed once is closed for good.</summary>
+    public int RepeatDays { get; set; }
     public OrgMessageState State { get; set; }
     public string? AuthorName { get; set; }
     public string? DecidedBy { get; set; }
@@ -54,6 +60,9 @@ public sealed class OrgMessageReceipt : Entity
     public DateTimeOffset? ShownAt { get; set; }
     public DateTimeOffset? ClickedAt { get; set; }
     public DateTimeOffset? DismissedAt { get; set; }
+
+    /// <summary>The latest time, for a message that comes back (<see cref="OrgMessage.RepeatDays"/>).</summary>
+    public DateTimeOffset? LastDismissedAt { get; set; }
 }
 
 /// <summary>When a product last asked for an organization's messages: one that never did does not show them.</summary>

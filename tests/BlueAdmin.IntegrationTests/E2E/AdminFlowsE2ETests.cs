@@ -1729,6 +1729,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await row.GetByText("Active", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
             (await row.CountAsync()).Should().Be(1, "saving again after the refusal did not make a second message");
             await AssertAccessibleAsync(page, $"messages {width}x{height}");
+            await page.GetByPlaceholder("Search by title").FillAsync("nothing " + tag);
+            await page.GetByText("No messages yet").First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByPlaceholder("Search by title").FillAsync("hello " + tag);
+            await row.WaitForAsync(new() { Timeout = 20_000 });
 
             using var product = new HttpClient { BaseAddress = new Uri(fx.BaseUrl) };
             product.DefaultRequestHeaders.Authorization = new("Bearer", fx.BlueId.LauncherToken(fx.PlainUser));
@@ -1738,6 +1742,12 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             (await product.PostAsync($"/api/launcher/messages/{id}/events", body)).IsSuccessStatusCode.Should().BeTrue();
 
             await page.ReloadAsync();
+            await page.GetByText("Review activity", new() { Exact = true }).ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByText("Clickthrough rate").First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Img, new() { Name = "Review activity" }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"messages activity {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } activity) await page.ScreenshotAsync(new() { Path = Path.Combine(activity, $"{width}x{height}-messages-activity.png"), FullPage = true });
+            await page.GetByText("Manage messages", new() { Exact = true }).ClickAsync();
             await page.GetByRole(AriaRole.Button, new() { Name = "Hello " + tag }).ClickAsync();
             var pane = page.GetByRole(AriaRole.Dialog, new() { Name = "Hello " + tag });
             await pane.GetByText("Saw it: 1 · Clicked: 1 · Closed it: 0").WaitForAsync(new() { Timeout = 20_000 });

@@ -619,7 +619,9 @@
     "rollout_invalid": "Phải có ngày bắt đầu triển khai, và ngày xong phải sau ngày đó.",
     "sort_unknown": "Không sắp xếp được danh sách theo cách này.",
     "sign_in_filter_invalid": "Chọn được đăng nhập hoặc bị chặn.",
-    "too_many": "Đã chọn quá nhiều mục."
+    "too_many": "Đã chọn quá nhiều mục.",
+    "org_message_objective_invalid": "Hãy chọn một mục tiêu trong danh sách.",
+    "org_message_repeat_invalid": "Hãy chọn một khoảng thời gian trong danh sách."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -3587,7 +3589,36 @@
         "title": "Cẩn thận thư giả mạo",
         "body": "Đừng mở liên kết hoặc tệp mà bạn không chờ đợi. Báo thư đáng ngờ từ menu của thư."
       }
-    }
+    },
+    "view": "Chế độ xem",
+    "manage": "Quản lý thông điệp",
+    "review": "Xem hoạt động",
+    "objective": "Mục tiêu",
+    "anyObjective": "Mọi mục tiêu",
+    "search": "Tìm theo tiêu đề",
+    "rate": "Tỉ lệ bấm",
+    "repeat": "Hiện lại sau khi đóng",
+    "repeatHelp": "Chỉ với người đã đóng mà chưa bấm.",
+    "repeats": {
+      "0": "Không",
+      "1": "Sau một ngày",
+      "7": "Sau một tuần",
+      "30": "Sau 30 ngày"
+    },
+    "objectives": {
+      "ADOPTION": "Áp dụng sản phẩm",
+      "ONBOARDING": "Người mới",
+      "SECURITY": "Bảo mật",
+      "SUSTAINABILITY": "Bền vững",
+      "TECH_UPDATES": "Cập nhật kỹ thuật",
+      "OTHER": "Khác"
+    },
+    "total": {
+      "shown": "Lượt thấy",
+      "clicked": "Lượt bấm",
+      "dismissed": "Lượt đóng"
+    },
+    "reviewHelp": "Mỗi người tính một lần cho mỗi thông điệp và ứng dụng, theo ngày UTC của lần đầu. Không tính thông điệp đã xoá."
   },
   "nudge": {
     "title": "Nhắc hỗ trợ",

@@ -619,7 +619,9 @@
     "rollout_invalid": "The rollout must have a start, and end after it.",
     "sort_unknown": "This list can't be sorted that way.",
     "sign_in_filter_invalid": "Choose allowed or blocked.",
-    "too_many": "Too many items were chosen."
+    "too_many": "Too many items were chosen.",
+    "org_message_objective_invalid": "Choose one of the listed objectives.",
+    "org_message_repeat_invalid": "Choose one of the listed intervals."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -3587,7 +3589,36 @@
         "title": "Watch out for fake emails",
         "body": "Do not open links or files you did not expect. Report a suspicious email from its menu."
       }
-    }
+    },
+    "view": "View",
+    "manage": "Manage messages",
+    "review": "Review activity",
+    "objective": "Objective",
+    "anyObjective": "Any objective",
+    "search": "Search by title",
+    "rate": "Clickthrough rate",
+    "repeat": "Show again after it is closed",
+    "repeatHelp": "Only for people who closed it without clicking.",
+    "repeats": {
+      "0": "Never",
+      "1": "After a day",
+      "7": "After a week",
+      "30": "After 30 days"
+    },
+    "objectives": {
+      "ADOPTION": "Adoption",
+      "ONBOARDING": "Onboarding",
+      "SECURITY": "Security",
+      "SUSTAINABILITY": "Sustainability",
+      "TECH_UPDATES": "Tech updates",
+      "OTHER": "Other"
+    },
+    "total": {
+      "shown": "Messages seen",
+      "clicked": "Clicks",
+      "dismissed": "Dismissals"
+    },
+    "reviewHelp": "Each person counts once per message and app, on the UTC day of the first time. Deleted messages are not counted."
   },
   "nudge": {
     "title": "Nudge",

@@ -108,7 +108,7 @@ cho người đang đăng nhập (P-MAIL-25, P-CHAT-18, P-DRIVE-16, P-OFFICE-17)
   - Đã quá `endAt` thì thôi hiện, dù bản đệm còn. `locale` không có bản dịch → tiếng Anh, rồi tiếng có sẵn.
 - `POST {BlueAdmin}/api/launcher/messages/{id}/events` `{ "product": "MAIL", "event": "SHOWN" | "CLICKED" | "DISMISSED" }` → `204`.
   - Gửi `SHOWN` khi thông điệp thật sự hiện trên màn hình, `CLICKED` khi bấm nút, `DISMISSED` khi người dùng đóng (sau đó thông điệp không trả về
-    nữa ở mọi sản phẩm). Gửi lại không sao: BlueAdmin chỉ giữ lần đầu của mỗi người trong mỗi sản phẩm. Không gửi số gộp.
+    nữa ở mọi sản phẩm; thông điệp đặt "hiện lại" thì BlueAdmin trả về lại sau 1, 7 hoặc 30 ngày nếu người đó chưa bấm — sản phẩm **không tự nhớ** thông điệp đã đóng). Gửi lại không sao: BlueAdmin chỉ giữ lần đầu của mỗi người trong mỗi sản phẩm. Không gửi số gộp.
   - Quản trị viên chỉ thấy **số người** theo ngày và theo sản phẩm, không thấy là ai.
 - Lỗi: `401 unauthenticated`, `403 forbidden` như 2.5; `400 product_unknown`, `event_unknown`; `404 org_message_not_found` (đã xoá): bỏ qua.
 - BlueAdmin không trả lời → không hiện gì, không báo lỗi cho người dùng, không chặn trang. Sự kiện gửi hỏng thì bỏ, không cần hàng đợi.
@@ -615,4 +615,5 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | Thêm 2.6: sản phẩm đọc thông điệp của tổ chức qua `GET /api/launcher/messages` và báo lượt hiện, bấm, đóng (cùng thẻ `launcher.read`). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | 10.4: `groupBy=network` cho báo cáo `experience` (P-CHAT-17) |
+| 1.0 (mở rộng) | 2026-12-25 | 2.6: thông điệp đã đóng có thể trả về lại (tần suất do quản trị viên đặt); hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |
