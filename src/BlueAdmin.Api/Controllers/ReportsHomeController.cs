@@ -23,6 +23,19 @@ public sealed partial class ReportsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.ReportsRead)]
     public Task<ActiveUsersDto> ActiveUsers([FromQuery] string period = "D30", CancellationToken ct = default) => mediator.Send(new GetActiveUsers(period), ct);
 
+    /// <summary>Everyone, with the days they were active in each product (docs/11 M-251).</summary>
+    [HttpGet("active-users/details")]
+    [RequirePermission(Permission.ReportsRead)]
+    public Task<ActiveUserDetailsDto> ActiveUserDetails([FromQuery] string period = "D30", CancellationToken ct = default) => mediator.Send(new GetActiveUserDetails(period), ct);
+
+    [HttpGet("active-users/details.csv")]
+    [RequirePermission(Permission.ReportsRead)]
+    public async Task<IActionResult> ActiveUserDetailsCsv([FromQuery] string period = "D30", CancellationToken ct = default)
+    {
+        var csv = await mediator.Send(new ExportActiveUserDetails(period), ct);
+        return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"active-users-{period}-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     [HttpGet("adoption")]
     [RequirePermission(Permission.ReportsRead)]
     public Task<AdoptionDto> Adoption([FromQuery] string period = "D30", [FromQuery] string? groupId = null, CancellationToken ct = default) =>

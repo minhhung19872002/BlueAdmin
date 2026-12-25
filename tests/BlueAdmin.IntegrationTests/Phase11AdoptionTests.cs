@@ -73,6 +73,55 @@ public sealed class Phase11AdoptionTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Active_users_by_person_lists_days_active_in_each_product()
+    {
+        // docs/11 M-251: the highest category is the days a person was active; the last day only where the product sends it.
+        var tid = BlueAdminFixture.TenantA;
+        var person = fx.UserAdmin;
+        fx.Mail.Adoption[tid] = (["communication"], new() { [person.Id] = new() { ["communication"] = 2 } });
+        fx.Mail.LastActivity[tid] = new() { [person.Id] = "2026-12-20" };
+        fx.Chat.Adoption[tid] = (["communication", "meetings"], new() { [person.Id] = new() { ["communication"] = 3, ["meetings"] = 5 } });
+        // An admin of its own: product reports are cached per admin for 5 minutes, and the other tests set other activity.
+        using var a = await fx.SignInAsync(fx.BlueId.Data.AddUser(tid, "activity-reader" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Activity Reader", "GLOBAL_ADMIN"));
+        async Task ConcealAsync(bool on) =>
+            (await a.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { concealNames = on })).IsSuccessStatusCode.Should().BeTrue();
+        try
+        {
+            await ConcealAsync(false);
+            (await a.GetAsync("/api/reports/active-users/details?period=D90")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var d = await a.GetJsonAsync<JsonElement>("/api/reports/active-users/details?period=D30");
+            var row = d.GetProperty("people").GetProperty("value").EnumerateArray().Single(p => p.GetProperty("id").GetString() == person.Id);
+            row.GetProperty("displayName").GetString().Should().Be(person.DisplayName);
+            row.GetProperty("activity").GetProperty("MAIL").GetProperty("days").GetInt64().Should().Be(2);
+            row.GetProperty("activity").GetProperty("MAIL").GetProperty("lastDay").GetString().Should().Be("2026-12-20");
+            row.GetProperty("activity").GetProperty("CHAT").GetProperty("days").GetInt64().Should().Be(5);
+            row.GetProperty("activity").TryGetProperty("DRIVE", out _).Should().BeFalse();
+            var sources = d.GetProperty("products").EnumerateArray().ToDictionary(p => p.GetProperty("product").GetString()!);
+            sources["MAIL"].GetProperty("hasLastDay").GetBoolean().Should().BeTrue();
+            sources["CHAT"].GetProperty("hasLastDay").GetBoolean().Should().BeFalse();
+            sources["DRIVE"].GetProperty("data").GetProperty("code").GetString().Should().Be("report_not_found");
+
+            var csv = await (await a.GetAsync("/api/reports/active-users/details.csv?period=D30")).Content.ReadAsStringAsync();
+            var head = csv.Split("\r\n")[0];
+            head.Should().Contain("BlueMail active days,BlueMail last activity").And.Contain("BlueChat active days").And.NotContain("BlueDrive", "an empty cell would read as not active");
+            csv.Split("\r\n").Single(l => l.Contains(person.Upn, StringComparison.Ordinal)).Should().Contain(",2,2026-12-20,5");
+
+            await ConcealAsync(true);
+            var hidden = await a.GetAsync("/api/reports/active-users/details?period=D30");
+            var text = await hidden.Content.ReadAsStringAsync();
+            text.Should().NotContain(person.Upn).And.NotContain(person.Id);
+            (await (await a.GetAsync("/api/reports/active-users/details.csv?period=D30")).Content.ReadAsStringAsync()).Should().NotContain(person.Upn);
+        }
+        finally
+        {
+            await ConcealAsync(true);
+            fx.Mail.Adoption.TryRemove(tid, out _);
+            fx.Mail.LastActivity.TryRemove(tid, out _);
+            fx.Chat.Adoption.TryRemove(tid, out _);
+        }
+    }
+
+    [Fact]
     public async Task Counts_each_person_once_per_category_across_products_and_pages()
     {
         var tid = BlueAdminFixture.TenantA;

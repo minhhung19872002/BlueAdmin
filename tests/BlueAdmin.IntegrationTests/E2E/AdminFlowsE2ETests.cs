@@ -2765,6 +2765,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await drawer.GetByText("Choose 1 to 20 groups.").WaitForAsync(new() { Timeout = 20_000 });
             await drawer.GetByLabel("Theme name").FillAsync(tag + " second");
             await drawer.Locator(".ant-color-picker-trigger").ClickAsync();
+            await page.Locator(".ant-color-picker-hex-input input").FillAsync("ffd700");
+            await drawer.GetByText("White text is hard to read on this color").WaitForAsync(new() { Timeout = 20_000 });
             await page.Locator(".ant-color-picker-hex-input input").FillAsync("7a1f3d");
             await drawer.GetByLabel("Theme name").ClickAsync();
             await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Groups" }).FillAsync(tag);
@@ -3106,6 +3108,32 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("Average rating").WaitForAsync();
             await AssertAccessibleAsync(page, $"feedback insights {width}x{height}");
             if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-feedback.png") });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-251: the report of every person's activity, reached from the list of reports.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Lists_active_users_by_person(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/reports");
+            await page.GetByRole(AriaRole.Link, new() { Name = "Active users by person" }).ClickAsync(new() { Timeout = 20_000 });
+            var table = page.GetByRole(AriaRole.Region, new() { Name = "Active users by person" });
+            await table.GetByText("BlueChat: days active").First.WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("BlueDrive does not provide activity per person yet").WaitForAsync();
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-active-by-person.png"), FullPage = true });
+            await AssertAccessibleAsync(page, $"active users by person {width}x{height}");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Choose columns" }).ClickAsync();
+            await page.GetByRole(AriaRole.Checkbox, new() { Name = "BlueChat: days active" }).UncheckAsync();
+            await Assertions.Expect(table.GetByText("BlueChat: days active")).ToHaveCountAsync(0);
         }
         finally
         {

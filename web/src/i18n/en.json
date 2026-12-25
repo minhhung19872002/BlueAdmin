@@ -2300,6 +2300,18 @@
     "col": {
       "report": "Report",
       "service": "Service"
+    },
+    "details": {
+      "title": "Active users by person",
+      "service": "All services",
+      "days": "{{product}}: days active",
+      "last": "{{product}}: last activity",
+      "help_one": "People and the days they were active in each service in the last {{count}} day.",
+      "help_other": "People and the days they were active in each service in the last {{count}} days.",
+      "off": "The adoption score is turned off for your organization, so activity in the services is not read.",
+      "notProvided": "{{product}} does not provide activity per person yet",
+      "truncated_one": "The first {{count}} person is shown. The CSV has everyone.",
+      "truncated_other": "The first {{count}} people are shown. The CSV has everyone."
     }
   },
   "recommended": {

@@ -9,9 +9,12 @@ import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportC
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
 import { SourceState } from '../../components/SourceState';
+import { ActiveUserDetails } from './ActiveUserDetails';
 import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib/format';
 
 const periods = ['D7', 'D30', 'D90', 'D180'];
+/** BlueAdmin's own report across the products (docs/11 M-251); their activity per person covers 7 or 30 days. */
+const BY_PERSON = 'ALL/activeUserDetails';
 
 /** Columns an admin hid, per report ("product/name"), kept in this browser (docs/11 M-250). */
 const HIDDEN_KEY = 'ba-report-hidden-columns';
@@ -57,17 +60,21 @@ export function ReportsPage({ me }: { me: Me }) {
   const day = (v: string) => formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
 
   const options = useMemo(
-    () =>
-      (catalog.data?.products ?? [])
+    () => [
+      { label: t('reports.details.service'), options: [{ value: BY_PERSON, label: t('reports.details.title') }] },
+      ...(catalog.data?.products ?? [])
         .filter((p) => p.reports.ok)
         .map((p) => ({
           label: t(`systems.${p.product}`, { defaultValue: p.name }),
           options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: reportTitle(r) })),
         })),
+    ],
     [catalog.data],
   );
-  const [product, name] = selected?.split('/') ?? [];
+  const byPerson = selected === BY_PERSON;
+  const [product, name] = byPerson ? [] : (selected?.split('/') ?? []);
   const def = catalog.data?.products.find((p) => p.product === product)?.reports.value?.find((r) => r.name === name);
+  const personPeriod = period === 'D7' ? 'D7' : 'D30';
   const usablePeriod = def && !def.periods.includes(period) ? (def.periods[0] ?? period) : period;
   const report = useReport(product, name, usablePeriod, null);
   const allColumns = report.data?.data.columns ?? [];
@@ -87,9 +94,11 @@ export function ReportsPage({ me }: { me: Me }) {
         {t('nav.reports.usage')}
       </Typography.Title>
       <Space wrap className="ba-toolbar">
-        <Segmented aria-label={t('reports.period')} value={period} onChange={(v) => setPeriod(String(v))} options={periods.map((p) => ({ value: p, label: t(`reports.periods.${p}`) }))} />
-        <Segmented aria-label={t('reports.view')} value={asTable ? 'table' : 'chart'} onChange={(v) => setAsTable(v === 'table')}
-          options={[{ value: 'chart', label: t('reports.chart') }, { value: 'table', label: t('reports.table') }]} />
+        <Segmented aria-label={t('reports.period')} value={byPerson ? personPeriod : period} onChange={(v) => setPeriod(String(v))} options={(byPerson ? ['D7', 'D30'] : periods).map((p) => ({ value: p, label: t(`reports.periods.${p}`) }))} />
+        {!byPerson && (
+          <Segmented aria-label={t('reports.view')} value={asTable ? 'table' : 'chart'} onChange={(v) => setAsTable(v === 'table')}
+            options={[{ value: 'chart', label: t('reports.chart') }, { value: 'table', label: t('reports.table') }]} />
+        )}
       </Space>
       {catalog.data && (
         <Alert
@@ -139,7 +148,7 @@ export function ReportsPage({ me }: { me: Me }) {
       )}
 
       <Typography.Title level={2} className="ba-h3">
-        {def ? reportTitle(def) : t('reports.productReports')}
+        {byPerson ? t('reports.details.title') : def ? reportTitle(def) : t('reports.productReports')}
       </Typography.Title>
       {catalog.isError && <ErrorView error={catalog.error} onRetry={() => void catalog.refetch()} />}
       <Space orientation="vertical" className="ba-full">
@@ -192,7 +201,8 @@ export function ReportsPage({ me }: { me: Me }) {
         </div>
       )}
       {def?.description && <Typography.Paragraph type="secondary">{def.description}</Typography.Paragraph>}
-      {selected && report.isPending && <Spin />}
+      {byPerson && <ActiveUserDetails me={me} period={personPeriod} />}
+      {selected && !byPerson && report.isPending && <Spin />}
       {report.isError && <ErrorView error={report.error} onRetry={() => void report.refetch()} />}
       {report.data && (
         <>

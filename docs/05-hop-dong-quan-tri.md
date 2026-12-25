@@ -471,6 +471,8 @@ cột `user` rồi **chỉ** các cột hạng mục sản phẩm đo được, 
 | `mobility` | Dùng ứng dụng di động của sản phẩm | mọi sản phẩm có app di động |
 
 - Chỉ cần dòng cho người có ít nhất một hạng mục > 0. Không có cột tên khác ngoài `user` (10.2).
+- **`lastActivityDate`** (thêm 2026-12-25, tuỳ chọn): cột kiểu `date` (`yyyy-MM-dd`, UTC) = ngày cuối cùng trong kỳ người đó có hoạt động thuộc bất kỳ hạng mục nào.
+  BlueAdmin hiện ở báo cáo người dùng hoạt động theo từng người (Reports › Usage); thiếu thì chỉ hiện số ngày hoạt động.
 - BlueAdmin gộp: một người tính **một lần** mỗi hạng mục dù nhiều sản phẩm thấy; tỉ lệ = số người / số thành viên đang bật (BlueID);
   điểm = trung bình tỉ lệ các hạng mục có sản phẩm đo. Sản phẩm chưa có báo cáo → `404 report_not_found`: trang ghi "chưa cung cấp".
 
@@ -613,3 +615,4 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | Thêm 2.6: sản phẩm đọc thông điệp của tổ chức qua `GET /api/launcher/messages` và báo lượt hiện, bấm, đóng (cùng thẻ `launcher.read`). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | 10.4: `groupBy=network` cho báo cáo `experience` (P-CHAT-17) |
+| 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |

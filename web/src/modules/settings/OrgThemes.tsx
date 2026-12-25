@@ -7,6 +7,7 @@ import { useOrgThemes, type OrgTheme } from '../../api/products';
 import { errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { SourceState } from '../../components/SourceState';
+import { readableWithWhite } from '../../lib/contrast';
 import { ImageRow } from './ImageRow';
 
 const maxThemes = 5;
@@ -125,7 +126,9 @@ function ThemeDrawer({ theme, onSaved, onClose }: { theme: OrgTheme | undefined;
           name="accentColor"
           label={t('settings.profile.field.accentColor')}
           extra={t('themes.colorHelp')}
-          rules={[{ validator: (_, v) => (v ? Promise.resolve() : Promise.reject(new Error(t('error.color_invalid')))) }]}
+          rules={[
+            { validator: (_, v?: string) => (!v ? Promise.reject(new Error(t('error.color_invalid'))) : readableWithWhite(v) ? Promise.resolve() : Promise.reject(new Error(t('error.branding_color_contrast')))) },
+          ]}
           getValueFromEvent={(c: { toHexString: () => string } | null) => c?.toHexString() ?? null}
         >
           <ColorPicker format="hex" showText disabledAlpha aria-label={t('settings.profile.field.accentColor')} />

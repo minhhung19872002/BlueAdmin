@@ -51,6 +51,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// </summary>
     public ConcurrentDictionary<string, (string[] Categories, Dictionary<string, Dictionary<string, int>> Users)> Adoption { get; } = new();
 
+    /// <summary>The optional <c>lastActivityDate</c> column of <c>adoption</c> (contract 10.3) per tenant: sub → day.</summary>
+    public ConcurrentDictionary<string, Dictionary<string, string>> LastActivity { get; } = new();
+
     /// <summary>Tenant → the <c>experience</c> report's daily (sessions, poorSessions) per day back from yesterday (contract 10.4).
     /// Without an entry BlueChat measures 20 sessions a day with 1 poor and the others do not provide the report.</summary>
     public ConcurrentDictionary<string, (int Sessions, int Poor)[]> Experience { get; } = new();
@@ -604,10 +607,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 {
                     var row = new Dictionary<string, object> { ["user"] = new { id = x.Key, displayName = users.TryGetValue(x.Key, out var u) ? u.DisplayName : x.Key, userPrincipalName = users.TryGetValue(x.Key, out var v) ? v.Upn : x.Key } };
                     foreach (var c in cats) row[c] = x.Value.TryGetValue(c, out var n) ? n : 0;
+                    if (LastActivity.TryGetValue(tid!, out var last)) row["lastActivityDate"] = last.GetValueOrDefault(x.Key)!;
                     return row;
                 }).ToList();
                 var next = offset + 2 < people.Count ? (offset + 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
-                var columns = new object[] { new { key = "user", type = "user", label = "User" } }.Concat(cats.Select(c => (object)new { key = c, type = "int", label = c })).ToArray();
+                var columns = new object[] { new { key = "user", type = "user", label = "User" } }.Concat(cats.Select(c => (object)new { key = c, type = "int", label = c }))
+                    .Concat(LastActivity.ContainsKey(tid!) ? [new { key = "lastActivityDate", type = "date", label = "Last activity" }] : []).ToArray();
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns, rows, nextCursor = next }, ctx);
             }
             return Fail(404, "report_not_found");

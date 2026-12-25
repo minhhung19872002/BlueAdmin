@@ -104,6 +104,34 @@ export const useReportCatalog = () => useQuery({ queryKey: ['reports'], queryFn:
 export const useActiveUsers = (period: string) =>
   useQuery({ queryKey: ['active-users', period], queryFn: ({ signal }) => http.get<ActiveUsers>(`/api/reports/active-users?period=${period}`, signal), placeholderData: keepPreviousData });
 
+export interface ActiveUserRow {
+  id: string;
+  displayName: string;
+  userPrincipalName: string;
+  licenses: string[];
+  lastSignInAt: string | null;
+  activity: Record<string, { days: number; lastDay: string | null } | undefined>;
+}
+
+export interface ActiveUserDetails {
+  period: string;
+  concealed: boolean;
+  activityOff: boolean;
+  people: Source<ActiveUserRow[]>;
+  truncated: boolean;
+  products: { product: string; name: string; data: Source<boolean>; hasLastDay: boolean }[];
+}
+
+/** Active users by person (docs/11 M-251). */
+export const useActiveUserDetails = (period: string) =>
+  useQuery({
+    queryKey: ['active-user-details', period],
+    queryFn: ({ signal }) => http.get<ActiveUserDetails>(`/api/reports/active-users/details?period=${period}`, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const activeUserDetailsCsvUrl = (period: string) => `/api/reports/active-users/details.csv?period=${period}`;
+
 export const useReport = (product: string | undefined, name: string | undefined, period: string, cursor: string | null) =>
   useQuery({
     queryKey: ['report', product, name, period, cursor],

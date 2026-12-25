@@ -4,6 +4,7 @@ import { supportedLocales } from '../../i18n';
 import { useOrgAdmin, type Branding, type TenantSettings } from '../../api/products';
 import { errorText } from '../../components/Gated';
 import { ImageRow } from './ImageRow';
+import { readableWithWhite } from '../../lib/contrast';
 
 const timeZones = (): string[] => (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
 
@@ -115,6 +116,7 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
         <Form.Item
           name="accentColor"
           label={t('settings.profile.field.accentColor')}
+          rules={[{ validator: (_, v?: string | null) => (!v || readableWithWhite(v) ? Promise.resolve() : Promise.reject(new Error(t('error.branding_color_contrast')))) }]}
           getValueFromEvent={(c: { toHexString: () => string } | null) => c?.toHexString() ?? null}
         >
           <ColorPicker format="hex" showText allowClear disabledAlpha aria-label={t('settings.profile.field.accentColor')} />

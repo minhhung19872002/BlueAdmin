@@ -2300,6 +2300,18 @@
     "col": {
       "report": "Báo cáo",
       "service": "Dịch vụ"
+    },
+    "details": {
+      "title": "Người dùng hoạt động theo từng người",
+      "service": "Mọi dịch vụ",
+      "days": "{{product}}: số ngày hoạt động",
+      "last": "{{product}}: hoạt động cuối",
+      "help_one": "Từng người và số ngày họ hoạt động ở mỗi dịch vụ trong {{count}} ngày qua.",
+      "help_other": "Từng người và số ngày họ hoạt động ở mỗi dịch vụ trong {{count}} ngày qua.",
+      "off": "Tổ chức đã tắt điểm áp dụng nên không đọc hoạt động ở các dịch vụ.",
+      "notProvided": "{{product}} chưa cung cấp hoạt động theo từng người",
+      "truncated_one": "Đang hiện {{count}} người đầu. Tệp CSV có đủ mọi người.",
+      "truncated_other": "Đang hiện {{count}} người đầu. Tệp CSV có đủ mọi người."
     }
   },
   "recommended": {
