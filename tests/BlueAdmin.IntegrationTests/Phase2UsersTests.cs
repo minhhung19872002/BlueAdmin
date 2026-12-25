@@ -461,6 +461,8 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         var saved = await Json(await b.SendAsync(HttpMethod.Post, "/api/users/filters", new { name = tag, view = "active", office = "HN-" + tag, signIn = "blocked", sku = "drive.standard" }));
         (saved.GetProperty("office").GetString(), saved.GetProperty("signIn").GetString(), saved.GetProperty("sku").GetString()).Should().Be(("HN-" + tag, "blocked", "drive.standard"));
         (await b.SendAsync(HttpMethod.Delete, "/api/users/filters/" + saved.GetProperty("id").GetString())).EnsureSuccessStatusCode();
+        // The tests share a few seats: give these back.
+        foreach (var u in new[] { a, c, d }) u.Licenses.Clear();
     }
 
     [Fact]
@@ -531,11 +533,14 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         var refused = await b.SendAsync(HttpMethod.Post, "/api/users/import", new { rows = v.GetProperty("rows") });
         (await Json(refused)).GetProperty("code").GetString().Should().Be("import_has_issues");
 
+        // A seat of its own, whatever the tests before it used.
+        var seats = fx.BlueId.Data.Tenants[BlueAdminFixture.TenantA].Seats;
+        seats["mail.standard"] = Math.Max(seats["mail.standard"], fx.BlueId.Data.SeatsUsed(BlueAdminFixture.TenantA, "mail.standard") + 1);
         var fixedRows = v.GetProperty("rows").EnumerateArray().Take(1).ToArray();
         var started = await b.SendAsync(HttpMethod.Post, "/api/users/import", new { rows = fixedRows });
         started.StatusCode.Should().Be(HttpStatusCode.Accepted, await started.Content.ReadAsStringAsync());
         var op = await WaitOperationAsync(b, (await Json(started)).GetProperty("id").GetString()!);
-        op.GetProperty("state").GetString().Should().Be("Succeeded");
+        op.GetProperty("state").GetString().Should().Be("Succeeded", op.GetRawText());
         var created = fx.BlueId.Data.ByUpn(a);
         created.Licenses.Should().Contain("mail.standard");
         created.AdminSetPassword.Should().Be(" Spaced first pass", "the typed password is set as is through BlueID (B-15)");
