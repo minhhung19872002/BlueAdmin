@@ -48,7 +48,7 @@ public sealed class GetActiveUserDetailsHandler(IProductAdmin products, IBlueIdD
         var off = privacy is { AdoptionScore: false };
         var (conceal, salt) = await ReportRules.PrivacyAsync(db, admin.TenantId, ct);
         var peopleTask = PeopleAsync(r.MaxPeople, ct);
-        var activity = off ? [] : await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadAsync(p.Key, r.Period, ct))));
+        var activity = off ? [] : await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadAsync(products, p.Key, r.Period, ct))));
         var (people, truncated) = await peopleTask;
 
         var known = activity.Where(a => a.Result.IsOk).Select(a => (a.Product.Key, a.Result.Value!.Users)).ToList();
@@ -83,9 +83,10 @@ public sealed class GetActiveUserDetailsHandler(IProductAdmin products, IBlueIdD
         return (SourceResult<List<DirectoryUser>>.Ok(list.Take(max).ToList()), truncated);
     }
 
-    private sealed record Activity(Dictionary<string, ProductActivity> Users, bool HasLastDay);
+    internal sealed record Activity(Dictionary<string, ProductActivity> Users, bool HasLastDay);
 
-    private async Task<SourceResult<Activity>> ReadAsync(string product, string period, CancellationToken ct)
+    /// <summary>Who was active in the product in the period, from all pages of its <c>adoption</c> report.</summary>
+    internal static async Task<SourceResult<Activity>> ReadAsync(IProductAdmin products, string product, string period, CancellationToken ct)
     {
         var users = new Dictionary<string, ProductActivity>(StringComparer.Ordinal);
         var hasLastDay = false;

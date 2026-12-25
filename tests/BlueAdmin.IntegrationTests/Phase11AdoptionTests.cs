@@ -122,6 +122,36 @@ public sealed class Phase11AdoptionTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task The_score_of_a_day_is_kept_once_and_shown_as_history()
+    {
+        // docs/11 M-270 and M-282. An admin of its own: reports are cached per admin.
+        var tid = BlueAdminFixture.TenantA;
+        var person = fx.UserAdmin;
+        fx.Mail.Adoption[tid] = (["communication"], new() { [person.Id] = new() { ["communication"] = 2 }, ["gone"] = new() { ["communication"] = 0 } });
+        try
+        {
+            using var a = await fx.SignInAsync(fx.BlueId.Data.AddUser(tid, "history-reader" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "History Reader", "GLOBAL_ADMIN"));
+            (await a.GetAsync("/api/reports/adoption/history?period=D90")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var score = (await a.GetJsonAsync<JsonElement>("/api/reports/adoption?period=D7")).GetProperty("score").GetDouble();
+            await a.GetJsonAsync<JsonElement>("/api/reports/adoption?period=D7");
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var days = (await a.GetJsonAsync<JsonElement>("/api/reports/adoption/history?period=D7")).EnumerateArray().Where(d => d.GetProperty("day").GetString() == today).ToList();
+            days.Should().ContainSingle("a day is kept once");
+            days[0].GetProperty("score").GetDouble().Should().BeInRange(0, 100);
+            days[0].GetProperty("categories").TryGetProperty("contentCollaboration", out _).Should().BeFalse("nobody measures it");
+            score.Should().BeInRange(0, 100);
+
+            var monthly = await a.GetJsonAsync<JsonElement>("/api/reports/monthly-active-users");
+            monthly.EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL").GetProperty("users").GetInt32().Should().Be(1, "zero days is not active");
+            monthly.EnumerateArray().Should().NotContain(p => p.GetProperty("product").GetString() == "DRIVE", "BlueDrive does not say");
+        }
+        finally
+        {
+            fx.Mail.Adoption.TryRemove(tid, out _);
+        }
+    }
+
+    [Fact]
     public async Task Counts_each_person_once_per_category_across_products_and_pages()
     {
         var tid = BlueAdminFixture.TenantA;

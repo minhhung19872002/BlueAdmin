@@ -24,6 +24,7 @@ public interface IBlueAdminDb
     DbSet<AdminFeedback> AdminFeedback { get; }
     DbSet<UserPrefs> UserPrefs { get; }
     DbSet<OrgPrefs> OrgPrefs { get; }
+    DbSet<BlueAdmin.Domain.Reports.AdoptionSnapshot> AdoptionSnapshots { get; }
     DbSet<PushSubscription> PushSubscriptions { get; }
     DbSet<AdminAction> AdminActions { get; }
     DbSet<BlueAdmin.Domain.Operations.Operation> Operations { get; }

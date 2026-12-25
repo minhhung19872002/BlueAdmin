@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Popover, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Checkbox, Col, Popover, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined, SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -108,6 +108,21 @@ export function ReportsPage({ me }: { me: Me }) {
           title={catalog.data.concealNames ? t('reports.concealed') : t('reports.notConcealed')}
           action={<Link to="/settings/profile?setting=reportPrivacy">{t('reports.privacySetting')}</Link>}
         />
+      )}
+      {!selected && okSeries.length > 0 && (
+        <Row gutter={[16, 16]} className="ba-gap">
+          {okSeries.map((s) => {
+            const values = s.values.value ?? [];
+            const last = values.reduce<number>((at, v, i) => (v === null ? at : i), -1);
+            return (
+              <Col key={s.product} xs={24} sm={12} xl={6}>
+                <Card size="small" title={s.name} extra={<Link to={`/reports?report=${encodeURIComponent(`${s.product}/activeUsers`)}`} aria-label={t('reports.card.moreFor', { product: s.name })}>{t('reports.card.more')}</Link>}>
+                  <Statistic title={last < 0 ? t('reports.noData') : t('reports.card.activeOn', { date: day(active.data!.dates[last]) })} value={last < 0 ? '—' : formatNumber(values[last]!, me.locale)} />
+                </Card>
+              </Col>
+            );
+          })}
+        </Row>
       )}
       {!selected && (
       <Card>

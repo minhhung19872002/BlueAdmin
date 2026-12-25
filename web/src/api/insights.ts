@@ -237,6 +237,19 @@ export interface Adoption {
   experience: AdoptionExperience;
 }
 
+/** The organization's score per day (docs/11 M-270), oldest first; days nobody opened the score are missing. */
+export const useAdoptionHistory = (period: string, after: number) =>
+  useQuery({
+    queryKey: ['adoption-history', period, after],
+    queryFn: ({ signal }) => http.get<{ day: string; score: number; categories: Record<string, number> }[]>(`/api/reports/adoption/history?period=${period}`, signal),
+    enabled: after > 0,
+    placeholderData: keepPreviousData,
+  });
+
+/** People active in each product in the last 30 days. */
+export const useMonthlyActiveUsers = (enabled: boolean) =>
+  useQuery({ queryKey: ['monthly-active-users'], queryFn: ({ signal }) => http.get<{ product: string; name: string; users: number }[]>('/api/reports/monthly-active-users', signal), enabled, staleTime: 300_000 });
+
 export const useAdoption = (period: string, groupId?: string) =>
   useQuery({
     queryKey: ['adoption', period, groupId ?? ''],

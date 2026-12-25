@@ -29,6 +29,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
     public DbSet<AdminFeedback> AdminFeedback => Set<AdminFeedback>();
     public DbSet<UserPrefs> UserPrefs => Set<UserPrefs>();
     public DbSet<OrgPrefs> OrgPrefs => Set<OrgPrefs>();
+    public DbSet<BlueAdmin.Domain.Reports.AdoptionSnapshot> AdoptionSnapshots => Set<BlueAdmin.Domain.Reports.AdoptionSnapshot>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
     public DbSet<BlueAdmin.Domain.Operations.Operation> Operations => Set<BlueAdmin.Domain.Operations.Operation>();
@@ -165,6 +166,13 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.NotificationSender));
             e.Property(x => x.PriorityGroupId).HasMaxLength(64);
             e.HasIndex(x => x.TenantId).IsUnique();
+        });
+        b.Entity<BlueAdmin.Domain.Reports.AdoptionSnapshot>(e =>
+        {
+            e.ToTable("adoption_snapshots", "reports");
+            e.Property(x => x.Period).HasMaxLength(8);
+            Json(e.Property(x => x.Categories));
+            e.HasIndex(x => new { x.TenantId, x.Period, x.Day }).IsUnique();
         });
         b.Entity<PushSubscription>(e =>
         {

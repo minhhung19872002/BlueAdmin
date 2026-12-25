@@ -2163,6 +2163,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
                 await first.GetByRole(AriaRole.Button, new() { Name = "Next message" }).ClickAsync();
                 var second = page.GetByRole(AriaRole.Dialog, new() { Name = tag + " beta" });
                 await second.GetByText("New feature").WaitForAsync(new() { Timeout = 20_000 });
+                await second.GetByText("Active users in the last 30 days").WaitForAsync(new() { Timeout = 20_000 });
                 await AssertAccessibleAsync(page, $"message pane {width}x{height}");
                 if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-message-pane.png") });
                 await second.GetByRole(AriaRole.Button, new() { Name = "Mark as unread" }).ClickAsync();
@@ -3125,6 +3126,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         try
         {
             await page.GotoAsync(fx.BaseUrl + "/reports");
+            await page.GetByRole(AriaRole.Link, new() { Name = "View more: BlueMail" }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"usage cards {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-usage-cards.png"), FullPage = true });
             await page.GetByRole(AriaRole.Link, new() { Name = "Active users by person" }).ClickAsync(new() { Timeout = 20_000 });
             var table = page.GetByRole(AriaRole.Region, new() { Name = "Active users by person" });
             await table.GetByText("BlueChat: days active").First.WaitForAsync(new() { Timeout = 20_000 });
@@ -3159,6 +3163,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             // Technology experience (contract 10.4): BlueChat's 20 sessions a day, 1 poor → 95 %.
             await page.GetByRole(AriaRole.Heading, new() { Name = "Technology experience: connection quality" }).WaitForAsync();
             await page.GetByText("133 of 140 sessions had good quality (7 poor)").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Score history" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText(new System.Text.RegularExpressions.Regex("^\\d+ of 400 points$")).WaitForAsync();
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-adoption-history.png"), FullPage = true });
             await AssertAccessibleAsync(page, $"adoption {width}x{height}");
             await page.GetByText("Actions", new() { Exact = true }).ClickAsync();
             var action = page.GetByRole(AriaRole.Heading, new() { NameRegex = new System.Text.RegularExpressions.Regex("^Raise ") }).First;

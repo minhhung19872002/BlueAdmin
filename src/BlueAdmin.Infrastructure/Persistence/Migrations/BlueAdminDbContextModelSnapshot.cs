@@ -1107,6 +1107,62 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.ToTable("user_prefs", "prefs");
                 });
 
+            modelBuilder.Entity("BlueAdmin.Domain.Reports.AdoptionSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Categories")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("categories");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("period");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("double precision")
+                        .HasColumnName("score");
+
+                    b.Property<string>("TenantId")
+                        .HasColumnType("text")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_adoption_snapshots");
+
+                    b.HasIndex("TenantId", "Period", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_adoption_snapshots_tenant_id_period_day");
+
+                    b.ToTable("adoption_snapshots", "reports");
+                });
+
             modelBuilder.Entity("BlueAdmin.Domain.Support.AdminFeedback", b =>
                 {
                     b.Property<Guid>("Id")

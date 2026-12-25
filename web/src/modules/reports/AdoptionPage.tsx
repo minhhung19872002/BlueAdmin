@@ -15,10 +15,12 @@ import {
 } from "antd";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useAdoption, type Adoption } from "../../api/insights";
+import { useAdoption, useAdoptionHistory, type Adoption } from "../../api/insights";
 import { useGroups } from "../../api/groups";
 import { adoptionActions } from "../../lib/adoptionActions";
+import { LineChart } from "../../components/LineChart";
 import { ErrorView } from "../../components/Pages";
+import { formatDate } from "../../lib/format";
 import { SourceState } from "../../components/SourceState";
 
 /** Adoption score (A-082, like Microsoft 365 Reports › Adoption Score › People experiences). */
@@ -123,8 +125,17 @@ export function AdoptionPage() {
                       {t("adoption.people", { count: d.people.value })}
                     </Typography.Text>
                   )}
+                  {d.score !== null && (
+                    <Typography.Text type="secondary">
+                      {t("adoption.points", {
+                        points: Math.round(d.categories.reduce((sum, c) => sum + (c.percent ?? 0), 0)),
+                        max: d.categories.filter((c) => c.percent !== null).length * 100,
+                      })}
+                    </Typography.Text>
+                  )}
                 </Space>
               </Card>
+              {!groupId && d.score !== null && <ScoreHistory period={period} after={adoption.dataUpdatedAt} />}
               <Row gutter={[16, 16]}>
                 {d.categories.map((c) => (
                   <Col key={c.key} xs={24} md={12} xl={8}>
@@ -169,6 +180,37 @@ export function AdoptionPage() {
         </Space>
       )}
     </div>
+  );
+}
+
+/** How the organization's score moved (docs/11 M-270): the days an administrator opened it. */
+function ScoreHistory({ period, after }: { period: string; after: number }) {
+  const { t, i18n } = useTranslation();
+  const q = useAdoptionHistory(period, after);
+  const days = q.data ?? [];
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
+  if (!q.data) return <Spin />;
+  return (
+    <Card
+      title={
+        <Typography.Title level={2} className="ba-h3">
+          {t("adoption.history.title")}
+        </Typography.Title>
+      }
+    >
+      <Typography.Paragraph type="secondary">{t("adoption.history.help")}</Typography.Paragraph>
+      {days.length < 2 ? (
+        <Typography.Text>{t("adoption.history.tooFew")}</Typography.Text>
+      ) : (
+        <LineChart
+          title={t("adoption.history.title")}
+          x={days.map((d) => d.day)}
+          series={[{ key: "score", label: t("adoption.score"), values: days.map((d) => d.score) }]}
+          locale={i18n.language}
+          formatX={(v) => formatDate(`${v}T00:00:00Z`, i18n.language, "UTC")}
+        />
+      )}
+    </Card>
   );
 }
 

@@ -3,6 +3,7 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
+using BlueAdmin.Domain.Reports;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,7 +50,7 @@ public sealed record GetAdoption(string Period, string? GroupId = null) : IReque
     public const int MaxGroupMembers = 5000;
 }
 
-public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blueId, IBlueAdminDb db, ICurrentAdmin admin, IBlueIdDirectory directory) : IRequestHandler<GetAdoption, AdoptionDto>
+public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blueId, IBlueAdminDb db, ICurrentAdmin admin, IBlueIdDirectory directory, IClock clock) : IRequestHandler<GetAdoption, AdoptionDto>
 {
     public async Task<AdoptionDto> Handle(GetAdoption r, CancellationToken ct)
     {
@@ -97,7 +98,35 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
         }).ToList();
         var scored = categories.Where(c => c.Percent is not null).Select(c => c.Percent!.Value).ToList();
         double? score = scored.Count > 0 ? Math.Round(scored.Average(), 0) : null;
+        // Only a complete score of the whole organization is kept: a product that did not answer would make the line jump.
+        if (score is { } value && string.IsNullOrEmpty(r.GroupId) && perProduct.All(p => p.Result.IsOk || p.Result.State == SourceState.NotConfigured || p.Result.ErrorCode == "report_not_found"))
+            await KeepAsync(r.Period, value, categories, ct);
         return new AdoptionDto(r.Period, SourceDto.From(Systems.BlueId, people), score, categories, sources, Experience(await experienceTask));
+    }
+
+    /// <summary>Remembers the score of the day, once, for the history (docs/11 M-270); rows older than a year go.</summary>
+    private async Task KeepAsync(string period, double score, List<AdoptionCategory> categories, CancellationToken ct)
+    {
+        var tenant = admin.TenantId;
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        if (await db.AdoptionSnapshots.AnyAsync(s => s.TenantId == tenant && s.Period == period && s.Day == today, ct)) return;
+        var yearAgo = today.AddDays(-365);
+        await db.AdoptionSnapshots.Where(s => s.TenantId == tenant && s.Day < yearAgo).ExecuteDeleteAsync(ct);
+        var row = new AdoptionSnapshot
+        {
+            TenantId = tenant, Period = period, Day = today, Score = score, CreatedAt = clock.UtcNow, CreatedBy = "system",
+            Categories = categories.Where(c => c.Percent is not null).ToDictionary(c => c.Key, c => c.Percent!.Value, StringComparer.Ordinal),
+        };
+        db.AdoptionSnapshots.Add(row);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Two administrators at once: the other request kept the day.
+            db.AdoptionSnapshots.Remove(row);
+        }
     }
 
     /// <summary>The people (type <c>user</c>) in the group, page by page up to <see cref="GetAdoption.MaxGroupMembers"/>.</summary>

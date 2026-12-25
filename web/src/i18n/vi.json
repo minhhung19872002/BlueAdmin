@@ -2058,7 +2058,8 @@
       "high": "Cao",
       "medium": "Trung bình",
       "low": "Thấp"
-    }
+    },
+    "monthlyActive": "Người hoạt động trong 30 ngày qua"
   },
   "support": {
     "filterLabel": "Trạng thái yêu cầu",
@@ -2312,6 +2313,11 @@
       "notProvided": "{{product}} chưa cung cấp hoạt động theo từng người",
       "truncated_one": "Đang hiện {{count}} người đầu. Tệp CSV có đủ mọi người.",
       "truncated_other": "Đang hiện {{count}} người đầu. Tệp CSV có đủ mọi người."
+    },
+    "card": {
+      "more": "Xem thêm",
+      "moreFor": "Xem thêm: {{product}}",
+      "activeOn": "Người hoạt động ngày {{date}}"
     }
   },
   "recommended": {
@@ -3250,7 +3256,13 @@
       "mobility": "Gửi liên kết ứng dụng di động Blue và kiểm tra việc đăng nhập từ điện thoại được phép."
     },
     "group": "Nhóm",
-    "wholeOrganization": "Cả tổ chức"
+    "wholeOrganization": "Cả tổ chức",
+    "history": {
+      "title": "Lịch sử điểm",
+      "help": "Điểm của cả tổ chức vào những ngày có quản trị viên mở trang này, trong 180 ngày qua.",
+      "tooFew": "Đường biểu diễn hiện khi có từ hai ngày để so sánh."
+    },
+    "points": "{{points}} trên {{max}} điểm"
   },
   "apiAccess": {
     "title": "API quản trị",

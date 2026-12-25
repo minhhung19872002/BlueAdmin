@@ -3,13 +3,14 @@ import { App, Button, Checkbox, Drawer, Form, Input, Modal, Popover, Select, Spa
 import { DownOutlined, InboxOutlined, LinkOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined, UpOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { Me } from '../../api/me';
+import { can, type Me } from '../../api/me';
+import { useMonthlyActiveUsers } from '../../api/insights';
 import { useDigestPrefs, usePost, usePostActions, usePosts, useSaveDigestPrefs, type Post } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { Fact, Facts } from '../../components/Facts';
 import { useLabelledSelection } from '../../components/labelledSelection';
-import { formatDate, formatDateTime } from '../../lib/format';
+import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
 
 const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
@@ -168,6 +169,8 @@ function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list:
   const [share, setShare] = useState(false);
   const [form] = Form.useForm<{ emails: string[]; note?: string; copyToMe?: boolean }>();
   const p = post.data;
+  const monthly = useMonthlyActiveUsers(can(me, 'ReportsRead'));
+  const active = (monthly.data ?? []).filter((a) => p?.services.includes(a.product));
   const at = list.indexOf(id);
   const day = (v: string) => formatDate(v, me.locale, me.timeZone);
   const act = (b: { archived?: boolean; favorite?: boolean }) =>
@@ -237,6 +240,7 @@ function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list:
               </Fact>
             )}
             <Fact label={t('messages.col.updated')}>{day(p.updatedAt)}</Fact>
+            {active.length > 0 && <Fact label={t('messages.monthlyActive')}>{active.map((a) => `${t(`systems.${a.product}`, { defaultValue: a.name })}: ${formatNumber(a.users, me.locale)}`).join(' · ')}</Fact>}
           </Facts>
           <Typography.Paragraph className="ba-pre">{p.body}</Typography.Paragraph>
           <Typography.Text type="secondary">{t('messages.col.messageId')}: {messageId(p.id)}</Typography.Text>

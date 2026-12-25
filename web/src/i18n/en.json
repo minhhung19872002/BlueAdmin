@@ -2058,7 +2058,8 @@
       "high": "High",
       "medium": "Medium",
       "low": "Low"
-    }
+    },
+    "monthlyActive": "Active users in the last 30 days"
   },
   "support": {
     "filterLabel": "Request status",
@@ -2312,6 +2313,11 @@
       "notProvided": "{{product}} does not provide activity per person yet",
       "truncated_one": "The first {{count}} person is shown. The CSV has everyone.",
       "truncated_other": "The first {{count}} people are shown. The CSV has everyone."
+    },
+    "card": {
+      "more": "View more",
+      "moreFor": "View more: {{product}}",
+      "activeOn": "Active users on {{date}}"
     }
   },
   "recommended": {
@@ -3250,7 +3256,13 @@
       "mobility": "Share the Blue mobile app links and check that sign-in from phones is allowed."
     },
     "group": "Group",
-    "wholeOrganization": "Whole organization"
+    "wholeOrganization": "Whole organization",
+    "history": {
+      "title": "Score history",
+      "help": "The score of the whole organization on the days an administrator opened this page, for the last 180 days.",
+      "tooFew": "The line appears once there are two days to compare."
+    },
+    "points": "{{points}} of {{max}} points"
   },
   "apiAccess": {
     "title": "Admin API",
