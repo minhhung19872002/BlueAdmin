@@ -140,6 +140,10 @@ public sealed class FakeTenant
 {
     public required string Id { get; init; }
     public required string Name { get; set; }
+
+    /// <summary>Contract 1.80; unset = the id.</summary>
+    public string? Slug { get; set; }
+    public List<string> FormerSlugs { get; } = [];
     public string DefaultLocale { get; set; } = "en";
     public string DefaultTimeZone { get; set; } = "Asia/Ho_Chi_Minh";
     public bool UsersMayConsent { get; set; }

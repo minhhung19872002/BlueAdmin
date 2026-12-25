@@ -129,6 +129,9 @@ public interface IBlueIdAdmin
     /// <summary>GET /admin/v1/reports/mfa-coverage (B-13).</summary>
     Task<SourceResult<MfaCoverage>> MfaCoverageReportAsync(CancellationToken ct);
 
+    /// <summary>GET /admin/v1/connection-health (1.73, B-52): connections that have been failing for a while; a BlueID without it → AwaitingBlueId B-52.</summary>
+    Task<SourceResult<IReadOnlyList<ConnectionProblem>>> ConnectionHealthAsync(CancellationToken ct);
+
     /// <summary>GET /admin/v1/reports/application-usage?days= (1.58, B-50); a BlueID without it → AwaitingBlueId B-50.</summary>
     Task<SourceResult<IReadOnlyList<ApplicationUse>>> ApplicationUsageReportAsync(int days, CancellationToken ct);
 
@@ -425,4 +428,7 @@ public interface IBlueIdAdmin
 
     /// <summary>GET /admin/v1/platform/tenants (contract 9, platform operators).</summary>
     Task<SourceResult<JsonElement>> ListPlatformTenantsAsync(CancellationToken ct);
+
+    /// <summary>PUT /admin/v1/platform/tenants/{id}/slug (1.80, B-51): the organization's own addresses follow; the old name stays its own.</summary>
+    Task<SourceResult<PlatformTenantName>> RenamePlatformTenantAsync(string tenantId, string slug, CancellationToken ct);
 }

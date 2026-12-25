@@ -1,4 +1,4 @@
-import { Card, Space, Spin, Table, Tag, Typography } from "antd";
+import { Alert, Card, Space, Spin, Table, Tag, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import type { Me } from "../../api/me";
 import {
@@ -19,7 +19,8 @@ export function DirectorySyncPage({ me }: { me: Me }) {
   if (q.isPending) return <Spin />;
   if (q.isError)
     return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
-  const { provisioning, federation } = q.data;
+  const { provisioning, federation, problems } = q.data;
+  const failing = problems.ok ? (problems.value ?? []) : [];
   const when = (v: string | null) =>
     v ? formatDateTime(v, i18n.language, me.timeZone) : t("sync.never");
   const report = (r: Record<string, unknown> | null) =>
@@ -59,6 +60,27 @@ export function DirectorySyncPage({ me }: { me: Me }) {
       </Typography.Title>
       <Typography.Paragraph>{t("sync.intro")}</Typography.Paragraph>
       <Space orientation="vertical" className="ba-full" size="large">
+        {failing.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            title={t("sync.problems.title", { count: failing.length })}
+            description={
+              <ul>
+                {failing.map((p) => (
+                  <li key={p.kind + p.id}>
+                    {t(`sync.problems.kind.${p.kind}`, { defaultValue: p.kind })}{" "}
+                    <strong>{p.name ?? p.id}</strong>:{" "}
+                    {t(`sync.problems.${p.problem}`, {
+                      defaultValue: p.problem,
+                      when: when(p.since),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        )}
         <Card
           title={<h2 className="ba-card-title">{t("sync.clientsTitle")}</h2>}
         >

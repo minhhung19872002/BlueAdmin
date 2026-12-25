@@ -342,6 +342,24 @@ public sealed class DeletePostHandler(IBlueAdminDb db, IClock clock, IActionReco
     }
 }
 
+// ---------- organizations ----------
+
+/// <summary>
+/// Gives an organization another short name at BlueID (B-51). Its own addresses, such as its BlueSite address, follow the name; its domains,
+/// sign-in names and mail addresses do not.
+/// </summary>
+public sealed record RenameTenant(string TenantId, string Slug) : IRequest<PlatformTenantName>;
+
+public sealed class RenameTenantHandler(IBlueIdAdmin blueIdAdmin) : IRequestHandler<RenameTenant, PlatformTenantName>
+{
+    public async Task<PlatformTenantName> Handle(RenameTenant r, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(r.Slug)) throw AppException.Invalid("slug_not_an_address", "slug");
+        if (!blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
+        return (await blueIdAdmin.RenamePlatformTenantAsync(r.TenantId, r.Slug.Trim().ToLowerInvariant(), ct)).OrThrow();
+    }
+}
+
 // ---------- overview ----------
 
 public sealed record PlatformOverviewDto(IReadOnlyList<ServiceHealthDto> Services, int OpenIncidents, int OpenSupport, int OverdueSupport, int OpenPurchaseRequests,

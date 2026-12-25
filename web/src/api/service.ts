@@ -296,6 +296,15 @@ export const useSuggestions = (q: string) =>
 
 export const useOverview = () => useQuery({ queryKey: ['overview'], queryFn: ({ signal }) => http.get<Overview>('/api/operator/overview', signal), refetchInterval: 60_000 });
 
+/** Another short name for an organization (BlueID contract 1.80). */
+export function useRenameTenant() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: { id: string; slug: string }) => http.put<{ slug: string; formerSlugs: string[] | null }>(`/api/operator/tenants/${enc(b.id)}/slug`, { slug: b.slug }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['overview'] }),
+  });
+}
+
 export const useOperatorIncidents = () => useQuery({ queryKey: ['op-incidents'], queryFn: ({ signal }) => http.get<Health>('/api/operator/incidents', signal) });
 
 export function useOperatorIncidentActions() {

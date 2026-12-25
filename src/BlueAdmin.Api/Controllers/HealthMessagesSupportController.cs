@@ -228,6 +228,12 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.Operator)]
     public Task<PlatformOverviewDto> Overview(CancellationToken ct) => mediator.Send(new GetPlatformOverview(), ct);
 
+    public sealed record SlugBody(string Slug);
+
+    [HttpPut("tenants/{id}/slug")]
+    [RequirePermission(Permission.Operator)]
+    public Task<PlatformTenantName> RenameTenant(string id, [FromBody] SlugBody body, CancellationToken ct) => mediator.Send(new RenameTenant(id, body.Slug), ct);
+
     /// <summary>"Give feedback" sent by admins about BlueAdmin (docs/11 M-018).</summary>
     [HttpGet("admin-feedback")]
     [RequirePermission(Permission.Operator)]

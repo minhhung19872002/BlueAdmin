@@ -606,6 +606,15 @@ public sealed record IdentityProvider(
     string Id, string Name, string Type, bool Enabled, bool JitProvisioning, bool TrustMfa, IReadOnlyList<string>? Domains,
     IReadOnlyList<AppCertificate>? Certificates);
 
+/// <summary>
+/// <c>GET /admin/v1/connection-health</c> (contract 13.46): <c>AGENT</c>, <c>APP_PROVISIONING</c> or <c>LOG_STREAM</c> that is <c>SILENT</c> or <c>FAILING</c>;
+/// other values can appear.
+/// </summary>
+public sealed record ConnectionProblem(string Kind, string Id, string? Name, string Problem, DateTimeOffset? Since);
+
+/// <summary>The short name of an organization and the ones it had, oldest first (contract 13.53).</summary>
+public sealed record PlatformTenantName(string Id, string Name, string Slug, IReadOnlyList<string>? FormerSlugs);
+
 /// <summary><c>GET /admin/v1/provisioning</c> (contract 4.4): SCIM clients and sync agents that push people into the tenant.</summary>
 public sealed record ProvisioningSetup(IReadOnlyList<ProvisioningClient> Clients, string? ScimBaseUrl);
 

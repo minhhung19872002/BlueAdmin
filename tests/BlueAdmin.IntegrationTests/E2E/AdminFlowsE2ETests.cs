@@ -1011,6 +1011,15 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Cell, new() { Name = "Acme", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
         (await page.Locator("main").InnerTextAsync()).Should().NotContain("\"id\":", "organizations are a table, not raw JSON");
         await AssertAccessibleAsync(page, "operator overview");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Change short name: Acme", Exact = true }).ClickAsync();
+        var rename = page.GetByRole(AriaRole.Dialog, new() { Name = "Change the short name of Acme" });
+        await rename.GetByLabel("Short name").FillAsync("two--hyphens");
+        await rename.GetByText("Use 3 to 50 lowercase letters").WaitForAsync();
+        await AssertAccessibleAsync(page, "rename organization");
+        await rename.GetByLabel("Short name").FillAsync("bluesite");
+        await rename.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByText("The platform uses that name").WaitForAsync(new() { Timeout = 20_000 });
+        if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "operator-rename.png") });
         await page.Context.CloseAsync();
     }
 
@@ -3271,10 +3280,12 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
                 ["certificates"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject { ["thumbprint"] = "AB", ["subject"] = "CN=idp", ["notAfter"] = DateTimeOffset.UtcNow.AddDays(10).ToString("O") }),
             },
         ];
+        fx.BlueId.ConnectionProblems[tid] = [new System.Text.Json.Nodes.JsonObject { ["kind"] = "AGENT", ["id"] = "a1", ["name"] = "Office LDAP", ["problem"] = "SILENT", ["since"] = DateTimeOffset.UtcNow.AddDays(-2).ToString("O") }];
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
             await page.GotoAsync(fx.BaseUrl + "/health/directory-sync");
+            await page.GetByText("1 connection has stopped working").WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Cell, new() { Name = "Office LDAP" }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByText("Offline").WaitForAsync();
             await page.GetByText("updated: 4").WaitForAsync();
@@ -3282,11 +3293,13 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText(new Regex("^Expires ")).WaitForAsync();
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, $"directory sync {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-directory-sync.png"), FullPage = true });
         }
         finally
         {
             fx.BlueId.ProvisioningClients.TryRemove(tid, out _);
             fx.BlueId.IdentityProviders.TryRemove(tid, out _);
+            fx.BlueId.ConnectionProblems.TryRemove(tid, out _);
             await page.Context.CloseAsync();
         }
     }

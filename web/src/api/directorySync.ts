@@ -25,7 +25,16 @@ export interface IdentityProvider {
   certificates: { thumbprint: string; subject: string | null; notAfter: string }[] | null;
 }
 
+export interface ConnectionProblem {
+  kind: string;
+  id: string;
+  name: string | null;
+  problem: string;
+  since: string | null;
+}
+
 export interface DirectorySync {
+  problems: Source<ConnectionProblem[]>;
   provisioning: Source<{ clients: ProvisioningClient[]; scimBaseUrl: string | null }>;
   federation: Source<{ providers: IdentityProvider[] }>;
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import {
   useOperatorPostActions,
   useOperatorPosts,
   useOverview,
+  useRenameTenant,
   useSupportList,
   type Incident,
   type OperatorPost,
@@ -34,6 +35,7 @@ export function OperatorOverviewPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const o = useOverview();
+  const [renaming, setRenaming] = useState<PlatformTenant | null>(null);
   if (o.isError) return <ErrorView error={o.error} onRetry={() => void o.refetch()} />;
   const d = o.data;
   return (
@@ -99,11 +101,52 @@ export function OperatorOverviewPage() {
               { title: t('operator.tenantCol.domains'), dataIndex: 'domains', render: (v?: string[]) => (v ?? []).join(', ') },
               { title: t('operator.tenantCol.users'), dataIndex: 'users', align: 'right' },
               { title: t('operator.tenantCol.region'), dataIndex: 'dataRegion' },
+              {
+                title: t('operator.tenantCol.actions'),
+                key: 'actions',
+                render: (_, v) => (
+                  <Button type="link" size="small" aria-label={`${t('operator.rename.button')}: ${v.name}`} onClick={() => setRenaming(v)}>
+                    {t('operator.rename.button')}
+                  </Button>
+                ),
+              },
             ]}
           />
         </div>
       )}
+      {renaming && <RenameTenant tenant={renaming} onClose={() => setRenaming(null)} />}
     </div>
+  );
+}
+
+/** Another short name: the organization's own addresses change with it, so the operator reads what moves first. */
+function RenameTenant({ tenant, onClose }: { tenant: PlatformTenant; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const rename = useRenameTenant();
+  const [form] = Form.useForm<{ slug: string }>();
+  const save = (v: { slug: string }) =>
+    rename
+      .mutateAsync({ id: tenant.id, slug: v.slug.trim() })
+      .then(() => {
+        void message.success(t('common.saved'));
+        onClose();
+      })
+      .catch((e: unknown) => void message.error(errorText(t, e)));
+  return (
+    <Modal open title={t('operator.rename.title', { name: tenant.name })} onCancel={onClose} onOk={form.submit} okText={t('common.save')} confirmLoading={rename.isPending}>
+      <Alert className="ba-gap" type="warning" showIcon title={t('operator.rename.warning')} />
+      <Form form={form} layout="vertical" initialValues={{ slug: tenant.slug }} onFinish={(v) => void save(v)}>
+        <Form.Item
+          name="slug"
+          label={t('operator.tenantCol.slug')}
+          extra={t('operator.rename.help')}
+          rules={[{ required: true, pattern: /^(?!.*--)[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/, message: t('error.slug_not_an_address') }]}
+        >
+          <Input autoComplete="off" maxLength={50} />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }
 

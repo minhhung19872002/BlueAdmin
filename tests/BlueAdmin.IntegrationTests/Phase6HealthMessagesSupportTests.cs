@@ -608,4 +608,34 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         overview.GetProperty("tenants").GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/platform/tenants with the operator's token (B-07, contract 1.23)");
         overview.GetProperty("tenants").GetProperty("value").EnumerateArray().Select(t => t.GetProperty("name").GetString()).Should().Contain("Acme");
     }
+
+    [Fact]
+    public async Task An_operator_gives_an_organization_another_short_name()
+    {
+        // B-51, BlueID contract 1.80: its own addresses follow the short name, so only an operator changes it.
+        var tid = "rn" + Guid.NewGuid().ToString("N")[..8];
+        fx.BlueId.Data.Tenants[tid] = new FakeTenant { Id = tid, Name = "Rename " + tid };
+        var path = $"/api/operator/tenants/{tid}/slug";
+        try
+        {
+            using var op = await fx.SignInAsync(fx.Operator);
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            (await a.SendAsync(HttpMethod.Put, path, new { slug = "new-" + tid })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            foreach (var (slug, status, code) in new[] { ("a--b", 400, "slug_not_an_address"), (" ", 400, "slug_not_an_address"), ("admin", 400, "slug_reserved"), (BlueAdminFixture.TenantA, 409, "tenant_slug_taken") })
+            {
+                var refused = await op.SendAsync(HttpMethod.Put, path, new { slug });
+                ((int)refused.StatusCode).Should().Be(status, slug);
+                (await Json(refused)).GetProperty("code").GetString().Should().Be(code);
+            }
+            var renamed = await op.SendAsync(HttpMethod.Put, path, new { slug = "New-" + tid });
+            renamed.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Json(renamed)).GetProperty("formerSlugs")[0].GetString().Should().Be(tid);
+            var overview = await op.GetJsonAsync<JsonElement>("/api/operator/overview");
+            overview.GetProperty("tenants").GetProperty("value").EnumerateArray().Single(t => t.GetProperty("id").GetString() == tid).GetProperty("slug").GetString().Should().Be("new-" + tid);
+        }
+        finally
+        {
+            fx.BlueId.Data.Tenants.TryRemove(tid, out _);
+        }
+    }
 }

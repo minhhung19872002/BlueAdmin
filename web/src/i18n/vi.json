@@ -621,7 +621,9 @@
     "sign_in_filter_invalid": "Chọn được đăng nhập hoặc bị chặn.",
     "too_many": "Đã chọn quá nhiều mục.",
     "org_message_objective_invalid": "Hãy chọn một mục tiêu trong danh sách.",
-    "org_message_repeat_invalid": "Hãy chọn một khoảng thời gian trong danh sách."
+    "org_message_repeat_invalid": "Hãy chọn một khoảng thời gian trong danh sách.",
+    "slug_not_an_address": "Dùng 3 đến 50 ký tự gồm chữ thường, chữ số và gạch nối đơn, hai đầu là chữ hoặc số.",
+    "tenant_slug_taken": "Một tổ chức khác đang dùng hoặc từng dùng tên này. Hãy chọn tên khác."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -2188,7 +2190,8 @@
       "status": "Trạng thái",
       "domains": "Tên miền",
       "users": "Người dùng",
-      "region": "Vùng dữ liệu"
+      "region": "Vùng dữ liệu",
+      "actions": "Thao tác"
     },
     "tenantStatus": {
       "ACTIVE": "Đang hoạt động",
@@ -2213,7 +2216,13 @@
     },
     "rolloutStart": "Bắt đầu triển khai",
     "rolloutEnd": "Triển khai xong",
-    "rolloutHelp": "Quản trị viên thấy ở \"Trạng thái với tổ chức\". Để trống nếu bài không nói về việc triển khai."
+    "rolloutHelp": "Quản trị viên thấy ở \"Trạng thái với tổ chức\". Để trống nếu bài không nói về việc triển khai.",
+    "rename": {
+      "button": "Đổi tên ngắn",
+      "title": "Đổi tên ngắn của {{name}}",
+      "warning": "Các địa chỉ riêng của tổ chức đổi theo tên này, ví dụ địa chỉ BlueSite. Liên kết mọi người đã lưu chỉ dẫn tới địa chỉ mới nếu sản phẩm hỗ trợ.",
+      "help": "3 đến 50 ký tự gồm chữ thường, chữ số và gạch nối đơn. Tên miền, tên đăng nhập và địa chỉ thư không đổi. Tên cũ vẫn thuộc về tổ chức này."
+    }
   },
   "search": {
     "prefix": {
@@ -3180,7 +3189,18 @@
     "never": "Chưa bao giờ",
     "noReport": "Chưa có báo cáo",
     "noCertificate": "Không có chứng chỉ",
-    "certExpires": "Hết hạn {{date}}"
+    "certExpires": "Hết hạn {{date}}",
+    "problems": {
+      "title_one": "{{count}} kết nối đã ngừng hoạt động",
+      "title_other": "{{count}} kết nối đã ngừng hoạt động",
+      "kind": {
+        "AGENT": "Tác tử đồng bộ",
+        "APP_PROVISIONING": "Đẩy người dùng sang ứng dụng",
+        "LOG_STREAM": "Luồng nhật ký"
+      },
+      "SILENT": "không gọi về từ {{when}}",
+      "FAILING": "mọi lượt chạy đều lỗi từ {{when}}"
+    }
   },
   "shortcuts": {
     "title": "Phím tắt",

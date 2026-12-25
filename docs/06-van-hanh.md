@@ -114,7 +114,7 @@ deploy/upgrade.sh list       # các mốc: bản sao lưu và ảnh giữ lại
 deploy/upgrade.sh rollback <mốc>   # dừng api, khôi phục bản sao lưu của mốc, chạy ảnh giữ ở mốc, chờ /healthz
 ```
 
-- Sao lưu nằm ở `deploy/backups/blueadmin-<mốc>.dump` (đọc lại thử bằng `pg_restore -l` trước khi đi tiếp); dọn tay khi không cần.
+- Sao lưu nằm ở `deploy/backups/blueadmin-<mốc>.dump` (đọc lại **hết tệp** bằng `pg_restore -f -` trước khi đi tiếp, ghi lại tối đa ba lần); dọn tay khi không cần.
 - Migration chạy khi `api` khởi động. Trước khi chạy, script in báo cáo chỉ đọc
   `docker compose … run --rm --no-deps api migrations` → `{"known", "applied", "pending", "unknown"}`.
 - **Ảnh cũ trên lược đồ mới bị chặn**: nếu CSDL có migration mà ảnh không biết (quay lui mà không khôi phục bản sao lưu), `api`
@@ -146,7 +146,8 @@ Máy dùng chung có Caddy riêng (`~/proxy`, giữ cổng 80/443 và chứng ch
   (đã bật 2026-12-14: chứng chỉ Let's Encrypt cho cả hai tên, `/healthz` OPERATIONAL từ ngoài).
 - Không build trên máy dùng chung. Build ảnh ở máy dev rồi chuyển sang:
   `docker save blueadmin/api:<sha> | gzip | ssh … 'gunzip | docker load'`, gắn tag `latest`.
-  Trước khi chạy ảnh mới, sao lưu CSDL: `./ba.sh exec -T postgres pg_dump -U blueadmin -Fc blueadmin > deploy/backups/<mốc>.dump`.
+  Trước khi chạy ảnh mới, sao lưu CSDL: `./ba.sh exec -T postgres pg_dump -U blueadmin -Fc blueadmin > deploy/backups/<mốc>.dump`, rồi kiểm mã trả về 0 của
+  `./ba.sh exec -T postgres pg_restore -f - < deploy/backups/<mốc>.dump > /dev/null` (`pg_restore -l` không phát hiện bản bị cụt).
   Sau đó chạy `./ba.sh up -d --no-build api`.
   Kiểm tra: `docker exec proxy-caddy wget -qO- --header "Host: admin.bluestar.com.vn" http://blueadmin-api-1:8080/healthz`.
 - Quay lui:

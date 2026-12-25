@@ -105,4 +105,32 @@ public sealed class Phase8AuditCentersTests(BlueAdminFixture fx)
         var me = await admin.GetJsonAsync<JsonElement>("/api/me");
         me.GetProperty("navigation").EnumerateArray().Select(n => n.GetProperty("key").GetString()).Should().Contain("recommendations");
     }
+
+    [Fact]
+    public async Task The_BlueSite_link_goes_to_the_address_of_the_admins_own_organization()
+    {
+        // BlueDrive says where each organization's BlueSite is (contract 12); links are kept per admin, so these two sign in for the first time.
+        var tag = "site" + Guid.NewGuid().ToString("N")[..6];
+        var ours = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "@acme.test", "Site " + tag, "GLOBAL_ADMIN");
+        var theirs = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantB, tag + "@other.test", "Site " + tag, "GLOBAL_ADMIN");
+        async Task<string?> LinkAsync(FakeUser user)
+        {
+            using var s = await fx.SignInAsync(user);
+            var drive = (await s.GetJsonAsync<JsonElement>("/api/admin-centers")).EnumerateArray().Single(c => c.GetProperty("system").GetString() == "DRIVE");
+            return drive.GetProperty("links").EnumerateArray().Single(l => l.GetProperty("key").GetString() == "site_admin").GetProperty("url").GetString();
+        }
+        fx.Drive.SiteAddress[BlueAdminFixture.TenantA] = "https://acme.bluesite.test";
+        try
+        {
+            (await LinkAsync(ours)).Should().Be("https://acme.bluesite.test/sites");
+            (await LinkAsync(theirs)).Should().Be(fx.Drive.BaseUrl + "/sites", "an organization without its own address keeps the shared one");
+            fx.Drive.SiteAddress[BlueAdminFixture.TenantB] = "https://other.bluesite.test";
+            var second = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantB, tag + "2@other.test", "Site2 " + tag, "GLOBAL_ADMIN");
+            (await LinkAsync(second)).Should().Be("https://other.bluesite.test/sites");
+        }
+        finally
+        {
+            fx.Drive.SiteAddress.Clear();
+        }
+    }
 }

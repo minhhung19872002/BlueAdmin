@@ -564,6 +564,8 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 - `url` hoặc `urlTemplate` (biến: `{sub}`, `{domain}`, `{groupId}`, `{siteId}`). Chỉ `https://` (dev: `http://localhost`).
 - Khoá chuẩn: `admin_center` (bắt buộc), `user_settings`, `import` (BlueMail, dùng ở "Hướng dẫn cài đặt"), `security`, `reports`.
 - Chỉ trả liên kết người gọi có quyền mở (BlueAdmin chỉ hiện cái được trả).
+- Tổ chức có địa chỉ riêng (BlueSite, BlueID mục 13.53) thì `url` là địa chỉ đó **của tổ chức người gọi**, cả ở đây lẫn ở `url` của từng site;
+  chưa bật thì trả địa chỉ chung. BlueAdmin không tự ghép địa chỉ và giữ câu trả lời tối đa 10 phút: địa chỉ cũ nên dẫn sang địa chỉ mới.
 
 ## 13. `GET /blueadmin/v1/health` — tình trạng thành phần
 
@@ -615,5 +617,6 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | Thêm 2.6: sản phẩm đọc thông điệp của tổ chức qua `GET /api/launcher/messages` và báo lượt hiện, bấm, đóng (cùng thẻ `launcher.read`). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | 10.4: `groupBy=network` cho báo cáo `experience` (P-CHAT-17) |
+| 1.0 (mở rộng) | 2026-12-25 | 12: ghi rõ liên kết BlueSite là địa chỉ của tổ chức người gọi; hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 2.6: thông điệp đã đóng có thể trả về lại (tần suất do quản trị viên đặt); hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |

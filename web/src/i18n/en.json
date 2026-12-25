@@ -621,7 +621,9 @@
     "sign_in_filter_invalid": "Choose allowed or blocked.",
     "too_many": "Too many items were chosen.",
     "org_message_objective_invalid": "Choose one of the listed objectives.",
-    "org_message_repeat_invalid": "Choose one of the listed intervals."
+    "org_message_repeat_invalid": "Choose one of the listed intervals.",
+    "slug_not_an_address": "Use 3 to 50 lowercase letters, digits and single hyphens, with a letter or digit at both ends.",
+    "tenant_slug_taken": "Another organization has or had that name. Choose another one."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -2188,7 +2190,8 @@
       "status": "Status",
       "domains": "Domains",
       "users": "Users",
-      "region": "Data region"
+      "region": "Data region",
+      "actions": "Actions"
     },
     "tenantStatus": {
       "ACTIVE": "Active",
@@ -2213,7 +2216,13 @@
     },
     "rolloutStart": "Rollout starts",
     "rolloutEnd": "Rollout complete",
-    "rolloutHelp": "Shown to admins as \"Status for your org\". Leave empty when the post is not about a rollout."
+    "rolloutHelp": "Shown to admins as \"Status for your org\". Leave empty when the post is not about a rollout.",
+    "rename": {
+      "button": "Change short name",
+      "title": "Change the short name of {{name}}",
+      "warning": "The organization's own addresses change with this name, such as its BlueSite address. Links people saved lead to the new address only where the product supports it.",
+      "help": "3 to 50 lowercase letters, digits and single hyphens. Domains, sign-in names and mail addresses do not change. The old name stays with this organization."
+    }
   },
   "search": {
     "prefix": {
@@ -3180,7 +3189,18 @@
     "never": "Never",
     "noReport": "No report yet",
     "noCertificate": "No certificate",
-    "certExpires": "Expires {{date}}"
+    "certExpires": "Expires {{date}}",
+    "problems": {
+      "title_one": "{{count}} connection has stopped working",
+      "title_other": "{{count}} connections have stopped working",
+      "kind": {
+        "AGENT": "Sync agent",
+        "APP_PROVISIONING": "Provisioning to the app",
+        "LOG_STREAM": "Log stream"
+      },
+      "SILENT": "has not called since {{when}}",
+      "FAILING": "every run has failed since {{when}}"
+    }
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

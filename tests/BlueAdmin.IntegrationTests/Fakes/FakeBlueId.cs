@@ -399,6 +399,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     public ConcurrentDictionary<string, System.Text.Json.Nodes.JsonArray> ProvisioningClients { get; } = new();
     public ConcurrentDictionary<string, System.Text.Json.Nodes.JsonArray> IdentityProviders { get; } = new();
 
+    /// <summary>GET /admin/v1/connection-health (contract 1.73), per tenant.</summary>
+    public ConcurrentDictionary<string, System.Text.Json.Nodes.JsonArray> ConnectionProblems { get; } = new();
+
     /// <summary>Enterprise apps (contract 4.5): SAML apps and OIDC apps of each tenant, by id.</summary>
     public ConcurrentDictionary<string, FakeEnterpriseApp> EnterpriseApps { get; } = new();
 

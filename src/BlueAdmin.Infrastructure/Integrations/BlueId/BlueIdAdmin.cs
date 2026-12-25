@@ -633,4 +633,17 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
 
     public async Task<SourceResult<JsonElement>> ListPlatformTenantsAsync(CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/platform/tenants", null, null, ct)).AsJson();
+
+    public async Task<SourceResult<PlatformTenantName>> RenamePlatformTenantAsync(string tenantId, string slug, CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Put, "/platform/tenants/" + Q(tenantId) + "/slug", new { slug },
+            new AuditInfo("tenant.slug.update", "tenant", tenantId, null, new Dictionary<string, string> { ["slug"] = slug }), ct)).As<PlatformTenantName>();
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<PlatformTenantName>.Fail(SourceState.AwaitingBlueId, "B-51") : result;
+    }
+
+    public async Task<SourceResult<IReadOnlyList<ConnectionProblem>>> ConnectionHealthAsync(CancellationToken ct)
+    {
+        var result = (await Send(HttpMethod.Get, "/connection-health", null, null, ct)).AsItems<ConnectionProblem>();
+        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<IReadOnlyList<ConnectionProblem>>.Fail(SourceState.AwaitingBlueId, "B-52") : result;
+    }
 }

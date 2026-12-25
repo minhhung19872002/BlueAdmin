@@ -125,6 +125,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - **Active users by person** (2026-12-25, docs/11 M-251): `/reports?report=ALL/activeUserDetails` liệt kê mọi người với giấy phép, lần đăng nhập cuối và số ngày hoạt động ở từng sản phẩm; chọn cột, CSV, che tên theo cài đặt.
 - **Lịch sử điểm áp dụng** (2026-12-25, docs/11 M-270): bảng `reports.adoption_snapshots`, một dòng mỗi ngày cho cả tổ chức; chỉ ghi khi mọi sản phẩm trả lời; giữ một năm.
 - **Thông điệp của tổ chức** (2026-12-25, docs/11 M-273, M-274): mục tiêu, tìm/lọc, tần suất hiện lại, thẻ "Review activity" với biểu đồ và tỉ lệ bấm.
+- **Đồng bộ thư mục** (2026-12-25, B-52): cảnh báo tác tử, đẩy sang ứng dụng và luồng nhật ký đang hỏng.
+- **Người điều hành** (2026-12-25, B-51): đổi tên ngắn của tổ chức, báo trước địa chỉ riêng đổi theo.
 - Billing (2026-12-16, docs/11 M-156, M-159, M-161): yêu cầu **giảm ghế**, **đổi sang gói khác** và **huỷ gói** (gõ lại mã gói để xác nhận) thành yêu cầu thương mại cho người điều hành, có nhật ký.
 - Billing (2026-12-20, docs/11 M-162, M-166): gói bị treo hoặc hết hạn có nút **Kích hoạt lại** (mở yêu cầu gia hạn với số ghế cũ); trang Giấy phép có nút **Gán** trên từng SKU, chọn tối đa 20 người và nhóm một lần.
 - Hộp thư dùng chung, phòng, thiết bị (2026-12-20, docs/11 M-123): khung tài khoản tài nguyên sửa tên; phòng sửa sức chứa, mọi loại sửa vị trí; ẩn đặt lại mật khẩu, chặn đăng nhập, thu hồi phiên, MFA (tài khoản không đăng nhập).

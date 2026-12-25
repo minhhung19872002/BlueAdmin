@@ -93,12 +93,18 @@ check() {
   [ $ok = 1 ] || fail "checks failed, nothing was changed"
 }
 
+# Reads the whole file: "pg_restore -l" only reads the table of contents at its start, so it accepts a backup that was cut off.
+readable() { dc exec -T postgres pg_restore -f - < "$1" > /dev/null; }
+
 backup() {
-  local stamp="$1" dump="$backup_dir/blueadmin-$1.dump"
+  local dump="$backup_dir/blueadmin-$1.dump" try
   mkdir -p "$backup_dir"
-  dc exec -T postgres pg_dump -U blueadmin -Fc blueadmin > "$dump"
-  # A backup that cannot be read back is no backup.
-  dc exec -T postgres pg_restore -l < "$dump" > /dev/null || fail "backup $dump cannot be read back"
+  # A backup that cannot be read back is no backup; on a busy machine the end of the stream can get lost although pg_dump succeeds.
+  for try in 1 2 3; do
+    dc exec -T postgres pg_dump -U blueadmin -Fc blueadmin > "$dump" && readable "$dump" && break
+    [ $try -lt 3 ] || fail "backup $dump cannot be read back"
+    say "The backup is not complete, writing it again"
+  done
   say "Backup $dump ($(du -k "$dump" | cut -f1) KB)"
 }
 
@@ -149,7 +155,7 @@ rollback() {
   [ -f "$backup_dir/blueadmin-$stamp.image" ] || fail "no image kept at $stamp (first install): restore by hand, docs/06 section 5"
   kept="$(cat "$backup_dir/blueadmin-$stamp.image")"
   docker image inspect "$kept" > /dev/null 2>&1 || fail "image $kept is gone"
-  dc exec -T postgres pg_restore -l < "$dump" > /dev/null || fail "backup $dump cannot be read"
+  readable "$dump" || fail "backup $dump cannot be read to its end: nothing changed"
   say "Rolling back to $kept with $dump: changes made since the upgrade are lost."
   dc stop api
   dc exec -T postgres psql -U blueadmin -d postgres -v ON_ERROR_STOP=1 \

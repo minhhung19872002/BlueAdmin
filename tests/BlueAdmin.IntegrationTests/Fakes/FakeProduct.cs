@@ -54,6 +54,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>The optional <c>lastActivityDate</c> column of <c>adoption</c> (contract 10.3) per tenant: sub → day.</summary>
     public ConcurrentDictionary<string, Dictionary<string, string>> LastActivity { get; } = new();
 
+    /// <summary>Where the BlueSite of each organization is, when it has an address of its own.</summary>
+    public ConcurrentDictionary<string, string> SiteAddress { get; } = new();
+
     /// <summary>Tenant → the <c>experience</c> report's daily (sessions, poorSessions) per day back from yesterday (contract 10.4).
     /// Without an entry BlueChat measures 20 sessions a day with 1 poor and the others do not provide the report.</summary>
     public ConcurrentDictionary<string, (int Sessions, int Poor)[]> Experience { get; } = new();
@@ -1018,11 +1021,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
 
         g.MapGet("/links", async ctx =>
         {
-            var (sub, _, err) = await AuthAsync(ctx);
+            var (sub, tid, err) = await AuthAsync(ctx);
             await (sub is null ? err! : Ok(new
             {
                 items = new object[]
                 {
+                    new { key = "site_admin", label = "BlueSite", url = (SiteAddress.TryGetValue(tid!, out var own) ? own : BaseUrl) + "/sites" },
                     new { key = "admin_center", labelKey = Key + ".link.admin", label = Key + " admin center", url = BaseUrl + "/admin" },
                     new { key = "user_settings", labelKey = Key + ".link.user", label = "User settings", urlTemplate = BaseUrl + "/admin/users/{sub}" },
                 },

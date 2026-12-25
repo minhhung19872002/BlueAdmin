@@ -35,6 +35,8 @@ public sealed class Phase11DirectorySyncTests(BlueAdminFixture fx)
                 ["domains"] = new JsonArray("fed.acme.test"), ["certificates"] = new JsonArray(new JsonObject { ["thumbprint"] = "AB", ["subject"] = "CN=idp", ["notAfter"] = DateTimeOffset.UtcNow.AddDays(20).ToString("O") }),
             },
         ];
+        fx.BlueId.ConnectionProblems[BlueAdminFixture.TenantA] =
+            [new JsonObject { ["kind"] = "APP_PROVISIONING", ["id"] = "app1", ["name"] = "Wiki", ["problem"] = "FAILING", ["since"] = DateTimeOffset.UtcNow.AddHours(-5).ToString("O") }];
         try
         {
             using var reader = await fx.SignInAsync(fx.GlobalAdmin);
@@ -46,11 +48,16 @@ public sealed class Phase11DirectorySyncTests(BlueAdminFixture fx)
             idp.GetProperty("domains")[0].GetString().Should().Be("fed.acme.test");
             idp.GetProperty("certificates")[0].GetProperty("notAfter").GetDateTimeOffset().Should().BeAfter(DateTimeOffset.UtcNow);
 
+            var problem = d.GetProperty("problems").GetProperty("value")[0];
+            problem.GetProperty("name").GetString().Should().Be("Wiki");
+            problem.GetProperty("problem").GetString().Should().Be("FAILING");
+
             using var helpdesk = await fx.SignInAsync(fx.HelpdeskAdmin);
             (await helpdesk.GetAsync("/api/health/directory-sync")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
         finally
         {
+            fx.BlueId.ConnectionProblems.TryRemove(BlueAdminFixture.TenantA, out _);
             fx.BlueId.ProvisioningClients.TryRemove(BlueAdminFixture.TenantA, out _);
             fx.BlueId.IdentityProviders.TryRemove(BlueAdminFixture.TenantA, out _);
         }

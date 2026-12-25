@@ -162,7 +162,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-100 | Users > Deleted users — Restore user (single or multi) | Có | Khôi phục từng người hoặc chọn nhiều người rồi **Restore N users** (chạy nền, kết quả từng người); khác: đặt mật khẩu mới là bước riêng (Reset password, tối đa 20 người) vì khôi phục ở BlueID không nhận mật khẩu; E2E `Restores_several_deleted_users_in_one_go` (2026-12-14) | L/microsoft-365/admin/add-users/restore-user |
 | M-101 | Users > Deleted users — Username conflict handling | Có | BlueID giữ chỗ tên của người đã xoá tới khi xoá hẳn nên khôi phục không bao giờ trùng (hợp đồng 1.43, B-33); đặt tên đang giữ chỗ cho người khác thì báo rõ phải khôi phục hoặc xoá hẳn người cũ trước; 2026-12-23, `A_deleted_persons_name_stays_reserved_until_they_are_deleted_for_good` | L/microsoft-365/admin/add-users/restore-user |
 | M-102 | Users > Deleted users — Proxy-address conflict handling | Có | Như M-101: mọi địa chỉ của người đã xoá cũng được giữ chỗ (hợp đồng 1.43, B-47) | L/microsoft-365/admin/add-users/restore-user |
-| M-103 | Users (sync) — Microsoft Entra preparation page / directory sync link | Có | `/health/directory-sync` (A-069); cài đặt ở cổng BlueID | L/microsoft-365/enterprise/set-up-directory-synchronization |
+| M-103 | Users (sync) — Microsoft Entra preparation page / directory sync link | Có | `/health/directory-sync` (A-069); cài đặt ở cổng BlueID; cảnh báo kết nối đang hỏng (B-52, 2026-12-25) | L/microsoft-365/enterprise/set-up-directory-synchronization |
 
 ## 4. Teams & groups
 

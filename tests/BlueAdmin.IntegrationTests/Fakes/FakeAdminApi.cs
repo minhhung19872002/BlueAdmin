@@ -285,7 +285,7 @@ internal static class FakeAdminApi
 
         object TenantJson(FakeTenant t) => new
         {
-            id = Uuid("tenant/" + t.Id), name = t.Name, slug = t.Id, defaultLocale = t.DefaultLocale, defaultTimeZone = t.DefaultTimeZone, status = "ACTIVE", type = "CUSTOMER",
+            id = Uuid("tenant/" + t.Id), name = t.Name, slug = t.Slug ?? t.Id, defaultLocale = t.DefaultLocale, defaultTimeZone = t.DefaultTimeZone, status = "ACTIVE", type = "CUSTOMER",
             usersMayConsent = t.UsersMayConsent, profile = t.Profile, dataRegion = "VN",
         };
         a.MapGet("/overview", async (HttpContext ctx) =>
@@ -1900,7 +1900,29 @@ internal static class FakeAdminApi
             var (c, err) = await AuthAsync(ctx, blueId, Platform);
             if (c is null) return err!;
             return Ok(blueId.Data.Tenants.Values.OrderBy(t => t.Name, StringComparer.Ordinal)
-                .Select(t => new { id = t.Id, name = t.Name, status = "ACTIVE", users = blueId.Data.Users.Values.Count(u => u.TenantId == t.Id && u.DeletedAt is null) }).ToList());
+                .Select(t => new { id = t.Id, name = t.Name, slug = t.Slug ?? t.Id, status = "ACTIVE", users = blueId.Data.Users.Values.Count(u => u.TenantId == t.Id && u.DeletedAt is null) }).ToList());
+        });
+        a.MapPut("/platform/tenants/{id}/slug", async (HttpContext ctx, string id) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, Platform);
+            if (c is null) return err!;
+            var slug = (await ReadAsync(ctx)).GetProperty("slug").GetString() ?? "";
+            if (!blueId.Data.Tenants.TryGetValue(id, out var t)) return Fail(404, "tenant_not_found");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^(?!.*--)[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")) return Fail(400, "slug_not_an_address", "slug");
+            if (slug is "www" or "admin" or "login" or "bluesite") return Fail(400, "slug_reserved", "slug");
+            if (blueId.Data.Tenants.Values.Any(o => o.Id != id && ((o.Slug ?? o.Id) == slug || o.FormerSlugs.Contains(slug)))) return Fail(409, "tenant_slug_taken", "slug");
+            if ((t.Slug ?? t.Id) != slug)
+            {
+                t.FormerSlugs.Add(t.Slug ?? t.Id);
+                t.FormerSlugs.Remove(slug);
+                t.Slug = slug;
+            }
+            return Ok(new { id = t.Id, name = t.Name, slug, formerSlugs = t.FormerSlugs });
+        });
+        a.MapGet("/connection-health", async (HttpContext ctx) =>
+        {
+            var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
+            return c is null ? err! : Ok(blueId.ConnectionProblems.GetOrAdd(c.Tid, _ => []).DeepClone());
         });
         a.MapPost("/platform/tenants/{id}/support-sessions", async (HttpContext ctx, string id) =>
         {
