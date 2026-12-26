@@ -13,7 +13,8 @@
 	reverse_proxy api:8080 {
 		header_up X-Forwarded-Proto {scheme}
 		health_uri /healthz
-		health_interval 15s
+		# Short: until the next check after a restart of the api, visitors still get 503.
+		health_interval 3s
 		# The api only answers its public host name (AllowedHosts).
 		health_headers {
 			Host {$BA_SITE:localhost}
