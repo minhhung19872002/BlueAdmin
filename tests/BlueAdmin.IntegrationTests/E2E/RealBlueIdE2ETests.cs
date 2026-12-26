@@ -165,19 +165,19 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueIdDevFact]
-    public Task Admins_sign_in_through_BlueID_in_their_language_on_desktop_and_phone() =>
-        WithEvidenceAsync(nameof(Admins_sign_in_through_BlueID_in_their_language_on_desktop_and_phone), SignInScenarioAsync);
+    public Task Admins_sign_in_through_BlueID_in_English_on_desktop_and_phone() =>
+        WithEvidenceAsync(nameof(Admins_sign_in_through_BlueID_in_English_on_desktop_and_phone), SignInScenarioAsync);
 
     private async Task SignInScenarioAsync()
     {
-        // docs/12 section 5: admin@acme.test is Vietnamese (Asia/Ho_Chi_Minh), admin@bluemail.test English (Europe/London).
-        foreach (var (user, lang, greeting) in new[] { ("admin@acme.test", "vi", "Xin chào, "), ("admin@bluemail.test", "en", "Welcome, ") })
+        // docs/12 section 5: admin@acme.test is Vietnamese at BlueID; BlueAdmin still starts in English until they pick a language here.
+        foreach (var user in new[] { "admin@acme.test", "admin@bluemail.test" })
         {
             foreach (var (w, h) in new[] { (1366, 768), (375, 812) })
             {
                 var page = await SignInAsync(user, width: w, height: h);
-                (await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).TextContentAsync()).Should().StartWith(greeting, $"{user} {w}x{h}");
-                (await page.Locator("html").GetAttributeAsync("lang")).Should().StartWith(lang);
+                (await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).TextContentAsync()).Should().StartWith("Welcome, ", $"{user} {w}x{h}");
+                (await page.Locator("html").GetAttributeAsync("lang")).Should().StartWith("en");
                 await page.GotoAsync(BaseUrl + "/users");
                 await page.Locator(".ant-table-row").First.WaitForAsync(new() { Timeout = 20_000 });
                 await page.Context.CloseAsync();
@@ -700,7 +700,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             waiting[skus[0]].GetProperty("reason").GetString().Should().Be("Needed for " + tag);
             var (first, second) = (waiting[skus[0]].GetProperty("id").GetString(), waiting[skus[1]].GetProperty("id").GetString());
             var approved = await CallAsync("POST", $"/api/billing/license-requests/{first}/approve", new { message = "Welcome" });
-            (approved.Status, approved.Body.GetProperty("status").GetString(), approved.Body.GetProperty("decisionMessage").GetString()).Should().Be((200, "APPROVED", "Welcome"));
+            (approved.Status, approved.Body.GetProperty("request").GetProperty("status").GetString(), approved.Body.GetProperty("request").GetProperty("decisionMessage").GetString()).Should().Be((200, "APPROVED", "Welcome"));
             (await CallAsync("POST", $"/api/billing/license-requests/{first}/deny", new { })).Body.GetProperty("code").GetString().Should().Be("license_request_decided");
             (await CallAsync("POST", $"/api/billing/license-requests/{second}/deny", new { })).Status.Should().Be(200);
             (await RequestsAsync("PENDING")).Should().BeEmpty();
