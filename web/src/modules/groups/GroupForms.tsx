@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Form, Input, Modal, Radio, Select, Space, Steps } from 'antd';
+import { Alert, App, Button, Drawer, Form, Input, Modal, Radio, Select, Space } from 'antd';
 import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useGroupAdmin, useGroupMembers, useGroupUnits, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
 import { useDomains } from '../../api/users';
+import { WizardFooter, WizardFrame } from '../../components/WizardFrame';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
@@ -99,8 +100,8 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
   const mail = v.type && v.type !== 'SECURITY' && v.mailLocalPart ? `${v.mailLocalPart}@${domainOrDefault(v.domain, defaultDomain) ?? ''}` : null;
 
   return (
-    <Drawer open size={640} onClose={guard.close} title={t('groups.add')}>
-      <Steps size="small" current={step} className="ba-steps" items={steps.map((k) => ({ title: t(`groups.wizard.step.${k}`) }))} />
+    <Drawer open size={800} onClose={guard.close} title={t('groups.add')}>
+      <WizardFrame steps={steps.map((k) => t(`groups.wizard.step.${k}`))} current={step} title={t(`groups.wizard.head.${steps[step]}`)}>
       <Loaded query={domains} />
       {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
       <Form form={form} layout="vertical" preserve onValuesChange={guard.changed} initialValues={{ type: 'SECURITY', membership: 'ASSIGNED', visibility: 'PUBLIC' }}>
@@ -220,8 +221,7 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
         </Facts>
         </div>
       )}
-      <Space className="ba-gap">
-        {step > 0 && <Button disabled={busy} onClick={() => setStep(step - 1)}>{t('common.back')}</Button>}
+      <WizardFooter onBack={step > 0 ? () => setStep(step - 1) : undefined} onCancel={guard.close} busy={busy}>
         {step < 4 ? (
           <Button type="primary" onClick={() => void next()}>
             {t('common.next')}
@@ -231,7 +231,8 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
             {t('groups.wizard.create')}
           </Button>
         )}
-      </Space>
+      </WizardFooter>
+      </WizardFrame>
     </Drawer>
   );
 }

@@ -198,13 +198,15 @@ describe('screens', () => {
     type('User name', 'an');
     press('Next');
     await screen.findByText(/Choose the products/);
+    // The location stands with the licenses, as in the Microsoft 365 admin center.
+    type('Usage location (country code)', 'v');
+    press('Next');
+    expect(await screen.findByText('Use a two-letter country code, such as VN.')).toBeTruthy();
+    type('Usage location (country code)', 'vn');
     press('Next');
     await waitFor(() => expect(box('Job title')).toBeTruthy());
     type('Job title', 'Lead');
     type('Mobile phone', '0900');
-    type('Usage location (country code)', 'v');
-    press('Next');
-    expect(await screen.findByText('Use a two-letter country code, such as VN.')).toBeTruthy();
     press('Back');
     await screen.findByText(/Choose the products/);
     press('Back');
@@ -215,7 +217,6 @@ describe('screens', () => {
     await screen.findByText(/Choose the products/);
     press('Next');
     await waitFor(() => expect(box('Job title').value).toBe('Lead'));
-    type('Usage location (country code)', 'vn');
     press('Next');
     fireEvent.click(await screen.findByRole('button', { name: 'Finish adding' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add another user' }));

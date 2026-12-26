@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Checkbox, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Spin, Steps, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Collapse, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Spin, Tag, Typography } from 'antd';
 import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, useUserTemplates, useUserUnits, type CreateUserResult, type UserTemplate } from '../../api/users';
@@ -11,6 +11,7 @@ import { ServicePlans } from '../../components/ServicePlans';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
+import { WizardFooter, WizardFrame } from '../../components/WizardFrame';
 import { Loaded, pickerText } from '../../components/Loaded';
 import { reasonText } from '../../lib/reasonText';
 import { useDiscardGuard } from '../../lib/useDiscardGuard';
@@ -39,7 +40,7 @@ interface Profile {
 
 /** Add a user (spec 6.2.2): basics → product licenses → profile → review → done with provisioning per product. */
 export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; onClose: () => void; onOpenUser: (id: string) => void; template?: UserTemplate }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Back from a fresh sign-in (giving a role needs one): continue at the review, or at the password when one was typed.
   const [draft] = useState(() => (template ? undefined : readDraft()));
   useEffect(dropDraft, []);
@@ -169,11 +170,25 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
     }
   };
 
-  const steps = ['basics', ...(inUnits ? [] : ['licenses']), 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
+  const steps = ['basics', ...(inUnits ? [] : ['licenses']), 'profile', 'review', 'done'];
+  const at = inUnits && step > 0 ? step - 1 : step;
+  const page = steps[at];
+  // The family name comes first in Vietnamese, the given name in English.
+  const names = i18n.language.startsWith('vi') ? (['familyName', 'givenName'] as const) : (['givenName', 'familyName'] as const);
+  const location = (
+    <Form.Item name="usageLocation" label={t('users.field.usageLocation')} normalize={countryCode} rules={[{ pattern: countryCodePattern, message: t('error.location_invalid') }]}>
+      <Input maxLength={2} />
+    </Form.Item>
+  );
 
   return (
-    <Drawer open size={720} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={guard.close} mask={{ closable: !result?.password }} destroyOnHidden>
-      <Steps size="small" current={inUnits && step > 0 ? step - 1 : step} items={steps} className="ba-steps" />
+    <Drawer open size={860} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={guard.close} mask={{ closable: !result?.password }} destroyOnHidden>
+      <WizardFrame
+        steps={steps.map((k) => t(`users.wizard.step.${k}`))}
+        current={at}
+        title={page === 'done' ? undefined : t(`users.wizard.head.${page}`)}
+        help={page === 'done' ? undefined : page === 'licenses' ? t('users.wizard.licensesHelp') : t(`users.wizard.help.${page}`)}
+      >
       {step === 0 && (
         <Form<Basics>
           form={basicsForm}
@@ -194,14 +209,13 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
         >
           {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
           <Loaded query={domains} />
-          <Space.Compact block>
-            <Form.Item name="familyName" label={t('users.field.familyName')} className="ba-grow">
-              <Input maxLength={128} />
-            </Form.Item>
-            <Form.Item name="givenName" label={t('users.field.givenName')} className="ba-grow">
-              <Input maxLength={128} />
-            </Form.Item>
-          </Space.Compact>
+          <div className="ba-form-grid">
+            {names.map((f) => (
+              <Form.Item key={f} name={f} label={t(`users.field.${f}`)} className="ba-grow">
+                <Input maxLength={128} />
+              </Form.Item>
+            ))}
+          </div>
           <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input maxLength={256} />
           </Form.Item>
@@ -255,14 +269,24 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           </Form.Item>
           <Typography.Paragraph type="secondary">{t('users.resetPw.noMail')}</Typography.Paragraph>
           {/* Wait for the domains: a click before they arrive fails on the empty domain, then filling the default hides that error. */}
-          <Button type="primary" htmlType="submit" loading={domains.isPending} disabled={domains.isPending}>
-            {t('common.next')}
-          </Button>
+          <WizardFooter onCancel={guard.close}>
+            <Button type="primary" htmlType="submit" loading={domains.isPending} disabled={domains.isPending}>
+              {t('common.next')}
+            </Button>
+          </WizardFooter>
         </Form>
       )}
       {step === 1 && (
-        <div>
-          <Typography.Paragraph>{t('users.wizard.licensesHelp')}</Typography.Paragraph>
+        <Form<Profile>
+          layout="vertical"
+          initialValues={{ usageLocation: profile.usageLocation }}
+          onValuesChange={(v: Profile) => {
+            setProfile((p) => ({ ...p, ...v }));
+            changed();
+          }}
+          onFinish={() => setStep(2)}
+        >
+          {location}
           {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} onRetry={() => void options.refetch()} />}
           {options.isPending && <Spin />}
           <Loaded query={options} />
@@ -303,13 +327,12 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
                 }} />
               </div>
             ))}
-          <Space className="ba-gap">
-            <Button onClick={() => setStep(0)}>{t('common.back')}</Button>
-            <Button type="primary" onClick={() => setStep(2)}>
+          <WizardFooter onBack={() => setStep(0)} onCancel={guard.close}>
+            <Button type="primary" htmlType="submit">
               {t('common.next')}
             </Button>
-          </Space>
-        </div>
+          </WizardFooter>
+        </Form>
       )}
       {step === 2 && (
         <Form<Profile>
@@ -318,47 +341,55 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           initialValues={profile}
           onValuesChange={changed}
           onFinish={(v) => {
-            setProfile(v);
+            setProfile((p) => ({ ...p, ...v }));
             setStep(3);
           }}
         >
-          {caps.data?.roles.awaitingRequest && <Alert type="info" showIcon className="ba-gap" title={t('users.wizard.rolesAwaiting', { request: caps.data.roles.awaitingRequest })} />}
-          {mayGiveRoles && <Loaded query={roleList} />}
-          {mayGiveRoles && roleList.data?.assign.available && (
-            <Form.Item label={t('users.wizard.roles')} extra={t('users.wizard.rolesHelp')}>
-              <Select
-                mode="multiple"
-                optionFilterProp="label"
-                aria-label={t('users.wizard.roles')}
-                placeholder={t('users.wizard.noRoles')}
-                value={roles}
-                onChange={(v) => {
-                  setRoles(v);
-                  changed();
-                }}
-                options={roleList.data.roles
-                  .filter((r) => !r.privileged || can(me, 'RolesWriteGlobal'))
-                  .map((r) => ({ value: r.code, label: roleName(r.code) }))}
-              />
-            </Form.Item>
-          )}
-          {(['jobTitle', 'department', 'office', 'mobilePhone', 'usageLocation'] as const).map((f) => (
-            <Form.Item
-              key={f}
-              name={f}
-              label={t(`users.field.${f}`)}
-              normalize={f === 'usageLocation' ? countryCode : undefined}
-              rules={f === 'usageLocation' ? [{ pattern: countryCodePattern, message: t('error.location_invalid') }] : []}
-            >
-              <Input maxLength={f === 'usageLocation' ? 2 : 128} />
-            </Form.Item>
-          ))}
-          <Space>
-            <Button onClick={() => setStep(inUnits ? 0 : 1)}>{t('common.back')}</Button>
+          {/* Both open: what is there is seen without a click, and can be folded away. */}
+          <Collapse
+            defaultActiveKey={['roles', 'profile']}
+            items={[
+              ...(mayGiveRoles || caps.data?.roles.awaitingRequest ? [{ key: 'roles', label: t('nav.roles'), forceRender: true, children: (
+                <>
+                  {caps.data?.roles.awaitingRequest && <Alert type="info" showIcon className="ba-gap" title={t('users.wizard.rolesAwaiting', { request: caps.data.roles.awaitingRequest })} />}
+                  {mayGiveRoles && <Loaded query={roleList} />}
+                  {mayGiveRoles && roleList.data?.assign.available && (
+                    <Form.Item label={t('users.wizard.roles')} extra={t('users.wizard.rolesHelp')}>
+                      <Select
+                        mode="multiple"
+                        optionFilterProp="label"
+                        aria-label={t('users.wizard.roles')}
+                        placeholder={t('users.wizard.noRoles')}
+                        value={roles}
+                        onChange={(v) => {
+                          setRoles(v);
+                          changed();
+                        }}
+                        options={roleList.data.roles
+                          .filter((r) => !r.privileged || can(me, 'RolesWriteGlobal'))
+                          .map((r) => ({ value: r.code, label: roleName(r.code) }))}
+                      />
+                    </Form.Item>
+                  )}
+                </>
+              ) }] : []),
+              { key: 'profile', label: t('users.wizard.profileInfo'), forceRender: true, children: (
+                <div className="ba-form-grid">
+                  {(['jobTitle', 'department', 'office', 'mobilePhone'] as const).map((f) => (
+                    <Form.Item key={f} name={f} label={t(`users.field.${f}`)}>
+                      <Input maxLength={128} />
+                    </Form.Item>
+                  ))}
+                  {inUnits && location}
+                </div>
+              ) },
+            ]}
+          />
+          <WizardFooter onBack={() => setStep(inUnits ? 0 : 1)} onCancel={guard.close}>
             <Button type="primary" htmlType="submit">
               {t('common.next')}
             </Button>
-          </Space>
+          </WizardFooter>
         </Form>
       )}
       {step === 3 && basics && (
@@ -388,20 +419,19 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
               ))}
           </Facts>
           {m.create.isError && <Alert type="error" showIcon className="ba-gap" title={errorText(t, m.create.error)} />}
-          <Space className="ba-gap">
-            <Button
-              onClick={() => {
-                // An error about what is now being corrected must not wait at the review.
-                m.create.reset();
-                setStep(2);
-              }}
-            >
-              {t('common.back')}
-            </Button>
+          <WizardFooter
+            onBack={() => {
+              // An error about what is now being corrected must not wait at the review.
+              m.create.reset();
+              setStep(2);
+            }}
+            onCancel={guard.close}
+            busy={m.create.isPending}
+          >
             <Button type="primary" loading={m.create.isPending} onClick={() => void finish()}>
               {t('users.wizard.finish')}
             </Button>
-          </Space>
+          </WizardFooter>
         </div>
       )}
       {step === 4 && result && (
@@ -452,6 +482,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           }
         />
       )}
+      </WizardFrame>
       <Modal
         open={templateName !== null}
         title={t('users.wizard.saveTemplate')}
