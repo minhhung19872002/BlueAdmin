@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError, http, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
+import { reasonText } from "../../lib/reasonText";
 
 interface ResetItem {
   id: string;
@@ -59,6 +60,8 @@ export function BulkResetPasswordDialog({
         onCancel={onClose}
         okText={t("users.resetPw.close")}
         cancelButtonProps={{ hidden: true }}
+        // Shown only now: a click beside the window must not lose them.
+        mask={{ closable: false }}
         destroyOnHidden
       >
         <Alert
@@ -97,7 +100,7 @@ export function BulkResetPasswordDialog({
                   </Typography.Text>
                 ) : (
                   <Typography.Text type="danger">
-                    {errorText(t, { code: i.code ?? "source_unavailable" })}
+                    {reasonText(t, i.code ?? "source_unavailable")}
                   </Typography.Text>
                 ),
             },

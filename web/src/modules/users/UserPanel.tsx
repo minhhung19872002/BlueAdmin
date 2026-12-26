@@ -10,6 +10,7 @@ import { ErrorView } from '../../components/Pages';
 import { FittingTabs } from '../../components/FittingTabs';
 import { Fact, Facts } from '../../components/Facts';
 import { GatedButton, errorText } from '../../components/Gated';
+import { Loaded } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
@@ -39,7 +40,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
       (e: unknown) => void message.error(errorText(t, e)),
     );
   return (
-    <Drawer open size={760} onClose={onClose} title={d?.user.displayName ?? t('app.loading')} destroyOnHidden>
+    <Drawer open size={760} onClose={onClose} title={d?.user.displayName ?? t(user.isError ? 'error.title' : 'app.loading')} destroyOnHidden>
       {user.isPending && <Spin />}
       {user.isError && <ErrorView error={user.error} onRetry={() => void user.refetch()} />}
       {d && (
@@ -371,7 +372,8 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   const provisioning = useProvisioning(can(me, 'UsersRead') ? detail.user.id : null, true);
   const m = useUserMutations();
   const assigned = new Set((detail.licenses.value ?? []).map((l) => l.sku));
-  const writable = can(me, 'LicensesWrite') && detail.user.accountType !== 'RESOURCE';
+  // Without the person's licenses every switch would look off, and could be turned "on" again.
+  const writable = detail.licenses.ok && can(me, 'LicensesWrite') && detail.user.accountType !== 'RESOURCE';
 
   const toggle = async (sku: string, assign: boolean) => {
     try {
@@ -385,9 +387,11 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   return (
     <Space orientation="vertical" className="ba-full" size="large">
       {!detail.licenses.ok && <SourceState result={detail.licenses} systemName={t('systems.ID')} onRetry={onRetry} />}
-      {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} />}
+      {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} onRetry={() => void options.refetch()} />}
+      <Loaded query={options}>
       <List
         bordered
+        loading={options.isPending}
         dataSource={options.data?.options ?? []}
         renderItem={(o) => {
           const license = (detail.licenses.value ?? []).find((l) => l.sku === o.sku);
@@ -432,12 +436,15 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
           );
         }}
       />
+      </Loaded>
       {can(me, 'UsersRead') && (
         <>
           <Typography.Title level={3} className="ba-h3">
             {t('users.provisioning.title')}
           </Typography.Title>
-          <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+          <Loaded query={provisioning}>
+            <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+          </Loaded>
         </>
       )}
     </Space>

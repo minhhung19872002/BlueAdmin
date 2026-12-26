@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Alert, App, Button, Checkbox, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Steps, Tag, Typography } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, App, Button, Checkbox, Drawer, Form, Input, Modal, Radio, Result, Select, Space, Spin, Steps, Tag, Typography } from 'antd';
 import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities, useDomains, useLicenseOptions, useProvisioning, useUserMutations, useUserTemplates, useUserUnits, type CreateUserResult, type UserTemplate } from '../../api/users';
@@ -11,6 +11,9 @@ import { ServicePlans } from '../../components/ServicePlans';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
+import { Loaded, pickerText } from '../../components/Loaded';
+import { reasonText } from '../../lib/reasonText';
+import { countryCode, countryCodePattern, followName, joinedName, localPartPattern } from '../../lib/userForm';
 import { ProvisioningList } from './ProvisioningList';
 
 interface Basics {
@@ -64,6 +67,8 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   const { message } = App.useApp();
   const [basicsForm] = Form.useForm<Basics>();
   const [profileForm] = Form.useForm<Profile>();
+  /** The display name last made from the first and last name. */
+  const madeName = useRef(joinedName(draft?.basics.familyName, draft?.basics.givenName));
   const domains = useDomains();
   const options = useLicenseOptions(!inUnits);
   const plansOf = (sku: string) => options.data?.seats.value?.find((s) => s.sku === sku)?.servicePlans;
@@ -124,7 +129,16 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
     setBasics(undefined);
     setRoles([]);
     setPlansOff({});
-    basicsForm.resetFields();
+    // Set one by one: after a "Back", the form's own initial values are the person just added, typed password included.
+    basicsForm.setFieldsValue({
+      familyName: undefined, givenName: undefined, displayName: undefined, userNameLocalPart: undefined, password: undefined,
+      domain: defaultDomain, orgUnitId: onlyUnit, passwordMode: 'auto', forceChange: true,
+    });
+    madeName.current = '';
+    // The rest of the profile often fits the next person; a mobile number never does.
+    setProfile((p) => ({ ...p, mobilePhone: undefined }));
+    profileForm.setFieldValue('mobilePhone', undefined);
+    m.create.reset();
     setStep(0);
   };
 
@@ -150,7 +164,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   const steps = ['basics', ...(inUnits ? [] : ['licenses']), 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
 
   return (
-    <Drawer open size={720} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={onClose} destroyOnHidden>
+    <Drawer open size={720} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={onClose} mask={{ closable: !result?.password }} destroyOnHidden>
       <Steps size="small" current={inUnits && step > 0 ? step - 1 : step} items={steps} className="ba-steps" />
       {step === 0 && (
         <Form<Basics>
@@ -158,9 +172,10 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           layout="vertical"
           initialValues={basics ?? { domain: defaultDomain, passwordMode: 'auto', forceChange: true }}
           onValuesChange={(changed, all) => {
-            if (('givenName' in changed || 'familyName' in changed) && !basicsForm.isFieldTouched('displayName')) {
-              basicsForm.setFieldValue('displayName', [all.familyName, all.givenName].filter(Boolean).join(' '));
-            }
+            if (!('givenName' in changed || 'familyName' in changed)) return;
+            const made = joinedName(all.familyName, all.givenName);
+            basicsForm.setFieldValue('displayName', followName(all.displayName, madeName.current, made));
+            madeName.current = made;
           }}
           onFinish={(v) => {
             // The default domain may not be in the form yet (it is filled after the domains arrive): use it directly.
@@ -169,6 +184,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           }}
         >
           {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
+          <Loaded query={domains} />
           <Space.Compact block>
             <Form.Item name="familyName" label={t('users.field.familyName')} className="ba-grow">
               <Input maxLength={128} />
@@ -177,23 +193,24 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
               <Input maxLength={128} />
             </Form.Item>
           </Space.Compact>
-          <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, message: t('users.required') }]}>
+          <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input maxLength={256} />
           </Form.Item>
           <Form.Item label={t('users.field.userName')} required>
             <Space.Compact block>
-              <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }, { pattern: /^[A-Za-z0-9][A-Za-z0-9._%+'-]*$/, message: t('error.user_name_invalid') }]}>
+              <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }, { pattern: localPartPattern, message: t('error.user_name_invalid') }]}>
                 <Input aria-label={t('users.field.userName')} />
               </Form.Item>
               {/* A validator rather than required: antd would put aria-required on the Select wrapper, which has no role (WCAG 4.1.2). */}
               <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (domainOrDefault(v as string | undefined, defaultDomain) ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
-                <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))} />
+                <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} notFoundContent={pickerText(t, domains, domains.data?.ok)} options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))} />
               </Form.Item>
             </Space.Compact>
           </Form.Item>
           {inUnits && (
             <>
               {units.data && !units.data.ok && <SourceState result={units.data} systemName={t('systems.ID')} onRetry={() => void units.refetch()} />}
+              <Loaded query={units} />
               <Form.Item
                 name="orgUnitId"
                 label={t('users.wizard.unit')}
@@ -201,7 +218,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
                 required
                 rules={[{ validator: (_, v) => (v ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}
               >
-                <Select aria-label={t('users.wizard.unit')} showSearch={{ optionFilterProp: 'label' }} loading={units.isPending} options={unitList.map((u) => ({ value: u.id, label: u.name }))} />
+                <Select aria-label={t('users.wizard.unit')} showSearch={{ optionFilterProp: 'label' }} loading={units.isPending} notFoundContent={pickerText(t, units, units.data?.ok)} options={unitList.map((u) => ({ value: u.id, label: u.name }))} />
               </Form.Item>
             </>
           )}
@@ -219,7 +236,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
             {({ getFieldValue }) =>
               getFieldValue('passwordMode') === 'manual' && (
                 <Form.Item name="password" label={t('users.wizard.passwordValue')} rules={[{ required: true, message: t('users.resetPw.required') }]}>
-                  <Input.Password disabled={!!passwordAwaiting} autoComplete="new-password" />
+                  <Input.Password maxLength={256} disabled={!!passwordAwaiting} autoComplete="new-password" />
                 </Form.Item>
               )
             }
@@ -237,7 +254,9 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
       {step === 1 && (
         <div>
           <Typography.Paragraph>{t('users.wizard.licensesHelp')}</Typography.Paragraph>
-          {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} />}
+          {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} onRetry={() => void options.refetch()} />}
+          {options.isPending && <Spin />}
+          <Loaded query={options} />
           <Checkbox.Group
             className="ba-vertical"
             value={licenses}
@@ -288,6 +307,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           }}
         >
           {caps.data?.roles.awaitingRequest && <Alert type="info" showIcon className="ba-gap" title={t('users.wizard.rolesAwaiting', { request: caps.data.roles.awaitingRequest })} />}
+          {mayGiveRoles && <Loaded query={roleList} />}
           {mayGiveRoles && roleList.data?.assign.available && (
             <Form.Item label={t('users.wizard.roles')} extra={t('users.wizard.rolesHelp')}>
               <Select
@@ -304,7 +324,13 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
             </Form.Item>
           )}
           {(['jobTitle', 'department', 'office', 'mobilePhone', 'usageLocation'] as const).map((f) => (
-            <Form.Item key={f} name={f} label={t(`users.field.${f}`)}>
+            <Form.Item
+              key={f}
+              name={f}
+              label={t(`users.field.${f}`)}
+              normalize={f === 'usageLocation' ? countryCode : undefined}
+              rules={f === 'usageLocation' ? [{ pattern: countryCodePattern, message: t('error.location_invalid') }] : []}
+            >
               <Input maxLength={f === 'usageLocation' ? 2 : 128} />
             </Form.Item>
           ))}
@@ -344,7 +370,15 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           </Facts>
           {m.create.isError && <Alert type="error" showIcon className="ba-gap" title={errorText(t, m.create.error)} />}
           <Space className="ba-gap">
-            <Button onClick={() => setStep(2)}>{t('common.back')}</Button>
+            <Button
+              onClick={() => {
+                // An error about what is now being corrected must not wait at the review.
+                m.create.reset();
+                setStep(2);
+              }}
+            >
+              {t('common.back')}
+            </Button>
             <Button type="primary" loading={m.create.isPending} onClick={() => void finish()}>
               {t('users.wizard.finish')}
             </Button>
@@ -370,7 +404,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
               {result.steps.map((s) => (
                 <Typography.Text key={s.step}>
                   {t(`users.wizard.result.${s.step.split(':')[0]}`, { sku: s.step.split(':')[1] ?? '', role: roleName(s.step.split(':')[1] ?? '') })}:{' '}
-                  {s.state === 'Ok' ? t('common.done') : s.request ? t('state.AwaitingBlueId', { request: s.request }) : s.state === 'Skipped' ? t('common.skipped') : t(`error.${s.code}`, { defaultValue: s.code ?? s.state })}
+                  {s.state === 'Ok' ? t('common.done') : s.request ? t('state.AwaitingBlueId', { request: s.request }) : s.state === 'Skipped' ? t('common.skipped') : reasonText(t, s.code ?? s.state)}
                 </Typography.Text>
               ))}
               {!inUnits && (
@@ -378,7 +412,9 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
                   <Typography.Title level={3} className="ba-h3">
                     {t('users.provisioning.title')}
                   </Typography.Title>
-                  <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+                  <Loaded query={provisioning}>
+                    <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+                  </Loaded>
                 </>
               )}
               {notYet.length > 0 && (
@@ -410,7 +446,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
         <Input
           aria-label={t('users.wizard.templateName')}
           placeholder={t('users.wizard.templateName')}
-          maxLength={100}
+          maxLength={64}
           value={templateName ?? ''}
           onChange={(e) => setTemplateName(e.target.value)}
         />

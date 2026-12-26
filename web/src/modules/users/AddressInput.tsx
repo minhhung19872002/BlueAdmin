@@ -1,6 +1,7 @@
 import { Form, Input, Select, Space } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useDomains } from '../../api/users';
+import { pickerText } from '../../components/Loaded';
 
 export interface AddressParts {
   userNameLocalPart: string;
@@ -30,6 +31,7 @@ export function AddressInput({ label, domainLabel }: { label: string; domainLabe
             aria-label={domainLabel}
             className="ba-domain-select"
             loading={domains.isPending}
+            notFoundContent={pickerText(t, domains, domains.data?.ok)}
             options={verified.map((d) => ({ value: d.name, label: `@${d.unicodeName ?? d.name}` }))}
           />
         </Form.Item>

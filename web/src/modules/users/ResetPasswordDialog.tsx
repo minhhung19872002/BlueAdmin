@@ -34,9 +34,10 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
     }
   };
 
+  // Shown only now: a click beside the window must not lose it.
   if (shown) {
     return (
-      <Modal open title={t('users.resetPw.title', { name })} onOk={onClose} onCancel={onClose} okText={t('users.resetPw.close')} cancelButtonProps={{ hidden: true }} destroyOnHidden>
+      <Modal open title={t('users.resetPw.title', { name })} onOk={onClose} onCancel={onClose} okText={t('users.resetPw.close')} cancelButtonProps={{ hidden: true }} mask={{ closable: false }} destroyOnHidden>
         <Alert type="warning" showIcon title={t('users.resetPw.once')} className="ba-gap" />
         <Typography.Paragraph copyable={{ text: shown }} code>
           {shown}
@@ -64,7 +65,7 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
         </Form.Item>
         {mode === 'type' && (
           <Form.Item name="password" label={t('users.resetPw.password')} rules={[{ required: true, message: t('users.resetPw.required') }]}>
-            <Input.Password autoComplete="new-password" />
+            <Input.Password maxLength={256} autoComplete="new-password" />
           </Form.Item>
         )}
         <Form.Item name="mustChange" valuePropName="checked">

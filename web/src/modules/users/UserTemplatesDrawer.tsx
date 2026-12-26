@@ -21,6 +21,8 @@ import {
   type UserTemplateInput,
 } from "../../api/users";
 import { errorText } from "../../components/Gated";
+import { Loaded, pickerText } from "../../components/Loaded";
+import { countryCode, countryCodePattern } from "../../lib/userForm";
 
 /** User templates (admin center "User templates", inventory A-018): list, create, edit, delete. */
 export function UserTemplatesDrawer({
@@ -38,7 +40,6 @@ export function UserTemplatesDrawer({
   const domains = useDomains();
   const options = useLicenseOptions();
   const [editing, setEditing] = useState<UserTemplate | "new" | null>(null);
-  const [form] = Form.useForm<UserTemplateInput>();
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
 
   const save = async (v: UserTemplateInput) => {
@@ -75,6 +76,7 @@ export function UserTemplatesDrawer({
               {t("users.templates.add")}
             </Button>
           )}
+          <Loaded query={templates.list}>
           <List<UserTemplate>
             loading={templates.list.isPending}
             dataSource={templates.list.data ?? []}
@@ -147,10 +149,11 @@ export function UserTemplatesDrawer({
               </List.Item>
             )}
           />
+          </Loaded>
         </>
       ) : (
+        // No shared form instance: it would keep what was typed for the template edited before and save it into this one.
         <Form<UserTemplateInput>
-          form={form}
           layout="vertical"
           initialValues={editing === "new" ? { licenses: [] } : editing}
           onFinish={(v) => void save(v)}
@@ -177,6 +180,8 @@ export function UserTemplatesDrawer({
           <Form.Item name="domain" label={t("users.field.domain")}>
             <Select
               allowClear
+              loading={domains.isPending}
+              notFoundContent={pickerText(t, domains, domains.data?.ok)}
               options={verified.map((d) => ({
                 value: d.name,
                 label: `@${d.unicodeName ?? d.name}`,
@@ -186,6 +191,8 @@ export function UserTemplatesDrawer({
           <Form.Item name="licenses" label={t("users.col.licenses")}>
             <Select
               mode="multiple"
+              loading={options.isPending}
+              notFoundContent={pickerText(t, options)}
               options={(options.data?.options ?? []).map((o) => ({
                 value: o.sku,
                 label: `${o.productName ?? o.product} — ${o.sku}`,
@@ -194,7 +201,13 @@ export function UserTemplatesDrawer({
           </Form.Item>
           {(["jobTitle", "department", "office", "usageLocation"] as const).map(
             (f) => (
-              <Form.Item key={f} name={f} label={t(`users.field.${f}`)}>
+              <Form.Item
+                key={f}
+                name={f}
+                label={t(`users.field.${f}`)}
+                normalize={f === "usageLocation" ? countryCode : undefined}
+                rules={f === "usageLocation" ? [{ pattern: countryCodePattern, message: t("error.location_invalid") }] : []}
+              >
                 <Input maxLength={f === "usageLocation" ? 2 : 128} />
               </Form.Item>
             ),
