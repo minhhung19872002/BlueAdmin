@@ -298,6 +298,9 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_probe_results");
 
+                    b.HasIndex("CheckedAt")
+                        .HasDatabaseName("ix_probe_results_checked_at");
+
                     b.HasIndex("Service", "Component", "CheckedAt")
                         .HasDatabaseName("ix_probe_results_service_component_checked_at");
 

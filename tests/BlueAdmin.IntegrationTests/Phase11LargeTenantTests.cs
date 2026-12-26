@@ -186,4 +186,12 @@ public sealed class Phase11LargeTenantTests(BlueAdminFixture fx)
             fx.Mail.UsagePage = int.MaxValue;
         }
     });
+
+    [Fact]
+    public Task Recent_probe_results_have_an_index() => fx.RunJobAsync<BlueAdminDbContext>(async db =>
+    {
+        // The other index starts with the service, which neither the health page nor the clean-up names.
+        var indexes = await db.Database.SqlQueryRaw<string>("SELECT indexdef AS \"Value\" FROM pg_indexes WHERE schemaname = 'health' AND tablename = 'probe_results'").ToListAsync();
+        indexes.Should().Contain(i => i.EndsWith("(checked_at)", StringComparison.Ordinal));
+    });
 }
