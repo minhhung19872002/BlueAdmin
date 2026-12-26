@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Common;
@@ -14,8 +15,8 @@ public sealed record ServiceHealthDto(string Service, string? Name, string Statu
 
 public sealed record IncidentUpdateDto(DateTimeOffset At, string Text, string Status);
 
-public sealed record IncidentDto(Guid Id, string Service, string Title, string Status, string Classification, string Impact, DateTimeOffset StartAt,
-    DateTimeOffset? EndAt, bool AutoDetected, bool IsOpen, DateTimeOffset LastUpdatedAt, IReadOnlyList<IncidentUpdateDto> Updates, IReadOnlyList<string>? AffectedTenants, string Origin);
+public sealed record IncidentDto(Guid Id, string Service, string Title, string Status, string Classification, string? Impact, DateTimeOffset StartAt,
+    DateTimeOffset? EndAt, bool AutoDetected, bool IsOpen, DateTimeOffset LastUpdatedAt, IReadOnlyList<IncidentUpdateDto>? Updates, IReadOnlyList<string>? AffectedTenants, string Origin);
 
 public sealed record HealthDto(IReadOnlyList<ServiceHealthDto> Services, IReadOnlyList<IncidentDto> Open, IReadOnlyList<IncidentDto> History, DateTimeOffset GeneratedAt);
 
@@ -30,10 +31,11 @@ public static class HealthRules
     public static IQueryable<Incident> Published(IQueryable<Incident> q, DateTimeOffset now) =>
         q.Where(i => i.DeletedAt == null && (i.PublishAt == null || i.PublishAt <= now));
 
-    public static IncidentDto ToDto(Incident i, string? locale, bool operatorView = false) => new(
-        i.Id, i.Service, i.Title.Resolve(locale), i.Status.ToString(), i.Classification.ToString(), i.Impact.Resolve(locale), i.StartAt, i.EndAt,
+    /// <summary><paramref name="row"/>: a row of a list, without the impact and the updates (each up to 4,000 characters): only the opened incident shows them.</summary>
+    public static IncidentDto ToDto(Incident i, string? locale, bool operatorView = false, bool row = false) => new(
+        i.Id, i.Service, i.Title.Resolve(locale), i.Status.ToString(), i.Classification.ToString(), row ? null : i.Impact.Resolve(locale), i.StartAt, i.EndAt,
         i.AutoDetected, i.IsOpen, i.Updates.Count > 0 ? i.Updates.Max(u => u.At) : i.StartAt,
-        i.Updates.OrderByDescending(u => u.At).Select(u => new IncidentUpdateDto(u.At, u.Text.Resolve(locale), u.Status.ToString())).ToList(),
+        row ? null : i.Updates.OrderByDescending(u => u.At).Select(u => new IncidentUpdateDto(u.At, u.Text.Resolve(locale), u.Status.ToString())).ToList(),
         operatorView ? i.AffectedTenants : null, i.Origin.ToString());
 
     private static int Rank(string s) => s switch { "Interrupted" => 3, "Degraded" => 2, "Advisory" => 1, _ => 0 };
@@ -48,13 +50,14 @@ public static class HealthRules
     {
         var now = clock.UtcNow;
         var since = now - HistoryWindow;
-        // Who it affects is a JSON column, so the tenant is checked here, row by row: a limit before that would hide its incidents behind others'.
-        var incidents = new List<Incident>();
-        await foreach (var i in Published(db.Incidents.AsNoTracking(), now).Where(i => i.EndAt == null || i.EndAt >= since || i.StartAt >= since)
-            .OrderByDescending(i => i.StartAt).AsAsyncEnumerable().WithCancellation(ct))
+        var recent = Published(db.Incidents.AsNoTracking(), now).Where(i => i.EndAt == null || i.EndAt >= since || i.StartAt >= since);
+        if (tenantId is not null)
         {
-            if (tenantId is null || i.AppliesTo(tenantId)) incidents.Add(i);
+            // As Incident.AppliesTo.
+            var tenant = JsonSerializer.Serialize(new[] { tenantId });
+            recent = recent.Where(i => i.AffectedTenants == null || EF.Functions.JsonContains(i.AffectedTenants, tenant));
         }
+        var incidents = await recent.OrderByDescending(i => i.StartAt).ToListAsync(ct);
         var fresh = now - TimeSpan.FromSeconds(Math.Max(probeIntervalSeconds, 30) * 3);
         var probes = await db.ProbeResults.AsNoTracking().Where(p => p.CheckedAt >= fresh).ToListAsync(ct);
         var rows = Services(products).Select(s =>
@@ -67,8 +70,8 @@ public static class HealthRules
                 latest.Count > 0 ? latest.Max(p => p.CheckedAt) : null);
         }).ToList();
         return new HealthDto(rows,
-            incidents.Where(i => i.IsOpen).Select(i => ToDto(i, locale, operatorView)).ToList(),
-            incidents.Where(i => !i.IsOpen).Select(i => ToDto(i, locale, operatorView)).ToList(),
+            incidents.Where(i => i.IsOpen).Select(i => ToDto(i, locale, operatorView, true)).ToList(),
+            incidents.Where(i => !i.IsOpen).Select(i => ToDto(i, locale, operatorView, true)).ToList(),
             now);
     }
 }

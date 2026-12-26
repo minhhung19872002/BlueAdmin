@@ -315,6 +315,10 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.Operator)]
     public Task<HealthDto> Incidents(CancellationToken ct) => mediator.Send(new ListIncidentsForOperator(), ct);
 
+    [HttpGet("incidents/{id:guid}")]
+    [RequirePermission(Permission.Operator)]
+    public Task<IncidentDto> Incident(Guid id, CancellationToken ct) => mediator.Send(new GetIncidentForOperator(id), ct);
+
     [HttpPost("incidents")]
     [RequirePermission(Permission.Operator)]
     public Task<IncidentDto> CreateIncident([FromBody] IncidentInput body, CancellationToken ct) => mediator.Send(new CreateIncident(body), ct);

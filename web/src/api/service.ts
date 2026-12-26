@@ -26,7 +26,8 @@ export interface Incident {
   title: string;
   status: string;
   classification: string;
-  impact: string;
+  /** Only on an opened incident, not in the lists; the same for `updates`. */
+  impact: string | null;
   startAt: string;
   endAt: string | null;
   autoDetected: boolean;
@@ -34,7 +35,7 @@ export interface Incident {
   lastUpdatedAt: string;
   /** Organization = the cause is in the organization's own environment. */
   origin: 'Platform' | 'Organization';
-  updates: { at: string; text: string; status: string }[];
+  updates: { at: string; text: string; status: string }[] | null;
   affectedTenants: string[] | null;
 }
 
@@ -94,7 +95,8 @@ export interface SupportRequest {
   id: string;
   number: string;
   title: string;
-  description: string;
+  /** Only on an opened request, not in the lists. */
+  description: string | null;
   service: string;
   kind: string;
   severity: string;
@@ -312,6 +314,9 @@ export function useRenameTenant() {
 }
 
 export const useOperatorIncidents = () => useQuery({ queryKey: ['op-incidents'], queryFn: ({ signal }) => http.get<Health>('/api/operator/incidents', signal) });
+
+export const useOperatorIncident = (id: string | null) =>
+  useQuery({ queryKey: ['op-incidents', id], queryFn: ({ signal }) => http.get<Incident>(`/api/operator/incidents/${enc(id!)}`, signal), enabled: !!id });
 
 export function useOperatorIncidentActions() {
   const qc = useQueryClient();

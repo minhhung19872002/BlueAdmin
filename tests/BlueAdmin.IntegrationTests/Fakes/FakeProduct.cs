@@ -394,6 +394,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         return (jwt.Subject, jwt.GetClaim("tid").Value, null);
     }
 
+    /// <summary>People on one page of the adoption and mailbox reports: two, so readers have to follow the cursor (contract 10.2).</summary>
+    public int ReportPage { get; set; } = 2;
+
+    /// <summary>People on one page of the usage report: everyone, unless a test wants pages.</summary>
+    public int UsagePage { get; set; } = int.MaxValue;
+
     /// <summary>Feedback, or contacts, that go on for ever: more than any export takes.</summary>
     public bool EndlessFeedback { get; set; }
     public bool EndlessContacts { get; set; }
@@ -613,15 +619,17 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 // Two people a page, so readers have to follow the cursor (contract 10.2).
                 var owners = Mailboxes.Where(id => blueId.Data.Users.TryGetValue(id, out var u) && u.TenantId == tid).Order(StringComparer.Ordinal).ToList();
                 var skip = int.TryParse(ctx.Request.Query["cursor"], out var n) ? n : 0;
-                var rows = owners.Skip(skip).Take(2).Select(id => new Dictionary<string, object> { ["user"] = new { id, displayName = blueId.Data.Users[id].DisplayName, userPrincipalName = blueId.Data.Users[id].Upn }, ["storageUsed"] = 1024L }).ToList();
+                var rows = owners.Skip(skip).Take(ReportPage).Select(id => new Dictionary<string, object> { ["user"] = new { id, displayName = blueId.Data.Users[id].DisplayName, userPrincipalName = blueId.Data.Users[id].Upn }, ["storageUsed"] = 1024L }).ToList();
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "storageUsed", type = "bytes", label = "Storage" } }, rows,
-                    nextCursor = skip + 2 < owners.Count ? (skip + 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
+                    nextCursor = skip + ReportPage < owners.Count ? (skip + ReportPage).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
             }
             if (name == "usage")
             {
                 var users = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal).ToList();
-                var rows = users.Select(u => new Dictionary<string, object> { ["user"] = new { id = u.Id, displayName = u.DisplayName, userPrincipalName = WithoutAddress.Contains(u.Id) ? null : u.Upn }, ["bytes"] = 1024L * 1024 * (u.Upn.Length) }).ToList();
-                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "bytes", type = "bytes", label = "Storage" } }, rows, nextCursor = (string?)null }, ctx);
+                var from = int.TryParse(ctx.Request.Query["cursor"], out var skipped) ? skipped : 0;
+                var rows = users.Skip(from).Take(UsagePage).Select(u => new Dictionary<string, object> { ["user"] = new { id = u.Id, displayName = u.DisplayName, userPrincipalName = WithoutAddress.Contains(u.Id) ? null : u.Upn }, ["bytes"] = 1024L * 1024 * (u.Upn.Length) }).ToList();
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "bytes", type = "bytes", label = "Storage" } }, rows,
+                    nextCursor = users.Count - from > UsagePage ? (from + UsagePage).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
             }
             if (name == "experience")
             {
@@ -663,7 +671,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 }
                 var offset = int.TryParse(ctx.Request.Query["cursor"], out var o) ? o : 0;
                 var users = blueId.Data.Users;
-                var slice = people.OrderBy(x => x.Key, StringComparer.Ordinal).Skip(offset).Take(2).ToList();
+                var slice = people.OrderBy(x => x.Key, StringComparer.Ordinal).Skip(offset).Take(ReportPage).ToList();
                 var rows = slice.Select(x =>
                 {
                     var row = new Dictionary<string, object> { ["user"] = new { id = x.Key, displayName = users.TryGetValue(x.Key, out var u) ? u.DisplayName : x.Key, userPrincipalName = users.TryGetValue(x.Key, out var v) ? v.Upn : x.Key } };
@@ -671,7 +679,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                     if (LastActivity.TryGetValue(tid!, out var last)) row["lastActivityDate"] = last.GetValueOrDefault(x.Key)!;
                     return row;
                 }).ToList();
-                var next = offset + 2 < people.Count ? (offset + 2).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+                var next = offset + ReportPage < people.Count ? (offset + ReportPage).ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
                 var columns = new object[] { new { key = "user", type = "user", label = "User" } }.Concat(cats.Select(c => (object)new { key = c, type = "int", label = c }))
                     .Concat(LastActivity.ContainsKey(tid!) ? [new { key = "lastActivityDate", type = "date", label = "Last activity" }] : []).ToArray();
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns, rows, nextCursor = next }, ctx);

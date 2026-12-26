@@ -1144,6 +1144,7 @@
     "usage": {
       "concealed": "Names are hidden in usage reports for your organization, so one person's usage is not shown.",
       "noRow": "No activity in this period",
+      "partial": "Not found in the part of this report that was read. The report has more people than can be searched here: open it in Reports.",
       "none": "No product has per-person usage reports"
     },
     "addresses": {
@@ -1453,6 +1454,8 @@
     "assignProduct": "Assign",
     "groupHolder": "group",
     "noHolders": "Nobody",
+    "moreHolders_one": "Show {{count}} more",
+    "moreHolders_other": "Show {{count}} more",
     "tab": {
       "blueid": "BlueID roles",
       "products": "Product roles"

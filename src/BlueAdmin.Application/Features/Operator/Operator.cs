@@ -23,6 +23,10 @@ public sealed record DeskQuery(string? Status, string? Severity, string? Assigne
 
 public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<DeskQuery, Listed<SupportRequestDto>>
 {
+    /// <summary>As <see cref="SupportRules.IsOverdue"/>, in the database.</summary>
+    public static IQueryable<SupportRequest> Overdue(IQueryable<SupportRequest> q, DateTimeOffset now) =>
+        q.Where(x => x.FirstResponseAt == null && x.ResponseDueAt < now && (x.Status == SupportStatus.New || x.Status == SupportStatus.InProgress));
+
     public async Task<Listed<SupportRequestDto>> Handle(DeskQuery r, CancellationToken ct)
     {
         var q = db.SupportRequests.AsNoTracking().Where(x => x.DeletedAt == null);
@@ -56,8 +60,8 @@ public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
             q = q.Where(x => x.Number == term || EF.Functions.ILike(x.Title, "%" + term.Replace("%", "\\%", StringComparison.Ordinal) + "%"));
         }
         var now = clock.UtcNow;
-        // Both filters look at every request, not only at the ones that fit in the list. As SupportRules.IsOverdue:
-        if (r.OverdueOnly) q = q.Where(x => x.FirstResponseAt == null && x.ResponseDueAt < now && (x.Status == SupportStatus.New || x.Status == SupportStatus.InProgress));
+        // Both filters look at every request, not only at the ones that fit in the list.
+        if (r.OverdueOnly) q = Overdue(q, now);
         q = q.OrderBy(x => x.ResponseDueAt).ThenBy(x => x.CreatedAt);
         if (!r.NudgedOnly) return Listed.From((await q.Take(DeskQuery.Max + 1).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, true)), DeskQuery.Max);
         var never = new List<SupportNudge>();
@@ -200,8 +204,17 @@ public sealed class ListIncidentsForOperatorHandler(IBlueAdminDb db, IProductAdm
     {
         var view = await HealthRules.BuildAsync(db, products, clock, null, admin.Locale, settings.ProbeIntervalSeconds, true, ct);
         var scheduled = await db.Incidents.AsNoTracking().Where(i => i.DeletedAt == null && i.PublishAt > clock.UtcNow).ToListAsync(ct);
-        return view with { Open = [.. scheduled.Select(i => HealthRules.ToDto(i, admin.Locale, true)), .. view.Open] };
+        return view with { Open = [.. scheduled.Select(i => HealthRules.ToDto(i, admin.Locale, true, true)), .. view.Open] };
     }
+}
+
+/// <summary>One incident with its text and every update, scheduled ones too.</summary>
+public sealed record GetIncidentForOperator(Guid Id) : IRequest<IncidentDto>;
+
+public sealed class GetIncidentForOperatorHandler(IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetIncidentForOperator, IncidentDto>
+{
+    public async Task<IncidentDto> Handle(GetIncidentForOperator r, CancellationToken ct) =>
+        HealthRules.ToDto(await db.Incidents.AsNoTracking().FirstOrDefaultAsync(i => i.Id == r.Id && i.DeletedAt == null, ct) ?? throw AppException.NotFound("incident_not_found"), admin.Locale, true);
 }
 
 public sealed record CreateIncident(IncidentInput Input) : IRequest<IncidentDto>, IRetryOnConflict;
@@ -400,11 +413,13 @@ public sealed class GetPlatformOverviewHandler(IBlueAdminDb db, IProductAdmin pr
     {
         var now = clock.UtcNow;
         var health = await HealthRules.BuildAsync(db, products, clock, null, admin.Locale, settings.ProbeIntervalSeconds, true, ct);
-        var open = await db.SupportRequests.AsNoTracking().Where(x => x.DeletedAt == null && x.Status != SupportStatus.Closed && x.Status != SupportStatus.Resolved).ToListAsync(ct);
+        var open = db.SupportRequests.AsNoTracking().Where(x => x.DeletedAt == null && x.Status != SupportStatus.Closed && x.Status != SupportStatus.Resolved);
+        var commercial = await open.CountAsync(x => x.Kind == SupportKind.Commercial, ct);
+        var other = await open.CountAsync(x => x.Kind != SupportKind.Commercial, ct);
+        var overdue = await DeskQueryHandler.Overdue(open, now).CountAsync(ct);
         var tenants = blueIdAdmin.AdminApiEnabled
             ? SourceDto.From(Systems.BlueId, await blueIdAdmin.ListPlatformTenantsAsync(ct))
             : SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-02");
-        return new PlatformOverviewDto(health.Services, health.Open.Count, open.Count(x => x.Kind != SupportKind.Commercial), open.Count(x => SupportRules.IsOverdue(x, now)),
-            open.Count(x => x.Kind == SupportKind.Commercial), tenants, settings.PlatformAdminUrl);
+        return new PlatformOverviewDto(health.Services, health.Open.Count, other, overdue, commercial, tenants, settings.PlatformAdminUrl);
     }
 }

@@ -20,7 +20,7 @@ public sealed record NudgeEventDto(string Step, DateTimeOffset At, string? ByNam
 
 public sealed record NudgeDto(string Status, int Count, string? LastByName, DateTimeOffset LastAt, IReadOnlyList<NudgeEventDto> Timeline);
 
-public sealed record SupportRequestDto(Guid Id, string Number, string Title, string Description, string Service, string Kind, string Severity, string Status,
+public sealed record SupportRequestDto(Guid Id, string Number, string Title, string? Description, string Service, string Kind, string Severity, string Status,
     SupportContact Contact, string? AssignedToName, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, DateTimeOffset? ResponseDueAt, DateTimeOffset? FirstResponseAt,
     bool Overdue, string? Sku, int? Seats, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<SupportMessageDto>? Messages, string? TenantId, string? TenantName, string? AssignedTo, NudgeDto? Nudge);
 
@@ -41,8 +41,9 @@ public static class SupportRules
     public static bool IsOverdue(SupportRequest r, DateTimeOffset now) =>
         r.FirstResponseAt is null && r.ResponseDueAt is { } due && due < now && r.Status is SupportStatus.New or SupportStatus.InProgress;
 
+    /// <summary>A row of a list (<paramref name="messages"/> null) leaves out the description, up to 10,000 characters: only the opened request shows it.</summary>
     public static SupportRequestDto ToDto(SupportRequest r, DateTimeOffset now, IReadOnlyList<SupportMessage>? messages, bool operatorView) => new(
-        r.Id, r.Number, r.Title, r.Description, r.Service, r.Kind.ToString(), r.Severity.ToString(), r.Status.ToString(), r.Contact, r.AssignedToName,
+        r.Id, r.Number, r.Title, messages is null ? null : r.Description, r.Service, r.Kind.ToString(), r.Severity.ToString(), r.Status.ToString(), r.Contact, r.AssignedToName,
         r.CreatedAt, r.UpdatedAt, r.ResponseDueAt, r.FirstResponseAt, IsOverdue(r, now), r.Sku, r.Seats,
         r.Attachments.Select(a => new AttachmentDto(a.Id, a.FileName, a.ContentType, a.Size)).ToList(),
         messages?.OrderBy(m => m.CreatedAt).Select(m => new SupportMessageDto(m.Id, m.AuthorSide.ToString(), m.AuthorName, m.Body, m.CreatedAt)).ToList(),
@@ -345,7 +346,7 @@ public sealed class SuggestArticlesHandler(IBlueAdminDb db, ICurrentAdmin admin,
     {
         var words = (r.Q ?? "").Split([' ', ',', '.', ';', ':', '-', '/'], StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 3).Take(10).ToList();
         if (words.Count == 0) return [];
-        var posts = await PostRules.VisibleAsync(db, admin.TenantId, clock.UtcNow, ct);
+        var posts = await PostRules.Visible(db, admin.TenantId, clock.UtcNow).ToListAsync(ct);
         return posts
             .Select(p => (p, score: words.Count(w => p.Title.Values.Any(t => t.Contains(w, StringComparison.CurrentCultureIgnoreCase))) * 3
                 + words.Count(w => p.Body.Values.Any(t => t.Contains(w, StringComparison.CurrentCultureIgnoreCase)))))

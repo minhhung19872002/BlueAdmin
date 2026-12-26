@@ -146,6 +146,8 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.ToTable("probe_results", "health");
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             e.HasIndex(x => new { x.Service, x.Component, x.CheckedAt });
+            // The last few minutes of every service (health page, every minute) and the old ones to delete (every probe).
+            e.HasIndex(x => x.CheckedAt);
         });
         b.Entity<Post>(e =>
         {

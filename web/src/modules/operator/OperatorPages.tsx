@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Segmented, Select, Space, Spin, Statistic, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import {
   useOperatorIncidentActions,
+  useOperatorIncident,
   useOperatorIncidents,
   useOperatorPostActions,
   useOperatorPosts,
@@ -273,7 +274,8 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
     });
   const text = (en: string, vi?: string): Record<string, string> => (vi ? { en, vi } : { en });
   const rows = (view === 'open' ? list.data?.open : list.data?.history) ?? [];
-  const shown = [...(list.data?.open ?? []), ...(list.data?.history ?? [])].find((i) => i.id === openId);
+  const opened = useOperatorIncident(openId);
+  const shown = opened.data;
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
@@ -291,7 +293,9 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
       <Loaded query={list}>
       <IncidentTable me={me} rows={rows} loading={list.isFetching} label={t(`health.${view}`)} service={(v) => t(`systems.${v}`)} showTenants onOpen={(i) => setOpenId(i.id)} />
       </Loaded>
-      <Drawer open={!!shown} size={640} title={shown?.title} onClose={() => setOpenId(null)} destroyOnHidden>
+      <Drawer open={!!openId} size={640} title={shown?.title ?? t(opened.isError ? 'error.title' : 'app.loading')} onClose={() => setOpenId(null)} destroyOnHidden>
+        {openId && opened.isPending && <Spin />}
+        {opened.isError && !shown && <ErrorView error={opened.error} onRetry={() => void opened.refetch()} />}
         {shown && (
           <>
             {shown.isOpen && (
