@@ -120,44 +120,51 @@
       "users": {
         "title": "Người dùng",
         "body": "Thêm người, đặt lại mật khẩu, gán giấy phép.",
-        "count": "người dùng đang hoạt động",
+        "count_one": "người dùng đang hoạt động",
+        "count_other": "người dùng đang hoạt động",
         "add": "Thêm người dùng",
         "resetPassword": "Đặt lại mật khẩu"
       },
       "billing": {
         "title": "Thanh toán",
         "body": "Sản phẩm, số ghế và mức dùng giấy phép.",
-        "skus": "sản phẩm có giấy phép",
+        "skus_one": "sản phẩm có giấy phép",
+        "skus_other": "sản phẩm có giấy phép",
         "requests_other": "{{count}} yêu cầu giấy phép chờ trả lời",
         "requests_one": "{{count}} yêu cầu giấy phép chờ trả lời"
       },
       "domains": {
         "title": "Tên miền",
         "body": "Thêm tên miền và kiểm tra bản ghi DNS.",
-        "count": "tên miền",
+        "count_one": "tên miền",
+        "count_other": "tên miền",
         "unverified": "{{count}} chưa xác minh",
         "allVerified": "Đã xác minh hết"
       },
       "health": {
         "title": "Tình trạng dịch vụ",
         "body": "Trạng thái của từng dịch vụ Blue.",
-        "open": "vấn đề đang diễn ra",
+        "open_one": "vấn đề đang diễn ra",
+        "open_other": "vấn đề đang diễn ra",
         "allHealthy": "Mọi dịch vụ bình thường"
       },
       "messages": {
         "title": "Trung tâm tin nhắn",
         "body": "Thay đổi và thông báo cho tổ chức của bạn.",
-        "unread": "bài chưa đọc"
+        "unread_one": "bài chưa đọc",
+        "unread_other": "bài chưa đọc"
       },
       "recommended": {
         "title": "Việc nên làm",
         "body": "Những gì cần chú ý ở các sản phẩm.",
-        "count": "việc nên làm"
+        "count_one": "việc nên làm",
+        "count_other": "việc nên làm"
       },
       "support": {
         "title": "Hỗ trợ",
         "body": "Mở và theo dõi yêu cầu hỗ trợ.",
-        "open": "yêu cầu đang mở",
+        "open_one": "yêu cầu đang mở",
+        "open_other": "yêu cầu đang mở",
         "waiting": "{{count}} đang chờ bạn"
       },
       "setup": {
@@ -205,7 +212,7 @@
           "description": "Gia hạn ở BlueID trước khi ứng dụng không đăng nhập được."
         },
         "seatsFull": {
-          "title": "Một giấy phép đã dùng hết ghế",
+          "title": "Giấy phép {{item}} đã dùng hết ghế",
           "description": "Người mới chưa nhận được giấy phép này cho tới khi mua thêm hoặc giải phóng ghế."
         }
       }

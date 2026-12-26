@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { App, Button, Drawer, Input, Select, Space, Spin, Tag, Typography, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -24,10 +24,15 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
   const a = useSupportActions(operator);
   const [body, setBody] = useState('');
   const guard = useDiscardGuard(onClose);
+  const typed = useRef({ reply: false, session: false });
+  const mark = (part: 'reply' | 'session', on: boolean) => {
+    typed.current[part] = on;
+    if (typed.current.reply || typed.current.session) guard.changed();
+    else guard.clean();
+  };
   const write = (v: string) => {
     setBody(v);
-    if (v.trim()) guard.changed();
-    else guard.clean();
+    mark('reply', !!v.trim());
   };
   const r = request.data;
   const fail = (e: unknown) => void message.error(errorText(t, e));
@@ -42,7 +47,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
     );
 
   return (
-    <Drawer open size={760} onClose={canWrite ? guard.close : onClose} title={r ? `${r.number} · ${r.title}` : t(request.isError ? 'error.title' : 'app.loading')}>
+    <Drawer open size={760} onClose={canWrite || operator ? guard.close : onClose} title={r ? `${r.number} · ${r.title}` : t(request.isError ? 'error.title' : 'app.loading')}>
       {request.isPending && <Spin />}
       {request.isError && <ErrorView error={request.error} onRetry={() => void request.refetch()} />}
       {r && (
@@ -139,7 +144,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
               </Space>
             </Space>
           )}
-          {operator && <SupportSession me={me} id={id} />}
+          {operator && <SupportSession me={me} id={id} onTyped={(on) => mark('session', on)} />}
         </Space>
       )}
     </Drawer>

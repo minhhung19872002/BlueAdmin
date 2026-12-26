@@ -39,6 +39,7 @@ export function HelpPanel({ me }: { me: Me }) {
   const guard = useDiscardGuard(() => {
     setOpen(false);
     setAsked(false);
+    setQ("");
     setView("find");
   });
   const found = useSuggestions(q);

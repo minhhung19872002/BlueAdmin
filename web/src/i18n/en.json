@@ -120,44 +120,51 @@
       "users": {
         "title": "Users",
         "body": "Add people, reset passwords, assign licenses.",
-        "count": "active users",
+        "count_one": "active user",
+        "count_other": "active users",
         "add": "Add a user",
         "resetPassword": "Reset a password"
       },
       "billing": {
         "title": "Billing",
         "body": "Products, seats and license use.",
-        "skus": "licensed products",
+        "skus_one": "licensed product",
+        "skus_other": "licensed products",
         "requests_one": "{{count}} license request to answer",
         "requests_other": "{{count}} license requests to answer"
       },
       "domains": {
         "title": "Domains",
         "body": "Add a domain and check its DNS records.",
-        "count": "domains",
+        "count_one": "domain",
+        "count_other": "domains",
         "unverified": "{{count}} not verified",
         "allVerified": "All verified"
       },
       "health": {
         "title": "Service health",
         "body": "Status of every Blue service.",
-        "open": "active issues",
+        "open_one": "active issue",
+        "open_other": "active issues",
         "allHealthy": "All services healthy"
       },
       "messages": {
         "title": "Message center",
         "body": "Changes and announcements for your organization.",
-        "unread": "unread posts"
+        "unread_one": "unread post",
+        "unread_other": "unread posts"
       },
       "recommended": {
         "title": "Recommended actions",
         "body": "What needs attention across products.",
-        "count": "recommended actions"
+        "count_one": "recommended action",
+        "count_other": "recommended actions"
       },
       "support": {
         "title": "Support",
         "body": "Open and follow support requests.",
-        "open": "open requests",
+        "open_one": "open request",
+        "open_other": "open requests",
         "waiting": "{{count}} waiting for you"
       },
       "setup": {
@@ -205,8 +212,8 @@
           "description": "Renew them in BlueID before the applications stop signing in."
         },
         "seatsFull": {
-          "title": "All seats of a licence are used",
-          "description": "New people can't get this licence until seats are bought or freed."
+          "title": "All {{item}} seats are used",
+          "description": "New people can't get this license until seats are bought or freed."
         }
       }
     },

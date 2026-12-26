@@ -74,7 +74,7 @@ function UsersCard({ me }: { me: Me }) {
   if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Space orientation="vertical">
-      {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count')} /> : <SourceState result={q.data.users} onRetry={() => void q.refetch()} />}
+      {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count', { count: q.data.count ?? 0 })} /> : <SourceState result={q.data.users} onRetry={() => void q.refetch()} />}
       <Space wrap>
         {can(me, 'UsersWrite') && <Link to="/users?add=1">{t('home.cards.users.add')}</Link>}
         {can(me, 'UsersResetPassword') && <Link to="/users">{t('home.cards.users.resetPassword')}</Link>}
@@ -92,7 +92,7 @@ function BillingCard({ me }: { me: Me }) {
   const skus = q.data.products.flatMap((p) => p.skus);
   return (
     <Space orientation="vertical">
-      <Big value={skus.length} label={t('home.cards.billing.skus')} />
+      <Big value={skus.length} label={t('home.cards.billing.skus', { count: skus.length })} />
       {skus[0] && !skus[0].seats.ok && <SourceState result={skus[0].seats} onRetry={() => void q.refetch()} />}
       {waiting > 0 && <Link to="/billing/licenses?tab=requests">{t('home.cards.billing.requests', { count: waiting })}</Link>}
     </Space>
@@ -109,7 +109,7 @@ function DomainsCard() {
   const unverified = list.filter((d) => !d.verified).length;
   return (
     <Space orientation="vertical">
-      <Big value={list.length} label={t('home.cards.domains.count')} />
+      <Big value={list.length} label={t('home.cards.domains.count', { count: list.length })} />
       {unverified > 0 ? <Tag color="warning">{t('home.cards.domains.unverified', { count: unverified })}</Tag> : <Tag color="success">{t('home.cards.domains.allVerified')}</Tag>}
     </Space>
   );
@@ -123,7 +123,7 @@ function HealthCard() {
   const bad = q.data.services.filter((s) => s.status !== 'Operational');
   return (
     <Space orientation="vertical">
-      <Big value={q.data.open.length} label={t('home.cards.health.open')} />
+      <Big value={q.data.open.length} label={t('home.cards.health.open', { count: q.data.open.length })} />
       <Space wrap>
         {bad.length === 0 ? (
           <Tag color="success">{t('home.cards.health.allHealthy')}</Tag>
@@ -146,14 +146,14 @@ function MessagesCard({ me }: { me: Me }) {
   if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Space orientation="vertical" className="ba-full">
-      <Big value={q.data.unread} label={t('home.cards.messages.unread')} />
+      <Big value={q.data.unread} label={t('home.cards.messages.unread', { count: q.data.unread })} />
       <List
         size="small"
         dataSource={q.data.items.slice(0, 3)}
         renderItem={(p) => (
           <List.Item>
             <Link to={`/messages/${p.id}`}>{p.title}</Link>
-            <Typography.Text type="secondary">{formatDate(p.publishedAt, me.locale, me.timeZone)}</Typography.Text>
+            <Typography.Text type="secondary" className="ba-nowrap">{formatDate(p.publishedAt, me.locale, me.timeZone)}</Typography.Text>
           </List.Item>
         )}
       />
@@ -169,7 +169,7 @@ function RecommendedCard() {
   const open = q.data.recommendations.filter((r) => !r.dismissed);
   return (
     <Space orientation="vertical" className="ba-full">
-      <Big value={open.length} label={t('home.cards.recommended.count')} />
+      <Big value={open.length} label={t('home.cards.recommended.count', { count: open.length })} />
       <List
         size="small"
         dataSource={open.slice(0, 4)}
@@ -184,6 +184,7 @@ function RecommendedCard() {
                   {recText(t, r).title}
                 </Typography.Link>
               )}
+              <Typography.Text type="secondary">{r.productName}</Typography.Text>
             </Space>
           </List.Item>
         )}
@@ -200,7 +201,7 @@ function SupportCard() {
   const waiting = q.data.filter((r) => r.status === 'WaitingCustomer').length;
   return (
     <Space orientation="vertical">
-      <Big value={q.data.length} label={t('home.cards.support.open')} />
+      <Big value={q.data.length} label={t('home.cards.support.open', { count: q.data.length })} />
       {waiting > 0 && <Tag color="warning">{t('home.cards.support.waiting', { count: waiting })}</Tag>}
       <Link to="/support">{t('support.new')}</Link>
     </Space>
