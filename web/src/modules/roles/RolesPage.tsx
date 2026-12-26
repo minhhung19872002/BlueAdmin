@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
-import { CheckOutlined, CloseOutlined, DownloadOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles, type ProductRole, type Role, type RoleHolder } from '../../api/groups';
 import type { Source } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
@@ -124,9 +125,9 @@ export function RolesPage() {
             <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({})}>
               {t('roles.assign')}
             </GatedButton>
-            <Button icon={<DownloadOutlined />} href="/api/roles/export">
+            <ExportButton href="/api/roles/export">
               {t('roles.export')}
-            </Button>
+            </ExportButton>
             {tab === 'blueid' && (
               <Button disabled={comparing.length < 2} onClick={() => setShowCompare(true)}>
                 {t('roles.compare.button', { count: comparing.length })}

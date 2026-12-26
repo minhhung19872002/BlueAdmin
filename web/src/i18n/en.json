@@ -645,7 +645,8 @@
     "tenant_slug_taken": "Another organization has or had that name. Choose another one.",
     "outbound_token_required_for_new_url": "Enter the app's token: a new endpoint needs one.",
     "page_failed": "This page could not be opened. BlueAdmin may have been updated since you opened it; try again to load the latest version.",
-    "file_unreadable": "The file could not be read. If you changed it after choosing it, choose it again."
+    "file_unreadable": "The file could not be read. If you changed it after choosing it, choose it again.",
+    "export_too_many_rows": "There are too many rows for one file. Narrow the list with a filter or a search, then export again."
   },
   "page": {
     "notFound": "This page doesn't exist.",

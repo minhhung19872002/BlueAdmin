@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Popover, Space, Spin, Table, type TableColumnsType } from 'antd';
-import { DownloadOutlined, SettingOutlined } from '@ant-design/icons';
+import { SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import { activeUserDetailsCsvUrl, useActiveUserDetails, type ActiveUserRow } from '../../api/insights';
+import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
 import { SourceState } from '../../components/SourceState';
 import { keep, readHidden } from '../../lib/hiddenColumns';
@@ -82,9 +83,9 @@ export function ActiveUserDetails({ me, period }: { me: Me; period: string }) {
       ) : (
         <>
           <Space wrap>
-            <Button icon={<DownloadOutlined />} href={activeUserDetailsCsvUrl(period)}>
+            <ExportButton href={activeUserDetailsCsvUrl(period)}>
               {t('reports.exportCsv')}
-            </Button>
+            </ExportButton>
             <Popover
               trigger="click"
               title={t('reports.columns')}

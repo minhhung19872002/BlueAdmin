@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, DatePicker, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { ExportButton } from '../../components/ExportButton';
 import { Fact, Facts } from '../../components/Facts';
-import { DownloadOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
@@ -46,9 +46,9 @@ function AuditSearch({ me }: { me: Me }) {
       </Typography.Title>
       <div className="ba-command-row">
         <Space className="ba-toolbar ba-commands">
-          <Button icon={<DownloadOutlined />} href={`/api/audit/search/export.csv?${auditQuery(filter)}`}>
+          <ExportButton href={`/api/audit/search/export.csv?${auditQuery(filter)}`}>
             {t('reports.exportCsv')}
-          </Button>
+          </ExportButton>
         </Space>
       </div>
       <Form<FormValues>

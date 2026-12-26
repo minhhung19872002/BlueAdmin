@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
-import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useWhen } from "../../app/when";
 import { useNavigate, useParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import { can, type Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { ServicePlans } from '../../components/ServicePlans';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
@@ -32,7 +33,7 @@ export function GroupsPage({ me }: { me: Me }) {
   const [search, setSearch] = useState('');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [creating, setCreating] = useAddLink();
-  // Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center, docs/11 M-108): one list, no paging.
+  // Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center, docs/11 M-108).
   const [ownerless, setOwnerless] = useState(false);
   const list = useGroups(type, search, cursors[cursors.length - 1], ownerless);
   const data = list.data;
@@ -59,9 +60,9 @@ export function GroupsPage({ me }: { me: Me }) {
         <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>
           {t('groups.add')}
         </GatedButton>
-        <Button icon={<DownloadOutlined />} href={`/api/groups/export?${new URLSearchParams({ type, search, ownerless: String(ownerless) }).toString()}`}>
+        <ExportButton href={`/api/groups/export?${new URLSearchParams({ type, search, ...(ownerless ? { ownerless: 'true' } : {}) }).toString()}`}>
           {t('groups.export')}
-        </Button>
+        </ExportButton>
         <label className="ba-switch-label">
           <Switch
             size="small"

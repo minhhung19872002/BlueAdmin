@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { App, Button, Space, Table, Typography } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { ApiError, signInUrl } from '../../api/client';
 import { useCapabilities, useDeletedUsers, useUserMutations, type DeletedUser } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { SourceState } from '../../components/SourceState';
 import { errorText } from '../../components/Gated';
 import { Loaded } from '../../components/Loaded';
@@ -66,9 +66,9 @@ export function DeletedUsersPage({ me }: { me: Me }) {
               {selected.length > 0 ? t('users.deleted.restoreSelected', { count: selected.length }) : t('users.deleted.restoreNone')}
             </Button>
           )}
-          <Button icon={<DownloadOutlined />} href="/api/users/deleted/export">
+          <ExportButton href="/api/users/deleted/export">
             {t('users.deleted.export')}
-          </Button>
+          </ExportButton>
         </Space>
       )}
       <Loaded query={caps} />

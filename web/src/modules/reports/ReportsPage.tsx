@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Popover, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, SettingOutlined } from '@ant-design/icons';
+import { SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportColumn, type ReportDefinition } from '../../api/insights';
+import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
 import { SourceState } from '../../components/SourceState';
@@ -172,9 +173,9 @@ export function ReportsPage({ me }: { me: Me }) {
         {selected && <Link to="/reports">{t('reports.all')}</Link>}
         <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={def || byPerson ? selected : undefined} onChange={setSelected} options={options} />
         {def && product && name && (
-          <Button icon={<DownloadOutlined />} href={reportCsvUrl(product, name, usablePeriod)}>
+          <ExportButton href={reportCsvUrl(product, name, usablePeriod)}>
             {t('reports.exportCsv')}
-          </Button>
+          </ExportButton>
         )}
         {def && allColumns.length > 0 && (
           <Popover

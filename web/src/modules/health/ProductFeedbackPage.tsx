@@ -11,7 +11,6 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useWhen } from "../../app/when";
 import { useSearchParams } from "react-router-dom";
@@ -22,6 +21,7 @@ import {
   useProductFeedback,
   type FeedbackRow,
 } from "../../api/feedback";
+import { ExportButton } from "../../components/ExportButton";
 import { errorText } from "../../components/Gated";
 import { Fact, Facts } from "../../components/Facts";
 import { Loaded } from "../../components/Loaded";
@@ -110,9 +110,9 @@ export function ProductFeedbackPage() {
       />
       <div className="ba-command-row">
       <Space className="ba-toolbar ba-commands" wrap>
-        <Button icon={<DownloadOutlined />} href={feedbackExportUrl(days, kind, product)}>
+        <ExportButton href={feedbackExportUrl(days, kind, product)}>
           {t("feedback.export")}
-        </Button>
+        </ExportButton>
       </Space>
       <Space className="ba-toolbar" wrap>
         <Segmented

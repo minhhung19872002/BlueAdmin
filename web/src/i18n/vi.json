@@ -645,7 +645,8 @@
     "tenant_slug_taken": "Một tổ chức khác đang dùng hoặc từng dùng tên này. Hãy chọn tên khác.",
     "outbound_token_required_for_new_url": "Nhập token của ứng dụng: địa chỉ mới cần có token.",
     "page_failed": "Không mở được trang này. Có thể BlueAdmin đã được cập nhật sau khi bạn mở; hãy thử lại để tải phiên bản mới nhất.",
-    "file_unreadable": "Không đọc được tệp. Nếu bạn đã sửa tệp sau khi chọn, hãy chọn lại."
+    "file_unreadable": "Không đọc được tệp. Nếu bạn đã sửa tệp sau khi chọn, hãy chọn lại.",
+    "export_too_many_rows": "Có quá nhiều dòng cho một tệp. Hãy thu hẹp danh sách bằng bộ lọc hoặc ô tìm kiếm rồi xuất lại."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
