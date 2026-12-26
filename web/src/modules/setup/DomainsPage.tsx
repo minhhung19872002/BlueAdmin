@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain, type PlatformDomains } from '../../api/billing';
+import { ExportButton } from '../../components/ExportButton';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
@@ -229,9 +230,9 @@ function DomainRecords({ domain }: { domain: string }) {
         <Button icon={<ReloadOutlined />} onClick={() => void dns.refetch()} loading={dns.isFetching}>
           {t('users.refresh')}
         </Button>
-        <Button icon={<DownloadOutlined />} href={`/api/domains/${encodeURIComponent(domain)}/records.txt`} download>
+        <ExportButton href={`/api/domains/${encodeURIComponent(domain)}/records.txt`}>
           {t('domains.download')}
-        </Button>
+        </ExportButton>
         {caps && info && (
           <>
             {!info.verified && (

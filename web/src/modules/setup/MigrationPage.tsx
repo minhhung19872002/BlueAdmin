@@ -42,6 +42,7 @@ import {
   type Workload,
 } from "../../api/migration";
 import { useKeptForm } from "../../components/KeptForm";
+import { ExportLink } from "../../components/ExportButton";
 import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
@@ -1165,9 +1166,9 @@ function PersonReport({
       />
       </div>
       {person.jobId && person.failed > 0 && (
-        <a href={errorsCsvUrl(batchId, person.jobId)} download>
+        <ExportLink href={errorsCsvUrl(batchId, person.jobId)}>
           {t("migration.errorsCsv")}
-        </a>
+        </ExportLink>
       )}
       {r.unmappedTotal > 0 && (
         <>

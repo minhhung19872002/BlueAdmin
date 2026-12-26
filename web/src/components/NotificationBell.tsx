@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "../api/me";
 import { useNotifications } from "../api/service";
+import { ExportLink } from "./ExportButton";
 import { PushToggle, usePushState } from "./PushToggle";
 
 const running = (s: string) => s === "Queued" || s === "Running";
@@ -81,12 +82,12 @@ export function NotificationBell() {
                   running(o.state)
                     ? []
                     : [
-                        <a
+                        <ExportLink
                           key="csv"
                           href={`/api/operations/${encodeURIComponent(o.id)}/results.csv`}
                         >
                           {t("operation.download")}
-                        </a>,
+                        </ExportLink>,
                       ]
                 }
               >

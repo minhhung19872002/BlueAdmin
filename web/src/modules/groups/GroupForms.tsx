@@ -9,6 +9,7 @@ import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { groupChanges, groupFormValues, validGroupMailName } from '../../lib/groupForms';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { errorText } from '../../components/Gated';
 import { UserPicker, type UserOption } from '../../components/UserPicker';
 
@@ -41,6 +42,7 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
   const [owners, setOwners] = useState<UserOption[]>([]);
   const [people, setPeople] = useState<UserOption[]>([]);
   const [busy, setBusy] = useState(false);
+  const guard = useDiscardGuard(onClose);
   const dynamic = membership === 'DYNAMIC';
   const steps = ['basics', 'owners', 'members', 'settings', 'review'];
   // Fields checked before leaving each step.
@@ -97,11 +99,11 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
   const mail = v.type && v.type !== 'SECURITY' && v.mailLocalPart ? `${v.mailLocalPart}@${domainOrDefault(v.domain, defaultDomain) ?? ''}` : null;
 
   return (
-    <Drawer open size={640} onClose={onClose} title={t('groups.add')}>
+    <Drawer open size={640} onClose={guard.close} title={t('groups.add')}>
       <Steps size="small" current={step} className="ba-steps" items={steps.map((k) => ({ title: t(`groups.wizard.step.${k}`) }))} />
       <Loaded query={domains} />
       {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
-      <Form form={form} layout="vertical" preserve initialValues={{ type: 'SECURITY', membership: 'ASSIGNED', visibility: 'PUBLIC' }}>
+      <Form form={form} layout="vertical" preserve onValuesChange={guard.changed} initialValues={{ type: 'SECURITY', membership: 'ASSIGNED', visibility: 'PUBLIC' }}>
         {step === 0 && (
           <>
             <Form.Item name="type" label={t('groups.col.type')}>
@@ -148,7 +150,10 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
               value={owners.map((o) => o.value)}
               labels={owners}
               onChange={() => undefined}
-              onChangeOptions={setOwners}
+              onChangeOptions={(o) => {
+                setOwners(o);
+                guard.changed();
+              }}
             />
           </Form.Item>
         )}
@@ -163,7 +168,10 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
                 value={people.map((o) => o.value)}
                 labels={people}
                 onChange={() => undefined}
-                onChangeOptions={setPeople}
+                onChangeOptions={(o) => {
+                  setPeople(o);
+                  guard.changed();
+                }}
               />
             </Form.Item>
           ))}

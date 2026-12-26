@@ -11,6 +11,8 @@ import { OperatorIncidentsPage, OperatorPostsPage } from '../modules/operator/Op
 import { OrgMessageEditor } from '../modules/reports/OrgMessageEditor';
 import { DomainsPage } from '../modules/setup/DomainsPage';
 import { SupportPage } from '../modules/support/SupportPage';
+import { SupportThread } from '../modules/support/SupportThread';
+import { AddUserWizard } from '../modules/users/AddUserWizard';
 import { UserPanel } from '../modules/users/UserPanel';
 import { UsersPage } from '../modules/users/UsersPage';
 
@@ -123,6 +125,90 @@ describe('typed text in a drawer', () => {
     escape();
     await waitFor(() => expect(drawer()).toBeNull());
     expect(writes).toEqual([]);
+  }, 30_000);
+
+  it('is a reply to support: asks until it is sent or emptied', async () => {
+    const request = { id: 'r1', number: 'SR-1', title: 'Mail', description: 'x', service: 'MAIL', kind: 'Question', severity: 'C', status: 'New', contact: { name: 'A', email: 'a@b.test' }, createdAt: '2026-12-26T00:00:00Z', attachments: [], messages: [], nudge: null };
+    serve({ '/api/support/requests/r1': request });
+    const closed = vi.fn();
+    show(<SupportThread me={me} id="r1" operator={false} onClose={closed} />);
+    await screen.findByLabelText('Write a reply');
+    type('Write a reply', 'It started on Monday');
+    escape();
+    await answer(discard, 'Keep editing');
+    await waitFor(() => expect(titled(discard)).toBeNull());
+    expect(text('Write a reply')).toBe('It started on Monday');
+    expect(closed).not.toHaveBeenCalled();
+    type('Write a reply', '');
+    outside();
+    expect(closed).toHaveBeenCalledTimes(1);
+    type('Write a reply', 'Again');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(text('Write a reply')).toBe(''));
+    outside();
+    expect(closed).toHaveBeenCalledTimes(2);
+    expect(titled(discard)).toBeNull();
+  }, 30_000);
+
+  it.each([
+    ['/users', () => <UsersPage me={me} />, 'Add a user', 'Display name'],
+    ['/groups', () => <GroupsPage me={me} />, 'Add a group', 'Group name'],
+  ])('is asked about in the steps of %s, not when nothing was typed', async (path, page, title, label) => {
+    serve({ '/api/users/domains': ok([{ name: 'b.test', unicodeName: null, isDefault: true, verified: true }]) });
+    show(page(), `${path}?add=1`);
+    await question(title);
+    escape();
+    await waitFor(() => expect(titled(title)).toBeNull());
+    fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`${title}$`) })[0]!);
+    await question(title);
+    type(label, 'Typed');
+    escape();
+    await answer(discard, 'Keep editing');
+    await waitFor(() => expect(titled(discard)).toBeNull());
+    expect(text(label)).toBe('Typed');
+    fireEvent.click(drawer()!.querySelector('.ant-drawer-close')!);
+    await answer(discard, 'Discard');
+    await waitFor(() => expect(titled(title)).toBeNull());
+    expect(writes).toEqual([]);
+  }, 30_000);
+
+  it('is no longer asked about once the person was added, even when the question was open', async () => {
+    serve({
+      '/api/users/domains': ok([{ name: 'b.test', unicodeName: null, isDefault: true, verified: true }]),
+      '/api/users/license-options': { options: [], seats: ok([]) },
+      '/api/users/capabilities': { setPassword: yes, roles: yes },
+      '/api/users/u1/provisioning': [],
+    });
+    const reads = vi.mocked(fetch).getMockImplementation()!;
+    let finish!: () => void;
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      init?.method === 'POST'
+        ? new Promise((r) => {
+            finish = () => r(new Response(JSON.stringify({ user: { id: 'u1', displayName: 'An', userPrincipalName: 'an@b.test' }, steps: [], provisioningProducts: [], password: 'shown-once' }), { status: 200 }));
+          })
+        : reads(input, init),
+    );
+    const closed = vi.fn();
+    show(<AddUserWizard me={me} onClose={closed} onOpenUser={() => undefined} />);
+    const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`${name}$`) }));
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: /Next$/ }).disabled).toBe(false));
+    type('Display name', 'An');
+    type('User name', 'an');
+    await press('Next');
+    await screen.findByText(/Choose the products/);
+    await press('Next');
+    await screen.findByLabelText('Job title');
+    await press('Next');
+    await press('Finish adding');
+    await waitFor(() => expect(finish).toBeTruthy());
+    escape();
+    await question(discard);
+    finish();
+    await screen.findByText('shown-once');
+    await waitFor(() => expect(titled(discard)).toBeNull());
+    expect(closed).not.toHaveBeenCalled();
+    fireEvent.click(drawer()!.querySelector('.ant-drawer-close')!);
+    expect(closed).toHaveBeenCalledTimes(1);
   }, 30_000);
 
   it('asks in the message editor on an outside click and on Cancel, not when nothing was typed', async () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   App,
   Button,
@@ -29,9 +29,12 @@ import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { GroupPicker } from "../../components/GroupPicker";
 import { MemberPages } from "../../components/MemberPages";
-import { UserPicker } from "../../components/UserPicker";
+import { useKeptForm } from "../../components/KeptForm";
+import { UserPicker, type UserOption } from "../../components/UserPicker";
 
 const ROOT = "__root";
+
+type KeptUnitAdmin = { unitId: string; role?: string; person?: UserOption };
 
 /** Administrative units (admin center Roles › Administrative units, A-032): BlueID's organisational units. */
 export function OrgUnitsPage({ me }: { me: Me }) {
@@ -40,7 +43,11 @@ export function OrgUnitsPage({ me }: { me: Me }) {
   const list = useOrgUnits();
   const m = useOrgUnitMutations();
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const canAssignRoles = can(me, "RolesWrite");
+  // Giving a role in a unit asks for a fresh sign-in: the unit opens again with the role and person that were chosen.
+  const draft = useKeptForm<KeptUnitAdmin>("unit-admin");
+  const [resume, setResume] = useState(canAssignRoles ? draft.kept : undefined);
+  const [openId, setOpenId] = useState<string | null>(resume?.unitId ?? null);
   const [form] = Form.useForm<{ name: string; parentId?: string }>();
   const units = list.data?.units.value ?? [];
   const canEdit = list.data?.canEdit === true;
@@ -153,8 +160,14 @@ export function OrgUnitsPage({ me }: { me: Me }) {
         <OrgUnitDrawer
           id={openId}
           units={units}
-          canAssignRoles={can(me, "RolesWrite")}
-          onClose={() => setOpenId(null)}
+          canAssignRoles={canAssignRoles}
+          kept={resume}
+          notice={resume && draft.notice}
+          onLeave={draft.keep}
+          onClose={() => {
+            setOpenId(null);
+            setResume(undefined);
+          }}
           fail={fail}
         />
       )}
@@ -166,12 +179,20 @@ function OrgUnitDrawer({
   id,
   units,
   canAssignRoles,
+  kept,
+  notice,
+  onLeave,
   onClose,
   fail,
 }: {
   id: string;
   units: OrgUnitRow[];
   canAssignRoles: boolean;
+  /** The role and person chosen before a fresh sign-in. */
+  kept?: KeptUnitAdmin;
+  notice: ReactNode;
+  /** Called with them just before going to sign in again. */
+  onLeave: (v: KeptUnitAdmin) => void;
   onClose: () => void;
   fail: (e: unknown) => void;
 }) {
@@ -182,8 +203,12 @@ function OrgUnitDrawer({
   const m = useOrgUnitMutations();
   const [people, setPeople] = useState<string[]>([]);
   const [group, setGroup] = useState<string>();
-  const [role, setRole] = useState<string>();
-  const [adminId, setAdminId] = useState<string>();
+  const [role, setRole] = useState(kept?.role);
+  const [person, setPerson] = useState(kept?.person);
+  const failRole = (e: unknown) => {
+    if (e instanceof ApiError && e.code === "reauth_required" && (role || person)) onLeave({ unitId: id, role, person });
+    fail(e);
+  };
   const data = d.data;
   const canEdit = data?.canEdit === true;
   // A unit cannot move under itself or one of its own units.
@@ -209,6 +234,7 @@ function OrgUnitDrawer({
       destroyOnHidden
       loading={d.isPending}
     >
+      {(role || person) && notice}
       <Loaded query={d} />
       {data && (
         <>
@@ -452,20 +478,22 @@ function OrgUnitDrawer({
                 }))}
               />
               <UserPicker
-                value={adminId}
-                onChange={setAdminId}
+                value={person?.value}
+                labels={person && [person]}
+                onChange={() => undefined}
+                onChangeOptions={(o) => setPerson(o[0])}
                 label={t("orgUnits.adminPerson")}
               />
               <Button
-                disabled={!role || !adminId}
+                disabled={!role || !person}
                 loading={m.assignAdmin.isPending}
                 onClick={() =>
                   void m.assignAdmin
-                    .mutateAsync({ id, role: role!, userId: adminId! })
+                    .mutateAsync({ id, role: role!, userId: person!.value })
                     .then(() => {
                       setRole(undefined);
-                      setAdminId(undefined);
-                    }, fail)
+                      setPerson(undefined);
+                    }, failRole)
                 }
               >
                 {t("orgUnits.assign")}
@@ -488,7 +516,7 @@ function OrgUnitDrawer({
                           cancelText={t("home.cancel")}
                           okButtonProps={{ danger: true }}
                           onConfirm={() =>
-                            m.removeAdmin.mutateAsync(a.assignmentId).catch(fail)
+                            m.removeAdmin.mutateAsync(a.assignmentId).catch(failRole)
                           }
                         >
                           <Button

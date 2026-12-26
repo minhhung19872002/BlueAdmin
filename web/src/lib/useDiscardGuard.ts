@@ -17,14 +17,14 @@ export function useDiscardGuard(onClose: () => void) {
   }, []);
   const clean = useCallback(() => {
     dirty.current = false;
+    // Asked while the save was still running: there is nothing left to discard.
+    question.current?.destroy();
+    question.current = null;
   }, []);
   // The form is gone (saved, or another page): so is the question.
   useEffect(() => () => question.current?.destroy(), []);
   const done = () => {
-    dirty.current = false;
-    // Asked while the save was still running: there is nothing left to discard.
-    question.current?.destroy();
-    question.current = null;
+    clean();
     onClose();
   };
   const close = () => {

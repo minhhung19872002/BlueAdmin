@@ -13,6 +13,7 @@ import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { errorText } from '../../components/Gated';
 import { Loaded, pickerText } from '../../components/Loaded';
 import { reasonText } from '../../lib/reasonText';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { countryCode, countryCodePattern, followName, joinedName, localPartPattern } from '../../lib/userForm';
 import { ProvisioningList } from './ProvisioningList';
 
@@ -42,6 +43,12 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   // Back from a fresh sign-in (giving a role needs one): continue at the review, or at the password when one was typed.
   const [draft] = useState(() => (template ? undefined : readDraft()));
   useEffect(dropDraft, []);
+  const guard = useDiscardGuard(onClose);
+  const { changed } = guard;
+  // What came back from the sign-in was typed too.
+  useEffect(() => {
+    if (draft) changed();
+  }, [draft, changed]);
   const [step, setStep] = useState(draft?.basics.passwordMode === 'auto' ? 3 : 0);
   const [basics, setBasics] = useState<Basics | undefined>(draft?.basics);
   // A template fills licences and profile; the admin can still change everything before creating.
@@ -109,6 +116,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
       roles,
       password: { mode: basics.passwordMode, value: basics.password, forceChange: basics.forceChange },
     });
+    guard.clean();
     setResult(r);
     setStep(4);
   };
@@ -164,15 +172,16 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   const steps = ['basics', ...(inUnits ? [] : ['licenses']), 'profile', 'review', 'done'].map((k) => ({ title: t(`users.wizard.step.${k}`) }));
 
   return (
-    <Drawer open size={720} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={onClose} mask={{ closable: !result?.password }} destroyOnHidden>
+    <Drawer open size={720} title={template ? t('users.templates.addFrom', { name: template.name }) : t('users.add')} onClose={guard.close} mask={{ closable: !result?.password }} destroyOnHidden>
       <Steps size="small" current={inUnits && step > 0 ? step - 1 : step} items={steps} className="ba-steps" />
       {step === 0 && (
         <Form<Basics>
           form={basicsForm}
           layout="vertical"
           initialValues={basics ?? { domain: defaultDomain, passwordMode: 'auto', forceChange: true }}
-          onValuesChange={(changed, all) => {
-            if (!('givenName' in changed || 'familyName' in changed)) return;
+          onValuesChange={(values, all) => {
+            changed();
+            if (!('givenName' in values || 'familyName' in values)) return;
             const made = joinedName(all.familyName, all.givenName);
             basicsForm.setFieldValue('displayName', followName(all.displayName, madeName.current, made));
             madeName.current = made;
@@ -260,7 +269,10 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           <Checkbox.Group
             className="ba-vertical"
             value={licenses}
-            onChange={(v) => setLicenses(v as string[])}
+            onChange={(v) => {
+              setLicenses(v as string[]);
+              changed();
+            }}
             options={(options.data?.options ?? []).map((o) => {
               // Seats left as BlueID counts them (contract 1.23, B-11); none left → cannot be chosen.
               const sub = options.data?.seats.value?.find((s) => s.sku === o.sku);
@@ -285,7 +297,10 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
             .map((o) => (
               <div key={o.sku} className="ba-gap">
                 {!!plansOf(o.sku)?.length && <Typography.Text strong>{t('billing.apps.of', { name: o.productName ?? o.product })}</Typography.Text>}
-                <ServicePlans name={o.productName ?? o.product} plans={plansOf(o.sku)} off={plansOff[o.sku] ?? []} onChange={(off) => setPlansOff((p) => ({ ...p, [o.sku]: off }))} />
+                <ServicePlans name={o.productName ?? o.product} plans={plansOf(o.sku)} off={plansOff[o.sku] ?? []} onChange={(off) => {
+                  setPlansOff((p) => ({ ...p, [o.sku]: off }));
+                  changed();
+                }} />
               </div>
             ))}
           <Space className="ba-gap">
@@ -301,6 +316,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
           form={profileForm}
           layout="vertical"
           initialValues={profile}
+          onValuesChange={changed}
           onFinish={(v) => {
             setProfile(v);
             setStep(3);
@@ -316,7 +332,10 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
                 aria-label={t('users.wizard.roles')}
                 placeholder={t('users.wizard.noRoles')}
                 value={roles}
-                onChange={setRoles}
+                onChange={(v) => {
+                  setRoles(v);
+                  changed();
+                }}
                 options={roleList.data.roles
                   .filter((r) => !r.privileged || can(me, 'RolesWriteGlobal'))
                   .map((r) => ({ value: r.code, label: roleName(r.code) }))}

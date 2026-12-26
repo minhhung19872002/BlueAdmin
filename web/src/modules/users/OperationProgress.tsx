@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Modal, Progress, Table, Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useOperation, type OperationItem } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { Loaded } from '../../components/Loaded';
 import { reasonText } from '../../lib/reasonText';
 
@@ -24,9 +25,9 @@ export function OperationProgress({ id, onClose, itemLabel, itemReason }: { id: 
       title={o ? t(`operation.kind.${o.kind}`, { defaultValue: o.kind }) : t(op.isError ? 'error.title' : 'app.loading')}
       onCancel={onClose}
       footer={[
-        <Button key="csv" href={`/api/operations/${id}/results.csv`} disabled={running}>
+        <ExportButton key="csv" icon={null} href={`/api/operations/${id}/results.csv`} disabled={running}>
           {t('operation.download')}
-        </Button>,
+        </ExportButton>,
         <Button key="close" type="primary" onClick={onClose}>
           {t('common.close')}
         </Button>,

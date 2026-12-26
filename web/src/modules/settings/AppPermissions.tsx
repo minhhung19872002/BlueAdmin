@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   App,
   Button,
@@ -24,9 +24,12 @@ import {
 } from "../../api/apps";
 import { ApiError, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
+import { useKeptForm } from "../../components/KeptForm";
 import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { BlockApp } from "./BlockedApps";
+
+type KeptConsent = { applicationId: string; scopes: string[] };
 
 /**
  * Integrated apps › other publishers' apps and the permissions granted to apps (A-066; BlueID 1.18 `applications/external`,
@@ -40,7 +43,14 @@ export function AppPermissions() {
   const m = useAppPermissionMutations();
   const catalog = useQueryClient();
   const [adding, setAdding] = useState(false);
-  const [granting, setGranting] = useState<ExternalApp | null>(null);
+  // Consent for everyone asks for a fresh sign-in: the form opens again with the permissions that were typed.
+  const draft = useKeptForm<KeptConsent>("app-consent");
+  const [resume, setResume] = useState(draft.kept);
+  const [picked, setPicked] = useState<ExternalApp | null>(null);
+  const setGranting = (a: ExternalApp | null) => {
+    setResume(undefined);
+    setPicked(a);
+  };
   const [blocking, setBlocking] = useState<ExternalApp | null>(null);
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.code === "reauth_required")
@@ -49,6 +59,9 @@ export function AppPermissions() {
   };
   const d = data.data;
   if (!d) return <Loaded query={data}><Spin /></Loaded>;
+  const granting =
+    picked ??
+    (d.canEdit && resume ? (d.external.value?.find((a) => a.applicationId === resume.applicationId) ?? null) : null);
   return (
     <>
       <Loaded query={data} />
@@ -265,8 +278,14 @@ export function AppPermissions() {
       {granting && (
         <GrantConsent
           app={granting}
+          kept={picked ? undefined : resume?.scopes}
+          notice={picked ? null : draft.notice}
           onClose={() => setGranting(null)}
-          onError={fail}
+          onError={(e, scopes) => {
+            if (e instanceof ApiError && e.code === "reauth_required")
+              draft.keep({ applicationId: granting.applicationId, scopes });
+            fail(e);
+          }}
         />
       )}
     </>
@@ -329,12 +348,17 @@ const commonScopes = ["openid", "profile", "email", "offline_access"];
 
 function GrantConsent({
   app,
+  kept,
+  notice,
   onClose,
   onError,
 }: {
   app: ExternalApp;
+  /** Typed before a fresh sign-in. */
+  kept?: string[];
+  notice: ReactNode;
   onClose: () => void;
-  onError: (e: unknown) => void;
+  onError: (e: unknown, scopes: string[]) => void;
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
@@ -352,7 +376,7 @@ function GrantConsent({
       .then(() => {
         void message.success(t("apps.consent.granted_one"));
         onClose();
-      }, onError);
+      }, (e: unknown) => onError(e, v.scopes));
   };
   return (
     <Modal
@@ -363,11 +387,12 @@ function GrantConsent({
       okText={t("apps.consent.grant")}
       confirmLoading={m.grant.isPending}
     >
+      {notice}
       <Typography.Paragraph>{t("apps.consent.grantHelp")}</Typography.Paragraph>
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ scopes: ["openid", "profile"] }}
+        initialValues={{ scopes: kept ?? ["openid", "profile"] }}
       >
         <Form.Item
           name="scopes"

@@ -12,11 +12,14 @@ import '../i18n';
 import { keepForm, looksSecret, readKeptForm } from '../lib/keptForm';
 import { DirectorySyncPage } from '../modules/health/DirectorySyncPage';
 import { OrgUnitsPage } from '../modules/roles/OrgUnitsPage';
+import { RolesPage } from '../modules/roles/RolesPage';
+import { AppPermissions } from '../modules/settings/AppPermissions';
 import { GuestInvitationsForm } from '../modules/settings/GuestInvitationsForm';
 import { ProfileCardForm } from '../modules/settings/ProfileCardForm';
 import { SecurityPage } from '../modules/settings/SecurityPage';
 import { SelfServiceResetForm } from '../modules/settings/SelfServiceResetForm';
 import { MigrationPage } from '../modules/setup/MigrationPage';
+import { UserPanel } from '../modules/users/UserPanel';
 
 const me = { sub: 'ann', locale: 'en', timeZone: 'UTC', permissions: [] } as unknown as Me;
 const can = (...permissions: string[]) => ({ ...me, permissions }) as Me;
@@ -277,4 +280,127 @@ describe('what is typed survives a fresh sign-in', () => {
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes[1]!.body).toEqual({ name: 'New name' });
   }, 30_000);
+
+  const zoe = { id: 'u1', displayName: 'Zoe', userPrincipalName: 'zoe@acme.test', accountEnabled: true, accountType: 'MEMBER', addresses: [], createdAt: '2026-01-01T00:00:00Z' };
+  const yes = { available: true, awaitingRequest: null };
+  const role = (code: string) => ({ code, displayName: code, description: null, privileged: false, permissions: [], holders: ok([]) });
+  const roles = {
+    roles: [role('HELPDESK_ADMIN'), role('USER_ADMIN')], myRoles: [], assign: yes, scopeByOrgUnit: yes,
+    productRoles: ok([{ product: 'MAIL', resource: 'r', resourceId: 'p1', code: 'archivist', displayName: 'Archivist', description: null, assignableTo: ['USER'], holders: ok([]) }]),
+  };
+  const pick = async (box: HTMLElement, text: string, option: string) => {
+    fireEvent.mouseDown(box);
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.click(await screen.findByText(option, { selector: '.ant-select-item-option-content' }));
+  };
+  const zoeText = 'Zoe (zoe@acme.test)';
+
+  it('a role being given on the roles page, of BlueID and of a product', async () => {
+    let fresh = false;
+    const writes = serve((method, url) => (method !== 'GET' ? (fresh ? [200, {}] : reauth) : url.startsWith('/api/users?') ? [200, { users: ok([zoe]) }] : [200, roles]));
+    open(<RolesPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign a role' }));
+    let form = within(await screen.findByRole('dialog'));
+    await pick(form.getByRole('combobox', { name: 'Role' }), 'Help', 'Helpdesk administrator');
+    await pick(form.getByRole('combobox', { name: 'Person' }), 'zo', zoeText);
+    fireEvent.click(form.getByRole('button', { name: 'Assign' }));
+    await waitFor(() => expect(stored()).toContain('HELPDESK_ADMIN'));
+
+    fresh = true;
+    open(<RolesPage />);
+    form = within(await screen.findByRole('dialog'));
+    expect(form.getByText(back)).toBeTruthy();
+    expect(form.getByText('Helpdesk administrator')).toBeTruthy();
+    expect(form.getByText(zoeText)).toBeTruthy();
+    expect(sessionStorage.length).toBe(0);
+    fireEvent.click(form.getByRole('button', { name: 'Assign' }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]!.body).toEqual({ role: 'HELPDESK_ADMIN', userId: 'u1' });
+
+    keepForm('assign-role', 'ann', { product: { resourceId: 'p1', code: 'archivist' }, person: { value: 'u1', label: zoeText } });
+    open(<RolesPage />);
+    form = within(await screen.findByRole('dialog', { name: /Archivist/ }));
+    fireEvent.click(form.getByRole('button', { name: 'Assign' }));
+    await waitFor(() => expect(writes).toHaveLength(3));
+    expect(writes[2]!.body).toEqual({ resourceId: 'p1', role: 'archivist', userId: 'u1' });
+
+    // A role that is gone meanwhile: nothing opens.
+    keepForm('assign-role', 'ann', { product: { resourceId: 'p1', code: 'gone' }, person: { value: 'u1', label: zoeText } });
+    open(<RolesPage />);
+    await screen.findByText('Archivist');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }, 60_000);
+
+  it('a role being given in a unit', async () => {
+    const unit = { id: 'o1', parentId: null, name: 'Branch', path: 'Branch' };
+    const admin = can('RolesWrite');
+    let fresh = false;
+    const writes = serve((method, url) => {
+      if (method !== 'GET') return fresh ? [200, {}] : reauth;
+      if (url.startsWith('/api/users?')) return [200, { users: ok([zoe]) }];
+      if (url === '/api/org-units') return [200, { units: ok([unit]), canEdit: true }];
+      return [200, { unit, members: ok([]), membersNextCursor: null, admins: ok([]), scopableRoles: ['HELPDESK_ADMIN'], canEdit: false, groups: ok([]), moreGroups: false, canEditGroups: false }];
+    });
+    open(<OrgUnitsPage me={admin} />, { as: admin });
+    fireEvent.click(await screen.findByRole('button', { name: 'Branch' }));
+    await pick(await screen.findByRole('combobox', { name: 'Role' }), '', 'Helpdesk administrator');
+    await pick(screen.getByRole('combobox', { name: 'Person' }), 'zo', zoeText);
+    press('Assign');
+    await waitFor(() => expect(stored()).toContain('HELPDESK_ADMIN'));
+
+    fresh = true;
+    open(<OrgUnitsPage me={admin} />, { as: admin });
+    expect(await screen.findByText(zoeText)).toBeTruthy();
+    expect(screen.getByText(back)).toBeTruthy();
+    press('Assign');
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]!.body).toEqual({ role: 'HELPDESK_ADMIN', userId: 'u1' });
+  }, 60_000);
+
+  it('a role being given from a person, for that person only', async () => {
+    const admin = can('UsersRead', 'RolesWrite');
+    serve((method, url) => {
+      if (method !== 'GET') return reauth;
+      if (url === '/api/roles') return [200, roles];
+      const id = /^\/api\/users\/(u\d)$/.exec(url)?.[1];
+      return id ? [200, { user: { ...zoe, id }, eTag: 'e', manager: ok(null), directReports: ok([]), groups: ok([]), licenses: ok([]), roles: ok([]), signIns: ok([]), products: [] }] : undefined;
+    });
+    const panel = (id: string) => open(<UserPanel me={admin} id={id} onClose={() => undefined} />, { as: admin });
+    panel('u1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage roles' }));
+    await pick(await screen.findByRole('combobox', { name: 'Choose a role' }), '', 'Helpdesk administrator');
+    press('Assign');
+    await waitFor(() => expect(stored()).toContain('HELPDESK_ADMIN'));
+    const kept = { ...sessionStorage };
+
+    panel('u1');
+    expect(await screen.findByText(back)).toBeTruthy();
+    expect(await screen.findByText('Helpdesk administrator')).toBeTruthy();
+
+    Object.entries(kept).forEach(([k, v]) => sessionStorage.setItem(k, String(v)));
+    panel('u2');
+    await screen.findByRole('button', { name: 'Manage roles' });
+    expect(screen.queryByText(back)).toBeNull();
+  }, 60_000);
+
+  it('permissions being granted to an app', async () => {
+    let fresh = false;
+    const app = { applicationId: 'a1', name: 'Planner', clientId: 'c1', publisher: null, addedAt: '2026-01-01T00:00:00Z' };
+    const writes = serve((method) => (method === 'GET' ? [200, { external: ok([app]), consents: ok([]), canEdit: true }] : fresh ? [200, {}] : reauth));
+    open(<AppPermissions />);
+    fireEvent.click((await screen.findAllByRole('button', { name: /Planner/ }))[0]!);
+    let form = within(await screen.findByRole('dialog'));
+    const scopes = form.getByRole('combobox');
+    fireEvent.change(scopes, { target: { value: 'tasks.read ' } });
+    fireEvent.click(form.getAllByRole('button').at(-1)!);
+    await waitFor(() => expect(stored()).toContain('tasks.read'));
+
+    fresh = true;
+    open(<AppPermissions />);
+    form = within(await screen.findByRole('dialog'));
+    expect(form.getByText(back)).toBeTruthy();
+    fireEvent.click(form.getAllByRole('button').at(-1)!);
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]!.body).toMatchObject({ applicationId: 'a1', scopes: ['openid', 'profile', 'tasks.read'] });
+  }, 60_000);
 });

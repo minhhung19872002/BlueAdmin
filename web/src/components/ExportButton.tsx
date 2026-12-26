@@ -7,10 +7,10 @@ import { saveBlob } from '../lib/download';
 import { errorText } from './Gated';
 
 /**
- * Downloads a file the server makes. It stays a link (open in a new tab, copy the address), but a plain click fetches the file,
+ * A click on a link to a file the server makes. It stays a link (open in a new tab, copy the address), but a plain click fetches the file,
  * so a refusal is a message on this page and not raw JSON in place of it.
  */
-export function ExportButton({ href, children }: { href: string; children: ReactNode }) {
+function useDownload(href: string) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const [loading, setLoading] = useState(false);
@@ -37,9 +37,25 @@ export function ExportButton({ href, children }: { href: string; children: React
     void save();
   };
 
+  return { loading, onClick };
+}
+
+/** A file as a button; `icon` null for one without an icon. */
+export function ExportButton({ href, icon = <DownloadOutlined />, disabled, children }: { href: string; icon?: ReactNode; disabled?: boolean; children: ReactNode }) {
+  const { loading, onClick } = useDownload(href);
   return (
-    <Button icon={<DownloadOutlined />} href={href} loading={loading} aria-busy={loading} onClick={onClick}>
+    <Button icon={icon} href={href} disabled={disabled} loading={loading} aria-busy={loading} onClick={onClick}>
       {children}
     </Button>
+  );
+}
+
+/** A file as a link in the text. */
+export function ExportLink({ href, children }: { href: string; children: ReactNode }) {
+  const { loading, onClick } = useDownload(href);
+  return (
+    <a href={href} aria-busy={loading} onClick={onClick}>
+      {children}
+    </a>
   );
 }
