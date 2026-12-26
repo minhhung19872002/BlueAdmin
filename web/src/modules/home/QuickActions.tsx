@@ -59,7 +59,7 @@ export function QuickActions({ me }: { me: Me }) {
           title={t("home.quick.resetPassword")}
           okText={t("home.quick.next")}
           okButtonProps={{
-            disabled: chosen.length === 0 || chosen.length > 20,
+            disabled: chosen.length === 0 || chosen.length > 40,
           }}
           cancelText={t("home.cancel")}
           onCancel={() => setPicking(false)}

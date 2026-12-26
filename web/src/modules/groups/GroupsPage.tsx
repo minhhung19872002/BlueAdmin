@@ -8,6 +8,7 @@ import { can, type Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
 import { ServicePlans } from '../../components/ServicePlans';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
+import { GroupMail } from './GroupMail';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { SourceState } from '../../components/SourceState';
 import { Fact, Facts } from '../../components/Facts';
@@ -326,6 +327,11 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                 ),
               },
               {
+                key: 'mail',
+                label: t('groups.mail.tab'),
+                children: <GroupMail id={id} name={d.group.displayName} canEdit={can(me, 'GroupsWrite')} />,
+              },
+              {
                 key: 'licenses',
                 label: t('groups.licenses'),
                 children: (
@@ -372,7 +378,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                   </Space>
                 ),
               },
-            ].filter((i) => wholeOrg || i.key !== 'licenses')}
+            ].filter((i) => (wholeOrg || (i.key !== 'licenses' && i.key !== 'mail')) && (i.key !== 'mail' || !!d.group.mail))}
           />
           {editing && <EditGroupModal group={d.group} onClose={() => setEditing(false)} />}
         </>

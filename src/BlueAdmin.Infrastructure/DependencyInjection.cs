@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<BlueAdmin.Application.Features.Users.UserPages>();
         services.AddScoped<IProductAdmin, ProductAdmin>();
         services.AddScoped<IMailContacts, MailContacts>();
+        services.AddScoped<IMailGroups, MailGroups>();
         services.AddScoped<IMailMigration, MailMigration>();
         services.AddScoped<IDriveSites, DriveSites>();
         services.AddScoped<BlueAdmin.Application.Integrations.Billing.IBillingProvider, Integrations.Billing.BillingProvider>();

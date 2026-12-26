@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Checkbox, Form, Input, Modal, Radio, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Form, Input, Modal, Radio, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useUserMutations } from '../../api/users';
 import { ApiError, signInUrl } from '../../api/client';
@@ -36,11 +36,27 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
 
   if (shown) {
     return (
-      <Modal open title={t('users.resetPw.title', { name })} onOk={onClose} onCancel={onClose} okText={t('users.resetPw.close')} cancelButtonProps={{ hidden: true }} destroyOnHidden>
-        <Alert type="warning" showIcon title={t('users.resetPw.once')} className="ba-gap" />
-        <Typography.Paragraph copyable={{ text: shown }} code>
-          {shown}
-        </Typography.Paragraph>
+      <Modal
+        open
+        title={t('users.resetPw.title', { name })}
+        onOk={onClose}
+        onCancel={onClose}
+        okText={t('users.resetPw.close')}
+        footer={(_, { OkBtn }) => (
+          <>
+            <Button onClick={() => window.print()}>{t('users.wizard.print')}</Button>
+            <OkBtn />
+          </>
+        )}
+        destroyOnHidden
+      >
+        <div className="ba-print-area">
+          <Alert type="warning" showIcon title={t('users.resetPw.once')} className="ba-gap" />
+          <Typography.Paragraph strong>{name}</Typography.Paragraph>
+          <Typography.Paragraph copyable={{ text: shown }} code>
+            {shown}
+          </Typography.Paragraph>
+        </div>
       </Modal>
     );
   }

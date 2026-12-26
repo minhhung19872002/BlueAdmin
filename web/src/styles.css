@@ -635,6 +635,27 @@ body,
   .ba-print-area .ba-no-print * {
     visibility: hidden;
   }
+  /* A dialog is as tall as the screen: let it run over as many sheets as it needs. */
+  body:has(.ant-modal .ba-print-area) {
+    overflow: visible !important;
+  }
+  body:has(.ant-modal .ba-print-area) #root,
+  .ant-modal:has(.ba-print-area) .ant-typography-copy {
+    display: none;
+  }
+  .ant-modal-wrap:has(.ba-print-area) {
+    position: static;
+    overflow: visible;
+  }
+  /* Ant Design moves the dialog down after it is laid out: page breaks would then cut through a row. */
+  .ant-modal:has(.ba-print-area),
+  .ant-modal:has(.ba-print-area) * {
+    position: static;
+    inset: auto;
+  }
+  .ba-print-area tr {
+    break-inside: avoid;
+  }
 }
 
 .ba-trail {

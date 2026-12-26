@@ -207,7 +207,7 @@
       "addGroup": "Add a group",
       "bill": "View your bill",
       "next": "Next",
-      "people": "People (up to 20)"
+      "people": "People (up to 40)"
     },
     "simple": {
       "label": "Everyday tasks",
@@ -623,7 +623,8 @@
     "org_message_objective_invalid": "Choose one of the listed objectives.",
     "org_message_repeat_invalid": "Choose one of the listed intervals.",
     "slug_not_an_address": "Use 3 to 50 lowercase letters, digits and single hyphens, with a letter or digit at both ends.",
-    "tenant_slug_taken": "Another organization has or had that name. Choose another one."
+    "tenant_slug_taken": "Another organization has or had that name. Choose another one.",
+    "too_many_contacts": "Choose at most 500 contacts."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -879,7 +880,10 @@
       "colDeleted": "Deleted",
       "colRestoreUntil": "Can be restored until",
       "empty": "No deleted users",
-      "export": "Export deleted users"
+      "export": "Export deleted users",
+      "newPassword": "They can sign in again with the password they had. Set a new one if they may have forgotten it or someone else knows it.",
+      "setPassword": "Set a new password",
+      "keepPassword": "Keep the password"
     },
     "sessionsRevoked": "Signed out of {{count}} sessions",
     "resetMfaTitle": "Reset multifactor authentication for {{name}}?",
@@ -967,7 +971,7 @@
       "help": "BlueID makes a strong password for each of the {{count}} people. You see them once on the next screen.",
       "copyAll": "Copy all names and passwords",
       "copied": "Copied",
-      "max": "up to 20 at a time"
+      "max": "up to 40 at a time"
     },
     "source": {
       "LOCAL": "Created here",
@@ -1156,7 +1160,22 @@
     "addressesHelp": "Mail sent to any of these addresses reaches the members of the group. To change the primary address, use Edit group.",
     "unit": "Administrative unit",
     "unitHelp": "Admins of this unit manage the group.",
-    "unitNotice": "Your admin role covers only the groups of: {{units}}."
+    "unitNotice": "Your admin role covers only the groups of: {{units}}.",
+    "mail": {
+      "tab": "Email",
+      "allowExternal": "Let people outside the organization email this group",
+      "allowExternalHelp": "When it is off, mail from outside addresses to this group is refused.",
+      "post": {
+        "MEMBERS": "Only members can email this group, so people outside it are refused either way. BlueMail sets who can post.",
+        "MANAGERS": "Only managers can email this group, so people outside it are refused either way. BlueMail sets who can post."
+      },
+      "contacts": "Contacts in this group",
+      "contactsHelp": "Outside addresses from Users > Contacts that get the mail sent to this group.",
+      "pick": "Find a contact",
+      "add": "Add contact",
+      "notKept": "BlueMail keeps no mail settings for this group.",
+      "others": "Other outside members, managed in BlueMail: {{list}}"
+    }
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",

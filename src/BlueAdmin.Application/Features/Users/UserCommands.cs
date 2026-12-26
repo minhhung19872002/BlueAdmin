@@ -508,7 +508,7 @@ public sealed class ResetUserPasswordHandler(IBlueIdAdmin blueIdAdmin, ICurrentA
 /// </summary>
 public sealed record ResetUserPasswords(IReadOnlyList<string> UserIds, bool MustChange) : IRequest<IReadOnlyList<PasswordResetItem>>
 {
-    public const int Max = 20;
+    public const int Max = 40;
 }
 
 public sealed record PasswordResetItem(string Id, string? DisplayName, string? Password, string? Code);

@@ -302,13 +302,13 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                   label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
                   disabled: !caps.data?.block.available,
                 },
-                // Each generated password is shown once, in the answer: up to 20 people in one go (A-008).
+                // Each generated password is shown once, in the answer: up to 40 people in one go (A-008).
                 caps.data?.resetPassword.awaitingRequest
                   ? { key: 'resetPassword', label: `${t('users.resetPassword')} — ${t('state.AwaitingBlueId', { request: caps.data.resetPassword.awaitingRequest })}`, disabled: true }
                   : {
                       key: 'resetPassword',
-                      label: selected.length > 20 ? `${t('users.resetPassword')} — ${t('users.bulkPw.max')}` : t('users.resetPassword'),
-                      disabled: !canInUnits(me, 'UsersResetPassword') || selected.length > 20,
+                      label: selected.length > 40 ? `${t('users.resetPassword')} — ${t('users.bulkPw.max')}` : t('users.resetPassword'),
+                      disabled: !canInUnits(me, 'UsersResetPassword') || selected.length > 40,
                     },
                 ...(priority.canEdit
                   ? [

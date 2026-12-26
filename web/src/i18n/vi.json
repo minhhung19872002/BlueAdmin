@@ -207,7 +207,7 @@
       "addGroup": "Thêm nhóm",
       "bill": "Xem hoá đơn",
       "next": "Tiếp",
-      "people": "Người (tối đa 20)"
+      "people": "Người (tối đa 40)"
     },
     "simple": {
       "label": "Việc thường ngày",
@@ -623,7 +623,8 @@
     "org_message_objective_invalid": "Hãy chọn một mục tiêu trong danh sách.",
     "org_message_repeat_invalid": "Hãy chọn một khoảng thời gian trong danh sách.",
     "slug_not_an_address": "Dùng 3 đến 50 ký tự gồm chữ thường, chữ số và gạch nối đơn, hai đầu là chữ hoặc số.",
-    "tenant_slug_taken": "Một tổ chức khác đang dùng hoặc từng dùng tên này. Hãy chọn tên khác."
+    "tenant_slug_taken": "Một tổ chức khác đang dùng hoặc từng dùng tên này. Hãy chọn tên khác.",
+    "too_many_contacts": "Chọn tối đa 500 liên hệ."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -879,7 +880,10 @@
       "colDeleted": "Đã xoá lúc",
       "colRestoreUntil": "Khôi phục được đến",
       "empty": "Không có người dùng đã xoá",
-      "export": "Xuất người dùng đã xoá"
+      "export": "Xuất người dùng đã xoá",
+      "newPassword": "Người này đăng nhập lại được bằng mật khẩu cũ. Hãy đặt mật khẩu mới nếu họ có thể đã quên hoặc người khác biết mật khẩu đó.",
+      "setPassword": "Đặt mật khẩu mới",
+      "keepPassword": "Giữ mật khẩu cũ"
     },
     "sessionsRevoked": "Đã đăng xuất {{count}} phiên",
     "resetMfaTitle": "Đặt lại xác thực đa yếu tố cho {{name}}?",
@@ -967,7 +971,7 @@
       "help": "BlueID tạo một mật khẩu mạnh cho từng người trong {{count}} người. Bạn chỉ thấy chúng một lần ở màn hình sau.",
       "copyAll": "Chép mọi tên và mật khẩu",
       "copied": "Đã chép",
-      "max": "tối đa 20 người mỗi lần"
+      "max": "tối đa 40 người mỗi lần"
     },
     "source": {
       "LOCAL": "Tạo tại đây",
@@ -1156,7 +1160,22 @@
     "addressesHelp": "Thư gửi tới bất kỳ địa chỉ nào ở đây đều đến các thành viên của nhóm. Muốn đổi địa chỉ chính, dùng Sửa nhóm.",
     "unit": "Đơn vị quản trị",
     "unitHelp": "Quản trị viên của đơn vị này quản lý nhóm.",
-    "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}."
+    "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}.",
+    "mail": {
+      "tab": "Email",
+      "allowExternal": "Cho người ngoài tổ chức gửi thư tới nhóm này",
+      "allowExternalHelp": "Khi tắt, thư từ địa chỉ bên ngoài gửi tới nhóm bị từ chối.",
+      "post": {
+        "MEMBERS": "Chỉ thành viên được gửi thư tới nhóm, nên người ngoài vẫn bị từ chối. Ai được gửi do BlueMail đặt.",
+        "MANAGERS": "Chỉ người quản lý được gửi thư tới nhóm, nên người ngoài vẫn bị từ chối. Ai được gửi do BlueMail đặt."
+      },
+      "contacts": "Liên hệ trong nhóm",
+      "contactsHelp": "Địa chỉ bên ngoài ở Người dùng > Liên hệ, nhận thư gửi tới nhóm này.",
+      "pick": "Tìm liên hệ",
+      "add": "Thêm liên hệ",
+      "notKept": "BlueMail không giữ cài đặt thư cho nhóm này.",
+      "others": "Thành viên bên ngoài khác, quản lý ở BlueMail: {{list}}"
+    }
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",

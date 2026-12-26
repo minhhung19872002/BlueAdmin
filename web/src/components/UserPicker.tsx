@@ -34,8 +34,12 @@ export function UserPicker(props: {
     enabled: search.length >= 2,
   });
   const fresh = (found.data?.users.value ?? []).map((u) => ({ value: u.id, label: `${u.displayName} (${u.userPrincipalName})` }));
-  // Chosen people are not put back in the list: Enter on the first option would take them out again.
-  const options: UserOption[] = [...(props.initialOptions ?? []), ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
+  // Several people: the chosen ones are not in the list, because Enter, or Tab on the way out, on the first option would take them out again.
+  const chosen = Array.isArray(props.value) ? props.value : [];
+  const options: UserOption[] = props.multiple
+    ? fresh.filter((o) => !chosen.includes(o.value))
+    : [...(props.initialOptions ?? []), ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
+  const named = [...(props.labels ?? []), ...(props.initialOptions ?? [])];
   return (
     <Select
       showSearch
@@ -47,18 +51,21 @@ export function UserPicker(props: {
       value={props.value}
       disabled={props.disabled}
       filterOption={false}
-      labelRender={(l) => known[String(l.value)] ?? props.labels?.find((o) => o.value === l.value)?.label ?? l.label ?? String(l.value)}
+      labelRender={(l) => known[String(l.value)] ?? named.find((o) => o.value === l.value)?.label ?? l.label ?? String(l.value)}
       onSearch={setSearch}
       onChange={(v: string | string[] | undefined) => {
-        const labels = { ...Object.fromEntries((props.labels ?? []).map((o) => [o.value, o.label])), ...known, ...Object.fromEntries(options.map((o) => [o.value, o.label])) };
+        const labels = { ...Object.fromEntries(named.map((o) => [o.value, o.label])), ...known, ...Object.fromEntries(options.map((o) => [o.value, o.label])) };
         setKnown(labels);
         if (Array.isArray(v)) {
+          // Ant Design empties the box after a choice without calling onSearch.
+          setSearch('');
           props.onChangeMany?.(v);
           props.onChangeOptions?.(v.map((id) => ({ value: id, label: labels[id] ?? id })));
         } else props.onChange(v);
       }}
       loading={found.isFetching}
-      notFoundContent={search.length < 2 ? t('common.typeToSearch') : t('common.noResults')}
+      // After a choice the list closes until something is typed again.
+      notFoundContent={search.length < 2 && chosen.length > 0 ? null : search.length < 2 ? t('common.typeToSearch') : t('common.noResults')}
       options={options}
     />
   );

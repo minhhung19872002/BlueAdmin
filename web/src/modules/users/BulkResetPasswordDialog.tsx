@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, App, Checkbox, Modal, Table, Typography } from "antd";
+import { Alert, App, Button, Checkbox, Modal, Table, Typography } from "antd";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError, http, signInUrl } from "../../api/client";
@@ -58,9 +58,17 @@ export function BulkResetPasswordDialog({
         onOk={onClose}
         onCancel={onClose}
         okText={t("users.resetPw.close")}
-        cancelButtonProps={{ hidden: true }}
+        footer={(_, { OkBtn }) => (
+          <>
+            <Button onClick={() => window.print()}>
+              {t("users.wizard.print")}
+            </Button>
+            <OkBtn />
+          </>
+        )}
         destroyOnHidden
       >
+        <div className="ba-print-area">
         <Alert
           type="warning"
           showIcon
@@ -69,6 +77,7 @@ export function BulkResetPasswordDialog({
         />
         {all && (
           <Typography.Paragraph
+            className="ba-no-print"
             copyable={{
               text: all,
               tooltips: [t("users.bulkPw.copyAll"), t("users.bulkPw.copied")],
@@ -103,6 +112,7 @@ export function BulkResetPasswordDialog({
             },
           ]}
         />
+        </div>
         </div>
       </Modal>
     );

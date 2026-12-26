@@ -283,6 +283,12 @@ Rẻ, dùng sau khi gán/gỡ giấy phép để biết **đã có tác dụng**
 
 `state` như 5.1. `FAILED` **PHẢI** có `detail`.
 
+### 5.4. `GET|PATCH /blueadmin/v1/groups/{id}` — phần thư của một nhóm (thêm 2026-12-26, tuỳ chọn, chỉ MAIL)
+
+`{id}` là nhóm BlueID. Trả `{ id, name, email, allowExternalSenders, whoCanPost, moderated, contacts: [{ id, displayName, email }], otherExternalMembers: [email], etag }`.
+`PATCH` (kèm `If-Match`, mục 3.4) nhận thân phẳng `{ "allowExternalSenders"?: bool, "contacts"?: [mã liên hệ] }`; `contacts` thay cả danh sách, tối đa 500.
+`whoCanPost` là `MEMBERS`/`MANAGERS` thì người ngoài vẫn bị từ chối. `otherExternalMembers` chỉ đọc. Sản phẩm không giữ nhóm → `404 group_not_found`.
+
 ## 6. Nghỉ việc
 
 ### 6.1. `GET /blueadmin/v1/users/{sub}/offboarding` — khai các bước
@@ -617,6 +623,7 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | Thêm 2.6: sản phẩm đọc thông điệp của tổ chức qua `GET /api/launcher/messages` và báo lượt hiện, bấm, đóng (cùng thẻ `launcher.read`). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | 10.4: `groupBy=network` cho báo cáo `experience` (P-CHAT-17) |
+| 1.0 (mở rộng) | 2026-12-26 | 5.4: phần thư của nhóm (P-MAIL-22) |
 | 1.0 (mở rộng) | 2026-12-25 | 12: ghi rõ liên kết BlueSite là địa chỉ của tổ chức người gọi; hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 2.6: thông điệp đã đóng có thể trả về lại (tần suất do quản trị viên đặt); hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |

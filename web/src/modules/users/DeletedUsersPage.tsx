@@ -10,6 +10,7 @@ import { errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
 import { useLabelledSelection } from '../../components/labelledSelection';
 import { OperationProgress } from './OperationProgress';
+import { ResetPasswordDialog } from './ResetPasswordDialog';
 
 /** Deleted users (spec 6.2.5): BlueID keeps them for a while (restoreUntil); restore or delete for good (contract 1.23, 8.7). */
 export function DeletedUsersPage({ me }: { me: Me }) {
@@ -22,6 +23,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
   const rows = d.list.data?.value ?? [];
   const [selected, setSelected] = useState<string[]>([]);
   const [operationId, setOperationId] = useState<string>();
+  const [resetting, setResetting] = useState<DeletedUser | null>(null);
   const selection = useLabelledSelection(rows, (u) => u.id, (u) => u.displayName, selected, setSelected);
   const canRestore = can(me, 'UsersDelete');
 
@@ -30,7 +32,17 @@ export function DeletedUsersPage({ me }: { me: Me }) {
     else void message.error(errorText(t, e));
   };
   const restore = (u: DeletedUser) =>
-    void d.restore.mutateAsync(u.id).then(() => void message.success(t('users.deleted.restored', { name: u.displayName })), fail);
+    void d.restore.mutateAsync(u.id).then(() => {
+      if (!can(me, 'UsersResetPassword') || !caps.data?.resetPassword.available) return void message.success(t('users.deleted.restored', { name: u.displayName }));
+      // The old password works again: offer a new one straight away, as Microsoft asks for one while restoring (docs/11 M-100).
+      modal.confirm({
+        title: t('users.deleted.restored', { name: u.displayName }),
+        content: t('users.deleted.newPassword'),
+        okText: t('users.deleted.setPassword'),
+        cancelText: t('users.deleted.keepPassword'),
+        onOk: () => setResetting(u),
+      });
+    }, fail);
   // Several at once, in the background, with a result per person (as in the Microsoft 365 admin center, docs/11 M-100).
   const restoreSelected = () =>
     void m.bulk
@@ -98,6 +110,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
         />
         </div>
       )}
+      {resetting && <ResetPasswordDialog userId={resetting.id} name={resetting.displayName} onClose={() => setResetting(null)} />}
       {operationId && (
         <OperationProgress
           id={operationId}

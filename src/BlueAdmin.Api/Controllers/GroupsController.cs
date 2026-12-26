@@ -3,6 +3,7 @@ using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Groups;
 using BlueAdmin.Application.Features.Roles;
 using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Application.Security;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -94,6 +95,18 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<DirectoryGroup> Update(string id, [FromBody] UpdateBody b, CancellationToken ct) =>
         mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule, b.MailLocalPart, b.Domain), ct);
+
+    /// <summary>The mail side of a group at BlueMail (P-MAIL-22). For the whole organization only: BlueMail knows no organization units.</summary>
+    [HttpGet("{id}/mail")]
+    [RequirePermission(Permission.GroupsRead)]
+    public Task<SourceDto<MailGroup>> Mail(string id, CancellationToken ct) => mediator.Send(new GetGroupMail(id), ct);
+
+    public sealed record MailBody(bool? AllowExternalSenders, IReadOnlyList<string>? Contacts, string? Name);
+
+    [HttpPatch("{id}/mail")]
+    [RequirePermission(Permission.GroupsWrite)]
+    public Task<MailGroup> UpdateMail(string id, [FromBody] MailBody b, [FromHeader(Name = "If-Match")] string? etag, CancellationToken ct) =>
+        mediator.Send(new UpdateGroupMail(id, etag, b.AllowExternalSenders, b.Contacts, b.Name), ct);
 
     public sealed record AliasBody(string? MailLocalPart, string? Domain);
 

@@ -162,7 +162,7 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
         items["no-such-user"].GetProperty("password").ValueKind.Should().Be(JsonValueKind.Null);
         items["no-such-user"].GetProperty("code").GetString().Should().NotBeNullOrEmpty();
 
-        var tooMany = Enumerable.Range(0, 21).Select(i => "u" + i).ToArray();
+        var tooMany = Enumerable.Range(0, 41).Select(i => "u" + i).ToArray();
         (await b.SendAsync(HttpMethod.Post, "/api/users/reset-passwords", new { userIds = tooMany })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var billing = await fx.SignInAsync(fx.BillingAdmin);
         (await billing.SendAsync(HttpMethod.Post, "/api/users/reset-passwords", new { userIds = ids })).StatusCode.Should().Be(HttpStatusCode.Forbidden);

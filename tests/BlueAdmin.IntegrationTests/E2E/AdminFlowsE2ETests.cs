@@ -1451,7 +1451,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await drawer.GetByRole(AriaRole.Combobox, new() { Name = label }).ClickAsync();
             await page.Keyboard.TypeAsync(person.Upn[..person.Upn.IndexOf('@', StringComparison.Ordinal)]);
             await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText(person.Upn).First.ClickAsync(new() { Timeout = 20_000 });
-            await page.Keyboard.PressAsync("Escape");
+            await page.Keyboard.PressAsync("Tab");
         }
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         await PickPersonAsync("Owners", fx.UserAdmin);
@@ -1663,12 +1663,12 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var picker = page.GetByRole(AriaRole.Dialog, new() { Name = "Reset password" });
         foreach (var p in people)
         {
-            await picker.GetByLabel("People (up to 20)").ClickAsync();
+            await picker.GetByLabel("People (up to 40)").ClickAsync();
             await page.Keyboard.TypeAsync(p.DisplayName);
             await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(p.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
             await page.Keyboard.PressAsync("Enter");
         }
-        await page.Keyboard.PressAsync("Escape");
+        await page.Keyboard.PressAsync("Tab");
         await AssertAccessibleAsync(page, $"pick people {width}x{height}");
         await picker.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
         var confirm = page.GetByRole(AriaRole.Dialog, new() { Name = "Reset passwords of 2 people" });
@@ -1681,7 +1681,114 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             text.Should().Contain(p.AdminSetPassword!);
         }
         await AssertAccessibleAsync(page, $"passwords shown {width}x{height}");
+        // On paper: the passwords, not the page behind them, over as many sheets as the list needs.
+        await page.EmulateMediaAsync(new() { Media = Media.Print });
+        (await page.Locator("#root").IsVisibleAsync()).Should().BeFalse();
+        (await page.GetByText(people[0].AdminSetPassword!).First.IsVisibleAsync()).Should().BeTrue();
+        await page.Locator(".ant-modal tbody").EvaluateAsync("b => { const r = b.lastElementChild; for (let i = 0; i < 38; i++) b.appendChild(r.cloneNode(true)); }");
+        (await page.Locator(".ant-modal:has(.ba-print-area)").EvaluateAsync<string>("e => getComputedStyle(e).position")).Should().Be("static", "a dialog moved down makes a page break cut through a password");
+        var pdf = await page.PdfAsync(new() { Format = "A4" });
+        Regex.Count(System.Text.Encoding.Latin1.GetString(pdf), @"/Type\s*/Page\b").Should().Be(2, "40 people need a second sheet");
+        if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } sheets) await File.WriteAllBytesAsync(Path.Combine(sheets, $"passwords-{width}.pdf"), pdf);
         await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Lets_outsiders_email_a_group_and_adds_a_contact_to_it(int width, int height)
+    {
+        // The Email tab of a group (P-MAIL-22; docs/11 M-118, M-120).
+        var tag = "gml" + Guid.NewGuid().ToString("N")[..6];
+        var contact = new Fakes.FakeProduct.FakeContact { TenantId = Infrastructure.BlueAdminFixture.TenantA };
+        contact.Fields["displayName"] = System.Text.Json.JsonSerializer.SerializeToElement("Partner " + tag);
+        contact.Fields["email"] = System.Text.Json.JsonSerializer.SerializeToElement(tag + "@partner.example");
+        fx.Mail.Contacts[contact.Id] = contact;
+        var group = fx.BlueId.Data.AddGroup(Infrastructure.BlueAdminFixture.TenantA, "List " + tag);
+        group.Mail = tag + "@acme.test";
+        var kept = fx.Mail.MailGroups[group.Id] = new Fakes.FakeProduct.FakeMailGroup();
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/groups/" + group.Id);
+            await page.GetByRole(AriaRole.Tab, new() { Name = "Email" }).ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Switch, new() { Name = "Let people outside the organization email this group" }).ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            kept.AllowExternalSenders.Should().BeTrue();
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Find a contact" }).ClickAsync();
+            await page.Keyboard.TypeAsync(tag);
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Enter");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add contact" }).ClickAsync();
+            var remove = page.GetByRole(AriaRole.Button, new() { Name = "Remove: Partner " + tag });
+            await remove.WaitForAsync(new() { Timeout = 20_000 });
+            kept.Contacts.Should().Equal(contact.Id);
+            await AssertAccessibleAsync(page, $"group email {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-group-email.png") });
+            await remove.ClickAsync();
+            await remove.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+            kept.Contacts.Should().BeEmpty();
+        }
+        finally
+        {
+            fx.Mail.MailGroups.TryRemove(group.Id, out _);
+            fx.Mail.Contacts.TryRemove(contact.Id, out _);
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Changes_the_settings_of_a_shared_mailbox(int width, int height)
+    {
+        // The card BlueMail gives a shared mailbox (P-MAIL-21): forwarding, automatic replies, sent items and who has access (docs/11 M-127 to M-130).
+        var tag = "smb" + Guid.NewGuid().ToString("N")[..6];
+        var reader = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "r@acme.test", "Reader " + tag);
+        var box = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Box " + tag);
+        fx.Mail.SharedMailboxes[box.Id] = true;
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/users/" + box.Id);
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = box.DisplayName });
+            await panel.GetByText(box.Upn).First.WaitForAsync(new() { Timeout = 20_000 });
+            var section = panel.GetByRole(AriaRole.Combobox, new() { Name = "Section" });
+            if (await section.CountAsync() > 0)
+            {
+                await section.ClickAsync();
+                await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText("Mail").First.ClickAsync();
+            }
+            else
+            {
+                await panel.GetByRole(AriaRole.Tab, new() { NameRegex = new Regex("Mail") }).ClickAsync();
+            }
+            await panel.GetByRole(AriaRole.Heading, new() { Name = "Sent items" }).WaitForAsync(new() { Timeout = 20_000 });
+            await panel.GetByLabel("Keep mail sent as this mailbox").ClickAsync();
+            await panel.GetByLabel("Send automatic replies").ClickAsync();
+            await panel.GetByLabel("Reply", new() { Exact = true }).FillAsync("We answer within a day.");
+            await panel.GetByLabel("Forward to").FillAsync(reader.Upn);
+            await panel.GetByLabel("Full access").ClickAsync();
+            await page.Keyboard.TypeAsync(reader.DisplayName);
+            await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(reader.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Enter");
+            await page.Keyboard.PressAsync("Tab");
+            await AssertAccessibleAsync(page, $"shared mailbox card {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-shared-mailbox.png") });
+            await panel.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            var saved = fx.Mail.Cards[box.Id];
+            saved["saveSentAs"].GetBoolean().Should().BeTrue();
+            saved["autoReplyMessage"].GetString().Should().Be("We answer within a day.");
+            saved["forwardingAddress"].GetString().Should().Be(reader.Upn);
+            saved["fullAccess"].EnumerateArray().Select(x => x.GetString()).Should().Equal(reader.Id);
+            saved.Should().NotContainKey("quotaBytes", "only what changed is sent");
+        }
+        finally
+        {
+            fx.Mail.SharedMailboxes.TryRemove(box.Id, out _);
+            await page.Context.CloseAsync();
+        }
     }
 
     [Theory]
@@ -3818,7 +3925,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Keyboard.TypeAsync(tag);
         await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
         await page.Keyboard.PressAsync("Enter");
-        await page.Keyboard.PressAsync("Escape");
+        await page.Keyboard.PressAsync("Tab");
         await AssertAccessibleAsync(page, $"add site {width}x{height}");
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Add a site" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Team " + tag }).ClickAsync(new() { Timeout = 20_000 });
@@ -3911,7 +4018,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Keyboard.TypeAsync(person.DisplayName);
         await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(Regex.Escape(person.DisplayName)) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
         await page.Keyboard.PressAsync("Enter");
-        await page.Keyboard.PressAsync("Escape");
+        await page.Keyboard.PressAsync("Tab");
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Add", Exact = true }).ClickAsync();
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Remove " + person.DisplayName }).WaitForAsync(new() { Timeout = 20_000 });
         var unit = fx.BlueId.Data.OrgUnits.Values.Single(o => o.Name == "Branch " + tag);
@@ -3942,7 +4049,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await AssertAccessibleAsync(page, "deleted users");
         (await page.GetByRole(AriaRole.Link, new() { Name = "Export deleted users" }).GetAttributeAsync("href")).Should().Be("/api/users/deleted/export");
         await row.GetByRole(AriaRole.Button, new() { Name = "Restore" }).ClickAsync();
-        await page.GetByText("Deleted Person is back").WaitForAsync(new() { Timeout = 20_000 });
+        await page.Locator(".ant-modal-confirm-title").GetByText("Deleted Person is back").WaitForAsync(new() { Timeout = 20_000 });
+        // The old password works again, so a new one is offered at once (docs/11 M-100).
+        await AssertAccessibleAsync(page, "restored user");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Set a new password" }).ClickAsync();
+        var password = page.GetByRole(AriaRole.Dialog, new() { Name = "Reset password" });
+        await password.GetByRole(AriaRole.Button, new() { Name = "Reset password" }).ClickAsync();
+        await page.GetByText("This password is shown only now").WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Button, new() { Name = "I have copied it" }).ClickAsync();
         person.DeletedAt.Should().BeNull();
         await row.WaitForAsync(new() { State = WaitForSelectorState.Detached });
         await page.Context.CloseAsync();

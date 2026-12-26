@@ -54,6 +54,20 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>The optional <c>lastActivityDate</c> column of <c>adoption</c> (contract 10.3) per tenant: sub → day.</summary>
     public ConcurrentDictionary<string, Dictionary<string, string>> LastActivity { get; } = new();
 
+    /// <summary>The mail side of groups (P-MAIL-22): a group not listed answers <c>group_not_found</c>.</summary>
+    public ConcurrentDictionary<string, FakeMailGroup> MailGroups { get; } = new();
+
+    public sealed class FakeMailGroup
+    {
+        public bool AllowExternalSenders { get; set; }
+        public string WhoCanPost { get; set; } = "ANYONE";
+        public List<string> Contacts { get; set; } = [];
+        public int Version { get; set; } = 1;
+    }
+
+    /// <summary>Accounts whose card is the one BlueMail 845b1d4 gives a shared mailbox (P-MAIL-21).</summary>
+    public ConcurrentDictionary<string, bool> SharedMailboxes { get; } = new();
+
     /// <summary>Where the BlueSite of each organization is, when it has an address of its own.</summary>
     public ConcurrentDictionary<string, string> SiteAddress { get; } = new();
 
@@ -424,6 +438,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             foreach (var p in values.EnumerateObject())
             {
                 if (p.Name == "usedBytes") return Fail(400, "validation_failed", "usedBytes");
+                if (SharedMailboxes.ContainsKey(sub)) continue;
                 if (p.Name != "forwardTo" && p.Name != "quotaGb" && p.Name != "litigationHold") return Fail(400, "validation_failed", p.Name);
             }
             var card = Cards.GetOrAdd(sub, _ => []);
@@ -664,6 +679,36 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 .OrderBy(x => x.Fields["displayName"].GetString(), StringComparer.Ordinal).ToList();
             var page = all.Skip(skip).Take(top).Select(ContactDto).ToList();
             return Ok(new { items = page, nextCursor = skip + top < all.Count ? (skip + top).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
+        });
+
+        IResult MailGroupResult(HttpContext ctx, string id, FakeMailGroup m) => Ok(new
+        {
+            id, name = blueId.Data.Groups[id].DisplayName, email = blueId.Data.Groups[id].Mail, allowExternalSenders = m.AllowExternalSenders, whoCanPost = m.WhoCanPost, moderated = false,
+            contacts = m.Contacts.Select(c => Contacts[c]).Select(c => new { id = c.Id, displayName = c.Fields["displayName"].GetString(), email = c.Fields["email"].GetString() }),
+            otherExternalMembers = Array.Empty<string>(), etag = "\"g" + m.Version + "\"",
+        }, ctx, "\"g" + m.Version + "\"");
+        g.MapGet("/groups/{id}", async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            return MailGroups.TryGetValue(id, out var m) && blueId.Data.Groups[id].TenantId == tid ? MailGroupResult(ctx, id, m) : Fail(404, "group_not_found");
+        });
+        g.MapMethods("/groups/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+        {
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!MailGroups.TryGetValue(id, out var m) || blueId.Data.Groups[id].TenantId != tid) return Fail(404, "group_not_found");
+            if (ctx.Request.Headers.IfMatch.ToString() != "\"g" + m.Version + "\"") return Fail(412, "etag_mismatch");
+            var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            if (body.TryGetProperty("contacts", out var list))
+            {
+                var ids = list.EnumerateArray().Select(x => x.GetString()!).ToList();
+                if (ids.Any(x => !Contacts.TryGetValue(x, out var c) || c.TenantId != tid)) return Fail(400, "validation_failed", "contacts");
+                m.Contacts = ids;
+            }
+            if (body.TryGetProperty("allowExternalSenders", out var allow)) m.AllowExternalSenders = allow.GetBoolean();
+            m.Version++;
+            return MailGroupResult(ctx, id, m);
         });
 
         g.MapGet("/contacts/{id}", async (HttpContext ctx, string id) =>
@@ -1039,6 +1084,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     private object Card(HttpContext ctx, string sub)
     {
         var card = Cards.GetOrAdd(sub, _ => []);
+        if (SharedMailboxes.ContainsKey(sub)) return SharedMailboxCard(ctx, sub, card);
         var (state, _) = Provisioning.TryGetValue(sub, out var p) ? p : ("NOT_LICENSED", DateTimeOffset.UtcNow);
         return new
         {
@@ -1056,6 +1102,41 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 new { key = "future", type = "hologram", labelKey = Key + ".card.future", label = "Future type", value = "x", editable = true, group = "main" },
             },
             links = new[] { new { key = "user_settings", labelKey = Key + ".link.user", label = "Open", url = BaseUrl + "/admin/users/" + sub } },
+        };
+    }
+
+    private object SharedMailboxCard(HttpContext ctx, string sub, Dictionary<string, JsonElement> card)
+    {
+        object F(string key, string type, string group, string label, object? value, bool required = false, object? constraints = null, bool editable = true, bool? sensitive = null) => new
+        {
+            key, type, group, labelKey = "mail.card." + key, label, value = card.TryGetValue(key, out var v) ? type == "users" ? People(v) : v : value, editable, required, sensitive, constraints,
+        };
+        object People(JsonElement ids) => ids.EnumerateArray().Select(i => i.GetString()!).Select(i => new { id = i, displayName = blueId.Data.Users[i].DisplayName }).ToList();
+        object Section(string key, string label) => new { key, labelKey = "mail.card.section." + key, label };
+        return new
+        {
+            product = Key, etag = CardEtag(sub), title = "Mail", status = new { state = "PROVISIONED", label = "Ready" },
+            groups = new[]
+            {
+                Section("mailbox", L(ctx, "Mailbox", "Hộp thư")), Section("forwarding", L(ctx, "Forwarding", "Chuyển tiếp")), Section("autoReply", L(ctx, "Automatic replies", "Trả lời tự động")),
+                Section("sentItems", L(ctx, "Sent items", "Thư đã gửi")), Section("access", L(ctx, "Access", "Quyền truy cập")),
+            },
+            fields = new[]
+            {
+                F("quotaBytes", "bytes", "mailbox", "Storage limit", 53687091200L, true, new { min = 104857600L, max = 104857600000L }),
+                F("storageUsed", "bytes", "mailbox", "Storage used", 1048576L, editable: false),
+                F("mailPrograms", "bool", "mailbox", "Mail programs", true, true),
+                F("forwardingAddress", "email", "forwarding", "Forward to", null, constraints: new { maxLength = 254 }, sensitive: true),
+                F("forwardingKeepCopy", "bool", "forwarding", "Keep a copy", true, true),
+                F("autoReplyEnabled", "bool", "autoReply", "Send automatic replies", false, true),
+                F("autoReplyMessage", "text", "autoReply", "Reply", null, constraints: new { maxLength = 10000 }),
+                F("saveSentAs", "bool", "sentItems", "Keep mail sent as this mailbox", false, true),
+                F("saveSentOnBehalf", "bool", "sentItems", "Keep mail sent on its behalf", false, true),
+                F("fullAccess", "users", "access", "Full access", Array.Empty<object>(), constraints: new { maxItems = 500 }),
+                F("sendAs", "users", "access", "Send as", Array.Empty<object>(), constraints: new { maxItems = 500 }),
+                F("sendOnBehalf", "users", "access", "Send on behalf", Array.Empty<object>(), constraints: new { maxItems = 500 }),
+            },
+            links = Array.Empty<object>(),
         };
     }
 
