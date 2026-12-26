@@ -2013,6 +2013,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     public async Task Shows_connection_quality_per_office_and_makes_an_office_of_a_range(int width, int height)
     {
         fx.Chat.ExperienceByNetwork[Infrastructure.BlueAdminFixture.TenantA] = [("203.0.113.0/24", 50, 16), ("198.51.100.0/24", 100, 2), (null, 3, 0)];
+        await fx.ForgetAnswersAsync(Infrastructure.BlueAdminFixture.TenantA, "CHAT"); // another test may have opened the page just before
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
         try
         {
