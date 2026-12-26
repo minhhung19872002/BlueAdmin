@@ -3352,7 +3352,13 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             new System.Text.Json.Nodes.JsonObject
             {
                 ["id"] = "a1", ["name"] = "Office LDAP", ["kind"] = "agent", ["enabled"] = true, ["passThrough"] = false, ["online"] = false,
-                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddHours(-3).ToString("O"), ["lastSyncReport"] = new System.Text.Json.Nodes.JsonObject { ["updated"] = 4 },
+                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddHours(-3).ToString("O"), ["lastSyncReport"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["mode"] = "delta", ["startedAt"] = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O"), ["finishedAt"] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"), ["intervalSeconds"] = 900,
+                    ["users"] = new System.Text.Json.Nodes.JsonObject { ["read"] = 9, ["created"] = 2, ["updated"] = 4, ["unchanged"] = 1, ["disabled"] = 0, ["failed"] = 1 },
+                    ["groups"] = new System.Text.Json.Nodes.JsonObject { ["read"] = 1, ["created"] = 0, ["updated"] = 0, ["unchanged"] = 1, ["failed"] = 0 },
+                    ["errors"] = new System.Text.Json.Nodes.JsonArray("user ann@acme.test: no mail"),
+                },
                 ["createdAt"] = DateTimeOffset.UtcNow.AddDays(-3).ToString("O"),
             },
         ];
@@ -3373,7 +3379,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("1 connection has stopped working").WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Cell, new() { Name = "Office LDAP" }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByText("Offline").WaitForAsync();
-            await page.GetByText("updated: 4").WaitForAsync();
+            await page.GetByText("Updated: 4").WaitForAsync();
+            await page.GetByText("user ann@acme.test: no mail").WaitForAsync();
             await page.GetByRole(AriaRole.Cell, new() { Name = "fed.acme.test" }).WaitForAsync();
             await page.GetByText(new Regex("^Expires ")).WaitForAsync();
             await page.Mouse.MoveAsync(0, 0);

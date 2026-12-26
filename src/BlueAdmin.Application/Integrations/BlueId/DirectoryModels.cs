@@ -481,7 +481,10 @@ public sealed record UserQuery
     public bool Count { get; init; }
 }
 
-/// <summary>Body of POST /directory/v1/users with the fields the contract documents (8.4, 8.6, 13). See request B-15.</summary>
+/// <summary>
+/// Body of <c>POST /directory/v1/users</c> (contract 8.4, 8.6). BlueID leaves out without a word what it does not know there: office, mobile phone
+/// and usage location go in a PATCH after it, the manager and the unit through /admin/v1.
+/// </summary>
 public sealed record CreateDirectoryUser
 {
     public required string UserPrincipalName { get; init; }
@@ -494,11 +497,9 @@ public sealed record CreateDirectoryUser
     public string? FamilyName { get; init; }
     public string? JobTitle { get; init; }
     public string? Department { get; init; }
-    public string? Office { get; init; }
-    public string? MobilePhone { get; init; }
-    public string? ManagerId { get; init; }
+
+    /// <summary>Only for <c>POST /admin/v1/users</c>, by an admin of some units.</summary>
     public string? OrgUnitId { get; init; }
-    public string? UsageLocation { get; init; }
     public string AccountType { get; init; } = "MEMBER";
     public ResourceInfo? Resource { get; init; }
 }
@@ -616,6 +617,11 @@ public sealed record IdentityProvider(
 /// other values can appear.
 /// </summary>
 public sealed record ConnectionProblem(string Kind, string Id, string? Name, string Problem, DateTimeOffset? Since);
+
+/// <summary>Answer of <c>PUT /admin/v1/platform/tenants/{id}/slug</c> (contract 13.53).</summary>
+public sealed record PlatformTenantRename(PlatformTenantSummary Tenant, IReadOnlyList<string>? FormerSlugs);
+
+public sealed record PlatformTenantSummary(string Id, string Name, string Slug);
 
 /// <summary>The short name of an organization and the ones it had, oldest first (contract 13.53).</summary>
 public sealed record PlatformTenantName(string Id, string Name, string Slug, IReadOnlyList<string>? FormerSlugs);

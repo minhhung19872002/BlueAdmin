@@ -598,9 +598,9 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<Page<LicenseAssignment>>> UserLicensesAsync(string id, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/users/" + Q(id) + "/licenses", null, null, ct)).AsItems<LicenseAssignment>().Map(l => new Page<LicenseAssignment>(l, null));
 
-    public async Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct) =>
+    public async Task<SourceResult<bool>> SetManagerAsync(string id, string? managerId, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Put, "/users/" + Q(id) + "/manager", new { managerId },
-            new AuditInfo("user.manager.set", "user", id, displayName, new Dictionary<string, string> { ["manager"] = managerId }), ct)).AsDone();
+            new AuditInfo("user.manager.set", "user", id, displayName, new Dictionary<string, string> { ["manager"] = managerId ?? "" }), ct)).AsDone();
 
     public async Task<SourceResult<JsonElement>> GetPolicyAsync(string kind, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/policies/" + Q(kind), null, null, ct)).AsJson();
@@ -637,8 +637,10 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
     public async Task<SourceResult<PlatformTenantName>> RenamePlatformTenantAsync(string tenantId, string slug, CancellationToken ct)
     {
         var result = (await Send(HttpMethod.Put, "/platform/tenants/" + Q(tenantId) + "/slug", new { slug },
-            new AuditInfo("tenant.slug.update", "tenant", tenantId, null, new Dictionary<string, string> { ["slug"] = slug }), ct)).As<PlatformTenantName>();
-        return result.State is SourceState.Unsupported or SourceState.NotFound ? SourceResult<PlatformTenantName>.Fail(SourceState.AwaitingBlueId, "B-51") : result;
+            new AuditInfo("tenant.slug.update", "tenant", tenantId, null, new Dictionary<string, string> { ["slug"] = slug }), ct)).As<PlatformTenantRename>()
+            .Map(r => new PlatformTenantName(r.Tenant.Id, r.Tenant.Name, r.Tenant.Slug, r.FormerSlugs));
+        // Not found with a code of BlueID's is about the organization; without one the call itself is not there.
+        return result.State is SourceState.Unsupported || result is { State: SourceState.NotFound, ErrorCode: null } ? SourceResult<PlatformTenantName>.Fail(SourceState.AwaitingBlueId, "B-51") : result;
     }
 
     public async Task<SourceResult<IReadOnlyList<ConnectionProblem>>> ConnectionHealthAsync(CancellationToken ct)

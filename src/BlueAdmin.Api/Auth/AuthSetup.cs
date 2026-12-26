@@ -163,6 +163,7 @@ public static class AuthSetup
             RefreshToken = tokens.RefreshToken,
             IdToken = tokens.IdToken,
             AuthTime = long.TryParse(principal.FindFirst(BaClaims.AuthTime)?.Value, out var at) ? DateTimeOffset.FromUnixTimeSeconds(at) : DateTimeOffset.UtcNow,
+            IssuedAt = long.TryParse(principal.FindFirst("iat")?.Value, out var iat) ? DateTimeOffset.FromUnixTimeSeconds(iat) : DateTimeOffset.UtcNow,
             CreatedAt = DateTimeOffset.UtcNow,
             LastSeenAt = DateTimeOffset.UtcNow,
         };

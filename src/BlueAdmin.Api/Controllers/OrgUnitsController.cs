@@ -40,7 +40,7 @@ public sealed class OrgUnitsController(ISender mediator) : ControllerBase
     public sealed record MembersBody(IReadOnlyList<string>? Add, IReadOnlyList<string>? Remove);
 
     [HttpPost("{id}/members")]
-    [RequirePermission(Permission.OrgUnitsWrite)]
+    [RequirePermission(Permission.UsersWrite)]
     public async Task<IActionResult> Members(string id, [FromBody] MembersBody body, CancellationToken ct)
     {
         await mediator.Send(new SetOrgUnitMembers(id, body.Add, body.Remove), ct);

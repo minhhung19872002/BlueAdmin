@@ -297,6 +297,7 @@ public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAd
             {
                 if (value is { Length: > 128 }) issues.Add(new(row.Row, field, "too_long"));
             }
+            if (!ProfileRest.ValidLocation(ProfileRest.Location(row.UsageLocation))) issues.Add(new(row.Row, "usageLocation", "location_invalid"));
         }
         return new ImportValidation(rows, issues);
     }
@@ -346,7 +347,7 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                 var created = await directory.CreateUserAsync(new CreateDirectoryUser
                 {
                     UserPrincipalName = row.UserPrincipalName.Trim(), DisplayName = row.DisplayName.Trim(), GivenName = row.GivenName, FamilyName = row.FamilyName,
-                    JobTitle = row.JobTitle, Department = row.Department, Office = row.Office, MobilePhone = row.MobilePhone, UsageLocation = row.UsageLocation,
+                    JobTitle = row.JobTitle, Department = row.Department,
                     // Typed in the file, changed at first sign-in.
                     Password = row.Password, MustChangePassword = row.Password is null ? null : true,
                 }, token);
@@ -358,14 +359,16 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                     return;
                 }
                 item.ResultId = created.Value!.Id;
+                var filled = await ProfileRest.FillAsync(directory, created.Value, row.Office, row.MobilePhone, row.UsageLocation, token);
                 var failed = new List<string>();
                 foreach (var sku in row.Licenses)
                 {
                     var assigned = await directory.AssignLicenseAsync(created.Value.Id, sku, created.Value.DisplayName, token);
                     if (!assigned.IsOk) failed.Add(sku + ":" + (assigned.ErrorCode ?? assigned.State.ToString()));
                 }
-                item.State = failed.Count == 0 ? "Succeeded" : "Failed";
-                item.Code = failed.Count == 0 ? null : "license_failed " + string.Join(' ', failed);
+                var unfilled = filled is null or { IsOk: true } ? null : filled.ErrorCode ?? filled.State.ToString();
+                item.State = failed.Count == 0 && unfilled is null ? "Succeeded" : "Failed";
+                item.Code = failed.Count > 0 ? "license_failed " + string.Join(' ', failed) : unfilled is null ? null : "profile_failed " + unfilled;
             }, ct);
         return OperationDto.From(op);
     }

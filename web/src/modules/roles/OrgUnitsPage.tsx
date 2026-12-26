@@ -392,7 +392,7 @@ function OrgUnitDrawer({
           {!data.members.ok && (
             <SourceState result={data.members} systemName={t("systems.ID")} onRetry={() => void d.refetch()} />
           )}
-          {canEdit && (
+          {data.canEditMembers && (
             <Space.Compact block className="ba-gap">
               <UserPicker
                 multiple
@@ -422,7 +422,7 @@ function OrgUnitDrawer({
             renderItem={(p) => (
               <List.Item
                 actions={
-                  canEdit
+                  data.canEditMembers
                     ? [
                         <Popconfirm
                           key="remove"
