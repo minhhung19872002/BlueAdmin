@@ -79,7 +79,7 @@ public static class BillingReminders
     {
         if (!email.Enabled || tenants.Count == 0) return 0;
         var ids = tenants.Select(t => t.TenantId).ToList();
-        var prefs = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId != null && ids.Contains(o.TenantId)).ToListAsync(ct);
+        var prefs = await db.OrgPrefs.Where(o => o.TenantId != null && ids.Contains(o.TenantId)).ToListAsync(ct);
         var sent = 0;
         foreach (var p in prefs)
         {
@@ -104,21 +104,19 @@ public static class BillingReminders
                 {
                     marks.Add(mark);
                     sent++;
-                    await RememberAsync(db, p.TenantId!, mark, now, ct);
                 }
             }
+            if (marks.Count != n.Sent.Count)
+            {
+                // Keep only marks of periods not yet over, so the list stays short.
+                var keep = marks.Where(m => DateTimeOffset.TryParse(m[(m.IndexOf('|', StringComparison.Ordinal) + 1)..], CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) && end > now).ToList();
+                p.BillingNotifications = new BillingNotifications
+                {
+                    Recipients = n.Recipients, ExpiryReminders = n.ExpiryReminders, DaysBefore = n.DaysBefore, Locale = n.Locale, Sent = keep,
+                };
+            }
         }
+        await db.SaveChangesAsync(ct);
         return sent;
-    }
-
-    /// <summary>
-    /// Email by email, so a run that breaks off sends none again; on the settings as they are now, which an admin may have saved since.
-    /// Keeps only marks of periods not yet over, so the list stays short.
-    /// </summary>
-    private static async Task RememberAsync(IBlueAdminDb db, string tenantId, string mark, DateTimeOffset now, CancellationToken ct)
-    {
-        var n = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == tenantId).Select(o => o.BillingNotifications).FirstAsync(ct);
-        n.Sent = n.Sent.Append(mark).Where(m => DateTimeOffset.TryParse(m[(m.IndexOf('|', StringComparison.Ordinal) + 1)..], CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) && end > now).ToList();
-        await db.OrgPrefs.Where(o => o.TenantId == tenantId).ExecuteUpdateAsync(s => s.SetProperty(o => o.BillingNotifications, n), ct);
     }
 }
