@@ -258,10 +258,10 @@ describe('people picked in the list', () => {
     await screen.findByText('An');
     fireEvent.click(screen.getAllByRole('checkbox').at(-1)!);
     fireEvent.click(screen.getAllByRole('checkbox').at(-2)!);
-    await screen.findByRole('button', { name: /Actions for 2 selected/ });
+    await screen.findByRole('button', { name: /^2 selected/ });
     users = list(row('u1', 'An'));
     await act(() => client.invalidateQueries());
-    await screen.findByRole('button', { name: /Actions for 1 selected/ });
+    await screen.findByRole('button', { name: /^1 selected/ });
   }, 30_000);
 
   it('are still the ones whose password is reset after a fresh sign-in, by name', async () => {
@@ -270,8 +270,9 @@ describe('people picked in the list', () => {
     show(<UsersPage me={me} />);
     await screen.findByText('Binh');
     fireEvent.click(screen.getAllByRole('checkbox').at(-1)!);
-    fireEvent.mouseOver(await screen.findByRole('button', { name: /Actions for 1 selected/ }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reset password' }));
+    // The commands for the people chosen take the place of the list's own.
+    fireEvent.click(await screen.findByRole('button', { name: /Reset password$/ }));
+    expect(screen.queryByRole('button', { name: 'Add a user' })).toBeNull();
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset password' }));
     await waitFor(() => expect({ ...sessionStorage }).not.toEqual({}));
     result = [];
