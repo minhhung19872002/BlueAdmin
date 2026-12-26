@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { applyLocale } from '../i18n';
 import { http } from './client';
 
 export interface NavItem {
@@ -47,15 +48,25 @@ export interface Me {
 
 export const meKey = ['me'] as const;
 
+/** The language is set before anything of the page is there: its first requests already ask for texts in it. */
+async function readMe(signal: AbortSignal): Promise<Me> {
+  const me = await http.get<Me>('/api/me', signal);
+  await applyLocale(me.locale);
+  return me;
+}
+
 export function useMe() {
-  return useQuery({ queryKey: meKey, queryFn: ({ signal }) => http.get<Me>('/api/me', signal), staleTime: 60_000 });
+  return useQuery({ queryKey: meKey, queryFn: ({ signal }) => readMe(signal), staleTime: 60_000 });
 }
 
 export function useSavePrefs() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (p: Prefs) => http.put<Prefs>('/api/me/prefs', p),
-    onSuccess: (prefs) => qc.setQueryData<Me>(meKey, (me) => (me ? { ...me, prefs, locale: prefs.locale ?? 'en', timeZone: prefs.timeZone ?? me.timeZone } : me)),
+    onSuccess: async (prefs) => {
+      qc.setQueryData<Me>(meKey, (me) => (me ? { ...me, prefs, locale: prefs.locale ?? 'en', timeZone: prefs.timeZone ?? me.timeZone } : me));
+      await applyLocale(prefs.locale ?? 'en');
+    },
   });
 }
 

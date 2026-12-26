@@ -352,6 +352,18 @@
     "AwaitingBlueId": "Chờ BlueID ({{request}})",
     "openProductAdmin": "Mở trang quản trị {{system}}"
   },
+  "parts": {
+    "search": "Tìm",
+    "increase": "Tăng",
+    "decrease": "Giảm",
+    "choices": "Các lựa chọn",
+    "moreTabs": "Tab khác",
+    "clear": "Xoá",
+    "hour": "Chọn giờ",
+    "minute": "Chọn phút",
+    "second": "Chọn giây",
+    "meridiem": "Chọn buổi sáng hoặc chiều"
+  },
   "error": {
     "title": "Đã có lỗi",
     "unauthenticated": "Phiên đã hết. Hãy đăng nhập lại.",
@@ -3438,13 +3450,13 @@
   },
   "keptForm": {
     "back": "Nội dung bạn đã nhập trước khi đăng nhập lại vẫn còn đây nhưng chưa được lưu: hãy kiểm tra rồi lưu.",
-    "retype": "Mật khẩu, khóa bí mật không bao giờ được giữ lại. Hãy nhập lại trước khi lưu."
+    "retype": "Mật khẩu, khoá bí mật không bao giờ được giữ lại. Hãy nhập lại trước khi lưu."
   },
   "sync": {
     "report": {
       "created": "Đã tạo",
       "updated": "Đã cập nhật",
-      "deleted": "Đã xóa",
+      "deleted": "Đã xoá",
       "disabled": "Đã tắt",
       "deactivated": "Đã ngừng hoạt động",
       "reactivated": "Đã hoạt động lại",

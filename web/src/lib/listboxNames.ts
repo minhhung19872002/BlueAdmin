@@ -1,3 +1,6 @@
+import i18n from '../i18n';
+import { nameParts } from './partNames';
+
 /**
  * Ant Design's Select (rc-select) renders its option list as role="listbox" without a name, and keeps a hidden copy after the
  * list closes (axe aria-input-field-name). The combobox that opens it has a name and points at it with aria-controls, so the
@@ -14,10 +17,18 @@ export function nameListboxes(root: ParentNode): void {
   });
 }
 
-/** Names every listbox now and whenever the page adds one. */
-export function watchListboxNames(root: HTMLElement = document.body): () => void {
-  nameListboxes(root);
-  const observer = new MutationObserver(() => nameListboxes(root));
+/** Names every listbox and part now, whenever the page adds one, and when the language changes. */
+export function watchPartNames(root: HTMLElement = document.body): () => void {
+  const name = () => {
+    nameListboxes(root);
+    nameParts(root, i18n.t);
+  };
+  name();
+  const observer = new MutationObserver(name);
   observer.observe(root, { childList: true, subtree: true });
-  return () => observer.disconnect();
+  i18n.on('languageChanged', name);
+  return () => {
+    observer.disconnect();
+    i18n.off('languageChanged', name);
+  };
 }
