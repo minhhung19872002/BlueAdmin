@@ -47,4 +47,13 @@ public sealed class Operation : Entity
     public Dictionary<string, string> Parameters { get; set; } = [];
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }
+
+    /// <summary>What was asked (items and parameters): the same action sent twice has the same one.</summary>
+    public string? Fingerprint { get; set; }
+
+    /// <summary>Unique in the organization among the operations that wait or run.</summary>
+    public string? RunningKey { get; set; }
+
+    /// <summary>Last sign of the process that runs it; without one for a while, the process is gone.</summary>
+    public DateTimeOffset? HeartbeatAt { get; set; }
 }

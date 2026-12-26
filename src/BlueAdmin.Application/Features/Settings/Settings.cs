@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Nodes;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
@@ -200,7 +201,8 @@ public sealed record OrgProfileDto(
     IReadOnlyList<TileDto> Tiles,
     bool ConcealNames,
     bool CanEdit,
-    bool AdoptionScore = true);
+    bool AdoptionScore = true,
+    string? TilesVersion = null);
 
 public sealed record GetOrgProfile : IRequest<OrgProfileDto>;
 
@@ -219,7 +221,7 @@ public sealed class GetOrgProfileHandler(IBlueIdDirectory directory, IBlueIdAdmi
             prefs.LauncherTiles.Select(t => new TileDto(t.Id, t.Name, t.Url, t.Description, t.IconUrl)).ToList(),
             prefs.ReportPrivacy.ConcealNames,
             admin.Has(Permission.OrgProfileWrite),
-            prefs.ReportPrivacy.AdoptionScore);
+            prefs.ReportPrivacy.AdoptionScore, Versions.Of(prefs.LauncherTiles));
     }
 }
 
@@ -336,7 +338,7 @@ internal static class BrandingImages
 public sealed record TileInput(string Name, string Url, string? Description, string? IconUrl);
 
 /// <summary>Custom app-launcher tiles and report privacy — BlueAdmin's own data (spec 5), one audit row per change.</summary>
-public sealed record UpdateOrgPrefs(IReadOnlyList<TileInput>? Tiles, bool? ConcealNames, bool? AdoptionScore = null) : IRequest<OrgProfileDto>;
+public sealed record UpdateOrgPrefs(IReadOnlyList<TileInput>? Tiles, bool? ConcealNames, bool? AdoptionScore = null, [property: JsonIgnore] string? IfMatch = null) : IRequest<OrgProfileDto>;
 
 public sealed class UpdateOrgPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder, ISender mediator) : IRequestHandler<UpdateOrgPrefs, OrgProfileDto>
 {
@@ -353,25 +355,23 @@ public sealed class UpdateOrgPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             if (t.IconUrl is not null && !IsHttps(t.IconUrl)) throw AppException.Invalid("url_must_be_https", $"tiles[{i}].iconUrl");
             if (t.Description is { Length: > 200 }) throw AppException.Invalid("too_long", $"tiles[{i}].description");
         }
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
         {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        if (r.Tiles is not null)
-        {
-            prefs.LauncherTiles = r.Tiles.Select(t => new LauncherTile { Name = t.Name.Trim(), Url = t.Url.Trim(), Description = t.Description?.Trim(), IconUrl = t.IconUrl?.Trim() }).ToList();
-        }
-        if (r.ConcealNames is not null || r.AdoptionScore is not null)
-        {
-            prefs.ReportPrivacy = new ReportPrivacy
+            if (r.Tiles is not null)
             {
-                ConcealNames = r.ConcealNames ?? prefs.ReportPrivacy.ConcealNames,
-                AdoptionScore = r.AdoptionScore ?? prefs.ReportPrivacy.AdoptionScore,
-            };
-        }
-        await db.SaveChangesAsync(ct);
+                // The page sends every tile: over a list another admin saved meanwhile, theirs would be gone.
+                Versions.Check(r.IfMatch, Versions.Of(prefs.LauncherTiles));
+                prefs.LauncherTiles = r.Tiles.Select(t => new LauncherTile { Name = t.Name.Trim(), Url = t.Url.Trim(), Description = t.Description?.Trim(), IconUrl = t.IconUrl?.Trim() }).ToList();
+            }
+            if (r.ConcealNames is not null || r.AdoptionScore is not null)
+            {
+                prefs.ReportPrivacy = new ReportPrivacy
+                {
+                    ConcealNames = r.ConcealNames ?? prefs.ReportPrivacy.ConcealNames,
+                    AdoptionScore = r.AdoptionScore ?? prefs.ReportPrivacy.AdoptionScore,
+                };
+            }
+        }, ct);
         if (r.Tiles is not null)
         {
             await recorder.RecordAsync("org.tiles.update", "org", admin.TenantId, null, true,

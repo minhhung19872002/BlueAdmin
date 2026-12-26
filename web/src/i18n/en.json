@@ -361,6 +361,7 @@
     "reauth_required": "Sign in again to change this.",
     "validation_failed": "Check the highlighted field.",
     "etag_mismatch": "Someone else changed this. Reload to see the latest.",
+    "operation_running": "Someone is already doing this right now. Wait until it ends.",
     "generic": "Error code: {{code}}",
     "bad_response": "The server gave an answer this page cannot read. Try again in a moment.",
     "http_413": "The file is too large.",

@@ -131,12 +131,8 @@ public sealed partial class OwnerlessReminderJob(IBlueAdminDb db, IDownstream do
     }, ct);
 
     /// <summary>Changes the policy as it is now: an admin may have saved it since the run began.</summary>
-    private async Task UpdateAsync(string tenant, Func<OwnerlessGroupPolicy, OwnerlessGroupPolicy> change, CancellationToken ct)
-    {
-        var current = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == tenant).Select(o => o.OwnerlessGroups).FirstAsync(ct);
-        var next = change(current);
-        await db.OrgPrefs.Where(o => o.TenantId == tenant).ExecuteUpdateAsync(s => s.SetProperty(o => o.OwnerlessGroups, next), ct);
-    }
+    private Task UpdateAsync(string tenant, Func<OwnerlessGroupPolicy, OwnerlessGroupPolicy> change, CancellationToken ct) =>
+        db.ChangeOrgPrefsAsync(tenant, "system", o => o.OwnerlessGroups = change(o.OwnerlessGroups), ct);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Groups of tenant {Tenant} could not be read for the ownerless reminders: {Reason}")]
     private partial void LogUnreadable(string tenant, string reason);

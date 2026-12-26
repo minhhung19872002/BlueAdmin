@@ -95,7 +95,7 @@ public sealed class GetIncidentHandler(IBlueAdminDb db, IClock clock, ICurrentAd
 }
 
 /// <summary>Follow or stop following one incident (docs/11 M-280, "Manage notifications" on the incident page): an email at every update.</summary>
-public sealed record WatchIncident(Guid Id, bool Watch) : IRequest<Messages.DigestPrefsDto>
+public sealed record WatchIncident(Guid Id, bool Watch) : IRequest<Messages.DigestPrefsDto>, IRetryOnConflict
 {
     public const int MaxWatched = 50;
 }

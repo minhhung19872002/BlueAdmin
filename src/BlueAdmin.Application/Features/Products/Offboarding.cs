@@ -172,7 +172,7 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         foreach (var (k, v) in requestIds) parameters["requestId:" + k] = v.ToString("D");
 
         var productResults = new Dictionary<string, IReadOnlyDictionary<string, OffboardingStepResult>>(StringComparer.Ordinal);
-        var op = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Offboarding, items, parameters, async (sp, operation, item, token) =>
+        var (op, _) = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Offboarding, items, parameters, async (sp, operation, item, token) =>
         {
             var system = item.Key[..item.Key.IndexOf(':', StringComparison.Ordinal)];
             var step = item.Key[(system.Length + 1)..];
@@ -208,7 +208,7 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             if (item.State == "Failed") item.Code = res.MessageKey ?? "step_failed";
             else if (item.State == "Skipped") item.Code = res.MessageKey;
             if (item.State is "Failed" or "Skipped") item.Message = res.Message;
-        }, ct);
+        }, ct, guard: user.Id);
         return await mediator.Send(new GetOperation(op.Id), ct);
     }
 

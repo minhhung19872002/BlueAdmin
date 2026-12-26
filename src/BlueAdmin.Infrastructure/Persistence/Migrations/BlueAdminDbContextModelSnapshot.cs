@@ -191,6 +191,12 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("publish_at");
 
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.Property<string>("Service")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -487,6 +493,12 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("repeat_days");
 
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.Property<DateTimeOffset>("StartAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_at");
@@ -692,6 +704,12 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rollout_start_at");
 
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.Property<string>("Services")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -813,9 +831,18 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("failed");
 
+                    b.Property<string>("Fingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
+
+                    b.Property<DateTimeOffset?>("HeartbeatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("heartbeat_at");
 
                     b.Property<string>("Items")
                         .IsRequired()
@@ -832,6 +859,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("parameters");
+
+                    b.Property<string>("RunningKey")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("running_key");
 
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -872,6 +904,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CreatedAt")
                         .HasDatabaseName("ix_operations_tenant_id_created_at");
+
+                    b.HasIndex("TenantId", "RunningKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_operations_tenant_id_running_key")
+                        .HasFilter("state IN ('Queued', 'Running')");
 
                     b.ToTable("operations", "ops");
                 });
@@ -1426,6 +1463,12 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ResponseDueAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("response_due_at");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<int?>("Seats")
                         .HasColumnType("integer")

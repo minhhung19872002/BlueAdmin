@@ -36,6 +36,29 @@ public interface IBlueAdminDb
 
     /// <summary>Work only one process may do at a time; null when another one is at it. The lock goes with its connection, so a crash frees it.</summary>
     Task<IAsyncDisposable?> TryLockAsync(string name, CancellationToken ct);
+
+    /// <summary>The same, waiting a few seconds for its turn.</summary>
+    async Task<IAsyncDisposable> LockAsync(string name, CancellationToken ct)
+    {
+        for (var tries = 0; tries < 100; tries++)
+        {
+            if (await TryLockAsync(name, ct) is { } turn) return turn;
+            await Task.Delay(100, ct);
+        }
+        throw new AppException(503, "temporarily_unavailable");
+    }
+
+    /// <summary>
+    /// Changes the organization's settings as they are now, one change at a time: settings, lists and entries of a list that others save at the
+    /// same moment are all kept. The row is made when there is none. <paramref name="change"/> only touches the row; what it throws saves nothing.
+    /// </summary>
+    Task<OrgPrefs> ChangeOrgPrefsAsync(string tenantId, string by, Action<OrgPrefs> change, CancellationToken ct);
+
+    /// <summary>Someone else changed or made the same row first.</summary>
+    bool IsConflict(Exception ex);
+
+    /// <summary>Drops what is loaded and not saved, to read it again.</summary>
+    void Forget();
 }
 
 /// <summary>Records an action that does not call another system (BlueAdmin's own data), one row per action (spec principle 3).</summary>

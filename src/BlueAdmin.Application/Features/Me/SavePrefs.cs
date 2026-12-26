@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BlueAdmin.Application.Features.Me;
 
-public sealed record SavePrefs(IReadOnlyList<HomeCard>? HomeLayout, IReadOnlyList<string>? PinnedNav, bool? SimplifiedView, string? Locale, string? TimeZone, IReadOnlyList<string>? DismissedActions, bool? NavPinnedOnly = null, IReadOnlyList<string>? FavoriteSetupSteps = null) : IRequest<PrefsDto>;
+public sealed record SavePrefs(IReadOnlyList<HomeCard>? HomeLayout, IReadOnlyList<string>? PinnedNav, bool? SimplifiedView, string? Locale, string? TimeZone, IReadOnlyList<string>? DismissedActions, bool? NavPinnedOnly = null, IReadOnlyList<string>? FavoriteSetupSteps = null) : IRequest<PrefsDto>, IRetryOnConflict;
 
 public sealed class SavePrefsHandler(ICurrentAdmin admin, IBlueAdminDb db) : IRequestHandler<SavePrefs, PrefsDto>
 {
