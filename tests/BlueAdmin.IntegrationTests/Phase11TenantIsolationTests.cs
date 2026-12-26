@@ -378,6 +378,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
             new("DELETE /api/apps/saml/{id}", "/api/apps/saml/" + o.Saml.Id),
             new("DELETE /api/contacts/{id}", "/api/contacts/" + o.Contact.Id),
             new("DELETE /api/sites/{id}", "/api/sites/" + o.Site.Id),
+            new("POST /api/sites/{id}/restore", $"/api/sites/{o.Site.Id}/restore"),
             new("DELETE /api/migration/batches/{id}", "/api/migration/batches/" + o.Batch.Id),
             new("DELETE /api/migration/connections/{id}", "/api/migration/connections/" + o.Connection.Id),
             new("DELETE /api/org-units/{id}", "/api/org-units/" + o.EmptyUnit.Id),

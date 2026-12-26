@@ -25,9 +25,10 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         ["BA"] = "BILLING_ADMIN", ["DA"] = "DOMAIN_ADMIN", ["PR"] = "PRIVILEGED_ROLE_ADMIN", ["SEC"] = "SECURITY_ADMIN", ["COM"] = "COMPLIANCE_ADMIN",
         ["RR"] = "REPORTS_READER", ["SS"] = "SERVICE_SUPPORT_ADMIN", ["MC"] = "MESSAGE_CENTER_READER", ["MAIL"] = "MAIL_ADMIN", ["CHAT"] = "CHAT_ADMIN",
         ["DRIVE"] = "DRIVE_ADMIN", ["OFFICE"] = "OFFICE_ADMIN", ["SITE"] = "SITE_ADMIN", ["APP"] = "APP_ADMIN", ["OP"] = "PLATFORM_ADMIN",
+        ["SR"] = "SECURITY_READER", ["AR"] = "AUDIT_READER", // BlueID 8.7: they only read
     };
 
-    private const string AllAdmins = "GA GR UA HD GP LA BA DA PR SEC COM RR SS MC MAIL CHAT DRIVE OFFICE SITE APP";
+    private const string AllAdmins = "GA GR UA HD GP LA BA DA PR SEC COM RR SS MC MAIL CHAT DRIVE OFFICE SITE APP SR AR";
 
     /// <summary>The roles of each kind of access, with where it is said.</summary>
     private static readonly Dictionary<string, string> Sets = new()
@@ -38,17 +39,17 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         ["Admins"] = AllAdmins + " OP", // the shell: home, search, own tasks and notifications (each answers by the caller's permissions)
         ["Global"] = "GA", // A-062, A-068, M-231, M-273: organization profile, support access, network locations, what everyone sees
         ["Operator"] = "OP", // spec 6.11: the platform's own area; a tenant's global admin is not an operator
-        ["PeopleReaders"] = "GA GR UA HD LA GP", // spec 6.1
+        ["PeopleReaders"] = "GA GR UA HD LA GP SR", // spec 6.1
         ["PeopleWriters"] = "GA UA", // spec 6.1; Microsoft: User Administrator; M-273 for the organization's messages
         ["PasswordWriters"] = "GA HD", // BlueID 1.46: not USER_ADMIN, unlike Microsoft
-        ["GroupReaders"] = "GA GR UA HD GP", // spec 6.3, A-027 (spaces are read with groups)
+        ["GroupReaders"] = "GA GR UA HD GP SR", // spec 6.3, A-027 (spaces are read with groups)
         ["GroupWriters"] = "GA UA GP", // spec 6.3; Microsoft: Groups and User Administrator
         ["MailWriters"] = "GA UA MAIL", // A-019, A-018: contacts and resource accounts
         ["SpaceWriters"] = "GA DRIVE", // A-027
         ["MailAdmins"] = "GA MAIL", // A-053
-        ["RoleReaders"] = "GA GR PR UA", // spec 6.4
+        ["RoleReaders"] = "GA GR PR UA SR", // spec 6.4
         ["RoleWriters"] = "GA PR", // spec 6.4, 10: a user admin assigns no roles; Microsoft: Privileged Role Administrator
-        ["UnitWriters"] = "GA PR UA", // A-032
+        ["UnitWriters"] = "GA PR", // A-032; BlueID directory.org_units.write is not a USER_ADMIN's
         ["LicenceReaders"] = "GA GR BA LA UA", // spec 6.5
         ["LicenceWriters"] = "GA UA LA", // spec 6.5; Microsoft: License and User Administrator
         ["Buyers"] = "GA BA", // A-042, A-044, A-047
@@ -56,10 +57,10 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         ["PolicyWriters"] = "GA SEC", // BlueID policies.write: A-023, A-061, A-063, A-064, A-067
         ["DomainReaders"] = "GA GR DA", // spec 6.6
         ["DomainWriters"] = "GA DA", // spec 6.6; Microsoft: Domain Name Administrator
-        ["AppReaders"] = "GA GR APP SEC", // A-066
+        ["AppReaders"] = "GA GR APP SEC SR", // A-066
         ["AppWriters"] = "GA APP", // A-066
-        ["SettingReaders"] = "GA GR APP SEC MAIL CHAT DRIVE OFFICE SITE", // spec 6.7; writing a product's settings is checked per product
-        ["SyncReaders"] = "GA GR SEC", // A-069
+        ["SettingReaders"] = "GA GR APP SEC MAIL CHAT DRIVE OFFICE SITE SR", // spec 6.7; writing a product's settings is checked per product
+        ["SyncReaders"] = "GA GR SEC SR", // A-069
         ["HealthReaders"] = "GA GR UA HD GP LA BA DA PR SEC COM RR SS MC MAIL CHAT DRIVE OFFICE SITE", // spec 6.8, research A-070
         ["MessageReaders"] = "GA GR UA HD GP LA BA DA SEC SS MC MAIL CHAT DRIVE OFFICE SITE", // research A-071: not COM, PR, RR
         ["FeedbackReaders"] = "GA GR SS", // A-103
@@ -67,7 +68,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         ["SupportWriters"] = "GA SS HD BA", // spec 6.10; a reader opens nothing
         ["ReportReaders"] = "GA GR RR MAIL CHAT DRIVE OFFICE SITE", // spec 6.9; Microsoft: Reports Reader and the product admins
         ["OrgMessageReaders"] = "GA GR UA", // M-273
-        ["AuditReaders"] = "GA GR COM SEC", // spec 6.9
+        ["AuditReaders"] = "GA GR COM SEC SR AR", // spec 6.9
     };
 
     /// <summary>
@@ -232,6 +233,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/operator/support/{id:guid}/session-requests = Operator
         POST /api/operator/support/{id:guid}/session-requests/{sessionRequestId}/start = Operator
         GET /api/operator/incidents = Operator
+        GET /api/operator/incidents/{id:guid} = Operator
         POST /api/operator/incidents = Operator
         POST /api/operator/incidents/{id:guid}/updates = Operator
         GET /api/operator/posts = Operator
@@ -282,7 +284,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         POST /api/org-units = UnitWriters
         PATCH /api/org-units/{id} = UnitWriters
         DELETE /api/org-units/{id} = UnitWriters
-        POST /api/org-units/{id}/members = UnitWriters
+        POST /api/org-units/{id}/members = PeopleWriters
         POST /api/org-units/{id}/groups = GroupWriters
         POST /api/org-units/{id}/admins = RoleWriters
 
@@ -345,7 +347,9 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/audit/search/export.csv = AuditReaders
 
         GET /api/sites = GroupReaders
+        GET /api/sites/deleted = GroupReaders
         GET /api/sites/{id} = GroupReaders
+        POST /api/sites/{id}/restore = SpaceWriters
         POST /api/sites = SpaceWriters
         PATCH /api/sites/{id} = SpaceWriters
         DELETE /api/sites/{id} = SpaceWriters
@@ -558,7 +562,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
             ("a mail card", "PATCH", $"/api/users/{target.Id}/cards/MAIL", _ => values, "GA UA HD+MAIL"), // spec 6.2.4: or the product's own admin
             ("a chat card", "PATCH", $"/api/users/{target.Id}/cards/CHAT", _ => values, "GA UA"),
             ("mail settings", "PATCH", "/api/settings/services/MAIL", _ => values, "GA MAIL HD+MAIL"), // spec 6.7
-            ("drive settings", "PATCH", "/api/settings/services/DRIVE", _ => values, "GA DRIVE"),
+            ("drive settings", "PATCH", "/api/settings/services/DRIVE", _ => values, "GA"), // BlueDrive itself still refuses its own admin role (P-DRIVE-20); then "GA DRIVE"
             ("licences in bulk", "POST", "/api/users/bulk", id => Bulk("assignLicense", id), "GA UA LA"),
             ("licences taken in bulk", "POST", "/api/users/bulk", id => Bulk("removeLicense", id), "GA UA LA"),
             ("licences replaced in bulk", "POST", "/api/users/bulk", id => Bulk("replaceLicense", id), "GA UA LA"),

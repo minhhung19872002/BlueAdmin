@@ -1490,7 +1490,8 @@
     "assignProduct": "Gán",
     "groupHolder": "nhóm",
     "noHolders": "Chưa ai",
-    "moreHolders": "Hiện thêm {{count}}",
+    "moreHolders_one": "Hiện thêm {{count}}",
+    "moreHolders_other": "Hiện thêm {{count}}",
     "tab": {
       "blueid": "Vai trò BlueID",
       "products": "Vai trò sản phẩm"

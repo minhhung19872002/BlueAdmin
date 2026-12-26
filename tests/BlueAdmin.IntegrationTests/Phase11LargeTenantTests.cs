@@ -45,8 +45,9 @@ public sealed class Phase11LargeTenantTests(BlueAdminFixture fx)
     [Fact]
     public Task The_bell_and_the_message_center_read_the_text_of_the_posts_they_show_only() => WithTenantAsync(async (tenant, admin) =>
     {
+        // Closer together than the posts to everyone that other tests left.
         var now = DateTimeOffset.UtcNow;
-        Post New(int i, List<string>? audience) => new() { CreatedBy = tenant, Title = En($"Post {i}"), Body = En($"Text {i}"), PublishedAt = now.AddMinutes(-i), Audience = audience };
+        Post New(int i, List<string>? audience) => new() { CreatedBy = tenant, Title = En($"Post {i}"), Body = En($"Text {i}"), PublishedAt = now.AddMilliseconds(-i), Audience = audience };
         await fx.RunJobAsync<BlueAdminDbContext>(async db =>
         {
             db.Posts.AddRange(Enumerable.Range(0, 60).Select(i => New(i, [tenant])));
@@ -74,7 +75,7 @@ public sealed class Phase11LargeTenantTests(BlueAdminFixture fx)
         (await b.SendAsync(HttpMethod.Post, "/api/messages/state", new { ids, read = true })).IsSuccessStatusCode.Should().BeTrue();
         sql.Of("messages.posts").Sum(r => r.Rows).Should().Be(1, "one count");
         Guid other = default;
-        await fx.RunJobAsync<BlueAdminDbContext>(async db => other = await db.Posts.Where(p => p.CreatedBy == tenant && p.PublishedAt < now.AddMinutes(-99)).Select(p => p.Id).FirstAsync());
+        await fx.RunJobAsync<BlueAdminDbContext>(async db => other = await db.Posts.Where(p => p.CreatedBy == tenant && p.PublishedAt < now.AddMilliseconds(-99)).Select(p => p.Id).FirstAsync());
         (await b.SendAsync(HttpMethod.Post, "/api/messages/state", new { ids = new[] { other }, read = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
     });
 
