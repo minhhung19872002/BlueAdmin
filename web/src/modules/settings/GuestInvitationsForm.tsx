@@ -1,7 +1,8 @@
 import { App, Button, Checkbox, Form, Radio, Select } from "antd";
 import { useTranslation } from "react-i18next";
 import { useSetBlueIdPolicy } from "../../api/products";
-import { errorText } from "../../components/Gated";
+import { isDomainName } from "../../lib/settingsForms";
+import { useSaveFailed } from "./useSaveFailed";
 
 interface Policy {
   whoMayInvite?: "NOBODY" | "ADMINS" | "MEMBERS";
@@ -21,6 +22,7 @@ export function GuestInvitationsForm({
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
   const [form] = Form.useForm<Policy>();
   const mode = Form.useWatch("domainMode", form) ?? policy.domainMode;
@@ -46,7 +48,7 @@ export function GuestInvitationsForm({
         if (Object.keys(values).length === 0) return;
         void save.mutateAsync({ kind: "guest-invitations", values }).then(
           () => void message.success(t("settings.security.saved")),
-          (e: unknown) => void message.error(errorText(t, e)),
+          failed,
         );
       }}
     >
@@ -89,6 +91,14 @@ export function GuestInvitationsForm({
               min: 1,
               max: 500,
               message: label("domainsRule"),
+            },
+            {
+              validator: (_, v?: string[]) => {
+                const wrong = (v ?? []).filter((x) => !isDomainName(x));
+                return wrong.length === 0
+                  ? Promise.resolve()
+                  : Promise.reject(new Error(t("settings.security.guests.domainsInvalid", { list: wrong.join(", ") })));
+              },
             },
           ]}
         >

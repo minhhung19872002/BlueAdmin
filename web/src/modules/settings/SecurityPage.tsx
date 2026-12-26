@@ -2,7 +2,6 @@ import { App, Button, Card, Form, InputNumber, Spin, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { usePatchSettings, useSecuritySettings, useSetBlueIdPolicy, type ProductSettings } from '../../api/products';
-import { errorText } from '../../components/Gated';
 import { DescriptorForm } from '../../components/DescriptorForm';
 import { SourceState } from '../../components/SourceState';
 import { SelfServiceResetForm } from './SelfServiceResetForm';
@@ -14,6 +13,7 @@ import { GuestInvitationsForm } from './GuestInvitationsForm';
 import { ProfileCardForm } from './ProfileCardForm';
 import { ProfileFieldsForm } from './ProfileFieldsForm';
 import { SupportAccessCard } from './SupportAccessCard';
+import { useSaveFailed } from './useSaveFailed';
 
 /** Security and privacy (spec 6.7): BlueID policies plus every product's settings tagged "security" (contract 9). */
 export function SecurityPage({ me }: { me: Me }) {
@@ -126,6 +126,7 @@ const policyFields: Record<string, Field[]> = {
 function PolicyForm({ kind, policy, canEdit }: { kind: string; policy: Record<string, unknown>; canEdit: boolean }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
   const [form] = Form.useForm<Record<string, unknown>>();
   const fields = policyFields[kind] ?? [];
@@ -136,11 +137,11 @@ function PolicyForm({ kind, policy, canEdit }: { kind: string; policy: Record<st
       disabled={!canEdit}
       initialValues={policy}
       onFinish={(v) => {
-        const values = Object.fromEntries(fields.map((f) => [f.key, v[f.key] ?? null]).filter(([k, x]) => x !== policy[k as string]));
+        const values = Object.fromEntries(fields.map((f) => [f.key, v[f.key] ?? null]).filter(([k, x]) => x !== (policy[k as string] ?? null)));
         if (Object.keys(values).length === 0) return;
         void save.mutateAsync({ kind, values }).then(
           () => void message.success(t('settings.security.saved')),
-          (e: unknown) => void message.error(errorText(t, e)),
+          failed,
         );
       }}
     >

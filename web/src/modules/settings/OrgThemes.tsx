@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useGroups } from '../../api/groups';
 import { useOrgThemes, type OrgTheme } from '../../api/products';
 import { errorText } from '../../components/Gated';
+import { pickerText } from '../../components/Loaded';
 import { ErrorView } from '../../components/Pages';
 import { SourceState } from '../../components/SourceState';
 import { readableWithWhite } from '../../lib/contrast';
@@ -148,6 +149,7 @@ function ThemeDrawer({ theme, onSaved, onClose }: { theme: OrgTheme | undefined;
             onSearch={setSearch}
             aria-label={t('themes.groups')}
             loading={found.isFetching}
+            notFoundContent={pickerText(t, found, found.data?.groups.ok)}
             options={(found.data?.groups.value ?? []).map((g) => ({ value: g.id, label: g.displayName }))}
           />
         </Form.Item>

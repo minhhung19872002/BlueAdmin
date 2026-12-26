@@ -3,12 +3,13 @@ import { App, Button, List, Select, Space, Typography } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useSetBlueIdPolicy, type ProfileCardPolicy } from '../../api/products';
-import { errorText } from '../../components/Gated';
+import { useSaveFailed } from './useSaveFailed';
 
 /** What a person's card shows in the Blue apps (docs/11 M-224, BlueID 1.52): which fields, in which order. */
 export function ProfileCardForm({ policy, canEdit }: { policy: ProfileCardPolicy; canEdit: boolean }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
   const [fields, setFields] = useState(policy.fields);
   useEffect(() => setFields(policy.fields), [policy]);
@@ -18,7 +19,7 @@ export function ProfileCardForm({ policy, canEdit }: { policy: ProfileCardPolicy
   const submit = (value: string[] | null) =>
     void save.mutateAsync({ kind: 'profile-card', values: { fields: value } }).then(
       () => void message.success(t('settings.security.saved')),
-      (e: unknown) => void message.error(errorText(t, e)),
+      failed,
     );
   const move = (i: number, by: number) => {
     const next = [...fields];

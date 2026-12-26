@@ -8,10 +8,12 @@ import {
   Modal,
   Select,
   Space,
+  Spin,
   Table,
   Tag,
   Typography,
 } from "antd";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useWhen } from "../../app/when";
 import {
@@ -22,6 +24,7 @@ import {
 } from "../../api/apps";
 import { ApiError, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { BlockApp } from "./BlockedApps";
 
@@ -35,6 +38,7 @@ export function AppPermissions() {
   const { message, modal } = App.useApp();
   const data = useAppPermissions();
   const m = useAppPermissionMutations();
+  const catalog = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [granting, setGranting] = useState<ExternalApp | null>(null);
   const [blocking, setBlocking] = useState<ExternalApp | null>(null);
@@ -44,9 +48,10 @@ export function AppPermissions() {
     else void message.error(errorText(t, e));
   };
   const d = data.data;
-  if (!d) return null;
+  if (!d) return <Loaded query={data}><Spin /></Loaded>;
   return (
     <>
+      <Loaded query={data} />
       <Card
         title={<h2 className="ba-card-title">{t("apps.external.title")}</h2>}
       >
@@ -126,7 +131,11 @@ export function AppPermissions() {
                                           id: a.applicationId,
                                           name: a.name,
                                         })
-                                        .then(undefined, fail),
+                                        .then(
+                                          // "Get apps" stays open in its tab and says which apps are added.
+                                          () => void catalog.invalidateQueries({ queryKey: ["apps", "catalog"] }),
+                                          fail,
+                                        ),
                                   })
                                 }
                               >
@@ -214,6 +223,7 @@ export function AppPermissions() {
                                 title: t("apps.consent.revokeConfirm", {
                                   name: c.application,
                                 }),
+                                content: `${t("apps.consent.grantedTo")}: ${c.userId ? (c.userPrincipalName ?? c.userId) : t("apps.consent.organization")}`,
                                 okText: t("apps.consent.revoke"),
                                 okButtonProps: { danger: true },
                                 onOk: () =>
@@ -273,11 +283,14 @@ function AddExternal({
   const { t } = useTranslation();
   const { message } = App.useApp();
   const m = useAppPermissionMutations();
+  const catalog = useQueryClient();
   const [form] = Form.useForm<{ clientId: string }>();
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     m.addExternal.mutateAsync(v.clientId.trim()).then((a) => {
       void message.success(t("apps.external.added_one", { name: a.name }));
+      void catalog.invalidateQueries({ queryKey: ["apps", "catalog"] });
       onClose();
     }, onError);
   };
@@ -328,7 +341,8 @@ function GrantConsent({
   const m = useAppPermissionMutations();
   const [form] = Form.useForm<{ scopes: string[] }>();
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     m.grant
       .mutateAsync({
         applicationId: app.applicationId,

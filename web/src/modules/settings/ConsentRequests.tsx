@@ -22,6 +22,7 @@ import {
 } from "../../api/apps";
 import { ApiError, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 
 const filters = ["PENDING", "APPROVED", "DENIED", "ALL"] as const;
@@ -81,6 +82,7 @@ export function ConsentRequests() {
           onRetry={() => void data.refetch()}
         />
       ) : (
+        <Loaded query={data}>
         <div
           className="ba-table-scroll"
           tabIndex={0}
@@ -192,6 +194,7 @@ export function ConsentRequests() {
             ]}
           />
         </div>
+        </Loaded>
       )}
       {denying && (
         <DenyRequest
@@ -218,7 +221,8 @@ function DenyRequest({
   const m = useConsentRequestMutations();
   const [form] = Form.useForm<{ reason?: string }>();
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     m.deny.mutateAsync({ request, reason: v.reason?.trim() }).then(() => {
       void message.success(t("apps.requests.denied"));
       onClose();
