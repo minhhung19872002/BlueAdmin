@@ -1,0 +1,53 @@
+# Kế hoạch làm cho giống Microsoft 365 admin center
+
+Ngày 2026-12-27, theo yêu cầu của Hung. Mã M-… ở `docs/11-so-sanh-m365-admin.md`. Phạm vi: 13 mục `Một phần` và 30 mục `Cố ý khác`.
+Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-admin.md` và đánh dấu ở đây.
+
+## Đợt 0 — Gộp nhánh
+
+- [ ] Chạy lại toàn bộ phép thử trên `wip/cloud-handoff`, gộp vào `main`. Các đợt sau làm từ `main`.
+
+## Đợt 1 — BlueAdmin tự làm được, không chờ ai
+
+- [ ] M-203: thêm add-in bằng địa chỉ manifest. Máy chủ BlueAdmin tải tệp (chỉ https, chặn địa chỉ nội bộ, giới hạn dung lượng) rồi gửi nội dung như hiện nay; hợp đồng 9.2 không đổi.
+- [ ] M-188: đính kèm tệp vào lời nhắc; bảng theo dõi các yêu cầu đã chuyển lên kỹ thuật.
+- [ ] M-271: đối chiếu lại từng trang chi tiết của Adoption Score, bổ sung phần dữ liệu hiện có cho phép.
+- [ ] M-245: đối chiếu lại trang Setup, thêm các bước tính được từ nguồn hiện có.
+- [ ] M-063: gửi thông tin đăng nhập qua thư, **không kèm mật khẩu**.
+- [ ] M-020: vá phần ngôn ngữ chưa kiểm (thư gửi đi, bước sau của trình hướng dẫn, khoá đệm thiếu ngôn ngữ), rồi thêm ngôn ngữ theo danh sách Hung chọn (3.554 chuỗi mỗi ngôn ngữ).
+- [ ] Khác biệt nhỏ ghi ở `BAN-GIAO-CLOUD.md`: bộ chọn kỳ báo cáo, trình tự thêm tên miền.
+
+## Đợt 2 — Cần sản phẩm khác làm phần của họ
+
+- [ ] M-203, M-204: BlueOffice làm API add-in (P-OFFICE-15).
+- [ ] M-261: BlueOffice tách số liệu web, máy tính, di động (P-OFFICE-16).
+- [ ] M-273, M-274: BlueOffice hiện thông điệp (P-OFFICE-17); BlueMail đã làm (P-MAIL-25), cần thử cùng nhau.
+- [ ] M-238: thử đầu cuối ô ứng dụng với BlueOffice (P-OFFICE-14).
+- [ ] M-290: khảo sát NPS. BlueAdmin viết hợp đồng, trang tạo khảo sát và trang kết quả; sản phẩm hiện câu hỏi cho người dùng (yêu cầu mới).
+- [ ] M-271, phần sức khoẻ thiết bị: chưa sản phẩm nào có số liệu này.
+
+## Đợt 3 — 30 mục "Cố ý khác"
+
+| Lý do | Mục | Số | Làm giống được không |
+|---|---|---|---|
+| Chưa chọn nhà cung cấp thanh toán, không giữ thẻ (D17, A-046) | M-151, 153, 158, 160, 165, 174, 175, 226 (và M-181 ở mục Một phần) | 8 | Được, sau khi chọn nhà cung cấp. Thẻ vẫn nhập ở trang của họ |
+| Mỗi tổ chức một tài khoản thanh toán; gói do người điều hành quản | M-164, 177, 178 | 3 | Được, cùng lúc với nhóm trên |
+| Không có "nhóm Microsoft 365" (nhóm có hộp thư, tệp, chat chung) | M-104, 119, 131, 260 | 4 | Được, nhưng cần BlueID, BlueMail, BlueChat, BlueDrive cùng làm |
+| BlueID chỉ gán vai trò quản trị cho người | M-111, 138 | 2 | Được nếu BlueID đổi quyết định D56 của họ |
+| Quan hệ đối tác để đợt sau (D16) | M-206, 207, 208 | 3 | Được, cần BlueID có quyền uỷ thác giữa các tổ chức |
+| Mọi tổ chức nhận bản mới cùng lúc | M-239 | 1 | Được, cần từng sản phẩm bật tính năng theo tổ chức |
+| Không có chợ ứng dụng bên thứ ba | M-155, 157, 172 | 3 | Chỉ khi mở chợ ứng dụng |
+| Không quản lý thiết bị, không có bộ cài trên máy | M-094, 219, 295 | 3 | Chỉ khi có sản phẩm quản lý thiết bị |
+| Không bán tên miền (D16) | M-191, 196 | 2 | Chỉ khi hợp tác với nhà đăng ký tên miền |
+| ServiceNow: Microsoft đã bỏ từ tháng 5/2025 | M-189 | 1 | Không nên làm |
+
+21 mục đầu làm được khi có đủ điều kiện ở cột cuối; 9 mục sau cần sản phẩm hoặc dịch vụ chưa có.
+
+## Hung cần quyết
+
+1. Nhà cung cấp thanh toán (mở khoá 11 mục của đợt 3 và M-181).
+2. Có làm nhóm kiểu Microsoft 365 không (4 mục, việc của năm sản phẩm).
+3. Có yêu cầu BlueID cho gán vai trò theo nhóm và uỷ thác cho đối tác không (5 mục).
+4. Thêm những ngôn ngữ nào.
+
+70 mục `Ngoài phạm vi` (Copilot, Agents, Viva, Windows…) không nằm trong kế hoạch này: Blue chưa có sản phẩm tương ứng để quản trị.
