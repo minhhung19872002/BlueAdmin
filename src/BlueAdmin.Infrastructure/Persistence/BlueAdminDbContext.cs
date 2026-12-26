@@ -89,6 +89,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.ExtraEmails));
             Json(e.Property(x => x.HealthServices));
             Json(e.Property(x => x.WatchedIncidents));
+            Json(e.Property(x => x.IncidentRetries));
             Json(e.Property(x => x.NotifiedPosts));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
         });

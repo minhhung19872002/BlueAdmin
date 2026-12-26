@@ -341,6 +341,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("incident_emails");
 
+                    b.Property<string>("IncidentRetries")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("incident_retries");
+
                     b.Property<DateTimeOffset?>("LastSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_sent_at");

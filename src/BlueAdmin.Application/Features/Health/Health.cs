@@ -148,26 +148,66 @@ public interface IAppSettings
 /// <summary>Emails the admins who asked for incident notices (spec 6.8) when an incident affecting their tenant opens, changes or ends.</summary>
 public static class IncidentNotices
 {
-    public static async Task NotifyAsync(IBlueAdminDb db, IEmailSender email, ITextResources text, string publicUrl, Incident incident, CancellationToken ct)
+    /// <summary>How long an email that cannot be sent is tried again (as for digests).</summary>
+    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromDays(2);
+
+    public static async Task NotifyAsync(IBlueAdminDb db, IEmailSender email, ITextResources text, string publicUrl, Incident incident, DateTimeOffset now, CancellationToken ct)
     {
         if (!email.Enabled) return;
-        // Admins who get incident emails for this service (docs/11 M-279: empty = every service), and those who follow this incident (M-280).
-        var prefs = await db.DigestPrefs.AsNoTracking().Where(p => p.Email != null && p.DeletedAt == null).ToListAsync(ct);
-        var subscribers = prefs.Where(p => (p.IncidentEmails && (p.HealthServices.Count == 0 || p.HealthServices.Contains(incident.Service, StringComparer.Ordinal)))
-            || p.WatchedIncidents.Contains(incident.Id));
-        foreach (var p in subscribers.Where(p => p.TenantId is not null && incident.AppliesTo(p.TenantId)))
+        var prefs = await db.DigestPrefs.Where(p => p.Email != null && p.DeletedAt == null).ToListAsync(ct);
+        foreach (var p in prefs.Where(p => Wants(p, incident)))
         {
-            var args = new Dictionary<string, string>
-            {
-                ["title"] = incident.Title.Resolve(p.Locale),
-                ["service"] = incident.Service,
-                ["status"] = text.Get(p.Locale, "health.incidentStatus." + incident.Status),
-                ["impact"] = incident.Impact.Resolve(p.Locale),
-                ["update"] = incident.Updates.OrderByDescending(u => u.At).FirstOrDefault()?.Text.Resolve(p.Locale) ?? "",
-                ["link"] = publicUrl.TrimEnd('/') + "/health/incidents/" + incident.Id,
-            };
-            await email.SendAsync([p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.incident.subject", args), text.Get(p.Locale, "email.incident.body", args), ct);
+            var sent = await SendAsync(email, text, publicUrl, p, incident, ct);
+            // One that goes out also tells what an earlier failed one would have.
+            var others = p.IncidentRetries.Where(x => x.IncidentId != incident.Id).ToList();
+            if (sent && others.Count == p.IncidentRetries.Count) continue;
+            p.IncidentRetries = sent ? others : [.. others, new IncidentRetry(incident.Id, now)];
+            await db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>Sends again what the relay refused, for two days (Hangfire job, every 15 minutes): the incident as it is now, to those who still want it.</summary>
+    public static async Task<int> RetryAsync(IBlueAdminDb db, IEmailSender email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!email.Enabled) return 0;
+        var sent = 0;
+        var waiting = (await db.DigestPrefs.Where(p => p.Email != null && p.DeletedAt == null).ToListAsync(ct)).Where(p => p.IncidentRetries.Count > 0).ToList();
+        var ids = waiting.SelectMany(p => p.IncidentRetries).Select(x => x.IncidentId).Distinct().ToList();
+        if (ids.Count == 0) return 0;
+        var incidents = await HealthRules.Published(db.Incidents.AsNoTracking(), now).Where(i => ids.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+        foreach (var p in waiting)
+        {
+            foreach (var retry in p.IncidentRetries)
+            {
+                if (now - retry.Since < GiveUpAfter && incidents.TryGetValue(retry.IncidentId, out var incident) && Wants(p, incident))
+                {
+                    if (!await SendAsync(email, text, publicUrl, p, incident, ct)) continue;
+                    sent++;
+                }
+                // Email by email: a run that stops halfway does not send the same ones again.
+                p.IncidentRetries = p.IncidentRetries.Where(x => x != retry).ToList();
+                await db.SaveChangesAsync(ct);
+            }
+        }
+        return sent;
+    }
+
+    /// <summary>Admins who get incident emails for this service (docs/11 M-279: empty = every service), and those who follow this incident (M-280).</summary>
+    private static bool Wants(DigestPrefs p, Incident incident) => p.TenantId is not null && incident.AppliesTo(p.TenantId)
+        && ((p.IncidentEmails && (p.HealthServices.Count == 0 || p.HealthServices.Contains(incident.Service, StringComparer.Ordinal))) || p.WatchedIncidents.Contains(incident.Id));
+
+    private static Task<bool> SendAsync(IEmailSender email, ITextResources text, string publicUrl, DigestPrefs p, Incident incident, CancellationToken ct)
+    {
+        var args = new Dictionary<string, string>
+        {
+            ["title"] = incident.Title.Resolve(p.Locale),
+            ["service"] = incident.Service,
+            ["status"] = text.Get(p.Locale, "health.incidentStatus." + incident.Status),
+            ["impact"] = incident.Impact.Resolve(p.Locale),
+            ["update"] = incident.Updates.OrderByDescending(u => u.At).FirstOrDefault()?.Text.Resolve(p.Locale) ?? "",
+            ["link"] = publicUrl.TrimEnd('/') + "/health/incidents/" + incident.Id,
+        };
+        return email.SendAsync([p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.incident.subject", args), text.Get(p.Locale, "email.incident.body", args), ct);
     }
 
     public static LocalizedText Localized(ITextResources text, string key, IReadOnlyDictionary<string, string>? args = null) =>

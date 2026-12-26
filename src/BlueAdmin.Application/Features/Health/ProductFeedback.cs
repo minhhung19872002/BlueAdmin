@@ -67,6 +67,7 @@ public sealed record ExportProductFeedback(DateTimeOffset? From, DateTimeOffset?
 
 public sealed class ExportProductFeedbackHandler(ISender mediator, IActionRecorder recorder) : IRequestHandler<ExportProductFeedback, string>
 {
+    /// <summary>Pages of one product read; with more, the export is refused instead of cut.</summary>
     private const int MaxPages = 100;
 
     public async Task<string> Handle(ExportProductFeedback r, CancellationToken ct)
@@ -78,8 +79,9 @@ public sealed class ExportProductFeedbackHandler(ISender mediator, IActionRecord
         foreach (var (service, start) in first.Cursors)
         {
             string? cursor = start;
-            for (var page = 0; cursor is not null && page < MaxPages; page++)
+            for (var page = 0; cursor is not null; page++)
             {
+                if (page == MaxPages) throw AppException.Invalid("export_too_large");
                 var next = await mediator.Send(new GetProductFeedback(first.From, first.To, r.Kind, service, cursor), ct);
                 rows.AddRange(next.Items);
                 cursor = next.Cursors.GetValueOrDefault(service);

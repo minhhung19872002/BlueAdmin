@@ -95,9 +95,11 @@ internal static class FakeDirectoryApi
         _ => null,
     });
 
-    internal static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor)
+    internal static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor, bool endless = false)
     {
         var offset = string.IsNullOrEmpty(cursor) ? 0 : int.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(cursor)), System.Globalization.CultureInfo.InvariantCulture);
+        if (endless && all.Count > 0)
+            return (Enumerable.Range(offset, top).Select(i => all[i % all.Count]).ToList(), Convert.ToBase64String(Encoding.UTF8.GetBytes((offset + top).ToString(System.Globalization.CultureInfo.InvariantCulture))));
         var page = all.Skip(offset).Take(top).ToList();
         var next = offset + top < all.Count ? Convert.ToBase64String(Encoding.UTF8.GetBytes((offset + top).ToString(System.Globalization.CultureInfo.InvariantCulture))) : null;
         return (page, next);
@@ -134,7 +136,7 @@ internal static class FakeDirectoryApi
             var top = int.TryParse(ctx.Request.Query["top"], out var t) ? Math.Clamp(t, 1, 999) : 100;
             var all = data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).Where(filter)
                 .OrderBy(u => u.DisplayName, StringComparer.Ordinal).ThenBy(u => u.Id, StringComparer.Ordinal).ToList();
-            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
+            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"], data.EndlessLists);
             object result = ctx.Request.Query["count"] == "true"
                 ? new { items = page.Select(UserJson), nextCursor = next, count = all.Count }
                 : new { items = page.Select(UserJson), nextCursor = next };
@@ -343,7 +345,7 @@ internal static class FakeDirectoryApi
             var filter = GroupFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
             var all = data.Groups.Values.Where(g => g.TenantId == c.Tid && Sees(c, g)).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
-            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
+            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"], data.EndlessLists);
             return Ok(new { items = page.Select(GroupJson), nextCursor = next });
         });
 

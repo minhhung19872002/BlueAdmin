@@ -118,16 +118,16 @@ public sealed class ExportContactsHandler(IMailContacts contacts, IActionRecorde
             var page = (await contacts.ListAsync(r.Search, cursor, 500, ct)).OrThrow();
             foreach (var c in page.Items)
             {
+                if (++rows > ExportContacts.MaxRows) throw AppException.Invalid(Csv.TooManyRows);
                 sb.AppendJoin(',', new[]
                 {
                     c.DisplayName, c.Email, c.GivenName ?? "", c.FamilyName ?? "", c.Company ?? "", c.JobTitle ?? "", c.Phone ?? "",
                     c.HiddenFromDirectory ? "true" : "false", c.CreatedAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "", c.Id,
                 }.Select(Csv.Escape)).Append("\r\n");
-                rows++;
             }
             cursor = page.NextCursor;
         }
-        while (cursor is not null && rows < ExportContacts.MaxRows);
+        while (cursor is not null);
         await recorder.RecordAsync("contact.export", "contacts", "all", null, true,
             details: new Dictionary<string, string> { ["rows"] = rows.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
         return sb.ToString();

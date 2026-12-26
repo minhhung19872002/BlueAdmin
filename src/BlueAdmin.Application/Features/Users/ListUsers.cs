@@ -193,7 +193,7 @@ public sealed class UserPages(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdm
             cursor = page.Value.NextCursor;
         }
         while (cursor is not null && ++pages < MaxPages);
-        return SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, null, people.Count));
+        return SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, null, people.Count) { Truncated = cursor is not null });
     }
 }
 
@@ -258,7 +258,7 @@ public sealed record ExportUsers(string View, string? Search, IReadOnlyList<stri
     public static readonly IReadOnlyList<string> AllColumns =
         ["displayName", "userPrincipalName", "mail", "accountType", "accountEnabled", "licenses", "jobTitle", "department", "office", "usageLocation", "createdAt", "lastSignInAt", "id"];
 
-    /// <summary>Cap of one export (100 pages of 999); larger tenants export by view or search.</summary>
+    /// <summary>Cap of one export (100 pages of 999); past it the export is refused, never cut: larger tenants export by view, filter or search.</summary>
     public const int MaxRows = 99_900;
 }
 
@@ -287,14 +287,15 @@ public sealed class ExportUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source, r.Office, r.SignIn), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).Result.OrThrow();
+            if (page.Truncated) throw AppException.Invalid(Csv.TooManyRows);
             foreach (var u in page.Items.Where(u => (holders is null || holders.Contains(u.Id)) && (r.Sku is null || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal))))
             {
+                if (++rows > ExportUsers.MaxRows) throw AppException.Invalid(Csv.TooManyRows);
                 sb.AppendJoin(',', columns.Select(c => Csv.Escape(Value(u, c)))).Append("\r\n");
-                rows++;
             }
             cursor = page.NextCursor;
         }
-        while (cursor is not null && rows < ExportUsers.MaxRows);
+        while (cursor is not null);
         var details = new Dictionary<string, string> { ["rows"] = rows.ToString(CultureInfo.InvariantCulture) };
         if (r.Sku is not null) details["sku"] = r.Sku;
         if (holders is not null) details["role"] = r.Role!;
@@ -347,6 +348,9 @@ public static class Csv
 {
     /// <summary>UTF-8 byte order mark, so spreadsheet tools read Vietnamese text correctly.</summary>
     public const string Bom = "﻿";
+
+    /// <summary>Error of an export with more rows than one file takes: a file that stops halfway would look complete.</summary>
+    public const string TooManyRows = "export_too_many_rows";
 
     /// <summary>RFC 4180 quoting, and a leading quote on formula-like cells (CSV injection).</summary>
     public static string Escape(string? value)

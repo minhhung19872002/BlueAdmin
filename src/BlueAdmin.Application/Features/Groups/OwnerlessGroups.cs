@@ -121,15 +121,17 @@ public sealed class SaveOwnerlessPolicyHandler(IBlueAdminDb db, ICurrentAdmin ad
 /// <summary>Finds the groups nobody owns and emails members of each, one operation item per group.</summary>
 public sealed record NotifyOwnerlessGroups : IRequest<OperationDto>;
 
-public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session, ISender mediator,
+public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session, IBlueIdDirectory blueId,
     IOrgMailer mailer, IActionRecorder recorder, IClock clock) : IRequestHandler<NotifyOwnerlessGroups, OperationDto>
 {
     public async Task<OperationDto> Handle(NotifyOwnerlessGroups r, CancellationToken ct)
     {
         if (!mailer.Enabled) throw new AppException(503, "email_not_configured");
-        var found = await mediator.Send(new ListGroups(null, null, 200, null, Ownerless: true), ct);
-        var groups = found.Groups.Value ?? throw new AppException(502, found.Groups.Code ?? "blueid_unavailable");
-        if (groups.Count == 0) throw AppException.Conflict("no_ownerless_groups");
+        var found = await OwnerlessScan.ReadAsync(blueId, null, null, null, true, ct);
+        if (!found.IsOk) throw new AppException(502, found.ErrorCode ?? found.Reason ?? "blueid_unavailable");
+        var groups = found.Value!.Items;
+        // Some were not looked at: "every group has an owner" would be a guess.
+        if (groups.Count == 0) throw AppException.Conflict(found.Value.NextCursor is null ? "no_ownerless_groups" : "ownerless_scan_limit");
 
         var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
         if (prefs is null)
@@ -141,7 +143,7 @@ public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin 
         prefs.OwnerlessGroups = policy with { LastNotifiedAt = clock.UtcNow, LastGroups = groups.Count };
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("group.ownerless.notify", "groups", "ownerless", null, true,
-            details: new Dictionary<string, string> { ["groups"] = groups.Count.ToString(CultureInfo.InvariantCulture) }, ct: ct);
+            details: new Dictionary<string, string> { ["groups"] = groups.Count.ToString(CultureInfo.InvariantCulture), ["allLookedAt"] = found.Value.NextCursor is null ? "true" : "false" }, ct: ct);
 
         var items = groups.Select(g => new OperationItem { Key = g.Id, Label = g.DisplayName }).ToList();
         var parameters = new Dictionary<string, string>

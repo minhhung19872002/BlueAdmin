@@ -222,7 +222,7 @@ public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("health.incident.create", "incident", incident.Id.ToString("D"), incident.Title.Resolve("en"), true,
             details: new Dictionary<string, string> { ["service"] = incident.Service, ["status"] = status.ToString(), ["tenants"] = incident.AffectedTenants is null ? "all" : incident.AffectedTenants.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct: ct);
-        if (incident.PublishAt is null || incident.PublishAt <= now) await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, ct);
+        if (incident.PublishAt is null || incident.PublishAt <= now) await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, now, ct);
         return HealthRules.ToDto(incident, admin.Locale, true);
     }
 }
@@ -244,7 +244,7 @@ public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admi
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("health.incident.update", "incident", incident.Id.ToString("D"), incident.Title.Resolve("en"), true,
             details: new Dictionary<string, string> { ["status"] = status.ToString() }, ct: ct);
-        if (incident.PublishAt is null || incident.PublishAt <= now) await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, ct);
+        if (incident.PublishAt is null || incident.PublishAt <= now) await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, now, ct);
         return HealthRules.ToDto(incident, admin.Locale, true);
     }
 }
