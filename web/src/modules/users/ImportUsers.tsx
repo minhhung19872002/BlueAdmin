@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Alert, Button, Drawer, Input, Select, Space, Steps, Table, Typography, Upload } from 'antd';
-import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { readCommaCsv } from '../../lib/csvInput';
 import { useLicenseOptions, useUserMutations, type ImportIssue, type ImportRow } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { errorText } from '../../components/Gated';
 import { pickerText } from '../../components/Loaded';
 import { OperationProgress } from './OperationProgress';
@@ -81,9 +82,9 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
       <Steps size="small" current={rows.length === 0 ? 0 : issues.length > 0 ? 1 : 2} className="ba-steps"
         items={['upload', 'check', 'run'].map((k) => ({ title: t(`users.import.step.${k}`) }))} />
       <Space wrap className="ba-toolbar">
-        <Button icon={<DownloadOutlined />} href="/api/users/import/template">
+        <ExportButton href="/api/users/import/template">
           {t('users.import.template')}
-        </Button>
+        </ExportButton>
         <Upload
           accept=".csv,text/csv"
           maxCount={1}

@@ -4,10 +4,12 @@ import { UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { supportBase, useSupportActions, useSupportRequest } from '../../api/service';
+import { ExportLink } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { Fact, Facts } from '../../components/Facts';
 import { formatBytes, formatDateTime } from '../../lib/format';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { NudgeButton, NudgeDetails } from './Nudge';
 import { SupportSession } from './SupportSession';
 
@@ -21,6 +23,12 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
   const request = useSupportRequest(operator, id);
   const a = useSupportActions(operator);
   const [body, setBody] = useState('');
+  const guard = useDiscardGuard(onClose);
+  const write = (v: string) => {
+    setBody(v);
+    if (v.trim()) guard.changed();
+    else guard.clean();
+  };
   const r = request.data;
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const closed = r?.status === 'Closed';
@@ -29,12 +37,12 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
 
   const send = () =>
     a.reply.mutateAsync({ id, body }).then(
-      () => setBody(''),
+      () => write(''),
       fail,
     );
 
   return (
-    <Drawer open size={760} onClose={onClose} title={r ? `${r.number} · ${r.title}` : t(request.isError ? 'error.title' : 'app.loading')}>
+    <Drawer open size={760} onClose={canWrite ? guard.close : onClose} title={r ? `${r.number} · ${r.title}` : t(request.isError ? 'error.title' : 'app.loading')}>
       {request.isPending && <Spin />}
       {request.isError && <ErrorView error={request.error} onRetry={() => void request.refetch()} />}
       {r && (
@@ -70,9 +78,9 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
           </Typography.Title>
           <Space orientation="vertical">
             {r.attachments.map((f) => (
-              <Typography.Link key={f.id} href={`${supportBase(operator)}/${encodeURIComponent(id)}/attachments/${f.id}`}>
+              <ExportLink key={f.id} href={`${supportBase(operator)}/${encodeURIComponent(id)}/attachments/${f.id}`}>
                 {`${f.fileName} (${formatBytes(f.size, me.locale)})`}
-              </Typography.Link>
+              </ExportLink>
             ))}
             {canWrite && (
               <Upload
@@ -106,7 +114,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
           ))}
           {canWrite && (
             <Space orientation="vertical" className="ba-full">
-              <Input.TextArea rows={4} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} aria-label={t('support.reply')} placeholder={t('support.reply')} />
+              <Input.TextArea rows={4} maxLength={10000} value={body} onChange={(e) => write(e.target.value)} aria-label={t('support.reply')} placeholder={t('support.reply')} />
               <Space wrap>
                 <Button type="primary" disabled={!body.trim()} loading={a.reply.isPending} onClick={() => void send()}>
                   {t('support.send')}

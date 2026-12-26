@@ -9,11 +9,11 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api/client";
 import { readCommaCsv } from "../../lib/csvInput";
 import type { ContactImportResult } from "../../api/contacts";
+import { ExportButton } from "../../components/ExportButton";
 import { errorText } from "../../components/Gated";
 
 /** "Add multiple contacts" (A-019): a CSV of up to 200 contacts, each created at BlueMail, with the result of every row. */
@@ -61,12 +61,9 @@ export function ContactImport({
     >
       <Space orientation="vertical" className="ba-full">
         <Typography.Paragraph>{t("contacts.import.help")}</Typography.Paragraph>
-        <Button
-          icon={<DownloadOutlined />}
-          href="/api/contacts/import/template"
-        >
+        <ExportButton href="/api/contacts/import/template">
           {t("contacts.import.template")}
-        </Button>
+        </ExportButton>
         <label className="ba-vertical">
           <Typography.Text strong>{t("contacts.import.file")}</Typography.Text>
           <input

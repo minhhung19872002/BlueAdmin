@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -9,11 +9,15 @@ import { ExportButton } from '../../components/ExportButton';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
-import { UserPicker } from '../../components/UserPicker';
+import { useKeptForm } from '../../components/KeptForm';
+import { UserPicker, type UserOption } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
 import { fold } from '../../lib/settingsSearch';
 import { Fact, Facts } from '../../components/Facts';
 import { FittingTabs } from '../../components/FittingTabs';
+
+/** A role being given, as kept across a fresh sign-in. */
+type KeptAssignment = { role?: string; product?: { resourceId: string; code: string }; person: UserOption };
 
 /** Admin roles (spec 6.4): BlueID's catalog with what each role allows in BlueAdmin, holders, assignment (contract 1.23, B-10). */
 export function RolesPage() {
@@ -21,8 +25,15 @@ export function RolesPage() {
   const { message, modal } = App.useApp();
   const roles = useRoles();
   const admin = useRoleAdmin();
-  const [assigning, setAssigning] = useState<{ role?: string; product?: ProductRole }>();
-  const [tab, setTab] = useState<'blueid' | 'products'>('blueid');
+  // Giving a role asks for a fresh sign-in: the dialog that was open opens again with what was chosen.
+  const draft = useKeptForm<KeptAssignment>('assign-role');
+  const [resume, setResume] = useState(draft.kept);
+  const [picked, setPicked] = useState<{ role?: string; product?: ProductRole }>();
+  const setAssigning = (a: typeof picked) => {
+    setResume(undefined);
+    setPicked(a);
+  };
+  const [tab, setTab] = useState<'blueid' | 'products'>(draft.kept?.product ? 'products' : 'blueid');
   // Search and "Compare roles" (up to three) of Role assignments in the Microsoft 365 admin center (docs/11 M-139, M-141).
   const [query, setQuery] = useState('');
   const [comparing, setComparing] = useState<string[]>([]);
@@ -32,6 +43,9 @@ export function RolesPage() {
   if (roles.isError && !roles.data) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
   const d = roles.data;
   const canAssign = !!d?.assign.available;
+  const keptProduct = resume?.product && d?.productRoles.value?.find((r) => r.resourceId === resume.product?.resourceId && r.code === resume.product.code);
+  const resumed = resume && canAssign && (!resume.product || keptProduct) ? { role: d?.roles.find((r) => r.code === resume.role)?.code, product: keptProduct } : undefined;
+  const assigning = picked ?? resumed;
   const roleName = (r: Pick<Role, 'code' | 'displayName'>) => t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code });
 
   const q = fold(query.trim());
@@ -358,13 +372,20 @@ export function RolesPage() {
               product={assigning.product}
               roleName={roleName}
               onClose={() => setAssigning(undefined)}
-              onAssign={async (role, userId) => {
+              person={picked ? undefined : resume?.person}
+              notice={picked ? null : draft.notice}
+              onAssign={async (role, person) => {
+                const userId = person.value;
                 try {
                   if (assigning.product) await admin.product.mutateAsync({ resourceId: assigning.product.resourceId, role: assigning.product.code, userId, assign: true });
                   else await admin.assign.mutateAsync({ role, userId });
                   void message.success(t('roles.assigned'));
                   setAssigning(undefined);
                 } catch (e) {
+                  if (e instanceof ApiError && e.code === 'reauth_required') {
+                    const p = assigning.product;
+                    draft.keep(p ? { product: { resourceId: p.resourceId, code: p.code }, person } : { role, person });
+                  }
                   fail(e);
                 }
               }}
@@ -381,6 +402,8 @@ function AssignRoleModal({
   roles,
   product,
   roleName,
+  person: kept,
+  notice,
   onClose,
   onAssign,
 }: {
@@ -388,14 +411,17 @@ function AssignRoleModal({
   roles: Role[];
   product?: ProductRole;
   roleName: (r: Role) => string;
+  /** Chosen before a fresh sign-in. */
+  person?: UserOption;
+  notice: ReactNode;
   onClose: () => void;
-  onAssign: (role: string, userId: string) => Promise<void>;
+  onAssign: (role: string, person: UserOption) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [role, setRole] = useState(initialRole);
-  const [userId, setUserId] = useState<string>();
+  const [person, setPerson] = useState(kept);
   const [busy, setBusy] = useState(false);
-  const ready = !!userId && (!!product || !!role);
+  const ready = !!person && (!!product || !!role);
   return (
     <Modal
       open
@@ -407,9 +433,10 @@ function AssignRoleModal({
       onCancel={onClose}
       onOk={() => {
         setBusy(true);
-        void onAssign(product?.code ?? role!, userId!).finally(() => setBusy(false));
+        void onAssign(product?.code ?? role!, person!).finally(() => setBusy(false));
       }}
     >
+      {notice}
       <Form layout="vertical">
         {!product && (
           <Form.Item label={t('roles.role')} required>
@@ -417,7 +444,7 @@ function AssignRoleModal({
           </Form.Item>
         )}
         <Form.Item label={t('roles.person')} required>
-          <UserPicker value={userId} onChange={setUserId} label={t('roles.person')} />
+          <UserPicker value={person?.value} labels={person && [person]} onChange={() => undefined} onChangeOptions={(o) => setPerson(o[0])} label={t('roles.person')} />
         </Form.Item>
       </Form>
     </Modal>

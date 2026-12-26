@@ -22,6 +22,7 @@ import { AddressesDialog } from './AddressesDialog';
 import { ContactInfoDrawer, profileFields, profileValue } from './ContactInfoDrawer';
 import { RenameDialog } from './RenameDialog';
 import { UserGroupsDialog } from './UserGroupsDialog';
+import { useKeptForm } from '../../components/KeptForm';
 import { UserRolesDialog } from './UserRolesDialog';
 import { ApiError, signInUrl } from '../../api/client';
 
@@ -208,9 +209,16 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
   const caps = useCapabilities();
   const m = useUserMutations();
   const run = useRun();
-  const [open, setOpen] = useState<'groups' | 'roles' | 'rename' | 'addresses' | 'contact'>();
-  const close = () => setOpen(undefined);
   const u = detail.user;
+  // Giving a role asks for a fresh sign-in: the dialog opens again with the role that was chosen, for the same person only.
+  const roleDraft = useKeptForm<{ userId: string; role: string }>('user-role');
+  const mayGiveRoles = detail.roles.ok && can(me, 'RolesWrite') && u.id !== me.sub;
+  const [resumed, setResumed] = useState(mayGiveRoles && roleDraft.kept?.userId === u.id);
+  const [open, setOpen] = useState<'groups' | 'roles' | 'rename' | 'addresses' | 'contact' | undefined>(resumed ? 'roles' : undefined);
+  const close = () => {
+    setOpen(undefined);
+    setResumed(false);
+  };
   const name = u.displayName ?? u.userPrincipalName;
   const writable = canOnUser(me, 'UsersWrite', u);
   const securable = canOnUser(me, 'UsersResetPassword', u);
@@ -320,9 +328,7 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
           <Fact
             label={t('users.panel.roles')}
             action={
-              detail.roles.ok &&
-              can(me, 'RolesWrite') &&
-              !self && (
+              mayGiveRoles && (
                 <Button {...link} onClick={() => setOpen('roles')}>
                   {t('users.panel.manageRoles')}
                 </Button>
@@ -370,7 +376,17 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
       {open === 'rename' && <RenameDialog userId={u.id} name={u.displayName} upn={u.userPrincipalName} onClose={close} />}
       {open === 'addresses' && <AddressesDialog user={u} onClose={close} />}
       {open === 'groups' && <UserGroupsDialog userId={u.id} userName={name} groups={detail.groups.value ?? []} onClose={close} />}
-      {open === 'roles' && <UserRolesDialog userId={u.id} userName={name} held={detail.roles.value ?? []} onClose={close} />}
+      {open === 'roles' && (
+        <UserRolesDialog
+          userId={u.id}
+          userName={name}
+          held={detail.roles.value ?? []}
+          kept={resumed ? roleDraft.kept?.role : undefined}
+          notice={resumed && roleDraft.notice}
+          onLeave={(role) => roleDraft.keep({ userId: u.id, role })}
+          onClose={close}
+        />
+      )}
       {open === 'contact' && <ContactInfoDrawer user={u} etag={detail.eTag ?? ''} onClose={close} />}
     </Space>
   );
