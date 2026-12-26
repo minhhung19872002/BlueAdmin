@@ -166,10 +166,16 @@ public static class IncidentNotices
         }
     }
 
-    /// <summary>Sends again what the relay refused, for two days (Hangfire job, every 15 minutes): the incident as it is now, to those who still want it.</summary>
+    /// <summary>
+    /// Sends what waits (Hangfire job, every 15 minutes): scheduled incidents that became visible, and for two days what the relay refused.
+    /// The incident as it is now, to those who still want it; one process at a time, so nobody gets it twice.
+    /// </summary>
     public static async Task<int> RetryAsync(IBlueAdminDb db, IEmailSender email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
     {
         if (!email.Enabled) return 0;
+        await using var turn = await db.TryLockAsync("incident-emails", ct);
+        if (turn is null) return 0;
+        await QueueDueAsync(db, now, ct);
         var sent = 0;
         var waiting = (await db.DigestPrefs.Where(p => p.Email != null && p.DeletedAt == null).ToListAsync(ct)).Where(p => p.IncidentRetries.Count > 0).ToList();
         var ids = waiting.SelectMany(p => p.IncidentRetries).Select(x => x.IncidentId).Distinct().ToList();
@@ -190,6 +196,21 @@ public static class IncidentNotices
             }
         }
         return sent;
+    }
+
+    /// <summary>Scheduled incidents that became visible: their emails join the ones to send, saved together with "no longer pending", so a crash neither loses nor repeats them.</summary>
+    private static async Task QueueDueAsync(IBlueAdminDb db, DateTimeOffset now, CancellationToken ct)
+    {
+        var due = await HealthRules.Published(db.Incidents, now).Where(i => i.NoticePending).OrderBy(i => i.PublishAt).ToListAsync(ct);
+        if (due.Count == 0) return;
+        var prefs = await db.DigestPrefs.Where(p => p.Email != null && p.DeletedAt == null).ToListAsync(ct);
+        foreach (var incident in due)
+        {
+            incident.NoticePending = false;
+            foreach (var p in prefs.Where(p => Wants(p, incident) && p.IncidentRetries.All(x => x.IncidentId != incident.Id)))
+                p.IncidentRetries = [.. p.IncidentRetries, new IncidentRetry(incident.Id, incident.PublishAt ?? now)];
+        }
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Admins who get incident emails for this service (docs/11 M-279: empty = every service), and those who follow this incident (M-280).</summary>

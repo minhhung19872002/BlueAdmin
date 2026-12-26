@@ -9,6 +9,7 @@ import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { ListCut } from '../../components/ListCut';
 import { pickerText } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
 import { savedColumns } from '../../lib/savedColumns';
@@ -550,6 +551,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       </Space>
       {data && !data.ok && <SourceState result={data} systemName={t(`systems.${data.system}`)} onRetry={() => void list.refetch()} />}
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <ListCut show={list.data?.more} text={t('users.cut', { count: rows.length })} />
       {/* Scrolls in a wrapper, not with scroll.x: Ant Design would copy "select all" into a hidden measuring row (axe aria-hidden-focus). */}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<UserRow>

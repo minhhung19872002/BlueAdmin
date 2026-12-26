@@ -177,6 +177,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("impact");
 
+                    b.Property<bool>("NoticePending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notice_pending");
+
                     b.Property<string>("Origin")
                         .IsRequired()
                         .HasMaxLength(16)

@@ -325,3 +325,5 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Phương thức đăng nhập, ứng dụng được mở (Bảo mật, Reports) | `IdentityReports`, `SecurityOverviewPage` | `Sign_in_methods_and_application_usage_come_from_BlueID_or_say_they_wait`; E2E trang Bảo mật |
 | Ngôn ngữ và múi giờ của từng người: một hộp ở menu tài khoản, tên ngôn ngữ viết bằng chính ngôn ngữ đó, múi giờ tìm theo tên thành phố | `LanguageRegion`, `lib/timeZones.ts` | vitest `languageRegion`, `zonedTime`; E2E chưa kiểm (2026-12-26) |
 | Nhập CSV đúng như Excel lưu (phẩy, chấm phẩy, tab; UTF-8, UTF-16, Windows-1258) | `lib/csvInput.ts` | vitest `csvInput`, `locationsCsv`; E2E chưa kiểm (2026-12-26) |
+| Sự cố hẹn giờ gửi thư khi đến giờ hiện, một lần cho mỗi người (trong vòng 15 phút) | `IncidentNotices`, `DigestJob` | `Phase11ScheduledIncidentsTests` |
+| Danh sách bị cắt ở giới hạn thì nói rõ còn nữa (yêu cầu hỗ trợ, bài đăng, quản trị viên theo vai trò) | `Listed`, `ListCut` | `Phase11ListLimitsTests`, vitest `listCut`; E2E chưa kiểm (2026-12-26) |

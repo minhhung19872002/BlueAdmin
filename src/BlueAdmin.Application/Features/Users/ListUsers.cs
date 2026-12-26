@@ -214,7 +214,8 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
         return new UserListDto(
             SourceDto.From<IReadOnlyList<UserRow>>(system, result.Map<IReadOnlyList<UserRow>>(p => p.Items.Select(UserRow.From).ToList())),
             result.Value?.NextCursor,
-            result.Value?.Count);
+            result.Value is { Truncated: true } ? null : result.Value?.Count,
+            result.Value?.Truncated ?? false);
     }
 
     /// <summary>
@@ -244,9 +245,9 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
             rows.AddRange(page.Value!.Items.Where(u => holders.Contains(u.Id) && (string.IsNullOrEmpty(r.Sku) || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal))).Select(UserRow.From));
             cursor = page.Value.NextCursor;
         }
-        while (cursor is not null && rows.Count < ListUsers.MaxRoleHolders);
-        IReadOnlyList<UserRow> list = rows.Take(ListUsers.MaxRoleHolders).ToList();
-        return new UserListDto(SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<UserRow>>.Ok(list)), null, list.Count);
+        while (cursor is not null && rows.Count <= ListUsers.MaxRoleHolders);
+        var (list, more) = Listed.From(rows, ListUsers.MaxRoleHolders);
+        return new UserListDto(SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<UserRow>>.Ok(list)), null, more ? null : list.Count, more);
     }
 }
 

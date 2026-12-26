@@ -33,6 +33,9 @@ public interface IBlueAdminDb
 
     /// <summary>Next human number of a support request (database sequence, unique across tenants).</summary>
     Task<long> NextSupportNumberAsync(CancellationToken ct);
+
+    /// <summary>Work only one process may do at a time; null when another one is at it. The lock goes with its connection, so a crash frees it.</summary>
+    Task<IAsyncDisposable?> TryLockAsync(string name, CancellationToken ct);
 }
 
 /// <summary>Records an action that does not call another system (BlueAdmin's own data), one row per action (spec principle 3).</summary>
