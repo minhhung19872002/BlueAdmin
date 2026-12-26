@@ -2,6 +2,7 @@ import { App, Button, Space, Table, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { useDeletedGroups, type DeletedGroup } from '../../api/groups';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
@@ -34,6 +35,7 @@ export function DeletedGroupsPage({ me }: { me: Me }) {
         {t('nav.groups.deleted')}
       </Typography.Title>
       <Typography.Paragraph>{t('groups.deleted.help')}</Typography.Paragraph>
+      <Loaded query={d.list}>
       {d.list.data && d.list.data.state !== 'Ok' ? (
         <SourceState result={d.list.data} systemName={t('systems.ID')} onRetry={() => void d.list.refetch()} />
       ) : (
@@ -53,7 +55,7 @@ export function DeletedGroupsPage({ me }: { me: Me }) {
               key: 'actions',
               render: (_, g) => (
                 <Space>
-                  <Button onClick={() => restore(g)} aria-label={t('groups.deleted.restoreName', { name: g.displayName })}>
+                  <Button loading={d.restore.isPending && d.restore.variables === g.id} onClick={() => restore(g)} aria-label={t('groups.deleted.restoreName', { name: g.displayName })}>
                     {t('groups.deleted.restore')}
                   </Button>
                   <Button danger onClick={() => purge(g)} aria-label={t('groups.deleted.purgeName', { name: g.displayName })}>
@@ -66,6 +68,7 @@ export function DeletedGroupsPage({ me }: { me: Me }) {
         />
         </div>
       )}
+      </Loaded>
     </div>
   );
 }

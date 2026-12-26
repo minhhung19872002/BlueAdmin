@@ -6,8 +6,10 @@ import { useNavigate } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useCapabilities, useDomains, useUsers, type UserRow } from '../../api/users';
 import { useCreateResource } from '../../api/groups';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
+import { validAccountName } from '../../lib/groupForms';
 import { GatedButton, errorText } from '../../components/Gated';
 
 interface ResourceForm {
@@ -21,6 +23,11 @@ interface ResourceForm {
 
 /** Shared mailboxes, rooms and equipment — BlueID resource accounts (contract 8.6, spec 6.3). */
 export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' | 'sharedMailboxes' }) {
+  // Both routes draw this component in the same place: without a key, the page number and the open form of one carry over to the other.
+  return <ResourceList key={view} me={me} view={view} />;
+}
+
+function ResourceList({ me, view }: { me: Me; view: 'rooms' | 'sharedMailboxes' }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -33,6 +40,7 @@ export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' |
   const [form] = Form.useForm<ResourceForm>();
   const verified = domains.data?.value ?? [];
   const defaultDomain = defaultDomainOf(verified);
+  const domainLabel = (name: string) => `@${verified.find((d) => d.name === name)?.unicodeName ?? name}`;
 
   const submit = async (v: ResourceForm) => {
     try {
@@ -59,6 +67,8 @@ export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' |
         </Space>
       )}
       {list.data && !list.data.users.ok && <SourceState result={list.data.users} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <Loaded query={list}>
+      {(!list.data || list.data.users.ok) && (
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<UserRow>
         rowKey="id"
@@ -80,31 +90,41 @@ export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' |
         ]}
       />
       </div>
+      )}
+      </Loaded>
       <Space className="ba-pager">
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
           {t('common.previous')}
         </Button>
-        <Button disabled={!list.data?.nextCursor} onClick={() => setCursors([...cursors, list.data!.nextCursor])}>
+        <Button disabled={list.isPlaceholderData || !list.data?.nextCursor} onClick={() => setCursors([...cursors, list.data!.nextCursor])}>
           {t('common.next')}
         </Button>
       </Space>
       <Drawer open={open} size={520} title={t(view === 'rooms' ? 'resources.add' : 'resources.addShared')} onClose={() => setOpen(false)} destroyOnHidden>
         <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: view === 'rooms' ? 'ROOM' : 'SHARED_MAILBOX', domain: defaultDomain }} onFinish={(v) => void submit(v)}>
+          <Loaded query={domains} />
           {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
           {/* Each page adds its own kind: rooms and equipment here, shared mailboxes on their page (A-025, A-026). */}
           <Form.Item name="kind" label={t('resources.kind')} hidden={view !== 'rooms'}>
             <Select options={(view === 'rooms' ? ['ROOM', 'EQUIPMENT'] : ['SHARED_MAILBOX']).map((k) => ({ value: k, label: t(`resources.kinds.${k}`) }))} />
           </Form.Item>
-          <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, message: t('users.required') }]}>
+          <Form.Item name="displayName" label={t('users.field.displayName')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input maxLength={256} />
           </Form.Item>
           <Form.Item label={t('resources.address')} required>
             <Space.Compact block>
-              <Form.Item name="userNameLocalPart" noStyle rules={[{ required: true, message: t('users.required') }]}>
-                <Input aria-label={t('resources.address')} />
+              <Form.Item
+                name="userNameLocalPart"
+                noStyle
+                rules={[
+                  { required: true, message: t('users.required') },
+                  { validator: (_, v?: string) => (!v || validAccountName(v) ? Promise.resolve() : Promise.reject(new Error(t('error.user_name_invalid')))) },
+                ]}
+              >
+                <Input maxLength={64} aria-label={t('resources.address')} />
               </Form.Item>
               <Form.Item name="domain" noStyle rules={[{ validator: (_, v) => (domainOrDefault(v as string | undefined, defaultDomain) ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
-                <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} placeholder={defaultDomain && `@${defaultDomain}`} options={verified.map((d) => ({ value: d.name, label: `@${d.name}` }))} />
+                <Select aria-label={t('users.field.domain')} className="ba-domain-select" loading={domains.isPending} placeholder={defaultDomain && domainLabel(defaultDomain)} options={verified.map((d) => ({ value: d.name, label: domainLabel(d.name) }))} />
               </Form.Item>
             </Space.Compact>
           </Form.Item>
@@ -112,7 +132,7 @@ export function ResourcesPage({ me, view = 'rooms' }: { me: Me; view?: 'rooms' |
             {({ getFieldValue }) =>
               getFieldValue('kind') === 'ROOM' && (
                 <Form.Item name="capacity" label={t('resources.capacity')}>
-                  <InputNumber min={1} max={100000} />
+                  <InputNumber min={1} max={100000} precision={0} />
                 </Form.Item>
               )
             }

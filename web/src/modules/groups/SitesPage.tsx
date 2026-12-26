@@ -21,12 +21,13 @@ import {
   type Site,
   type SiteChanges,
 } from "../../api/sites";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { UserPicker } from "../../components/UserPicker";
 import { formatBytes } from "../../lib/format";
+import { quotaChange, quotaInGb } from "../../lib/groupForms";
 
-const GB = 1024 * 1024 * 1024;
 const ownerName = (o: Site["owners"][number]) =>
   o.displayName ?? o.userPrincipalName ?? o.id;
 
@@ -97,6 +98,8 @@ export function SitesPage() {
           onRetry={() => void s.list.refetch()}
         />
       )}
+      <Loaded query={s.list}>
+      {(!data || data.sites.ok) && (
       <div
         className="ba-table-scroll"
         tabIndex={0}
@@ -105,7 +108,7 @@ export function SitesPage() {
       >
         <Table<Site>
           rowKey={(x) => x.site.id}
-          loading={s.list.isPending}
+          loading={s.list.isFetching}
           dataSource={data?.sites.value ?? []}
           locale={{ emptyText: t("sites.empty") }}
           pagination={false}
@@ -160,6 +163,8 @@ export function SitesPage() {
           ]}
         />
       </div>
+      )}
+      </Loaded>
       <Space className="ba-toolbar">
         <Button
           disabled={cursors.length === 1}
@@ -168,7 +173,7 @@ export function SitesPage() {
           {t("common.previous")}
         </Button>
         <Button
-          disabled={!data?.nextCursor}
+          disabled={s.list.isPlaceholderData || !data?.nextCursor}
           onClick={() => setCursors([...cursors, data!.nextCursor])}
         >
           {t("common.next")}
@@ -205,6 +210,8 @@ export function SitesPage() {
               setOpen(r);
             } catch (e) {
               void message.error(errorText(t, e));
+              // Someone else may have changed the site: opening it again must show the latest, not the same old version.
+              void s.list.refetch();
             }
           }}
         />
@@ -239,7 +246,7 @@ function AddSiteModal({
           } finally {
             setSaving(false);
           }
-        })
+        }, () => undefined)
       }
       destroyOnHidden
     >
@@ -319,6 +326,7 @@ function SiteDrawer({
   onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const { message } = App.useApp();
   const [form] = Form.useForm<{
     name: string;
     quotaGb: number | null;
@@ -329,16 +337,20 @@ function SiteDrawer({
   const x = site.site;
 
   const save = async () => {
-    const v = await form.validateFields();
+    // The form shows what is missing.
+    const v = await form.validateFields().catch(() => undefined);
+    if (!v) return;
     const changes: SiteChanges = {};
     if (v.name.trim() !== x.name) changes.name = v.name.trim();
-    const quota = v.quotaGb ? Math.round(v.quotaGb * GB) : null;
-    if (quota !== null && quota !== x.storageQuotaBytes)
-      changes.storageQuotaBytes = quota;
+    const quota = quotaChange(v.quotaGb, x.storageQuotaBytes);
+    if (quota !== undefined) changes.storageQuotaBytes = quota;
     const sharing = v.sharing === "ORG_DEFAULT" ? null : v.sharing;
     if (sharing !== x.externalSharing) changes.externalSharing = sharing;
     if (v.owners.join(",") !== x.owners.join(",")) changes.owners = v.owners;
-    if (Object.keys(changes).length === 0) return;
+    if (Object.keys(changes).length === 0) {
+      void message.info(t("error.no_changes"));
+      return;
+    }
     setSaving(true);
     try {
       await onSave(changes);
@@ -378,9 +390,7 @@ function SiteDrawer({
         disabled={!canEdit}
         initialValues={{
           name: x.name,
-          quotaGb: x.storageQuotaBytes
-            ? Math.round((x.storageQuotaBytes / GB) * 10) / 10
-            : null,
+          quotaGb: quotaInGb(x.storageQuotaBytes),
           sharing: x.externalSharing ?? "ORG_DEFAULT",
           owners: x.owners,
         }}
@@ -403,6 +413,15 @@ function SiteDrawer({
           name="quotaGb"
           label={t("sites.quota")}
           extra={t("sites.quotaHelp")}
+          // A limit can be changed, not taken away.
+          rules={[
+            {
+              validator: (_, v: number | null) =>
+                v || !x.storageQuotaBytes || v === quotaInGb(x.storageQuotaBytes)
+                  ? Promise.resolve()
+                  : Promise.reject(new Error(t("sites.quotaHelp"))),
+            },
+          ]}
         >
           <InputNumber min={0.1} max={100000} step={1} />
         </Form.Item>

@@ -9,6 +9,7 @@ import {
   InputNumber,
   Space,
   Spin,
+  Tooltip,
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
@@ -43,10 +44,21 @@ export function OwnerlessPolicyCard() {
         note: d.note ?? "",
         weeks: d.weeks,
       });
-  }, [d, form]);
+    // Only when a setting changed: reading it again (after an email run) must not undo what is being typed.
+  }, [d?.membersToNotify, d?.note, d?.weeks, form]);
+  // The emails follow the saved settings, so what is typed but not saved would silently not count.
+  const typed = Form.useWatch([], form) as Values | undefined;
+  const unsaved =
+    !!d &&
+    !!typed &&
+    (typed.membersToNotify !== d.membersToNotify ||
+      typed.weeks !== d.weeks ||
+      (typed.note ?? "").trim() !== (d.note ?? ""));
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const save = async () => {
-    const v = await form.validateFields();
+    // The form shows what is missing.
+    const v = await form.validateFields().catch(() => undefined);
+    if (!v) return;
     p.save
       .mutateAsync({
         membersToNotify: v.membersToNotify,
@@ -99,7 +111,7 @@ export function OwnerlessPolicyCard() {
                 },
               ]}
             >
-              <InputNumber min={1} max={90} />
+              <InputNumber min={1} max={90} precision={0} />
             </Form.Item>
             <Form.Item
               name="weeks"
@@ -115,7 +127,7 @@ export function OwnerlessPolicyCard() {
                 },
               ]}
             >
-              <InputNumber min={0} max={12} />
+              <InputNumber min={0} max={12} precision={0} />
             </Form.Item>
             <Form.Item
               name="note"
@@ -138,14 +150,18 @@ export function OwnerlessPolicyCard() {
               <Button loading={p.save.isPending} onClick={() => void save()}>
                 {t("groupPolicy.ownerless.save")}
               </Button>
-              <Button
-                type="primary"
-                disabled={!d.emailEnabled}
-                loading={p.notify.isPending}
-                onClick={() => void notify()}
+              <Tooltip
+                title={unsaved ? t("groupPolicy.ownerless.saveFirst") : ""}
               >
-                {t("groupPolicy.ownerless.notify")}
-              </Button>
+                <Button
+                  type="primary"
+                  disabled={!d.emailEnabled || unsaved}
+                  loading={p.notify.isPending}
+                  onClick={() => void notify()}
+                >
+                  {t("groupPolicy.ownerless.notify")}
+                </Button>
+              </Tooltip>
             </Space>
           )}
         </Space>
