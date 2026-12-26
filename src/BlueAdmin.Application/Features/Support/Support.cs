@@ -80,9 +80,9 @@ public static class SupportRules
 // ---------- tenant side (spec 6.10) ----------
 
 /// <summary><paramref name="Kind"/>: Technical (default) or ServiceIssue (reported from Service health, A-072).</summary>
-public sealed record CreateSupportRequest(string Title, string Description, string Service, string Severity, SupportContact Contact, string? Kind = null) : IRequest<SupportRequestDto>;
+public sealed record CreateSupportRequest(string Title, string Description, string Service, string Severity, SupportContact Contact, string? Kind = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
-public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IBlueIdDirectory directory)
+public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IBlueIdDirectory directory, ICurrentSessionId session)
     : IRequestHandler<CreateSupportRequest, SupportRequestDto>
 {
     public async Task<SupportRequestDto> Handle(CreateSupportRequest r, CancellationToken ct)
@@ -99,9 +99,13 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
             _ => throw AppException.Invalid("kind_invalid", "kind"),
         };
         var now = clock.UtcNow;
+        // Sent twice (its answer was lost): one request.
+        var id = session.NewRowId("support");
+        if (await db.SupportRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) is { } same) return SupportRules.ToDto(same, now, [], false);
         var tenant = await directory.GetTenantAsync(ct);
         var request = new SupportRequest
         {
+            Id = id,
             TenantId = admin.TenantId,
             CreatedBy = admin.Sub,
             Number = "BA-" + (await db.NextSupportNumberAsync(ct)).ToString("D6", CultureInfo.InvariantCulture),
@@ -203,20 +207,22 @@ public static class SupportAccess
 }
 
 /// <summary>A message in the request's thread, from the tenant (customer) or the operator; the other side is told by email.</summary>
-public sealed record ReplySupportRequest(Guid Id, string Body, bool Operator = false, string? Status = null) : IRequest<SupportRequestDto>;
+public sealed record ReplySupportRequest(Guid Id, string Body, bool Operator = false, string? Status = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
-public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, IPublicUrl publicUrl, ISender mediator)
+public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, IPublicUrl publicUrl, ISender mediator, ICurrentSessionId session)
     : IRequestHandler<ReplySupportRequest, SupportRequestDto>
 {
     public async Task<SupportRequestDto> Handle(ReplySupportRequest r, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(r.Body) || r.Body.Length > 10_000) throw AppException.Invalid("body_invalid", "body");
         var req = await SupportAccess.FindAsync(db, admin, r.Id, r.Operator, ct);
+        var messageId = session.NewRowId("support.reply");
+        if (await db.SupportMessages.AnyAsync(m => m.Id == messageId, ct)) return await mediator.Send(new GetSupportRequest(req.Id, r.Operator), ct);
         if (req.Status == SupportStatus.Closed) throw new AppException(409, "support_request_closed");
         var now = clock.UtcNow;
         db.SupportMessages.Add(new SupportMessage
         {
-            RequestId = req.Id, TenantId = req.TenantId, CreatedBy = admin.Sub, AuthorSub = admin.Sub, AuthorName = admin.DisplayName,
+            Id = messageId, RequestId = req.Id, TenantId = req.TenantId, CreatedBy = admin.Sub, AuthorSub = admin.Sub, AuthorName = admin.DisplayName,
             AuthorSide = r.Operator ? AuthorSide.Operator : AuthorSide.Customer, Body = r.Body.Trim(),
         });
         if (r.Operator)
@@ -252,7 +258,7 @@ public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
 }
 
 /// <summary>Nudge support on an open request (docs/11 M-188): a reason, and a note when the reason is "Other".</summary>
-public sealed record NudgeSupportRequest(Guid Id, string Reason, string? Note) : IRequest<SupportRequestDto>;
+public sealed record NudgeSupportRequest(Guid Id, string Reason, string? Note) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
 public sealed class NudgeSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<NudgeSupportRequest, SupportRequestDto>
 {
@@ -274,7 +280,7 @@ public sealed class NudgeSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
     }
 }
 
-public sealed record CloseSupportRequest(Guid Id) : IRequest<SupportRequestDto>;
+public sealed record CloseSupportRequest(Guid Id) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
 public sealed class CloseSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<CloseSupportRequest, SupportRequestDto>
 {
@@ -292,7 +298,7 @@ public sealed class CloseSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
     }
 }
 
-public sealed record AddSupportAttachment(Guid Id, string FileName, string ContentType, byte[] Content, bool Operator = false) : IRequest<AttachmentDto>;
+public sealed record AddSupportAttachment(Guid Id, string FileName, string ContentType, byte[] Content, bool Operator = false) : IRequest<AttachmentDto>, IRetryOnConflict;
 
 public sealed class AddSupportAttachmentHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<AddSupportAttachment, AttachmentDto>
 {

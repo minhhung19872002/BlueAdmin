@@ -22,7 +22,7 @@ public sealed record UserTemplateInput(
 
 public sealed record GetUserTemplates : IRequest<IReadOnlyList<UserTemplateDto>>;
 
-public sealed record SaveUserTemplate(Guid? Id, UserTemplateInput Input) : IRequest<UserTemplateDto>;
+public sealed record SaveUserTemplate(Guid? Id, UserTemplateInput Input, string? IfMatch = null) : IRequest<UserTemplateDto>;
 
 public sealed record DeleteUserTemplate(Guid Id) : IRequest<Unit>;
 
@@ -64,40 +64,36 @@ public sealed class SaveUserTemplateHandler(IBlueAdminDb db, ICurrentAdmin admin
         var known = products.Products.SelectMany(p => p.Skus).ToHashSet(StringComparer.Ordinal);
         if (skus.Any(s => !known.Contains(s))) throw AppException.Invalid("sku_unknown", "licenses");
 
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
+        var template = new UserTemplate();
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
         {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        var list = prefs.UserTemplates.ToList();
-        if (list.Any(t => t.Id != r.Id && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw AppException.Conflict("template_name_taken");
-        }
-        UserTemplate template;
-        if (r.Id is { } id)
-        {
-            template = list.FirstOrDefault(t => t.Id == id) ?? throw AppException.NotFound("template_not_found");
-        }
-        else
-        {
-            if (list.Count >= MaxTemplates) throw AppException.Invalid("too_many_templates", null);
-            template = new UserTemplate();
-            list.Add(template);
-        }
-        template.Name = name;
-        template.Description = string.IsNullOrWhiteSpace(i.Description) ? null : i.Description.Trim();
-        template.Domain = domain;
-        template.Licenses = skus;
-        template.UsageLocation = location;
-        template.JobTitle = Clean(i.JobTitle);
-        template.Department = Clean(i.Department);
-        template.Office = Clean(i.Office);
-        template.UpdatedAt = DateTimeOffset.UtcNow;
-        // A new list instance so EF sees the JSON column change.
-        prefs.UserTemplates = list;
-        await db.SaveChangesAsync(ct);
+            var list = prefs.UserTemplates.ToList();
+            if (list.Any(t => t.Id != r.Id && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw AppException.Conflict("template_name_taken");
+            }
+            if (r.Id is { } id)
+            {
+                template = list.FirstOrDefault(t => t.Id == id) ?? throw AppException.NotFound("template_not_found");
+                Versions.Check(r.IfMatch, template.UpdatedAt);
+            }
+            else
+            {
+                if (list.Count >= MaxTemplates) throw AppException.Invalid("too_many_templates", null);
+                list.Add(template);
+            }
+            template.Name = name;
+            template.Description = string.IsNullOrWhiteSpace(i.Description) ? null : i.Description.Trim();
+            template.Domain = domain;
+            template.Licenses = skus;
+            template.UsageLocation = location;
+            template.JobTitle = Clean(i.JobTitle);
+            template.Department = Clean(i.Department);
+            template.Office = Clean(i.Office);
+            template.UpdatedAt = DateTimeOffset.UtcNow;
+            // A new list instance so EF sees the JSON column change.
+            prefs.UserTemplates = list;
+        }, ct);
         await recorder.RecordAsync(r.Id is null ? "user.template.create" : "user.template.update", "userTemplate", template.Id.ToString(), name, true,
             details: new Dictionary<string, string> { ["licenses"] = skus.Count.ToString(CultureInfo.InvariantCulture) }, ct: ct);
         return UserTemplateMap.Dto(template);
@@ -110,11 +106,13 @@ public sealed class DeleteUserTemplateHandler(IBlueAdminDb db, ICurrentAdmin adm
 {
     public async Task<Unit> Handle(DeleteUserTemplate r, CancellationToken ct)
     {
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        var template = prefs?.UserTemplates.FirstOrDefault(t => t.Id == r.Id) ?? throw AppException.NotFound("template_not_found");
-        prefs!.UserTemplates = prefs.UserTemplates.Where(t => t.Id != r.Id).ToList();
-        await db.SaveChangesAsync(ct);
-        await recorder.RecordAsync("user.template.delete", "userTemplate", r.Id.ToString(), template.Name, true, ct: ct);
+        UserTemplate? template = null;
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
+        {
+            template = prefs.UserTemplates.FirstOrDefault(t => t.Id == r.Id) ?? throw AppException.NotFound("template_not_found");
+            prefs.UserTemplates = prefs.UserTemplates.Where(t => t.Id != r.Id).ToList();
+        }, ct);
+        await recorder.RecordAsync("user.template.delete", "userTemplate", r.Id.ToString(), template!.Name, true, ct: ct);
         return Unit.Value;
     }
 }

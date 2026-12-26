@@ -123,9 +123,11 @@ public sealed class PreviewOffboardingHandler(IBlueIdDirectory directory, IBlueI
         {
             if (!res.IsOk)
             {
-                var field = res.Errors.Count > 0 ? res.Errors[0].Field : null;
-                items.AddRange(p.Steps.Select(s => new PreviewItem(p.Product + ":" + s.Id, "WOULD_FAIL", res.ErrorCode ?? res.State.ToString(), null, null,
-                    field is not null && field.StartsWith(s.Id + ".", StringComparison.Ordinal) ? field : null)));
+                items.AddRange(p.Steps.Select(s =>
+                {
+                    var own = res.Errors.FirstOrDefault(e => e.Field?.StartsWith(s.Id + ".", StringComparison.Ordinal) == true);
+                    return new PreviewItem(p.Product + ":" + s.Id, "WOULD_FAIL", own?.Code ?? res.ErrorCode ?? res.State.ToString(), null, null, own?.Field);
+                }));
                 continue;
             }
             items.AddRange(res.Value!.Results.Select(x => new PreviewItem(p.Product + ":" + x.Id, x.Status, x.MessageKey, null, x.Message)));
@@ -172,7 +174,7 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         foreach (var (k, v) in requestIds) parameters["requestId:" + k] = v.ToString("D");
 
         var productResults = new Dictionary<string, IReadOnlyDictionary<string, OffboardingStepResult>>(StringComparer.Ordinal);
-        var op = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Offboarding, items, parameters, async (sp, operation, item, token) =>
+        var (op, _) = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Offboarding, items, parameters, async (sp, operation, item, token) =>
         {
             var system = item.Key[..item.Key.IndexOf(':', StringComparison.Ordinal)];
             var step = item.Key[(system.Length + 1)..];
@@ -208,7 +210,7 @@ public sealed class RunOffboardingHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             if (item.State == "Failed") item.Code = res.MessageKey ?? "step_failed";
             else if (item.State == "Skipped") item.Code = res.MessageKey;
             if (item.State is "Failed" or "Skipped") item.Message = res.Message;
-        }, ct);
+        }, ct, guard: user.Id);
         return await mediator.Send(new GetOperation(op.Id), ct);
     }
 

@@ -83,7 +83,8 @@ public sealed class HealthController(ISender mediator) : ControllerBase
 
     [HttpPut("network/locations")]
     [RequirePermission(Permission.SettingsWrite)]
-    public Task<NetworkLocationsDto> SaveLocations([FromBody] LocationsBody body, CancellationToken ct) => mediator.Send(new SaveNetworkLocations(body.Locations), ct);
+    public Task<NetworkLocationsDto> SaveLocations([FromBody] LocationsBody body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
+        mediator.Send(new SaveNetworkLocations(body.Locations, ifMatch), ct);
 }
 
 /// <summary>Message center (spec 6.8).</summary>
@@ -271,8 +272,8 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpPatch("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
-    public Task<SupportRequestDto> DeskUpdate(Guid id, [FromBody] DeskUpdateBody body, CancellationToken ct) =>
-        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity, body.Nudge), ct);
+    public Task<SupportRequestDto> DeskUpdate(Guid id, [FromBody] DeskUpdateBody body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
+        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity, body.Nudge, ifMatch), ct);
 
     [HttpPost("support/{id:guid}/messages")]
     [RequirePermission(Permission.Operator)]
@@ -338,7 +339,7 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpPut("posts/{id:guid}")]
     [RequirePermission(Permission.Operator)]
-    public Task<OperatorPostDto> UpdatePost(Guid id, [FromBody] PostInput body, CancellationToken ct) => mediator.Send(new SavePost(id, body), ct);
+    public Task<OperatorPostDto> UpdatePost(Guid id, [FromBody] PostInput body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => mediator.Send(new SavePost(id, body, ifMatch), ct);
 
     [HttpDelete("posts/{id:guid}")]
     [RequirePermission(Permission.Operator)]

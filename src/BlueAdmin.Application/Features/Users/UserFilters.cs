@@ -20,7 +20,7 @@ public sealed record UserFilterInput(
 
 public sealed record GetUserFilters : IRequest<IReadOnlyList<UserFilterDto>>;
 
-public sealed record SaveUserFilter(Guid? Id, UserFilterInput Input) : IRequest<UserFilterDto>;
+public sealed record SaveUserFilter(Guid? Id, UserFilterInput Input, string? IfMatch = null) : IRequest<UserFilterDto>;
 
 public sealed record DeleteUserFilter(Guid Id) : IRequest<Unit>;
 
@@ -60,41 +60,37 @@ public sealed class SaveUserFilterHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             if (role.Length > 64 || !role.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')) throw AppException.Invalid("role_invalid", "role");
         }
 
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
+        var filter = new UserFilter();
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
         {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        var list = prefs.UserFilters.ToList();
-        if (list.Any(f => f.Id != r.Id && string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))) throw AppException.Conflict("filter_name_taken");
-        UserFilter filter;
-        if (r.Id is { } id)
-        {
-            filter = list.FirstOrDefault(f => f.Id == id) ?? throw AppException.NotFound("filter_not_found");
-        }
-        else
-        {
-            if (list.Count >= MaxFilters) throw AppException.Invalid("too_many_filters", null);
-            filter = new UserFilter();
-            list.Add(filter);
-        }
-        filter.Name = name;
-        filter.View = view;
-        filter.Search = Clean(i.Search);
-        filter.Domain = Clean(i.Domain)?.ToLowerInvariant();
-        filter.Location = Clean(i.Location)?.ToUpperInvariant();
-        filter.Department = Clean(i.Department);
-        filter.JobTitle = Clean(i.JobTitle);
-        filter.Source = Clean(i.Source);
-        filter.Role = role;
-        filter.Office = Clean(i.Office);
-        filter.SignIn = Clean(i.SignIn);
-        filter.Sku = Clean(i.Sku);
-        filter.UpdatedAt = DateTimeOffset.UtcNow;
-        // A new list instance so EF sees the JSON column change.
-        prefs.UserFilters = list;
-        await db.SaveChangesAsync(ct);
+            var list = prefs.UserFilters.ToList();
+            if (list.Any(f => f.Id != r.Id && string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))) throw AppException.Conflict("filter_name_taken");
+            if (r.Id is { } id)
+            {
+                filter = list.FirstOrDefault(f => f.Id == id) ?? throw AppException.NotFound("filter_not_found");
+                Versions.Check(r.IfMatch, filter.UpdatedAt);
+            }
+            else
+            {
+                if (list.Count >= MaxFilters) throw AppException.Invalid("too_many_filters", null);
+                list.Add(filter);
+            }
+            filter.Name = name;
+            filter.View = view;
+            filter.Search = Clean(i.Search);
+            filter.Domain = Clean(i.Domain)?.ToLowerInvariant();
+            filter.Location = Clean(i.Location)?.ToUpperInvariant();
+            filter.Department = Clean(i.Department);
+            filter.JobTitle = Clean(i.JobTitle);
+            filter.Source = Clean(i.Source);
+            filter.Role = role;
+            filter.Office = Clean(i.Office);
+            filter.SignIn = Clean(i.SignIn);
+            filter.Sku = Clean(i.Sku);
+            filter.UpdatedAt = DateTimeOffset.UtcNow;
+            // A new list instance so EF sees the JSON column change.
+            prefs.UserFilters = list;
+        }, ct);
         await recorder.RecordAsync(r.Id is null ? "user.filter.create" : "user.filter.update", "userFilter", filter.Id.ToString(), name, true,
             details: new Dictionary<string, string> { ["view"] = view }, ct: ct);
         return UserFilterMap.Dto(filter);
@@ -107,11 +103,13 @@ public sealed class DeleteUserFilterHandler(IBlueAdminDb db, ICurrentAdmin admin
 {
     public async Task<Unit> Handle(DeleteUserFilter r, CancellationToken ct)
     {
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        var filter = prefs?.UserFilters.FirstOrDefault(f => f.Id == r.Id) ?? throw AppException.NotFound("filter_not_found");
-        prefs!.UserFilters = prefs.UserFilters.Where(f => f.Id != r.Id).ToList();
-        await db.SaveChangesAsync(ct);
-        await recorder.RecordAsync("user.filter.delete", "userFilter", r.Id.ToString(), filter.Name, true, ct: ct);
+        UserFilter? filter = null;
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
+        {
+            filter = prefs.UserFilters.FirstOrDefault(f => f.Id == r.Id) ?? throw AppException.NotFound("filter_not_found");
+            prefs.UserFilters = prefs.UserFilters.Where(f => f.Id != r.Id).ToList();
+        }, ct);
+        await recorder.RecordAsync("user.filter.delete", "userFilter", r.Id.ToString(), filter!.Name, true, ct: ct);
         return Unit.Value;
     }
 }

@@ -316,7 +316,7 @@ export function useOwnerlessPolicy() {
       onSuccess: (d) => qc.setQueryData(['ownerless-policy'], d),
     }),
     notify: useMutation({
-      mutationFn: () => http.post<Operation>('/api/groups/ownerless-policy/notify'),
+      mutationFn: () => http.once<Operation>('/api/groups/ownerless-policy/notify'),
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['ownerless-policy'] }),
     }),
   };

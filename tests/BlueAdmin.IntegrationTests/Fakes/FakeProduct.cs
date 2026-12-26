@@ -337,6 +337,23 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     private static IResult Fail(int status, string code, string? field = null) =>
         Results.Json(new { success = false, data = (object?)null, message = code, errors = new[] { new { code, field } } }, statusCode: status);
 
+    /// <summary>
+    /// A refused field. BlueChat and BlueDrive answer with a list that opens with <c>validation_failed</c> and no field, then one entry a
+    /// field (docs/05, 3.1); BlueMail and BlueOffice with that one code and the field.
+    /// </summary>
+    private IResult Refuse(string code, string field, string shortCode = "validation_failed") => !ListsErrors
+        ? Fail(400, shortCode, field)
+        : Results.Json(new { success = false, data = (object?)null, message = code, errors = new[] { new { code = "validation_failed", field = (string?)null }, new { code, field = (string?)field } } }, statusCode: 400);
+
+    private bool ListsErrors => Key is "CHAT" or "DRIVE";
+
+    /// <summary>BlueDrive knows no guests and nobody it has not copied yet: 404 where docs/05 5.1 asks for an empty card (P-DRIVE-19).</summary>
+    private bool Unknown(string sub, string? tid) =>
+        !blueId.Data.Users.TryGetValue(sub, out var u) || u.TenantId != tid || (Key == "DRIVE" && u.AccountType == "GUEST");
+
+    /// <summary>People whose e-mail the product does not know: their report rows have a name and no address.</summary>
+    public HashSet<string> WithoutAddress { get; } = [];
+
     private int _refusedTokens;
 
     /// <summary>Bearer tokens this product refused (wrong audience, signature or expiry).</summary>
@@ -360,10 +377,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             return allowApp && FakeBlueId.Values(jwt, "roles").Contains("AdminCenter.Read") ? (jwt.Subject, null, null) : (null, null, Fail(403, "forbidden"));
         }
         if (!jwt.GetClaim("scp").Value.Split(' ').Contains(Scope)) return (null, null, Fail(403, "insufficient_scope"));
-        // The product decides itself (contract 2.3): its admin role, or global admin when BlueID emits it (B-05).
+        // The product decides itself (contract 2.3): its admin role, or global admin when BlueID emits it (B-05). BlueDrive does not know
+        // the tenant-wide DRIVE_ADMIN yet (P-DRIVE-20).
         var roles = FakeBlueId.Values(jwt, "roles");
         var adminRoles = FakeBlueId.Values(jwt, "bid_admin_roles");
-        if (!roles.Contains(adminRole) && !adminRoles.Contains("GLOBAL_ADMIN") && !adminRoles.Contains(Key + "_ADMIN")) return (null, null, Fail(403, "forbidden"));
+        if (!roles.Contains(adminRole) && !adminRoles.Contains("GLOBAL_ADMIN") && (Key == "DRIVE" || !adminRoles.Contains(Key + "_ADMIN"))) return (null, null, Fail(403, "forbidden"));
         return (jwt.Subject, jwt.GetClaim("tid").Value, null);
     }
 
@@ -380,7 +398,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>The activeUsers report has a null count and a cursor that never ends.</summary>
     public bool ActiveUsersBroken { get; set; }
 
-    public sealed record FakeAuditEntry(string Id, DateTimeOffset OccurredAt, string Action, string TargetName);
+    public sealed record FakeAuditEntry(string Id, DateTimeOffset OccurredAt, string Action, string TargetName, bool BySystem = false);
 
     /// <summary>The product's own audit log (contract 11); tests add entries.</summary>
     public List<FakeAuditEntry> AuditLog { get; } = [];
@@ -400,10 +418,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             {
                 product = Key,
                 metrics = new[] { new { key = "accounts", labelKey = Key + ".summary.accounts", label = L(ctx, "Accounts", "Tài khoản"), value = Provisioning.Count, unit = "count" } },
-                actions = new[]
+                actions = new object[]
                 {
                     new { code = Key + "_DOMAIN_RECORD_MISSING", severity = "WARNING", titleKey = Key + ".action.dns", title = L(ctx, "A DNS record is missing", "Thiếu một bản ghi DNS"), count = 1, deepLink = BaseUrl + "/admin/domains", target = new { type = "domain", id = "acme.test" } },
-                },
+                    // BlueDrive's own storage page is where the organization's storage is looked after, not its profile.
+                    new { code = Key + "_TENANT_STORAGE_NEAR_LIMIT", severity = "INFO", titleKey = Key + ".action.storage", title = L(ctx, "Storage is nearly full", "Sắp hết dung lượng"), count = 1, deepLink = BaseUrl + "/admin/storage-stats", target = new { type = "tenant", id = "t" } },
+                }.Take(Key == "DRIVE" ? 2 : 1),
                 generatedAt = DateTimeOffset.UtcNow,
             }, ctx)).ExecuteAsync(ctx);
         });
@@ -423,7 +443,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         {
             var (caller, tid, err) = await AuthAsync(ctx);
             if (caller is null) return err!;
-            if (!blueId.Data.Users.TryGetValue(sub, out var u) || u.TenantId != tid) return Fail(404, "user_not_found");
+            if (Unknown(sub, tid)) return Fail(404, "user_not_found");
             return Ok(Card(ctx, sub), ctx, CardEtag(sub));
         });
 
@@ -431,7 +451,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         {
             var (caller, tid, err) = await AuthAsync(ctx);
             if (caller is null) return err!;
-            if (!blueId.Data.Users.TryGetValue(sub, out var u) || u.TenantId != tid) return Fail(404, "user_not_found");
+            if (Unknown(sub, tid)) return Fail(404, "user_not_found");
             var ifMatch = ctx.Request.Headers.IfMatch.ToString();
             if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
             if (ifMatch != CardEtag(sub)) return Fail(412, "etag_mismatch");
@@ -439,8 +459,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var values = body.GetProperty("values");
             foreach (var p in values.EnumerateObject())
             {
-                if (p.Name == "usedBytes") return Fail(400, "validation_failed", "usedBytes");
-                if (p.Name != "forwardTo" && p.Name != "quotaGb" && p.Name != "litigationHold") return Fail(400, "validation_failed", p.Name);
+                if (p.Name == "usedBytes") return Refuse("field_read_only", "usedBytes");
+                if (p.Name != "forwardTo" && p.Name != "quotaGb" && p.Name != "litigationHold") return Refuse("field_unknown", p.Name);
+                if (ListsErrors && p.Name == "quotaGb" && (p.Value.ValueKind != JsonValueKind.Number || p.Value.GetInt32() is < 1 or > 1024)) return Refuse("field_invalid", p.Name);
             }
             var card = Cards.GetOrAdd(sub, _ => []);
             foreach (var p in values.EnumerateObject()) card[p.Name] = p.Value.Clone();
@@ -452,15 +473,16 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         {
             var (caller, tid, err) = await AuthAsync(ctx);
             if (caller is null) return err!;
-            if (!blueId.Data.Users.TryGetValue(sub, out var u) || u.TenantId != tid) return Fail(404, "user_not_found");
+            if (Unknown(sub, tid)) return Fail(404, "user_not_found");
             var (state, since) = Provisioning.TryGetValue(sub, out var p) ? p : ("NOT_LICENSED", DateTimeOffset.UtcNow);
             return Ok(new { state, since, detailKey = (string?)null, detail = (string?)null }, ctx);
         });
 
         g.MapGet("/users/{sub}/offboarding", async (HttpContext ctx, string sub) =>
         {
-            var (caller, _, err) = await AuthAsync(ctx);
+            var (caller, tid, err) = await AuthAsync(ctx);
             if (caller is null) return err!;
+            if (Key == "DRIVE" && Unknown(sub, tid)) return Fail(404, "user_not_found");
             return Ok(new
             {
                 steps = new object[]
@@ -481,6 +503,17 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var requestId = body.GetProperty("requestId").GetString()!;
             var steps = body.GetProperty("steps").EnumerateArray().ToList();
             var ids = steps.Select(s => s.GetProperty("id").GetString()!).ToList();
+            // BlueDrive rejects the whole request, the dry run too, and names every bad parameter by the step's place (docs/05, 6.2).
+            if (Key == "DRIVE")
+            {
+                var bad = new List<object> { new { code = "validation_failed", field = (string?)null } };
+                foreach (var (s, i) in steps.Select((s, i) => (s, i)).Where(x => ids[x.i] == "keepData"))
+                {
+                    var to = s.TryGetProperty("parameters", out var dp) && dp.ValueKind == JsonValueKind.Object && dp.TryGetProperty("grantTo", out var v) ? v.GetString() : null;
+                    if (to is null || to == sub) bad.Add(new { code = to is null ? "field_required" : "field_invalid", field = (string?)$"steps[{i}].parameters.grantTo" });
+                }
+                if (bad.Count > 1) return Results.Json(new { success = false, data = (object?)null, message = "validation_failed", errors = bad }, statusCode: 400);
+            }
             if (ids.Contains("keepData") && ids.Contains("wipeData")) return Fail(409, "step_conflict");
             // Parameter errors reject the whole request with "<step>.<parameter>" (BlueMail P-MAIL-05).
             if (steps.Any(s => s.GetProperty("id").GetString() == "keepData" && s.TryGetProperty("parameters", out var kp) && kp.ValueKind == JsonValueKind.Object
@@ -585,7 +618,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             {
                 var users = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal).ToList();
                 var from = int.TryParse(ctx.Request.Query["cursor"], out var skipped) ? skipped : 0;
-                var rows = users.Skip(from).Take(UsagePage).Select(u => new Dictionary<string, object> { ["user"] = new { id = u.Id, displayName = u.DisplayName, userPrincipalName = u.Upn }, ["bytes"] = 1024L * 1024 * (u.Upn.Length) }).ToList();
+                var rows = users.Skip(from).Take(UsagePage).Select(u => new Dictionary<string, object> { ["user"] = new { id = u.Id, displayName = u.DisplayName, userPrincipalName = WithoutAddress.Contains(u.Id) ? null : u.Upn }, ["bytes"] = 1024L * 1024 * (u.Upn.Length) }).ToList();
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "bytes", type = "bytes", label = "Storage" } }, rows,
                     nextCursor = users.Count - from > UsagePage ? (from + UsagePage).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
             }
@@ -967,8 +1000,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             var owners = body.GetProperty("owners").EnumerateArray().Select(o => o.GetString()!).ToList();
             if (owners.FirstOrDefault(o => !blueId.Data.Users.TryGetValue(o, out var u) || u.TenantId != tid || u.DeletedAt is not null) is { } missing)
-                return Fail(400, "user_not_found", "owners");
+                return Refuse("user_not_found", "owners", "user_not_found");
             var name = body.GetProperty("name").GetString()!;
+            if (name.Length is 0 or > 255) return Refuse("field_required", "name");
             var x = new FakeSite { TenantId = tid!, Name = name, Alias = new string(name.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray()), Owners = owners };
             Sites[x.Id] = x;
             return Ok(SiteDto(x), ctx, x.Etag, 201);
@@ -983,10 +1017,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
             if (ifMatch != x.Etag) return Fail(412, "etag_mismatch");
             var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
-            if (body.TryGetProperty("storageQuotaBytes", out var q) && q.GetInt64() < 100L * 1024 * 1024) return Fail(400, "field_invalid", "storageQuotaBytes");
+            if (body.TryGetProperty("storageQuotaBytes", out var q) && q.GetInt64() < 100L * 1024 * 1024) return Refuse("field_invalid", "storageQuotaBytes");
             if (body.TryGetProperty("owners", out var o)
-                && o.EnumerateArray().Any(v => !blueId.Data.Users.TryGetValue(v.GetString()!, out var u) || u.TenantId != tid)) return Fail(400, "user_not_found", "owners");
-            if (body.TryGetProperty("name", out var n)) x.Name = n.GetString()!;
+                && o.EnumerateArray().Any(v => !blueId.Data.Users.TryGetValue(v.GetString()!, out var u) || u.TenantId != tid)) return Refuse("user_not_found", "owners", "user_not_found");
+            if (body.TryGetProperty("name", out var n) && n.GetString()!.Length is 0 or > 255) return Refuse("field_invalid", "name");
+            if (n.ValueKind == JsonValueKind.String) x.Name = n.GetString()!;
             if (q.ValueKind == JsonValueKind.Number) x.QuotaBytes = q.GetInt64();
             if (body.TryGetProperty("externalSharing", out var s)) x.ExternalSharing = s.ValueKind == JsonValueKind.Null ? null : s.GetString();
             if (o.ValueKind == JsonValueKind.Array) x.Owners = o.EnumerateArray().Select(v => v.GetString()!).ToList();
@@ -1019,8 +1054,8 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var values = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("values");
             foreach (var p in values.EnumerateObject())
             {
-                if (!Settings.ContainsKey(p.Name)) return Fail(400, "validation_failed", p.Name);
-                if (p.Name == "quotaGb" && (p.Value.ValueKind != JsonValueKind.Number || p.Value.GetInt32() is < 1 or > 1024)) return Fail(400, "validation_failed", p.Name);
+                if (!Settings.ContainsKey(p.Name)) return Refuse("field_unknown", p.Name);
+                if (p.Name == "quotaGb" && (p.Value.ValueKind != JsonValueKind.Number || p.Value.GetInt32() is < 1 or > 1024)) return Refuse("field_invalid", p.Name);
             }
             foreach (var p in values.EnumerateObject()) Settings[p.Name] = p.Value.Clone();
             SettingsVersion++;
@@ -1037,10 +1072,13 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (to - from > TimeSpan.FromDays(90)) return Fail(400, "range_too_large", "from");
             var top = int.TryParse(q["top"], out var t) ? t : 100;
             var text = q["q"].ToString();
-            var items = AuditLog.Where(a => a.OccurredAt >= from && a.OccurredAt < to)
+            // BlueChat gives the entries of the system for an actor it has never seen (P-CHAT-20).
+            var actor = q["actor"].ToString();
+            bool ByActor(FakeAuditEntry a) => actor.Length == 0 || (a.BySystem ? Key == "CHAT" && actor != sub : actor == sub);
+            var items = AuditLog.Where(a => a.OccurredAt >= from && a.OccurredAt < to && ByActor(a))
                 .Where(a => string.IsNullOrEmpty(text) || a.Action.Contains(text, StringComparison.OrdinalIgnoreCase) || a.TargetName.Contains(text, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(a => a.OccurredAt).Take(top)
-                .Select(a => new { id = a.Id, occurredAt = a.OccurredAt, actor = new { type = "user", id = sub, displayName = "Admin" }, action = a.Action, actionLabel = "Settings changed",
+                .Select(a => new { id = a.Id, occurredAt = a.OccurredAt, actor = new { type = a.BySystem ? "system" : "user", id = a.BySystem ? null : sub, displayName = a.BySystem ? "BlueChat" : "Admin" }, action = a.Action, actionLabel = "Settings changed",
                     target = new { type = "setting", id = a.TargetName, displayName = a.TargetName }, result = "SUCCESS", ip = "203.0.113.5", details = new Dictionary<string, string> { ["n"] = a.Id } })
                 .ToList();
             return Ok(new { items, nextCursor = (string?)null }, ctx);
@@ -1061,6 +1099,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         });
     }
 
+    /// <summary>BlueChat and BlueDrive write every member of a descriptor, the unset ones as null (docs/05, 3.3).</summary>
+    private object Limits(int min, int max) => ListsErrors
+        ? new { min, max, maxLength = (int?)null, minLength = (int?)null, pattern = (string?)null, options = (object?)null, maxItems = (int?)null }
+        : new { min, max };
+
     private string CardEtag(string sub) => "\"c" + (Cards.TryGetValue(sub, out var c) && c.TryGetValue("__v", out var v) ? v.GetInt32() : 1) + "\"";
 
     private object Card(HttpContext ctx, string sub)
@@ -1077,7 +1120,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             fields = new object[]
             {
                 new { key = "usedBytes", type = "bytes", labelKey = Key + ".card.used", label = L(ctx, "Used", "Đã dùng"), value = 1048576L, editable = false, group = "main" },
-                new { key = "quotaGb", type = "int", labelKey = Key + ".card.quota", label = L(ctx, "Quota (GB)", "Hạn mức (GB)"), value = card.TryGetValue("quotaGb", out var q) ? q : JsonSerializer.SerializeToElement(50), editable = true, group = "main", constraints = new { min = 1, max = 1024 } },
+                new { key = "quotaGb", type = "int", labelKey = Key + ".card.quota", label = L(ctx, "Quota (GB)", "Hạn mức (GB)"), value = card.TryGetValue("quotaGb", out var q) ? q : JsonSerializer.SerializeToElement(50), editable = true, group = "main", constraints = Limits(1, 1024) },
                 new { key = "forwardTo", type = "email", labelKey = Key + ".card.forward", label = L(ctx, "Forward to", "Chuyển tiếp tới"), value = card.TryGetValue("forwardTo", out var f) ? f : JsonSerializer.SerializeToElement<string?>(null), editable = true, group = "main" },
                 new { key = "litigationHold", type = "bool", labelKey = Key + ".card.hold", label = L(ctx, "Litigation hold", "Lưu giữ pháp lý"), value = card.TryGetValue("litigationHold", out var h) ? h : JsonSerializer.SerializeToElement(false), editable = true, group = "main", sensitive = true },
                 new { key = "future", type = "hologram", labelKey = Key + ".card.future", label = "Future type", value = "x", editable = true, group = "main" },
@@ -1095,7 +1138,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         {
             new { key = "externalSharing", type = "enum", group = "sharing", tags = new[] { "security" }, value = Settings["externalSharing"], editable = true, labelKey = Key + ".set.ext", label = L(ctx, "External sharing", "Chia sẻ ra ngoài"),
                   constraints = new { options = new[] { new { value = "ANYONE", label = "Anyone" }, new { value = "ONLY_ORG", label = "Only organisation" } } } },
-            new { key = "quotaGb", type = "int", group = "sharing", value = Settings["quotaGb"], editable = true, labelKey = Key + ".set.quota", label = "Quota", constraints = new { min = 1, max = 1024 } },
+            new { key = "quotaGb", type = "int", group = "sharing", value = Settings["quotaGb"], editable = true, labelKey = Key + ".set.quota", label = "Quota", constraints = Limits(1, 1024) },
         },
         links = new[] { new { key = "admin_center", label = "Admin", url = BaseUrl + "/admin" } },
     };

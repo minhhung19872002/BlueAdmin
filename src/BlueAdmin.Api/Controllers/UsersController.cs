@@ -87,7 +87,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
 
     [HttpPut("templates/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]
-    public Task<UserTemplateDto> UpdateTemplate(Guid id, [FromBody] UserTemplateInput body, CancellationToken ct) => mediator.Send(new SaveUserTemplate(id, body), ct);
+    public Task<UserTemplateDto> UpdateTemplate(Guid id, [FromBody] UserTemplateInput body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => mediator.Send(new SaveUserTemplate(id, body, ifMatch), ct);
 
     [HttpDelete("templates/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]
@@ -117,7 +117,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
 
     [HttpPut("filters/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]
-    public Task<UserFilterDto> UpdateFilter(Guid id, [FromBody] UserFilterInput body, CancellationToken ct) => mediator.Send(new SaveUserFilter(id, body), ct);
+    public Task<UserFilterDto> UpdateFilter(Guid id, [FromBody] UserFilterInput body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => mediator.Send(new SaveUserFilter(id, body, ifMatch), ct);
 
     [HttpDelete("filters/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]

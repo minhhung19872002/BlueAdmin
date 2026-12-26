@@ -100,18 +100,14 @@ public sealed class SaveOwnerlessPolicyHandler(IBlueAdminDb db, ICurrentAdmin ad
         if (r.Weeks is < 0 or > OwnerlessRules.MaxWeeks) throw AppException.Invalid("weeks_invalid", "weeks");
         var note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim();
         if (note is { Length: > OwnerlessRules.MaxNote }) throw AppException.Invalid("too_long", "note");
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
         {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        prefs.OwnerlessGroups = prefs.OwnerlessGroups with
-        {
-            MembersToNotify = r.MembersToNotify, Note = note, Weeks = r.Weeks, Locale = admin.Locale,
-            ContactName = admin.DisplayName ?? admin.UserPrincipalName ?? admin.Sub,
-        };
-        await db.SaveChangesAsync(ct);
+            prefs.OwnerlessGroups = prefs.OwnerlessGroups with
+            {
+                MembersToNotify = r.MembersToNotify, Note = note, Weeks = r.Weeks, Locale = admin.Locale,
+                ContactName = admin.DisplayName ?? admin.UserPrincipalName ?? admin.Sub,
+            };
+        }, ct);
         await recorder.RecordAsync("group.ownerlessPolicy.update", "org", admin.TenantId, null, true,
             details: new Dictionary<string, string> { ["membersToNotify"] = r.MembersToNotify.ToString(CultureInfo.InvariantCulture), ["note"] = note is null ? "false" : "true", ["weeks"] = r.Weeks.ToString(CultureInfo.InvariantCulture) }, ct: ct);
         return await mediator.Send(new GetOwnerlessPolicy(), ct);
@@ -133,18 +129,7 @@ public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin 
         // Some were not looked at: "every group has an owner" would be a guess.
         if (groups.Count == 0) throw AppException.Conflict(found.Value.NextCursor is null ? "no_ownerless_groups" : "ownerless_scan_limit");
 
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
-        {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        var policy = prefs.OwnerlessGroups;
-        prefs.OwnerlessGroups = policy with { LastNotifiedAt = clock.UtcNow, LastGroups = groups.Count };
-        await db.SaveChangesAsync(ct);
-        await recorder.RecordAsync("group.ownerless.notify", "groups", "ownerless", null, true,
-            details: new Dictionary<string, string> { ["groups"] = groups.Count.ToString(CultureInfo.InvariantCulture), ["allLookedAt"] = found.Value.NextCursor is null ? "true" : "false" }, ct: ct);
-
+        var policy = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.OwnerlessGroups).FirstOrDefaultAsync(ct) ?? new OwnerlessGroupPolicy();
         var items = groups.Select(g => new OperationItem { Key = g.Id, Label = g.DisplayName }).ToList();
         var parameters = new Dictionary<string, string>
         {
@@ -153,7 +138,7 @@ public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin 
             ["locale"] = admin.Locale,
             ["from"] = admin.DisplayName ?? admin.UserPrincipalName ?? admin.Sub,
         };
-        var op = await OperationRunner.StartAsync(db, admin, queue, session, OwnerlessRules.NotifyKind, items, parameters,
+        var (op, isNew) = await OperationRunner.StartAsync(db, admin, queue, session, OwnerlessRules.NotifyKind, items, parameters,
             async (sp, operation, item, token) =>
             {
                 var directory = sp.GetRequiredService<IBlueIdDirectory>();
@@ -172,6 +157,13 @@ public sealed class NotifyOwnerlessGroupsHandler(IBlueAdminDb db, ICurrentAdmin 
                 item.Code = sent.Code;
                 item.ResultId = sent.Sent > 0 ? sent.Sent.ToString(CultureInfo.InvariantCulture) : null;
             }, ct);
+        if (!isNew) return OperationDto.From(op);
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
+        {
+            prefs.OwnerlessGroups = prefs.OwnerlessGroups with { LastNotifiedAt = clock.UtcNow, LastGroups = groups.Count };
+        }, ct);
+        await recorder.RecordAsync("group.ownerless.notify", "groups", "ownerless", null, true,
+            details: new Dictionary<string, string> { ["groups"] = groups.Count.ToString(CultureInfo.InvariantCulture), ["allLookedAt"] = found.Value.NextCursor is null ? "true" : "false" }, ct: ct);
         return OperationDto.From(op);
     }
 }

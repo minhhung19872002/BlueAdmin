@@ -51,7 +51,7 @@ public sealed class GetPushStateHandler(IBlueAdminDb db, ICurrentAdmin admin, IC
     }
 }
 
-public sealed record EnablePush(string? Endpoint, string? P256dh, string? Auth) : IRequest<PushStateDto>;
+public sealed record EnablePush(string? Endpoint, string? P256dh, string? Auth) : IRequest<PushStateDto>, IRetryOnConflict;
 
 public sealed class EnablePushHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IPushSender push, IActionRecorder recorder, ISender mediator) : IRequestHandler<EnablePush, PushStateDto>
 {
@@ -89,7 +89,7 @@ public sealed class EnablePushHandler(IBlueAdminDb db, ICurrentAdmin admin, IClo
     }
 }
 
-public sealed record DisablePush(string? Endpoint) : IRequest<Unit>;
+public sealed record DisablePush(string? Endpoint) : IRequest<Unit>, IRetryOnConflict;
 
 public sealed class DisablePushHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder) : IRequestHandler<DisablePush, Unit>
 {

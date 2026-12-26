@@ -2,6 +2,7 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Prefs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace BlueAdmin.Infrastructure.Notifications;
@@ -10,7 +11,7 @@ namespace BlueAdmin.Infrastructure.Notifications;
 /// The organization's address through BlueMail (admin contract 9.1) when it chose one; the platform's relay otherwise, and also when BlueMail
 /// refuses or is not there — a notification is never lost to the sender choice. The last outcome is kept for the organization profile.
 /// </summary>
-public sealed class OrgMailer(IBlueAdminDb db, IProductAdmin products, IEmailSender email, IClock clock, ILogger<OrgMailer> log) : IOrgMailer
+public sealed class OrgMailer(IBlueAdminDb db, IProductAdmin products, IEmailSender email, IClock clock, IServiceScopeFactory scopes, ILogger<OrgMailer> log) : IOrgMailer
 {
     public const string MailProduct = "MAIL";
     private const int Batch = 100;
@@ -35,12 +36,16 @@ public sealed class OrgMailer(IBlueAdminDb db, IProductAdmin products, IEmailSen
             break;
         }
         // Only the outcome, on the sender as it is now: an admin may have saved other settings, or another address, since.
-        if (await SenderAsync(tenantId, ct) is { } current && current.Address == address)
+        // In a scope of its own: what the caller has loaded and not saved stays as it is.
+        if (await SenderAsync(tenantId, ct) is not null)
         {
-            current.LastAttemptAt = clock.UtcNow;
-            current.LastOk = error is null;
-            current.LastError = error;
-            await db.OrgPrefs.Where(o => o.TenantId == tenantId).ExecuteUpdateAsync(s => s.SetProperty(o => o.NotificationSender, current), ct);
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IBlueAdminDb>().ChangeOrgPrefsAsync(tenantId, "system", o =>
+            {
+                var current = o.NotificationSender;
+                if (current.Address != address) return;
+                o.NotificationSender = new NotificationSender { Address = address, DisplayName = current.DisplayName, LastAttemptAt = clock.UtcNow, LastOk = error is null, LastError = error };
+            }, ct);
         }
         if (error is null) return true;
         log.LogWarning("BlueMail did not send a notification from the organization's address ({Error}); sending from the platform's", error);

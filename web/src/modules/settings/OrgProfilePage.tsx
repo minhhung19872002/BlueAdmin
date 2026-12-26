@@ -114,7 +114,7 @@ export function OrgProfilePage() {
       key: 'tiles',
       title: t('settings.profile.tiles'),
       description: t('settings.desc.tiles'),
-      content: <TilesCard tiles={tiles} saved={d!.tiles} canEdit={d!.canEdit} onChange={setTiles} />,
+      content: <TilesCard tiles={tiles} saved={d!.tiles} version={d!.tilesVersion} canEdit={d!.canEdit} onChange={setTiles} />,
       onClosed: () => setTiles(d!.tiles),
     },
     {
@@ -178,7 +178,7 @@ export function OrgProfilePage() {
 }
 
 /** Links of the organization in the app launcher; what the server refuses shows under the tile's own field. */
-function TilesCard({ tiles, saved, canEdit, onChange }: { tiles: Tile[]; saved: Tile[]; canEdit: boolean; onChange: (tiles: Tile[]) => void }) {
+function TilesCard({ tiles, saved, version, canEdit, onChange }: { tiles: Tile[]; saved: Tile[]; version?: string; canEdit: boolean; onChange: (tiles: Tile[]) => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const save = useSaveOrgPrefs();
@@ -189,7 +189,7 @@ function TilesCard({ tiles, saved, canEdit, onChange }: { tiles: Tile[]; saved: 
     onChange(next);
   };
   const submit = () =>
-    void save.mutateAsync({ tiles }).then(
+    void save.mutateAsync({ tiles, version }).then(
       () => {
         setRefused(null);
         void message.success(t('common.saved'));

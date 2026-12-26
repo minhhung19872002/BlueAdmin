@@ -31,7 +31,7 @@ export function OrgMessagesPage({ me }: { me: Me }) {
   const [status, setStatus] = useState<OrgMessageStatus | ''>('');
   const [objective, setObjective] = useState('');
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<{ id?: string; value?: OrgMessageInput } | null>(null);
+  const [editing, setEditing] = useState<{ id?: string; updatedAt?: string; value?: OrgMessageInput } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const d = get.data;
   const open = d?.messages.find((m) => m.id === openId);
@@ -42,7 +42,7 @@ export function OrgMessagesPage({ me }: { me: Me }) {
 
   const store = async (value: OrgMessageInput, submit: boolean) => {
     try {
-      const saved = await save.mutateAsync({ id: editing?.id, value });
+      const saved = await save.mutateAsync({ id: editing?.id, updatedAt: editing?.updatedAt, value });
       // Kept from here on: sending it again must not make a second one.
       setEditing({ id: saved.id, value });
       if (submit) await move.mutateAsync({ id: saved.id, step: 'submit' });
@@ -144,7 +144,7 @@ export function OrgMessagesPage({ me }: { me: Me }) {
           onClose={() => setOpenId(null)}
           onEdit={(copy) => {
             setOpenId(null);
-            setEditing({ id: copy ? undefined : open.id, value: open });
+            setEditing({ id: copy ? undefined : open.id, updatedAt: open.updatedAt, value: open });
           }}
           onMove={(step, note) =>
             move.mutateAsync({ id: open.id, step, note }).then(() => {

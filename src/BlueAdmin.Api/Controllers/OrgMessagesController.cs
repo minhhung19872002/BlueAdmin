@@ -36,7 +36,7 @@ public sealed class OrgMessagesController(ISender mediator) : ControllerBase
 
     [HttpPut("{id:guid}")]
     [RequirePermission(Permission.OrgMessagesWrite)]
-    public async Task<SavedDto> Update(Guid id, [FromBody] SaveOrgMessage body, CancellationToken ct) => new(await mediator.Send(body with { Id = id }, ct));
+    public async Task<SavedDto> Update(Guid id, [FromBody] SaveOrgMessage body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => new(await mediator.Send(body with { Id = id, IfMatch = ifMatch }, ct));
 
     [HttpPost("{id:guid}/submit")]
     [RequirePermission(Permission.OrgMessagesWrite)]

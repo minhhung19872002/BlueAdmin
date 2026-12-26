@@ -61,7 +61,7 @@ public static class BlueAdminHost
 
         builder.Services.AddBlueAdminAuth(options);
         builder.Services.AddAuthorization();
-        builder.Services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<GetMe>());
+        builder.Services.AddMediatR(c => c.RegisterServicesFromAssemblyContaining<GetMe>().AddOpenBehavior(typeof(RetryOnConflict<,>)));
         builder.Services.AddScoped<BlueAdmin.Application.Features.Sites.SiteOwnerNames>();
         builder.Services.AddControllers().AddApplicationPart(typeof(BlueAdminHost).Assembly).AddJsonOptions(j =>
         {

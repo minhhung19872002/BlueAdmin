@@ -71,13 +71,15 @@ public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
 }
 
 /// <summary>Assign, change status or severity of a request (operator); severity change moves the response target.</summary>
-public sealed record UpdateDeskRequest(Guid Id, bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge = null) : IRequest<SupportRequestDto>;
+public sealed record UpdateDeskRequest(Guid Id, bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge = null, string? IfMatch = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
 public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<UpdateDeskRequest, SupportRequestDto>
 {
     public async Task<SupportRequestDto> Handle(UpdateDeskRequest r, CancellationToken ct)
     {
         var req = await SupportAccess.FindAsync(db, admin, r.Id, true, ct);
+        // Another operator took it, or the customer answered, since this page showed it.
+        Versions.Check(r.IfMatch, req.UpdatedAt ?? req.CreatedAt);
         var changes = new Dictionary<string, string>();
         if (r.AssignToMe == true)
         {
@@ -215,9 +217,9 @@ public sealed class GetIncidentForOperatorHandler(IBlueAdminDb db, ICurrentAdmin
         HealthRules.ToDto(await db.Incidents.AsNoTracking().FirstOrDefaultAsync(i => i.Id == r.Id && i.DeletedAt == null, ct) ?? throw AppException.NotFound("incident_not_found"), admin.Locale, true);
 }
 
-public sealed record CreateIncident(IncidentInput Input) : IRequest<IncidentDto>;
+public sealed record CreateIncident(IncidentInput Input) : IRequest<IncidentDto>, IRetryOnConflict;
 
-public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, Messages.IPublicUrl publicUrl)
+public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, Messages.IPublicUrl publicUrl, ICurrentSessionId session)
     : IRequestHandler<CreateIncident, IncidentDto>
 {
     public async Task<IncidentDto> Handle(CreateIncident r, CancellationToken ct)
@@ -226,8 +228,12 @@ public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         if (!ServiceKeys.IsKnown(i.Service)) throw AppException.Invalid("service_unknown", "service");
         var now = clock.UtcNow;
         var status = ComposeRules.Enum<IncidentStatus>(i.Status, "status");
+        // Sent twice (its answer was lost): one incident, and one email to everybody.
+        var id = session.NewRowId("incident");
+        if (await db.Incidents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) is { } same) return HealthRules.ToDto(same, admin.Locale, true);
         var incident = new Incident
         {
+            Id = id,
             CreatedBy = admin.Sub,
             Service = i.Service,
             Title = ComposeRules.Text(i.Title, "title", 300),
@@ -250,9 +256,9 @@ public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, 
     }
 }
 
-public sealed record AddIncidentUpdate(Guid Id, string Status, Dictionary<string, string> Text) : IRequest<IncidentDto>;
+public sealed record AddIncidentUpdate(Guid Id, string Status, Dictionary<string, string> Text) : IRequest<IncidentDto>, IRetryOnConflict;
 
-public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, Messages.IPublicUrl publicUrl)
+public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, Messages.IPublicUrl publicUrl, ICurrentSessionId session)
     : IRequestHandler<AddIncidentUpdate, IncidentDto>
 {
     public async Task<IncidentDto> Handle(AddIncidentUpdate r, CancellationToken ct)
@@ -260,7 +266,9 @@ public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admi
         var incident = await db.Incidents.FirstOrDefaultAsync(i => i.Id == r.Id && i.DeletedAt == null, ct) ?? throw AppException.NotFound("incident_not_found");
         var now = clock.UtcNow;
         var status = ComposeRules.Enum<IncidentStatus>(r.Status, "status");
-        incident.Updates = [.. incident.Updates, new IncidentUpdate { At = now, Status = status, Text = ComposeRules.Text(r.Text, "text", 4000), Author = admin.DisplayName }];
+        var updateId = session.NewRowId("incident.update");
+        if (incident.Updates.Any(u => u.Id == updateId)) return HealthRules.ToDto(incident, admin.Locale, true);
+        incident.Updates = [.. incident.Updates, new IncidentUpdate { Id = updateId, At = now, Status = status, Text = ComposeRules.Text(r.Text, "text", 4000), Author = admin.DisplayName }];
         incident.Status = status;
         incident.EndAt = Incident.IsClosed(status) ? incident.EndAt ?? now : null;
         incident.UpdatedAt = now;
@@ -280,7 +288,7 @@ public sealed record PostInput(Dictionary<string, string> Title, Dictionary<stri
     IReadOnlyList<string>? Tags, DateTimeOffset? ActBy, DateTimeOffset? PublishedAt, IReadOnlyList<string>? Audience, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null);
 
 public sealed record OperatorPostDto(Guid Id, Dictionary<string, string> Title, Dictionary<string, string> Body, string Category, IReadOnlyList<string> Services,
-    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled, int Helpful = 0, int NotHelpful = 0, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null);
+    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled, int Helpful = 0, int NotHelpful = 0, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null, DateTimeOffset? UpdatedAt = null);
 
 public static class PostCompose
 {
@@ -304,7 +312,7 @@ public static class PostCompose
     }
 
     public static OperatorPostDto ToDto(Post p, DateTimeOffset now) =>
-        new(p.Id, p.Title, p.Body, p.Category.ToString(), p.Services, p.Tags, p.ActBy, p.PublishedAt, p.Audience, p.PublishedAt > now, RolloutStartAt: p.RolloutStartAt, RolloutEndAt: p.RolloutEndAt);
+        new(p.Id, p.Title, p.Body, p.Category.ToString(), p.Services, p.Tags, p.ActBy, p.PublishedAt, p.Audience, p.PublishedAt > now, RolloutStartAt: p.RolloutStartAt, RolloutEndAt: p.RolloutEndAt, UpdatedAt: p.UpdatedAt ?? p.CreatedAt);
 }
 
 public sealed record ListOperatorPosts : IRequest<Listed<OperatorPostDto>>
@@ -330,9 +338,9 @@ public sealed class ListOperatorPostsHandler(IBlueAdminDb db, IClock clock) : IR
     }
 }
 
-public sealed record SavePost(Guid? Id, PostInput Input) : IRequest<OperatorPostDto>;
+public sealed record SavePost(Guid? Id, PostInput Input, string? IfMatch = null) : IRequest<OperatorPostDto>, IRetryOnConflict;
 
-public sealed class SavePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<SavePost, OperatorPostDto>
+public sealed class SavePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ICurrentSessionId session) : IRequestHandler<SavePost, OperatorPostDto>
 {
     public async Task<OperatorPostDto> Handle(SavePost r, CancellationToken ct)
     {
@@ -341,11 +349,14 @@ public sealed class SavePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock
         if (r.Id is { } id)
         {
             post = await db.Posts.FirstOrDefaultAsync(p => p.Id == id && p.DeletedAt == null, ct) ?? throw AppException.NotFound("post_not_found");
+            Versions.Check(r.IfMatch, post.UpdatedAt ?? post.CreatedAt);
             post.UpdatedAt = now;
         }
         else
         {
-            post = new Post { CreatedBy = admin.Sub };
+            var newId = session.NewRowId("post");
+            if (await db.Posts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == newId, ct) is { } same) return PostCompose.ToDto(same, now);
+            post = new Post { Id = newId, CreatedBy = admin.Sub };
             db.Posts.Add(post);
         }
         PostCompose.Apply(post, r.Input, now);
@@ -356,7 +367,7 @@ public sealed class SavePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock
     }
 }
 
-public sealed record DeletePost(Guid Id) : IRequest<Unit>;
+public sealed record DeletePost(Guid Id) : IRequest<Unit>, IRetryOnConflict;
 
 public sealed class DeletePostHandler(IBlueAdminDb db, IClock clock, IActionRecorder recorder) : IRequestHandler<DeletePost, Unit>
 {

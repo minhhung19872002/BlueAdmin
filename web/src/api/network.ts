@@ -20,6 +20,7 @@ export interface NetworkLocation extends NetworkLocationInput {
 export interface NetworkLocations {
   locations: NetworkLocation[];
   canEdit: boolean;
+  version: string;
 }
 
 export function useNetworkLocations() {
@@ -27,8 +28,10 @@ export function useNetworkLocations() {
   return {
     get: useQuery({ queryKey: ['network-locations'], queryFn: ({ signal }) => http.get<NetworkLocations>('/api/health/network/locations', signal) }),
     save: useMutation({
-      mutationFn: (locations: NetworkLocationInput[]) => http.put<NetworkLocations>('/api/health/network/locations', { locations }),
+      mutationFn: (locations: NetworkLocationInput[]) => http.put<NetworkLocations>('/api/health/network/locations', { locations }, qc.getQueryData<NetworkLocations>(['network-locations'])?.version),
       onSuccess: (d) => qc.setQueryData(['network-locations'], d),
+      // Another admin changed the list: the new one loads behind the drawer, and saving again adds to it.
+      onError: () => void qc.invalidateQueries({ queryKey: ['network-locations'] }),
     }),
   };
 }
