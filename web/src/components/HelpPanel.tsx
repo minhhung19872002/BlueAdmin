@@ -82,6 +82,7 @@ export function HelpPanel({ me }: { me: Me }) {
                 aria-label={t("help.search")}
                 placeholder={t("help.search")}
                 maxLength={200}
+                value={q}
                 onSearch={(v) => setQ(v.trim())}
                 onChange={(e) => setQ(e.target.value)}
               />

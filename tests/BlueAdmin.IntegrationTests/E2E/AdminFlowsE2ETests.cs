@@ -1838,7 +1838,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     {
         var tag = "issue" + Guid.NewGuid().ToString("N")[..6];
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
-        try
+        // Failed once under full-suite load and never alone: on failure keep a screenshot and what was open.
+        await WithEvidenceAsync(page, $"report-issue-{width}", async () =>
         {
             await page.GotoAsync(fx.BaseUrl + "/health");
             await page.GetByRole(AriaRole.Button, new() { Name = "Report an issue" }).ClickAsync(new() { Timeout = 20_000 });
@@ -1859,11 +1860,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByRole(AriaRole.Button, new() { Name = "Calls drop " + tag }).WaitForAsync(new() { Timeout = 20_000 });
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, $"reported issues {width}x{height}");
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
+        });
+        await page.Context.CloseAsync();
     }
 
     [Theory]
