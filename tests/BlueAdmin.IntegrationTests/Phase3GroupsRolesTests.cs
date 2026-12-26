@@ -25,6 +25,24 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         list.GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(orphan.Id);
         list.GetProperty("nextCursor").ValueKind.Should().Be(JsonValueKind.Null);
         (await b.GetJsonAsync<JsonElement>($"/api/groups?search={tag}")).GetProperty("groups").GetProperty("value").GetArrayLength().Should().Be(2);
+
+        // The export follows the filter on screen.
+        var csv = await (await b.GetAsync($"/api/groups/export?ownerless=true&search={tag}")).Content.ReadAsStringAsync();
+        csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1).Should().ContainSingle().Which.Should().Contain(orphan.Id);
+        csv.Should().NotContain(owned.Id);
+
+        // Owners that cannot be read are said so, never taken for "has an owner".
+        orphan.OwnersBroken = true;
+        try
+        {
+            var broken = (await b.GetJsonAsync<JsonElement>($"/api/groups?ownerless=true&search={tag}")).GetProperty("groups");
+            broken.GetProperty("state").GetString().Should().Be("Unavailable");
+            (await b.GetAsync($"/api/groups/export?ownerless=true&search={tag}")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        }
+        finally
+        {
+            orphan.OwnersBroken = false;
+        }
     }
 
     [Fact]

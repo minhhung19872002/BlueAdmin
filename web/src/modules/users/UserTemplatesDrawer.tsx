@@ -56,7 +56,7 @@ export function UserTemplatesDrawer({
     try {
       if (editing === "new") await templates.create.mutateAsync(v);
       else if (editing)
-        await templates.update.mutateAsync({ id: editing.id, ...v });
+        await templates.update.mutateAsync({ id: editing.id, updatedAt: editing.updatedAt, ...v });
       void message.success(t("users.templates.saved", { name: v.name }));
       form.done();
     } catch (e) {

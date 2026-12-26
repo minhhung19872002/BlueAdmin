@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using BlueAdmin.Application.Features.Domains;
+using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.IntegrationTests.Fakes;
 using BlueAdmin.IntegrationTests.Infrastructure;
 using FluentAssertions;
@@ -132,6 +134,18 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
         text.Should().Contain("acme.test. 3600 IN MX 10 mx.mail.blue.test.").And.Contain("IN TXT \"v=spf1 include:spf.mail.blue.test -all\"");
 
         (await b.GetAsync("/api/domains/other.test/records")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public void A_long_TXT_value_is_split_in_the_zone_text()
+    {
+        // A DKIM key is longer than the 255 characters one string of a TXT record holds.
+        var key = "v=DKIM1; k=rsa; p=" + new string('A', 392);
+        var dns = new DnsRecordsDto("acme.test", [], [new MergedDnsRecord("MAIL", "BlueMail", new DnsRecord { Id = "dkim", Type = "TXT", Name = "s1._domainkey.acme.test", Value = key, Required = true })], [], 0, 0, 0, 0);
+        var line = ZoneText.Build(dns).Split('\n').Single(l => l.StartsWith("s1.", StringComparison.Ordinal));
+        var parts = line[(line.IndexOf(" TXT ", StringComparison.Ordinal) + 5)..].Trim('"').Split("\" \"");
+        parts.Should().HaveCount(2).And.OnlyContain(p => p.Length <= 255);
+        string.Concat(parts).Should().Be(key);
     }
 
     [Fact]

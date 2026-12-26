@@ -83,6 +83,9 @@ public enum DigestFrequency
     Weekly,
 }
 
+/// <summary>An incident email that could not be sent, and since when.</summary>
+public sealed record IncidentRetry(Guid IncidentId, DateTimeOffset Since);
+
 public sealed class DigestPrefs : Entity
 {
     public string UserSub { get; set; } = "";
@@ -106,6 +109,9 @@ public sealed class DigestPrefs : Entity
 
     /// <summary>Incidents this admin follows (docs/11 M-280): emailed on every update, even with <see cref="IncidentEmails"/> off.</summary>
     public List<Guid> WatchedIncidents { get; set; } = [];
+
+    /// <summary>Incident emails to try again, one per incident: it goes with the incident as it is by then.</summary>
+    public List<IncidentRetry> IncidentRetries { get; set; } = [];
 
     public DateTimeOffset? LastSentAt { get; set; }
 

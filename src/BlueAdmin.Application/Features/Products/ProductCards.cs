@@ -62,13 +62,14 @@ public sealed record ProductCardDto(string Product, string Name, string? AdminCe
 /// <summary>A product's card in the user panel (contract 5.1), drawn by field descriptors.</summary>
 public sealed record GetUserCard(string UserId, string Product) : IRequest<ProductCardDto>;
 
-public sealed class GetUserCardHandler(IProductAdmin products, ICurrentAdmin admin) : IRequestHandler<GetUserCard, ProductCardDto>
+public sealed class GetUserCardHandler(IProductAdmin products, IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<GetUserCard, ProductCardDto>
 {
     public async Task<ProductCardDto> Handle(GetUserCard r, CancellationToken ct)
     {
         var p = ProductAccess.Require(products, r.Product);
         var card = await products.GetUserCardAsync(p.Key, r.UserId, ct);
-        if (card.State == SourceState.NotFound) throw AppException.NotFound("user_not_found");
+        // The product may not know a guest, or someone it has not copied yet: only BlueID says the person is gone.
+        if (card.State == SourceState.NotFound && (await directory.GetUserAsync(r.UserId, ct)).State == SourceState.NotFound) throw AppException.NotFound("user_not_found");
         return new ProductCardDto(p.Key, p.Name, p.AdminCenterUrl, SourceDto.From(p.Key, card, p.AdminCenterUrl),
             admin.Has(Permission.UsersWrite) || admin.Has(ProductAccess.For(p.Key)));
     }

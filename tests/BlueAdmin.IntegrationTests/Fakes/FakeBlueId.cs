@@ -25,6 +25,9 @@ public sealed class FakeBlueId : IAsyncDisposable
     public const string ClientId = "blueadmin";
     private WebApplication? _app;
     private readonly ECDsa _signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    // Security events are signed with RSA, as BlueID does (contract 7.1).
+    private readonly RSA _eventKey = RSA.Create(2048);
+    private readonly ConcurrentDictionary<string, long> _eventSeqs = new();
     private readonly ConcurrentDictionary<string, CodeGrant> _codes = new();
     private readonly ConcurrentDictionary<string, Dictionary<string, Microsoft.Extensions.Primitives.StringValues>> _pushed = new();
     private readonly ConcurrentDictionary<string, RefreshGrant> _refresh = new();
@@ -128,7 +131,38 @@ public sealed class FakeBlueId : IAsyncDisposable
     {
         if (_app is not null) await _app.DisposeAsync();
         _signingKey.Dispose();
+        _eventKey.Dispose();
         ClientKey.Dispose();
+    }
+
+    /// <summary>
+    /// A security event token as BlueID sends one (contract 7.1): <c>secevent+jwt</c>, RS256, one event, no <c>exp</c>. The sequence number
+    /// grows by subject unless one is given; <paramref name="key"/> signs with somebody else's key under BlueID's key id.
+    /// </summary>
+    public string SecurityEvent(string type, string subjectType, string subjectId, string tenantId, object payload, string audience,
+        DateTimeOffset? toe = null, long? seq = null, string? jti = null, RSA? key = null, string? issuer = null, string tokenType = "secevent+jwt")
+    {
+        var number = seq ?? _eventSeqs.AddOrUpdate(subjectType + ":" + subjectId, 1, (_, n) => n + 1);
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = issuer ?? Issuer,
+            Audience = audience,
+            IssuedAt = DateTime.UtcNow,
+            TokenType = tokenType,
+            SigningCredentials = new SigningCredentials(new RsaSecurityKey(key ?? _eventKey) { KeyId = "fake-rsa-1", CryptoProviderFactory = new CryptoProviderFactory { CacheSignatureProviders = false } }, SecurityAlgorithms.RsaSha256),
+            Claims = new Dictionary<string, object>
+            {
+                ["jti"] = jti ?? Guid.NewGuid().ToString("D"),
+                ["toe"] = (toe ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds(),
+                ["txn"] = Guid.NewGuid().ToString("N"),
+                ["sub_id"] = new Dictionary<string, object> { ["format"] = "opaque", ["id"] = subjectId },
+                ["tid"] = tenantId,
+                ["bid_subject_type"] = subjectType,
+                ["bid_seq"] = number,
+                ["events"] = new Dictionary<string, object> { ["urn:blueid:event:" + type + ":v1"] = JsonSerializer.SerializeToElement(payload) },
+            },
+        };
+        return new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false }.CreateToken(descriptor);
     }
 
     private sealed record CodeGrant(string UserId, string RedirectUri, string Challenge, string Resource, string Scope, string? Nonce, string Sid, long AuthTime, DateTimeOffset Expires);
@@ -169,7 +203,15 @@ public sealed class FakeBlueId : IAsyncDisposable
         app.MapGet("/.well-known/jwks.json", () =>
         {
             var jwk = JsonWebKeyConverter.ConvertFromECDsaSecurityKey(Key);
-            return Results.Json(new { keys = new[] { new { kty = jwk.Kty, crv = jwk.Crv, x = jwk.X, y = jwk.Y, kid = jwk.Kid, use = "sig", alg = "ES256" } } });
+            var rsa = _eventKey.ExportParameters(false);
+            return Results.Json(new
+            {
+                keys = new object[]
+                {
+                    new { kty = jwk.Kty, crv = jwk.Crv, x = jwk.X, y = jwk.Y, kid = jwk.Kid, use = "sig", alg = "ES256" },
+                    new { kty = "RSA", n = Base64UrlEncoder.Encode(rsa.Modulus), e = Base64UrlEncoder.Encode(rsa.Exponent), kid = "fake-rsa-1", use = "sig", alg = "RS256" },
+                },
+            });
         });
         app.MapGet("/health/status", () => Results.Json(
             new { status = HealthStatus, components = new[] { new { name = "sign-in", status = HealthStatus }, new { name = "database", status = "healthy" } } },

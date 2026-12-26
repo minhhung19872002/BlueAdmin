@@ -125,6 +125,13 @@ Như API riêng của BlueID (hợp đồng BlueID 8.1):
 { "success": false, "data": null, "message": "Không tìm thấy người dùng.", "errors": [ { "code": "user_not_found", "field": null } ] }
 ```
 
+- Lỗi dữ liệu (`400`) có thể liệt kê **mọi** trường sai: phần tử đầu là mã chung không có `field`, sau đó mỗi trường một phần tử
+  (BlueChat, BlueDrive); hoặc chỉ một phần tử vừa có mã vừa có `field` (BlueMail). BlueAdmin nhận cả hai và hiện phần tử đầu tiên có `field`:
+
+```json
+{ "success": false, "data": null, "message": "…", "errors": [ { "code": "validation_failed", "field": null }, { "code": "field_invalid", "field": "quotaBytes" } ] }
+```
+
 - `message` đã dịch theo `Accept-Language` — chỉ để hiện; máy dựa vào `errors[].code` (ổn định, mục 12).
 - Ngày giờ ISO 8601 UTC có `Z`; tên trường camelCase; số byte là số nguyên.
 - Danh sách: `{ "items": [...], "nextCursor": "…" | null }`, tham số `top` (mặc định 100, tối đa 500) và `cursor` (chuỗi mờ).
@@ -190,6 +197,9 @@ cho từng sản phẩm.
 | `list` | mảng đối tượng `{ "id", "label", "detail"? }` | Chỉ đọc (vd. danh sách người có quyền vào hộp thư) |
 | `info` | chuỗi | Chỉ đọc, đoạn giải thích |
 
+Trường không bắt buộc và từng mục của `constraints` có thể vắng mặt hoặc là `null` — nghĩa như nhau: không khai, không giới hạn.
+Trường `enum` không nhận giá trị trống thì **PHẢI** khai `required: true`, nếu không BlueAdmin cho xoá lựa chọn và gửi `null`.
+
 ### 3.4. ETag và ghi
 
 Mọi `GET` trả tài liệu sửa được (thẻ người, cài đặt) **PHẢI** có tiêu đề `ETag` và trường `etag` trong `data`. `PATCH`:
@@ -242,7 +252,7 @@ If-Match: "c3a1…"
 - `unit` ∈ `count`, `bytes`, `percent`, `seconds`; `limit` tuỳ chọn.
 - `severity` ∈ `INFO`, `WARNING`, `CRITICAL`. `code` ổn định (BlueAdmin dùng để gộp, ẩn "đã xem", đếm); tiền tố là `product`.
 - `target.type` ∈ `user`, `group`, `domain`, `site`, `setting`, `tenant` (mở rộng được); BlueAdmin dùng để dẫn tới trang của nó
-  (vd. tên miền → trang Tên miền của BlueAdmin) khi có, không thì `deepLink`.
+  (vd. tên miền → trang Tên miền của BlueAdmin) khi có, không thì `deepLink`. `tenant` là việc của cả tổ chức: có `deepLink` thì mở `deepLink`.
 - Thẻ ứng dụng (`AdminCenter.Read`) được gọi endpoint này (báo cáo việc cần làm theo lịch).
 
 ## 5. Thẻ của sản phẩm trong chi tiết một người
@@ -267,7 +277,8 @@ If-Match: "c3a1…"
 - Tài khoản tài nguyên của BlueID (hộp thư dùng chung, phòng, thiết bị — hợp đồng BlueID 8.6): BlueMail trả thẻ của hộp thư/phòng, **kèm
   quyền truy cập** (ai đọc, gửi với tư cách, gửi thay, đặt phòng) dạng `users`/`list` — BlueAdmin dùng cho trang "Tài nguyên".
 - Người không tồn tại ở BlueID hoặc khác tenant → `404 user_not_found`; người có ở BlueID mà sản phẩm chưa khởi tạo → `200` với
-  `state = NOT_LICENSED` hoặc `PENDING` và `fields` có thể rỗng.
+  `state = NOT_LICENSED` hoặc `PENDING` và `fields` có thể rỗng. Sản phẩm vẫn trả `404` cho người BlueID có (vd. khách ở BlueDrive —
+  P-DRIVE-19) thì BlueAdmin ghi "Không tìm thấy trong <sản phẩm>", không coi người đó là đã xoá.
 
 ### 5.2. `PATCH /blueadmin/v1/users/{sub}/card`
 
@@ -334,6 +345,9 @@ Rẻ, dùng sau khi gán/gỡ giấy phép để biết **đã có tác dụng**
 
 `status` ∈ `SUCCEEDED`, `FAILED`, `SKIPPED` (đã ở trạng thái đích), `RUNNING`, `WOULD_SUCCEED`, `WOULD_FAIL`. Bước lỗi không làm
 dừng bước khác trừ khi bước sau `requires` nó (khi đó `SKIPPED` với lý do).
+
+- Tham số sai làm sản phẩm từ chối cả yêu cầu (`400`): `errors[].field` là `<mã bước>.<tham số>` (`forwardTo.address`) hoặc theo vị trí của
+  bước trong yêu cầu (`steps[0].parameters.address`). BlueAdmin nhận cả hai và hiện lỗi ở đúng bước.
 
 ## 7. `GET /blueadmin/v1/domains/{domain}/records`
 
@@ -532,7 +546,7 @@ GET /blueadmin/v1/audit?from=2026-12-01T00:00:00Z&to=2026-12-06T00:00:00Z&actor=
 ```
 
 - `from`, `to` bắt buộc, tối đa 90 ngày một lần hỏi (`400 range_too_large`). Sắp **mới trước**. `q` tìm chữ trong tên người làm, tên đối
-  tượng, `action`.
+  tượng, `action`. `actor` mà sản phẩm không biết → `items: []`, không phải dòng của hệ thống.
 - `actor.type` ∈ `user`, `app`, `system`; `result` ∈ `SUCCESS`, `FAILURE`; `details` là đối tượng phẳng chuỗi→chuỗi (không chứa bí
   mật, nội dung thư/tệp).
 - Quyền: vai trò quản trị của sản phẩm hoặc vai trò đọc tuân thủ (`*.ComplianceReader`).
@@ -583,6 +597,22 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 - Tổ chức có địa chỉ riêng (BlueSite, BlueID mục 13.53) thì `url` là địa chỉ đó **của tổ chức người gọi**, cả ở đây lẫn ở `url` của từng site;
   chưa bật thì trả địa chỉ chung. BlueAdmin không tự ghép địa chỉ và giữ câu trả lời tối đa 10 phút: địa chỉ cũ nên dẫn sang địa chỉ mới.
 
+### 12.1. Site đã xoá và khôi phục (thêm 2026-12-26, tuỳ chọn, chỉ DRIVE)
+
+Danh sách, thêm, sửa, xoá site: P-DRIVE-12 (`docs/yeu-cau/P-drive.md`). Phần dưới ghi theo câu trả lời của BlueDrive (đọc mã `8b5b2ae`,
+2026-12-26); **chưa chạy cùng BlueDrive thật**.
+
+- `GET /blueadmin/v1/sites?status=deleted&search=&cursor=&top=` — cùng khuôn với danh sách site; mỗi mục có thêm `deletedAt` (ISO 8601 UTC).
+  Bỏ `status` hoặc `status=active` = site đang dùng, `deletedAt: null`.
+- `status` lạ → `400 validation_failed`, `errors[].field = "status"`. BlueAdmin dựa vào điều này: khi không có mục nào, nó hỏi thêm
+  `status=unknown&top=1`; `200` nghĩa là sản phẩm bỏ qua tham số (bản cũ), nên trang ghi "chưa hỗ trợ" chứ không phải danh sách trống.
+  Mục thiếu `deletedAt` cũng nghĩa là bản cũ.
+- `POST /blueadmin/v1/sites/{id}/restore` (không thân) → `200` với site như `GET …/sites/{id}`; không ở trong mục đã xoá, hoặc của tổ chức
+  khác → `404 site_not_found`. Quyền như xoá site; một dòng nhật ký ở sản phẩm.
+- `GET …/sites/{id}` trả `404` cho site đã xoá.
+- **Chưa có** trong câu trả lời: người xoá, hạn khôi phục, xoá vĩnh viễn (P-DRIVE-23). BlueAdmin không tự tính số ngày còn lại: site bị giữ
+  theo chính sách lưu giữ không bị xoá đúng hạn chung.
+
 ## 13. `GET /blueadmin/v1/health` — tình trạng thành phần
 
 ```json
@@ -611,7 +641,7 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | `support_session_read_only` | 403 | Phiên hỗ trợ không được ghi |
 | `validation_failed` | 400 | `errors[]` có `field_unknown`, `field_read_only`, `field_invalid`, `field_required` |
 | `period_unsupported`, `range_too_large`, `cursor_invalid` | 400 | |
-| `user_not_found`, `domain_not_found`, `report_not_found`, `operation_not_found`, `step_not_found` | 404 | |
+| `user_not_found`, `domain_not_found`, `report_not_found`, `operation_not_found`, `step_not_found`, `site_not_found` | 404 | |
 | `if_match_required`, `etag_mismatch` | 412 | |
 | `step_conflict` | 409 | Hai bước `conflicts` cùng được chọn |
 | `rate_limited` | 429 | Có `Retry-After` |
@@ -638,3 +668,5 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-25 | 12: ghi rõ liên kết BlueSite là địa chỉ của tổ chức người gọi; hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 2.6: thông điệp đã đóng có thể trả về lại (tần suất do quản trị viên đặt); hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |
+| 1.0 (làm rõ) | 2026-12-26 | Ghi lại theo câu trả lời của BlueChat và BlueDrive: 3.1 danh sách lỗi mở đầu bằng mã chung, 3.3 `null` = không khai và `required` cho `enum`, 4 việc của cả tổ chức mở `deepLink`, 5.1 `404` cho người BlueID có, 6.2 tên tham số theo vị trí bước, 11 `actor` lạ. Không đổi nghĩa gì sẵn có |
+| 1.0 (mở rộng) | 2026-12-26 | Thêm 12.1: site đã xoá (`GET /sites?status=deleted`) và khôi phục (`POST /sites/{id}/restore`). Tuỳ chọn, chỉ DRIVE; không đổi nghĩa gì sẵn có |

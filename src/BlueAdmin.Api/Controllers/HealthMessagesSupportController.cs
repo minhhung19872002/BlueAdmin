@@ -1,3 +1,4 @@
+using BlueAdmin.Api.Http;
 using BlueAdmin.Api.Auth;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Health;
@@ -82,7 +83,8 @@ public sealed class HealthController(ISender mediator) : ControllerBase
 
     [HttpPut("network/locations")]
     [RequirePermission(Permission.SettingsWrite)]
-    public Task<NetworkLocationsDto> SaveLocations([FromBody] LocationsBody body, CancellationToken ct) => mediator.Send(new SaveNetworkLocations(body.Locations), ct);
+    public Task<NetworkLocationsDto> SaveLocations([FromBody] LocationsBody body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
+        mediator.Send(new SaveNetworkLocations(body.Locations, ifMatch), ct);
 }
 
 /// <summary>Message center (spec 6.8).</summary>
@@ -147,8 +149,8 @@ public sealed class SupportController(ISender mediator) : ControllerBase
 {
     [HttpGet("requests")]
     [RequirePermission(Permission.SupportRead)]
-    public Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, [FromQuery] bool mine = false, [FromQuery] string? kind = null, CancellationToken ct = default) =>
-        mediator.Send(new ListSupportRequests(status, mine, kind), ct);
+    public async Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, [FromQuery] bool mine = false, [FromQuery] string? kind = null, CancellationToken ct = default) =>
+        Response.Items(await mediator.Send(new ListSupportRequests(status, mine, kind), ct));
 
     [HttpGet("requests/export")]
     [RequirePermission(Permission.SupportRead)]
@@ -259,9 +261,9 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpGet("support")]
     [RequirePermission(Permission.Operator)]
-    public Task<IReadOnlyList<SupportRequestDto>> Desk([FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] string? assigned = null,
+    public async Task<IReadOnlyList<SupportRequestDto>> Desk([FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] string? assigned = null,
         [FromQuery] bool overdue = false, [FromQuery] string? kind = null, [FromQuery] string? q = null, [FromQuery] bool nudged = false, CancellationToken ct = default) =>
-        mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q, nudged), ct);
+        Response.Items(await mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q, nudged), ct));
 
     [HttpGet("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
@@ -271,8 +273,8 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpPatch("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
-    public Task<SupportRequestDto> DeskUpdate(Guid id, [FromBody] DeskUpdateBody body, CancellationToken ct) =>
-        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity, body.Nudge), ct);
+    public Task<SupportRequestDto> DeskUpdate(Guid id, [FromBody] DeskUpdateBody body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
+        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity, body.Nudge, ifMatch), ct);
 
     [HttpPost("support/{id:guid}/messages")]
     [RequirePermission(Permission.Operator)]
@@ -314,6 +316,10 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.Operator)]
     public Task<HealthDto> Incidents(CancellationToken ct) => mediator.Send(new ListIncidentsForOperator(), ct);
 
+    [HttpGet("incidents/{id:guid}")]
+    [RequirePermission(Permission.Operator)]
+    public Task<IncidentDto> Incident(Guid id, CancellationToken ct) => mediator.Send(new GetIncidentForOperator(id), ct);
+
     [HttpPost("incidents")]
     [RequirePermission(Permission.Operator)]
     public Task<IncidentDto> CreateIncident([FromBody] IncidentInput body, CancellationToken ct) => mediator.Send(new CreateIncident(body), ct);
@@ -326,7 +332,7 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpGet("posts")]
     [RequirePermission(Permission.Operator)]
-    public Task<IReadOnlyList<OperatorPostDto>> Posts(CancellationToken ct) => mediator.Send(new ListOperatorPosts(), ct);
+    public async Task<IReadOnlyList<OperatorPostDto>> Posts(CancellationToken ct) => Response.Items(await mediator.Send(new ListOperatorPosts(), ct));
 
     [HttpPost("posts")]
     [RequirePermission(Permission.Operator)]
@@ -334,7 +340,7 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpPut("posts/{id:guid}")]
     [RequirePermission(Permission.Operator)]
-    public Task<OperatorPostDto> UpdatePost(Guid id, [FromBody] PostInput body, CancellationToken ct) => mediator.Send(new SavePost(id, body), ct);
+    public Task<OperatorPostDto> UpdatePost(Guid id, [FromBody] PostInput body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => mediator.Send(new SavePost(id, body, ifMatch), ct);
 
     [HttpDelete("posts/{id:guid}")]
     [RequirePermission(Permission.Operator)]

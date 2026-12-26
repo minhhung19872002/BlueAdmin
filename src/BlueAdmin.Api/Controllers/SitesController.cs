@@ -17,6 +17,16 @@ public sealed class SitesController(ISender mediator) : ControllerBase
     public Task<SiteListDto> List([FromQuery] string? search = null, [FromQuery] string? cursor = null, [FromQuery] int top = 50, CancellationToken ct = default) =>
         mediator.Send(new ListSites(search, cursor, top), ct);
 
+    /// <summary>Deleted sites that can still be restored (docs/05, 12.1).</summary>
+    [HttpGet("deleted")]
+    [RequirePermission(Permission.GroupsRead)]
+    public Task<SiteListDto> Deleted([FromQuery] string? search = null, [FromQuery] string? cursor = null, [FromQuery] int top = 50, CancellationToken ct = default) =>
+        mediator.Send(new ListSites(search, cursor, top, Deleted: true), ct);
+
+    [HttpPost("{id}/restore")]
+    [RequirePermission(Permission.SitesWrite)]
+    public Task<SiteDto> Restore(string id, CancellationToken ct) => mediator.Send(new RestoreSite(id), ct);
+
     [HttpGet("{id}")]
     [RequirePermission(Permission.GroupsRead)]
     public Task<SiteDto> Get(string id, CancellationToken ct) => mediator.Send(new GetSite(id), ct);

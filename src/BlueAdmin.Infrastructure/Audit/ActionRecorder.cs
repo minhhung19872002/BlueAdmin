@@ -3,6 +3,7 @@ using BlueAdmin.Domain.Audit;
 
 namespace BlueAdmin.Infrastructure.Audit;
 
+/// <summary>Records what was already done, so a browser that leaves in between does not cancel it (spec 8: every write has its row).</summary>
 public sealed class ActionRecorder(ICurrentAdmin admin, IAdminActionLog log) : IActionRecorder
 {
     public Task RecordAsync(string action, string? targetType, string? target, string? targetName, bool success, string? errorCode = null,
@@ -21,7 +22,7 @@ public sealed class ActionRecorder(ICurrentAdmin admin, IAdminActionLog log) : I
             ErrorCode = errorCode,
             Downstream = new DownstreamCall { System = "ADMIN" },
             Details = details?.ToDictionary(kv => kv.Key, kv => kv.Value) ?? [],
-        }, ct);
+        }, CancellationToken.None);
 }
 
 public sealed class SystemClock : IClock

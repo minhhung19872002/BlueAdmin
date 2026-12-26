@@ -41,6 +41,9 @@ public sealed class Phase11OrgUnitsTests(BlueAdminFixture fx)
 
         (await b.SendAsync(HttpMethod.Post, $"/api/org-units/{hanoiId}/members", new { add = new[] { person.Id } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         person.OrgUnitId.Should().Be(hanoiId);
+        // Removing from a unit the person has left meanwhile does not take them out of the one they are in.
+        (await b.SendAsync(HttpMethod.Post, $"/api/org-units/{northId}/members", new { remove = new[] { person.Id } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        person.OrgUnitId.Should().Be(hanoiId);
         (await b.SendAsync(HttpMethod.Post, $"/api/org-units/{hanoiId}/admins", new { role = "GLOBAL_ADMIN", userId = helper.Id })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await b.SendAsync(HttpMethod.Post, $"/api/org-units/{hanoiId}/admins", new { role = "HELPDESK_ADMIN", userId = helper.Id })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         helper.ScopedAdminRoles.Should().Equal(("HELPDESK_ADMIN", hanoiId));
@@ -59,7 +62,7 @@ public sealed class Phase11OrgUnitsTests(BlueAdminFixture fx)
         using (var userAdmin = await fx.SignInAsync(fx.UserAdmin))
         {
             var list = await userAdmin.GetJsonAsync<JsonElement>("/api/org-units");
-            list.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+            list.GetProperty("canEdit").GetBoolean().Should().BeFalse("BlueID lets a global admin alone make and change units");
             (await userAdmin.SendAsync(HttpMethod.Post, $"/api/org-units/{hanoiId}/admins", new { role = "HELPDESK_ADMIN", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 

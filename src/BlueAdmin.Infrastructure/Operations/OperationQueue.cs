@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Domain.Operations;
@@ -22,6 +23,14 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
     private readonly ILogger<OperationQueue> _log;
     private const int Workers = 4;
 
+    /// <summary>Operations this process has, waiting or running: it says so in their rows every <see cref="Beat"/>.</summary>
+    private readonly ConcurrentDictionary<Guid, bool> _mine = new();
+
+    public TimeSpan Beat { get; init; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>An operation nobody spoke for this long is interrupted: its process stopped, or could not write how it ended.</summary>
+    public TimeSpan Lease { get; init; } = TimeSpan.FromMinutes(2);
+
     public OperationQueue(IServiceScopeFactory scopes, ILogger<OperationQueue> log)
     {
         _scopes = scopes;
@@ -30,6 +39,7 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
 
     public void Enqueue(Guid operationId, AdminSnapshot admin, Func<IServiceProvider, Guid, CancellationToken, Task> work)
     {
+        _mine[operationId] = true;
         if (!_channel.Writer.TryWrite(new QueuedWork(operationId, admin, work))) throw new InvalidOperationException("operation queue closed");
     }
 
@@ -37,12 +47,42 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
     {
         try
         {
-            await MarkInterruptedAsync(stoppingToken);
-            await Task.WhenAll(Enumerable.Range(0, Workers).Select(_ => WorkAsync(stoppingToken)));
+            await Task.WhenAll(Enumerable.Range(0, Workers).Select(_ => WorkAsync(stoppingToken)).Append(WatchAsync(stoppingToken)));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // The app is stopping: waiting for work ends here. Left to the host, every restart would log a fatal failure.
+        }
+        finally
+        {
+            await TryAsync(StopMineAsync, "The operations this process leaves could not be marked as interrupted");
+        }
+    }
+
+    private async Task WatchAsync(CancellationToken stoppingToken)
+    {
+        while (true)
+        {
+            await TryAsync(() => BeatAsync(stoppingToken), "The running operations could not be looked after");
+            await Task.Delay(Beat, stoppingToken);
+        }
+    }
+
+    private async Task TryAsync(Func<Task> run, string problem)
+    {
+        try
+        {
+            await run();
+        }
+        catch (Npgsql.PostgresException ex) when (ex.SqlState is "42P01" or "42703")
+        {
+            // First start before the migration: there is nothing to look after yet.
+        }
+#pragma warning disable CA1031 // The database was away: the next beat tries again.
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            _log.LogWarning(ex, "{Problem}", problem);
         }
     }
 
@@ -55,6 +95,7 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
             {
                 await using var scope = _scopes.CreateAsyncScope();
                 await item.Work(scope.ServiceProvider, item.OperationId, stoppingToken);
+                _mine.TryRemove(item.OperationId, out _);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -65,12 +106,28 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
 #pragma warning restore CA1031
             {
                 _log.LogError(ex, "Operation {OperationId} failed", item.OperationId);
-                await FailAsync(item.OperationId);
+                await TryFailAsync(item.OperationId);
+                _mine.TryRemove(item.OperationId, out _);
             }
             finally
             {
                 AmbientAdmin.Current = null;
             }
+        }
+    }
+
+    /// <summary>What made the operation fail (the database away) can stop its row from saying so; the worker must outlive that too.</summary>
+    private async Task TryFailAsync(Guid id)
+    {
+        try
+        {
+            await FailAsync(id);
+        }
+#pragma warning disable CA1031 // As above: whatever it is, the next operation still needs a worker.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            _log.LogError(ex, "Operation {OperationId} could not be marked as failed", id);
         }
     }
 
@@ -85,19 +142,28 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Operations left running by a previous process are marked interrupted (their pending items stay visible).</summary>
-    private async Task MarkInterruptedAsync(CancellationToken ct)
+    /// <summary>Says which operations are alive, and marks the ones without a sign as interrupted (their pending items stay visible).</summary>
+    private async Task BeatAsync(CancellationToken ct)
     {
-        try
-        {
-            await using var scope = _scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>();
-            await db.Operations.Where(o => o.State == OperationState.Queued || o.State == OperationState.Running)
-                .ExecuteUpdateAsync(s => s.SetProperty(o => o.State, OperationState.Interrupted).SetProperty(o => o.FinishedAt, DateTimeOffset.UtcNow), ct);
-        }
-        catch (Npgsql.PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            // Table not created yet (first start before migration): nothing to mark.
-        }
+        await using var scope = _scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>();
+        var now = DateTimeOffset.UtcNow;
+        var mine = _mine.Keys.ToList();
+        if (mine.Count > 0) await db.Operations.Where(o => mine.Contains(o.Id)).ExecuteUpdateAsync(s => s.SetProperty(o => o.HeartbeatAt, now), ct);
+        var silent = now - Lease;
+        await InterruptAsync(db.Operations.Where(o => (o.HeartbeatAt ?? o.CreatedAt) < silent), now, ct);
     }
+
+    private async Task StopMineAsync()
+    {
+        var mine = _mine.Keys.ToList();
+        if (mine.Count == 0) return;
+        await using var scope = _scopes.CreateAsyncScope();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await InterruptAsync(scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>().Operations.Where(o => mine.Contains(o.Id)), DateTimeOffset.UtcNow, limit.Token);
+    }
+
+    private static Task<int> InterruptAsync(IQueryable<Operation> which, DateTimeOffset now, CancellationToken ct) =>
+        which.Where(o => o.State == OperationState.Queued || o.State == OperationState.Running)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.State, OperationState.Interrupted).SetProperty(o => o.FinishedAt, now), ct);
 }

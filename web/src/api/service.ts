@@ -26,7 +26,8 @@ export interface Incident {
   title: string;
   status: string;
   classification: string;
-  impact: string;
+  /** Only on an opened incident, not in the lists; the same for `updates`. */
+  impact: string | null;
   startAt: string;
   endAt: string | null;
   autoDetected: boolean;
@@ -34,7 +35,7 @@ export interface Incident {
   lastUpdatedAt: string;
   /** Organization = the cause is in the organization's own environment. */
   origin: 'Platform' | 'Organization';
-  updates: { at: string; text: string; status: string }[];
+  updates: { at: string; text: string; status: string }[] | null;
   affectedTenants: string[] | null;
 }
 
@@ -99,7 +100,8 @@ export interface SupportRequest {
   id: string;
   number: string;
   title: string;
-  description: string;
+  /** Only on an opened request, not in the lists. */
+  description: string | null;
   service: string;
   kind: string;
   severity: string;
@@ -172,6 +174,7 @@ export interface OperatorPost {
   comments: string[] | null;
   rolloutStartAt: string | null;
   rolloutEndAt: string | null;
+  updatedAt: string;
 }
 
 const enc = encodeURIComponent;
@@ -252,7 +255,7 @@ export function supportBase(operator: boolean) {
 export const useSupportList = (operator: boolean, filter: Record<string, string>) =>
   useQuery({
     queryKey: ['support', operator, filter],
-    queryFn: ({ signal }) => http.get<SupportRequest[]>(`${supportBase(operator)}?${new URLSearchParams(filter).toString()}`, signal),
+    queryFn: ({ signal }) => http.list<SupportRequest>(`${supportBase(operator)}?${new URLSearchParams(filter).toString()}`, signal),
     placeholderData: keepPreviousData,
   });
 
@@ -267,15 +270,20 @@ export function useSupportActions(operator: boolean) {
   };
   return {
     create: useMutation({
-      mutationFn: (b: { title: string; description: string; service: string; severity: string; contact: SupportContact; kind?: string }) => http.post<SupportRequest>('/api/support/requests', b),
+      mutationFn: (b: { title: string; description: string; service: string; severity: string; contact: SupportContact; kind?: string }) => http.once<SupportRequest>('/api/support/requests', b),
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['support', false] }),
     }),
-    reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.post<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),
-    nudge: useMutation({ mutationFn: (b: { id: string; reason: string; note?: string }) => http.post<SupportRequest>(`/api/support/requests/${enc(b.id)}/nudge`, b), onSuccess: refresh }),
+    reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.once<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),
+    nudge: useMutation({ mutationFn: (b: { id: string; reason: string; note?: string }) => http.once<SupportRequest>(`/api/support/requests/${enc(b.id)}/nudge`, b), onSuccess: refresh }),
     close: useMutation({ mutationFn: (id: string) => http.post<SupportRequest>(`/api/support/requests/${enc(id)}/close`), onSuccess: refresh }),
     update: useMutation({
-      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string; nudge?: string }) => http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b),
+      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string; nudge?: string }) => {
+        const shown = qc.getQueryData<SupportRequest>(['support-request', operator, b.id]);
+        return http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b, shown?.updatedAt ?? shown?.createdAt);
+      },
       onSuccess: refresh,
+      // Another operator or the customer changed it: show how it is now.
+      onError: (_, b) => void qc.invalidateQueries({ queryKey: ['support-request', operator, b.id] }),
     }),
     attach: useMutation({
       mutationFn: (b: { id: string; file: File }) => http.upload<{ id: string }>(`${supportBase(operator)}/${enc(b.id)}/attachments`, b.file),
@@ -318,22 +326,25 @@ export function useRenameTenant() {
 
 export const useOperatorIncidents = () => useQuery({ queryKey: ['op-incidents'], queryFn: ({ signal }) => http.get<Health>('/api/operator/incidents', signal) });
 
+export const useOperatorIncident = (id: string | null) =>
+  useQuery({ queryKey: ['op-incidents', id], queryFn: ({ signal }) => http.get<Incident>(`/api/operator/incidents/${enc(id!)}`, signal), enabled: !!id });
+
 export function useOperatorIncidentActions() {
   const qc = useQueryClient();
   const done = () => void qc.invalidateQueries({ queryKey: ['op-incidents'] });
   return {
-    create: useMutation({ mutationFn: (b: unknown) => http.post<Incident>('/api/operator/incidents', b), onSuccess: done }),
-    update: useMutation({ mutationFn: (b: { id: string; status: string; text: Record<string, string> }) => http.post<Incident>(`/api/operator/incidents/${enc(b.id)}/updates`, b), onSuccess: done }),
+    create: useMutation({ mutationFn: (b: unknown) => http.once<Incident>('/api/operator/incidents', b), onSuccess: done }),
+    update: useMutation({ mutationFn: (b: { id: string; status: string; text: Record<string, string> }) => http.once<Incident>(`/api/operator/incidents/${enc(b.id)}/updates`, b), onSuccess: done }),
   };
 }
 
-export const useOperatorPosts = () => useQuery({ queryKey: ['op-posts'], queryFn: ({ signal }) => http.get<OperatorPost[]>('/api/operator/posts', signal) });
+export const useOperatorPosts = () => useQuery({ queryKey: ['op-posts'], queryFn: ({ signal }) => http.list<OperatorPost>('/api/operator/posts', signal) });
 
 export function useOperatorPostActions() {
   const qc = useQueryClient();
   const done = () => void qc.invalidateQueries({ queryKey: ['op-posts'] });
   return {
-    save: useMutation({ mutationFn: (b: { id?: string; body: unknown }) => (b.id ? http.put<OperatorPost>(`/api/operator/posts/${enc(b.id)}`, b.body) : http.post<OperatorPost>('/api/operator/posts', b.body)), onSuccess: done }),
+    save: useMutation({ mutationFn: (b: { id?: string; updatedAt?: string; body: unknown }) => (b.id ? http.put<OperatorPost>(`/api/operator/posts/${enc(b.id)}`, b.body, b.updatedAt) : http.once<OperatorPost>('/api/operator/posts', b.body)), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/operator/posts/${enc(id)}`), onSuccess: done }),
   };
 }

@@ -115,6 +115,7 @@
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
+    "save": "Lưu",
     "cancel": "Huỷ",
     "reset": "Về mặc định",
     "moveUp": "Lên trên",
@@ -351,8 +352,7 @@
     "cardMore": "Tuỳ chọn khác: {{name}}",
     "removeCard": "Gỡ bỏ",
     "organization": "Tổ chức của bạn",
-    "drag": "Kéo để di chuyển thẻ",
-    "save": "Lưu"
+    "drag": "Kéo để di chuyển thẻ"
   },
   "state": {
     "Unsupported": "{{system}} chưa hỗ trợ",
@@ -366,19 +366,6 @@
     "AwaitingBlueId": "Chờ BlueID ({{request}})",
     "openProductAdmin": "Mở trang quản trị {{system}}"
   },
-  "parts": {
-    "search": "Tìm",
-    "increase": "Tăng",
-    "decrease": "Giảm",
-    "choices": "Các lựa chọn",
-    "moreTabs": "Tab khác",
-    "clear": "Xoá",
-    "hour": "Chọn giờ",
-    "minute": "Chọn phút",
-    "second": "Chọn giây",
-    "meridiem": "Chọn buổi sáng hoặc chiều",
-    "stars": "{{count}} trên {{total}} sao"
-  },
   "error": {
     "title": "Đã có lỗi",
     "unauthenticated": "Phiên đã hết. Hãy đăng nhập lại.",
@@ -388,6 +375,7 @@
     "reauth_required": "Đăng nhập lại để đổi mục này.",
     "validation_failed": "Kiểm tra lại trường được đánh dấu.",
     "etag_mismatch": "Người khác vừa thay đổi mục này. Tải lại để xem bản mới nhất.",
+    "operation_running": "Việc này đang được thực hiện. Hãy đợi đến khi xong.",
     "generic": "Mã lỗi: {{code}}",
     "bad_response": "Máy chủ trả lời theo cách trang này không đọc được. Hãy thử lại sau ít phút.",
     "http_413": "Tệp quá lớn.",
@@ -520,6 +508,7 @@
     "period_unsupported": "Báo cáo không có khoảng thời gian này.",
     "report_not_found": "Không tìm thấy báo cáo.",
     "export_too_large": "Báo cáo quá lớn để xuất. Hãy chọn khoảng ngắn hơn.",
+    "export_too_many_rows": "Có quá nhiều dòng cho một tệp. Hãy thu hẹp danh sách bằng bộ lọc hoặc ô tìm kiếm rồi xuất lại.",
     "range_invalid": "Thời điểm bắt đầu phải trước thời điểm kết thúc.",
     "range_too_large": "Chọn tối đa 90 ngày.",
     "cursor_invalid": "Liên kết trang đã hết hạn. Hãy tìm lại.",
@@ -592,6 +581,7 @@
     "too_many_filters": "Tổ chức đã có 50 bộ lọc. Xoá bớt một bộ trước.",
     "adoption_score_off": "Điểm áp dụng đang tắt cho tổ chức. Quản trị viên được sửa hồ sơ tổ chức bật lại ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo.",
     "no_ownerless_groups": "Nhóm nào cũng có chủ",
+    "ownerless_scan_limit": "Không thấy nhóm nào thiếu chủ trong 5.000 nhóm đầu; các nhóm còn lại chưa được kiểm tra.",
     "members_to_notify_invalid": "Nhập số từ 1 đến 90",
     "too_many_watched": "Bạn đã theo dõi 50 sự cố",
     "location_name_invalid": "Mỗi địa điểm cần tên dài tối đa 100 ký tự",
@@ -701,7 +691,6 @@
     "outbound_token_required_for_new_url": "Nhập token của ứng dụng: địa chỉ mới cần có token.",
     "page_failed": "Không mở được trang này. Có thể BlueAdmin đã được cập nhật sau khi bạn mở; hãy thử lại để tải phiên bản mới nhất.",
     "file_unreadable": "Không đọc được tệp. Nếu bạn đã sửa tệp sau khi chọn, hãy chọn lại.",
-    "export_too_many_rows": "Có quá nhiều dòng cho một tệp. Hãy thu hẹp danh sách bằng bộ lọc hoặc ô tìm kiếm rồi xuất lại.",
     "saml_entity_taken": "Ứng dụng khác đã dùng entity ID này.",
     "assignment_exists": "Đã được gán cho ứng dụng này.",
     "assignment_not_found": "Lượt gán này không còn tồn tại.",
@@ -846,6 +835,7 @@
     "BILLING": "Nhà cung cấp thanh toán"
   },
   "users": {
+    "cut": "Chỉ hiện {{count}} người đầu tiên. Hãy tìm kiếm hoặc dùng bộ lọc để thấy những người còn lại.",
     "blockTitle": "Chặn đăng nhập của {{name}}?",
     "blockBody": "Người này không đăng nhập được vào sản phẩm nào cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
     "add": "Thêm người dùng",
@@ -1197,6 +1187,7 @@
     "usage": {
       "concealed": "Tổ chức đang ẩn tên trong báo cáo sử dụng nên không hiện mức dùng của từng người.",
       "noRow": "Không có hoạt động trong kỳ này",
+      "partial": "Không thấy người này trong phần báo cáo đã đọc. Báo cáo có nhiều người hơn số tìm được ở đây: hãy mở báo cáo trong mục Báo cáo.",
       "none": "Chưa sản phẩm nào có báo cáo theo người"
     },
     "addresses": {
@@ -1387,7 +1378,6 @@
       "notKept": "BlueMail không giữ cài đặt thư cho nhóm này.",
       "others": "Thành viên bên ngoài khác, quản lý ở BlueMail: {{list}}"
     },
-    "exportOwnerless": "Tệp xuất gồm mọi nhóm, có chủ hay không. Tắt \"Chỉ nhóm chưa có chủ\" để xuất.",
     "removeOwnerConfirm": "Gỡ {{name}} khỏi vai trò chủ nhóm?",
     "removeLicenseTitle": "Gỡ giấy phép {{license}} khỏi {{name}}?",
     "removeLicenseBody": "Mọi thành viên chỉ có giấy phép này nhờ nhóm sẽ mất giấy phép và các ứng dụng đi kèm."
@@ -1529,6 +1519,8 @@
     "assignProduct": "Gán",
     "groupHolder": "nhóm",
     "noHolders": "Chưa ai",
+    "moreHolders_one": "Hiện thêm {{count}}",
+    "moreHolders_other": "Hiện thêm {{count}}",
     "tab": {
       "blueid": "Vai trò BlueID",
       "products": "Vai trò sản phẩm"
@@ -2130,6 +2122,7 @@
       "database": "Cơ sở dữ liệu"
     },
     "report": {
+      "cut": "Ở đây chỉ hiện {{count}} sự cố đã báo mới nhất.",
       "button": "Báo sự cố",
       "send": "Gửi",
       "sent": "Đã gửi sự cố {{number}} tới đơn vị vận hành",
@@ -2346,6 +2339,7 @@
     "favoriteRemove": "Bỏ khỏi mục yêu thích: {{title}}"
   },
   "support": {
+    "cut": "Ở đây chỉ hiện {{count}} yêu cầu mới nhất. Tệp xuất ra có đầy đủ.",
     "filterLabel": "Trạng thái yêu cầu",
     "status": {
       "New": "Mới",
@@ -2423,6 +2417,8 @@
     "closeBody": "Yêu cầu đã đóng không nhận thêm trả lời hay tệp. Nếu sự cố lặp lại, hãy mở yêu cầu mới."
   },
   "operator": {
+    "cutRequests": "Chỉ hiện {{count}} yêu cầu đến hạn sớm nhất. Hãy tìm kiếm hoặc dùng bộ lọc để thấy các yêu cầu còn lại.",
+    "cutPosts": "Ở đây chỉ hiện {{count}} bài đăng mới nhất.",
     "publishTitle": "Đăng “{{title}}”?",
     "publishBodyAll": "Mọi tổ chức sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",
     "publishBodyChosen": "Các tổ chức bạn đã chọn sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",
@@ -2818,6 +2814,7 @@
       "site.create": "Thêm site",
       "site.update": "Sửa site",
       "site.delete": "Xoá site",
+      "site.restore": "Khôi phục site",
       "support.create": "Tạo yêu cầu hỗ trợ",
       "support.reply": "Trả lời yêu cầu hỗ trợ",
       "support.attachment.add": "Đính kèm tệp vào yêu cầu hỗ trợ",
@@ -3087,7 +3084,7 @@
     "mailSinceHelp": "Chỉ chuyển thư nhận từ ngày này; lịch, danh bạ, quy tắc không bị giới hạn. Để trống: mọi thư."
   },
   "sites": {
-    "help": "Không gian dùng chung ở BlueDrive nơi một nhóm giữ tệp và trang. Chủ sở hữu quản lý site và thành viên; xoá site thì nó vào thùng rác của BlueSite và khôi phục được.",
+    "help": "Không gian dùng chung ở BlueDrive nơi một nhóm giữ tệp và trang. Chủ sở hữu quản lý site và thành viên; site đã xoá chuyển vào mục Site đã xoá của BlueDrive và khôi phục được trong một thời gian.",
     "add": "Thêm site",
     "search": "Tìm site",
     "empty": "Chưa có site",
@@ -3096,7 +3093,8 @@
       "url": "Địa chỉ",
       "owner": "Chủ chính",
       "storage": "Dung lượng",
-      "sharing": "Chia sẻ ra ngoài"
+      "sharing": "Chia sẻ ra ngoài",
+      "deleted": "Đã xoá lúc"
     },
     "storageOf": "{{used}} / {{quota}}",
     "storageUsed": "Đang dùng {{used}}",
@@ -3117,8 +3115,21 @@
     "saved": "Đã lưu site {{name}}",
     "deleted": "Đã xoá site {{name}}",
     "deleteTitle": "Xoá site {{name}}?",
-    "deleteBody": "Site vào thùng rác của BlueSite; quản trị BlueSite khôi phục được.",
-    "orgLevel": "Theo tổ chức ({{level}})"
+    "deleteBody": "Site chuyển vào mục Site đã xoá của BlueDrive và khôi phục được trong một thời gian.",
+    "orgLevel": "Theo tổ chức ({{level}})",
+    "tab": {
+      "active": "Site đang dùng",
+      "deleted": "Site đã xoá"
+    },
+    "deletedHelp": "Các site đã xoá còn khôi phục được. BlueDrive giữ chúng một thời gian rồi xoá vĩnh viễn.",
+    "searchDeleted": "Tìm site đã xoá",
+    "emptyDeleted": "Không có site đã xoá",
+    "noDeletedMatch": "Không có site đã xoá nào khớp",
+    "restore": "Khôi phục",
+    "restoreName": "Khôi phục {{name}}",
+    "restoreTitle": "Khôi phục site {{name}}?",
+    "restoreBody": "Site trở lại đúng địa chỉ cũ với nội dung và chủ sở hữu. Người từng có quyền mở lại được.",
+    "restored": "Đã khôi phục site {{name}}"
   },
   "help": {
     "open": "Trợ giúp và hỗ trợ",
@@ -4265,5 +4276,21 @@
     "passkey": "Khoá truy cập không được chấp nhận ({{code}})",
     "certificate": "Chứng chỉ không được chấp nhận ({{code}})",
     "federation": "Đăng nhập ở nhà cung cấp danh tính khác không thành ({{code}})"
+  },
+  "parts": {
+    "search": "Tìm",
+    "increase": "Tăng",
+    "decrease": "Giảm",
+    "choices": "Các lựa chọn",
+    "moreTabs": "Tab khác",
+    "clear": "Xoá",
+    "hour": "Chọn giờ",
+    "minute": "Chọn phút",
+    "second": "Chọn giây",
+    "meridiem": "Chọn buổi sáng hoặc chiều",
+    "stars": "{{count}} trên {{total}} sao"
+  },
+  "wizard": {
+    "stepOf": "Bước {{step}}/{{total}}: {{name}}"
   }
 }

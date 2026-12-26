@@ -142,6 +142,7 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
         {
             if (value is { Length: > 128 }) throw AppException.Invalid("too_long", field);
         }
+        if (!ProfileRest.ValidLocation(ProfileRest.Location(r.UsageLocation))) throw AppException.Invalid("location_invalid", "usageLocation");
         if (r.Password is { Mode: not ("auto" or "manual") }) throw AppException.Invalid("password_mode_invalid", "password.mode");
         if (r.Password is { Mode: "manual" } p && (string.IsNullOrEmpty(p.Value) || p.Value.Length > 256)) throw AppException.Invalid("password_invalid", "password.value");
     }
@@ -187,32 +188,17 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
             FamilyName = Clean(r.FamilyName),
             JobTitle = Clean(r.JobTitle),
             Department = Clean(r.Department),
-            Office = Clean(r.Office),
-            MobilePhone = Clean(r.MobilePhone),
-            ManagerId = Clean(r.ManagerId),
-            OrgUnitId = Clean(r.OrgUnitId),
-            UsageLocation = Clean(r.UsageLocation),
+            OrgUnitId = inUnit ? Clean(r.OrgUnitId) : null,
             Password = generated ?? r.Password?.Value ?? (inUnit ? RandomPassword() : null),
             MustChangePassword = r.Password?.ForceChange,
         };
         var created = (await directory.CreateUserAsync(account, ct)).OrThrow();
 
         var steps = new List<StepResult> { new("account", "Ok", null, null) };
-        if (inUnit)
-        {
-            // POST /admin/v1/users has no place for these (OpenAPI admin-v1).
-            var rest = new Dictionary<string, object?> { ["office"] = Clean(r.Office), ["mobilePhone"] = Clean(r.MobilePhone), ["usageLocation"] = Clean(r.UsageLocation) }
-                .Where(f => f.Value is not null).ToDictionary(f => f.Key, f => f.Value);
-            if (rest.Count > 0)
-            {
-                var current = await directory.GetUserAsync(created.Id, ct);
-                var filled = current.IsOk
-                    ? await directory.PatchUserAsync(created.Id, current.ETag ?? "", rest,
-                        new AuditInfo("user.update", "user", created.Id, created.DisplayName, new Dictionary<string, string> { ["fields"] = string.Join(",", rest.Keys) }), ct)
-                    : current;
-                steps.Add(new("profile", filled.State.ToString(), filled.ErrorCode, null));
-            }
-        }
+        void Step<T>(string name, SourceResult<T> r) => steps.Add(new(name, r.State.ToString(), r.ErrorCode, r.State == SourceState.AwaitingBlueId ? r.Reason : null));
+        if (await ProfileRest.FillAsync(directory, created, r.Office, r.MobilePhone, r.UsageLocation, ct) is { } filled) Step("profile", filled);
+        if (Clean(r.ManagerId) is { } manager) Step("manager", await blueIdAdmin.SetManagerAsync(created.Id, manager, created.DisplayName, ct));
+        if (!inUnit && Clean(r.OrgUnitId) is { } unit) Step("orgUnit", await blueIdAdmin.SetUserOrgUnitAsync(created.Id, unit, created.DisplayName, ct));
         steps.Add(new("password", r.Password is null ? "Skipped" : "Ok", null, null));
         foreach (var sku in skus)
         {
@@ -241,6 +227,29 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
     private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
 }
 
+/// <summary>What neither way of creating a person at BlueID takes (contract 8.4, 8.7): written right after, with a PATCH.</summary>
+internal static class ProfileRest
+{
+    public static string? Location(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim().ToUpperInvariant();
+
+    public static bool ValidLocation(string? v) => v is null || (v.Length == 2 && v.All(char.IsAsciiLetterUpper));
+
+    /// <summary>Null when there is nothing to write.</summary>
+    public static async Task<SourceResult<DirectoryUser>?> FillAsync(IBlueIdDirectory directory, DirectoryUser created, string? office, string? mobilePhone, string? usageLocation, CancellationToken ct)
+    {
+        var rest = new Dictionary<string, object?>(StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(office)) rest["office"] = office.Trim();
+        if (!string.IsNullOrWhiteSpace(mobilePhone)) rest["mobilePhone"] = mobilePhone.Trim();
+        if (Location(usageLocation) is { } location) rest["usageLocation"] = location;
+        if (rest.Count == 0) return null;
+        var current = await directory.GetUserAsync(created.Id, ct);
+        return current.IsOk
+            ? await directory.PatchUserAsync(created.Id, current.ETag ?? "", rest,
+                new AuditInfo("user.update", "user", created.Id, created.DisplayName, new Dictionary<string, string> { ["fields"] = string.Join(",", rest.Keys) }), ct)
+            : current;
+    }
+}
+
 // ---------- edit ----------
 
 public sealed record UpdateUser(string Id, string ETag, IReadOnlyDictionary<string, JsonElement> Changes) : IRequest<UserDetailDto>
@@ -258,7 +267,7 @@ public sealed record UpdateUser(string Id, string ETag, IReadOnlyDictionary<stri
     public static readonly IReadOnlyDictionary<string, int> ProfileFields = new Dictionary<string, int>(StringComparer.Ordinal) { ["pronouns"] = 40, ["namePronunciation"] = 100 };
 }
 
-public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediator, ICurrentAdmin admin) : IRequestHandler<UpdateUser, UserDetailDto>
+public sealed class UpdateUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, ISender mediator, ICurrentAdmin admin) : IRequestHandler<UpdateUser, UserDetailDto>
 {
     public async Task<UserDetailDto> Handle(UpdateUser r, CancellationToken ct)
     {
@@ -279,19 +288,37 @@ public sealed class UpdateUserHandler(IBlueIdDirectory directory, ISender mediat
             var s = value.ValueKind == JsonValueKind.Null ? null : value.GetString()?.Trim();
             if (key == "displayName" && string.IsNullOrEmpty(s)) throw AppException.Invalid("display_name_invalid", key);
             if (s is { Length: > 256 }) throw AppException.Invalid("too_long", key);
-            if (UpdateUser.ProfileFields.TryGetValue(key, out var max))
+            if (UpdateUser.ProfileFields.TryGetValue(key, out var max) && s is not null && s.Length > max) throw AppException.Invalid("profile_field_too_long", key);
+            if (key == "usageLocation")
             {
-                if (s is not null && s.Length > max) throw AppException.Invalid("profile_field_too_long", key);
-                changes[key] = s ?? "";
-                continue;
+                s = ProfileRest.Location(s);
+                if (!ProfileRest.ValidLocation(s)) throw AppException.Invalid("location_invalid", key);
             }
-            // Contract 8.6: "" removes a resource account's location.
-            changes[key] = key == "location" ? s ?? "" : string.IsNullOrEmpty(s) ? null : s;
+            // At BlueID null leaves a field as it is and "" clears it (contract 8.4).
+            changes[key] = s ?? "";
         }
         // Contract 1.42, OpenAPI UserPatch: /admin/v1 changes these two elsewhere, and moving someone between units is a tenant-wide matter.
         if (!admin.Has(Permission.UsersWrite) && (changes.ContainsKey("managerId") || changes.ContainsKey("orgUnitId"))) throw AppException.Forbidden();
         if (changes.TryGetValue("managerId", out var mgr) && Equals(mgr, r.Id)) throw AppException.Invalid("manager_self", "managerId");
-        (await directory.PatchUserAsync(r.Id, r.ETag, changes, new AuditInfo("user.update", "user", r.Id, null,
+        var etag = r.ETag;
+        var setsManager = changes.Remove("managerId", out var manager);
+        var setsUnit = changes.Remove("orgUnitId", out var unit);
+        if (setsManager || setsUnit)
+        {
+            // These two calls have no If-Match and PATCH does not take the fields: the version is looked at first, and read again for the PATCH.
+            var current = await directory.GetUserAsync(r.Id, ct);
+            var person = current.OrThrow();
+            if (current.ETag != r.ETag) throw new AppException(412, "etag_mismatch");
+            if (setsManager) (await blueIdAdmin.SetManagerAsync(r.Id, manager is "" ? null : (string?)manager, person.DisplayName, ct)).OrThrow();
+            if (setsUnit) (await blueIdAdmin.SetUserOrgUnitAsync(r.Id, unit is "" ? null : (string?)unit, person.DisplayName, ct)).OrThrow();
+            if (changes.Count > 0)
+            {
+                var now = await directory.GetUserAsync(r.Id, ct);
+                now.OrThrow();
+                etag = now.ETag ?? "";
+            }
+        }
+        if (changes.Count > 0) (await directory.PatchUserAsync(r.Id, etag, changes, new AuditInfo("user.update", "user", r.Id, null,
             new Dictionary<string, string> { ["fields"] = string.Join(',', changes.Keys) }), ct)).OrThrow();
         return await mediator.Send(new GetUser(r.Id), ct);
     }

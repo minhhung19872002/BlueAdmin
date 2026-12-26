@@ -294,8 +294,8 @@ public interface IBlueIdAdmin
     /// <summary>GET /admin/v1/users/{id}/licenses.</summary>
     Task<SourceResult<Page<LicenseAssignment>>> UserLicensesAsync(string id, CancellationToken ct);
 
-    /// <summary>PUT /admin/v1/users/{sub}/manager (contract 13).</summary>
-    Task<SourceResult<bool>> SetManagerAsync(string id, string managerId, string? displayName, CancellationToken ct);
+    /// <summary>PUT /admin/v1/users/{sub}/manager (contract 13); null removes the manager.</summary>
+    Task<SourceResult<bool>> SetManagerAsync(string id, string? managerId, string? displayName, CancellationToken ct);
 
     /// <summary>GET|PUT /admin/v1/policies/tokens (contract 5.4).</summary>
     Task<SourceResult<JsonElement>> GetPolicyAsync(string kind, CancellationToken ct);

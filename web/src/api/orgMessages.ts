@@ -26,6 +26,7 @@ export interface OrgMessage extends OrgMessageInput {
   status: OrgMessageStatus;
   authorName: string | null;
   createdAt: string;
+  updatedAt: string;
   decidedByName: string | null;
   decidedAt: string | null;
   decisionNote: string | null;
@@ -60,7 +61,7 @@ export function useOrgMessages() {
   return {
     get: useQuery({ queryKey: ['org-messages'], queryFn: ({ signal }) => http.get<OrgMessages>(url, signal) }),
     save: useMutation({
-      mutationFn: ({ id, value }: { id?: string; value: OrgMessageInput }) => (id ? http.put<{ id: string }>(`${url}/${id}`, value) : http.post<{ id: string }>(url, value)),
+      mutationFn: ({ id, value, updatedAt }: { id?: string; value: OrgMessageInput; updatedAt?: string }) => (id ? http.put<{ id: string }>(`${url}/${id}`, value, updatedAt) : http.once<{ id: string }>(url, value)),
       onSuccess: refresh,
     }),
     move: useMutation({

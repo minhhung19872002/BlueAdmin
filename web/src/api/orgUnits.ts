@@ -28,6 +28,8 @@ export interface OrgUnitDetail {
   canEdit: boolean;
   groups: Source<{ id: string; displayName: string; mail: string | null }[]>;
   moreGroups: boolean;
+  /** People go in and out with the right to change people, not the one to change units. */
+  canEditMembers: boolean;
   canEditGroups: boolean;
 }
 

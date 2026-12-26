@@ -77,9 +77,13 @@ public static class ReportRules
         return data with { Rows = rows };
     }
 
+    private static readonly string[] PersonKeys = ["userPrincipalName", "displayName", "id"];
+
     public static string CellText(JsonElement cell, string type) => cell.ValueKind switch
     {
-        JsonValueKind.Object when type == "user" => cell.TryGetProperty("userPrincipalName", out var u) ? u.ToString() : cell.TryGetProperty("displayName", out var d) ? d.ToString() : "",
+        // A product may not know the person's address: the name, then the id, still says who the row is about.
+        JsonValueKind.Object when type == "user" => PersonKeys
+            .Select(k => cell.TryGetProperty(k, out var v) ? v.ToString() : "").FirstOrDefault(v => v.Length > 0) ?? "",
         JsonValueKind.Object => cell.TryGetProperty("displayName", out var d) ? d.ToString() : cell.TryGetProperty("url", out var url) ? url.ToString() : "",
         JsonValueKind.Null or JsonValueKind.Undefined => "",
         JsonValueKind.String => cell.GetString() ?? "",
@@ -120,7 +124,7 @@ public sealed class GetReportHandler(IProductAdmin products, IBlueIdAdmin blueId
 /// <summary>Whole period as CSV, built by BlueAdmin from the JSON pages so that concealment applies (contract 10.2).</summary>
 public sealed record ExportReport(string Product, string Name, string Period) : IRequest<string>;
 
-public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ExportReport, string>
+public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<ExportReport, string>
 {
     public async Task<string> Handle(ExportReport r, CancellationToken ct)
     {
@@ -144,9 +148,15 @@ public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blu
                 if (++count > ReportRules.MaxExportRows) throw AppException.Invalid("export_too_large", null);
                 sb.Append(string.Join(',', columns.Select(c => Users.Csv.Escape(row.TryGetValue(c.Key, out var v) ? ReportRules.CellText(v, c.Type) : "")))).Append("\r\n");
             }
+            // The same cursor again would read this page for ever.
+            if (page.NextCursor is not null && page.NextCursor == cursor) throw new AppException(502, "source_incompatible");
             cursor = page.NextCursor;
         }
         while (cursor is not null);
+        await recorder.RecordAsync("report.export", "report", r.Product + "/" + r.Name, null, true, details: new Dictionary<string, string>
+        {
+            ["period"] = period, ["rows"] = count.ToString(CultureInfo.InvariantCulture), ["concealed"] = conceal ? "true" : "false",
+        }, ct: ct);
         return sb.ToString();
     }
 }
@@ -170,7 +180,7 @@ public sealed class GetActiveUsersHandler(IProductAdmin products, IClock clock) 
                 var byDate = new Dictionary<string, long>(StringComparer.Ordinal);
                 foreach (var row in data.Rows)
                 {
-                    if (row.TryGetValue("date", out var d) && d.ValueKind == JsonValueKind.String && row.TryGetValue("activeUsers", out var v) && v.TryGetInt64(out var n))
+                    if (row.TryGetValue("date", out var d) && d.ValueKind == JsonValueKind.String && row.TryGetValue("activeUsers", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n))
                     {
                         byDate[d.GetString()!] = n;
                     }

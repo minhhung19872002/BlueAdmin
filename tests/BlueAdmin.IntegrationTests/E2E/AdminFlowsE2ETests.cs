@@ -3478,7 +3478,13 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             new System.Text.Json.Nodes.JsonObject
             {
                 ["id"] = "a1", ["name"] = "Office LDAP", ["kind"] = "agent", ["enabled"] = true, ["passThrough"] = false, ["online"] = false,
-                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddHours(-3).ToString("O"), ["lastSyncReport"] = new System.Text.Json.Nodes.JsonObject { ["updated"] = 4 },
+                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddHours(-3).ToString("O"), ["lastSyncReport"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["mode"] = "delta", ["startedAt"] = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O"), ["finishedAt"] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"), ["intervalSeconds"] = 900,
+                    ["users"] = new System.Text.Json.Nodes.JsonObject { ["read"] = 9, ["created"] = 2, ["updated"] = 4, ["unchanged"] = 1, ["disabled"] = 0, ["failed"] = 1 },
+                    ["groups"] = new System.Text.Json.Nodes.JsonObject { ["read"] = 1, ["created"] = 0, ["updated"] = 0, ["unchanged"] = 1, ["failed"] = 0 },
+                    ["errors"] = new System.Text.Json.Nodes.JsonArray("user ann@acme.test: no mail"),
+                },
                 ["createdAt"] = DateTimeOffset.UtcNow.AddDays(-3).ToString("O"),
             },
         ];
@@ -3499,7 +3505,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("1 connection has stopped working").WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Cell, new() { Name = "Office LDAP" }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByText("Offline").WaitForAsync();
-            await page.GetByText("updated: 4").WaitForAsync();
+            await page.GetByText("Updated: 4").WaitForAsync();
+            await page.GetByText("user ann@acme.test: no mail").WaitForAsync();
             await page.GetByRole(AriaRole.Cell, new() { Name = "fed.acme.test" }).WaitForAsync();
             await page.GetByText(new Regex("^Expires ")).WaitForAsync();
             await page.Mouse.MoveAsync(0, 0);
@@ -3533,7 +3540,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             // What BlueID refuses is said, and the dialog keeps what was chosen.
             await dialog.GetByLabel("Domain of the organization").FillAsync("nobody.example");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
-            await page.GetByText("No organization has verified this domain in BlueID.").First.WaitForAsync(new() { Timeout = 20_000 });
+            await dialog.GetByText("No organization has verified this domain in BlueID.").WaitForAsync(new() { Timeout = 20_000 });
             await dialog.GetByLabel("Domain of the organization").FillAsync("other.test");
             var ext = dialog.GetByRole(AriaRole.Combobox, new() { Name = "External access in (they chat and call your people)" });
             await ext.ClickAsync();
@@ -4132,6 +4139,62 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Dialog, new() { Name = "Delete site Team " + tag + "?" }).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
         await page.GetByText("Site Team " + tag + " deleted").WaitForAsync(new() { Timeout = 20_000 });
         site.Deleted.Should().BeTrue();
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Finds_a_deleted_site_and_restores_it(int width, int height)
+    {
+        var tag = "ds" + Guid.NewGuid().ToString("N")[..6];
+        var owner = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Owner " + tag);
+        BlueAdmin.IntegrationTests.Fakes.FakeProduct.FakeSite Gone(string name) => new() { TenantId = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, Name = name, Alias = name.ToLowerInvariant().Replace(' ', '-'), Owners = [owner.Id], Deleted = true };
+        var site = Gone("Old team " + tag);
+        var other = Gone("Other " + tag);
+        fx.Drive.Sites[site.Id] = site;
+        fx.Drive.Sites[other.Id] = other;
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        async Task ShotAsync(string name)
+        {
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-deleted-sites-{name}.png") });
+        }
+        await page.GotoAsync(fx.BaseUrl + "/groups/sites");
+        await page.Locator(".ba-pivot").GetByText("Deleted sites", new() { Exact = true }).ClickAsync();
+        await PageWaits.UrlAsync(page, new Regex("tab=deleted$"));
+        await page.GetByText(other.Name, new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Searchbox, new() { Name = "Search deleted sites" }).FillAsync("old team " + tag);
+        await page.Keyboard.PressAsync("Enter");
+        await page.GetByText(other.Name, new() { Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        await page.GetByText("Owner " + tag, new() { Exact = true }).WaitForAsync();
+        await AssertAccessibleAsync(page, $"deleted sites {width}x{height}");
+        await ShotAsync("list");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Restore " + site.Name }).ClickAsync();
+        var confirm = page.GetByRole(AriaRole.Dialog, new() { Name = "Restore site " + site.Name + "?" });
+        await confirm.WaitForAsync();
+        site.Deleted.Should().BeTrue("nothing happens before the confirmation");
+        await AssertAccessibleAsync(page, $"restore site {width}x{height}");
+        await ShotAsync("confirm");
+        await confirm.GetByRole(AriaRole.Button, new() { Name = "Restore" }).ClickAsync();
+        await page.GetByText("Site " + site.Name + " restored").WaitForAsync(new() { Timeout = 20_000 });
+        site.Deleted.Should().BeFalse();
+        await page.GetByText("No deleted sites match your search").WaitForAsync(new() { Timeout = 20_000 });
+
+        fx.Drive.HasDeletedSites = false;
+        try
+        {
+            await page.ReloadAsync();
+            await page.GetByText("Not supported yet by BlueDrive").WaitForAsync(new() { Timeout = 20_000 });
+            (await page.GetByText("No deleted sites").CountAsync()).Should().Be(0);
+            await AssertAccessibleAsync(page, $"deleted sites not supported {width}x{height}");
+            await ShotAsync("unsupported");
+        }
+        finally
+        {
+            fx.Drive.HasDeletedSites = true;
+            fx.Drive.Sites.TryRemove(site.Id, out _);
+            fx.Drive.Sites.TryRemove(other.Id, out _);
+        }
         await page.Context.CloseAsync();
     }
 

@@ -16,6 +16,16 @@ public sealed class BlueIdDevFactAttribute : FactAttribute
     }
 }
 
+/// <summary>A run of about 15 minutes: <c>BA_E2E_LONG=1</c> as well.</summary>
+public sealed class BlueIdDevLongFactAttribute : FactAttribute
+{
+    public BlueIdDevLongFactAttribute()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BA_E2E_BLUEID_URL")) || Environment.GetEnvironmentVariable("BA_E2E_LONG") != "1")
+            Skip = "Set BA_E2E_BLUEID_URL and BA_E2E_LONG=1 (about 15 minutes).";
+    }
+}
+
 /// <summary>Also needs a dev-only platform operator account (B-21): <c>BA_E2E_OPERATOR_USER</c>, and <c>BA_E2E_OPERATOR_PASSWORD</c> unless it uses the sample password.</summary>
 public sealed class BlueIdDevOperatorFactAttribute : FactAttribute
 {
@@ -170,19 +180,41 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
 
     private async Task SignInScenarioAsync()
     {
-        // docs/12 section 5: admin@acme.test is Vietnamese at BlueID; BlueAdmin still starts in English until they pick a language here.
-        foreach (var user in new[] { "admin@acme.test", "admin@bluemail.test" })
+        // docs/12 section 5: admin@acme.test is Vietnamese (Asia/Ho_Chi_Minh), admin@bluemail.test English (Europe/London).
+        // BlueAdmin itself is English until the admin picks a language here, whatever their BlueID profile says.
+        foreach (var (user, lang, greeting) in new[] { ("admin@acme.test", "en", "Welcome, "), ("admin@acme.test", "vi", "Xin chào, "), ("admin@bluemail.test", "en", "Welcome, ") })
         {
             foreach (var (w, h) in new[] { (1366, 768), (375, 812) })
             {
                 var page = await SignInAsync(user, width: w, height: h);
-                (await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).TextContentAsync()).Should().StartWith("Welcome, ", $"{user} {w}x{h}");
-                (await page.Locator("html").GetAttributeAsync("lang")).Should().StartWith("en");
-                await page.GotoAsync(BaseUrl + "/users");
-                await page.Locator(".ant-table-row").First.WaitForAsync(new() { Timeout = 20_000 });
+                var prefs = (await (await page.APIRequest.GetAsync(BaseUrl + "/api/me")).JsonAsync())!.Value.GetProperty("prefs");
+                await SetLanguageAsync(page, prefs, lang);
+                try
+                {
+                    await page.ReloadAsync();
+                    await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 30_000 });
+                    (await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).TextContentAsync()).Should().StartWith(greeting, $"{user} {lang} {w}x{h}");
+                    (await page.Locator("html").GetAttributeAsync("lang")).Should().StartWith(lang);
+                    await page.GotoAsync(BaseUrl + "/users");
+                    await page.Locator(".ant-table-row").First.WaitForAsync(new() { Timeout = 20_000 });
+                }
+                finally
+                {
+                    await SetLanguageAsync(page, prefs, prefs.GetProperty("locale").GetString() ?? "en"); // null leaves it as it is
+                }
                 await page.Context.CloseAsync();
             }
         }
+    }
+
+    /// <summary>Changes only the language of the admin's own preferences.</summary>
+    private static async Task SetLanguageAsync(IPage page, JsonElement prefs, string? locale)
+    {
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        var body = prefs.EnumerateObject().Where(p => p.Name != "locale").ToDictionary(p => p.Name, p => (object?)p.Value);
+        body["locale"] = locale;
+        var put = await page.APIRequest.PutAsync(BaseUrl + "/api/me/prefs", new() { DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+        put.Ok.Should().BeTrue(await put.TextAsync());
     }
 
     [BlueIdDevFact]
@@ -700,7 +732,9 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             waiting[skus[0]].GetProperty("reason").GetString().Should().Be("Needed for " + tag);
             var (first, second) = (waiting[skus[0]].GetProperty("id").GetString(), waiting[skus[1]].GetProperty("id").GetString());
             var approved = await CallAsync("POST", $"/api/billing/license-requests/{first}/approve", new { message = "Welcome" });
-            (approved.Status, approved.Body.GetProperty("request").GetProperty("status").GetString(), approved.Body.GetProperty("request").GetProperty("decisionMessage").GetString()).Should().Be((200, "APPROVED", "Welcome"));
+            var decided = approved.Body.GetProperty("request");
+            (approved.Status, decided.GetProperty("status").GetString(), decided.GetProperty("decisionMessage").GetString()).Should().Be((200, "APPROVED", "Welcome"));
+            approved.Body.GetProperty("appsError").ValueKind.Should().Be(JsonValueKind.Null);
             (await CallAsync("POST", $"/api/billing/license-requests/{first}/deny", new { })).Body.GetProperty("code").GetString().Should().Be("license_request_decided");
             (await CallAsync("POST", $"/api/billing/license-requests/{second}/deny", new { })).Status.Should().Be(200);
             (await RequestsAsync("PENDING")).Should().BeEmpty();
@@ -1592,11 +1626,10 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     /// Long run (about 15 minutes; set <c>BA_E2E_LONG=1</c>): product tokens rotate the session's refresh token; once the directory
     /// token needs refreshing (15-minute tokens), BlueAdmin still reads BlueID with the latest one.
     /// </summary>
-    [BlueIdDevFact]
+    [BlueIdDevLongFact]
     [Trait("Category", "E2E-BlueID-Long")]
     public async Task A_refused_product_token_does_not_end_the_session()
     {
-        if (Environment.GetEnvironmentVariable("BA_E2E_LONG") != "1") return;
         var page = await SignInAsync("admin@bluemail.test");
         var me = await page.APIRequest.GetAsync(BaseUrl + "/api/me");
         me.Ok.Should().BeTrue();

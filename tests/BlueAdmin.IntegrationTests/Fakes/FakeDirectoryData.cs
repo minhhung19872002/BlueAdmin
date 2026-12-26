@@ -21,6 +21,8 @@ public sealed class FakeUser
     public string? NamePronunciation { get; set; }
     public string? Department { get; set; }
     public string? Office { get; set; }
+    public string? MobilePhone { get; set; }
+    public string? EmployeeId { get; set; }
     public string? ManagerId { get; set; }
 
     /// <summary>Picture (contract 8.3, 8.4) and its type.</summary>
@@ -37,7 +39,7 @@ public sealed class FakeUser
     public bool AccountEnabled { get; set; } = true;
     public string Locale { get; set; } = "en";
     public string TimeZone { get; set; } = "UTC";
-    public string UsageLocation { get; set; } = "VN";
+    public string? UsageLocation { get; set; } = "VN";
     public List<string> Licenses { get; } = [];
 
     /// <summary>BlueID admin role codes (claim bid_admin_roles, request B-05).</summary>
@@ -100,6 +102,9 @@ public sealed class FakeGroup
     public Dictionary<string, List<string>> AppRoles { get; } = [];
     public List<(string Type, string Id)> Members { get; } = [];
     public List<string> Owners { get; } = [];
+
+    /// <summary>BlueID answers 500 for this group's owners.</summary>
+    public bool OwnersBroken { get; set; }
 
     /// <summary>Contract 1.48: the unit whose admins manage the group.</summary>
     public string? OrgUnitId { get; set; }
@@ -253,6 +258,9 @@ public sealed class FakeDirectoryData
 
     /// <summary>A BlueID older than contract 1.58: the two reports of B-50 are not there.</summary>
     public bool ReportsBefore158 { get; set; }
+
+    /// <summary>The lists of people and groups go on for ever (their rows again and again): a tenant larger than any export takes.</summary>
+    public bool EndlessLists { get; set; }
 
     public void AddSignIn(FakeUser u, DateTimeOffset at, string result = "SUCCESS", string? failureCode = null) =>
         SignIns.Enqueue((u.TenantId, at, u.Id, result, new

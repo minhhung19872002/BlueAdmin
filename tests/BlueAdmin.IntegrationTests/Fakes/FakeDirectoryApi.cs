@@ -49,7 +49,7 @@ internal static class FakeDirectoryApi
     {
         id = u.Id, tenantId = u.TenantId, userPrincipalName = u.Upn, displayName = u.DisplayName, givenName = u.GivenName, familyName = u.FamilyName,
         mail = u.Upn, addresses = new[] { new { address = u.Upn, type = "PRIMARY" } }.Concat(u.Aliases.Select(x => new { address = x, type = "ALIAS" })).ToArray(), jobTitle = u.JobTitle, department = u.Department, pronouns = u.Pronouns, namePronunciation = u.NamePronunciation,
-        office = u.Office, mobilePhone = (string?)null, businessPhone = u.BusinessPhone, employeeId = (string?)null, managerId = u.ManagerId,
+        office = u.Office, mobilePhone = u.MobilePhone, businessPhone = u.BusinessPhone, employeeId = u.EmployeeId, managerId = u.ManagerId,
         orgUnitId = u.OrgUnitId, accountType = u.AccountType, homeTenantId = (string?)null, source = u.Source, externalId = (string?)null,
         status = u.DeletedAt is not null ? "DELETED" : u.AccountEnabled ? "ACTIVE" : "DISABLED", accountEnabled = u.AccountEnabled,
         locale = u.Locale, timeZone = u.TimeZone, hourCycle = "h23", usageLocation = u.UsageLocation,
@@ -58,6 +58,31 @@ internal static class FakeDirectoryApi
         createdAt = u.CreatedAt, updatedAt = u.UpdatedAt, lastSignInAt = u.LastSignInAt, deletedAt = u.DeletedAt,
         restoreUntil = u.DeletedAt?.AddDays(30), eTag = u.ETag, futureField = "ignored-by-consumers",
     };
+
+    /// <summary>The text fields of BlueID's UserPatch, the same in /directory/v1 and /admin/v1: "" clears one. False: another field.</summary>
+    internal static bool PatchProfile(FakeUser u, JsonProperty p)
+    {
+        var v = p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is { Length: > 0 } text ? text : null;
+        switch (p.Name)
+        {
+            case "displayName": u.DisplayName = v ?? u.DisplayName; return true;
+            case "jobTitle": u.JobTitle = v; return true;
+            case "department": u.Department = v; return true;
+            case "office": u.Office = v; return true;
+            case "givenName": u.GivenName = v; return true;
+            case "familyName": u.FamilyName = v; return true;
+            case "mobilePhone": u.MobilePhone = v; return true;
+            case "businessPhone": u.BusinessPhone = v; return true;
+            case "employeeId": u.EmployeeId = v; return true;
+            case "usageLocation": u.UsageLocation = v; return true;
+            default: return false;
+        }
+    }
+
+    internal static IResult? ProfilePatchError(JsonElement body) =>
+        body.TryGetProperty("usageLocation", out var l) && l.ValueKind == JsonValueKind.String && l.GetString() is { Length: > 0 } code && !(code.Length == 2 && code.All(char.IsAsciiLetterUpper))
+            ? Fail(400, "usage_location_invalid", "usageLocation")
+            : null;
 
     internal static IResult PhotoOf(FakeUser? u, HttpContext ctx)
     {
@@ -95,9 +120,11 @@ internal static class FakeDirectoryApi
         _ => null,
     });
 
-    internal static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor)
+    internal static (List<T> Page, string? Next) Paginate<T>(List<T> all, int top, string? cursor, bool endless = false)
     {
         var offset = string.IsNullOrEmpty(cursor) ? 0 : int.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(cursor)), System.Globalization.CultureInfo.InvariantCulture);
+        if (endless && all.Count > 0)
+            return (Enumerable.Range(offset, top).Select(i => all[i % all.Count]).ToList(), Convert.ToBase64String(Encoding.UTF8.GetBytes((offset + top).ToString(System.Globalization.CultureInfo.InvariantCulture))));
         var page = all.Skip(offset).Take(top).ToList();
         var next = offset + top < all.Count ? Convert.ToBase64String(Encoding.UTF8.GetBytes((offset + top).ToString(System.Globalization.CultureInfo.InvariantCulture))) : null;
         return (page, next);
@@ -134,7 +161,7 @@ internal static class FakeDirectoryApi
             var top = int.TryParse(ctx.Request.Query["top"], out var t) ? Math.Clamp(t, 1, 999) : 100;
             var all = data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).Where(filter)
                 .OrderBy(u => u.DisplayName, StringComparer.Ordinal).ThenBy(u => u.Id, StringComparer.Ordinal).ToList();
-            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
+            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"], data.EndlessLists);
             object result = ctx.Request.Query["count"] == "true"
                 ? new { items = page.Select(UserJson), nextCursor = next, count = all.Count }
                 : new { items = page.Select(UserJson), nextCursor = next };
@@ -172,7 +199,10 @@ internal static class FakeDirectoryApi
             if (password is not null) user.MustChangePassword = !body.TryGetProperty("mustChangePassword", out var must) || must.ValueKind != JsonValueKind.False;
             if (body.TryGetProperty("jobTitle", out var jt) && jt.ValueKind == JsonValueKind.String) user.JobTitle = jt.GetString();
             if (body.TryGetProperty("department", out var dep) && dep.ValueKind == JsonValueKind.String) user.Department = dep.GetString();
-            if (body.TryGetProperty("managerId", out var mgr) && mgr.ValueKind == JsonValueKind.String) user.ManagerId = mgr.GetString();
+            if (body.TryGetProperty("givenName", out var gn) && gn.ValueKind == JsonValueKind.String) user.GivenName = gn.GetString();
+            if (body.TryGetProperty("familyName", out var fam) && fam.ValueKind == JsonValueKind.String) user.FamilyName = fam.GetString();
+            // Contract 8.4 names every field it takes; office, phone, country, manager and unit are not among them and are left unread.
+            user.UsageLocation = null;
             if (body.TryGetProperty("accountType", out var at) && at.GetString() == "RESOURCE")
             {
                 user.AccountType = "RESOURCE";
@@ -192,16 +222,13 @@ internal static class FakeDirectoryApi
             if (string.IsNullOrEmpty(ifMatch)) return Fail(412, "if_match_required");
             if (ifMatch != u.ETag) return Fail(412, "etag_mismatch");
             var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
-            foreach (var p in body.EnumerateObject())
+            if (ProfilePatchError(body) is { } wrong) return wrong;
+            // As BlueID: null (or no field) leaves a value alone, "" clears it.
+            foreach (var p in body.EnumerateObject().Where(p => p.Value.ValueKind != JsonValueKind.Null))
             {
+                if (PatchProfile(u, p)) continue;
                 switch (p.Name)
                 {
-                    case "displayName": u.DisplayName = p.Value.GetString()!; break;
-                    case "jobTitle": u.JobTitle = p.Value.GetString(); break;
-                    case "department": u.Department = p.Value.GetString(); break;
-                    case "givenName": u.GivenName = p.Value.GetString(); break;
-                    case "familyName": u.FamilyName = p.Value.GetString(); break;
-                    case "managerId": u.ManagerId = p.Value.GetString(); break;
                     case "capacity":
                         // Contract 8.6: rooms only, 1 to 100 000, can change but not be removed.
                         if (u.ResourceKind != "ROOM" || p.Value.ValueKind != JsonValueKind.Number || p.Value.GetInt32() is < 1 or > 100_000) return Fail(400, "resource_capacity_invalid", p.Name);
@@ -212,7 +239,6 @@ internal static class FakeDirectoryApi
                         if (u.AccountType != "RESOURCE" || p.Value.ValueKind != JsonValueKind.String) return Fail(400, "resource_location_invalid", p.Name);
                         u.Location = p.Value.GetString() is { Length: > 0 } loc ? loc : null;
                         break;
-                    case "businessPhone": u.BusinessPhone = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null; break;
                     case "pronouns" or "namePronunciation":
                     {
                         // Contract 1.30: only when the policy turns the field on; "" clears.
@@ -224,7 +250,7 @@ internal static class FakeDirectoryApi
                         else u.NamePronunciation = string.IsNullOrEmpty(v) ? null : v;
                         break;
                     }
-                    default: return Fail(400, "validation_failed", p.Name);
+                    default: break; // a field BlueID does not have here (managerId, orgUnitId) is left unread
                 }
             }
             u.Version++;
@@ -343,7 +369,7 @@ internal static class FakeDirectoryApi
             var filter = GroupFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
             var all = data.Groups.Values.Where(g => g.TenantId == c.Tid && Sees(c, g)).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
-            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"]);
+            var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"], data.EndlessLists);
             return Ok(new { items = page.Select(GroupJson), nextCursor = next });
         });
 

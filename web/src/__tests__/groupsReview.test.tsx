@@ -108,7 +108,7 @@ describe('group and unit pages', () => {
     expect(screen.getByRole('alert')).toBeTruthy();
   }, 30_000);
 
-  it('asks before an owner is removed, and offers no export that differs from the list', async () => {
+  it('asks before an owner is removed, and exports what the list shows', async () => {
     answers = [
       [/^GET \/api\/groups\?/, { body: { groups: ok([group]), nextCursor: null, capabilities } }],
       [/^GET \/api\/groups\/g1$/, { body: { group, members: ok([]), membersNextCursor: null, owners: ok([{ type: 'user', id: 'u1', displayName: 'Ann', mail: null }]), licenses: ok([]), capabilities, orgUnitName: null } }],
@@ -123,8 +123,7 @@ describe('group and unit pages', () => {
     );
     expect(screen.getByRole('link', { name: /Export/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: 'Only groups without an owner' }));
-    expect(screen.queryByRole('link', { name: /Export/ })).toBeNull();
-    expect((screen.getByRole('button', { name: /Export/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('link', { name: /Export/ }).getAttribute('href')).toContain('ownerless=true');
 
     fireEvent.click(await screen.findByRole('button', { name: 'View owners and members' }).catch(() => screen.getByRole('tab', { name: 'Members' })));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Ann' }));

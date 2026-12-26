@@ -71,7 +71,8 @@ public sealed record UserRow(
         u.AccountEnabled, u.Status, u.Licenses ?? [], u.JobTitle, u.Department, u.Office, u.CreatedAt, u.LastSignInAt, u.UsageLocation);
 }
 
-public sealed record UserListDto(SourceDto<IReadOnlyList<UserRow>> Users, string? NextCursor, long? Count);
+/// <param name="More">There are more people than the list has, and no next page to reach them.</param>
+public sealed record UserListDto(SourceDto<IReadOnlyList<UserRow>> Users, string? NextCursor, long? Count, bool More = false);
 
 /// <summary>Whether an action can run now, and if not which request it waits for (shown as "Chờ BlueID (B-xx)").</summary>
 public sealed record Capability(bool Available, string? AwaitingRequest);

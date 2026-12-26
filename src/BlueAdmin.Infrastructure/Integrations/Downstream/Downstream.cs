@@ -78,6 +78,8 @@ public sealed class Downstream(
     {
         var target = Resolve(request.System);
         if (target?.BaseUrl is null) return SourceResult<DownstreamResponse>.Fail(SourceState.NotConfigured, "not_configured");
+        // An id "." or ".." survives escaping, and the URL then names another resource (/groups/x/members/.. is the group): nothing has such an id.
+        if (request.Path.Split('?')[0].Split('/').Any(s => s is "." or "..")) return SourceResult<DownstreamResponse>.Fail(SourceState.NotFound, "not_found");
 
         var isGet = request.Method == HttpMethod.Get;
         var cacheable = isGet && request.CacheFor is not null && request.Identity == CallIdentity.Admin && admin.IsAuthenticated;
@@ -230,6 +232,12 @@ public sealed class Downstream(
             {
                 list.Add(new ApiError(c.GetString()!, e.TryGetProperty("field", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null));
             }
+        }
+        // A list may open with the general code and no field, the fields after it (docs/05, 3.1): the first that names a field says what is wrong.
+        if (list.Count > 1 && list[0] is { Code: "validation_failed", Field: null } && list.Find(e => e.Field is not null) is { } named)
+        {
+            list.Remove(named);
+            list.Insert(0, named);
         }
         return list;
     }

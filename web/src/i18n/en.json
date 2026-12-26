@@ -115,6 +115,7 @@
   },
   "home": {
     "greeting": "Welcome, {{name}}",
+    "save": "Save",
     "cancel": "Cancel",
     "reset": "Reset to default",
     "moveUp": "Move up",
@@ -351,8 +352,7 @@
     "cardMore": "More options: {{name}}",
     "removeCard": "Remove",
     "organization": "Your organization",
-    "drag": "Drag to move the card",
-    "save": "Save"
+    "drag": "Drag to move the card"
   },
   "state": {
     "Unsupported": "Not supported yet by {{system}}",
@@ -366,19 +366,6 @@
     "AwaitingBlueId": "Waiting for BlueID ({{request}})",
     "openProductAdmin": "Open {{system}} admin"
   },
-  "parts": {
-    "search": "Search",
-    "increase": "Increase",
-    "decrease": "Decrease",
-    "choices": "Choices",
-    "moreTabs": "More tabs",
-    "clear": "Clear",
-    "hour": "Select an hour",
-    "minute": "Select a minute",
-    "second": "Select a second",
-    "meridiem": "Select AM or PM",
-    "stars": "{{count}} of {{total}} stars"
-  },
   "error": {
     "title": "Something went wrong",
     "unauthenticated": "Your session ended. Sign in again.",
@@ -388,6 +375,7 @@
     "reauth_required": "Sign in again to change this.",
     "validation_failed": "Check the highlighted field.",
     "etag_mismatch": "Someone else changed this. Reload to see the latest.",
+    "operation_running": "Someone is already doing this right now. Wait until it ends.",
     "generic": "Error code: {{code}}",
     "bad_response": "The server gave an answer this page cannot read. Try again in a moment.",
     "http_413": "The file is too large.",
@@ -520,6 +508,7 @@
     "period_unsupported": "This period isn't available for the report.",
     "report_not_found": "The report wasn't found.",
     "export_too_large": "The report is too large to export. Choose a shorter period.",
+    "export_too_many_rows": "There are too many rows for one file. Narrow the list with a filter or a search, then export again.",
     "range_invalid": "The start must be before the end.",
     "range_too_large": "Choose at most 90 days.",
     "cursor_invalid": "The page link has expired. Search again.",
@@ -592,6 +581,7 @@
     "too_many_filters": "Your organization already has 50 saved filters. Delete one first.",
     "adoption_score_off": "The adoption score is turned off for your organization. An admin who can edit the organization profile turns it on under Settings › Organization profile › Report privacy.",
     "no_ownerless_groups": "Every group has an owner",
+    "ownerless_scan_limit": "No group without an owner was found among the first 5,000 groups; the others were not checked.",
     "members_to_notify_invalid": "Enter a number from 1 to 90",
     "too_many_watched": "You follow 50 incidents already",
     "location_name_invalid": "Each location needs a name of up to 100 characters",
@@ -701,7 +691,6 @@
     "outbound_token_required_for_new_url": "Enter the app's token: a new endpoint needs one.",
     "page_failed": "This page could not be opened. BlueAdmin may have been updated since you opened it; try again to load the latest version.",
     "file_unreadable": "The file could not be read. If you changed it after choosing it, choose it again.",
-    "export_too_many_rows": "There are too many rows for one file. Narrow the list with a filter or a search, then export again.",
     "saml_entity_taken": "Another app already uses this entity ID.",
     "assignment_exists": "Already assigned to this app.",
     "assignment_not_found": "This assignment no longer exists.",
@@ -846,6 +835,7 @@
     "BILLING": "Payment provider"
   },
   "users": {
+    "cut": "Only the first {{count}} people are shown. Use the search or the filters to find the others.",
     "blockTitle": "Block sign-in for {{name}}?",
     "blockBody": "This person can't sign in to any product until you unblock them. Their mail, files and licenses stay.",
     "add": "Add a user",
@@ -1197,6 +1187,7 @@
     "usage": {
       "concealed": "Names are hidden in usage reports for your organization, so one person's usage is not shown.",
       "noRow": "No activity in this period",
+      "partial": "Not found in the part of this report that was read. The report has more people than can be searched here: open it in Reports.",
       "none": "No product has per-person usage reports"
     },
     "addresses": {
@@ -1387,7 +1378,6 @@
       "notKept": "BlueMail keeps no mail settings for this group.",
       "others": "Other outside members, managed in BlueMail: {{list}}"
     },
-    "exportOwnerless": "The export lists every group, with or without an owner. Turn off \"Only groups without an owner\" to export.",
     "removeOwnerConfirm": "Remove {{name}} as an owner of the group?",
     "removeLicenseTitle": "Take {{license}} away from {{name}}?",
     "removeLicenseBody": "Every member who has this license only through the group loses it and the apps it gives."
@@ -1529,6 +1519,8 @@
     "assignProduct": "Assign",
     "groupHolder": "group",
     "noHolders": "Nobody",
+    "moreHolders_one": "Show {{count}} more",
+    "moreHolders_other": "Show {{count}} more",
     "tab": {
       "blueid": "BlueID roles",
       "products": "Product roles"
@@ -2130,6 +2122,7 @@
       "database": "Database"
     },
     "report": {
+      "cut": "Only the newest {{count}} reported issues are shown here.",
       "button": "Report an issue",
       "send": "Send",
       "sent": "Issue {{number}} sent to the service operator",
@@ -2346,6 +2339,7 @@
     "favoriteRemove": "Remove from favorites: {{title}}"
   },
   "support": {
+    "cut": "Only the newest {{count}} requests are shown here. The exported file has all of them.",
     "filterLabel": "Request status",
     "status": {
       "New": "New",
@@ -2423,6 +2417,8 @@
     "closeBody": "No more replies or files can be added to a closed request. If the problem comes back, open a new one."
   },
   "operator": {
+    "cutRequests": "Only the {{count}} requests due first are shown. Use the search or the filters to find the others.",
+    "cutPosts": "Only the newest {{count}} posts are shown here.",
     "publishTitle": "Publish “{{title}}”?",
     "publishBodyAll": "Every organization will see it in Service health. It can't be deleted afterwards, only updated or resolved.",
     "publishBodyChosen": "The organizations you chose will see it in Service health. It can't be deleted afterwards, only updated or resolved.",
@@ -2818,6 +2814,7 @@
       "site.create": "Added a site",
       "site.update": "Updated a site",
       "site.delete": "Deleted a site",
+      "site.restore": "Restored a site",
       "support.create": "Opened a support request",
       "support.reply": "Replied to a support request",
       "support.attachment.add": "Attached a file to a support request",
@@ -3087,7 +3084,7 @@
     "mailSinceHelp": "Only mail received from this day on moves; calendar, contacts and rules are not limited. Empty: all mail."
   },
   "sites": {
-    "help": "Shared spaces in BlueDrive where a team keeps its files and pages. Owners manage the site and its members; deleting a site moves it to the BlueSite recycle bin, where it can be restored.",
+    "help": "Shared spaces in BlueDrive where a team keeps its files and pages. Owners manage the site and its members; a deleted site moves to Deleted sites in BlueDrive, where it can be restored for a while.",
     "add": "Add a site",
     "search": "Search sites",
     "empty": "No sites",
@@ -3096,7 +3093,8 @@
       "url": "Address",
       "owner": "Primary owner",
       "storage": "Storage",
-      "sharing": "Outside sharing"
+      "sharing": "Outside sharing",
+      "deleted": "Deleted"
     },
     "storageOf": "{{used}} of {{quota}}",
     "storageUsed": "Uses {{used}}",
@@ -3117,8 +3115,21 @@
     "saved": "Site {{name}} saved",
     "deleted": "Site {{name}} deleted",
     "deleteTitle": "Delete site {{name}}?",
-    "deleteBody": "The site goes to the BlueSite recycle bin; an admin of BlueSite can restore it.",
-    "orgLevel": "As the organization allows ({{level}})"
+    "deleteBody": "The site moves to Deleted sites in BlueDrive, where it can be restored for a while.",
+    "orgLevel": "As the organization allows ({{level}})",
+    "tab": {
+      "active": "Active sites",
+      "deleted": "Deleted sites"
+    },
+    "deletedHelp": "Sites that were deleted and can still be restored. BlueDrive keeps them for a while, then deletes them permanently.",
+    "searchDeleted": "Search deleted sites",
+    "emptyDeleted": "No deleted sites",
+    "noDeletedMatch": "No deleted sites match your search",
+    "restore": "Restore",
+    "restoreName": "Restore {{name}}",
+    "restoreTitle": "Restore site {{name}}?",
+    "restoreBody": "The site comes back at the same address with its content and owners. People who had access can open it again.",
+    "restored": "Site {{name}} restored"
   },
   "help": {
     "open": "Help & support",
@@ -4265,5 +4276,21 @@
     "passkey": "The passkey was not accepted ({{code}})",
     "certificate": "The certificate was not accepted ({{code}})",
     "federation": "Signing in at the other identity provider failed ({{code}})"
+  },
+  "parts": {
+    "search": "Search",
+    "increase": "Increase",
+    "decrease": "Decrease",
+    "choices": "Choices",
+    "moreTabs": "More tabs",
+    "clear": "Clear",
+    "hour": "Select an hour",
+    "minute": "Select a minute",
+    "second": "Select a second",
+    "meridiem": "Select AM or PM",
+    "stars": "{{count}} of {{total}} stars"
+  },
+  "wizard": {
+    "stepOf": "Step {{step}} of {{total}}: {{name}}"
   }
 }

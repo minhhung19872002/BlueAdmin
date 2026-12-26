@@ -104,7 +104,7 @@ afterEach(async () => {
 const unit = { id: 'o1', parentId: null, name: 'Branch', path: 'Branch' };
 const unitRoutes: Routes = {
   '/api/org-units': { units: ok([unit]), canEdit: true },
-  '/api/org-units/o1': { unit, members: ok([]), membersNextCursor: null, admins: ok([]), scopableRoles: ['HELPDESK_ADMIN'], canEdit: true, groups: ok([]), moreGroups: false, canEditGroups: true },
+  '/api/org-units/o1': { unit, members: ok([]), membersNextCursor: null, admins: ok([]), scopableRoles: ['HELPDESK_ADMIN'], canEdit: true, canEditMembers: true, groups: ok([]), moreGroups: false, canEditGroups: true },
   '/api/users?': { users: ok([{ id: 'u1', displayName: 'Zoe', userPrincipalName: 'zoe@a.test' }]), nextCursor: null, count: null },
   '/api/groups?': { groups: ok([{ id: 'g1', displayName: 'Sales', mail: null }]), nextCursor: null, capabilities: {} },
 };

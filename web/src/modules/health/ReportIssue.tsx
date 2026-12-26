@@ -10,6 +10,7 @@ import {
   type SupportRequest,
 } from "../../api/service";
 import { errorText } from "../../components/Gated";
+import { ListCut } from "../../components/ListCut";
 import { Loaded } from "../../components/Loaded";
 import { formatDateTime } from "../../lib/format";
 import { supportStatusColor } from "../support/SupportThread";
@@ -121,6 +122,7 @@ export function ReportedIssues({ me }: { me: Me }) {
   const list = useSupportList(false, { status: "all", kind: "ServiceIssue" });
   return (
     <Loaded query={list}>
+    <ListCut show={list.data?.more} text={t("health.report.cut", { count: list.data?.items.length })} />
     <div
       className="ba-table-scroll"
       tabIndex={0}
@@ -132,7 +134,7 @@ export function ReportedIssues({ me }: { me: Me }) {
         size="small"
         loading={list.isFetching}
         pagination={false}
-        dataSource={list.data ?? []}
+        dataSource={list.data?.items ?? []}
         locale={{ emptyText: t("health.report.none") }}
         columns={[
           {

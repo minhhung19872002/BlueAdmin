@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Messages;
 using BlueAdmin.Application.Features.Users;
 using BlueAdmin.Application.Integrations.BlueId;
@@ -19,7 +20,7 @@ public sealed record NudgeEventDto(string Step, DateTimeOffset At, string? ByNam
 
 public sealed record NudgeDto(string Status, int Count, string? LastByName, DateTimeOffset LastAt, IReadOnlyList<NudgeEventDto> Timeline);
 
-public sealed record SupportRequestDto(Guid Id, string Number, string Title, string Description, string Service, string Kind, string Severity, string Status,
+public sealed record SupportRequestDto(Guid Id, string Number, string Title, string? Description, string Service, string Kind, string Severity, string Status,
     SupportContact Contact, string? AssignedToName, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, DateTimeOffset? ResponseDueAt, DateTimeOffset? FirstResponseAt,
     bool Overdue, string? Sku, int? Seats, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<SupportMessageDto>? Messages, string? TenantId, string? TenantName, string? AssignedTo, NudgeDto? Nudge);
 
@@ -40,8 +41,9 @@ public static class SupportRules
     public static bool IsOverdue(SupportRequest r, DateTimeOffset now) =>
         r.FirstResponseAt is null && r.ResponseDueAt is { } due && due < now && r.Status is SupportStatus.New or SupportStatus.InProgress;
 
+    /// <summary>A row of a list (<paramref name="messages"/> null) leaves out the description, up to 10,000 characters: only the opened request shows it.</summary>
     public static SupportRequestDto ToDto(SupportRequest r, DateTimeOffset now, IReadOnlyList<SupportMessage>? messages, bool operatorView) => new(
-        r.Id, r.Number, r.Title, r.Description, r.Service, r.Kind.ToString(), r.Severity.ToString(), r.Status.ToString(), r.Contact, r.AssignedToName,
+        r.Id, r.Number, r.Title, messages is null ? null : r.Description, r.Service, r.Kind.ToString(), r.Severity.ToString(), r.Status.ToString(), r.Contact, r.AssignedToName,
         r.CreatedAt, r.UpdatedAt, r.ResponseDueAt, r.FirstResponseAt, IsOverdue(r, now), r.Sku, r.Seats,
         r.Attachments.Select(a => new AttachmentDto(a.Id, a.FileName, a.ContentType, a.Size)).ToList(),
         messages?.OrderBy(m => m.CreatedAt).Select(m => new SupportMessageDto(m.Id, m.AuthorSide.ToString(), m.AuthorName, m.Body, m.CreatedAt)).ToList(),
@@ -78,9 +80,9 @@ public static class SupportRules
 // ---------- tenant side (spec 6.10) ----------
 
 /// <summary><paramref name="Kind"/>: Technical (default) or ServiceIssue (reported from Service health, A-072).</summary>
-public sealed record CreateSupportRequest(string Title, string Description, string Service, string Severity, SupportContact Contact, string? Kind = null) : IRequest<SupportRequestDto>;
+public sealed record CreateSupportRequest(string Title, string Description, string Service, string Severity, SupportContact Contact, string? Kind = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
-public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IBlueIdDirectory directory)
+public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IBlueIdDirectory directory, ICurrentSessionId session)
     : IRequestHandler<CreateSupportRequest, SupportRequestDto>
 {
     public async Task<SupportRequestDto> Handle(CreateSupportRequest r, CancellationToken ct)
@@ -97,9 +99,13 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
             _ => throw AppException.Invalid("kind_invalid", "kind"),
         };
         var now = clock.UtcNow;
+        // Sent twice (its answer was lost): one request.
+        var id = session.NewRowId("support");
+        if (await db.SupportRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) is { } same) return SupportRules.ToDto(same, now, [], false);
         var tenant = await directory.GetTenantAsync(ct);
         var request = new SupportRequest
         {
+            Id = id,
             TenantId = admin.TenantId,
             CreatedBy = admin.Sub,
             Number = "BA-" + (await db.NextSupportNumberAsync(ct)).ToString("D6", CultureInfo.InvariantCulture),
@@ -121,11 +127,11 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
 }
 
 /// <summary><paramref name="Mine"/>: only the requests the signed-in admin opened (A-091, "Created by: me").</summary>
-public sealed record ListSupportRequests(string? Status, bool Mine = false, string? Kind = null) : IRequest<IReadOnlyList<SupportRequestDto>>;
+public sealed record ListSupportRequests(string? Status, bool Mine = false, string? Kind = null, int Max = 500) : IRequest<Listed<SupportRequestDto>>;
 
-public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ListSupportRequests, IReadOnlyList<SupportRequestDto>>
+public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ListSupportRequests, Listed<SupportRequestDto>>
 {
-    public async Task<IReadOnlyList<SupportRequestDto>> Handle(ListSupportRequests r, CancellationToken ct)
+    public async Task<Listed<SupportRequestDto>> Handle(ListSupportRequests r, CancellationToken ct)
     {
         var q = db.SupportRequests.AsNoTracking().Where(x => x.TenantId == admin.TenantId && x.DeletedAt == null);
         if (r.Mine) q = q.Where(x => x.CreatedBy == admin.Sub);
@@ -142,18 +148,22 @@ public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin ad
             _ => throw AppException.Invalid("status_invalid", "status"),
         };
         var now = clock.UtcNow;
-        return (await q.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, false)).ToList();
+        return Listed.From((await q.OrderByDescending(x => x.CreatedAt).Take(r.Max + 1).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, false)), r.Max);
     }
 }
 
-/// <summary>Service request history as CSV (A-091): the rows of the list, same filters.</summary>
-public sealed record ExportSupportRequests(string? Status, bool Mine) : IRequest<string>;
+/// <summary>Service request history as CSV (A-091): same filters as the list, also the requests past the ones it shows.</summary>
+public sealed record ExportSupportRequests(string? Status, bool Mine) : IRequest<string>
+{
+    public const int MaxRows = 50_000;
+}
 
 public sealed class ExportSupportRequestsHandler(ISender mediator, IActionRecorder recorder) : IRequestHandler<ExportSupportRequests, string>
 {
     public async Task<string> Handle(ExportSupportRequests r, CancellationToken ct)
     {
-        var rows = await mediator.Send(new ListSupportRequests(r.Status, r.Mine), ct);
+        var (rows, more) = await mediator.Send(new ListSupportRequests(r.Status, r.Mine, Max: ExportSupportRequests.MaxRows), ct);
+        if (more) throw AppException.Invalid(Csv.TooManyRows);
         var sb = new System.Text.StringBuilder(Csv.Bom);
         sb.Append("number,title,service,severity,status,createdAt,updatedAt,contactName,contactEmail,responseDueAt,firstResponseAt,overdue\r\n");
         foreach (var x in rows)
@@ -197,20 +207,22 @@ public static class SupportAccess
 }
 
 /// <summary>A message in the request's thread, from the tenant (customer) or the operator; the other side is told by email.</summary>
-public sealed record ReplySupportRequest(Guid Id, string Body, bool Operator = false, string? Status = null) : IRequest<SupportRequestDto>;
+public sealed record ReplySupportRequest(Guid Id, string Body, bool Operator = false, string? Status = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
-public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, IPublicUrl publicUrl, ISender mediator)
+public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, IEmailSender email, ITextResources text, IPublicUrl publicUrl, ISender mediator, ICurrentSessionId session)
     : IRequestHandler<ReplySupportRequest, SupportRequestDto>
 {
     public async Task<SupportRequestDto> Handle(ReplySupportRequest r, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(r.Body) || r.Body.Length > 10_000) throw AppException.Invalid("body_invalid", "body");
         var req = await SupportAccess.FindAsync(db, admin, r.Id, r.Operator, ct);
+        var messageId = session.NewRowId("support.reply");
+        if (await db.SupportMessages.AnyAsync(m => m.Id == messageId, ct)) return await mediator.Send(new GetSupportRequest(req.Id, r.Operator), ct);
         if (req.Status == SupportStatus.Closed) throw new AppException(409, "support_request_closed");
         var now = clock.UtcNow;
         db.SupportMessages.Add(new SupportMessage
         {
-            RequestId = req.Id, TenantId = req.TenantId, CreatedBy = admin.Sub, AuthorSub = admin.Sub, AuthorName = admin.DisplayName,
+            Id = messageId, RequestId = req.Id, TenantId = req.TenantId, CreatedBy = admin.Sub, AuthorSub = admin.Sub, AuthorName = admin.DisplayName,
             AuthorSide = r.Operator ? AuthorSide.Operator : AuthorSide.Customer, Body = r.Body.Trim(),
         });
         if (r.Operator)
@@ -246,7 +258,7 @@ public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
 }
 
 /// <summary>Nudge support on an open request (docs/11 M-188): a reason, and a note when the reason is "Other".</summary>
-public sealed record NudgeSupportRequest(Guid Id, string Reason, string? Note) : IRequest<SupportRequestDto>;
+public sealed record NudgeSupportRequest(Guid Id, string Reason, string? Note) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
 public sealed class NudgeSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<NudgeSupportRequest, SupportRequestDto>
 {
@@ -268,7 +280,7 @@ public sealed class NudgeSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
     }
 }
 
-public sealed record CloseSupportRequest(Guid Id) : IRequest<SupportRequestDto>;
+public sealed record CloseSupportRequest(Guid Id) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
 public sealed class CloseSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<CloseSupportRequest, SupportRequestDto>
 {
@@ -286,7 +298,7 @@ public sealed class CloseSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
     }
 }
 
-public sealed record AddSupportAttachment(Guid Id, string FileName, string ContentType, byte[] Content, bool Operator = false) : IRequest<AttachmentDto>;
+public sealed record AddSupportAttachment(Guid Id, string FileName, string ContentType, byte[] Content, bool Operator = false) : IRequest<AttachmentDto>, IRetryOnConflict;
 
 public sealed class AddSupportAttachmentHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<AddSupportAttachment, AttachmentDto>
 {
@@ -334,7 +346,7 @@ public sealed class SuggestArticlesHandler(IBlueAdminDb db, ICurrentAdmin admin,
     {
         var words = (r.Q ?? "").Split([' ', ',', '.', ';', ':', '-', '/'], StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 3).Take(10).ToList();
         if (words.Count == 0) return [];
-        var posts = await PostRules.VisibleAsync(db, admin.TenantId, clock.UtcNow, ct);
+        var posts = await PostRules.Visible(db, admin.TenantId, clock.UtcNow).ToListAsync(ct);
         return posts
             .Select(p => (p, score: words.Count(w => p.Title.Values.Any(t => t.Contains(w, StringComparison.CurrentCultureIgnoreCase))) * 3
                 + words.Count(w => p.Body.Values.Any(t => t.Contains(w, StringComparison.CurrentCultureIgnoreCase)))))

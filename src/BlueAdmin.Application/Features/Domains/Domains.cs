@@ -195,7 +195,9 @@ public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IBlueIdAdmi
             var dns = await mediator.Send(new GetDnsRecords(custom.Name, true), ct);
             var required = dns.Records.Where(x => x.Record.Required).ToList();
             var allOk = required.Count > 0 && required.All(x => x.Record.Check?.Status == "OK");
-            steps.Add(new SetupStep("dns", allOk ? "Done" : "Todo", null, "/setup/domains/" + custom.Name, required.Count(x => x.Record.Check?.Status != "OK").ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            // A product that did not answer may need records of its own: not done until it says so.
+            var silent = dns.Sources.Any(s => s.Records.State == nameof(SourceState.Unavailable));
+            steps.Add(new SetupStep("dns", !allOk ? "Todo" : silent ? nameof(SourceState.Unavailable) : "Done", null, "/setup/domains/" + custom.Name, required.Count(x => x.Record.Check?.Status != "OK").ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
         else
         {
@@ -244,7 +246,7 @@ public static class ZoneText
             var ttl = (r.Ttl ?? 3600).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var value = r.Type switch
             {
-                "TXT" => "\"" + r.Value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"",
+                "TXT" => Txt(r.Value),
                 "MX" => $"{r.Priority ?? 0} {r.Value}.",
                 "SRV" => $"{r.Priority ?? 0} {r.Weight ?? 0} {r.Port ?? 0} {r.Value}.",
                 "CNAME" => r.Value + ".",
@@ -255,4 +257,9 @@ public static class ZoneText
         }
         return sb.ToString();
     }
+
+    /// <summary>One string of a TXT record holds 255 characters (RFC 1035 3.3): a longer value, such as a DKIM key, is written as several.</summary>
+    private static string Txt(string value) =>
+        value.Length == 0 ? "\"\"" : string.Join(' ', value.Chunk(255).Select(part =>
+            "\"" + new string(part).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\""));
 }

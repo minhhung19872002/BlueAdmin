@@ -22,9 +22,9 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
 
     [HttpGet("export")]
     [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
-    public async Task<IActionResult> Export([FromQuery] string? type = null, [FromQuery] string? search = null, CancellationToken ct = default)
+    public async Task<IActionResult> Export([FromQuery] string? type = null, [FromQuery] string? search = null, [FromQuery] bool ownerless = false, CancellationToken ct = default)
     {
-        var csv = await mediator.Send(new ExportGroups(type, search), ct);
+        var csv = await mediator.Send(new ExportGroups(type, search, ownerless), ct);
         return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"groups-{(string.IsNullOrEmpty(type) ? "all" : type.ToLowerInvariant())}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 

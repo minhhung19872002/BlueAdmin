@@ -41,6 +41,8 @@ public class BlueAdminFixture : IAsyncLifetime
     /// <summary>E2E: BlueAdmin on a real HTTP port (Kestrel) serving the built web, for a real browser; otherwise an in-memory test server.</summary>
     protected virtual bool RealServer => false;
 
+    protected virtual string LogLevel => "Warning";
+
     /// <summary>Warnings and errors of the server, so a test or a page that fails can be traced to its cause.</summary>
     public string ServerLog => _serverLog ??= Path.Combine(Path.GetTempPath(), (RealServer ? "blueadmin-e2e-" : "blueadmin-test-") + Guid.NewGuid().ToString("N")[..8] + ".log");
 
@@ -91,7 +93,7 @@ public class BlueAdminFixture : IAsyncLifetime
             ["BlueId:KeyId"] = "blueadmin-test",
             ["BlueId:RequireHttpsMetadata"] = "false",
             ["PublicUrl"] = "https://localhost",
-            ["Serilog:MinimumLevel:Default"] = "Warning",
+            ["Serilog:MinimumLevel:Default"] = LogLevel,
             ["JobsEnabled"] = "false",
             ["AutoIncidentAfter"] = "2",
             ["Billing:BaseUrl"] = Billing.BaseUrl,
@@ -129,6 +131,8 @@ public class BlueAdminFixture : IAsyncLifetime
             b.Environment.EnvironmentName = "Testing";
             b.Services.AddSingleton<BlueAdmin.Application.Abstractions.IEmailSender>(Emails);
             b.Services.AddSingleton<Microsoft.Extensions.Http.IHttpMessageHandlerBuilderFilter>(PushService);
+            b.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add(new StopBeforeTheAction()));
+            b.Services.AddSingleton<Microsoft.Extensions.Http.IHttpMessageHandlerBuilderFilter>(Calls);
         });
         await BlueAdminHost.MigrateAsync(App);
         await App.StartAsync();
@@ -172,6 +176,9 @@ public class BlueAdminFixture : IAsyncLifetime
     public RecordingEmailSender Emails { get; } = new();
 
     public FakePushService PushService { get; } = new();
+
+    /// <summary>Every call to BlueID and the products.</summary>
+    public DownstreamCalls Calls { get; } = new();
 
     /// <summary>Runs a job class from the app's container in its own scope, as Hangfire would.</summary>
     /// <summary>Rows of <c>audit.admin_actions</c> with this action and target (every write is one row, D3).</summary>

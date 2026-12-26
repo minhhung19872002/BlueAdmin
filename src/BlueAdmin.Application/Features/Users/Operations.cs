@@ -8,6 +8,7 @@ using BlueAdmin.Domain.Operations;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace BlueAdmin.Application.Features.Users;
 
@@ -31,19 +32,41 @@ public static class OperationKinds
 }
 
 /// <summary>Shared start/finish of a background operation; items are saved as they finish so progress shows live.</summary>
-public static class OperationRunner
+public static partial class OperationRunner
 {
-    public static async Task<Operation> StartAsync(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session,
+    /// <summary>
+    /// Starts it, or gives back the one there is (<c>IsNew</c> false) when the same request comes twice: a retry with the same key, or the same
+    /// action of the same admin while it still runs. <paramref name="guard"/>: only one operation of this kind on it at a time, whoever asks.
+    /// </summary>
+    public static async Task<(Operation Op, bool IsNew)> StartAsync(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session,
         string kind, IReadOnlyList<OperationItem> items, Dictionary<string, string> parameters, Func<IServiceProvider, Operation, OperationItem, CancellationToken, Task> perItem,
-        CancellationToken ct)
+        CancellationToken ct, string? guard = null)
     {
+        var fingerprint = Versions.Of(items.Select(i => i.Key + "|" + i.Label).Concat(parameters.Where(p => !p.Key.StartsWith("requestId:", StringComparison.Ordinal)).Select(p => p.Key + "=" + p.Value)));
         var op = new Operation
         {
+            Id = session.NewRowId(kind), Fingerprint = fingerprint, RunningKey = kind + "|" + (guard ?? admin.Sub + "|" + fingerprint),
             TenantId = admin.TenantId, CreatedBy = admin.Sub, StartedBy = admin.Sub, StartedByName = admin.DisplayName ?? admin.UserPrincipalName,
             Kind = kind, Total = items.Count, Items = items.ToList(), Parameters = parameters,
         };
-        db.Operations.Add(op);
-        await db.SaveChangesAsync(ct);
+        for (var tries = 1; ; tries++)
+        {
+            var there = await db.Operations.AsNoTracking().FirstOrDefaultAsync(o => o.TenantId == op.TenantId
+                && (o.Id == op.Id || (o.RunningKey == op.RunningKey && (o.State == OperationState.Queued || o.State == OperationState.Running))), ct);
+            if (there is not null)
+                return there.StartedBy == admin.Sub && there.Fingerprint == fingerprint ? (there, false) : throw AppException.Conflict("operation_running");
+            db.Operations.Add(op);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                break;
+            }
+            catch (DbUpdateException ex) when (tries < 3 && db.IsConflict(ex))
+            {
+                // The other request came first by a moment.
+                db.Forget();
+            }
+        }
         queue.Enqueue(op.Id, AdminSnapshot.Of(admin, session), async (sp, id, token) =>
         {
             var scopedDb = sp.GetRequiredService<IBlueAdminDb>();
@@ -63,6 +86,14 @@ public static class OperationRunner
                     item.Code = ex.Code;
                     item.Request = ex.Code == "awaiting_blueid" ? ex.Field : null;
                 }
+#pragma warning disable CA1031 // One item's trouble is its own result: the others still get theirs.
+                catch (Exception ex) when (!token.IsCancellationRequested)
+#pragma warning restore CA1031
+                {
+                    LogItemFailed(sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(OperationRunner)), ex, id, item.Key);
+                    item.State = "Failed";
+                    item.Code = "internal_error";
+                }
                 current.Done = current.Items.Count(i => i.State != "Pending");
                 current.Failed = current.Items.Count(i => i.State == "Failed");
                 current.Items = current.Items.ToList();
@@ -72,8 +103,11 @@ public static class OperationRunner
             current.FinishedAt = DateTimeOffset.UtcNow;
             await scopedDb.SaveChangesAsync(token);
         });
-        return op;
+        return (op, true);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Operation {OperationId}: item {Item} failed")]
+    private static partial void LogItemFailed(ILogger logger, Exception ex, Guid operationId, string item);
 }
 
 // ---------- bulk actions (spec 6.2.1) ----------
@@ -136,7 +170,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         if (kind is OperationKinds.Block or OperationKinds.Restore or OperationKinds.ChangeDomain && !blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
         if (kind is OperationKinds.Delete or OperationKinds.Block && ids.Contains(admin.Sub)) throw AppException.Invalid("cannot_include_self", "userIds");
 
-        var op = await OperationRunner.StartAsync(db, admin, queue, session, kind, ids.Select(i => new OperationItem { Key = i }).ToList(),
+        var (op, _) = await OperationRunner.StartAsync(db, admin, queue, session, kind, ids.Select(i => new OperationItem { Key = i }).ToList(),
             parameters,
             async (sp, operation, item, token) =>
             {
@@ -241,6 +275,9 @@ public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAd
         var rows = r.Rows?.ToList() ?? ParseCsv(r.Csv ?? throw AppException.Invalid("csv_required", "csv"));
         if (rows.Count == 0) throw AppException.Invalid("csv_empty", "csv");
         if (rows.Count > ImportTemplate.MaxRows) throw AppException.Invalid("csv_too_many_rows", "csv");
+        if (rows.Any(x => x is null)) throw AppException.Invalid("import_has_issues", "rows");
+        // A row's number names it in the issues and the results. A script may leave the numbers out: then they are its lines of the file.
+        if (rows.DistinctBy(x => x.Row).Count() < rows.Count) rows = rows.Select((x, i) => x with { Row = i + 2 }).ToList();
         var domains = (await directory.ListDomainsAsync(ct)).OrThrow().Items.Where(d => d.Verified).Select(d => d.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var skus = products.Products.SelectMany(p => p.Skus).ToHashSet(StringComparer.Ordinal);
         var issues = new List<ImportIssue>();
@@ -260,6 +297,7 @@ public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAd
             {
                 if (value is { Length: > 128 }) issues.Add(new(row.Row, field, "too_long"));
             }
+            if (!ProfileRest.ValidLocation(ProfileRest.Location(row.UsageLocation))) issues.Add(new(row.Row, "usageLocation", "location_invalid"));
         }
         return new ImportValidation(rows, issues);
     }
@@ -300,7 +338,7 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
         var validation = await mediator.Send(new ValidateImport(null, r.Rows), ct);
         if (validation.Issues.Count > 0) throw AppException.Invalid("import_has_issues", "rows");
         var byRow = validation.Rows.ToDictionary(x => x.Row.ToString(CultureInfo.InvariantCulture));
-        var op = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Import,
+        var (op, _) = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Import,
             validation.Rows.Select(x => new OperationItem { Key = x.Row.ToString(CultureInfo.InvariantCulture), Label = x.UserPrincipalName }).ToList(), [],
             async (sp, _, item, token) =>
             {
@@ -309,7 +347,7 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                 var created = await directory.CreateUserAsync(new CreateDirectoryUser
                 {
                     UserPrincipalName = row.UserPrincipalName.Trim(), DisplayName = row.DisplayName.Trim(), GivenName = row.GivenName, FamilyName = row.FamilyName,
-                    JobTitle = row.JobTitle, Department = row.Department, Office = row.Office, MobilePhone = row.MobilePhone, UsageLocation = row.UsageLocation,
+                    JobTitle = row.JobTitle, Department = row.Department,
                     // Typed in the file, changed at first sign-in.
                     Password = row.Password, MustChangePassword = row.Password is null ? null : true,
                 }, token);
@@ -321,14 +359,16 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                     return;
                 }
                 item.ResultId = created.Value!.Id;
+                var filled = await ProfileRest.FillAsync(directory, created.Value, row.Office, row.MobilePhone, row.UsageLocation, token);
                 var failed = new List<string>();
                 foreach (var sku in row.Licenses)
                 {
                     var assigned = await directory.AssignLicenseAsync(created.Value.Id, sku, created.Value.DisplayName, token);
                     if (!assigned.IsOk) failed.Add(sku + ":" + (assigned.ErrorCode ?? assigned.State.ToString()));
                 }
-                item.State = failed.Count == 0 ? "Succeeded" : "Failed";
-                item.Code = failed.Count == 0 ? null : "license_failed " + string.Join(' ', failed);
+                var unfilled = filled is null or { IsOk: true } ? null : filled.ErrorCode ?? filled.State.ToString();
+                item.State = failed.Count == 0 && unfilled is null ? "Succeeded" : "Failed";
+                item.Code = failed.Count > 0 ? "license_failed " + string.Join(' ', failed) : unfilled is null ? null : "profile_failed " + unfilled;
             }, ct);
         return OperationDto.From(op);
     }

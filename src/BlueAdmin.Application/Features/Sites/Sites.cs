@@ -10,7 +10,7 @@ namespace BlueAdmin.Application.Features.Sites;
 
 /// <summary>
 /// Sites (admin center Resources › Sites, inventory A-027): BlueDrive's shared spaces (P-DRIVE-12). BlueAdmin lists, adds, changes
-/// and deletes them through the admin contract, and names the owners from BlueID.
+/// deletes and restores them through the admin contract, and names the owners from BlueID.
 /// </summary>
 public sealed record SiteOwner(string Id, string? DisplayName, string? UserPrincipalName);
 
@@ -18,11 +18,12 @@ public sealed record SiteDto(DriveSite Site, IReadOnlyList<SiteOwner> Owners);
 
 public sealed record SiteListDto(SourceDto<IReadOnlyList<SiteDto>> Sites, string? NextCursor, bool CanEdit, string? AdminCenterUrl);
 
-public sealed record ListSites(string? Search, string? Cursor, int Top = 50) : IRequest<SiteListDto>;
+public sealed record ListSites(string? Search, string? Cursor, int Top = 50, bool Deleted = false) : IRequest<SiteListDto>;
 public sealed record GetSite(string Id) : IRequest<SiteDto>;
 public sealed record CreateSite(string? Name, IReadOnlyList<string>? Owners) : IRequest<SiteDto>;
 public sealed record UpdateSite(string Id, string? Etag, IReadOnlyDictionary<string, JsonElement>? Values) : IRequest<SiteDto>;
 public sealed record DeleteSite(string Id) : IRequest<Unit>;
+public sealed record RestoreSite(string Id) : IRequest<SiteDto>;
 
 public static class SiteRules
 {
@@ -30,11 +31,14 @@ public static class SiteRules
     private static readonly IReadOnlySet<string> Writable = new HashSet<string>(StringComparer.Ordinal) { "name", "storageQuotaBytes", "externalSharing", "owners" };
     public const int MaxOwners = 50;
 
+    /// <summary>The longest name BlueDrive takes.</summary>
+    public const int MaxName = 255;
+
     public static IReadOnlyDictionary<string, JsonElement> Check(IReadOnlyDictionary<string, JsonElement>? values)
     {
         if (values is null || values.Count == 0) throw AppException.Invalid("no_changes");
         if (values.Keys.FirstOrDefault(k => !Writable.Contains(k)) is { } unknown) throw AppException.Invalid("field_unknown", unknown);
-        if (values.TryGetValue("name", out var n) && (n.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(n.GetString()) || n.GetString()!.Length > 256))
+        if (values.TryGetValue("name", out var n) && (n.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(n.GetString()) || n.GetString()!.Length > MaxName))
             throw AppException.Invalid("field_invalid", "name");
         if (values.TryGetValue("storageQuotaBytes", out var q) && (q.ValueKind != JsonValueKind.Number || !q.TryGetInt64(out var bytes) || bytes <= 0))
             throw AppException.Invalid("field_invalid", "storageQuotaBytes");
@@ -47,7 +51,7 @@ public static class SiteRules
     }
 }
 
-/// <summary>Owner subs to names, once per distinct id; an unknown id keeps only its id.</summary>
+/// <summary>Owner subs to names, once per distinct id; an unknown id, and one past the most looked up at once, keeps only its id.</summary>
 public sealed class SiteOwnerNames(IBlueIdDirectory directory)
 {
     public async Task<IReadOnlyDictionary<string, SiteOwner>> ResolveAsync(IEnumerable<string> ids, CancellationToken ct)
@@ -61,10 +65,12 @@ public sealed class SiteOwnerNames(IBlueIdDirectory directory)
         return found.ToDictionary(x => x.Id, StringComparer.Ordinal);
     }
 
+    public static SiteOwner Of(IReadOnlyDictionary<string, SiteOwner> names, string id) => names.GetValueOrDefault(id) ?? new SiteOwner(id, null, null);
+
     public async Task<SiteDto> DtoAsync(DriveSite site, CancellationToken ct)
     {
         var names = await ResolveAsync(site.Owners, ct);
-        return new SiteDto(site, site.Owners.Select(o => names[o]).ToList());
+        return new SiteDto(site, site.Owners.Select(o => Of(names, o)).ToList());
     }
 }
 
@@ -74,11 +80,11 @@ public sealed class ListSitesHandler(IDriveSites sites, SiteOwnerNames names, IP
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         var drive = products.Find(Systems.Drive);
-        var result = await sites.ListAsync(r.Search, r.Cursor, r.Top, ct);
+        var result = r.Deleted ? await sites.ListDeletedAsync(r.Search, r.Cursor, r.Top, ct) : await sites.ListAsync(r.Search, r.Cursor, r.Top, ct);
         IReadOnlyDictionary<string, SiteOwner> owners = result.IsOk
             ? await names.ResolveAsync(result.Value!.Items.SelectMany(s => s.Owners), ct)
             : new Dictionary<string, SiteOwner>();
-        var mapped = result.Map<IReadOnlyList<SiteDto>>(p => p.Items.Select(s => new SiteDto(s, s.Owners.Select(o => owners[o]).ToList())).ToList());
+        var mapped = result.Map<IReadOnlyList<SiteDto>>(p => p.Items.Select(s => new SiteDto(s, s.Owners.Select(o => SiteOwnerNames.Of(owners, o)).ToList())).ToList());
         return new SiteListDto(SourceDto.From(Systems.Drive, mapped, drive?.AdminCenterUrl), result.Value?.NextCursor, admin.Has(Permission.SitesWrite), drive?.AdminCenterUrl);
     }
 }
@@ -93,7 +99,7 @@ public sealed class CreateSiteHandler(IDriveSites sites, SiteOwnerNames names) :
     public async Task<SiteDto> Handle(CreateSite r, CancellationToken ct)
     {
         var name = r.Name?.Trim();
-        if (string.IsNullOrEmpty(name) || name.Length > 256) throw AppException.Invalid("field_required", "name");
+        if (string.IsNullOrEmpty(name) || name.Length > SiteRules.MaxName) throw AppException.Invalid("field_required", "name");
         var owners = (r.Owners ?? []).Where(o => !string.IsNullOrWhiteSpace(o)).Distinct(StringComparer.Ordinal).ToList();
         if (owners.Count == 0) throw AppException.Invalid("field_required", "owners");
         if (owners.Count > SiteRules.MaxOwners) throw AppException.Invalid("field_invalid", "owners");
@@ -121,5 +127,25 @@ public sealed class DeleteSiteHandler(IDriveSites sites) : IRequestHandler<Delet
         if (current.State == SourceState.NotFound) throw AppException.NotFound("site_not_found");
         (await sites.DeleteAsync(r.Id, current.Value?.Name, ct)).OrThrow();
         return Unit.Value;
+    }
+}
+
+public sealed class RestoreSiteHandler(IDriveSites sites, SiteOwnerNames names) : IRequestHandler<RestoreSite, SiteDto>
+{
+    private const int MaxPages = 10;
+
+    public async Task<SiteDto> Handle(RestoreSite r, CancellationToken ct)
+    {
+        // BlueDrive reads one site only while it is active: the name for the audit row comes from the deleted ones.
+        string? name = null;
+        string? cursor = null;
+        for (var i = 0; i < MaxPages && name is null; i++)
+        {
+            var page = (await sites.ListDeletedAsync(null, cursor, 200, ct)).OrThrow();
+            name = page.Items.FirstOrDefault(s => string.Equals(s.Id, r.Id, StringComparison.OrdinalIgnoreCase))?.Name;
+            cursor = page.NextCursor;
+            if (name is null && string.IsNullOrEmpty(cursor)) throw AppException.NotFound("site_not_found");
+        }
+        return await names.DtoAsync((await sites.RestoreAsync(r.Id, name, ct)).OrThrow(), ct);
     }
 }

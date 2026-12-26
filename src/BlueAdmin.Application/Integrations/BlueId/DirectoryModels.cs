@@ -463,7 +463,12 @@ public sealed record GroupLicensePlans(string Sku, IReadOnlyList<ServicePlan>? P
 /// <summary>Domains the platform gives out (contract 1.55, B-48): <c>{name}.{Suffix}</c>; no suffix = it gives none.</summary>
 public sealed record PlatformDomainInfo(string? Suffix, int Max, int Used);
 
-public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, long? Count = null);
+public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, long? Count = null)
+{
+    /// <summary>Set by BlueAdmin on a list it gathered itself: there were more people than it reads.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Truncated { get; init; }
+}
 
 /// <summary>Query of GET /directory/v1/users (contract 8.2).</summary>
 public sealed record UserQuery
@@ -476,7 +481,10 @@ public sealed record UserQuery
     public bool Count { get; init; }
 }
 
-/// <summary>Body of POST /directory/v1/users with the fields the contract documents (8.4, 8.6, 13). See request B-15.</summary>
+/// <summary>
+/// Body of <c>POST /directory/v1/users</c> (contract 8.4, 8.6). BlueID leaves out without a word what it does not know there: office, mobile phone
+/// and usage location go in a PATCH after it, the manager and the unit through /admin/v1.
+/// </summary>
 public sealed record CreateDirectoryUser
 {
     public required string UserPrincipalName { get; init; }
@@ -489,11 +497,9 @@ public sealed record CreateDirectoryUser
     public string? FamilyName { get; init; }
     public string? JobTitle { get; init; }
     public string? Department { get; init; }
-    public string? Office { get; init; }
-    public string? MobilePhone { get; init; }
-    public string? ManagerId { get; init; }
+
+    /// <summary>Only for <c>POST /admin/v1/users</c>, by an admin of some units.</summary>
     public string? OrgUnitId { get; init; }
-    public string? UsageLocation { get; init; }
     public string AccountType { get; init; } = "MEMBER";
     public ResourceInfo? Resource { get; init; }
 }
@@ -577,7 +583,7 @@ public sealed record ExternalApp(string ApplicationId, string ClientId, string N
 
 public sealed record AppAssignment(string Id, string? UserId, string? UserPrincipalName, string? GroupId, string? GroupName);
 
-/// <summary>Body of <c>POST|PUT /admin/v1/enterprise-apps/saml</c>; certificates: null keeps, "" removes.</summary>
+/// <summary>Body of <c>POST|PUT /admin/v1/enterprise-apps/saml</c>; single logout URL and certificates: null keeps, "" removes.</summary>
 public sealed record SamlAppChange(
     string Name, string? EntityId, string? AcsUrl, string? NameIdFormat, IReadOnlyList<SamlAttribute>? Attributes, bool AssignmentRequired, bool Enabled,
     string? MetadataXml, string? SloUrl, string? SigningCertificate, string? EncryptionCertificate, string? EncryptionMethod);
@@ -611,6 +617,11 @@ public sealed record IdentityProvider(
 /// other values can appear.
 /// </summary>
 public sealed record ConnectionProblem(string Kind, string Id, string? Name, string Problem, DateTimeOffset? Since);
+
+/// <summary>Answer of <c>PUT /admin/v1/platform/tenants/{id}/slug</c> (contract 13.53).</summary>
+public sealed record PlatformTenantRename(PlatformTenantSummary Tenant, IReadOnlyList<string>? FormerSlugs);
+
+public sealed record PlatformTenantSummary(string Id, string Name, string Slug);
 
 /// <summary>The short name of an organization and the ones it had, oldest first (contract 13.53).</summary>
 public sealed record PlatformTenantName(string Id, string Name, string Slug, IReadOnlyList<string>? FormerSlugs);

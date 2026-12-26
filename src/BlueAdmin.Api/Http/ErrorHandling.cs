@@ -1,4 +1,6 @@
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using StackExchange.Redis;
 
@@ -26,6 +28,12 @@ public sealed class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorH
         {
             ctx.Response.StatusCode = ex.Status;
             await ctx.Response.WriteAsJsonAsync(new { code = ex.Code, field = ex.Field });
+        }
+        catch (DbUpdateException ex) when (!ctx.Response.HasStarted && BlueAdminDbContext.IsConflictError(ex))
+        {
+            log.LogWarning(ex, "Two changes of the same data at once on {Path}", ctx.Request.Path);
+            ctx.Response.StatusCode = 409;
+            await ctx.Response.WriteAsJsonAsync(new { code = "etag_mismatch" });
         }
         catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
         {

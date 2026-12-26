@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Integrations.BlueId;
@@ -61,17 +62,21 @@ public static class PostRules
         return actBy is not null && services.Count > 0 ? "high" : "medium";
     }
 
-    /// <summary>Posts the tenant may see now (published, audience), newest first. The audience list (jsonb) is checked while reading, so
-    /// posts for other organizations are never held or counted — a cap on the platform's rows hid older posts of this one (BUG-006).</summary>
-    public static async Task<List<Post>> VisibleAsync(IBlueAdminDb db, string tenantId, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Posts the tenant may see now (<see cref="Post.VisibleTo"/>), newest first. The database checks the audience, so posts for other
+    /// organizations are never read or counted — a cap on the platform's rows hid older posts of this one (BUG-006).</summary>
+    public static IQueryable<Post> Visible(IBlueAdminDb db, string tenantId, DateTimeOffset now)
     {
-        var visible = new List<Post>();
-        await foreach (var p in db.Posts.AsNoTracking().Where(p => p.DeletedAt == null && p.PublishedAt <= now).OrderByDescending(p => p.PublishedAt).AsAsyncEnumerable().WithCancellation(ct))
-        {
-            if (p.VisibleTo(tenantId, now)) visible.Add(p);
-        }
-        return visible;
+        var tenant = JsonSerializer.Serialize(new[] { tenantId });
+        return db.Posts.AsNoTracking().Where(p => p.DeletedAt == null && p.PublishedAt <= now && (p.Audience == null || EF.Functions.JsonContains(p.Audience, tenant)))
+            .OrderByDescending(p => p.PublishedAt);
     }
+
+    /// <summary>Without the text: a post's body is up to 20,000 characters a language, and lists and counts go over every post there is.</summary>
+    public static IQueryable<Post> WithoutBody(IQueryable<Post> posts) => posts.Select(p => new Post
+    {
+        Id = p.Id, Title = p.Title, Category = p.Category, Services = p.Services, Tags = p.Tags, ActBy = p.ActBy, PublishedAt = p.PublishedAt,
+        RolloutStartAt = p.RolloutStartAt, RolloutEndAt = p.RolloutEndAt, CreatedAt = p.CreatedAt, UpdatedAt = p.UpdatedAt,
+    });
 
     public static PostDto ToDto(Post p, PostRead? r, string? locale, DateTimeOffset now, string? relevance = null) => new(p.Id, p.Title.Resolve(locale), p.Body.Resolve(locale), p.Category.ToString(),
         p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false, r?.Helpful,
@@ -96,7 +101,10 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (r.Timing is { Length: > 0 } && !PostRules.Timings.Contains(r.Timing)) throw AppException.Invalid("timing_unknown", "timing");
         if (r.Rollout is { Length: > 0 } && !Enum.IsDefined(typeof(RolloutStatus), r.Rollout)) throw AppException.Invalid("field_invalid", "rollout");
         var now = clock.UtcNow;
-        var posts = await PostRules.VisibleAsync(db, admin.TenantId, now, ct);
+        // Only a search looks into the text of every post; otherwise it is read for the page that is shown.
+        var searches = !string.IsNullOrWhiteSpace(r.Q);
+        var visible = PostRules.Visible(db, admin.TenantId, now);
+        var posts = await (searches ? visible : PostRules.WithoutBody(visible)).ToListAsync(ct);
         var ids = posts.Select(p => p.Id).ToList();
         var reads = (await db.PostReads.AsNoTracking().Where(x => x.UserSub == admin.Sub && ids.Contains(x.PostId)).ToListAsync(ct)).ToDictionary(x => x.PostId);
         var unread = posts.Count(p => !(reads.TryGetValue(p.Id, out var x) && (x.ReadAt is not null || x.Archived)));
@@ -121,9 +129,9 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
                 used = products.Products.Where(p => p.Skus.Any(bought.Contains)).Select(p => p.Key).Append(Systems.BlueId).Append(ServiceKeys.Admin).ToHashSet(StringComparer.Ordinal);
             if (filterRelevance) q = q.Where(p => PostRules.RelevanceOf(p.Services, p.ActBy, used!) == r.Relevance);
         }
-        if (!string.IsNullOrWhiteSpace(r.Q))
+        if (searches)
         {
-            var term = r.Q.Trim();
+            var term = r.Q!.Trim();
             // A message ID ("MC" + the first 8 characters of the post id, docs/11 M-282) finds that post.
             var code = term.StartsWith("MC", StringComparison.OrdinalIgnoreCase) && term.Length == 10 ? term[2..].ToLowerInvariant() : null;
             q = q.Where(p => (code is not null && p.Id.ToString("N").StartsWith(code, StringComparison.Ordinal))
@@ -139,13 +147,20 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         };
         if (!string.IsNullOrEmpty(r.Sort)) q = PostRules.Sorted(q, r.Sort, r.Descending, admin.Locale, now);
         var list = q.ToList();
-        return new PostListDto(list.Skip(Math.Max(r.Skip, 0)).Take(Math.Clamp(r.Top, 1, 200))
+        var page = list.Skip(Math.Max(r.Skip, 0)).Take(Math.Clamp(r.Top, 1, 200)).ToList();
+        if (!searches)
+        {
+            var shown = page.Select(p => p.Id).ToList();
+            var bodies = await db.Posts.AsNoTracking().Where(p => shown.Contains(p.Id)).Select(p => new { p.Id, p.Body }).ToDictionaryAsync(p => p.Id, p => p.Body, ct);
+            foreach (var p in page) p.Body = bodies.GetValueOrDefault(p.Id) ?? [];
+        }
+        return new PostListDto(page
             .Select(p => PostRules.ToDto(p, reads.GetValueOrDefault(p.Id), admin.Locale, now, used is null ? null : PostRules.RelevanceOf(p.Services, p.ActBy, used))).ToList(), list.Count, unread);
     }
 }
 
 /// <summary>Opens one post and marks it read.</summary>
-public sealed record GetPost(Guid Id) : IRequest<PostDto>;
+public sealed record GetPost(Guid Id) : IRequest<PostDto>, IRetryOnConflict;
 
 public sealed class GetPostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<GetPost, PostDto>
 {
@@ -166,7 +181,7 @@ public sealed class GetPostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock 
 }
 
 /// <summary>Marks posts read/unread, archived, favorite — the admin's own state, not an admin action on the tenant.</summary>
-public sealed record UpdatePostStates(IReadOnlyList<Guid> Ids, bool? Read, bool? Archived, bool? Favorite) : IRequest<Unit>;
+public sealed record UpdatePostStates(IReadOnlyList<Guid> Ids, bool? Read, bool? Archived, bool? Favorite) : IRequest<Unit>, IRetryOnConflict;
 
 public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<UpdatePostStates, Unit>
 {
@@ -175,10 +190,10 @@ public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin
         if (r.Ids.Count is 0 or > 500) throw AppException.Invalid("selection_invalid", "ids");
         if (r.Read is null && r.Archived is null && r.Favorite is null) throw AppException.Invalid("no_changes", null);
         var now = clock.UtcNow;
-        var visible = (await PostRules.VisibleAsync(db, admin.TenantId, now, ct)).Select(p => p.Id).ToHashSet();
-        if (r.Ids.Any(id => !visible.Contains(id))) throw AppException.NotFound("post_not_found");
+        var asked = r.Ids.Distinct().ToList();
+        if (await PostRules.Visible(db, admin.TenantId, now).CountAsync(p => asked.Contains(p.Id), ct) != asked.Count) throw AppException.NotFound("post_not_found");
         var existing = (await db.PostReads.Where(x => x.UserSub == admin.Sub && r.Ids.Contains(x.PostId)).ToListAsync(ct)).ToDictionary(x => x.PostId);
-        foreach (var id in r.Ids.Distinct())
+        foreach (var id in asked)
         {
             if (!existing.TryGetValue(id, out var read))
             {
@@ -195,7 +210,7 @@ public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin
 }
 
 /// <summary>"Was this helpful?" on one post (docs/11 M-285): the admin's answer, kept with their read state; null takes it back.</summary>
-public sealed record RatePost(Guid Id, bool? Helpful, bool NotRelevant = false, string? Comment = null) : IRequest<Unit>
+public sealed record RatePost(Guid Id, bool? Helpful, bool NotRelevant = false, string? Comment = null) : IRequest<Unit>, IRetryOnConflict
 {
     public const int MaxComment = 1000;
 }
@@ -299,7 +314,7 @@ public sealed class GetDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
 /// <summary>Daily/weekly digest and incident notices (spec 6.8), sent to the admin's own email from the session.</summary>
 /// <summary>A null <paramref name="HealthServices"/>, <paramref name="HealthKinds"/>, <paramref name="MajorUpdateEmails"/> or <paramref name="DataPrivacyEmails"/> keeps what was saved: the two pages send only their own.</summary>
 public sealed record SaveDigestPrefs(string Frequency, IReadOnlyList<string>? Services, IReadOnlyList<string>? ExtraEmails, bool IncidentEmails,
-    IReadOnlyList<string>? HealthServices = null, bool? MajorUpdateEmails = null, bool? DataPrivacyEmails = null, IReadOnlyList<string>? HealthKinds = null) : IRequest<DigestPrefsDto>;
+    IReadOnlyList<string>? HealthServices = null, bool? MajorUpdateEmails = null, bool? DataPrivacyEmails = null, IReadOnlyList<string>? HealthKinds = null) : IRequest<DigestPrefsDto>, IRetryOnConflict;
 
 public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<SaveDigestPrefs, DigestPrefsDto>
 {
@@ -347,6 +362,9 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
 /// <summary>Builds and sends due digests (Hangfire job, every 15 minutes).</summary>
 public static class Digests
 {
+    /// <summary>How long a digest that cannot be sent is tried again before its posts are given up.</summary>
+    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromDays(2);
+
     /// <summary>Major updates and data privacy posts, one email each (docs/11 M-283). A post is remembered once sent, so a failed one is tried again for two days.</summary>
     public static async Task<int> SendNoticesAsync(IBlueAdminDb db, IOrgMailer email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
     {
@@ -356,7 +374,7 @@ public static class Digests
         var prefs = await db.DigestPrefs.Where(p => (p.MajorUpdateEmails || p.DataPrivacyEmails) && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
         foreach (var tenant in prefs.Where(p => p.TenantId is not null).GroupBy(p => p.TenantId!))
         {
-            var recent = (await PostRules.VisibleAsync(db, tenant.Key, now, ct)).Where(x => x.PublishedAt > oldest).ToList();
+            var recent = await PostRules.Visible(db, tenant.Key, now).Where(x => x.PublishedAt > oldest).ToListAsync(ct);
             foreach (var p in tenant)
             {
                 var due = recent.Where(x => x.PublishedAt > (p.NoticesSince ?? oldest) && !p.NotifiedPosts.Contains(x.Id)
@@ -392,16 +410,31 @@ public static class Digests
             var period = p.Frequency == DigestFrequency.Daily ? TimeSpan.FromDays(1) : TimeSpan.FromDays(7);
             if (p.LastSentAt is { } last && now - last < period) continue;
             var since = p.LastSentAt ?? now - period;
-            var posts = (await PostRules.VisibleAsync(db, p.TenantId!, now, ct))
-                .Where(x => x.PublishedAt > since && (p.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
-            p.LastSentAt = now;
-            if (posts.Count == 0) continue;
+            // A post about no service in particular is about the whole platform: everyone gets it, whatever services they chose.
+            var posts = (await PostRules.WithoutBody(PostRules.Visible(db, p.TenantId!, now).Where(x => x.PublishedAt > since)).ToListAsync(ct))
+                .Where(x => (p.Services.Count == 0 || x.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
+            if (posts.Count == 0)
+            {
+                p.LastSentAt = now;
+                await db.SaveChangesAsync(ct);
+                continue;
+            }
             var lines = string.Join("\n", posts.Select(x => "• " + x.Title.Resolve(p.Locale) + (x.ActBy is { } a ? " (" + text.Get(p.Locale, "email.digest.actBy", new Dictionary<string, string> { ["date"] = a.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }) + ")" : "")
                 + "\n  " + publicUrl.TrimEnd('/') + "/messages/" + x.Id));
             var args = new Dictionary<string, string> { ["count"] = posts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["posts"] = lines, ["link"] = publicUrl.TrimEnd('/') + "/messages" };
-            if (await email.SendAsync(p.TenantId!, [p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.digest.subject", args), text.Get(p.Locale, "email.digest.body", args), ct)) sent++;
+            if (await email.SendAsync(p.TenantId!, [p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.digest.subject", args), text.Get(p.Locale, "email.digest.body", args), ct))
+            {
+                p.LastSentAt = now;
+                sent++;
+            }
+            else
+            {
+                // Not sent: the same posts go with the next run, so the start of the period stays where it was.
+                p.LastSentAt = now - since < period + GiveUpAfter ? since : now;
+            }
+            // Person by person: a run that stops halfway does not send the same digest again.
+            await db.SaveChangesAsync(ct);
         }
-        await db.SaveChangesAsync(ct);
         return sent;
     }
 }

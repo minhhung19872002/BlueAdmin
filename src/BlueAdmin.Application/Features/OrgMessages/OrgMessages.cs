@@ -68,7 +68,7 @@ public static class OrgMessageRules
 public sealed record OrgMessageDto(Guid Id, IReadOnlyDictionary<string, string> Title, IReadOnlyDictionary<string, string> Body, IReadOnlyDictionary<string, string> ButtonText,
     string? ButtonUrl, IReadOnlyList<string> Products, IReadOnlyList<OrgMessageGroup> Groups, DateTimeOffset StartAt, DateTimeOffset EndAt, bool Urgent, string Status,
     string? AuthorName, DateTimeOffset CreatedAt, string? DecidedByName, DateTimeOffset? DecidedAt, string? DecisionNote, int Shown, int Clicked, int Dismissed,
-    string Objective, int RepeatDays);
+    string Objective, int RepeatDays, DateTimeOffset UpdatedAt);
 
 public sealed record OrgMessageProduct(string Product, bool ShowsMessages, DateTimeOffset? LastReadAt);
 
@@ -98,7 +98,7 @@ public sealed class GetOrgMessagesHandler(IBlueAdminDb db, ICurrentAdmin admin, 
                 var c = counts.GetValueOrDefault(m.Id);
                 return new OrgMessageDto(m.Id, m.Title, m.Body, m.ButtonText, m.ButtonUrl, m.Products, m.Groups, m.StartAt, m.EndAt, m.Urgent, OrgMessageRules.Status(m, now),
                     m.AuthorName, m.CreatedAt, m.DecidedByName, m.DecidedAt, m.DecisionNote, c?.Shown ?? 0, c?.Clicked ?? 0, c?.Dismissed ?? 0,
-                    m.Objective, m.RepeatDays);
+                    m.Objective, m.RepeatDays, m.UpdatedAt ?? m.CreatedAt);
             }).ToList(),
             Systems.Products.Select(p => new OrgMessageProduct(p, readers.TryGetValue(p, out var at) && now - at < OrgMessageRules.ReaderIsLive, readers.TryGetValue(p, out var last) ? last : null)).ToList(),
             admin.Has(Permission.OrgMessagesWrite), admin.Has(Permission.OrgMessagesApprove));
@@ -108,9 +108,9 @@ public sealed class GetOrgMessagesHandler(IBlueAdminDb db, ICurrentAdmin admin, 
 /// <summary>Saves a draft: new without an id, otherwise one that was not sent for approval or was sent back.</summary>
 public sealed record SaveOrgMessage(Guid? Id, IReadOnlyDictionary<string, string>? Title, IReadOnlyDictionary<string, string>? Body, IReadOnlyDictionary<string, string>? ButtonText,
     string? ButtonUrl, IReadOnlyList<string>? Products, IReadOnlyList<OrgMessageGroup>? Groups, DateTimeOffset StartAt, DateTimeOffset EndAt, bool Urgent,
-    string? Objective = null, int RepeatDays = 0) : IRequest<Guid>;
+    string? Objective = null, int RepeatDays = 0, [property: System.Text.Json.Serialization.JsonIgnore] string? IfMatch = null) : IRequest<Guid>, IRetryOnConflict;
 
-public sealed class SaveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<SaveOrgMessage, Guid>
+public sealed class SaveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ICurrentSessionId session) : IRequestHandler<SaveOrgMessage, Guid>
 {
     public async Task<Guid> Handle(SaveOrgMessage r, CancellationToken ct)
     {
@@ -135,11 +135,14 @@ public sealed class SaveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         {
             m = await db.OrgMessages.FirstOrDefaultAsync(x => x.Id == id && x.TenantId == admin.TenantId && x.DeletedAt == null, ct) ?? throw AppException.NotFound("org_message_not_found");
             if (!OrgMessageRules.Editable(m, clock.UtcNow)) throw AppException.Conflict("org_message_not_editable");
+            Versions.Check(r.IfMatch, m.UpdatedAt ?? m.CreatedAt);
         }
         else
         {
+            var newId = session.NewRowId("orgMessage");
+            if (await db.OrgMessages.AnyAsync(x => x.Id == newId, ct)) return newId;
             if (await db.OrgMessages.CountAsync(x => x.TenantId == admin.TenantId && x.DeletedAt == null, ct) >= OrgMessageRules.MaxMessages) throw AppException.Conflict("too_many_org_messages");
-            m = new OrgMessage { TenantId = admin.TenantId, CreatedBy = admin.Sub, AuthorName = admin.DisplayName };
+            m = new OrgMessage { Id = newId, TenantId = admin.TenantId, CreatedBy = admin.Sub, AuthorName = admin.DisplayName };
             db.OrgMessages.Add(m);
         }
         (m.Title, m.Body, m.ButtonText, m.ButtonUrl, m.Products, m.Groups) = (title, body, button, url, products, groups);
@@ -162,7 +165,7 @@ public enum OrgMessageStep
 }
 
 /// <summary>Moves a message on. Whoever may approve skips the queue with their own submission.</summary>
-public sealed record MoveOrgMessage(Guid Id, OrgMessageStep Step, string? Note = null) : IRequest<Unit>;
+public sealed record MoveOrgMessage(Guid Id, OrgMessageStep Step, string? Note = null) : IRequest<Unit>, IRetryOnConflict;
 
 public sealed class MoveOrgMessageHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<MoveOrgMessage, Unit>
 {

@@ -57,6 +57,7 @@ public enum ComponentStatus
 
 public sealed class IncidentUpdate
 {
+    public Guid? Id { get; set; }
     public DateTimeOffset At { get; set; }
     public LocalizedText Text { get; set; } = new();
     public IncidentStatus Status { get; set; }
@@ -82,6 +83,9 @@ public sealed class Incident : Entity
 
     /// <summary>When an operator schedules it; not visible to tenants before.</summary>
     public DateTimeOffset? PublishAt { get; set; }
+
+    /// <summary>Scheduled, and nobody was emailed yet: the emails go when it becomes visible.</summary>
+    public bool NoticePending { get; set; }
 
     public static bool IsClosed(IncidentStatus status) => status is IncidentStatus.Resolved or IncidentStatus.PostIncidentReport or IncidentStatus.FalsePositive;
 

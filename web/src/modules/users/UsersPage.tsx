@@ -10,6 +10,7 @@ import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
 import { ExportButton } from '../../components/ExportButton';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { ListCut } from '../../components/ListCut';
 import { pickerText } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
 import { savedColumns } from '../../lib/savedColumns';
@@ -88,7 +89,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     view, search, orderBy, top: 50, cursor, domain, location: country || undefined, role: roleFilter,
     department: department || undefined, jobTitle: jobTitle || undefined, source, office: office || undefined, signIn, sku: heldSku,
   });
-  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location: country, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
+  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location: country, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}), ...(roleFilter ? { role: roleFilter } : {}) }).toString();
   // Someone picked who has left the list since (deleted from their panel, say) is no longer counted or acted on.
   const seen = list.data?.users.ok ? new Set((list.data.users.value ?? []).map((u) => u.id)) : undefined;
   const selected = seen ? picked.filter((id) => seen.has(id)) : picked;
@@ -119,7 +120,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       office: office || null, signIn: signIn ?? null, sku: heldSku ?? null,
     };
     try {
-      const saved = filterForm.id ? await savedFilters.update.mutateAsync({ id: filterForm.id, ...body }) : await savedFilters.create.mutateAsync(body);
+      const saved = filterForm.id ? await savedFilters.update.mutateAsync({ id: filterForm.id, updatedAt: activeFilter?.updatedAt ?? null, ...body }) : await savedFilters.create.mutateAsync(body);
       setActiveFilter(saved);
       setFilterForm(null);
       void message.success(t('users.filters.saved', { name: saved.name }));
@@ -574,6 +575,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       </Space>
       {data && !data.ok && <SourceState result={data} systemName={t(`systems.${data.system}`)} onRetry={() => void list.refetch()} />}
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <ListCut show={list.data?.more} text={t('users.cut', { count: rows.length })} />
       {/* Scrolls in a wrapper, not with scroll.x: Ant Design would copy "select all" into a hidden measuring row (axe aria-hidden-focus). */}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<UserRow>
@@ -582,7 +584,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           loading={list.isFetching}
           columns={cols}
           dataSource={rows}
-          pagination={false}
+          // Priority accounts, license errors and mailboxes without a license come whole, thousands perhaps: those are paged here.
+          pagination={cursors.length === 1 && !list.data?.nextCursor ? { pageSize: 50, hideOnSinglePage: true, showSizeChanger: false } : false}
           rowSelection={selection}
           // Nothing is claimed when the list did not come (said above).
           locale={list.isError || (data && !data.ok) ? { emptyText: '–' } : undefined}

@@ -32,6 +32,8 @@ export interface UserList {
   users: Source<UserRow[]>;
   nextCursor: string | null;
   count: number | null;
+  /** There are more people, and no next page to reach them. */
+  more: boolean;
 }
 
 export interface Capability {
@@ -398,7 +400,7 @@ export function useUserFilters(enabled = true) {
   return {
     list,
     create: useMutation({ mutationFn: (v: UserFilterInput) => http.post<UserFilter>('/api/users/filters', v), onSuccess: refresh }),
-    update: useMutation({ mutationFn: ({ id, ...v }: UserFilterInput & { id: string }) => http.put<UserFilter>(`/api/users/filters/${encodeURIComponent(id)}`, v), onSuccess: refresh }),
+    update: useMutation({ mutationFn: ({ id, updatedAt, ...v }: UserFilterInput & Pick<UserFilter, 'id' | 'updatedAt'>) => http.put<UserFilter>(`/api/users/filters/${encodeURIComponent(id)}`, v, updatedAt ?? undefined), onSettled: refresh }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/filters/${encodeURIComponent(id)}`), onSuccess: refresh }),
   };
 }
@@ -411,8 +413,8 @@ export function useUserTemplates(enabled = true) {
     list: useQuery({ queryKey: ['userTemplates'], queryFn: ({ signal }) => http.get<UserTemplate[]>('/api/users/templates', signal), enabled }),
     create: useMutation({ mutationFn: (v: UserTemplateInput) => http.post<UserTemplate>('/api/users/templates', v), onSuccess: refresh }),
     update: useMutation({
-      mutationFn: ({ id, ...v }: UserTemplateInput & { id: string }) => http.put<UserTemplate>(`/api/users/templates/${encodeURIComponent(id)}`, v),
-      onSuccess: refresh,
+      mutationFn: ({ id, updatedAt, ...v }: UserTemplateInput & Pick<UserTemplate, 'id' | 'updatedAt'>) => http.put<UserTemplate>(`/api/users/templates/${encodeURIComponent(id)}`, v, updatedAt ?? undefined),
+      onSettled: refresh,
     }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/templates/${encodeURIComponent(id)}`), onSuccess: refresh }),
   };
@@ -474,10 +476,10 @@ export function useUserMutations() {
         http.put<LicenseAssignment[]>(`/api/users/${encodeURIComponent(v.id)}/licenses/${encodeURIComponent(v.sku)}`, { disabledPlans: v.disabledPlans }),
       onSuccess: (_, v) => refresh(v.id),
     }),
-    bulk: useMutation({ mutationFn: (body: { action: string; userIds: string[]; sku?: string; disabledPlans?: string[]; fromSku?: string; domain?: string }) => http.post<Operation>('/api/users/bulk', body) }),
+    bulk: useMutation({ mutationFn: (body: { action: string; userIds: string[]; sku?: string; disabledPlans?: string[]; fromSku?: string; domain?: string }) => http.once<Operation>('/api/users/bulk', body) }),
     validateImport: useMutation({
       mutationFn: (body: { csv?: string; rows?: ImportRow[] }) => http.post<{ rows: ImportRow[]; issues: ImportIssue[] }>('/api/users/import/validate', body),
     }),
-    runImport: useMutation({ mutationFn: (rows: ImportRow[]) => http.post<Operation>('/api/users/import', { rows }) }),
+    runImport: useMutation({ mutationFn: (rows: ImportRow[]) => http.once<Operation>('/api/users/import', { rows }) }),
   };
 }

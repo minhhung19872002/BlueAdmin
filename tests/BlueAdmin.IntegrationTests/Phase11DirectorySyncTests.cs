@@ -23,7 +23,13 @@ public sealed class Phase11DirectorySyncTests(BlueAdminFixture fx)
             new JsonObject
             {
                 ["id"] = "a1", ["name"] = "Office LDAP", ["kind"] = "agent", ["enabled"] = true, ["passThrough"] = true, ["online"] = true,
-                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"), ["lastSyncReport"] = new JsonObject { ["created"] = 2, ["updated"] = 5, ["errors"] = 0 },
+                ["lastUsedAt"] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"), ["lastSyncReport"] = new JsonObject
+                {
+                    ["mode"] = "delta", ["startedAt"] = DateTimeOffset.UtcNow.AddMinutes(-2).ToString("O"), ["finishedAt"] = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("O"), ["intervalSeconds"] = 900,
+                    ["users"] = new JsonObject { ["read"] = 9, ["created"] = 2, ["updated"] = 5, ["unchanged"] = 1, ["disabled"] = 0, ["failed"] = 1 },
+                    ["groups"] = new JsonObject { ["read"] = 1, ["created"] = 0, ["updated"] = 0, ["unchanged"] = 1, ["failed"] = 0 },
+                    ["errors"] = new JsonArray("user ann@acme.test: no mail"),
+                },
                 ["createdAt"] = DateTimeOffset.UtcNow.AddDays(-3).ToString("O"),
             },
         ];
@@ -43,7 +49,7 @@ public sealed class Phase11DirectorySyncTests(BlueAdminFixture fx)
             var d = await reader.GetJsonAsync<JsonElement>("/api/health/directory-sync");
             var clients = d.GetProperty("provisioning").GetProperty("value").GetProperty("clients");
             clients.GetArrayLength().Should().Be(2);
-            clients[1].GetProperty("lastSyncReport").GetProperty("updated").GetInt32().Should().Be(5);
+            clients[1].GetProperty("lastSyncReport").GetProperty("users").GetProperty("updated").GetInt32().Should().Be(5);
             var idp = d.GetProperty("federation").GetProperty("value").GetProperty("providers")[0];
             idp.GetProperty("domains")[0].GetString().Should().Be("fed.acme.test");
             idp.GetProperty("certificates")[0].GetProperty("notAfter").GetDateTimeOffset().Should().BeAfter(DateTimeOffset.UtcNow);

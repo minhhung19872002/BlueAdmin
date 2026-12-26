@@ -198,10 +198,10 @@ function SupportCard() {
   const q = useSupportList(false, { status: 'open' });
   if (q.isPending) return <Spin />;
   if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
-  const waiting = q.data.filter((r) => r.status === 'WaitingCustomer').length;
+  const waiting = q.data.items.filter((r) => r.status === 'WaitingCustomer').length;
   return (
     <Space orientation="vertical">
-      <Big value={q.data.length} label={t('home.cards.support.open', { count: q.data.length })} />
+      <Big value={q.data.more ? `${q.data.items.length}+` : q.data.items.length} label={t('home.cards.support.open', { count: q.data.items.length })} />
       {waiting > 0 && <Tag color="warning">{t('home.cards.support.waiting', { count: waiting })}</Tag>}
       <Link to="/support">{t('support.new')}</Link>
     </Space>

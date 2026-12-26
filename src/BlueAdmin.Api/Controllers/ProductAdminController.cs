@@ -197,5 +197,5 @@ public sealed class SettingsController(ISender mediator) : ControllerBase
 
     [HttpPut("profile/prefs")]
     [RequirePermission(Permission.OrgProfileWrite)]
-    public Task<OrgProfileDto> UpdatePrefs([FromBody] UpdateOrgPrefs body, CancellationToken ct) => mediator.Send(body, ct);
+    public Task<OrgProfileDto> UpdatePrefs([FromBody] UpdateOrgPrefs body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => mediator.Send(body with { IfMatch = ifMatch }, ct);
 }

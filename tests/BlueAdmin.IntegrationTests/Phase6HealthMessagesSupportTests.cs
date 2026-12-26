@@ -453,6 +453,17 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         using var op = await fx.SignInAsync(fx.Operator);
         var title = Unique("Digest ");
         await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new { title = new Dictionary<string, string> { ["en"] = title }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PreventOrFix" });
+        // A digest the relay refuses is not lost: its posts go with the next run.
+        fx.Emails.Refuses = title;
+        try
+        {
+            await fx.RunJobAsync<DigestJob>(j => j.RunAsync(default));
+        }
+        finally
+        {
+            fx.Emails.Refuses = null;
+        }
+        fx.Emails.To("team@acme.test").Should().NotContain(m => m.Body.Contains(title, StringComparison.Ordinal));
         await fx.RunJobAsync<DigestJob>(j => j.RunAsync(default));
         fx.Emails.To("team@acme.test").Should().Contain(m => m.Body.Contains(title, StringComparison.Ordinal));
         var before = fx.Emails.To("team@acme.test").Count();
@@ -663,6 +674,9 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
                 ((int)refused.StatusCode).Should().Be(status, slug);
                 (await Json(refused)).GetProperty("code").GetString().Should().Be(code);
             }
+            var missing = await op.SendAsync(HttpMethod.Put, "/api/operator/tenants/gone/slug", new { slug = "new-" + tid });
+            missing.StatusCode.Should().Be(HttpStatusCode.NotFound, "the organization is not there; the call is");
+            (await Json(missing)).GetProperty("code").GetString().Should().Be("tenant_not_found");
             var renamed = await op.SendAsync(HttpMethod.Put, path, new { slug = "New-" + tid });
             renamed.StatusCode.Should().Be(HttpStatusCode.OK);
             (await Json(renamed)).GetProperty("formerSlugs")[0].GetString().Should().Be(tid);

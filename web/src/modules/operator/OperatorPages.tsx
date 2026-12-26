@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, List, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, List, Modal, Row, Segmented, Select, Space, Spin, Statistic, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import {
   useOperatorIncidentActions,
+  useOperatorIncident,
   useOperatorIncidents,
   useOperatorPostActions,
   useOperatorPosts,
@@ -20,6 +21,7 @@ import {
 import { ErrorView } from '../../components/Pages';
 import { TenantList, TenantPicker } from './Tenants';
 import { errorText } from '../../components/Gated';
+import { ListCut } from '../../components/ListCut';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { formatDate } from '../../lib/format';
@@ -210,7 +212,8 @@ export function OperatorSupportPage({ me }: { me: Me }) {
         </Space>
       </Space>
       <Loaded query={list}>
-        <SupportTable me={me} operator rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />
+        <ListCut show={list.data?.more} text={t('operator.cutRequests', { count: list.data?.items.length })} />
+        <SupportTable me={me} operator rows={list.data?.items ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />
       </Loaded>
       {id && <SupportThread me={me} id={id} operator onClose={() => navigate('/operator/support')} />}
     </div>
@@ -271,7 +274,8 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
     });
   const text = (en: string, vi?: string): Record<string, string> => (vi ? { en, vi } : { en });
   const rows = (view === 'open' ? list.data?.open : list.data?.history) ?? [];
-  const shown = [...(list.data?.open ?? []), ...(list.data?.history ?? [])].find((i) => i.id === openId);
+  const opened = useOperatorIncident(openId);
+  const shown = opened.data;
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
@@ -289,7 +293,9 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
       <Loaded query={list}>
       <IncidentTable me={me} rows={rows} loading={list.isFetching} label={t(`health.${view}`)} service={(v) => t(`systems.${v}`)} showTenants onOpen={(i) => setOpenId(i.id)} />
       </Loaded>
-      <Drawer open={!!shown} size={640} title={shown?.title} onClose={() => setOpenId(null)} destroyOnHidden>
+      <Drawer open={!!openId} size={640} title={shown?.title ?? t(opened.isError ? 'error.title' : 'app.loading')} onClose={() => setOpenId(null)} destroyOnHidden>
+        {openId && opened.isPending && <Spin />}
+        {opened.isError && !shown && <ErrorView error={opened.error} onRetry={() => void opened.refetch()} />}
         {shown && (
           <>
             {shown.isOpen && (
@@ -445,11 +451,12 @@ export function OperatorPostsPage({ me }: { me: Me }) {
         </Space>
       </div>
       <Loaded query={list}>
+      <ListCut show={list.data?.more} text={t('operator.cutPosts', { count: list.data?.items.length })} />
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<OperatorPost>
         rowKey="id"
         loading={list.isFetching}
-        dataSource={list.data ?? []}
+        dataSource={list.data?.items ?? []}
         columns={[
           {
             title: t('operator.col.title'),
@@ -516,7 +523,8 @@ export function OperatorPostsPage({ me }: { me: Me }) {
           onFinish={(v) =>
             void actions.save
               .mutateAsync({
-                id: editing === 'new' || editing === null ? undefined : editing.id,
+                id: was?.id,
+                updatedAt: was?.updatedAt,
                 body: {
                   title: pair(v.titleEn, v.titleVi),
                   body: pair(v.bodyEn, v.bodyVi),

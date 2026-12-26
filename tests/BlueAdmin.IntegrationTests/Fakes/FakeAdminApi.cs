@@ -13,9 +13,9 @@ namespace BlueAdmin.IntegrationTests.Fakes;
 internal static class FakeAdminApi
 {
     private static readonly string[] UserWriters = ["GLOBAL_ADMIN", "USER_ADMIN"];
-    private static readonly string[] RoleReaders = ["GLOBAL_ADMIN", "GLOBAL_READER", "PRIVILEGED_ROLE_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN"];
+    private static readonly string[] RoleReaders = ["GLOBAL_ADMIN", "GLOBAL_READER", "PRIVILEGED_ROLE_ADMIN", "USER_ADMIN", "HELPDESK_ADMIN", "SECURITY_READER"];
     private static readonly string[] RoleWriters = ["GLOBAL_ADMIN", "PRIVILEGED_ROLE_ADMIN"];
-    private static readonly string[] OrgUnitWriters = ["GLOBAL_ADMIN", "PRIVILEGED_ROLE_ADMIN", "USER_ADMIN"];
+    private static readonly string[] OrgUnitWriters = ["GLOBAL_ADMIN"];
     private static readonly string[] BlueIdRoles =
         ["GLOBAL_ADMIN", "GLOBAL_READER", "USER_ADMIN", "HELPDESK_ADMIN", "GROUPS_ADMIN", "LICENSE_ADMIN", "BILLING_ADMIN", "DOMAIN_ADMIN", "PRIVILEGED_ROLE_ADMIN", "SECURITY_ADMIN"];
 
@@ -23,7 +23,7 @@ internal static class FakeAdminApi
     internal static string Uuid(string seed) => new Guid(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seed))[..16]).ToString("D");
 
     private static readonly string[] GroupWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "GROUPS_ADMIN"];
-    private static readonly string[] GroupReaders = [.. GroupWriters, "GLOBAL_READER"];
+    private static readonly string[] GroupReaders = [.. GroupWriters, "GLOBAL_READER", "SECURITY_READER"];
     private static readonly string[] LicenseWriters = ["GLOBAL_ADMIN", "USER_ADMIN", "LICENSE_ADMIN"];
     /// <summary>directory.users.security: not USER_ADMIN (contract 1.46).</summary>
     private static readonly string[] UserSecurity = ["GLOBAL_ADMIN", "HELPDESK_ADMIN", "SECURITY_ADMIN"];
@@ -67,7 +67,8 @@ internal static class FakeAdminApi
         var read = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method);
         if (!scopes.Contains("admin.readwrite") && !(read && scopes.Contains("admin.read"))) return (null, Fail(403, "insufficient_scope"));
         if (!blueId.Data.Users.TryGetValue(jwt.Subject, out var user) || !user.AccountEnabled || user.DeletedAt is not null) return (null, Fail(401, "unauthorized"));
-        if (roles is not null && !user.AdminRoles.Any(roles.Contains)) return (null, Fail(403, "forbidden"));
+        // SECURITY_READER reads what a SECURITY_ADMIN reads.
+        if (roles is not null && !user.AdminRoles.Any(r => roles.Contains(r) || (read && r == "SECURITY_READER" && roles.Contains("SECURITY_ADMIN")))) return (null, Fail(403, "forbidden"));
         return (new Caller(user, jwt.GetClaim("tid").Value), null);
     }
 
@@ -272,7 +273,7 @@ internal static class FakeAdminApi
         });
         a.MapGet("/audit-logs", async (HttpContext ctx) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, [.. RoleReaders, "SECURITY_ADMIN", "REPORTS_READER", "COMPLIANCE_ADMIN"]);
+            var (c, err) = await AuthAsync(ctx, blueId, [.. RoleReaders, "SECURITY_ADMIN", "REPORTS_READER", "COMPLIANCE_ADMIN", "AUDIT_READER"]);
             if (c is null) return err!;
             var q = ctx.Request.Query;
             var from = q.TryGetValue("from", out var f) ? DateTimeOffset.Parse(f!, System.Globalization.CultureInfo.InvariantCulture) : DateTimeOffset.MinValue;
@@ -646,12 +647,12 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             var role = b.GetProperty("role").GetString()!;
-            if (!BlueIdRoles.Contains(role)) return Fail(400, "role_unknown");
+            if (!BlueIdRoles.Contains(role)) return Fail(400, "admin_role_unknown", "role");
             if (Target(blueId, c, b.GetProperty("userId").GetString()!) is not { } u) return Fail(404, "user_not_found");
             if (b.TryGetProperty("scope", out var scope) && scope.GetString() == "ORG_UNIT")
             {
                 // Roles that can be limited to a unit (admin-roles scopes ["TENANT", "ORG_UNIT"]).
-                if (role is not ("USER_ADMIN" or "HELPDESK_ADMIN" or "GROUPS_ADMIN" or "LICENSE_ADMIN")) return Fail(400, "scope_not_allowed");
+                if (role is not ("USER_ADMIN" or "HELPDESK_ADMIN" or "GROUPS_ADMIN" or "LICENSE_ADMIN")) return Fail(400, "admin_role_tenant_only", "scope");
                 var ou = b.GetProperty("orgUnitId").GetString()!;
                 if (!(blueId.Data.OrgUnits.TryGetValue(ou, out var unit) && unit.TenantId == c.Tid)) return Fail(404, "org_unit_not_found");
                 if (u.ScopedAdminRoles.Contains((role, ou))) return Fail(409, "role_already_assigned");
@@ -680,7 +681,7 @@ internal static class FakeAdminApi
                         u.ScopedAdminRoles.Remove(sr);
                         return Ok(new { });
                     }
-            return Fail(404, "role_assignment_not_found");
+            return Fail(404, "role_not_assigned");
         });
         string? ResourceOf(string resourceId) => blueId.ProductResources.Keys.FirstOrDefault(r => Uuid(r) == resourceId);
         a.MapGet("/app-role-assignments", async (HttpContext ctx) =>
@@ -705,9 +706,9 @@ internal static class FakeAdminApi
             string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             Dictionary<string, List<string>>? roles = S("userId") is { } uid ? Target(blueId, c, uid)?.AppRoles
                 : S("groupId") is { } gid && blueId.Data.Groups.TryGetValue(gid, out var g) && g.TenantId == c.Tid ? g.AppRoles : null;
-            if (roles is null) return Fail(404, "principal_not_found");
+            if (roles is null) return Fail(404, S("userId") is null ? "group_not_found" : "user_not_found");
             var list = roles.TryGetValue(res, out var l) ? l : roles[res] = [];
-            if (assign == list.Contains(role)) return Fail(assign ? 409 : 404, assign ? "role_already_assigned" : "role_assignment_not_found");
+            if (assign == list.Contains(role)) return Fail(assign ? 409 : 404, assign ? "role_already_assigned" : "role_not_assigned");
             if (assign) list.Add(role); else list.Remove(role);
             return Ok(new { });
         }
@@ -721,7 +722,7 @@ internal static class FakeAdminApi
             var filter = FakeDirectoryApi.GroupFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
             var all = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid && InUnits(c, g)).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
-            var (page, next) = FakeDirectoryApi.Paginate(all, int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100, ctx.Request.Query["cursor"]);
+            var (page, next) = FakeDirectoryApi.Paginate(all, int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100, ctx.Request.Query["cursor"], blueId.Data.EndlessLists);
             return Ok(new { items = page.Select(FakeDirectoryApi.GroupJson), nextCursor = next });
         });
         // Contract 1.48 (B-40).
@@ -752,7 +753,7 @@ internal static class FakeAdminApi
         a.MapGet("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
             Task.FromResult(Ok(g.Members.Select(m => FakeDirectoryApi.Member(blueId.Data, m.Type, m.Id)).ToList()))));
         a.MapGet("/groups/{id}/owners", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
-            Task.FromResult(Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()))));
+            Task.FromResult(g.OwnersBroken ? Fail(500, "internal_error") : Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()))));
         a.MapPost("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupWriters, async g =>
         {
             var (c, _) = await UserAuthAsync(ctx, blueId, GroupWriters);
@@ -778,7 +779,7 @@ internal static class FakeAdminApi
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var mail = S("mail");
-            if (mail is not null && blueId.Data.Groups.Values.Any(g => string.Equals(g.Mail, mail, StringComparison.OrdinalIgnoreCase))) return Fail(409, "mail_taken");
+            if (mail is not null && blueId.Data.Groups.Values.Any(g => string.Equals(g.Mail, mail, StringComparison.OrdinalIgnoreCase))) return Fail(409, "group_mail_taken");
             // admin-v1 CreateGroup: visibility is a non-nullable enum (BlueID dev answers null with 400 bad_request).
             if (b.TryGetProperty("visibility", out var vis) && vis.ValueKind == JsonValueKind.Null) return Fail(400, "bad_request");
             var unit = S("orgUnitId");
@@ -803,11 +804,13 @@ internal static class FakeAdminApi
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             foreach (var p in b.EnumerateObject())
             {
-                var v = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+                // null leaves a field alone, "" clears it.
+                if (p.Value.ValueKind != JsonValueKind.String) continue;
+                var v = p.Value.GetString();
                 switch (p.Name)
                 {
                     case "displayName": g.DisplayName = v!; break;
-                    case "description": g.Description = v; break;
+                    case "description": g.Description = v is { Length: > 0 } ? v : null; break;
                     case "visibility": g.Visibility = v ?? "PUBLIC"; break;
                     case "dynamicRule": g.DynamicRule = v; break;
                     case "mail":
@@ -881,7 +884,7 @@ internal static class FakeAdminApi
             if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             var userId = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetString()!;
             if (!blueId.Data.Users.TryGetValue(userId, out var u) || u.TenantId != c.Tid || !InUnits(c, u)) return Fail(404, "user_not_found");
-            if (g.Owners.Contains(userId)) return Fail(409, "owner_already_exists");
+            if (g.Owners.Contains(userId)) return Fail(409, "owner_exists");
             g.Owners.Add(userId);
             return Ok(new { });
         });
@@ -906,7 +909,7 @@ internal static class FakeAdminApi
             if (!blueId.Data.Groups.TryGetValue(id, out var g) || g.TenantId != c.Tid || !InUnits(c, g)) return Fail(404, "group_not_found");
             var body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             var sku = body.GetProperty("sku").GetString()!;
-            if (!blueId.Data.Tenants[c.Tid].Seats.ContainsKey(sku)) return Fail(422, "license_not_purchased");
+            if (!blueId.Data.Tenants[c.Tid].Seats.ContainsKey(sku)) return Fail(409, "license_seats_exhausted");
             if (g.Licenses.Contains(sku)) return Fail(409, "license_already_assigned");
             if (blueId.Data.DisabledPlans(c.Tid, sku, body) is not { } off) return Fail(400, "service_plan_unknown", "disabledPlans");
             g.Licenses.Add(sku);
@@ -1014,27 +1017,11 @@ internal static class FakeAdminApi
         a.MapMethods("/users/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
         {
             var body = await ReadAsync(ctx);
-            // OpenAPI UserPatch has no other property; null leaves a field alone, "" clears it.
-            foreach (var p in body.EnumerateObject())
-            {
-                if (p.Name is not ("displayName" or "jobTitle" or "department" or "givenName" or "familyName" or "businessPhone" or "office")) return Fail(400, "validation_failed", p.Name);
-            }
+            if (FakeDirectoryApi.ProfilePatchError(body) is { } wrong) return wrong;
             return await UserAction(ctx, blueId, id, UserWriters, u =>
             {
-                foreach (var p in body.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String))
-                {
-                    var v = p.Value.GetString() is { Length: > 0 } text ? text : null;
-                    switch (p.Name)
-                    {
-                        case "displayName": u.DisplayName = v ?? u.DisplayName; break;
-                        case "jobTitle": u.JobTitle = v; break;
-                        case "department": u.Department = v; break;
-                        case "office": u.Office = v; break;
-                        case "givenName": u.GivenName = v; break;
-                        case "familyName": u.FamilyName = v; break;
-                        default: u.BusinessPhone = v; break;
-                    }
-                }
+                // null leaves a field alone, "" clears it.
+                foreach (var p in body.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String)) FakeDirectoryApi.PatchProfile(u, p);
                 u.Version++;
                 return UserJson(u);
             });
@@ -1100,7 +1087,7 @@ internal static class FakeAdminApi
             var days = (await ReadAsync(ctx)).TryGetProperty("expiresInDays", out var d) ? d.GetInt32() : 0;
             if (days is < 1 or > 365) return Fail(400, "validation_failed", "expiresInDays");
             var g = Target(blueId, c, id);
-            if (g is null || g.AccountType != "GUEST") return Fail(404, "guest_not_found");
+            if (g is null || g.AccountType != "GUEST") return Fail(404, "user_not_found");
             g.GuestExpiresAt = DateTimeOffset.UtcNow.AddDays(days);
             return Ok(GuestJson(g));
         });
@@ -1110,7 +1097,7 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             var body = await ReadAsync(ctx);
             var email = body.GetProperty("email").GetString()!;
-            if (blueId.Data.Users.Values.Any(u => u.TenantId == c.Tid && u.DeletedAt is null && string.Equals(u.Upn, email, StringComparison.OrdinalIgnoreCase))) return Fail(409, "guest_exists", "email");
+            if (blueId.Data.Users.Values.Any(u => u.TenantId == c.Tid && u.DeletedAt is null && string.Equals(u.Upn, email, StringComparison.OrdinalIgnoreCase))) return Fail(409, "guest_already_invited");
             var name = body.TryGetProperty("displayName", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString()! : email.Split('@')[0];
             var guest = blueId.Data.AddUser(c.Tid, email, name);
             guest.AccountType = "GUEST";
@@ -1178,7 +1165,7 @@ internal static class FakeAdminApi
         });
         a.MapPut("/users/{id}/org-unit", async (HttpContext ctx, string id) =>
         {
-            var (c, err) = await AuthAsync(ctx, blueId, OrgUnitWriters);
+            var (c, err) = await AuthAsync(ctx, blueId, UserWriters);
             if (c is null) return err!;
             if (!blueId.Data.Users.TryGetValue(id, out var u) || u.TenantId != c.Tid) return Fail(404, "user_not_found");
             var body = await ReadAsync(ctx);
@@ -1542,7 +1529,7 @@ internal static class FakeAdminApi
             var body = await ReadAsync(ctx);
             string? Str(string name) => body.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
             var app = id is null ? new FakeEnterpriseApp { TenantId = c.Tid, Kind = "SAML" } : AppOf(c, id);
-            if (app is null || app.Kind != "SAML") return Fail(404, "app_not_found");
+            if (app is null || app.Kind != "SAML") return Fail(404, "application_not_found");
             var entityId = Str("entityId");
             var acs = Str("acsUrl");
             if (Str("metadataXml") is { } xml)
@@ -1554,11 +1541,11 @@ internal static class FakeAdminApi
             }
             if (string.IsNullOrEmpty(entityId)) return Fail(400, "validation_failed", "entityId");
             if (string.IsNullOrEmpty(acs)) return Fail(400, "validation_failed", "acsUrl");
-            if (blueId.EnterpriseApps.Values.Any(x => x.TenantId == c.Tid && x.Kind == "SAML" && x.EntityId == entityId && x.Id != app.Id)) return Fail(409, "entity_id_taken", "entityId");
+            if (blueId.EnterpriseApps.Values.Any(x => x.TenantId == c.Tid && x.Kind == "SAML" && x.EntityId == entityId && x.Id != app.Id)) return Fail(409, "saml_entity_taken");
             app.Name = Str("name") ?? app.Name;
             app.EntityId = entityId;
             app.AcsUrl = acs;
-            if (body.TryGetProperty("sloUrl", out var slo)) app.SloUrl = slo.ValueKind == System.Text.Json.JsonValueKind.String ? slo.GetString() : app.SloUrl;
+            if (body.TryGetProperty("sloUrl", out var slo)) app.SloUrl = slo.ValueKind == System.Text.Json.JsonValueKind.String ? (slo.GetString() is { Length: > 0 } url ? url : null) : app.SloUrl;
             app.AssignmentRequired = body.TryGetProperty("assignmentRequired", out var req) && req.GetBoolean();
             app.Enabled = !body.TryGetProperty("enabled", out var en) || en.GetBoolean();
             blueId.EnterpriseApps[app.Id] = app;
@@ -1571,7 +1558,7 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, appWriters);
             if (c is null) return err!;
-            if (AppOf(c, id) is not { Kind: "SAML" }) return Fail(404, "app_not_found");
+            if (AppOf(c, id) is not { Kind: "SAML" }) return Fail(404, "application_not_found");
             blueId.EnterpriseApps.TryRemove(id, out _);
             return Ok(new { });
         });
@@ -1579,7 +1566,7 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, appWriters);
             if (c is null) return err!;
-            if (AppOf(c, id) is not { Kind: "OIDC" } app) return Fail(404, "app_not_found");
+            if (AppOf(c, id) is not { Kind: "OIDC" } app) return Fail(404, "application_not_found");
             app.AssignmentRequired = (await ReadAsync(ctx)).GetProperty("required").GetBoolean();
             return Ok(new { });
         });
@@ -1587,7 +1574,7 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, appWriters);
             if (c is null) return err!;
-            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            if (AppOf(c, appId) is not { } app) return Fail(404, "application_not_found");
             var body = await ReadAsync(ctx);
             var url = body.GetProperty("targetUrl").GetString();
             var token = body.TryGetProperty("token", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.String ? t.GetString() : null;
@@ -1601,7 +1588,7 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, appWriters);
             if (c is null) return err!;
-            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            if (AppOf(c, appId) is not { } app) return Fail(404, "application_not_found");
             (app.ProvisioningUrl, app.ProvisioningToken, app.ProvisioningEnabled) = (null, null, false);
             return Ok(new { });
         });
@@ -1672,14 +1659,14 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, appReaders);
             if (c is null) return err!;
-            if (AppOf(c, appId) is not { Kind: "OIDC" } app) return Fail(404, "app_not_found");
+            if (AppOf(c, appId) is not { Kind: "OIDC" } app) return Fail(404, "application_not_found");
             return Ok(ListingDto(app.Listing));
         });
         a.MapPut("/applications/{appId}/listing", async (HttpContext ctx, string appId) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, appWriters);
             if (c is null) return err!;
-            if (AppOf(c, appId) is not { Kind: "OIDC" } app) return Fail(404, "app_not_found");
+            if (AppOf(c, appId) is not { Kind: "OIDC" } app) return Fail(404, "application_not_found");
             if (!app.MultiTenant) return Fail(422, "app_not_multitenant");
             var b = await ReadAsync(ctx);
             string? S(string k) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -1807,7 +1794,7 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             var body = await ReadAsync(ctx);
             var reason = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("reason", out var rv) && rv.ValueKind == JsonValueKind.String ? rv.GetString() : null;
-            if (reason is { Length: > 500 }) return Fail(400, "field_too_long", "reason");
+            if (reason is { Length: > 500 }) return Fail(400, "consent_request_reason_invalid", "reason");
             if (!blueId.ConsentRequests.TryGetValue(id, out var r) || r.TenantId != c.Tid) return Fail(404, "consent_request_not_found");
             if (r.Status != "PENDING") return Fail(409, "consent_request_decided");
             // Decided per application: every pending request for it is denied with the same reason.
@@ -1846,20 +1833,20 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, appReaders);
             if (c is null) return err!;
-            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            if (AppOf(c, appId) is not { } app) return Fail(404, "application_not_found");
             return Ok(app.Assignments.Select(kv => AppAssignment(kv.Key, kv.Value)).ToList());
         });
         a.MapPost("/enterprise-apps/{appId}/assignments", async (HttpContext ctx, string appId) =>
         {
             var (c, err) = await AuthAsync(ctx, blueId, appWriters);
             if (c is null) return err!;
-            if (AppOf(c, appId) is not { } app) return Fail(404, "app_not_found");
+            if (AppOf(c, appId) is not { } app) return Fail(404, "application_not_found");
             var body = await ReadAsync(ctx);
             var userId = body.TryGetProperty("userId", out var u) && u.ValueKind == System.Text.Json.JsonValueKind.String ? u.GetString() : null;
             var groupId = body.TryGetProperty("groupId", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.String ? g.GetString() : null;
             if (userId is not null && Target(blueId, c, userId) is null) return Fail(404, "user_not_found", "userId");
             if (groupId is not null && (!blueId.Data.Groups.TryGetValue(groupId, out var grp) || grp.TenantId != c.Tid)) return Fail(404, "group_not_found", "groupId");
-            if (app.Assignments.Values.Any(x => x.UserId == userId && x.GroupId == groupId)) return Fail(409, "already_assigned");
+            if (app.Assignments.Values.Any(x => x.UserId == userId && x.GroupId == groupId)) return Fail(409, "assignment_exists");
             var id = Guid.NewGuid().ToString();
             app.Assignments[id] = (userId, groupId);
             return Ok(AppAssignment(id, app.Assignments[id]));
@@ -1917,7 +1904,8 @@ internal static class FakeAdminApi
                 t.FormerSlugs.Remove(slug);
                 t.Slug = slug;
             }
-            return Ok(new { id = t.Id, name = t.Name, slug, formerSlugs = t.FormerSlugs });
+            // The tenant's page (contract 13.53): the names are inside "tenant", the former ones beside it.
+            return Ok(new { tenant = new { id = t.Id, name = t.Name, slug, status = "ACTIVE" }, domains = Array.Empty<object>(), formerSlugs = t.FormerSlugs });
         });
         a.MapGet("/connection-health", async (HttpContext ctx) =>
         {
@@ -2001,7 +1989,7 @@ internal static class FakeAdminApi
         if (c is null) return err!;
         var u = Target(blueId, c, id);
         if (u is null) return Fail(404, "user_not_found");
-        if (u.Id == c.User.Id) return Fail(400, "cannot_act_on_self");
+        if (u.Id == c.User.Id && ctx.Request.Path.Value!.EndsWith("/disable", StringComparison.Ordinal)) return Fail(422, "cannot_disable_self");
         u.UpdatedAt = DateTimeOffset.UtcNow;
         var done = act(u);
         // The change is made; a slow answer lets a test drop the caller in between.

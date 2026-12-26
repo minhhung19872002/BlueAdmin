@@ -159,6 +159,27 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_product_with_a_broken_report_loses_only_its_own_column_and_its_export_ends()
+    {
+        // Reports are kept per admin for some minutes: one of their own, so no other test sees the broken one.
+        var tag = "broken" + Guid.NewGuid().ToString("N")[..6];
+        using var admin = await fx.SignInAsync(fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, tag + "@acme.test", tag, "GLOBAL_ADMIN"));
+        fx.Chat.ActiveUsersBroken = true;
+        try
+        {
+            var merged = await admin.GetJsonAsync<JsonElement>("/api/reports/active-users?period=D7");
+            var series = merged.GetProperty("series").EnumerateArray().ToDictionary(s => s.GetProperty("product").GetString()!);
+            series["CHAT"].GetProperty("values").GetProperty("value").EnumerateArray().Should().OnlyContain(v => v.ValueKind == JsonValueKind.Null);
+            series["MAIL"].GetProperty("values").GetProperty("value").EnumerateArray().Should().OnlyContain(v => v.ValueKind == JsonValueKind.Number);
+            (await admin.GetAsync("/api/reports/CHAT/activeUsers.csv?period=D7")).StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        }
+        finally
+        {
+            fx.Chat.ActiveUsersBroken = false;
+        }
+    }
+
+    [Fact]
     public async Task Per_user_reports_conceal_names_by_org_setting_also_in_csv()
     {
         using var admin = await fx.SignInAsync(fx.GlobalAdmin);

@@ -27,10 +27,11 @@ public sealed class UsersController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.UsersRead, UnitScoped = true)]
     public async Task<IActionResult> Export([FromQuery] string view = UserViews.Active, [FromQuery] string? search = null, [FromQuery] string? columns = null,
         [FromQuery] string? domain = null, [FromQuery] string? location = null, [FromQuery] string? department = null, [FromQuery] string? jobTitle = null,
-        [FromQuery] string? source = null, [FromQuery] string? sku = null, [FromQuery] string? office = null, [FromQuery] string? signIn = null, CancellationToken ct = default)
+        [FromQuery] string? source = null, [FromQuery] string? sku = null, [FromQuery] string? office = null, [FromQuery] string? signIn = null, [FromQuery] string? role = null,
+        CancellationToken ct = default)
     {
         var csv = await mediator.Send(new ExportUsers(view, search, (columns ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), domain, location,
-            department, jobTitle, source, sku, office, signIn), ct);
+            department, jobTitle, source, sku, office, signIn, role), ct);
         return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"users-{sku ?? view}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
@@ -86,7 +87,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
 
     [HttpPut("templates/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]
-    public Task<UserTemplateDto> UpdateTemplate(Guid id, [FromBody] UserTemplateInput body, CancellationToken ct) => mediator.Send(new SaveUserTemplate(id, body), ct);
+    public Task<UserTemplateDto> UpdateTemplate(Guid id, [FromBody] UserTemplateInput body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => mediator.Send(new SaveUserTemplate(id, body, ifMatch), ct);
 
     [HttpDelete("templates/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]
@@ -116,7 +117,7 @@ public sealed class UsersController(ISender mediator) : ControllerBase
 
     [HttpPut("filters/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]
-    public Task<UserFilterDto> UpdateFilter(Guid id, [FromBody] UserFilterInput body, CancellationToken ct) => mediator.Send(new SaveUserFilter(id, body), ct);
+    public Task<UserFilterDto> UpdateFilter(Guid id, [FromBody] UserFilterInput body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) => mediator.Send(new SaveUserFilter(id, body, ifMatch), ct);
 
     [HttpDelete("filters/{id:guid}")]
     [RequirePermission(Permission.UsersWrite)]

@@ -47,7 +47,7 @@ export function UserUsageTab({ me, userId }: { me: Me; userId: string }) {
                       }))}
                     />
                   ) : (
-                    <Typography.Paragraph type="secondary">{t('users.usage.noRow')}</Typography.Paragraph>
+                    <Typography.Paragraph type="secondary">{t(r.partial ? 'users.usage.partial' : 'users.usage.noRow')}</Typography.Paragraph>
                   )}
                 </div>
               ))}

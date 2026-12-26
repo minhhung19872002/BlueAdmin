@@ -44,11 +44,93 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
         return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    public async Task<IAsyncDisposable?> TryLockAsync(string name, CancellationToken ct)
+    {
+        // A PostgreSQL session lock: the connection stays open until the lock is given back.
+        await Database.OpenConnectionAsync(ct);
+        var held = false;
+        try
+        {
+            held = await AdvisoryAsync("SELECT pg_try_advisory_lock(hashtextextended(@name, 0))", name, ct);
+        }
+        finally
+        {
+            if (!held) await Database.CloseConnectionAsync();
+        }
+        return held ? new HeldLock(this, name) : null;
+    }
+
+    public async Task<OrgPrefs> ChangeOrgPrefsAsync(string tenantId, string by, Action<OrgPrefs> change, CancellationToken ct)
+    {
+        ChangeTracker.Clear();
+        if (!await OrgPrefs.AnyAsync(o => o.TenantId == tenantId, ct))
+        {
+            OrgPrefs.Add(new OrgPrefs { TenantId = tenantId, CreatedBy = by });
+            try
+            {
+                await SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (IsConflict(ex))
+            {
+                // Another first save made it a moment ago.
+            }
+        }
+        return await Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            ChangeTracker.Clear();
+            await using var tx = await Database.BeginTransactionAsync(ct);
+            // The row lock makes the next change wait and read this one.
+            var row = (await OrgPrefs.FromSql($"SELECT * FROM prefs.org_prefs WHERE tenant_id = {tenantId} FOR UPDATE").ToListAsync(ct)).Single();
+            change(row);
+            await SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return row;
+        });
+    }
+
+    public bool IsConflict(Exception ex) => IsConflictError(ex);
+
+    public static bool IsConflictError(Exception ex) => ex is DbUpdateConcurrencyException
+        || ex is DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } };
+
+    public void Forget() => ChangeTracker.Clear();
+
+    private async Task<bool> AdvisoryAsync(string sql, string name, CancellationToken ct)
+    {
+        await using var cmd = Database.GetDbConnection().CreateCommand();
+        cmd.CommandText = sql;
+        var p = cmd.CreateParameter();
+        p.ParameterName = "name";
+        p.Value = name;
+        cmd.Parameters.Add(p);
+        return await cmd.ExecuteScalarAsync(ct) is true;
+    }
+
+    private sealed class HeldLock(BlueAdminDbContext db, string name) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            // A connection that broke took the lock with it.
+            if (db.Database.GetDbConnection().State == System.Data.ConnectionState.Open)
+                await db.AdvisoryAsync("SELECT pg_advisory_unlock(hashtextextended(@name, 0))", name, CancellationToken.None);
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    /// <summary>PostgreSQL's row version: saving a row someone else saved since it was read is refused, not written over theirs.</summary>
+    private static void RowVersion<T>(EntityTypeBuilder<T> e) where T : class => e.Property<uint>("RowVersion").HasColumnName("xmin").IsRowVersion();
+
+    /// <summary>PostgreSQL takes instants in UTC only; an offset is the caller's way of writing one.</summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder c) => c.Properties<DateTimeOffset>().HaveConversion<InUtc>();
+
+    private sealed class InUtc() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTimeOffset, DateTimeOffset>(v => v.ToUniversalTime(), v => v);
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Incident>(e =>
         {
             e.ToTable("incidents", "health");
+            RowVersion(e);
             e.Property(x => x.Service).HasMaxLength(16);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Classification).HasConversion<string>().HasMaxLength(16);
@@ -64,10 +146,13 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.ToTable("probe_results", "health");
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             e.HasIndex(x => new { x.Service, x.Component, x.CheckedAt });
+            // The last few minutes of every service (health page, every minute) and the old ones to delete (every probe).
+            e.HasIndex(x => x.CheckedAt);
         });
         b.Entity<Post>(e =>
         {
             e.ToTable("posts", "messages");
+            RowVersion(e);
             e.Property(x => x.Category).HasConversion<string>().HasMaxLength(32);
             Json(e.Property(x => x.Title));
             Json(e.Property(x => x.Body));
@@ -91,12 +176,14 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.HealthServices));
             Json(e.Property(x => x.HealthKinds));
             Json(e.Property(x => x.WatchedIncidents));
+            Json(e.Property(x => x.IncidentRetries));
             Json(e.Property(x => x.NotifiedPosts));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();
         });
         b.Entity<OrgMessage>(e =>
         {
             e.ToTable("org_messages", "messages");
+            RowVersion(e);
             Json(e.Property(x => x.Title));
             Json(e.Property(x => x.Body));
             Json(e.Property(x => x.ButtonText));
@@ -126,6 +213,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
         b.Entity<SupportRequest>(e =>
         {
             e.ToTable("requests", "support");
+            RowVersion(e);
             e.Property(x => x.Severity).HasConversion<string>().HasMaxLength(1);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(24);
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
@@ -213,8 +301,11 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             e.Property(x => x.Kind).HasMaxLength(64);
             Json(e.Property(x => x.Items));
             Json(e.Property(x => x.Parameters));
+            e.Property(x => x.Fingerprint).HasMaxLength(64);
+            e.Property(x => x.RunningKey).HasMaxLength(400);
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
             e.HasIndex(x => x.State);
+            e.HasIndex(x => new { x.TenantId, x.RunningKey }).IsUnique().HasFilter("state IN ('Queued', 'Running')");
         });
     }
 

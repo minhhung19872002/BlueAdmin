@@ -59,6 +59,54 @@ public sealed class Phase8AuditCentersTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_single_source_pages_past_its_first_read_and_its_export_is_whole()
+    {
+        var tag = "single" + Guid.NewGuid().ToString("N")[..6];
+        var now = DateTimeOffset.UtcNow;
+        for (var i = 0; i < 1100; i++) fx.Mail.AuditLog.Add(new FakeProduct.FakeAuditEntry($"s{tag}{i}", now.AddMinutes(-10).AddSeconds(-i), "mail.settings.update", tag));
+        try
+        {
+            using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+            var range = $"from={Iso(now.AddHours(-1))}&to={Iso(now.AddMinutes(1))}&q={tag}&services=MAIL";
+            var first = await admin.GetJsonAsync<JsonElement>($"/api/audit/search?{range}&top=100");
+            first.GetProperty("items").GetArrayLength().Should().Be(100);
+            first.GetProperty("nextCursor").ValueKind.Should().Be(JsonValueKind.String, "the source has more than a page");
+
+            var csv = await (await admin.GetAsync($"/api/audit/search/export.csv?{range}")).Content.ReadAsStringAsync();
+            csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1).Should().HaveCount(1100).And.OnlyHaveUniqueItems();
+        }
+        finally
+        {
+            fx.Mail.AuditLog.RemoveAll(a => a.TargetName == tag);
+        }
+    }
+
+    [Fact]
+    public async Task BlueID_entries_that_do_not_match_the_text_do_not_hide_older_ones_that_do()
+    {
+        // BlueID has no text search (contract 1.23): BlueAdmin matches what it read, so it must go on reading past entries that do not match.
+        var tag = "deep" + Guid.NewGuid().ToString("N")[..6];
+        var now = DateTimeOffset.UtcNow;
+        for (var i = 0; i < 20; i++) fx.BlueId.Data.AddAudit(BlueAdminFixture.TenantA, now.AddDays(-20).AddSeconds(-i), "user.update", fx.GlobalAdmin, "user", "other");
+        fx.BlueId.Data.AddAudit(BlueAdminFixture.TenantA, now.AddDays(-20).AddMinutes(-5), "user.update", fx.GlobalAdmin, "user", tag);
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var found = new List<string?>();
+        string? cursor = null;
+        var pages = 0;
+        do
+        {
+            var page = await admin.GetJsonAsync<JsonElement>($"/api/audit/search?from={Iso(now.AddDays(-21))}&to={Iso(now.AddDays(-19))}&q={tag}&services=ID&top=5"
+                + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)));
+            found.AddRange(page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("targetId").GetString()));
+            cursor = page.GetProperty("nextCursor").GetString();
+            pages++;
+        }
+        while (cursor is not null && pages < 20);
+        cursor.Should().BeNull("paging ends");
+        found.Should().Equal(tag);
+    }
+
+    [Fact]
     public async Task Own_actions_are_in_the_search_and_a_broken_product_only_loses_its_part()
     {
         using var admin = await fx.SignInAsync(fx.GlobalAdmin);

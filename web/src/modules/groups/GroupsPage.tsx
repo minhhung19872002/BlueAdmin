@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Tooltip, Typography } from 'antd';
-import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useWhen } from "../../app/when";
 import { useNavigate, useParams } from 'react-router-dom';
@@ -61,18 +61,9 @@ export function GroupsPage({ me }: { me: Me }) {
         <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>
           {t('groups.add')}
         </GatedButton>
-        {ownerless ? (
-          // The file always lists every group of the type and search: it would not match the list on screen.
-          <Tooltip title={t('groups.exportOwnerless')}>
-            <Button icon={<DownloadOutlined />} disabled>
-              {t('groups.export')}
-            </Button>
-          </Tooltip>
-        ) : (
-          <ExportButton href={`/api/groups/export?${new URLSearchParams({ type, search }).toString()}`}>
-            {t('groups.export')}
-          </ExportButton>
-        )}
+        <ExportButton href={`/api/groups/export?${new URLSearchParams({ type, search, ...(ownerless ? { ownerless: 'true' } : {}) }).toString()}`}>
+          {t('groups.export')}
+        </ExportButton>
         <label className="ba-switch-label">
           <Switch
             size="small"

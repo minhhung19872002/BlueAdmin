@@ -16,6 +16,15 @@ public sealed record ListUsers(string View, string? Search, string? OrderBy, int
     /// <summary>Most admins one role view lists (people holding one admin role are few; BlueID has no role filter on users).</summary>
     public const int MaxRoleHolders = 1000;
 
+    public static void CheckRole(string view, string role)
+    {
+        if (view != UserViews.Admins) throw AppException.Invalid("role_needs_admins_view", "role");
+        if (role.Length > 64 || !role.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')) throw AppException.Invalid("role_invalid", "role");
+    }
+
+    public static HashSet<string> HoldersOf(string role, IEnumerable<AdminRoleAssignment> assignments) =>
+        assignments.Where(a => a.Role == role && a.UserId is not null).Select(a => a.UserId!).ToHashSet(StringComparer.Ordinal);
+
     /// <summary>Where a person's account comes from (contract 8.3): created here, SCIM or LDAP sync, or first sign-in (JIT).</summary>
     public static readonly IReadOnlySet<string> Sources = new HashSet<string>(StringComparer.Ordinal) { "LOCAL", "SCIM", "LDAP_SYNC", "JIT" };
 
@@ -184,7 +193,7 @@ public sealed class UserPages(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdm
             cursor = page.Value.NextCursor;
         }
         while (cursor is not null && ++pages < MaxPages);
-        return SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, null, people.Count));
+        return SourceResult<Page<DirectoryUser>>.Ok(new Page<DirectoryUser>(people, null, people.Count) { Truncated = cursor is not null });
     }
 }
 
@@ -205,7 +214,8 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
         return new UserListDto(
             SourceDto.From<IReadOnlyList<UserRow>>(system, result.Map<IReadOnlyList<UserRow>>(p => p.Items.Select(UserRow.From).ToList())),
             result.Value?.NextCursor,
-            result.Value?.Count);
+            result.Value is { Truncated: true } ? null : result.Value?.Count,
+            result.Value?.Truncated ?? false);
     }
 
     /// <summary>
@@ -214,13 +224,12 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
     /// </summary>
     private async Task<UserListDto> ByRoleAsync(ListUsers r, CancellationToken ct)
     {
-        if (r.View != UserViews.Admins) throw AppException.Invalid("role_needs_admins_view", "role");
-        if (r.Role!.Length > 64 || !r.Role.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')) throw AppException.Invalid("role_invalid", "role");
+        ListUsers.CheckRole(r.View, r.Role!);
         if (!string.IsNullOrEmpty(r.Sku)) pages.CheckSku(r.Sku);
         var assignments = await blueIdAdmin.ListAdminRoleAssignmentsAsync(ct);
         if (!assignments.IsOk)
             return new UserListDto(SourceDto.From<IReadOnlyList<UserRow>>(Systems.BlueId, assignments.Map<IReadOnlyList<UserRow>>(_ => [])), null, null);
-        var holders = assignments.Value!.Where(a => a.Role == r.Role && a.UserId is not null).Select(a => a.UserId!).ToHashSet(StringComparer.Ordinal);
+        var holders = ListUsers.HoldersOf(r.Role!, assignments.Value!);
         var rows = new List<UserRow>();
         string? cursor = null;
         do
@@ -236,24 +245,25 @@ public sealed class ListUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin) 
             rows.AddRange(page.Value!.Items.Where(u => holders.Contains(u.Id) && (string.IsNullOrEmpty(r.Sku) || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal))).Select(UserRow.From));
             cursor = page.Value.NextCursor;
         }
-        while (cursor is not null && rows.Count < ListUsers.MaxRoleHolders);
-        IReadOnlyList<UserRow> list = rows.Take(ListUsers.MaxRoleHolders).ToList();
-        return new UserListDto(SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<UserRow>>.Ok(list)), null, list.Count);
+        while (cursor is not null && rows.Count <= ListUsers.MaxRoleHolders);
+        var (list, more) = Listed.From(rows, ListUsers.MaxRoleHolders);
+        return new UserListDto(SourceDto.From(Systems.BlueId, SourceResult<IReadOnlyList<UserRow>>.Ok(list)), null, more ? null : list.Count, more);
     }
 }
 
 /// <summary>CSV export of a whole view (spec 6.2.1), all pages, UTF-8 with BOM so spreadsheet tools read Vietnamese.</summary>
 public sealed record ExportUsers(string View, string? Search, IReadOnlyList<string> Columns, string? Domain = null, string? Location = null,
-    string? Department = null, string? JobTitle = null, string? Source = null, string? Sku = null, string? Office = null, string? SignIn = null) : IRequest<string>
+    string? Department = null, string? JobTitle = null, string? Source = null, string? Sku = null, string? Office = null, string? SignIn = null,
+    string? Role = null) : IRequest<string>
 {
     public static readonly IReadOnlyList<string> AllColumns =
         ["displayName", "userPrincipalName", "mail", "accountType", "accountEnabled", "licenses", "jobTitle", "department", "office", "usageLocation", "createdAt", "lastSignInAt", "id"];
 
-    /// <summary>Cap of one export (100 pages of 999); larger tenants export by view or search.</summary>
+    /// <summary>Cap of one export (100 pages of 999); past it the export is refused, never cut: larger tenants export by view, filter or search.</summary>
     public const int MaxRows = 99_900;
 }
 
-public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
+public sealed class ExportUsersHandler(UserPages pages, IBlueIdAdmin blueIdAdmin, IActionRecorder recorder) : IRequestHandler<ExportUsers, string>
 {
     public async Task<string> Handle(ExportUsers r, CancellationToken ct)
     {
@@ -261,6 +271,13 @@ public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder
         if (columns.Any(c => !ExportUsers.AllColumns.Contains(c))) throw AppException.Invalid("column_unknown", "columns");
         // The people of one product ("Export users" of Your products, docs/11 M-154): BlueID has no licence filter, so its rows are matched here.
         if (r.Sku is not null) pages.CheckSku(r.Sku);
+        // The same people as the list filtered by one role; an unanswered role list fails the export instead of exporting every admin.
+        HashSet<string>? holders = null;
+        if (!string.IsNullOrEmpty(r.Role))
+        {
+            ListUsers.CheckRole(r.View, r.Role);
+            holders = ListUsers.HoldersOf(r.Role, (await blueIdAdmin.ListAdminRoleAssignmentsAsync(ct)).OrThrow());
+        }
         var sb = new StringBuilder(Csv.Bom);
         sb.AppendJoin(',', columns.Select(Csv.Escape)).Append("\r\n");
         string? cursor = null;
@@ -271,16 +288,18 @@ public sealed class ExportUsersHandler(UserPages pages, IActionRecorder recorder
             {
                 Filter = ListUsers.BuildFilter(r.View, r.Search, r.Domain, r.Location, r.Department, r.JobTitle, r.Source, r.Office, r.SignIn), OrderBy = "displayName", Top = 999, Cursor = cursor,
             }, ct)).Result.OrThrow();
-            foreach (var u in page.Items.Where(u => r.Sku is null || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal)))
+            if (page.Truncated) throw AppException.Invalid(Csv.TooManyRows);
+            foreach (var u in page.Items.Where(u => (holders is null || holders.Contains(u.Id)) && (r.Sku is null || (u.Licenses ?? []).Contains(r.Sku, StringComparer.Ordinal))))
             {
+                if (++rows > ExportUsers.MaxRows) throw AppException.Invalid(Csv.TooManyRows);
                 sb.AppendJoin(',', columns.Select(c => Csv.Escape(Value(u, c)))).Append("\r\n");
-                rows++;
             }
             cursor = page.NextCursor;
         }
-        while (cursor is not null && rows < ExportUsers.MaxRows);
+        while (cursor is not null);
         var details = new Dictionary<string, string> { ["rows"] = rows.ToString(CultureInfo.InvariantCulture) };
         if (r.Sku is not null) details["sku"] = r.Sku;
+        if (holders is not null) details["role"] = r.Role!;
         await recorder.RecordAsync("user.export", "users", r.View, null, true, details: details, ct: ct);
         return sb.ToString();
     }
@@ -330,6 +349,9 @@ public static class Csv
 {
     /// <summary>UTF-8 byte order mark, so spreadsheet tools read Vietnamese text correctly.</summary>
     public const string Bom = "﻿";
+
+    /// <summary>Error of an export with more rows than one file takes: a file that stops halfway would look complete.</summary>
+    public const string TooManyRows = "export_too_many_rows";
 
     /// <summary>RFC 4180 quoting, and a leading quote on formula-like cells (CSV injection).</summary>
     public static string Escape(string? value)

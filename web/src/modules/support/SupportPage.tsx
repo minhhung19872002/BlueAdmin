@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useSupportList, type SupportRequest } from '../../api/service';
 import { ExportButton } from '../../components/ExportButton';
+import { ListCut } from '../../components/ListCut';
 import { Loaded } from '../../components/Loaded';
 import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { SupportThread } from './SupportThread';
@@ -49,7 +50,8 @@ export function SupportPage({ me }: { me: Me }) {
         />
       </div>
       <Loaded query={list}>
-      <SupportTable me={me} rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/support/${r.id}`)} />
+      <ListCut show={list.data?.more} text={t('support.cut', { count: list.data?.items.length })} />
+      <SupportTable me={me} rows={list.data?.items ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/support/${r.id}`)} />
       </Loaded>
       {id && <SupportThread me={me} id={id} operator={false} onClose={() => navigate('/support')} />}
       {creating && <NewRequestDrawer me={me} onClose={() => setCreating(false)} onCreated={(r) => navigate(`/support/${r.id}`)} />}
