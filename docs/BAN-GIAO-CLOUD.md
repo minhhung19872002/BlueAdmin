@@ -14,13 +14,22 @@ Cập nhật 2026-12-26. Phiên cloud dừng ở đây; làm tiếp trên máy c
 
 Chạy trên máy cloud với gói `BlueID.AspNetCore` 1.38.0 thật (tự đóng gói từ nhãn `v1.38.0`, ngoài repo) và BlueID, sản phẩm giả trong `tests/`.
 
-| | `main` |
-|---|---|
-| Build | 0 lỗi, 0 cảnh báo |
-| Unit, hợp đồng | 29/29, 11/11 |
-| Tích hợp | 193/193 |
-| Web | 357/357 |
-| E2E | 195/195: lượt đầu 182, 13 ca đỏ đã sửa và chạy lại xanh |
+| | `main` | `wip/cloud-export-role` |
+|---|---|---|
+| Build | 0 lỗi, 0 cảnh báo | 0 lỗi, 0 cảnh báo |
+| Unit, hợp đồng | 29/29, 11/11 | 29/29, 11/11 |
+| Tích hợp | 193/193 | 295/295 |
+| Web | 357/357 | 374/374 |
+| E2E | 195/195: lượt đầu 182, 13 ca đỏ đã sửa và chạy lại xanh | 196/197 |
+| `RealBlueIdE2ETests` với BlueID thật (`949ef2e`) | chưa chạy | 13 đạt, 0 đỏ, 8 bỏ qua (cần sản phẩm thật, và ca chạy lâu) |
+
+- Ca E2E đỏ của nhánh wip: `Reads_invoices_and_goes_to_the_providers_page…` (1366 px) hết giờ chờ mạng yên dù không còn yêu cầu nào mở. Chạy lại riêng 5 lượt đều xanh; **chưa rõ nguyên nhân**, chưa sửa.
+- Lượt BlueID thật chạy trên `e81a9bf`, trước khi gộp bản sửa sao đánh giá.
+
+**Dựng lại BlueID thật trên máy tạm:** SDK 10.0.405, hoặc nới `global.json` trong một bản sao và build với `-p:TreatWarningsAsErrors=false`;
+`127.0.0.1 id.blue.test` trong `hosts`; client `blueadmin` (khoá EC P-256, `https://localhost:55443/signin-oidc`) và client công khai `blueadmin-cli`
+(device code); chứng chỉ gốc của Caddy vào `deploy/ca/`; biến `BA_E2E_BLUEID_URL`, `BA_E2E_BLUEID_PASSWORD`, `BA_E2E_OPERATOR_USER`,
+`BA_E2E_OPERATOR_PASSWORD`, `BA_E2E_MAIL_API`, `BA_E2E_CHANNEL`; ca lâu cần `BA_E2E_LONG=1`.
 
 ## Có gì mới
 
@@ -51,12 +60,14 @@ Hai migration đầu đã diễn tập nâng cấp, quay lui, `Down()` với d�
 
 ## Gộp với `wip/cloud-handoff`
 
-Tính với `68b65cc`. Gộp theo thứ tự: `main` vào handoff, kiểm, rồi mới `wip/cloud-export-role`.
+Tính với `7509871`. Gộp theo thứ tự: `main` vào handoff, kiểm, rồi mới `wip/cloud-export-role`.
 
 | Gộp | Tệp xung đột | Cách xử lý |
 |---|---|---|
 | `main` | `en.json`, `vi.json` | giữ khoá của cả hai bên; hai tệp phải cùng bộ khoá (có phép thử) |
 | `main` | `MessagesPage.tsx`, `UsersPage.tsx` | giữ bố cục mới của `main`, đưa bộ lọc, góp ý và phần mới của handoff vào |
+| `main` | `docs/08-so-loi.md` | giữ cả hai; số BUG trùng thì đánh số lại phần của handoff sau BUG-091 |
+| wip | `RealBlueIdE2ETests.cs` | hai bên cùng sửa hai kiểm tra cũ (tiếng Anh mặc định, trả lời khi duyệt giấy phép): chọn một, giữ phần bỏ qua ca lâu của wip |
 | wip | `Health.cs`, `Messages.cs`, `Operator.cs` | giữ cách lọc trong SQL (`PostRules.Visible`, `WithoutBody`, `GetIncidentForOperator`), thêm trường mới của handoff |
 | wip | `OperatorPages.tsx`, `FakeProduct.cs` | giữ cả hai: khung sự cố tải riêng nội dung; bản giả trả lời theo hình dạng thật |
 
