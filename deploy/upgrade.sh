@@ -114,7 +114,8 @@ backup() {
   mkdir -p "$backup_dir"
   # A backup that cannot be read back is no backup; on a busy machine the end of the stream can get lost although pg_dump succeeds.
   for try in 1 2 3; do
-    dc exec -T postgres pg_dump -U blueadmin -Fc blueadmin > "$dump.part" && readable "$dump.part" && break
+    # Customer data: readable by the account that runs this only.
+    (umask 077; dc exec -T postgres pg_dump -U blueadmin -Fc blueadmin > "$dump.part") && readable "$dump.part" && break
     rm -f "$dump.part"
     if [ $try = 3 ]; then
       say "The backup could not be written completely (free space in $backup_dir?)"
