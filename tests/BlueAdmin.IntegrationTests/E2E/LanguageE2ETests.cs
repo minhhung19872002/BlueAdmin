@@ -42,7 +42,7 @@ public sealed class LanguageE2ETests(E2EFixture fx)
         var dialogTitle = new Dictionary<string, string> { ["en"] = "Language and time zone", ["vi"] = "Ngôn ngữ và múi giờ" };
         async Task<ILocator> OpenDialogAsync(string lang)
         {
-            await page.Locator("header .ant-dropdown-trigger").ClickAsync();
+            await page.Locator("header .ant-dropdown-trigger").First.ClickAsync(); // the gear; on a phone the account menu
             await page.GetByRole(AriaRole.Menuitem, new() { Name = dialogTitle[lang] }).ClickAsync();
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = dialogTitle[lang] });
             await dialog.WaitForAsync();
@@ -126,7 +126,7 @@ public sealed class LanguageE2ETests(E2EFixture fx)
         {
             await page.GotoAsync(fx.BaseUrl + "/messages");
             await page.GetByText("Purple teapots " + tag).First.WaitForAsync(new() { Timeout = 20_000 });
-            await page.Locator("header .ant-dropdown-trigger").ClickAsync();
+            await page.Locator("header .ant-dropdown-trigger").First.ClickAsync(); // the gear; on a phone the account menu
             await page.GetByRole(AriaRole.Menuitem, new() { Name = "Language and time zone" }).ClickAsync();
             await page.GetByRole(AriaRole.Dialog).GetByLabel("Language", new() { Exact = true }).ClickAsync();
             await page.Locator(".ant-select-dropdown:visible .ant-select-item-option", new() { HasText = "Tiếng Việt" }).ClickAsync();
@@ -425,12 +425,13 @@ public sealed class LanguageE2ETests(E2EFixture fx)
                 if (await ClickAsync(page, ".ant-drawer-open", tab)) await ScanAsync(page, $"shell > {name} > {tab}", found);
             await OpenAsync(page, "/");
         }
-        for (var i = 0; i < 3; i++)
+        // The gear (view and theme only switch; language and shortcuts open something), then the account menu (its last entry signs out).
+        foreach (var (menu, i) in new[] { (0, 2), (0, 3), (1, 0) })
         {
-            await page.Locator("header .ant-dropdown-trigger").ClickAsync();
-            var item = page.Locator(".ant-dropdown:visible .ant-dropdown-menu-item").Nth(i);
-            await item.ClickAsync();
-            await ScanAsync(page, "account menu " + i, found);
+            await page.Locator("header .ant-dropdown-trigger").Nth(menu).ClickAsync();
+            await ScanAsync(page, "top bar menu " + menu, found);
+            await page.Locator(".ant-dropdown:visible .ant-dropdown-menu-item").Nth(i).ClickAsync();
+            await ScanAsync(page, $"top bar menu {menu} > {i}", found);
             await OpenAsync(page, "/");
         }
         await page.Locator("header input").First.FillAsync("zorblatt nothing");
@@ -441,7 +442,7 @@ public sealed class LanguageE2ETests(E2EFixture fx)
         await page.Locator("header button").First.ClickAsync();
         await ScanAsync(page, "phone menu", found);
         await OpenAsync(page, "/");
-        await page.Locator("header .ant-dropdown-trigger").ClickAsync();
+        await page.Locator("header .ant-dropdown-trigger").First.ClickAsync(); // the gear; on a phone the account menu
         await ScanAsync(page, "phone account menu", found);
         await page.SetViewportSizeAsync(1366, 768);
     }
