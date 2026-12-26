@@ -28,6 +28,7 @@ import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { GroupPicker } from "../../components/GroupPicker";
+import { MemberPages } from "../../components/MemberPages";
 import { UserPicker } from "../../components/UserPicker";
 
 const ROOT = "__root";
@@ -176,7 +177,8 @@ function OrgUnitDrawer({
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const d = useOrgUnit(id);
+  const [pages, setPages] = useState<(string | null)[]>([null]);
+  const d = useOrgUnit(id, pages[pages.length - 1]);
   const m = useOrgUnitMutations();
   const [people, setPeople] = useState<string[]>([]);
   const [group, setGroup] = useState<string>();
@@ -351,11 +353,7 @@ function OrgUnitDrawer({
             )}
           />
           )}
-          {data.membersNextCursor && (
-            <Typography.Text type="secondary">
-              {t("orgUnits.moreMembers")}
-            </Typography.Text>
-          )}
+          <MemberPages cursors={pages} next={data.membersNextCursor} busy={d.isPlaceholderData} onChange={setPages} />
 
           <Typography.Title level={2} className="ba-h3">
             {t("orgUnits.groups")}

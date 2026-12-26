@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import type { Incident } from '../../api/service';
 import { Fact, Facts } from '../../components/Facts';
+import { TenantList } from '../operator/Tenants';
 import { formatDateTime } from '../../lib/format';
 
 /** Short issue ID, like the message IDs of the message center: the first 8 characters of the incident's id. */
@@ -59,7 +60,7 @@ export function IncidentTable({
           },
           { title: t('health.col.status'), dataIndex: 'status', render: (v: string) => t(`health.incidentStatus.${v}`) },
           ...(showTenants
-            ? [{ title: t('operator.col.tenants'), dataIndex: 'affectedTenants', render: (v: string[] | null) => (v?.length ? v.join(', ') : t('operator.allTenants')) }]
+            ? [{ title: t('operator.col.tenants'), dataIndex: 'affectedTenants', render: (v: string[] | null) => <TenantList ids={v} /> }]
             : []),
           { title: t('health.issueCol.updated'), dataIndex: 'lastUpdatedAt', render: (v: string) => formatDateTime(v, me.locale, me.timeZone) },
         ]}
@@ -86,7 +87,7 @@ export function IncidentDetails({ me, incident: i, service, showTenants }: { me:
         <Fact label={t('health.issueCol.updated')}>{at(i.lastUpdatedAt)}</Fact>
         <Fact label={t('health.issueCol.started')}>{at(i.startAt)}</Fact>
         {i.endAt && <Fact label={t('health.issueCol.ended')}>{at(i.endAt)}</Fact>}
-        {showTenants && <Fact label={t('operator.col.tenants')}>{i.affectedTenants?.length ? i.affectedTenants.join(', ') : t('operator.allTenants')}</Fact>}
+        {showTenants && <Fact label={t('operator.col.tenants')}><TenantList ids={i.affectedTenants} /></Fact>}
       </Facts>
       <Typography.Title level={3} className="ba-h3">
         {t('health.impact')}

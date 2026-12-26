@@ -1181,7 +1181,6 @@
     "unitHelp": "Quản trị viên của đơn vị này quản lý nhóm.",
     "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}.",
     "removeOwnerConfirm": "Gỡ {{name}} khỏi vai trò chủ nhóm?",
-    "moreMembers": "Chỉ hiện {{count}} thành viên đầu.",
     "removeLicenseTitle": "Gỡ giấy phép {{license}} khỏi {{name}}?",
     "removeLicenseBody": "Mọi thành viên chỉ có giấy phép này nhờ nhóm sẽ mất giấy phép và các ứng dụng đi kèm."
   },
@@ -1562,7 +1561,10 @@
       "fallbackHelp": "Đây là tên miền dự phòng. Tổ chức luôn giữ tên miền này; muốn gỡ, hãy đặt một tên miền nền tảng khác làm dự phòng trước.",
       "removeDefaultBody": "Đây là tên miền mặc định. {{fallback}} sẽ thành mặc định thay thế. Tên miền còn người hoặc địa chỉ dùng thì không gỡ được.",
       "dns": "Nền tảng quản lý DNS của tên miền này. Nếu sản phẩm cần bản ghi nào bên dưới, hãy nhờ nhà vận hành nền tảng."
-    }
+    },
+    "mixedScript": "Tên này trộn chữ của nhiều bảng chữ cái nên có thể bị nhầm với tên miền khác. Hãy kiểm từng chữ.",
+    "mixedScriptConfirm": "Tên này đúng, hãy thêm",
+    "mixedScriptRule": "Hãy xác nhận tên trước"
   },
   "setup": {
     "progress": "{{done}}/{{total}}",
@@ -2210,7 +2212,7 @@
     "services": "Dịch vụ",
     "tenants": "Tổ chức",
     "tenantsAwaiting": "Danh sách tổ chức cần yêu cầu BlueID {{request}}.",
-    "tenantsHelp": "Mã tổ chức. Để trống cho tất cả.",
+    "tenantsHelp": "Chọn tổ chức theo tên hoặc gõ mã tổ chức. Để trống là tất cả.",
     "titleEn": "Tiêu đề (tiếng Anh)",
     "titleVi": "Tiêu đề (tiếng Việt)",
     "updateEn": "Cập nhật (tiếng Anh)",
@@ -2489,7 +2491,6 @@
     "noMembers": "Đơn vị chưa có người",
     "remove": "Gỡ",
     "removeName": "Gỡ {{name}}",
-    "moreMembers": "Chỉ hiện 100 người đầu.",
     "admins": "Quản trị viên của đơn vị",
     "adminsHelp": "Vai trò của họ chỉ áp dụng cho người và nhóm trong đơn vị này.",
     "role": "Vai trò",

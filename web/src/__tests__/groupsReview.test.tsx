@@ -133,6 +133,29 @@ describe('group and unit pages', () => {
     await waitFor(() => expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual(['DELETE /api/groups/g1/owners/u1']));
   }, 30_000);
 
+  it('turns the pages of a large group and shows members after the first page', async () => {
+    const page = (name: string, next: string | null) => ({ body: { group, members: ok([{ type: 'user', id: name, displayName: name, mail: null }]), membersNextCursor: next, owners: ok([]), licenses: ok([]), capabilities, orgUnitName: null } });
+    answers = [
+      [/^GET \/api\/groups\?/, { body: { groups: ok([group]), nextCursor: null, capabilities } }],
+      [/^GET \/api\/groups\/g1\?membersCursor=c%2F2$/, page('Zoe', null)],
+      [/^GET \/api\/groups\/g1$/, page('Ann', 'c/2')],
+    ];
+    show(
+      <Routes>
+        <Route path="/groups/:id" element={<GroupsPage me={me} />} />
+      </Routes>,
+      '/groups/g1',
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'View owners and members' }).catch(() => screen.getByRole('tab', { name: 'Members' })));
+    await screen.findByText('Ann');
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await screen.findByText('Zoe');
+    expect(within(dialog).queryByText('Ann')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Previous' }));
+    await screen.findByText('Ann');
+  }, 30_000);
+
   it('starts the shared mailboxes on their first page after paging the rooms', async () => {
     const page = (nextCursor: string | null) => ({ body: { users: ok([]), nextCursor } });
     answers = [

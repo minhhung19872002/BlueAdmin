@@ -11,6 +11,7 @@ import { ServicePlans } from '../../components/ServicePlans';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { Loaded } from '../../components/Loaded';
+import { MemberPages } from '../../components/MemberPages';
 import { SourceState } from '../../components/SourceState';
 import { Fact, Facts } from '../../components/Facts';
 import { FittingTabs } from '../../components/FittingTabs';
@@ -140,7 +141,8 @@ export function GroupsPage({ me }: { me: Me }) {
 function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { message, modal } = App.useApp();
-  const group = useGroup(id);
+  const [pages, setPages] = useState<(string | null)[]>([null]);
+  const group = useGroup(id, pages[pages.length - 1]);
   const members = useGroupMembers();
   const admin = useGroupAdmin();
   // Licenses are given for the whole organization: an admin of some units does not see them.
@@ -356,7 +358,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                     )}
                   />
                   )}
-                  {d.membersNextCursor && <Typography.Text type="secondary">{t('groups.moreMembers', { count: (d.members.value ?? []).length })}</Typography.Text>}
+                  <MemberPages cursors={pages} next={d.membersNextCursor} busy={group.isPlaceholderData} onChange={setPages} />
                   </Space>
                 ),
               },

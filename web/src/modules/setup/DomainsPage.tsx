@@ -7,6 +7,7 @@ import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Dom
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { mixesScripts } from '../../lib/scripts';
 import { ErrorView } from '../../components/Pages';
 import { dnsSummaryType } from '../../lib/dnsSummary';
 import { recordValue, withService } from '../../lib/dnsRecord';
@@ -117,7 +118,8 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
   const { t } = useTranslation();
   const { message } = App.useApp();
   const admin = useDomainAdmin();
-  const [form] = Form.useForm<{ domain: string; email: boolean }>();
+  const [form] = Form.useForm<{ domain: string; email: boolean; mixed?: boolean }>();
+  const mixed = mixesScripts(Form.useWatch('domain', form) ?? '');
   return (
     <Modal open title={t('domains.add')} okText={t('domains.add')} cancelText={t('home.cancel')} confirmLoading={admin.add.isPending} onOk={() => form.submit()} onCancel={onClose}>
       <Typography.Paragraph type="secondary">{t('domains.addHelp')}</Typography.Paragraph>
@@ -126,7 +128,7 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
         layout="vertical"
         initialValues={{ email: true }}
         onFinish={(v) =>
-          void admin.add.mutateAsync({ domain: v.domain, supportedServices: v.email ? ['email'] : [] }).then(
+          void admin.add.mutateAsync({ domain: v.domain, supportedServices: v.email ? ['email'] : [], confirmMixedScript: mixed && !!v.mixed }).then(
             (d) => onAdded(d.name),
             (e: unknown) => void message.error(errorText(t, e)),
           )
@@ -138,6 +140,14 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
         <Form.Item name="email" valuePropName="checked">
           <Checkbox>{t('domains.useForEmail')}</Checkbox>
         </Form.Item>
+        {mixed && (
+          <>
+            <Alert type="warning" showIcon className="ba-gap" title={t('domains.mixedScript')} />
+            <Form.Item name="mixed" valuePropName="checked" rules={[{ validator: (_, v?: boolean) => (v ? Promise.resolve() : Promise.reject(new Error(t('domains.mixedScriptRule')))) }]}>
+              <Checkbox>{t('domains.mixedScriptConfirm')}</Checkbox>
+            </Form.Item>
+          </>
+        )}
       </Form>
     </Modal>
   );
