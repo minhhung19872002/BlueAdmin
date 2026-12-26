@@ -34,7 +34,7 @@ public sealed class Phase11GroupMailTests(BlueAdminFixture fx)
             changed.StatusCode.Should().Be(HttpStatusCode.OK);
             (await Json(changed)).GetProperty("contacts")[0].GetProperty("email").GetString().Should().Be(tag + "@partner.example");
             fx.Mail.MailGroups[id].AllowExternalSenders.Should().BeTrue();
-            (await fx.AuditRowsAsync("group.mail.update", id)).Should().Contain("allowExternalSenders");
+            (await fx.AuditRowsAsync("group.mail.update", id)).Should().Contain("allowExternalSenders").And.MatchRegex("contactsAdded\": ?\"1").And.MatchRegex("contactsRemoved\": ?\"0");
             (await a.SendAsync(HttpMethod.Patch, path, new { contacts = Array.Empty<string>() }, etag)).StatusCode.Should().Be(HttpStatusCode.PreconditionFailed, "someone changed it in between");
 
             using var billing = await fx.SignInAsync(fx.BillingAdmin);

@@ -77,11 +77,11 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 - Endpoint mới đã khai trong `Phase11AccessTableTests` và `Phase11TenantIsolationTests`. Riêng sửa, gỡ add-in chưa thử chéo tổ chức, vì BlueOffice không nối trong bộ phép thử đó.
 - Add-in của BlueOffice chưa thử với BlueOffice thật: họ chưa có API (P-OFFICE-15).
 
-**Bản add-in và thư nhóm của handoff còn thiếu** so với bản agent đã viết (bản đó không dùng, xem lại bằng `git show 43fc09c`, `git show e79a00a`; có trong lịch sử `main`):
+**Add-in và thư nhóm của handoff so với bản agent đã viết** (`git show 43fc09c`, `git show e79a00a`; bản đó không dùng):
 
-- Add-in: thêm bằng địa chỉ manifest (`manifestUrl`); tự triển khai (`DEPLOYED`) khác với cho tự cài (`AVAILABLE`); xem trước quyền trước khi lưu (`dryRun`); tìm và phân trang; đọc tên trước khi gỡ để nhật ký ghi tên.
-- Thư nhóm: hiện `whoCanPost` và `otherExternalMembers` mà BlueMail trả về; nhật ký ghi số liên hệ thêm và bớt.
-- Thẻ, cài đặt, báo cáo: nói rõ sản phẩm bản cũ còn thiếu phần nào.
+- Đã có: quyền và máy chủ ngoài của add-in hiện trước khi thêm; `whoCanPost`, `otherExternalMembers` của nhóm; nhật ký ghi số liên hệ thêm, bớt và tên add-in do máy chủ đọc từ BlueOffice.
+- Cố ý không có, theo khuôn đã chốt với BlueOffice (docs/05 mục 9.2): tự triển khai (`DEPLOYED`), thêm bằng địa chỉ manifest, `dryRun`, phân trang. Muốn có phải đổi hợp đồng trước.
+- Chưa có: thẻ, cài đặt, báo cáo nói rõ sản phẩm bản cũ còn thiếu phần nào.
 
 ## Chưa kiểm
 

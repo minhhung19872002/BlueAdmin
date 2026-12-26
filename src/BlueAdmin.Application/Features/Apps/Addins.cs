@@ -24,6 +24,10 @@ internal static class AddinRules
 {
     public const int MaxPeople = 500;
 
+    /// <summary>The name for the log, from BlueOffice; what the caller sent only when BlueOffice does not say.</summary>
+    public static async Task<string?> NameAsync(IOfficeAddins addins, string id, string? sent, CancellationToken ct) =>
+        (await addins.ListAsync(ct)).Value?.Items?.FirstOrDefault(a => a.Id == id)?.Name ?? sent;
+
     public static void Check(AddinAudience? a)
     {
         if (a is null) return;
@@ -52,7 +56,7 @@ public sealed class UpdateAddinHandler(IOfficeAddins addins) : IRequestHandler<U
         if (string.IsNullOrEmpty(r.Etag)) throw new AppException(412, "if_match_required");
         if (r.Change is { Manifest: null, Enabled: null, Trusted: null, Assignment: null }) throw AppException.Invalid("no_changes");
         AddinRules.Check(r.Change.Assignment);
-        return (await addins.UpdateAsync(r.Id, r.Etag, r.Name, r.Change, ct)).OrThrow();
+        return (await addins.UpdateAsync(r.Id, r.Etag, await AddinRules.NameAsync(addins, r.Id, r.Name, ct), r.Change, ct)).OrThrow();
     }
 }
 
@@ -60,7 +64,7 @@ public sealed class RemoveAddinHandler(IOfficeAddins addins) : IRequestHandler<R
 {
     public async Task<Unit> Handle(RemoveAddin r, CancellationToken ct)
     {
-        (await addins.RemoveAsync(r.Id, r.Name, ct)).OrThrow();
+        (await addins.RemoveAsync(r.Id, await AddinRules.NameAsync(addins, r.Id, r.Name, ct), ct)).OrThrow();
         return Unit.Value;
     }
 }

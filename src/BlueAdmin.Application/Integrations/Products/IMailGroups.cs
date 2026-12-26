@@ -17,5 +17,5 @@ public sealed record MailGroup(
 public interface IMailGroups
 {
     Task<SourceResult<MailGroup>> GetAsync(string groupId, CancellationToken ct);
-    Task<SourceResult<MailGroup>> UpdateAsync(string groupId, string etag, bool? allowExternalSenders, IReadOnlyList<string>? contacts, string? name, CancellationToken ct);
+    Task<SourceResult<MailGroup>> UpdateAsync(string groupId, string etag, bool? allowExternalSenders, IReadOnlyList<string>? contacts, IReadOnlyList<string>? contactsBefore, string? name, CancellationToken ct);
 }
