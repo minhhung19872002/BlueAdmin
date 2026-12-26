@@ -55,6 +55,9 @@ E2E với BlueID thật (tài khoản mẫu BlueID docs/12 §5):
 BA_E2E_BLUEID_URL=https://localhost:55443 dotnet test tests/BlueAdmin.IntegrationTests --filter Category=E2E-BlueID
 # BA_E2E_BLUEID_PASSWORD nếu mật khẩu mẫu khác mặc định
 # BA_E2E_OPERATOR_USER=e2e-operator@blue.test: người điều hành chỉ có ở BlueID dev (B-21, mật khẩu mẫu) — thiếu thì bài trang người điều hành bỏ qua
+# BA_E2E_MAIL_API=http://127.0.0.1:54025: thêm bài gói có ứng dụng và thư nhận nhóm (Mailpit của BlueID dev); products.env cần một khối SAMPLE (RESOURCE=https://sample.blue.test:54443/api, SKUS__0=sample.standard, không BASEURL)
+# BA_E2E_LONG=1: thêm bài làm mới thẻ sau 14,5 phút
+# Trên Linux: đặt BA_E2E_CHANNEL=chromium; tiến trình BlueID phải nghe địa chỉ của docker0 (172.17.0.1) để Caddy dev tới được
 # BA_E2E_MAIL=1: thêm bài BlueMail thật (P-MAIL) — cần API dev của BlueMail ở cổng 5080 (`cd ../BlueMail && sh scripts/dev-run.sh api`, đặt BM_BLUEID_KEY_FILE và BM_BLUEID_CA_FILE theo CLAUDE.md của BlueMail)
 # BA_E2E_DRIVE=1: thêm bài BlueDrive thật (P-DRIVE) — cần API dev của BlueDrive ở cổng 5132 (products.env BASEURL host.docker.internal:5132; BlueDrive docs/chuyen-sang-blueid.md "Chạy dev với BlueID"); đăng nhập admin@acme.test (BA_E2E_DRIVE_ADMIN để đổi); thêm BA_E2E_DRIVE_LEAVER và BA_E2E_DRIVE_RECEIVER (sub người thử của BlueDrive) để chạy thật `transferFiles` (202 + thao tác)
 # BA_E2E_OFFICE=1: thêm bài BlueOffice thật (P-OFFICE) — cần API dev của BlueOffice ở cổng 5300 (products.env khối OFFICE, BASEURL host.docker.internal:5300); đăng nhập admin@acme.test (BA_E2E_OFFICE_ADMIN để đổi)
