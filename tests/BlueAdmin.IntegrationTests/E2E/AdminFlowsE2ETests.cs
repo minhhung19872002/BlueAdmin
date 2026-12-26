@@ -1997,7 +1997,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await Assertions.Expect(action).ToHaveAttributeAsync("aria-activedescendant", new Regex("_list_0$"));
             await action.PressAsync("Enter");
             await Assertions.Expect(action).ToHaveValueAsync("Updated ownerless group settings");
-            await page.RunAndWaitForResponseAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true }).ClickAsync(),
+            await page.RunAndWaitForResponseAsync(() => page.Locator("#main").GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true }).ClickAsync(),
                 r => r.Url.Contains("/api/audit/search?", StringComparison.Ordinal) && r.Url.Contains("action=group.ownerlessPolicy.update", StringComparison.Ordinal) && r.Status == 200, new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Button, new() { Name = "Updated ownerless group settings" }).First.ClickAsync();
             await page.GetByRole(AriaRole.Dialog).GetByText("group.ownerlessPolicy.update", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
@@ -3162,6 +3162,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         try
         {
             await page.GotoAsync(fx.BaseUrl + "/");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Show all" }).ClickAsync();
             await page.GetByRole(AriaRole.Navigation).GetByText("Security", new() { Exact = true }).First.ClickAsync();
             await PageWaits.UrlAsync(page, fx.BaseUrl + "/security");
             await page.GetByRole(AriaRole.Heading, new() { Name = "Multifactor authentication", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
@@ -3998,6 +3999,9 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
         await page.GetByText("Site Team " + tag + " saved").WaitForAsync(new() { Timeout = 20_000 });
         site.ExternalSharing.Should().Be("EXISTING_GUESTS");
+        // The notice stays while the mouse is on it, and on a phone it lies over the buttons.
+        await page.Mouse.MoveAsync(0, height - 1);
+        await page.GetByText("Site Team " + tag + " saved").WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
         await page.GetByRole(AriaRole.Dialog, new() { Name = "Delete site Team " + tag + "?" }).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
         await page.GetByText("Site Team " + tag + " deleted").WaitForAsync(new() { Timeout = 20_000 });

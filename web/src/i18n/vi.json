@@ -375,7 +375,8 @@
     "hour": "Chọn giờ",
     "minute": "Chọn phút",
     "second": "Chọn giây",
-    "meridiem": "Chọn buổi sáng hoặc chiều"
+    "meridiem": "Chọn buổi sáng hoặc chiều",
+    "stars": "{{count}} trên {{total}} sao"
   },
   "error": {
     "title": "Đã có lỗi",

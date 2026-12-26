@@ -48,14 +48,15 @@ describe('language', () => {
       '<button id="add"><span role="img" aria-label="user-add" class="anticon anticon-user-add"></span>Add</button>' +
       '<button id="find"><span role="img" aria-label="search" class="anticon anticon-search"></span></button>' +
       '<span id="own" role="img" aria-label="Allowed" class="anticon anticon-check"></span>' +
-      '<span id="up" role="button" aria-label="Increase Value"></span>';
+      '<span id="up" role="button" aria-label="Increase Value"></span>' +
+      '<ul class="ant-rate"><li><div id="star" role="radio" aria-posinset="2" aria-setsize="5"><span role="img" aria-label="star" class="anticon anticon-star"></span></div></li></ul>';
     const label = (q: string) => document.querySelector(q)!.getAttribute('aria-label');
     await applyLocale('vi');
     nameParts(document.body, i18n.t);
-    expect([label('#add span'), label('#find span'), label('#own'), label('#up')]).toEqual([null, 'Tìm', 'Allowed', 'Tăng']);
+    expect([label('#add span'), label('#find span'), label('#own'), label('#up'), label('#star')]).toEqual([null, 'Tìm', 'Allowed', 'Tăng', '2 trên 5 sao']);
     expect(document.querySelector('#add span')!.getAttribute('aria-hidden')).toBe('true');
     await applyLocale('en');
     nameParts(document.body, i18n.t);
-    expect([label('#find span'), label('#up')]).toEqual(['Search', 'Increase']);
+    expect([label('#find span'), label('#up'), label('#star')]).toEqual(['Search', 'Increase', '2 of 5 stars']);
   });
 });
