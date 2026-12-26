@@ -247,6 +247,8 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
         // B-29 (BlueID 1.34): nobody signs in to a blocked app; consents and assignments stay for when it is unblocked.
         var tid = BlueAdminFixture.TenantA;
         const string crm = "6f1c0000-0000-4000-8000-000000000001";
+        // Other tests block and unblock the same app.
+        var (blocks, unblocks) = (await fx.AuditCountAsync("app.block", crm), await fx.AuditCountAsync("app.unblock", crm));
         try
         {
             using (var billing = await fx.SignInAsync(fx.BillingAdmin))
@@ -270,10 +272,10 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
             row.GetProperty("publisher").GetString().Should().Be("Partner Co");
             row.GetProperty("reason").GetString().Should().Be("Under review");
             row.GetProperty("blockedBy").GetString().Should().Be(fx.GlobalAdmin.Id);
-            (await fx.AuditCountAsync("app.block", crm)).Should().Be(2);
+            (await fx.AuditCountAsync("app.block", crm)).Should().Be(blocks + 2);
 
             (await a.SendAsync(HttpMethod.Delete, $"/api/apps/blocked/{crm}?name=Partner%20CRM")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-            (await fx.AuditCountAsync("app.unblock", crm)).Should().Be(1);
+            (await fx.AuditCountAsync("app.unblock", crm)).Should().Be(unblocks + 1);
             (await a.GetJsonAsync<JsonElement>("/api/apps/blocked")).GetProperty("apps").GetProperty("value").GetArrayLength().Should().Be(0);
             (await a.SendAsync(HttpMethod.Delete, $"/api/apps/blocked/{crm}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
