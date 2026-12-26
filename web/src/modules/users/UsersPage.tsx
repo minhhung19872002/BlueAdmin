@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Alert, App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd';
-import { FilterOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
+import { CloseOutlined, EllipsisOutlined, FileTextOutlined, FilterOutlined, KeyOutlined, PlusOutlined, ReloadOutlined, SafetyCertificateOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, canInUnits, type Me } from '../../api/me';
@@ -250,11 +250,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
 
   return (
     <div className="ba-page">
-      <Space className="ba-page-head" wrap>
-        <Typography.Title level={1} className="ba-h1">
-          {t(view === 'guests' ? 'nav.users.guests' : 'nav.users.active')}
-        </Typography.Title>
-      </Space>
+      <Typography.Title level={1} className="ba-h1">
+        {t(view === 'guests' ? 'nav.users.guests' : 'nav.users.active')}
+      </Typography.Title>
       {unitsOnly && <Alert type="info" showIcon className="ba-gap" title={t('users.units.notice', { units: (me.units ?? []).map((u) => u.name).join(', ') })} />}
       <FittingTabs
         label={t('users.viewLabel')}
@@ -263,6 +261,69 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         items={[...userViews, ...filterViews.filter((v) => v === view)].map((v) => ({ key: v, label: t(`users.view.${v}`) }))}
       />
       <div className="ba-command-row">
+      {/* As in the Microsoft 365 admin center: choosing people puts what can be done to them in the place of the list's commands. */}
+      {selected.length > 0 ? (
+        <Space wrap size={4} className="ba-toolbar ba-commands" role="group" aria-label={t('users.bulk.actions', { count: selected.length })}>
+          <GatedButton
+            icon={<KeyOutlined />}
+            capability={caps.data?.resetPassword}
+            disabled={!canInUnits(me, 'UsersResetPassword') || selected.length > 20}
+            title={selected.length > 20 ? t('users.bulkPw.max') : undefined}
+            onClick={() => setResetting({ people: rows.filter((r) => selected.includes(r.id)).map((r) => ({ value: r.id, label: r.displayName })) })}
+          >
+            {t('users.resetPassword')}
+          </GatedButton>
+          <Dropdown
+            trigger={['click']}
+            disabled={!can(me, 'LicensesWrite')}
+            menu={{
+              items: (['assignLicense', 'removeLicense', 'replaceLicense'] as const).map((k) => ({ key: k, label: t(`users.bulk.${k}`) })),
+              onClick: ({ key }) => {
+                // Nothing chosen from an earlier use: "Remove" would open ready to take away the license just given.
+                setSku(undefined);
+                setFromSku(undefined);
+                setBulkSku({ action: key as 'assignLicense' | 'removeLicense' | 'replaceLicense' });
+              },
+            }}
+          >
+            <Button icon={<SafetyCertificateOutlined />}>{t('users.bulk.licenses')}</Button>
+          </Dropdown>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'changeDomain', label: t('users.bulk.changeDomain'), disabled: !writable },
+                {
+                  key: 'block',
+                  label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
+                  disabled: !caps.data?.block.available,
+                },
+                ...(priority.canEdit
+                  ? [
+                      { key: 'addPriority', label: t('users.priority.add'), disabled: selected.every((s) => priority.ids.has(s)) },
+                      { key: 'removePriority', label: t('users.priority.remove'), disabled: !selected.some((s) => priority.ids.has(s)) },
+                    ]
+                  : []),
+                { type: 'divider' },
+                { key: 'delete', label: t('users.delete'), danger: true, disabled: !canInUnits(me, 'UsersWrite') },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'changeDomain') {
+                  setNewDomain(undefined);
+                  setChangingDomain(true);
+                } else if (key === 'delete') confirmDelete();
+                else if (key === 'addPriority' || key === 'removePriority') void markPriority(key === 'addPriority');
+                else if (key === 'block') confirmBlock();
+              },
+            }}
+          >
+            <Button icon={<EllipsisOutlined />} aria-label={t('users.bulk.more')} title={t('users.bulk.more')} />
+          </Dropdown>
+          <Button icon={<CloseOutlined />} aria-label={`${t('users.bulk.count', { count: selected.length })}. ${t('users.bulk.clear')}`} onClick={() => setSelected([])}>
+            {t('users.bulk.count', { count: selected.length })}
+          </Button>
+        </Space>
+      ) : (
       <Space wrap size={4} className="ba-toolbar ba-commands">
         {canInUnits(me, 'UsersWrite') && (
           <GatedButton type="primary" icon={<PlusOutlined />} capability={caps.data?.create} onClick={() => setAdding(true)}>
@@ -286,7 +347,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
               },
             }}
           >
-            <Button>{t('users.templates.title')}</Button>
+            <Button icon={<FileTextOutlined />}>{t('users.templates.title')}</Button>
           </Dropdown>
         )}
         {writable && (
@@ -297,7 +358,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         <ExportButton href={`/api/users/export?${exportQuery}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
           {t('users.export')}
         </ExportButton>
-        <Button icon={<ReloadOutlined />} onClick={() => void list.refetch()} aria-label={t('users.refresh')} />
+        <Button icon={<ReloadOutlined />} onClick={() => void list.refetch()} aria-label={t('users.refresh')} title={t('users.refresh')} />
         <Popover
           trigger="click"
           title={t('users.columns')}
@@ -315,56 +376,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
         >
           <Button icon={<SettingOutlined />}>{t('users.columns')}</Button>
         </Popover>
-        {selected.length > 0 && (
-          <Dropdown
-            menu={{
-              items: [
-                { key: 'assignLicense', label: t('users.bulk.assignLicense'), disabled: !can(me, 'LicensesWrite') },
-                { key: 'removeLicense', label: t('users.bulk.removeLicense'), disabled: !can(me, 'LicensesWrite') },
-                { key: 'replaceLicense', label: t('users.bulk.replaceLicense'), disabled: !can(me, 'LicensesWrite') },
-                { key: 'changeDomain', label: t('users.bulk.changeDomain'), disabled: !writable },
-                {
-                  key: 'block',
-                  label: caps.data?.block.awaitingRequest ? `${t('users.block')} — ${t('state.AwaitingBlueId', { request: caps.data.block.awaitingRequest })}` : t('users.block'),
-                  disabled: !caps.data?.block.available,
-                },
-                // Each generated password is shown once, in the answer: up to 20 people in one go (A-008).
-                caps.data?.resetPassword.awaitingRequest
-                  ? { key: 'resetPassword', label: `${t('users.resetPassword')} — ${t('state.AwaitingBlueId', { request: caps.data.resetPassword.awaitingRequest })}`, disabled: true }
-                  : {
-                      key: 'resetPassword',
-                      label: selected.length > 20 ? `${t('users.resetPassword')} — ${t('users.bulkPw.max')}` : t('users.resetPassword'),
-                      disabled: !canInUnits(me, 'UsersResetPassword') || selected.length > 20,
-                    },
-                ...(priority.canEdit
-                  ? [
-                      { key: 'addPriority', label: t('users.priority.add'), disabled: selected.every((s) => priority.ids.has(s)) },
-                      { key: 'removePriority', label: t('users.priority.remove'), disabled: !selected.some((s) => priority.ids.has(s)) },
-                    ]
-                  : []),
-                { type: 'divider' },
-                { key: 'delete', label: t('users.delete'), danger: true, disabled: !canInUnits(me, 'UsersWrite') },
-              ],
-              onClick: ({ key }) => {
-                if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') {
-                  // Nothing chosen from an earlier use: "Remove" would open ready to take away the license just given.
-                  setSku(undefined);
-                  setFromSku(undefined);
-                  setBulkSku({ action: key });
-                } else if (key === 'changeDomain') {
-                  setNewDomain(undefined);
-                  setChangingDomain(true);
-                }
-                else if (key === 'delete') confirmDelete();
-                else if (key === 'addPriority' || key === 'removePriority') void markPriority(key === 'addPriority');
-                else if (key === 'block') confirmBlock();
-                else if (key === 'resetPassword') setResetting({ people: rows.filter((r) => selected.includes(r.id)).map((r) => ({ value: r.id, label: r.displayName })) });
-              },
-            }}
-          >
-            <Button>{t('users.bulk.actions', { count: selected.length })}</Button>
-          </Dropdown>
-        )}
+      </Space>
+      )}
+        <Space wrap size={4} className="ba-commands">
         {!unitsOnly && (
           <Dropdown
             menu={{
@@ -399,7 +413,6 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             <Button icon={<FilterOutlined />}>{activeFilter ? t('users.filters.active', { name: activeFilter.name }) : t('users.filters.title')}</Button>
           </Dropdown>
         )}
-      </Space>
         <Input.Search
           key={`search-${inputsKey}`}
           defaultValue={search}
@@ -412,6 +425,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             resetPaging();
           }}
         />
+        </Space>
       </div>
       <Space wrap className="ba-toolbar">
         <Select
