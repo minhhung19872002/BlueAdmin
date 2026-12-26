@@ -6,7 +6,7 @@ import { readCsvText } from '../../lib/csvInput';
 import { useSearchParams } from 'react-router-dom';
 import { useNetworkLocations, type NetworkLocation, type NetworkLocationInput } from '../../api/network';
 import type { Me } from '../../api/me';
-import { ErrorView } from '../../components/Pages';
+import { Loaded } from '../../components/Loaded';
 import { errorText } from '../../components/Gated';
 import { NetworkOverview, OfficeDays } from './NetworkOverview';
 import { NetworkTest } from './NetworkTest';
@@ -45,7 +45,7 @@ export function NetworkPage({ me }: { me: Me }) {
         return;
       }
       saveAll(mergeLocations(list, parsed.rows), t('network.import.done', { count: parsed.rows.length })).catch(() => undefined);
-    });
+    }, fail);
 
   return (
     <div className="ba-page">
@@ -64,9 +64,9 @@ export function NetworkPage({ me }: { me: Me }) {
           { value: 'test', label: t('network.test.title') },
         ]}
       />
-      {get.isError && tab !== 'test' && <ErrorView error={get.error} onRetry={() => void get.refetch()} />}
+      {get.isError && tab !== 'test' && <Loaded query={get} />}
       {tab === 'test' && <NetworkTest />}
-      {tab === 'overview' && (
+      {tab === 'overview' && !(get.isError && !get.data) && (
         <NetworkOverview
           me={me}
           offices={get.data?.locations}
@@ -75,7 +75,7 @@ export function NetworkPage({ me }: { me: Me }) {
           onAdd={(network) => setEditing({ egressRanges: [network] })}
         />
       )}
-      {tab === 'locations' && (
+      {tab === 'locations' && !(get.isError && !get.data) && (
         <>
       {canEdit && (
         <div className="ba-command-row">
@@ -167,6 +167,7 @@ function LocationDrawer({
   onDelete?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const { modal } = App.useApp();
   const [form] = Form.useForm<NetworkLocationInput>();
   const value = 'id' in given ? given : null;
   return (
@@ -182,7 +183,20 @@ function LocationDrawer({
             {t('network.save')}
           </Button>
           {onDelete && (
-            <Button danger loading={busy} onClick={() => void onDelete().catch(() => undefined)}>
+            <Button
+              danger
+              loading={busy}
+              onClick={() =>
+                void modal.confirm({
+                  title: t('network.deleteTitle', { name: value?.name ?? '' }),
+                  content: t('network.deleteBody'),
+                  okText: t('network.delete'),
+                  okButtonProps: { danger: true },
+                  cancelText: t('home.cancel'),
+                  onOk: () => onDelete().catch(() => undefined),
+                })
+              }
+            >
               {t('network.delete')}
             </Button>
           )}

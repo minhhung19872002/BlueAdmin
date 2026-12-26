@@ -6,10 +6,13 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { auditQuery, useAuditSearch, type AuditEntry, type AuditFilter } from '../../api/insights';
-import { ErrorView } from '../../components/Pages';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { formatDateTime } from '../../lib/format';
+import { toWall, wallRange } from '../../lib/zonedPicker';
 
+/** The longest search the server takes. */
+const MAX_DAYS = 90;
 const services = ['ADMIN', 'ID', 'MAIL', 'CHAT', 'DRIVE'];
 
 interface FormValues {
@@ -22,6 +25,11 @@ interface FormValues {
 
 /** Unified audit log search (spec 6.9): BlueAdmin, BlueID and every product in one list, newest first. */
 export function AuditPage({ me }: { me: Me }) {
+  // The range typed so far is on the clock of one time zone: another one starts over.
+  return <AuditSearch key={me.timeZone} me={me} />;
+}
+
+function AuditSearch({ me }: { me: Me }) {
   const { t } = useTranslation();
   const [form] = Form.useForm<FormValues>();
   const initial = (): AuditFilter => ({ from: dayjs().subtract(7, 'day').toISOString(), to: dayjs().toISOString(), actor: '', action: '', services: [], q: '' });
@@ -47,14 +55,14 @@ export function AuditPage({ me }: { me: Me }) {
         form={form}
         layout="inline"
         className="ba-toolbar"
-        initialValues={{ range: [dayjs(filter.from), dayjs(filter.to)] }}
+        initialValues={{ range: [toWall(filter.from, me.timeZone), toWall(filter.to, me.timeZone)] }}
         onFinish={(v) => {
           setCursors([null]);
-          setFilter({ from: v.range[0].toISOString(), to: v.range[1].toISOString(), actor: v.actor ?? '', action: v.action?.trim() ?? '', services: v.services ?? [], q: v.q?.trim() ?? '' });
+          setFilter({ ...wallRange(v.range[0], v.range[1], me.timeZone, MAX_DAYS), actor: v.actor ?? '', action: v.action?.trim() ?? '', services: v.services ?? [], q: v.q?.trim() ?? '' });
         }}
       >
         <Form.Item name="range" label={t('audit.range')} rules={[{ required: true, message: t('users.required') }]}>
-          <DatePicker.RangePicker showTime disabledDate={(d) => d.isAfter(dayjs())} />
+          <DatePicker.RangePicker showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" disabledDate={(d) => d.isAfter(toWall(new Date(), me.timeZone), 'day')} />
         </Form.Item>
         <Form.Item name="actor" label={t('audit.actor')} tooltip={t('audit.actorHelp')}>
           <Input maxLength={100} />
@@ -80,7 +88,7 @@ export function AuditPage({ me }: { me: Me }) {
             <SourceState key={s.service} result={s.source} systemName={s.name} onRetry={() => void search.refetch()} />
           ))}
       </Space>
-      {search.isError && <ErrorView error={search.error} onRetry={() => void search.refetch()} />}
+      <Loaded query={search}>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<AuditEntry>
         rowKey="id"
@@ -106,6 +114,7 @@ export function AuditPage({ me }: { me: Me }) {
         ]}
       />
       </div>
+      </Loaded>
       <Space className="ba-toolbar">
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
           {t('common.previous')}
@@ -122,7 +131,7 @@ export function AuditPage({ me }: { me: Me }) {
             <Fact label={t('audit.col.actor')}>{`${open.actorName ?? ''} ${open.actorId ? `(${open.actorId})` : ''}`}</Fact>
             <Fact label={t('audit.action')}>{open.action}</Fact>
             <Fact label={t('audit.col.target')}>{`${open.targetType ?? ''} ${open.targetName ?? ''} ${open.targetId ? `(${open.targetId})` : ''}`}</Fact>
-            <Fact label={t('audit.col.result')}>{open.result}</Fact>
+            <Fact label={t('audit.col.result')}>{t(`audit.result.${open.result}`, { defaultValue: open.result })}</Fact>
             <Fact label={t('audit.ip')}>{open.ip ?? ''}</Fact>
             {Object.entries(open.details).map(([k, v]) => (
               <Fact key={k} label={k}>

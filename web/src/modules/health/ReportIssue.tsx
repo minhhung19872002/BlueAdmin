@@ -9,6 +9,7 @@ import {
   type SupportRequest,
 } from "../../api/service";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { formatDateTime } from "../../lib/format";
 import { supportStatusColor } from "../support/SupportThread";
 
@@ -27,7 +28,8 @@ export function ReportIssueButton({ me }: { me: Me }) {
     description: string;
   }>();
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     actions.create
       .mutateAsync({
         ...v,
@@ -82,6 +84,7 @@ export function ReportIssueButton({ me }: { me: Me }) {
             rules={[
               {
                 required: true,
+                whitespace: true,
                 max: 200,
                 message: t("health.report.titleRule"),
               },
@@ -96,6 +99,7 @@ export function ReportIssueButton({ me }: { me: Me }) {
             rules={[
               {
                 required: true,
+                whitespace: true,
                 max: 10000,
                 message: t("health.report.descriptionRule"),
               },
@@ -115,6 +119,7 @@ export function ReportedIssues({ me }: { me: Me }) {
   const navigate = useNavigate();
   const list = useSupportList(false, { status: "all", kind: "ServiceIssue" });
   return (
+    <Loaded query={list}>
     <div
       className="ba-table-scroll"
       tabIndex={0}
@@ -165,5 +170,6 @@ export function ReportedIssues({ me }: { me: Me }) {
         ]}
       />
     </div>
+    </Loaded>
   );
 }

@@ -9,6 +9,7 @@ import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportC
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
 import { SourceState } from '../../components/SourceState';
+import { keep, readHiddenByReport } from '../../lib/hiddenColumns';
 import { ActiveUserDetails } from './ActiveUserDetails';
 import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib/format';
 
@@ -18,13 +19,6 @@ const BY_PERSON = 'ALL/activeUserDetails';
 
 /** Columns an admin hid, per report ("product/name"), kept in this browser (docs/11 M-250). */
 const HIDDEN_KEY = 'ba-report-hidden-columns';
-const readHidden = (): Record<string, string[]> => {
-  try {
-    return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '{}') as Record<string, string[]>;
-  } catch {
-    return {};
-  }
-};
 
 /** Columns of BlueID's reports whose cells are codes with words of their own; anything else is shown as it came. */
 const codeColumns = new Set(['result', 'kind', 'method']);
@@ -54,7 +48,7 @@ export function ReportsPage({ me }: { me: Me }) {
   const setSelected = (v: string) => setParams({ report: v });
   const reportTitle = (r: ReportDefinition) => (r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.name }) : (r.title ?? r.name));
   const [asTable, setAsTable] = useState(false);
-  const [hidden, setHidden] = useState<Record<string, string[]>>(readHidden);
+  const [hidden, setHidden] = useState<Record<string, string[]>>(() => readHiddenByReport(HIDDEN_KEY));
   const catalog = useReportCatalog();
   const active = useActiveUsers(period);
   const day = (v: string) => formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
@@ -69,7 +63,7 @@ export function ReportsPage({ me }: { me: Me }) {
           options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: reportTitle(r) })),
         })),
     ],
-    [catalog.data],
+    [catalog.data, t],
   );
   const byPerson = selected === BY_PERSON;
   const [product, name] = byPerson ? [] : (selected?.split('/') ?? []);
@@ -84,7 +78,7 @@ export function ReportsPage({ me }: { me: Me }) {
     if (!selected || visible.length === 0) return;
     const next = { ...hidden, [selected]: allColumns.map((c) => c.key).filter((k) => !visible.includes(k)) };
     setHidden(next);
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+    keep(HIDDEN_KEY, next);
   };
 
   const okSeries = (active.data?.series ?? []).filter((s) => s.values.ok);
@@ -176,7 +170,7 @@ export function ReportsPage({ me }: { me: Me }) {
       <div className="ba-command-row">
       <Space wrap className="ba-toolbar ba-commands">
         {selected && <Link to="/reports">{t('reports.all')}</Link>}
-        <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={selected} onChange={setSelected} options={options} />
+        <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={def || byPerson ? selected : undefined} onChange={setSelected} options={options} />
         {def && product && name && (
           <Button icon={<DownloadOutlined />} href={reportCsvUrl(product, name, usablePeriod)}>
             {t('reports.exportCsv')}
@@ -201,7 +195,7 @@ export function ReportsPage({ me }: { me: Me }) {
         {def && usablePeriod !== period && <Tag>{t(`reports.periods.${usablePeriod}`)}</Tag>}
       </Space>
       </div>
-      {!selected && (
+      {!selected && !catalog.isError && (
         <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('reports.productReports')}>
           <Table
             rowKey="value"
@@ -235,6 +229,7 @@ export function ReportsPage({ me }: { me: Me }) {
               />
             </Card>
           )}
+          {report.data.data.nextCursor && <Alert className="ba-gap" type="info" showIcon title={t('reports.firstRows', { count: report.data.data.rows.length })} />}
           <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table
             size="small"

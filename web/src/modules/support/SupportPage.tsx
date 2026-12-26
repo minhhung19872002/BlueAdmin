@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useSupportList, type SupportRequest } from '../../api/service';
-import { ErrorView } from '../../components/Pages';
+import { Loaded } from '../../components/Loaded';
 import { SupportThread } from './SupportThread';
 import { NewRequestForm } from './NewRequestForm';
 import { SupportTable } from './SupportTable';
@@ -46,8 +46,9 @@ export function SupportPage({ me }: { me: Me }) {
           options={['anyone', 'me'].map((k) => ({ value: k, label: t(`support.createdBy_${k}`) }))}
         />
       </div>
-      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <Loaded query={list}>
       <SupportTable me={me} rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/support/${r.id}`)} />
+      </Loaded>
       {id && <SupportThread me={me} id={id} operator={false} onClose={() => navigate('/support')} />}
       {creating && <NewRequestDrawer me={me} onClose={() => setCreating(false)} onCreated={(r) => navigate(`/support/${r.id}`)} />}
     </div>

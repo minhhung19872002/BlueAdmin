@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Button, Card, Masonry, Space, Typography } from 'antd';
+import { App, Button, Card, Masonry, Space, Typography } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { can, useSavePrefs, type HomeCard, type Me } from '../../api/me';
+import { errorText } from '../../components/Gated';
 import { CardBody } from './HomeCards';
 import { QuickActions } from './QuickActions';
 import { SimplifiedHome } from './SimplifiedHome';
@@ -27,6 +28,7 @@ const defaultLayout: HomeCard[] = Object.keys(cardTargets).map((key) => ({ key, 
 /** Home (spec 6.1): cards the admin can reorder and hide; the layout is kept per person on the server. */
 export function HomePage({ me }: { me: Me }) {
   const { t } = useTranslation();
+  const { message } = App.useApp();
   const savePrefs = useSavePrefs();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<HomeCard[]>(me.prefs.homeLayout);
@@ -55,7 +57,7 @@ export function HomePage({ me }: { me: Me }) {
             <Button
               type="primary"
               loading={savePrefs.isPending}
-              onClick={() => savePrefs.mutate({ ...me.prefs, homeLayout: draft }, { onSuccess: () => setEditing(false) })}
+              onClick={() => savePrefs.mutate({ ...me.prefs, homeLayout: draft }, { onSuccess: () => setEditing(false), onError: (e) => void message.error(errorText(t, e)) })}
             >
               {t('home.save')}
             </Button>

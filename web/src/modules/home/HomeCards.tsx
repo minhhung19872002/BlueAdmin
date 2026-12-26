@@ -47,7 +47,7 @@ function DataLocationCard() {
   const { t } = useTranslation();
   const q = useOrgProfile();
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   const region = q.data.settings.value?.dataRegion ?? q.data.tenant.value?.dataRegion ?? null;
   if (!q.data.tenant.ok && !region) return <SourceState result={q.data.tenant} onRetry={() => void q.refetch()} />;
   return (
@@ -71,12 +71,12 @@ function UsersCard({ me }: { me: Me }) {
   const { t } = useTranslation();
   const q = useUsers({ view: 'active', search: '', orderBy: 'displayName', top: 1, cursor: null });
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Space orientation="vertical">
       {q.data.users.ok ? <Big value={q.data.count ?? '—'} label={t('home.cards.users.count')} /> : <SourceState result={q.data.users} onRetry={() => void q.refetch()} />}
       <Space wrap>
-        <Link to="/users?add=1">{t('home.cards.users.add')}</Link>
+        {can(me, 'UsersWrite') && <Link to="/users?add=1">{t('home.cards.users.add')}</Link>}
         {can(me, 'UsersResetPassword') && <Link to="/users">{t('home.cards.users.resetPassword')}</Link>}
       </Space>
     </Space>
@@ -88,7 +88,7 @@ function BillingCard({ me }: { me: Me }) {
   const q = useBilling();
   const waiting = useLicenseRequests('PENDING', can(me, 'LicensesWrite')).data?.value?.length ?? 0;
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   const skus = q.data.products.flatMap((p) => p.skus);
   return (
     <Space orientation="vertical">
@@ -103,7 +103,7 @@ function DomainsCard() {
   const { t } = useTranslation();
   const q = useDomainList();
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data.domains.ok) return <SourceState result={q.data.domains} onRetry={() => void q.refetch()} />;
   const list = q.data.domains.value ?? [];
   const unverified = list.filter((d) => !d.verified).length;
@@ -119,7 +119,7 @@ function HealthCard() {
   const { t } = useTranslation();
   const q = useHealth();
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   const bad = q.data.services.filter((s) => s.status !== 'Operational');
   return (
     <Space orientation="vertical">
@@ -143,7 +143,7 @@ function MessagesCard({ me }: { me: Me }) {
   const { t } = useTranslation();
   const q = usePosts({ view: 'unread', service: '', category: '', tag: '', q: '', skip: 0 });
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Space orientation="vertical" className="ba-full">
       <Big value={q.data.unread} label={t('home.cards.messages.unread')} />
@@ -165,7 +165,7 @@ function RecommendedCard() {
   const { t } = useTranslation();
   const q = useHomeSummary(true);
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   const open = q.data.recommendations.filter((r) => !r.dismissed);
   return (
     <Space orientation="vertical" className="ba-full">
@@ -196,7 +196,7 @@ function SupportCard() {
   const { t } = useTranslation();
   const q = useSupportList(false, { status: 'open' });
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   const waiting = q.data.filter((r) => r.status === 'WaitingCustomer').length;
   return (
     <Space orientation="vertical">
@@ -211,7 +211,7 @@ function SetupCard() {
   const { t } = useTranslation();
   const q = useSetupGuide();
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   return <Big value={`${q.data.done}/${q.data.total}`} label={t('home.cards.setup.done')} />;
 }
 
@@ -226,7 +226,7 @@ function ProductsCard({ me }: { me: Me }) {
   const { t } = useTranslation();
   const q = useHomeSummary(true);
   if (q.isPending) return <Spin />;
-  if (q.isError) return <ErrorView error={q.error} />;
+  if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <Space orientation="vertical" className="ba-full">
       {q.data.products.map((p) => (
