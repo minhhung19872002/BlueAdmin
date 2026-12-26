@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button, List, Radio, Space, Table, Tag, Typography } from "antd";
+import { Button, List, Segmented, Space, Table, Tag, Typography } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useWhen } from "../../app/when";
 import { Link, useNavigate } from "react-router-dom";
@@ -41,17 +42,20 @@ export function SimplifiedHome({ me }: { me: Me }) {
       ["setup", "DomainsRead"],
     ] as const
   ).filter(([, p]) => can(me, p));
-  const [view, setView] = useState<View | undefined>(views[0]?.[0]);
+  const [view, setView] = useState<View>(views[0]?.[0]);
   if (!view) return null;
 
   return (
     <section aria-label={t("home.simple.label")} className="ba-gap">
-      {/* Radio buttons wrap on a phone; antd's tab overflow button breaks the tablist role there. */}
-      <Radio.Group
-        optionType="button"
-        buttonStyle="solid"
+      <Typography.Title level={2} className="ba-h3">
+        {t("home.organization")}
+      </Typography.Title>
+      {/* The same tabs as the lists; they scroll on a phone, where antd's tab overflow button breaks the tablist role. */}
+      <Segmented
+        className="ba-pivot"
+        aria-label={t("home.simple.label")}
         value={view}
-        onChange={(e) => setView(e.target.value as View)}
+        onChange={(v) => setView(v)}
         options={views.map(([k]) => ({
           value: k,
           label: t(`home.simple.${k}`),
@@ -82,9 +86,9 @@ function UsersTab({ me }: { me: Me }) {
   const d = q.data;
   return (
     <Space orientation="vertical" className="ba-full">
-      <Space wrap>
+      <Space wrap className="ba-commands">
         {can(me, "UsersWrite") && (
-          <Button type="primary" onClick={() => navigate("/users?add=1")}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/users?add=1")}>
             {t("home.quick.addUser")}
           </Button>
         )}
@@ -146,9 +150,9 @@ function TeamsTab({ me }: { me: Me }) {
   const chat = centers.data?.find((c) => c.system === "CHAT")?.links[0];
   return (
     <Space orientation="vertical" className="ba-full">
-      <Space wrap>
+      <Space wrap className="ba-commands">
         {can(me, "GroupsWrite") && (
-          <Button type="primary" onClick={() => navigate("/groups?add=1")}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/groups?add=1")}>
             {t("home.quick.addGroup")}
           </Button>
         )}

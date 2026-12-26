@@ -19,7 +19,7 @@ export function PageTrail({ page }: { page?: NavItem }) {
       className="ba-trail"
       items={[
         { title: <Link to="/">{t('nav.home')}</Link> },
-        { title: pathname === page.path ? <span aria-current="page">{name}</span> : <Link to={page.path}>{name}</Link> },
+        { title: pathname === page.path || page.key === 'settings.services' && !service ? <span aria-current="page">{name}</span> : <Link to={page.path}>{name}</Link> },
         ...(item ? [{ title: <span aria-current="page">{item}</span> }] : []),
       ]}
     />

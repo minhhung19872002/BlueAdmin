@@ -450,6 +450,7 @@ export function App() {
         theme={themeFor(mode)}
         locale={antdLocales[lng]}
         direction={i18n.dir(lng)}
+        drawer={{ closable: { placement: 'end' } }}
       >
         <AntApp>
           <QueryClientProvider client={queryClient}>

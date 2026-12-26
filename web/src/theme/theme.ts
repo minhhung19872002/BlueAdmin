@@ -50,6 +50,7 @@ export function themeFor(mode: Mode): ThemeConfig {
     components: {
       Layout: { headerBg: p.topBar, headerColor: p.topBarText, siderBg: p.surface, bodyBg: p.bg, headerHeight: 48 },
       Menu: { itemSelectedBg: p.navSelectedBg, itemSelectedColor: p.navSelectedText, subMenuItemSelectedColor: p.navSelectedText },
+      Table: { rowSelectedBg: p.navSelectedBg, rowSelectedHoverBg: p.navSelectedBg },
     },
   };
 }
