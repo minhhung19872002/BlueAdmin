@@ -18,8 +18,8 @@ xem hết thành viên nhóm và đơn vị; tải tệp bị từ chối thì b
 ## Đã kiểm thế nào
 
 Máy cloud không có khóa tải gói `BlueID.AspNetCore`, nên mọi phép thử .NET ở đây chạy với **một gói thay thế tạm** (ngoài repo) và BlueID giả
-trong `tests/`. Kết quả nhánh wip: unit 29, hợp đồng 11, tích hợp 228, web 337; E2E của nhánh chạy
-lần cuối trước khi gộp BUG-056…083 (179/180, phép thử còn lại đã sửa và chạy lại đạt). `main`: web 332/332, E2E 187/187.
+trong `tests/`. Kết quả nhánh wip: unit 29, hợp đồng 11, tích hợp 228, web 337, E2E 187/187.
+`main`: web 332/332, E2E 187/187.
 
 ## Chưa kiểm
 
