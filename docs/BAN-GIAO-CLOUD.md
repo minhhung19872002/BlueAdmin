@@ -67,9 +67,9 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 | `7509871` (gộp `f087bec`), 23 bước: web, Release, unit, hợp đồng, tích hợp, E2E, axe, độ rộng màn hình | đạt hết |
 | `RealBlueIdE2ETests` với BlueID dev `580879b` (hợp đồng 1.81), trên `7509871` | 14 đạt, 0 đỏ; 7 bỏ qua vì cần BlueMail, BlueChat, BlueDrive, BlueOffice thật. Ca chạy lâu (`BA_E2E_LONG`) chưa chạy |
 | `wip/cloud-export-role` `e4f7815` trong worktree riêng, không sửa mã | Release và Debug 0 lỗi 0 cảnh báo; unit 29/29, hợp đồng 11/11, tích hợp 295/295, web 374/374, E2E 197/197 |
-| `90d7311` (gộp `e0f27e3`): build, unit 29/29, hợp đồng 11/11, tích hợp 299/299 | đạt |
-| `90d7311`, web | 375/376; ca còn lại (`largeTenant.test.tsx`) quá 5 giây khi máy bận, chạy riêng thì đạt |
-| `90d7311`, E2E và độ rộng màn hình | @@E2E@@ |
+| `aad642f` (gộp `e0f27e3`, thêm BUG-094, BUG-095): Release, unit 29/29, hợp đồng 11/11, tích hợp 300/300, E2E với BlueID và sản phẩm giả, axe, độ rộng 320–1920 px | đạt hết |
+| `aad642f`, web | 376/376, sau khi nới hạn giờ của `largeTenant.test.tsx` lên 30 giây (ca này quá 5 giây khi máy bận) |
+| `RealBlueIdE2ETests` sau khi gộp | **chưa chạy lại**; lượt 14 đạt ở trên là trước khi gộp |
 
 - Ca `Reads_invoices_and_goes_to_the_providers_page…` mà phiên cloud ghi đỏ: xanh ở lượt `e4f7815` trên máy này.
 - Migration `20261226085617_MessageFeedbackDetails` (cột `health_kinds`, `not_relevant`, `feedback_comment`) tạo lại bằng `dotnet ef` sau bốn migration trên; `has-pending-model-changes` báo khớp. **Stack dev trên máy đã áp bản này trước bốn migration kia**, EF sẽ áp nốt phần thiếu. Chưa diễn tập nâng cấp với dữ liệu thật.

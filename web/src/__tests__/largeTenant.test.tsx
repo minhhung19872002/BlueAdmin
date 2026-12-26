@@ -57,7 +57,7 @@ it('shows a view that comes whole a page at a time, and leaves BlueID’s pages 
   show(<UsersPage me={me} />);
   await screen.findByText('Person 59');
   expect(document.querySelectorAll('.ant-pagination')).toHaveLength(0);
-});
+}, 30_000);
 
 it('shows the first holders of a role that thousands hold, more on request, and whoever is searched for', async () => {
   const holders = ok(Array.from({ length: 1000 }, (_, i) => ({ assignmentId: `a${i}`, type: 'user', id: `u${i}`, name: `p${i}@acme.test`, scope: 'TENANT' })));
@@ -72,4 +72,4 @@ it('shows the first holders of a role that thousands hold, more on request, and 
   expect(screen.queryByText('p999@acme.test')).toBeNull();
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'p999@' } });
   expect(await screen.findByText('p999@acme.test')).toBeTruthy();
-});
+}, 30_000);
