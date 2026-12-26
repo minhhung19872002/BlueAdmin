@@ -124,7 +124,7 @@ describe('a source that does not answer', () => {
     serve({});
     show(<AdminSearch me={me} />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'lan' } });
-    expect(await screen.findByText(i18n.t('error.generic', { code: 'internal_error' }))).toBeTruthy();
+    expect(await screen.findByText(i18n.t('error.internal_error'))).toBeTruthy();
     expect(screen.queryByText('No results')).toBeNull();
   });
 

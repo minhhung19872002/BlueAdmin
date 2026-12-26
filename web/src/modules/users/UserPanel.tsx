@@ -11,6 +11,7 @@ import { FittingTabs } from '../../components/FittingTabs';
 import { Fact, Facts } from '../../components/Facts';
 import { GatedButton, errorText } from '../../components/Gated';
 import { Loaded } from '../../components/Loaded';
+import { signInFailure } from '../../lib/signInFailure';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
@@ -90,7 +91,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                       {
                         title: t('reports.identity.col.result'),
                         key: 'result',
-                        render: (_, s) => (s.result === 'SUCCESS' ? <Tag color="success">{t('users.signIn.SUCCESS')}</Tag> : <Tag color="error">{s.failureCode ?? s.result}</Tag>),
+                        render: (_, s) => (s.result === 'SUCCESS' ? <Tag color="success">{t('users.signIn.SUCCESS')}</Tag> : <Tag color={s.result === 'INTERRUPTED' ? 'warning' : 'error'}>{signInFailure(t, s.failureCode) || t(`users.signIn.${s.result}`, { defaultValue: s.result })}</Tag>),
                       },
                       { title: t('reports.identity.col.ip'), dataIndex: 'ip' },
                     ]}
