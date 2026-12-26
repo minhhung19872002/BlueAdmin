@@ -7,6 +7,7 @@ export function useWhen() {
   const { i18n } = useTranslation();
   const timeZone = useMe().data?.timeZone ?? 'UTC';
   return {
+    timeZone,
     day: (v: string | null | undefined) => formatDate(v, i18n.language, timeZone),
     moment: (v: string | null | undefined) => formatDateTime(v, i18n.language, timeZone),
   };

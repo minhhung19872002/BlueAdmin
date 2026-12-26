@@ -4,7 +4,7 @@ import enUS from "antd/es/locale/en_US";
 import viVN from "antd/es/locale/vi_VN";
 import "dayjs/locale/vi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { canInUnits, useMe } from "../api/me";
 import { OfflineNotice } from "../components/InstallApp";
@@ -21,6 +21,7 @@ import {
 } from "../components/Pages";
 import { HomePage } from "../modules/home/HomePage";
 import { retryRead } from "../lib/retryRead";
+import { PageBoundary } from "./PageBoundary";
 import { UiPrefsContext } from "./prefs";
 
 // Pages load on first visit so the shell and home render fast (spec 8: home frame < 1 s).
@@ -233,13 +234,15 @@ function initialMode(): Mode {
 function SignedInApp() {
   const me = useMe();
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   useEffect(() => {
     if (me.data) void applyLocale(me.data.locale);
   }, [me.data]);
 
   if (me.isPending)
     return <Spin size="large" tip={t("app.loading")} fullscreen />;
-  if (me.isError)
+  // A later refresh that fails keeps the app as it is: taking it away would lose what the admin is typing.
+  if (!me.data)
     return (
       <>
         <OfflineNotice />
@@ -253,6 +256,7 @@ function SignedInApp() {
 
   return (
     <AppShell me={data}>
+      <PageBoundary path={pathname}>
       <Suspense fallback={<Spin className="ba-page" />}>
         <Routes>
           {/* A role over some units only opens the people and groups of those units; the home cards are about the whole organization. */}
@@ -421,6 +425,7 @@ function SignedInApp() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
+      </PageBoundary>
     </AppShell>
   );
 }

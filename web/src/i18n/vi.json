@@ -242,7 +242,8 @@
       "setupDone": "Xong {{done}}/{{total}} bước",
       "openSetup": "Mở hướng dẫn thiết lập",
       "createSpace": "Tạo không gian trò chuyện trong BlueChat",
-      "learn": "Tìm hiểu"
+      "learn": "Tìm hiểu",
+      "allUsersPlain": "Tất cả người dùng"
     },
     "learn": {
       "domain": {
@@ -639,7 +640,10 @@
     "org_message_objective_invalid": "Hãy chọn một mục tiêu trong danh sách.",
     "org_message_repeat_invalid": "Hãy chọn một khoảng thời gian trong danh sách.",
     "slug_not_an_address": "Dùng 3 đến 50 ký tự gồm chữ thường, chữ số và gạch nối đơn, hai đầu là chữ hoặc số.",
-    "tenant_slug_taken": "Một tổ chức khác đang dùng hoặc từng dùng tên này. Hãy chọn tên khác."
+    "tenant_slug_taken": "Một tổ chức khác đang dùng hoặc từng dùng tên này. Hãy chọn tên khác.",
+    "outbound_token_required_for_new_url": "Nhập token của ứng dụng: địa chỉ mới cần có token.",
+    "page_failed": "Không mở được trang này. Có thể BlueAdmin đã được cập nhật sau khi bạn mở; hãy thử lại để tải phiên bản mới nhất.",
+    "file_unreadable": "Không đọc được tệp. Nếu bạn đã sửa tệp sau khi chọn, hãy chọn lại."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1080,7 +1084,8 @@
       "users.offboarding": "Cho nghỉ việc",
       "groups.ownerless.notify": "Gửi thư cho thành viên nhóm không có chủ"
     },
-    "progress": "Tiến độ"
+    "progress": "Tiến độ",
+    "licenseFailed": "Đã thêm tài khoản, nhưng chưa gán được giấy phép {{sku}}: {{reason}}"
   },
   "groups": {
     "typeLabel": "Loại nhóm",
@@ -1174,7 +1179,12 @@
     "addressesHelp": "Thư gửi tới bất kỳ địa chỉ nào ở đây đều đến các thành viên của nhóm. Muốn đổi địa chỉ chính, dùng Sửa nhóm.",
     "unit": "Đơn vị quản trị",
     "unitHelp": "Quản trị viên của đơn vị này quản lý nhóm.",
-    "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}."
+    "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}.",
+    "exportOwnerless": "Tệp xuất gồm mọi nhóm, có chủ hay không. Tắt \"Chỉ nhóm chưa có chủ\" để xuất.",
+    "removeOwnerConfirm": "Gỡ {{name}} khỏi vai trò chủ nhóm?",
+    "moreMembers": "Chỉ hiện {{count}} thành viên đầu.",
+    "removeLicenseTitle": "Gỡ giấy phép {{license}} khỏi {{name}}?",
+    "removeLicenseBody": "Mọi thành viên chỉ có giấy phép này nhờ nhóm sẽ mất giấy phép và các ứng dụng đi kèm."
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",
@@ -1714,7 +1724,8 @@
         "owners": "Chủ nhóm được mời khách vào nhóm của mình",
         "ownersADMINS": "Chủ nhóm mời ở cổng tài khoản của họ; khách vào nhóm ngay.",
         "ownersMEMBERS": "Mọi thành viên đã được mời khách.",
-        "ownersNOBODY": "Không ai được mời khách, kể cả chủ nhóm."
+        "ownersNOBODY": "Không ai được mời khách, kể cả chủ nhóm.",
+        "domainsInvalid": "Không phải tên miền: {{list}}. Nhập tên như partner.example."
       },
       "profileFields": {
         "title": "Đại từ nhân xưng và cách đọc tên",
@@ -1782,7 +1793,8 @@
       "httpsRule": "Dùng địa chỉ https://",
       "adoptionScore": "Điểm áp dụng",
       "adoptionScoreHelp": "Tắt: không ai thấy trang Điểm áp dụng và BlueAdmin ngừng đọc dữ liệu áp dụng từ các sản phẩm. Báo cáo sử dụng vẫn còn.",
-      "logo-dark": "Logo cho nền tối"
+      "logo-dark": "Logo cho nền tối",
+      "removeImageConfirm": "Gỡ {{name}}? Muốn dùng lại, bạn phải tải lên lại."
     },
     "sender": {
       "title": "Thư thông báo từ tên miền của bạn",
@@ -1803,7 +1815,8 @@
       "editHelp": "Chỉ liệt kê tên miền đã xác minh. Địa chỉ không cần là hộp thư; thư trả lời gửi tới đó sẽ không được nhận.",
       "saved": "Đã lưu người gửi",
       "test": "Gửi thư thử cho tôi",
-      "testSent": "Đã gửi thư thử tới địa chỉ của bạn"
+      "testSent": "Đã gửi thư thử tới địa chỉ của bạn",
+      "localFormat": "Dùng tối đa 64 ký tự: chữ không dấu, chữ số, dấu chấm, gạch ngang, gạch dưới hoặc dấu cộng; bắt đầu và kết thúc bằng chữ hoặc số"
     },
     "search": {
       "placeholder": "Tìm trong mọi cài đặt",
@@ -2156,7 +2169,9 @@
     "sessionGo": "Vào phiên",
     "sessionWaiting": "Tổ chức này duyệt phiên hỗ trợ trước. Quản trị viên toàn cục của họ đã được hỏi; yêu cầu hết hạn {{until}}.",
     "sessionStart": "Bắt đầu phiên",
-    "sessionRequestsFailed": "Không đọc được yêu cầu mở phiên từ BlueID."
+    "sessionRequestsFailed": "Không đọc được yêu cầu mở phiên từ BlueID.",
+    "closeTitle": "Đóng yêu cầu {{number}}?",
+    "closeBody": "Yêu cầu đã đóng không nhận thêm trả lời hay tệp. Nếu sự cố lặp lại, hãy mở yêu cầu mới."
   },
   "operator": {
     "stat": {
@@ -2347,7 +2362,9 @@
       "more": "Xem thêm",
       "moreFor": "Xem thêm: {{product}}",
       "activeOn": "Người hoạt động ngày {{date}}"
-    }
+    },
+    "firstRows_one": "Đang hiện {{count}} dòng đầu. Xuất CSV để có đủ.",
+    "firstRows_other": "Đang hiện {{count}} dòng đầu. Xuất CSV để có đủ."
   },
   "recommended": {
     "severity": {
@@ -2485,7 +2502,8 @@
     "findGroup": "Tìm nhóm",
     "addGroup": "Thêm nhóm",
     "noGroups": "Đơn vị này chưa có nhóm nào.",
-    "moreGroups": "Chỉ hiện 200 nhóm đầu."
+    "moreGroups": "Chỉ hiện 200 nhóm đầu.",
+    "removeConfirm": "Gỡ {{name}} khỏi đơn vị này?"
   },
   "migration": {
     "help": "Chuyển thư, lịch, danh bạ, quy tắc và chữ ký từ Microsoft 365 hoặc Google Workspace sang BlueMail. Kết nối đọc nguồn bằng một ứng dụng bạn đăng ký ở đó; mỗi đợt ghi ai chuyển vào hộp thư BlueMail nào. Chạy lại một đợt chỉ chép phần mới hoặc đã đổi. Không sửa gì ở nguồn.",
@@ -2768,7 +2786,8 @@
       "noEmail": "BlueAdmin chưa cài đặt gửi thư nên không gửi được cho thành viên.",
       "weeks": "Số tuần gửi thư nhắc mỗi nhóm",
       "weeksHelp": "0 là tắt. Nếu bật, mỗi nhóm nhận một thư mỗi tuần tới khi có chủ hoặc hết số tuần này.",
-      "weeksRule": "Nhập số từ 0 đến 12"
+      "weeksRule": "Nhập số từ 0 đến 12",
+      "saveFirst": "Hãy lưu cài đặt nhóm không chủ trước: thư gửi theo cài đặt đã lưu."
     }
   },
   "marketplace": {
@@ -3069,7 +3088,8 @@
       "stop": "Ngừng cấp tài khoản",
       "stopConfirm": "Ngừng cấp tài khoản tới {{name}}?",
       "stopHelp": "Địa chỉ và thẻ bị gỡ. Người đã có trong ứng dụng vẫn ở đó.",
-      "stopped": "Đã ngừng cấp tài khoản"
+      "stopped": "Đã ngừng cấp tài khoản",
+      "tokenRule": "Nhập token của ứng dụng: địa chỉ mới cần có token"
     },
     "external": {
       "title": "Ứng dụng của nhà phát hành khác",
@@ -3144,7 +3164,8 @@
     "tab": {
       "apps": "Ứng dụng của bạn",
       "external": "Quyền và nhà phát hành khác"
-    }
+    },
+    "signInOn": "Cho phép đăng nhập vào ứng dụng này"
   },
   "crossTenant": {
     "intro": "Cách người của tổ chức bạn và của tổ chức Blue khác làm việc với nhau: làm khách, trò chuyện và gọi (truy cập bên ngoài), và kênh chia sẻ (kết nối trực tiếp). Cả hai tổ chức phải cho phép.",
@@ -3398,7 +3419,9 @@
       "byDay": "Chất lượng theo ngày",
       "failed": "Không đọc được: {{products}}. Số liệu dưới đây không gồm các ứng dụng này.",
       "nobody": "Chưa ứng dụng nào báo chất lượng kết nối theo dải địa chỉ."
-    }
+    },
+    "deleteTitle": "Xoá “{{name}}”?",
+    "deleteBody": "Các dải địa chỉ của địa điểm cũng bị xoá, và cuộc gọi, cuộc họp từ đó không còn được tính cho văn phòng nào. Không thể hoàn tác."
   },
   "giveFeedback": {
     "button": "Góp ý",

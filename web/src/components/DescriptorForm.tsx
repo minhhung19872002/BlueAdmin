@@ -101,13 +101,15 @@ export function DescriptorForm({
   const { message } = App.useApp();
   const [changes, setChanges] = useState<Record<string, unknown>>({});
   const [saving, setSaving] = useState(false);
+  // The field the product refused at the last save, until it is changed.
+  const [refused, setRefused] = useState<{ key: string; code: string } | null>(null);
   const fields = useMemo(() => doc.fields ?? [], [doc.fields]);
   const groups = doc.groups ?? doc.sections ?? [];
   const groupKeys = [...groups.map((g) => g.key), ...fields.map((f) => f.group ?? '').filter((k) => !groups.some((g) => g.key === k))];
   const uniqueGroups = groupKeys.filter((k, i) => groupKeys.indexOf(k) === i);
   const errors = Object.fromEntries(
     Object.entries(onDraft ? Object.fromEntries(fields.map((f) => [f.key, f.value])) : changes)
-      .map(([k, v]) => [k, checkField(fields.find((f) => f.key === k)!, v)] as const)
+      .flatMap(([k, v]) => fields.filter((f) => f.key === k).map((f) => [k, checkField(f, v)] as const))
       .filter(([, e]) => e !== null),
   );
   const dirty = Object.keys(changes).length > 0;
@@ -115,6 +117,7 @@ export function DescriptorForm({
   const save = async () => {
     if (!onSave || !doc.etag) return;
     setSaving(true);
+    setRefused(null);
     try {
       await onSave(changes, doc.etag);
       setChanges({});
@@ -124,6 +127,7 @@ export function DescriptorForm({
         window.location.assign(signInUrl(undefined, true));
         return;
       }
+      if (e instanceof ApiError && fields.some((f) => f.key === e.field)) setRefused({ key: e.field!, code: e.code });
       void message.error(errorText(t, e));
     } finally {
       setSaving(false);
@@ -136,6 +140,7 @@ export function DescriptorForm({
       onDraft({ [f.key]: v });
       return;
     }
+    if (refused?.key === f.key) setRefused(null);
     const same = JSON.stringify(v) === JSON.stringify(f.value);
     setChanges((c) => {
       const next = { ...c };
@@ -166,7 +171,7 @@ export function DescriptorForm({
                   field={f}
                   value={value(f)}
                   editable={canEdit && f.editable && editableTypes.has(f.type)}
-                  error={errors[f.key] ?? null}
+                  error={errors[f.key] ?? (refused?.key === f.key ? refused.code : null)}
                   locale={locale}
                   timeZone={timeZone}
                   onChange={(v) => set(f, v)}
@@ -192,7 +197,7 @@ export function DescriptorForm({
           <Button type="primary" disabled={!dirty || Object.keys(errors).length > 0} loading={saving} onClick={() => void save()}>
             {t('common.save')}
           </Button>
-          <Button disabled={!dirty} onClick={() => setChanges({})}>
+          <Button disabled={!dirty} onClick={() => { setChanges({}); setRefused(null); }}>
             {t('home.cancel')}
           </Button>
         </Space>
@@ -343,7 +348,7 @@ function FieldRow({
       </label>
       {f.description && <Typography.Text type="secondary">{f.description}</Typography.Text>}
       <div>{editable ? input() : readOnly()}</div>
-      {error && <Alert type="error" showIcon title={t(`error.${error}`)} />}
+      {error && <Alert type="error" showIcon title={t(`error.${error}`, { defaultValue: t('error.generic', { code: error }) })} />}
       {f.deepLink && (
         <Typography.Link href={f.deepLink} target="_blank" rel="noopener noreferrer">
           {t('fields.openInProduct')}

@@ -242,7 +242,8 @@
       "setupDone": "{{done}} of {{total}} steps done",
       "openSetup": "Open the setup guide",
       "createSpace": "Create a chat space in BlueChat",
-      "learn": "Learn"
+      "learn": "Learn",
+      "allUsersPlain": "All users"
     },
     "learn": {
       "domain": {
@@ -639,7 +640,10 @@
     "org_message_objective_invalid": "Choose one of the listed objectives.",
     "org_message_repeat_invalid": "Choose one of the listed intervals.",
     "slug_not_an_address": "Use 3 to 50 lowercase letters, digits and single hyphens, with a letter or digit at both ends.",
-    "tenant_slug_taken": "Another organization has or had that name. Choose another one."
+    "tenant_slug_taken": "Another organization has or had that name. Choose another one.",
+    "outbound_token_required_for_new_url": "Enter the app's token: a new endpoint needs one.",
+    "page_failed": "This page could not be opened. BlueAdmin may have been updated since you opened it; try again to load the latest version.",
+    "file_unreadable": "The file could not be read. If you changed it after choosing it, choose it again."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1080,7 +1084,8 @@
       "users.offboarding": "Offboard user",
       "groups.ownerless.notify": "Email members of ownerless groups"
     },
-    "progress": "Progress"
+    "progress": "Progress",
+    "licenseFailed": "The account was added, but the license {{sku}} was not assigned: {{reason}}"
   },
   "groups": {
     "typeLabel": "Group type",
@@ -1174,7 +1179,12 @@
     "addressesHelp": "Mail sent to any of these addresses reaches the members of the group. To change the primary address, use Edit group.",
     "unit": "Administrative unit",
     "unitHelp": "Admins of this unit manage the group.",
-    "unitNotice": "Your admin role covers only the groups of: {{units}}."
+    "unitNotice": "Your admin role covers only the groups of: {{units}}.",
+    "exportOwnerless": "The export lists every group, with or without an owner. Turn off \"Only groups without an owner\" to export.",
+    "removeOwnerConfirm": "Remove {{name}} as an owner of the group?",
+    "moreMembers": "Only the first {{count}} members are shown.",
+    "removeLicenseTitle": "Take {{license}} away from {{name}}?",
+    "removeLicenseBody": "Every member who has this license only through the group loses it and the apps it gives."
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",
@@ -1714,7 +1724,8 @@
         "owners": "Group owners may invite guests to the groups they own",
         "ownersADMINS": "Owners invite from their account portal; the guest joins the group at once.",
         "ownersMEMBERS": "Everyone may already invite guests.",
-        "ownersNOBODY": "Nobody may invite guests, group owners included."
+        "ownersNOBODY": "Nobody may invite guests, group owners included.",
+        "domainsInvalid": "Not a domain name: {{list}}. Enter names such as partner.example."
       },
       "profileFields": {
         "title": "Pronouns and name pronunciation",
@@ -1782,7 +1793,8 @@
       "httpsRule": "Use an https:// address",
       "adoptionScore": "Adoption score",
       "adoptionScoreHelp": "Off: nobody sees the adoption score page and BlueAdmin stops reading adoption data from the products. Usage reports stay.",
-      "logo-dark": "Logo for dark backgrounds"
+      "logo-dark": "Logo for dark backgrounds",
+      "removeImageConfirm": "Remove {{name}}? To use it again you must upload it again."
     },
     "sender": {
       "title": "Email notifications from your domain",
@@ -1803,7 +1815,8 @@
       "editHelp": "Only verified domains are listed. The address does not need a mailbox; replies to it are not delivered.",
       "saved": "Sender saved",
       "test": "Send a test to me",
-      "testSent": "Test sent to your address"
+      "testSent": "Test sent to your address",
+      "localFormat": "Use up to 64 letters without accents, digits, dots, hyphens, underscores or plus signs; start and end with a letter or digit"
     },
     "search": {
       "placeholder": "Search all settings",
@@ -2156,7 +2169,9 @@
     "sessionGo": "Go to the session",
     "sessionWaiting": "The organization approves support sessions first. Its global admins were asked; the request ends {{until}}.",
     "sessionStart": "Start session",
-    "sessionRequestsFailed": "The session requests could not be read from BlueID."
+    "sessionRequestsFailed": "The session requests could not be read from BlueID.",
+    "closeTitle": "Close request {{number}}?",
+    "closeBody": "No more replies or files can be added to a closed request. If the problem comes back, open a new one."
   },
   "operator": {
     "stat": {
@@ -2347,7 +2362,9 @@
       "more": "View more",
       "moreFor": "View more: {{product}}",
       "activeOn": "Active users on {{date}}"
-    }
+    },
+    "firstRows_one": "The first {{count}} row is shown. Export to CSV for all of them.",
+    "firstRows_other": "The first {{count}} rows are shown. Export to CSV for all of them."
   },
   "recommended": {
     "severity": {
@@ -2485,7 +2502,8 @@
     "findGroup": "Find a group",
     "addGroup": "Add group",
     "noGroups": "No groups in this unit.",
-    "moreGroups": "Only the first 200 groups are shown."
+    "moreGroups": "Only the first 200 groups are shown.",
+    "removeConfirm": "Remove {{name}} from this unit?"
   },
   "migration": {
     "help": "Bring mail, calendars, contacts, rules and signatures over from Microsoft 365 or Google Workspace into BlueMail. A connection reads the source with an app you register there; each batch lists who moves to which BlueMail mailbox. Running a batch again copies only what is new or changed. Nothing is changed at the source.",
@@ -2768,7 +2786,8 @@
       "noEmail": "Email is not set up for BlueAdmin, so members cannot be emailed.",
       "weeks": "Weekly emails per group",
       "weeksHelp": "0 turns them off. Otherwise each group gets one email a week until it has an owner or this many weeks have passed.",
-      "weeksRule": "Enter a number from 0 to 12"
+      "weeksRule": "Enter a number from 0 to 12",
+      "saveFirst": "Save the ownerless settings first: the emails use the saved settings."
     }
   },
   "marketplace": {
@@ -3069,7 +3088,8 @@
       "stop": "Stop provisioning",
       "stopConfirm": "Stop provisioning to {{name}}?",
       "stopHelp": "The endpoint and token are removed. People already in the app stay there.",
-      "stopped": "Provisioning stopped"
+      "stopped": "Provisioning stopped",
+      "tokenRule": "Enter the app's token: a new endpoint needs one"
     },
     "external": {
       "title": "Apps from other publishers",
@@ -3144,7 +3164,8 @@
     "tab": {
       "apps": "Your apps",
       "external": "Permissions and other publishers"
-    }
+    },
+    "signInOn": "People can sign in to this app"
   },
   "crossTenant": {
     "intro": "How people of your organization and of other Blue organizations work together: as guests, by chat and calls (external access) and in shared channels (direct connect). Both organizations must allow it.",
@@ -3398,7 +3419,9 @@
       "byDay": "Quality by day",
       "failed": "Could not read: {{products}}. The numbers below leave them out.",
       "nobody": "No product reports connection quality by address range yet."
-    }
+    },
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteBody": "Its address ranges go with it, and its calls and meetings are no longer counted for an office. This can't be undone."
   },
   "giveFeedback": {
     "button": "Give feedback",

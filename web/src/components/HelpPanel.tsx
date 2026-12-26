@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { can, type Me } from "../api/me";
 import { useSuggestions } from "../api/service";
+import { Loaded } from "./Loaded";
 import { NewRequestForm } from "../modules/support/NewRequestForm";
 
 /**
@@ -72,6 +73,7 @@ export function HelpPanel({ me }: { me: Me }) {
                   {t("help.typeToSearch")}
                 </Typography.Text>
               ) : (
+                <Loaded query={found}>
                 <List
                   size="small"
                   loading={found.isFetching}
@@ -89,6 +91,7 @@ export function HelpPanel({ me }: { me: Me }) {
                     </List.Item>
                   )}
                 />
+                </Loaded>
               )}
               {canRequest && (
                 <Typography.Text>

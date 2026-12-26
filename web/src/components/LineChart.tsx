@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { Grid } from 'antd';
+import { Empty, Grid } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../lib/format';
 import { spread } from '../lib/spread';
@@ -41,6 +41,7 @@ export function LineChart({ title, x, series, locale, formatX }: { title: string
     const rel = ((e.clientX - box.left) / box.width) * (W - PAD.left - PAD.right);
     setHover(Math.max(0, Math.min(x.length - 1, Math.round((rel / (W - PAD.left - PAD.right)) * (x.length - 1)))));
   };
+  if (!series.some((s) => s.values.some((v) => v !== null))) return <Empty description={`${title}: ${t('reports.noData')}`} />;
   return (
     <figure className="ba-chart" aria-labelledby={`${id}-t`}>
       <figcaption id={`${id}-t`} className="ba-chart-title">
@@ -76,6 +77,10 @@ export function LineChart({ title, x, series, locale, formatX }: { title: string
             return (
               <g key={s.key}>
                 <path d={path(s.values)} className={`ba-chart-line ba-stroke-${(i % 4) + 1}`} />
+                {/* A day without a day next to it has no line to be on. */}
+                {s.values.map((v, j) =>
+                  v !== null && (s.values[j - 1] ?? null) === null && (s.values[j + 1] ?? null) === null ? <circle key={j} cx={px(j)} cy={py(v)} r={4} className={`ba-chart-dot ba-fill-${(i % 4) + 1}`} /> : null,
+                )}
                 {end >= 0 && series.length <= 4 && !isNarrow && (
                   <text x={px(ends[end].last) + 6} y={labelYs[end]} className="ba-chart-label" dominantBaseline="middle">
                     {s.label}

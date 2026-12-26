@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Select } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useGroups } from '../api/groups';
+import { pickerText } from './Loaded';
 
 /** Searches groups at BlueID while typing; those in `without` are not offered. */
 export function GroupPicker({ value, onChange, label, without }: { value: string | undefined; onChange: (id: string | undefined) => void; label: string; without: string[] }) {
@@ -22,7 +23,7 @@ export function GroupPicker({ value, onChange, label, without }: { value: string
       filterOption={false}
       loading={found.isFetching}
       options={list.filter((g) => !without.includes(g.id)).map((g) => ({ value: g.id, label: g.mail ? `${g.displayName} (${g.mail})` : g.displayName }))}
-      notFoundContent={found.isFetching ? undefined : t('common.none')}
+      notFoundContent={pickerText(t, found, found.data?.groups.ok)}
     />
   );
 }
