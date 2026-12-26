@@ -22,6 +22,7 @@ import {
 } from "../../api/users";
 import { errorText } from "../../components/Gated";
 import { Loaded, pickerText } from "../../components/Loaded";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { countryCode, countryCodePattern } from "../../lib/userForm";
 
 /** User templates (admin center "User templates", inventory A-018): list, create, edit, delete. */
@@ -40,6 +41,15 @@ export function UserTemplatesDrawer({
   const domains = useDomains();
   const options = useLicenseOptions();
   const [editing, setEditing] = useState<UserTemplate | "new" | null>(null);
+  const drawer = useDiscardGuard(onClose);
+  const form = useDiscardGuard(() => {
+    drawer.clean();
+    setEditing(null);
+  });
+  const changed = () => {
+    drawer.changed();
+    form.changed();
+  };
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
 
   const save = async (v: UserTemplateInput) => {
@@ -48,7 +58,7 @@ export function UserTemplatesDrawer({
       else if (editing)
         await templates.update.mutateAsync({ id: editing.id, ...v });
       void message.success(t("users.templates.saved", { name: v.name }));
-      setEditing(null);
+      form.done();
     } catch (e) {
       void message.error(errorText(t, e));
     }
@@ -59,7 +69,7 @@ export function UserTemplatesDrawer({
       open
       size={640}
       title={t("users.templates.title")}
-      onClose={onClose}
+      onClose={drawer.close}
       destroyOnHidden
     >
       {editing === null ? (
@@ -156,6 +166,7 @@ export function UserTemplatesDrawer({
         <Form<UserTemplateInput>
           layout="vertical"
           initialValues={editing === "new" ? { licenses: [] } : editing}
+          onValuesChange={changed}
           onFinish={(v) => void save(v)}
         >
           <Form.Item
@@ -220,7 +231,7 @@ export function UserTemplatesDrawer({
             >
               {t("common.save")}
             </Button>
-            <Button onClick={() => setEditing(null)}>{t("home.cancel")}</Button>
+            <Button onClick={form.close}>{t("home.cancel")}</Button>
           </Space>
         </Form>
       )}

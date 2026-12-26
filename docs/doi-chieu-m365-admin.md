@@ -327,3 +327,4 @@ di động quản trị — `Ngoài phạm vi`, không có mã A.
 | Nhập CSV đúng như Excel lưu (phẩy, chấm phẩy, tab; UTF-8, UTF-16, Windows-1258) | `lib/csvInput.ts` | vitest `csvInput`, `locationsCsv`; E2E chưa kiểm (2026-12-26) |
 | Sự cố hẹn giờ gửi thư khi đến giờ hiện, một lần cho mỗi người (trong vòng 15 phút) | `IncidentNotices`, `DigestJob` | `Phase11ScheduledIncidentsTests` |
 | Danh sách bị cắt ở giới hạn thì nói rõ còn nữa (yêu cầu hỗ trợ, bài đăng, quản trị viên theo vai trò) | `Listed`, `ListCut` | `Phase11ListLimitsTests`, vitest `listCut`; E2E chưa kiểm (2026-12-26) |
+| Tên dễ đọc của thao tác trong nhật ký kiểm tra (như Microsoft Purview): mọi mã BlueAdmin tự ghi có tên tiếng Anh và tiếng Việt, mã gốc ở khung chi tiết; ô lọc chọn theo tên hoặc gõ mã | `lib/auditActions.ts`, `AuditPage`, `SecurityOverviewPage`, `audit.name` trong i18n | vitest `auditActions` (quét mã nguồn máy chủ, mã chưa có tên thì trượt); E2E `Finds_an_action_in_the_audit_log_by_its_name` |

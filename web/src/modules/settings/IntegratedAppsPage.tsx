@@ -38,6 +38,9 @@ import { ErrorView } from "../../components/Pages";
 import { Loaded, pickerText } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { UserPicker } from "../../components/UserPicker";
+import { showRefused } from "../../lib/refusedField";
+import { UnsavedFormsProvider, useUnsaved, useUnsavedForms } from "../../lib/unsavedForms";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { samlClaims, type SamlClaims } from "../../lib/settingsForms";
 import { AppPermissions } from "./AppPermissions";
 import { AppCatalog, CatalogListing } from "./AppCatalog";
@@ -270,6 +273,7 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const m = useAppMutations();
+  const guard = useDiscardGuard(onClose);
   const [form] = Form.useForm<
     SamlAppChange & { source: "METADATA" | "MANUAL" }
   >();
@@ -288,16 +292,18 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
     m.saveSaml.mutateAsync({ id: null, app }).then(
       () => {
         void message.success(t("apps.added"));
-        onClose();
+        guard.done();
       },
-      (e: unknown) => void message.error(errorText(t, e)),
+      (e: unknown) => {
+        if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+      },
     );
   };
   return (
     <Modal
       open
       title={t("apps.addSaml")}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("apps.add")}
       confirmLoading={m.saveSaml.isPending}
@@ -305,6 +311,7 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{ source: "METADATA", assignmentRequired: true }}
       >
         <Form.Item
@@ -395,6 +402,7 @@ function AppDrawer({
     setEditing(false);
     closed();
   };
+  const forms = useUnsavedForms(onClose);
   if (!row) return <Drawer open={false} onClose={onClose} />;
   const who = (a: AppAssignment) =>
     a.groupName ?? a.userPrincipalName ?? a.groupId ?? a.userId ?? "";
@@ -431,7 +439,7 @@ function AppDrawer({
       }, fail);
   const list = assignments.data?.ok ? (assignments.data.value ?? []) : [];
   return (
-    <Drawer open title={row.name} onClose={onClose} size="large">
+    <Drawer open title={row.name} onClose={forms.close} size="large">
       <Space orientation="vertical" className="ba-full" size="large">
         <Facts
           items={[
@@ -592,7 +600,9 @@ function AppDrawer({
             </Button>
           </Space>
         )}
-        <Provisioning row={row} canEdit={canEdit} />
+        <UnsavedFormsProvider value={forms.report}>
+          <Provisioning row={row} canEdit={canEdit} />
+        </UnsavedFormsProvider>
         {canEdit && row.kind === "SAML" && (
           <Button onClick={() => setEditing(true)}>{t("apps.edit")}</Button>
         )}
@@ -611,7 +621,7 @@ function AppDrawer({
                     .mutateAsync({ id: row.id, name: row.name })
                     .then(() => {
                       void message.success(t("apps.deleted"));
-                      onClose();
+                      forms.done();
                     }, fail),
               })
             }
@@ -620,7 +630,9 @@ function AppDrawer({
           </Button>
         )}
         {row.kind === "OIDC" && (
-          <CatalogListing appId={row.id} name={row.name} canEdit={canEdit} />
+          <UnsavedFormsProvider value={forms.report}>
+            <CatalogListing appId={row.id} name={row.name} canEdit={canEdit} />
+          </UnsavedFormsProvider>
         )}
       </Space>
     </Drawer>
@@ -706,6 +718,7 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
   const { day } = useWhen();
   const { message } = App.useApp();
   const m = useAppMutations();
+  const guard = useDiscardGuard(onClose);
   const [form] = Form.useForm<{
     name: string;
     entityId: string;
@@ -745,9 +758,11 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
       .then(
         () => {
           void message.success(t("common.saved"));
-          onClose();
+          guard.done();
         },
-        (e: unknown) => void message.error(errorText(t, e)),
+        (e: unknown) => {
+          if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+        },
       );
   };
   const current = (c: AppCertificate | null | undefined) =>
@@ -761,7 +776,7 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
     <Modal
       open
       title={t("apps.editTitle", { name: row.name })}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("common.save")}
       confirmLoading={m.saveSaml.isPending}
@@ -769,6 +784,7 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{
           name: row.name,
           entityId: row.identifier,
@@ -865,6 +881,8 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
   const { message, modal } = App.useApp();
   const m = useAppMutations();
   const p = row.provisioning;
+  const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const [form] = Form.useForm<{
     targetUrl: string;
     token?: string;
@@ -884,8 +902,11 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
       })
       .then(() => {
         form.setFieldValue("token", "");
+        setDirty(false);
         void message.success(t("common.saved"));
-      }, fail);
+      }, (e: unknown) => {
+        if (!showRefused(form, t, e)) fail(e);
+      });
   };
   return (
     <div>
@@ -906,6 +927,7 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
         <Form
           key={row.id}
           form={form}
+          onValuesChange={() => setDirty(true)}
           layout="vertical"
           initialValues={{
             targetUrl: p?.targetUrl ?? "",
@@ -971,6 +993,7 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
                         .mutateAsync({ appId: row.id, name: row.name })
                         .then(() => {
                           form.setFieldsValue({ targetUrl: "", token: "", enabled: true });
+                          setDirty(false);
                           void message.success(t("apps.scim.stopped"));
                         }, fail),
                   })

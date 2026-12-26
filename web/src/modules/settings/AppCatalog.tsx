@@ -28,6 +28,8 @@ import {
 } from "../../api/apps";
 import { errorText } from "../../components/Gated";
 import { Loaded } from "../../components/Loaded";
+import { showRefused } from "../../lib/refusedField";
+import { useUnsaved } from "../../lib/unsavedForms";
 import { SourceState } from "../../components/SourceState";
 
 /**
@@ -103,6 +105,7 @@ export function AppCatalog() {
                 {
                   title: t("apps.col.name"),
                   key: "name",
+                  className: "ba-col-text",
                   render: (_, a) => (
                     <>
                       <Typography.Text strong>{a.application}</Typography.Text>
@@ -280,6 +283,8 @@ export function CatalogListing({
   const listing = useAppListing(appId);
   const save = useSaveAppListing(appId);
   const [form] = Form.useForm<AppListingChange>();
+  const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const value = listing.data?.ok ? listing.data.value : null;
   const listed = Form.useWatch("listed", form);
   const https = {
@@ -290,11 +295,15 @@ export function CatalogListing({
     const v = await form.validateFields().catch(() => null);
     if (!v) return;
     save.mutateAsync({ ...v, listed: !!v.listed, name }).then(
-      (r) =>
+      (r) => {
+        setDirty(false);
         void message.success(
           r.listed ? t("apps.listing.submitted") : t("apps.listing.withdrawn"),
-        ),
-      (e: unknown) => void message.error(errorText(t, e)),
+        );
+      },
+      (e: unknown) => {
+        if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+      },
     );
   };
   return (
@@ -342,6 +351,7 @@ export function CatalogListing({
             form={form}
             layout="vertical"
             disabled={!canEdit}
+            onValuesChange={() => setDirty(true)}
             initialValues={value}
           >
             <Form.Item

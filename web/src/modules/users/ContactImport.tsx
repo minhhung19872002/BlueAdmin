@@ -28,6 +28,8 @@ export function ContactImport({
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const fieldName = (f: string) =>
+    f === "displayName" ? t("users.col.displayName") : t(f === "hiddenFromDirectory" ? "contacts.hideLabel" : `contacts.${f}`, { defaultValue: f });
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ContactImportResult | null>(null);
@@ -121,7 +123,7 @@ export function ContactImport({
                           {t(`error.${r.code}`, {
                             defaultValue: r.code ?? "",
                           })}
-                          {r.field ? ` (${r.field})` : ""}
+                          {r.field ? ` (${fieldName(r.field)})` : ""}
                         </Typography.Text>
                       ),
                   },

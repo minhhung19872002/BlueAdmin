@@ -49,7 +49,8 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
           <Space wrap className="ba-gap">
             <UserPhoto me={me} user={d.user} />
             <Typography.Text type="secondary">{d.user.userPrincipalName}</Typography.Text>
-            {d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
+            {/* A room or shared mailbox never signs in. */}
+            {d.user.accountType === 'RESOURCE' ? null : d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
             <Tag>{t(`users.type.${d.user.accountType}`, { defaultValue: d.user.accountType })}</Tag>
             {marked && <Tag color="processing">{t('users.priority.tag')}</Tag>}
             {priority.canEdit && (
@@ -336,7 +337,8 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
             }
           >
             {detail.roles.ok ? (
-              (detail.roles.value ?? []).map((r) => t(`roles.name.${r.role}`, { defaultValue: r.role })).join(', ') || t('users.panel.noRoles')
+              // A role given for one unit only says so: the same role may be held for the whole organization too.
+              [...new Set((detail.roles.value ?? []).map((r) => t(`roles.name.${r.role}`, { defaultValue: r.role }) + (r.scope === 'ORG_UNIT' ? ` (${t('groups.unit')})` : '')))].join(', ') || t('users.panel.noRoles')
             ) : (
               <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
             )}
@@ -488,7 +490,7 @@ function ResourceFields({ userId, etag, resource, writable }: { userId: string; 
     const changes: Record<string, string | number | null> = {};
     if (room && v.capacity != null && v.capacity !== resource.capacity) changes.capacity = v.capacity;
     if ((v.location ?? '') !== (resource.location ?? '')) changes.location = v.location ?? '';
-    if (Object.keys(changes).length === 0) return;
+    if (Object.keys(changes).length === 0) return void message.info(t('error.no_changes'));
     try {
       await m.update.mutateAsync({ id: userId, etag, changes });
       void message.success(t('common.saved'));
@@ -501,8 +503,12 @@ function ResourceFields({ userId, etag, resource, writable }: { userId: string; 
       <Typography.Paragraph strong>{t(`resources.kinds.${resource.kind}`, { defaultValue: resource.kind })}</Typography.Paragraph>
       <div className="ba-form-grid">
         {room && (
-          <Form.Item name="capacity" label={t('resources.capacity')}>
-            <InputNumber min={1} max={100000} />
+          <Form.Item
+            name="capacity"
+            label={t('resources.capacity')}
+            rules={resource.capacity == null ? [] : [{ required: true, message: t('resources.capacityKept', { now: resource.capacity }) }]}
+          >
+            <InputNumber min={1} max={100000} precision={0} />
           </Form.Item>
         )}
         <Form.Item name="location" label={t('resources.location')}>

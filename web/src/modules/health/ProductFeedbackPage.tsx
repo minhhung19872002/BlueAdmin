@@ -232,6 +232,7 @@ export function ProductFeedbackPage() {
                   <Button type="link" className="ba-link-cell" onClick={() => setOpen(r)}>
                     {r.item.text.length > 160 ? r.item.text.slice(0, 160) + "…" : r.item.text}
                   </Button>
+                  <br />
                   <Typography.Text type="secondary">
                     {[
                       r.item.areaLabel ?? r.item.area,

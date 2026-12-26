@@ -21,6 +21,8 @@ import {
 } from "../../api/products";
 import { errorText } from "../../components/Gated";
 import { Loaded } from "../../components/Loaded";
+import { showRefused } from "../../lib/refusedField";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { SourceState } from "../../components/SourceState";
 
 /** Organization profile › email notifications from your domain (A-068, like the M365 setting of the same name). */
@@ -117,6 +119,7 @@ function EditSender({
   const { t } = useTranslation();
   const { message } = App.useApp();
   const { save, get } = useNotificationSender();
+  const guard = useDiscardGuard(onClose);
   const domains = d.domains.value ?? [];
   const at = d.address?.indexOf("@") ?? -1;
   const [own, setOwn] = useState(d.address !== null);
@@ -140,16 +143,19 @@ function EditSender({
       .then(
         () => {
           void message.success(t("settings.sender.saved"));
-          onClose();
+          guard.done();
         },
-        (e: unknown) => void message.error(errorText(t, e)),
+        (e: unknown) => {
+          const address = (e as { code?: string }).code === "sender_domain_unverified" ? "domain" : "local";
+          if (!showRefused(form, t, e, { address })) void message.error(errorText(t, e));
+        },
       );
   };
   return (
     <Modal
       open
       title={t("settings.sender.title")}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("common.save")}
       okButtonProps={{ disabled: own && !d.domains.ok }}
@@ -159,7 +165,10 @@ function EditSender({
         <Space>
           <Switch
             checked={own}
-            onChange={setOwn}
+            onChange={(v) => {
+              setOwn(v);
+              guard.changed();
+            }}
             aria-label={t("settings.sender.useOwn")}
           />
           <Typography.Text>{t("settings.sender.useOwn")}</Typography.Text>
@@ -168,6 +177,7 @@ function EditSender({
           (d.domains.ok ? (
             <Form
               form={form}
+              onValuesChange={guard.changed}
               layout="vertical"
               initialValues={{
                 local: at > 0 ? d.address!.slice(0, at) : "",

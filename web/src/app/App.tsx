@@ -1,7 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { App as AntApp, ConfigProvider, Spin } from "antd";
-import enUS from "antd/es/locale/en_US";
-import viVN from "antd/es/locale/vi_VN";
 import "dayjs/locale/vi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -20,6 +18,7 @@ import {
   SignInErrorPage,
 } from "../components/Pages";
 import { HomePage } from "../modules/home/HomePage";
+import { antdLocales } from "../lib/antdLocale";
 import { retryRead } from "../lib/retryRead";
 import { PageBoundary } from "./PageBoundary";
 import { UiPrefsContext } from "./prefs";
@@ -449,7 +448,7 @@ export function App() {
     <UiPrefsContext.Provider value={prefs}>
       <ConfigProvider
         theme={themeFor(mode)}
-        locale={lng === "vi" ? viVN : enUS}
+        locale={antdLocales[lng]}
         direction={i18n.dir(lng)}
       >
         <AntApp>

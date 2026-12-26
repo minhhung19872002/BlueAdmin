@@ -85,6 +85,7 @@ export interface DirectoryGroup {
   displayName: string;
   mail: string | null;
   type: string;
+  membership?: string;
 }
 
 export interface LicenseAssignment {

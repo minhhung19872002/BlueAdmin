@@ -10,6 +10,7 @@ import { Loaded } from '../../components/Loaded';
 import { errorText } from '../../components/Gated';
 import { NetworkOverview, OfficeDays } from './NetworkOverview';
 import { NetworkTest } from './NetworkTest';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { mergeLocations, parseLocationsCsv } from '../../lib/locationsCsv';
 
 const TEMPLATE = 'name,city,country,subnets,egress\r\nHead office,Hanoi,VN,10.1.0.0/16;10.2.0.0/16,203.0.113.0/24\r\n';
@@ -170,12 +171,13 @@ function LocationDrawer({
   const { modal } = App.useApp();
   const [form] = Form.useForm<NetworkLocationInput>();
   const value = 'id' in given ? given : null;
+  const guard = useDiscardGuard(onClose);
   return (
     <Drawer
       open
       size="large"
       title={value ? value.name : t('network.add')}
-      onClose={onClose}
+      onClose={guard.close}
       footer={
         canEdit && (
         <Space wrap>
@@ -200,13 +202,13 @@ function LocationDrawer({
               {t('network.delete')}
             </Button>
           )}
-          <Button onClick={onClose}>{t('home.cancel')}</Button>
+          <Button onClick={guard.close}>{t('home.cancel')}</Button>
         </Space>
         )
       }
     >
       {value && <OfficeDays me={me} id={value.id} offices={offices} />}
-      <Form form={form} layout="vertical" disabled={!canEdit} initialValues={value ?? { name: '', city: null, country: null, subnets: [], egressRanges: given.egressRanges }}>
+      <Form form={form} layout="vertical" disabled={!canEdit} onValuesChange={guard.changed} initialValues={value ?? { name: '', city: null, country: null, subnets: [], egressRanges: given.egressRanges }}>
         <Form.Item name="name" label={t('network.col.name')} rules={[{ required: true, whitespace: true, message: t('network.nameRequired') }, { max: 100 }]}>
           <Input />
         </Form.Item>

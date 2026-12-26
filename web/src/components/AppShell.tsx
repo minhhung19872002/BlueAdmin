@@ -237,7 +237,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           items={menuItems}
           // The rail of icons opens a section as a popup: Ant Design keeps that state itself.
           {...(roomy && collapsed ? {} : { openKeys: openSections, onOpenChange: setOpenSections })}
-          selectedKeys={selected ? [selected.key] : []}
+          selectedKeys={selected ? [selected.key, ...(pinnedOnly ? [`pin:${selected.key}`] : [])] : []}
           onClick={({ key }) => {
             const k = key.startsWith('pin:') ? key.slice(4) : key;
             const item = all.find((n) => n.key === k);

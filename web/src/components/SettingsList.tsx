@@ -2,12 +2,15 @@ import { Button, Drawer, Table, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import { UnsavedFormsProvider, useUnsavedForms } from '../lib/unsavedForms';
 
 export interface Setting {
   key: string;
   title: string;
   description: string;
   content: ReactNode;
+  /** The panel was closed: whatever was not saved is given up. */
+  onClosed?: () => void;
 }
 
 /**
@@ -25,6 +28,10 @@ export function SettingsList({ label, items }: { label: string; items: Setting[]
       else next.delete('setting');
       return next;
     });
+  const forms = useUnsavedForms(() => {
+    open?.onClosed?.();
+    show();
+  });
   return (
     <>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={label}>
@@ -47,11 +54,11 @@ export function SettingsList({ label, items }: { label: string; items: Setting[]
           ]}
         />
       </div>
-      <Drawer open={!!open} size={720} title={open?.title} onClose={() => show()} destroyOnHidden>
+      <Drawer open={!!open} size={720} title={open?.title} onClose={forms.close} destroyOnHidden>
         {open && (
           <div className="ba-page ba-setting">
             <Typography.Paragraph type="secondary">{open.description}</Typography.Paragraph>
-            {open.content}
+            <UnsavedFormsProvider value={forms.report}>{open.content}</UnsavedFormsProvider>
           </div>
         )}
       </Drawer>

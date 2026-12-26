@@ -29,7 +29,7 @@ public static class SourceDto
         throw r.State switch
         {
             SourceState.Rejected => new AppException(r.HttpStatus is 409 or 412 or 422 ? r.HttpStatus.Value : 400, r.ErrorCode ?? "rejected", r.Errors.Count > 0 ? r.Errors[0].Field : null),
-            SourceState.NotFound => new AppException(404, r.ErrorCode ?? "not_found"),
+            SourceState.NotFound => new AppException(404, r.ErrorCode ?? "not_found", r.Errors.Count > 0 ? r.Errors[0].Field : null),
             SourceState.Forbidden => new AppException(403, r.ErrorCode ?? "forbidden_at_source"),
             SourceState.AwaitingBlueId => new AppException(501, "awaiting_blueid", r.Reason),
             SourceState.TokenUnavailable => new AppException(401, r.Reason == "session_expired" ? "unauthenticated" : "token_unavailable", r.Reason),

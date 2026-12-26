@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, DatePicker, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { useMemo, useState } from 'react';
+import { AutoComplete, Button, DatePicker, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
 import { ExportButton } from '../../components/ExportButton';
 import { Fact, Facts } from '../../components/Facts';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -8,6 +8,7 @@ import type { Me } from '../../api/me';
 import { auditQuery, useAuditSearch, type AuditEntry, type AuditFilter } from '../../api/insights';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
+import { actionCode, actionName, actionOptions } from '../../lib/auditActions';
 import { formatDateTime } from '../../lib/format';
 import { toWall, wallRange } from '../../lib/zonedPicker';
 
@@ -30,13 +31,15 @@ export function AuditPage({ me }: { me: Me }) {
 }
 
 function AuditSearch({ me }: { me: Me }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [form] = Form.useForm<FormValues>();
   const initial = (): AuditFilter => ({ from: dayjs().subtract(7, 'day').toISOString(), to: dayjs().toISOString(), actor: '', action: '', services: [], q: '' });
   const [filter, setFilter] = useState<AuditFilter>(initial);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [open, setOpen] = useState<AuditEntry | null>(null);
   const search = useAuditSearch(filter, cursors[cursors.length - 1]);
+  const [onOption, setOnOption] = useState(false);
+  const actions = useMemo(() => actionOptions(t, i18n.language), [t, i18n.language]);
   const name = (s: string) => t(`systems.${s}`, { defaultValue: s });
 
   return (
@@ -58,7 +61,7 @@ function AuditSearch({ me }: { me: Me }) {
         initialValues={{ range: [toWall(filter.from, me.timeZone), toWall(filter.to, me.timeZone)] }}
         onFinish={(v) => {
           setCursors([null]);
-          setFilter({ ...wallRange(v.range[0], v.range[1], me.timeZone, MAX_DAYS), actor: v.actor ?? '', action: v.action?.trim() ?? '', services: v.services ?? [], q: v.q?.trim() ?? '' });
+          setFilter({ ...wallRange(v.range[0], v.range[1], me.timeZone, MAX_DAYS), actor: v.actor ?? '', action: actionCode(v.action), services: v.services ?? [], q: v.q?.trim() ?? '' });
         }}
       >
         <Form.Item name="range" label={t('audit.range')} rules={[{ required: true, message: t('users.required') }]}>
@@ -67,8 +70,20 @@ function AuditSearch({ me }: { me: Me }) {
         <Form.Item name="actor" label={t('audit.actor')} tooltip={t('audit.actorHelp')}>
           <Input maxLength={100} />
         </Form.Item>
-        <Form.Item name="action" label={t('audit.action')}>
-          <Input maxLength={200} />
+        <Form.Item name="action" label={t('audit.action')} tooltip={t('audit.actionHelp')}>
+          <AutoComplete
+            allowClear
+            className="ba-domain-select"
+            popupMatchSelectWidth={320}
+            // Enter searches for what was typed, not for the first name in the list.
+            defaultActiveFirstOption={false}
+            options={actions}
+            onActive={(v: unknown) => setOnOption(v !== null)}
+            showSearch={{ filterOption: (typed, o) => !!o && [o.value, o.code].some((s) => s.toLowerCase().includes(typed.trim().toLowerCase())) }}
+          >
+            {/* Without an option chosen by the arrow keys the list points at one that is not there. */}
+            <Input maxLength={200} {...(onOption ? {} : { 'aria-activedescendant': undefined })} />
+          </AutoComplete>
         </Form.Item>
         <Form.Item name="services" label={t('audit.services')}>
           <Select mode="multiple" allowClear className="ba-domain-select" options={services.map((s) => ({ value: s, label: name(s) }))} />
@@ -105,7 +120,7 @@ function AuditSearch({ me }: { me: Me }) {
             key: 'action',
             render: (_, r) => (
               <Button type="link" className="ba-link-cell" onClick={() => setOpen(r)}>
-                {r.actionLabel ?? r.action}
+                {actionName(t, r)}
               </Button>
             ),
           },
@@ -123,7 +138,7 @@ function AuditSearch({ me }: { me: Me }) {
           {t('common.next')}
         </Button>
       </Space>
-      <Drawer open={!!open} size={560} title={open?.actionLabel ?? open?.action} onClose={() => setOpen(null)}>
+      <Drawer open={!!open} size={560} title={open && actionName(t, open)} onClose={() => setOpen(null)}>
         {open && (
           <Facts>
             <Fact label={t('audit.col.at')}>{formatDateTime(open.occurredAt, me.locale, me.timeZone)}</Fact>

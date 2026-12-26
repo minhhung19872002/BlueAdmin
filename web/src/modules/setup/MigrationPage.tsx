@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Dayjs } from "dayjs";
 import {
@@ -44,6 +44,8 @@ import {
 import { useKeptForm } from "../../components/KeptForm";
 import { ExportLink } from "../../components/ExportButton";
 import { Loaded } from "../../components/Loaded";
+import { showRefused } from "../../lib/refusedField";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 
@@ -361,7 +363,7 @@ export function MigrationPage() {
           kept={picked ? undefined : resume?.values}
           notice={picked ? null : draft.notice}
           onClose={() => setEditing(null)}
-          onSave={async (v) => {
+          onSave={async (v, refused) => {
             try {
               if (editing === "new") await m.createConnection.mutateAsync(v);
               else
@@ -385,7 +387,7 @@ export function MigrationPage() {
                   !!v.secret || !!v.serviceAccountKey,
                 );
               }
-              fail(e);
+              if (!refused(e)) fail(e);
             }
           }}
         />
@@ -404,7 +406,7 @@ export function MigrationPage() {
         <BatchModal
           connections={connections}
           onClose={() => setAddingBatch(false)}
-          onSave={async (v) => {
+          onSave={async (v, refused) => {
             try {
               const r = await m.createBatch.mutateAsync(v);
               void message.success(t("migration.batchAdded", { name: v.name }));
@@ -412,7 +414,7 @@ export function MigrationPage() {
               setCursors([]);
               setOpenBatch(r.batch.id);
             } catch (e) {
-              fail(e);
+              if (!refused(e)) fail(e);
             }
           }}
         />
@@ -493,11 +495,18 @@ function ConnectionModal({
   kept?: KeptConnection["values"];
   notice: ReactNode;
   onClose: () => void;
-  onSave: (v: ConnectionValues) => Promise<void>;
+  /** `refused` shows an error under its field; false when it names none of the form's. */
+  onSave: (v: ConnectionValues, refused: (e: unknown) => boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const { timeZone } = useWhen();
   const [form] = Form.useForm<ConnectionValues & { expires?: Dayjs | null }>();
+  const guard = useDiscardGuard(onClose);
+  const { changed } = guard;
+  // What came back after a fresh sign-in is not saved yet.
+  useEffect(() => {
+    if (kept) changed();
+  }, [kept, changed]);
   const [saving, setSaving] = useState(false);
   const kind: MigrationKind =
     Form.useWatch("kind", form) ?? kept?.kind ?? connection?.kind ?? "M365";
@@ -528,7 +537,7 @@ function ConnectionModal({
     if (Object.keys(out).length === 0) return onClose();
     setSaving(true);
     try {
-      await onSave(out);
+      await onSave(out, (e) => showRefused(form, t, e, { secretExpiresAt: "expires" }));
     } finally {
       setSaving(false);
     }
@@ -546,7 +555,7 @@ function ConnectionModal({
       cancelText={t("home.cancel")}
       confirmLoading={saving}
       onOk={() => void submit()}
-      onCancel={onClose}
+      onCancel={guard.close}
       mask={{ closable: false }}
       destroyOnHidden
     >
@@ -557,6 +566,7 @@ function ConnectionModal({
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{
           kind: kept?.kind ?? connection?.kind ?? "M365",
           name: kept?.name ?? connection?.name,
@@ -772,7 +782,7 @@ function BatchModal({
     users: { source: string; target: string }[];
     start: boolean;
     mailSince: string | null;
-  }) => Promise<void>;
+  }, refused: (e: unknown) => boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const { timeZone } = useWhen();
@@ -784,6 +794,7 @@ function BatchModal({
     start: boolean;
     mailSince?: Dayjs | null;
   }>();
+  const guard = useDiscardGuard(onClose);
   const [saving, setSaving] = useState(false);
   const people = Form.useWatch("people", form) ?? "";
   const chosen: Workload[] = Form.useWatch("workloads", form) ?? [];
@@ -804,7 +815,7 @@ function BatchModal({
           v.workloads.includes("MAIL")
             ? pickedDayStart(v.mailSince, timeZone)
             : null,
-      });
+      }, (e) => showRefused(form, t, e, { users: "people" }));
     } finally {
       setSaving(false);
     }
@@ -819,13 +830,14 @@ function BatchModal({
       cancelText={t("home.cancel")}
       confirmLoading={saving}
       onOk={() => void submit()}
-      onCancel={onClose}
+      onCancel={guard.close}
       mask={{ closable: false }}
       destroyOnHidden
     >
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{
           connectionId:
             connections.length === 1 && connections[0].hasSecret
@@ -944,6 +956,7 @@ function BatchModal({
           beforeUpload={(file) => {
             void readCsvText(file).then((text) => {
               form.setFieldValue("people", text);
+              guard.changed();
               return form.validateFields(["people"]);
             })
             .catch(() => undefined);

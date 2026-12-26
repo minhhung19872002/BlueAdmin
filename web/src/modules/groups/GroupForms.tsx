@@ -242,6 +242,7 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
   const { message } = App.useApp();
   const [form] = Form.useForm<GroupChanges>();
   const admin = useGroupAdmin();
+  const guard = useDiscardGuard(onClose);
   const domains = useDomains();
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
   const hasMail = group.type !== 'SECURITY';
@@ -250,21 +251,22 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
 
   const submit = async (v: GroupChanges) => {
     const changes = groupChanges(opened, v);
-    if (Object.keys(changes).length === 0) return onClose();
+    if (Object.keys(changes).length === 0) return guard.done();
     try {
       await admin.update.mutateAsync({ id: group.id, changes });
-      onClose();
+      guard.done();
     } catch (e) {
       void message.error(errorText(t, e));
     }
   };
 
   return (
-    <Modal open title={t('groups.edit')} okText={t('common.save')} cancelText={t('home.cancel')} confirmLoading={admin.update.isPending} onOk={() => form.submit()} onCancel={onClose}>
+    <Modal open title={t('groups.edit')} okText={t('common.save')} cancelText={t('home.cancel')} confirmLoading={admin.update.isPending} onOk={() => form.submit()} onCancel={guard.close}>
       <Form
         form={form}
         layout="vertical"
         initialValues={opened}
+        onValuesChange={guard.changed}
         onFinish={(v) => void submit(v)}
       >
         <Form.Item name="displayName" label={t('groups.col.name')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>

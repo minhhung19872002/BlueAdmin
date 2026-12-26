@@ -10,6 +10,7 @@ import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
 import { validAccountName } from '../../lib/groupForms';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { GatedButton, errorText } from '../../components/Gated';
 
 interface ResourceForm {
@@ -38,6 +39,11 @@ function ResourceList({ me, view }: { me: Me; view: 'rooms' | 'sharedMailboxes' 
   const create = useCreateResource();
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<ResourceForm>();
+  const guard = useDiscardGuard(() => {
+    setOpen(false);
+    // The form outlives its drawer: what was discarded must not come back.
+    form.resetFields();
+  });
   const verified = domains.data?.value ?? [];
   const defaultDomain = defaultDomainOf(verified);
   const domainLabel = (name: string) => `@${verified.find((d) => d.name === name)?.unicodeName ?? name}`;
@@ -46,7 +52,7 @@ function ResourceList({ me, view }: { me: Me; view: 'rooms' | 'sharedMailboxes' 
     try {
       // The drawer may have opened before the domains came, so its initial value can be empty: use the default then.
       const created = await create.mutateAsync({ ...v, domain: domainOrDefault(v.domain, defaultDomain)! });
-      setOpen(false);
+      guard.done();
       navigate(`/users/${created.id}`);
     } catch (e) {
       void message.error(errorText(t, e));
@@ -100,8 +106,8 @@ function ResourceList({ me, view }: { me: Me; view: 'rooms' | 'sharedMailboxes' 
           {t('common.next')}
         </Button>
       </Space>
-      <Drawer open={open} size={520} title={t(view === 'rooms' ? 'resources.add' : 'resources.addShared')} onClose={() => setOpen(false)} destroyOnHidden>
-        <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: view === 'rooms' ? 'ROOM' : 'SHARED_MAILBOX', domain: defaultDomain }} onFinish={(v) => void submit(v)}>
+      <Drawer open={open} size={520} title={t(view === 'rooms' ? 'resources.add' : 'resources.addShared')} onClose={guard.close} destroyOnHidden>
+        <Form<ResourceForm> form={form} layout="vertical" initialValues={{ kind: view === 'rooms' ? 'ROOM' : 'SHARED_MAILBOX', domain: defaultDomain }} onValuesChange={guard.changed} onFinish={(v) => void submit(v)}>
           <Loaded query={domains} />
           {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
           {/* Each page adds its own kind: rooms and equipment here, shared mailboxes on their page (A-025, A-026). */}

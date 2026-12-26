@@ -180,6 +180,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             group.Members.Should().Contain(m => m.Id == person.Id, "BlueID holds the membership; BlueAdmin only asked for it");
 
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).ClickAsync();
+            await page.GetByRole(AriaRole.Tooltip).GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
             group.Members.Should().NotContain(m => m.Id == person.Id);
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Close" }).First.ClickAsync();
@@ -214,6 +215,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             person.AdminRoles.Should().Equal("HELPDESK_ADMIN");
 
             await remove.ClickAsync();
+            await page.GetByRole(AriaRole.Tooltip).GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             await remove.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
             person.AdminRoles.Should().BeEmpty();
         }
@@ -948,6 +950,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=branding");
             await page.GetByLabel("Name on the sign-in page").WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, "organization profile");
+            var link = (await page.GetByLabel("Privacy statement (https)").BoundingBoxAsync())!;
+            (await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).First.BoundingBoxAsync())!.Y.Should().BeGreaterThan(link.Y + link.Height, "Save is below the fields, not beside the last one");
             await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=organization");
             await page.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit organization" });
@@ -1641,7 +1645,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await bulk.GetByLabel("CSV file").SetInputFilesAsync(new FilePayload { Name = "contacts.csv", MimeType = "text/csv", Buffer = System.Text.Encoding.UTF8.GetBytes(csv) });
         await bulk.GetByRole(AriaRole.Button, new() { Name = "Add contacts" }).ClickAsync();
         await bulk.GetByText("Added: 1. Not added: 1.").WaitForAsync(new() { Timeout = 20_000 });
-        await bulk.GetByText("This field is required. (email)").WaitForAsync();
+        await bulk.GetByText("This field is required. (Email address)").WaitForAsync();
         await page.Mouse.MoveAsync(0, 0);
         await AssertAccessibleAsync(page, $"add multiple contacts {width}x{height}");
         fx.Mail.Contacts.Values.Should().Contain(c => c.Fields["email"].GetString() == $"bulk.{tag}@partner.example");
@@ -1805,6 +1809,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
             await SaveAsync("Save details");
             (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
+            // BlueID can't take a capacity away: the field says so and nothing is saved by halves.
+            await Assertions.Expect(capacity).ToHaveValueAsync("12", new() { Timeout = 20_000 });
+            await capacity.FillAsync("");
+            await page.GetByLabel("Location", new() { Exact = true }).FillAsync("Floor 3");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save details", Exact = true }).ClickAsync();
+            await page.GetByText("BlueID can't remove a capacity. It is 12 now").WaitForAsync(new() { Timeout = 20_000 });
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "room-capacity.png") });
+            (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
             await page.GetByRole(AriaRole.Button, new() { Name = "Manage contact information" }).ClickAsync(new() { Timeout = 20_000 });
             var name = page.GetByLabel("Display name", new() { Exact = true });
             await name.FillAsync($"Room {tag} big");
@@ -1826,7 +1838,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     {
         var tag = "issue" + Guid.NewGuid().ToString("N")[..6];
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
-        try
+        // Failed once under full-suite load and never alone: on failure keep a screenshot and what was open.
+        await WithEvidenceAsync(page, $"report-issue-{width}", async () =>
         {
             await page.GotoAsync(fx.BaseUrl + "/health");
             await page.GetByRole(AriaRole.Button, new() { Name = "Report an issue" }).ClickAsync(new() { Timeout = 20_000 });
@@ -1847,11 +1860,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByRole(AriaRole.Button, new() { Name = "Calls drop " + tag }).WaitForAsync(new() { Timeout = 20_000 });
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, $"reported issues {width}x{height}");
-        }
-        finally
-        {
-            await page.Context.CloseAsync();
-        }
+        });
+        await page.Context.CloseAsync();
     }
 
     [Theory]
@@ -1966,6 +1976,41 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A-081: BlueAdmin's own actions have names in the audit log; one is found by its name, and its code stays in the details.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Finds_an_action_in_the_audit_log_by_its_name(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            (await SendJsonAsync(page, "PUT", "/api/groups/ownerless-policy", new { membersToNotify = 2 })).GetProperty("membersToNotify").GetInt32().Should().Be(2);
+            await page.GotoAsync(fx.BaseUrl + "/reports/audit");
+            var action = page.GetByRole(AriaRole.Combobox, new() { NameRegex = new Regex("^Action") });
+            await action.FillAsync("ownerless group s");
+            var choice = page.Locator(".ant-select-item-option").Filter(new() { HasText = "Updated ownerless group settings" });
+            await choice.WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"audit activity list {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-audit-pick.png") });
+            await action.PressAsync("ArrowDown");
+            await Assertions.Expect(action).ToHaveAttributeAsync("aria-activedescendant", new Regex("_list_0$"));
+            await action.PressAsync("Enter");
+            await Assertions.Expect(action).ToHaveValueAsync("Updated ownerless group settings");
+            await page.RunAndWaitForResponseAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true }).ClickAsync(),
+                r => r.Url.Contains("/api/audit/search?", StringComparison.Ordinal) && r.Url.Contains("action=group.ownerlessPolicy.update", StringComparison.Ordinal) && r.Status == 200, new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Updated ownerless group settings" }).First.ClickAsync();
+            await page.GetByRole(AriaRole.Dialog).GetByText("group.ownerlessPolicy.update", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"audit details {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-audit-details.png") });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>docs/11 M-133: the ownerless group policy is saved and members of a group nobody owns are emailed.</summary>
     [Theory]
     [InlineData(1366, 768)]
@@ -1989,7 +2034,18 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.ReloadAsync();
             await Assertions.Expect(page.GetByLabel("Weekly emails per group")).ToHaveValueAsync("4", new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Button, new() { Name = "Email members now" }).ClickAsync();
-            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups" });
+            // Nothing is sent before the admin says so.
+            var ask = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups now?" });
+            await ask.GetByText("Up to 1 member of each group").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"ownerless groups question {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-ownerless-ask.png") });
+            await ask.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+            await Assertions.Expect(ask).ToBeHiddenAsync(new() { Timeout = 20_000 });
+            await Assertions.Expect(page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups" })).ToHaveCountAsync(0);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Email members now" }).ClickAsync();
+            await ask.GetByRole(AriaRole.Button, new() { Name = "Send emails" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups", Exact = true });
             await dialog.GetByText(orphan.DisplayName).WaitForAsync(new() { Timeout = 30_000 });
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, $"ownerless groups {width}x{height}");
@@ -3073,6 +3129,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>On a phone a card's title wraps next to its link instead of being cut, and the catalog's app column stays readable.</summary>
+    [Fact]
+    public async Task Card_titles_and_the_catalog_are_readable_on_a_phone()
+    {
+        var page = await fx.SignInAsync(fx.VietnameseAdmin, 375, 812);
+        try
+        {
+            await OpenAsync(page, "/security");
+            var cut = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('.ant-card-head-title')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)");
+            cut.Should().BeEmpty("no card title is cut");
+            await OpenAsync(page, "/settings/apps?tab=catalog");
+            var name = page.GetByRole(AriaRole.Cell, new() { NameRegex = new Regex("^Partner CRM") });
+            await name.WaitForAsync(new() { Timeout = 20_000 });
+            (await name.BoundingBoxAsync())!.Width.Should().BeGreaterThan(150);
+            await OpenAsync(page, "/setup/domains/acme.test");
+            var value = page.GetByRole(AriaRole.Cell, new() { NameRegex = new Regex("mx.mail.blue.test") });
+            await value.WaitForAsync(new() { Timeout = 20_000 });
+            (await value.BoundingBoxAsync())!.Width.Should().BeGreaterThan(150);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Security_page_gathers_mfa_failed_sign_ins_and_policy_changes()
     {
@@ -3323,6 +3404,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Add an organization" }).ClickAsync();
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an organization" });
+            // What BlueID refuses is said, and the dialog keeps what was chosen.
+            await dialog.GetByLabel("Domain of the organization").FillAsync("nobody.example");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await dialog.GetByText("No organization has verified this domain in BlueID.").WaitForAsync(new() { Timeout = 20_000 });
             await dialog.GetByLabel("Domain of the organization").FillAsync("other.test");
             var ext = dialog.GetByRole(AriaRole.Combobox, new() { Name = "External access in (they chat and call your people)" });
             await ext.ClickAsync();

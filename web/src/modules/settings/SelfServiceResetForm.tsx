@@ -8,6 +8,8 @@ import { useGroups, type GroupDetail } from '../../api/groups';
 import { useKeptForm } from '../../components/KeptForm';
 import { pickerText } from '../../components/Loaded';
 import { resetMethods as methods, resetPolicyChange, type ResetPolicy as Policy } from '../../lib/settingsForms';
+import { useFollowSaved } from '../../lib/savedValues';
+import { useUnsaved } from '../../lib/unsavedForms';
 import { useSaveFailed } from './useSaveFailed';
 
 /** BlueID's self-service password reset policy (contract 1.25, B-20): who may reset their own password and how they prove it. */
@@ -19,6 +21,9 @@ export function SelfServiceResetForm({ policy, canEdit }: { policy: Policy; canE
   const draft = useKeptForm<Policy>('policy:self-service-reset');
   const initial = canEdit ? { ...policy, ...draft.kept } : policy;
   const [form] = Form.useForm<Policy>();
+  useFollowSaved(form, policy);
+  const [dirty, setDirty] = useState(canEdit && !!draft.kept);
+  useUnsaved(dirty);
   const enabled = Form.useWatch('enabled', form) ?? initial.enabled;
   const appliesTo = Form.useWatch('appliesTo', form) ?? initial.appliesTo;
   const [search, setSearch] = useState('');
@@ -45,15 +50,17 @@ export function SelfServiceResetForm({ policy, canEdit }: { policy: Policy; canE
       layout="vertical"
       disabled={!canEdit}
       initialValues={{ ...initial, emailMethods: methods.filter((m) => (initial.emailMethods ?? []).includes(m)) }}
+      onValuesChange={() => setDirty(true)}
       onFinish={(v) => {
         const values = resetPolicyChange(policy, v);
-        if (Object.keys(values).length === 0) return;
+        if (Object.keys(values).length === 0) return setDirty(false);
         void save.mutateAsync({ kind: 'self-service-reset', values }).then(
           () => {
             draft.done();
+            setDirty(false);
             void message.success(t('settings.security.saved'));
           },
-          (e: unknown) => failed(e, () => draft.keep(values)),
+          (e: unknown) => failed(e, () => draft.keep(values), form),
         );
       }}
     >

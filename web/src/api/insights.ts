@@ -70,10 +70,14 @@ export interface Recommendation {
 }
 
 /** A recommendation's title and description in the admin's language: the key when BlueAdmin knows it, else the source's text. */
-export const recText = (t: TFunction, r: Recommendation) => ({
-  title: r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.code, count: r.count ?? 0 }) : (r.title ?? r.code),
-  description: r.descriptionKey ? t(r.descriptionKey, { defaultValue: r.description ?? '', count: r.count ?? 0 }) : r.description,
-});
+export const recText = (t: TFunction, r: Recommendation) => {
+  // BlueID's codes name what they are about after a colon ("seatsFull:mail.standard").
+  const values = { count: r.count ?? 0, item: r.code.slice(r.code.indexOf(':') + 1) };
+  return {
+    title: r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.code, ...values }) : (r.title ?? r.code),
+    description: r.descriptionKey ? t(r.descriptionKey, { defaultValue: r.description ?? '', ...values }) : r.description,
+  };
+};
 
 export interface HomeSummary {
   products: { product: string; name: string; metrics: Source<Metric[]>; adminUrl: string | null }[];

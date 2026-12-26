@@ -21,12 +21,12 @@ import { adoptionActions } from "../../lib/adoptionActions";
 import { LineChart } from "../../components/LineChart";
 import { pickerText } from "../../components/Loaded";
 import { ErrorView } from "../../components/Pages";
-import { formatDate } from "../../lib/format";
+import { formatDate, formatNumber } from "../../lib/format";
 import { SourceState } from "../../components/SourceState";
 
 /** Adoption score (A-082, like Microsoft 365 Reports › Adoption Score › People experiences). */
 export function AdoptionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [period, setPeriod] = useState("D30");
   const [view, setView] = useState<"overview" | "actions">("overview");
   // With its name: the chosen group is not always among those the last search found.
@@ -159,6 +159,7 @@ export function AdoptionPage() {
                         <>
                           <Progress
                             percent={c.percent}
+                            format={() => `${formatNumber(c.percent!, i18n.language)}%`}
                             aria-label={t(`adoption.cat.${c.key}`)}
                           />
                           <Typography.Text>
@@ -248,6 +249,7 @@ function ExperienceCard({ d, onRetry }: { d: Adoption; onRetry: () => void }) {
         <>
           <Progress
             percent={e.goodPercent}
+            format={() => `${n(e.goodPercent!)}%`}
             aria-label={t("adoption.experience.good")}
           />
           <Typography.Text>
@@ -275,7 +277,7 @@ function ExperienceCard({ d, onRetry }: { d: Adoption; onRetry: () => void }) {
 
 /** The Actions view: what to do about the weakest categories (A-082). */
 function AdoptionActions({ d }: { d: Adoption }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const actions = adoptionActions(d.categories, d.people.value);
   if (actions.length === 0) {
     return (
@@ -307,9 +309,9 @@ function AdoptionActions({ d }: { d: Adoption }) {
           >
             <Typography.Paragraph>
               {a.inactive === null
-                ? t("adoption.actionPercent", { percent: a.percent })
+                ? t("adoption.actionPercent", { percent: formatNumber(a.percent, i18n.language) })
                 : t("adoption.actionInactive", {
-                    percent: a.percent,
+                    percent: formatNumber(a.percent, i18n.language),
                     count: a.inactive,
                   })}
             </Typography.Paragraph>

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { App, Button, List, Modal, Select, Space, Tag, Typography } from 'antd';
+import { App, Button, List, Modal, Popconfirm, Select, Space, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles } from '../../api/groups';
@@ -95,15 +95,26 @@ export function UserRolesDialog({ userId, userName, held, kept, notice, onLeave,
               actions={
                 canAssign && h.scope !== 'ORG_UNIT'
                   ? [
-                      <Button key="remove" size="small" danger loading={admin.remove.isPending && admin.remove.variables === h.id} onClick={() => void remove(h)} aria-label={t('users.panel.removeRole', { role: name(h.role) })}>
-                        {t('users.panel.remove')}
-                      </Button>,
+                      <Popconfirm
+                        key="remove"
+                        title={t('roles.removeTitle', { role: name(h.role), name: userName })}
+                        okText={t('users.panel.remove')}
+                        cancelText={t('home.cancel')}
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => remove(h)}
+                      >
+                        <Button size="small" danger loading={admin.remove.isPending && admin.remove.variables === h.id} aria-label={t('users.panel.removeRole', { role: name(h.role) })}>
+                          {t('users.panel.remove')}
+                        </Button>
+                      </Popconfirm>,
                     ]
                   : []
               }
             >
-              <Typography.Text>{name(h.role)}</Typography.Text>
-              {h.scope === 'ORG_UNIT' && <Tag className="ba-gap-inline">{t('users.panel.scoped')}</Tag>}
+              <Space orientation="vertical" size={0}>
+                <Typography.Text>{name(h.role)}</Typography.Text>
+                {h.scope === 'ORG_UNIT' && <Typography.Text type="secondary">{t('users.panel.scoped')}</Typography.Text>}
+              </Space>
             </List.Item>
           )}
         />
