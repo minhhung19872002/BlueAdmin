@@ -159,7 +159,13 @@ public sealed class SetOrgUnitMembersHandler(IBlueIdAdmin blueIdAdmin) : IReques
         await OrgUnitTree.FindAsync(blueIdAdmin, r.Id, ct);
         // A person is in one unit at most (BlueID orgUnitId): adding moves them here, removing leaves them in none.
         foreach (var id in add) (await blueIdAdmin.SetUserOrgUnitAsync(id, r.Id, null, ct)).OrThrow();
-        foreach (var id in remove) (await blueIdAdmin.SetUserOrgUnitAsync(id, null, null, ct)).OrThrow();
+        foreach (var id in remove)
+        {
+            // Someone else may have moved the person since the list was read.
+            var person = await blueIdAdmin.GetUserAsync(id, ct);
+            if (person.IsOk && person.Value!.OrgUnitId != r.Id) continue;
+            (await blueIdAdmin.SetUserOrgUnitAsync(id, null, null, ct)).OrThrow();
+        }
         return Unit.Value;
     }
 }

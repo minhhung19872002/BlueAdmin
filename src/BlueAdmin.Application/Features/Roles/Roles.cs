@@ -154,6 +154,9 @@ public sealed class ExportAdminsHandler(ISender mediator, IActionRecorder record
     {
         var roles = await mediator.Send(new GetRoles(), ct);
         if (roles.Roles.Any(x => !x.Holders.Ok)) throw new AppException(503, "source_unavailable");
+        // Product roles too: without their holders the file would look like nobody has them.
+        if (roles.ProductRoles.State == nameof(SourceState.Unavailable) || roles.ProductRoles.Value?.Any(x => x.Holders.State == nameof(SourceState.Unavailable)) == true)
+            throw new AppException(503, "source_unavailable");
         var sb = new System.Text.StringBuilder(Csv.Bom);
         sb.Append("source,product,role,roleName,holderType,holder,holderId,scope\r\n");
         var rows = 0;
