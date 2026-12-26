@@ -1,6 +1,7 @@
 import { App, Button, Checkbox, Form, Radio, Select } from "antd";
 import { useTranslation } from "react-i18next";
 import { useSetBlueIdPolicy } from "../../api/products";
+import { useKeptForm } from "../../components/KeptForm";
 import { isDomainName } from "../../lib/settingsForms";
 import { useSaveFailed } from "./useSaveFailed";
 
@@ -24,16 +25,18 @@ export function GuestInvitationsForm({
   const { message } = App.useApp();
   const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
+  const draft = useKeptForm<Policy>("policy:guest-invitations");
+  const initial = canEdit ? { ...policy, ...draft.kept } : policy;
   const [form] = Form.useForm<Policy>();
-  const mode = Form.useWatch("domainMode", form) ?? policy.domainMode;
-  const who = Form.useWatch("whoMayInvite", form) ?? policy.whoMayInvite;
+  const mode = Form.useWatch("domainMode", form) ?? initial.domainMode;
+  const who = Form.useWatch("whoMayInvite", form) ?? initial.whoMayInvite;
   const label = (key: string) => t(`settings.security.guests.${key}`);
   return (
     <Form
       form={form}
       layout="vertical"
       disabled={!canEdit}
-      initialValues={policy}
+      initialValues={initial}
       onFinish={(v) => {
         const next: Policy = {
           ...v,
@@ -47,11 +50,15 @@ export function GuestInvitationsForm({
         );
         if (Object.keys(values).length === 0) return;
         void save.mutateAsync({ kind: "guest-invitations", values }).then(
-          () => void message.success(t("settings.security.saved")),
-          failed,
+          () => {
+            draft.done();
+            void message.success(t("settings.security.saved"));
+          },
+          (e: unknown) => failed(e, () => draft.keep(values)),
         );
       }}
     >
+      {canEdit && draft.notice}
       <Form.Item name="whoMayInvite" label={label("who")}>
         <Radio.Group
           options={(["MEMBERS", "ADMINS", "NOBODY"] as const).map((x) => ({

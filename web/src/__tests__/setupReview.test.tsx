@@ -196,10 +196,8 @@ describe('pages', () => {
 
   it('points at the field a product refused', async () => {
     const field = (key: string, label: string) => ({ key, label, type: 'string', value: '', editable: true });
-    render(
-      <App>
-        <DescriptorForm doc={{ etag: 'e', fields: [field('a', 'First'), field('b', 'Second')] }} canEdit locale="en" timeZone="UTC" onSave={() => Promise.reject(new ApiError(400, 'field_invalid', 'b'))} />
-      </App>,
+    show(
+      <DescriptorForm doc={{ etag: 'e', fields: [field('a', 'First'), field('b', 'Second')] }} canEdit locale="en" timeZone="UTC" onSave={() => Promise.reject(new ApiError(400, 'field_invalid', 'b'))} />,
     );
     fireEvent.change(screen.getByLabelText('Second'), { target: { value: 'x' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

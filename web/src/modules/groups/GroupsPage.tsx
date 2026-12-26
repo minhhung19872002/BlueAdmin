@@ -3,7 +3,7 @@ import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, 
 import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useWhen } from "../../app/when";
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import { can, type Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
@@ -19,6 +19,7 @@ import { GatedButton, errorText } from '../../components/Gated';
 import { UserPicker } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
+import { useAddLink } from '../../lib/useAddLink';
 
 const types = ['', 'SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION', 'DYNAMIC'];
 
@@ -30,9 +31,7 @@ export function GroupsPage({ me }: { me: Me }) {
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const [params] = useSearchParams();
-  // ?add=1 opens the form directly (home quick actions, A-008).
-  const [creating, setCreating] = useState(params.get('add') === '1');
+  const [creating, setCreating] = useAddLink();
   // Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center, docs/11 M-108): one list, no paging.
   const [ownerless, setOwnerless] = useState(false);
   const list = useGroups(type, search, cursors[cursors.length - 1], ownerless);
@@ -358,7 +357,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                     )}
                   />
                   )}
-                  <MemberPages cursors={pages} next={d.membersNextCursor} busy={group.isPlaceholderData} onChange={setPages} />
+                  <MemberPages cursors={pages} next={d.membersNextCursor} busy={group.isPlaceholderData} empty={d.members.ok && (d.members.value ?? []).length === 0} onChange={setPages} />
                   </Space>
                 ),
               },

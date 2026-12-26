@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Dayjs } from "dayjs";
 import {
@@ -41,6 +41,7 @@ import {
   type MigrationPerson,
   type Workload,
 } from "../../api/migration";
+import { useKeptForm } from "../../components/KeptForm";
 import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
@@ -84,13 +85,21 @@ export function MigrationPage() {
   });
   const batchSource = list.data?.batches;
   const batches = batchSource?.value?.items ?? [];
-  const [editing, setEditing] = useState<MigrationConnection | "new" | null>(
-    null,
-  );
+  // A connection asks for a fresh sign-in when it is saved: the form that was open opens again, without its secret or key.
+  const draft = useKeptForm<KeptConnection>("migration-connection");
+  const [resume, setResume] = useState(draft.kept);
+  const [picked, setPicked] = useState<MigrationConnection | "new" | null>(null);
+  const editing =
+    picked ??
+    (resume && (resume.id === null ? "new" : (connections.find((c) => c.id === resume.id) ?? null)));
+  const setEditing = (c: MigrationConnection | "new" | null) => {
+    setResume(undefined);
+    setPicked(c);
+  };
   const [checking, setChecking] = useState<MigrationConnection | null>(null);
   const [addingBatch, setAddingBatch] = useState(false);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
-  const [view, setView] = useState<"batches" | "connections">("batches");
+  const [view, setView] = useState<"batches" | "connections">(draft.kept ? "connections" : "batches");
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.code === "reauth_required")
@@ -348,6 +357,8 @@ export function MigrationPage() {
       {editing && (
         <ConnectionModal
           connection={editing === "new" ? null : editing}
+          kept={picked ? undefined : resume?.values}
+          notice={picked ? null : draft.notice}
           onClose={() => setEditing(null)}
           onSave={async (v) => {
             try {
@@ -365,6 +376,14 @@ export function MigrationPage() {
               );
               setEditing(null);
             } catch (e) {
+              if (e instanceof ApiError && e.code === "reauth_required") {
+                // Named one by one: the secret and the key never leave the form.
+                const { kind, name, directoryId, clientId, secretExpiresAt } = v;
+                draft.keep(
+                  { id: editing === "new" ? null : editing.id, values: { kind, name, directoryId, clientId, secretExpiresAt } },
+                  !!v.secret || !!v.serviceAccountKey,
+                );
+              }
               fail(e);
             }
           }}
@@ -456,12 +475,22 @@ export function MigrationPage() {
   );
 }
 
+/** What is kept of the connection form; id null = a new connection. */
+interface KeptConnection {
+  id: string | null;
+  values: Omit<ConnectionValues, "secret" | "serviceAccountKey">;
+}
+
 function ConnectionModal({
   connection,
+  kept,
+  notice,
   onClose,
   onSave,
 }: {
   connection: MigrationConnection | null;
+  kept?: KeptConnection["values"];
+  notice: ReactNode;
   onClose: () => void;
   onSave: (v: ConnectionValues) => Promise<void>;
 }) {
@@ -470,7 +499,7 @@ function ConnectionModal({
   const [form] = Form.useForm<ConnectionValues & { expires?: Dayjs | null }>();
   const [saving, setSaving] = useState(false);
   const kind: MigrationKind =
-    Form.useWatch("kind", form) ?? connection?.kind ?? "M365";
+    Form.useWatch("kind", form) ?? kept?.kind ?? connection?.kind ?? "M365";
   const isNew = connection === null;
 
   const submit = async () => {
@@ -520,6 +549,7 @@ function ConnectionModal({
       mask={{ closable: false }}
       destroyOnHidden
     >
+      {notice}
       <Typography.Paragraph type="secondary">
         {t(kind === "M365" ? "migration.m365Help" : "migration.googleHelp")}
       </Typography.Paragraph>
@@ -527,11 +557,12 @@ function ConnectionModal({
         form={form}
         layout="vertical"
         initialValues={{
-          kind: connection?.kind ?? "M365",
-          name: connection?.name,
-          directoryId: connection?.directoryId,
-          clientId: connection?.clientId,
-          expires: toPicker(connection?.secretExpiresAt, timeZone),
+          kind: kept?.kind ?? connection?.kind ?? "M365",
+          name: kept?.name ?? connection?.name,
+          directoryId: kept?.directoryId ?? connection?.directoryId,
+          clientId: kept?.clientId ?? connection?.clientId,
+          // null = the admin took the date away; not there = not changed.
+          expires: toPicker(kept?.secretExpiresAt === undefined ? connection?.secretExpiresAt : kept.secretExpiresAt, timeZone),
         }}
       >
         {isNew && (

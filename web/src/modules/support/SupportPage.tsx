@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useSupportList, type SupportRequest } from '../../api/service';
 import { Loaded } from '../../components/Loaded';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { SupportThread } from './SupportThread';
 import { NewRequestForm } from './NewRequestForm';
 import { SupportTable } from './SupportTable';
@@ -57,12 +58,14 @@ export function SupportPage({ me }: { me: Me }) {
 
 function NewRequestDrawer({ me, onClose, onCreated }: { me: Me; onClose: () => void; onCreated: (r: SupportRequest) => void }) {
   const { t } = useTranslation();
+  const guard = useDiscardGuard(onClose);
   return (
-    <Drawer open size={640} title={t('support.new')} onClose={onClose} destroyOnHidden>
+    <Drawer open size={640} title={t('support.new')} onClose={guard.close} destroyOnHidden>
       <NewRequestForm
         me={me}
+        onChanged={guard.changed}
         onCreated={(r) => {
-          onClose();
+          guard.done();
           onCreated(r);
         }}
       />

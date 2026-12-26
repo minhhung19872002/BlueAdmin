@@ -22,7 +22,7 @@ export function UserPicker(props: {
   initialOptions?: UserOption[];
   /** Names of people already chosen (shown on their tags only, never listed again). */
   labels?: UserOption[];
-  /** The chosen people with their names (multiple mode), for a summary elsewhere. */
+  /** The chosen people with their names, for a summary elsewhere. */
   onChangeOptions?: (options: UserOption[]) => void;
 }) {
   const { t } = useTranslation();
@@ -56,7 +56,10 @@ export function UserPicker(props: {
         if (Array.isArray(v)) {
           props.onChangeMany?.(v);
           props.onChangeOptions?.(v.map((id) => ({ value: id, label: labels[id] ?? id })));
-        } else props.onChange(v);
+        } else {
+          props.onChange(v);
+          props.onChangeOptions?.(v ? [{ value: v, label: labels[v] ?? v }] : []);
+        }
       }}
       loading={found.isFetching}
       notFoundContent={search.length < 2 ? t('common.typeToSearch') : pickerText(t, found, found.data?.users.ok)}

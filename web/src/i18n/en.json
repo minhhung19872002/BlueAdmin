@@ -654,6 +654,10 @@
     "noAccess": "Your account isn't an administrator of this organization."
   },
   "common": {
+    "discard": "Discard",
+    "discardTitle": "Discard your changes?",
+    "discardBody": "What you typed has not been saved and will be lost.",
+    "keepEditing": "Keep editing",
     "previous": "Previous",
     "next": "Next",
     "back": "Back",
@@ -688,6 +692,8 @@
     "BILLING": "Payment provider"
   },
   "users": {
+    "blockTitle": "Block sign-in for {{name}}?",
+    "blockBody": "This person can't sign in to any product until you unblock them. Their mail, files and licenses stay.",
     "add": "Add a user",
     "export": "Export users",
     "refresh": "Refresh",
@@ -998,6 +1004,7 @@
       "JIT": "First sign-in"
     },
     "filters": {
+      "loadFailed": "Your saved filters could not be loaded",
       "title": "Filters",
       "active": "Filter: {{name}}",
       "clear": "Show all (no saved filter)",
@@ -1495,6 +1502,9 @@
     }
   },
   "domains": {
+    "emailOff": "Turn off email",
+    "emailOffTitle": "Turn off email for {{name}}?",
+    "emailOffBody": "People with an address on this domain may stop getting mail, and its mail DNS records are no longer listed or checked here. You can turn it on again.",
     "add": "Add domain",
     "verify": "Verify",
     "chooseServices": "Choose services",
@@ -2175,6 +2185,9 @@
     "closeBody": "No more replies or files can be added to a closed request. If the problem comes back, open a new one."
   },
   "operator": {
+    "publishTitle": "Publish “{{title}}”?",
+    "publishBodyAll": "Every organization will see it in Service health. It can't be deleted afterwards, only updated or resolved.",
+    "publishBodyChosen": "The organizations you chose will see it in Service health. It can't be deleted afterwards, only updated or resolved.",
     "stat": {
       "openIncidents": "Active incidents",
       "openSupport": "Open support requests",
@@ -3202,7 +3215,25 @@
     "partnerDomainHelp": "A domain the organization has verified in BlueID.",
     "partnerDomainRule": "Enter a domain such as partner.example"
   },
+  "keptForm": {
+    "back": "What you typed before signing in again is back. It is not saved yet: check it and save.",
+    "retype": "The password, secret or key is never kept. Enter it again before you save."
+  },
   "sync": {
+    "report": {
+      "created": "Created",
+      "updated": "Updated",
+      "deleted": "Deleted",
+      "disabled": "Disabled",
+      "deactivated": "Deactivated",
+      "reactivated": "Reactivated",
+      "unchanged": "Unchanged",
+      "skipped": "Skipped",
+      "failed": "Failed",
+      "errors": "Errors",
+      "users": "Users",
+      "groups": "Groups"
+    },
     "intro": "Systems that bring people into your organization from outside — HR or directory systems through SCIM, and sync agents for your own directory — and identity providers people of some domains sign in with. They are set up in BlueID.",
     "clientsTitle": "Provisioning and directory sync",
     "idpTitle": "Federated identity providers",

@@ -250,7 +250,19 @@ function DomainRecords({ domain }: { domain: string }) {
                   aria-label={t('domains.useForEmail')}
                   checked={(info.supportedServices ?? []).includes('email')}
                   loading={admin.services.isPending}
-                  onChange={(on) => void admin.services.mutateAsync({ name: domain, services: withService(info.supportedServices, 'email', on) }).catch(fail)}
+                  onChange={(on) => {
+                    const save = () => admin.services.mutateAsync({ name: domain, services: withService(info.supportedServices, 'email', on) }).then(() => undefined, fail);
+                    if (on) return void save();
+                    // Everyone with an address on the domain is affected.
+                    void modal.confirm({
+                      title: t('domains.emailOffTitle', { name: info.unicodeName ?? domain }),
+                      content: t('domains.emailOffBody'),
+                      okText: t('domains.emailOff'),
+                      okButtonProps: { danger: true },
+                      cancelText: t('home.cancel'),
+                      onOk: save,
+                    });
+                  }}
                 />
                 <Typography.Text>{t('domains.useForEmail')}</Typography.Text>
               </Space>

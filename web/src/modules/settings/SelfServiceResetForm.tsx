@@ -5,6 +5,7 @@ import { useQueries } from '@tanstack/react-query';
 import { ApiError, http } from '../../api/client';
 import { useSetBlueIdPolicy } from '../../api/products';
 import { useGroups, type GroupDetail } from '../../api/groups';
+import { useKeptForm } from '../../components/KeptForm';
 import { pickerText } from '../../components/Loaded';
 import { resetMethods as methods, resetPolicyChange, type ResetPolicy as Policy } from '../../lib/settingsForms';
 import { useSaveFailed } from './useSaveFailed';
@@ -15,15 +16,17 @@ export function SelfServiceResetForm({ policy, canEdit }: { policy: Policy; canE
   const { message } = App.useApp();
   const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
+  const draft = useKeptForm<Policy>('policy:self-service-reset');
+  const initial = canEdit ? { ...policy, ...draft.kept } : policy;
   const [form] = Form.useForm<Policy>();
-  const enabled = Form.useWatch('enabled', form) ?? policy.enabled;
-  const appliesTo = Form.useWatch('appliesTo', form) ?? policy.appliesTo;
+  const enabled = Form.useWatch('enabled', form) ?? initial.enabled;
+  const appliesTo = Form.useWatch('appliesTo', form) ?? initial.appliesTo;
   const [search, setSearch] = useState('');
   const groups = useGroups('', search, null);
   const [known, setKnown] = useState<Record<string, string>>({});
   const found = groups.data?.groups.value ?? [];
   // The policy holds ids only: ask for the names of its groups (at most 20) as the group's own page does.
-  const chosen = enabled && appliesTo === 'GROUPS' ? (policy.groupIds ?? []).slice(0, 20) : [];
+  const chosen = enabled && appliesTo === 'GROUPS' ? (initial.groupIds ?? []).slice(0, 20) : [];
   const named = useQueries({
     queries: chosen.map((id) => ({ queryKey: ['group', id], queryFn: ({ signal }: { signal: AbortSignal }) => http.get<GroupDetail>(`/api/groups/${encodeURIComponent(id)}`, signal) })),
   });
@@ -41,16 +44,20 @@ export function SelfServiceResetForm({ policy, canEdit }: { policy: Policy; canE
       form={form}
       layout="vertical"
       disabled={!canEdit}
-      initialValues={{ ...policy, emailMethods: methods.filter((m) => (policy.emailMethods ?? []).includes(m)) }}
+      initialValues={{ ...initial, emailMethods: methods.filter((m) => (initial.emailMethods ?? []).includes(m)) }}
       onFinish={(v) => {
         const values = resetPolicyChange(policy, v);
         if (Object.keys(values).length === 0) return;
         void save.mutateAsync({ kind: 'self-service-reset', values }).then(
-          () => void message.success(t('settings.security.saved')),
-          failed,
+          () => {
+            draft.done();
+            void message.success(t('settings.security.saved'));
+          },
+          (e: unknown) => failed(e, () => draft.keep(values)),
         );
       }}
     >
+      {canEdit && draft.notice}
       <Form.Item name="enabled" label={label('enabled')} valuePropName="checked">
         <Switch aria-label={label('enabled')} />
       </Form.Item>
