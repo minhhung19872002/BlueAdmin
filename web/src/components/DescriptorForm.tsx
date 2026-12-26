@@ -27,11 +27,22 @@ export interface FieldDescriptor {
   description?: string | null;
   value: unknown;
   editable: boolean;
-  required?: boolean;
+  required?: boolean | null;
   group?: string | null;
   sensitive?: boolean;
   deepLink?: string | null;
-  constraints?: { min?: number; max?: number; maxLength?: number; minLength?: number; pattern?: string; options?: FieldOption[]; maxItems?: number } | null;
+  constraints?: Constraints | null;
+}
+
+/** A product may leave out a member or write it as null: no such limit (contract 3.3). */
+interface Constraints {
+  min?: number | null;
+  max?: number | null;
+  maxLength?: number | null;
+  minLength?: number | null;
+  pattern?: string | null;
+  options?: FieldOption[] | null;
+  maxItems?: number | null;
 }
 
 export interface DescriptorDoc {
@@ -72,17 +83,17 @@ export function checkField(f: FieldDescriptor, v: unknown): string | null {
   if (empty) return f.required ? 'field_required' : null;
   const c = f.constraints ?? {};
   if (typeof v === 'number') {
-    if (c.min !== undefined && v < c.min) return 'field_invalid';
-    if (c.max !== undefined && v > c.max) return 'field_invalid';
+    if (typeof c.min === 'number' && v < c.min) return 'field_invalid';
+    if (typeof c.max === 'number' && v > c.max) return 'field_invalid';
   }
   if (typeof v === 'string') {
-    if (c.maxLength !== undefined && v.length > c.maxLength) return 'field_invalid';
-    if (c.minLength !== undefined && v.length < c.minLength) return 'field_invalid';
+    if (typeof c.maxLength === 'number' && v.length > c.maxLength) return 'field_invalid';
+    if (typeof c.minLength === 'number' && v.length < c.minLength) return 'field_invalid';
     if (c.pattern && !matchesPattern(c.pattern, v)) return 'field_invalid';
     if (f.type === 'email' && !/^[^\s@]+@[^\s@]+$/.test(v)) return 'field_invalid';
     if (f.type === 'url' && !/^https:\/\/\S+$/.test(v)) return 'field_invalid';
   }
-  if (Array.isArray(v) && c.maxItems !== undefined && v.length > c.maxItems) return 'field_invalid';
+  if (Array.isArray(v) && typeof c.maxItems === 'number' && v.length > c.maxItems) return 'field_invalid';
   return null;
 }
 
@@ -290,7 +301,7 @@ function FieldRow({
   const input = (): React.ReactNode => {
     switch (f.type) {
       case 'text':
-        return <Input.TextArea id={id} rows={3} maxLength={c.maxLength} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+        return <Input.TextArea id={id} rows={3} maxLength={c.maxLength ?? undefined} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
       case 'bool':
         return <Switch id={id} checked={!!value} onChange={onChange} />;
       case 'int':
@@ -307,7 +318,7 @@ function FieldRow({
           />
         );
       case 'duration':
-        return <InputNumber id={id} min={c.min ?? 0} max={c.max} precision={0} addonAfter={t('common.secondsUnit')} value={value as number | null} onChange={onChange} />;
+        return <InputNumber id={id} min={c.min ?? 0} max={c.max ?? undefined} precision={0} addonAfter={t('common.secondsUnit')} value={value as number | null} onChange={onChange} />;
       case 'enum':
         return <Select id={id} className="ba-full" options={options} value={value as string | null} onChange={onChange} allowClear={!f.required} />;
       case 'enumMulti':
@@ -353,7 +364,7 @@ function FieldRow({
           <Input
             id={id}
             type={f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text'}
-            maxLength={c.maxLength}
+            maxLength={c.maxLength ?? undefined}
             value={(value as string) ?? ''}
             onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
           />

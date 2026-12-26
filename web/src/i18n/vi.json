@@ -2891,7 +2891,7 @@
     "owners": "Chủ sở hữu",
     "ownersHelp": "Người đầu tiên là chủ chính. Chủ sở hữu phải là người trong tổ chức.",
     "ownersRequired": "Chọn ít nhất một chủ sở hữu",
-    "nameRequired": "Nhập tên (tối đa 256 ký tự)",
+    "nameRequired": "Nhập tên (tối đa 255 ký tự)",
     "quota": "Hạn mức dung lượng (GB)",
     "quotaHelp": "Từ 0,1 GB đến 100.000 GB.",
     "added": "Đã thêm site {{name}}",
