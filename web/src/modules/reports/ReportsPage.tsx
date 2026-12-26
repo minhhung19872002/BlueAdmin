@@ -82,6 +82,14 @@ export function ReportsPage({ me }: { me: Me }) {
     keep(HIDDEN_KEY, next);
   };
 
+  // Lines share a chart only when they share a unit.
+  const chartColumns = (report.data?.data.columns ?? []).filter((c) => c.chart);
+  const charts = [
+    { unit: undefined, columns: chartColumns.filter((c) => c.type !== 'bytes' && c.type !== 'percent') },
+    { unit: 'bytes' as const, columns: chartColumns.filter((c) => c.type === 'bytes') },
+    { unit: 'percent' as const, columns: chartColumns.filter((c) => c.type === 'percent') },
+  ].filter((g) => g.columns.length > 0);
+
   const okSeries = (active.data?.series ?? []).filter((s) => s.values.ok);
   return (
     <div className="ba-page">
@@ -217,19 +225,18 @@ export function ReportsPage({ me }: { me: Me }) {
       {report.data && (
         <>
           {report.data.data.dataLatencyHours ? <Typography.Paragraph type="secondary">{t('reports.latency', { hours: report.data.data.dataLatencyHours })}</Typography.Paragraph> : null}
-          {def?.kind === 'DAILY' && !asTable && report.data.data.columns.some((c) => c.chart) && (
-            <Card className="ba-gap">
+          {def?.kind === 'DAILY' && !asTable && charts.map((g) => (
+            <Card key={g.unit ?? 'number'} className="ba-gap">
               <LineChart
-                title={reportTitle(def)}
+                title={charts.length > 1 ? `${reportTitle(def)}: ${g.columns.map(colLabel).join(', ')}` : reportTitle(def)}
+                unit={g.unit}
                 x={[...report.data.data.rows].reverse().map((r) => String(r.date ?? ''))}
-                series={report.data.data.columns
-                  .filter((c) => c.chart)
-                  .map((c) => ({ key: c.key, label: colLabel(c), values: [...report.data!.data.rows].reverse().map((r) => (typeof r[c.key] === 'number' ? (r[c.key] as number) : null)) }))}
+                series={g.columns.map((c) => ({ key: c.key, label: colLabel(c), values: [...report.data!.data.rows].reverse().map((r) => (typeof r[c.key] === 'number' ? (r[c.key] as number) : null)) }))}
                 locale={me.locale}
                 formatX={day}
               />
             </Card>
-          )}
+          ))}
           {report.data.data.nextCursor && <Alert className="ba-gap" type="info" showIcon title={t('reports.firstRows', { count: report.data.data.rows.length })} />}
           <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table

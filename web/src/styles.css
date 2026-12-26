@@ -423,7 +423,6 @@ body,
 .ba-chart-tip {
   position: absolute;
   top: 0;
-  transform: translateX(-50%);
   background: var(--ba-surface);
   color: var(--ba-text);
   border: 1px solid var(--ba-border);
@@ -468,7 +467,7 @@ body,
   gap: 8px;
 }
 
-.ant-card-head-title {
+.ant-card .ant-card-head .ant-card-head-wrapper .ant-card-head-title {
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -509,6 +508,15 @@ body,
 @media (max-width: 768px) {
   .ba-hide-narrow {
     display: none;
+  }
+
+  /* Words in a table stay whole: the table scrolls in its own box. Ant Design's texts break inside a word, which lets a column shrink to a letter. */
+  .ba-table-scroll .ant-table-cell .ant-typography {
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+  .ba-table-scroll .ant-rate {
+    white-space: nowrap;
   }
 
   /* The top bar fits a phone: tighter gaps, and the search shrinks before anything spills over. */
@@ -593,6 +601,11 @@ body,
 .ba-page .ant-select {
   max-width: 100%;
   min-width: 0;
+}
+
+/* A choice without a value or a hint keeps room for one (Audit › Services). */
+.ba-page .ant-form-inline .ant-select.ba-domain-select {
+  min-width: 200px;
 }
 
 /* A row of controls wraps instead of widening the page. */

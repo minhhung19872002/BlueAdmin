@@ -12,9 +12,10 @@ import { formatDateTime } from '../../lib/format';
 /**
  * The operator signs in as someone of the customer's organization (BlueID contract 9). BlueID's link works once and in this browser
  * only, so it is offered as a link to press, not opened behind the operator's back. An organization that approves sessions first
- * (contract 1.47) gets a request; once approved, the session starts from the list.
+ * (contract 1.47) gets a request; once approved, the session starts from the list. `onTyped` tells the panel around it whether a user or
+ * a reason is waiting to be sent.
  */
-export function SupportSession({ me, id }: { me: Me; id: string }) {
+export function SupportSession({ me, id, onTyped }: { me: Me; id: string; onTyped: (typed: boolean) => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const a = useSupportActions(true);
@@ -28,6 +29,12 @@ export function SupportSession({ me, id }: { me: Me; id: string }) {
   const show = (s: SupportSessionStart) => {
     setReady(s);
     setReason('');
+    onTyped(false);
+  };
+  const type = (nextUser: string, nextReason: string) => {
+    setUser(nextUser);
+    setReason(nextReason);
+    onTyped(!!nextUser.trim() || !!nextReason.trim());
   };
   const rows = requests.data?.value ?? [];
   return (
@@ -37,8 +44,8 @@ export function SupportSession({ me, id }: { me: Me; id: string }) {
       </Typography.Title>
       <Typography.Text type="secondary">{t('support.sessionHelp')}</Typography.Text>
       <Space wrap>
-        <Input aria-label={t('support.sessionUser')} placeholder={t('support.sessionUser')} value={user} onChange={(e) => setUser(e.target.value)} />
-        <Input aria-label={t('support.sessionReason')} placeholder={t('support.sessionReason')} maxLength={480} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Input aria-label={t('support.sessionUser')} placeholder={t('support.sessionUser')} value={user} onChange={(e) => type(e.target.value, reason)} />
+        <Input aria-label={t('support.sessionReason')} placeholder={t('support.sessionReason')} maxLength={480} value={reason} onChange={(e) => type(user, e.target.value)} />
         <Select
           aria-label={t('support.sessionMinutes')}
           value={minutes}

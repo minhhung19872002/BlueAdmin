@@ -22,6 +22,7 @@ import {
   type CatalogReview,
 } from "../../api/apps";
 import { changedFrom } from "../../lib/catalogChange";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { errorText } from "../../components/Gated";
 import { Fact, Facts } from "../../components/Facts";
 import { ErrorView } from "../../components/Pages";
@@ -210,6 +211,7 @@ function Reject({ r, onClose }: { r: CatalogReview; onClose: () => void }) {
   const { message } = App.useApp();
   const decide = useDecideCatalogReview();
   const [form] = Form.useForm<{ reason: string }>();
+  const guard = useDiscardGuard(onClose);
   const submit = async () => {
     const v = await form.validateFields().catch(() => null);
     if (!v) return;
@@ -223,7 +225,7 @@ function Reject({ r, onClose }: { r: CatalogReview; onClose: () => void }) {
       .then(
         () => {
           void message.success(t("catalogReview.rejected"));
-          onClose();
+          guard.done();
         },
         (e: unknown) => void message.error(errorText(t, e)),
       );
@@ -232,13 +234,13 @@ function Reject({ r, onClose }: { r: CatalogReview; onClose: () => void }) {
     <Modal
       open
       title={t("catalogReview.rejectTitle", { name: r.application })}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("catalogReview.reject")}
       okButtonProps={{ danger: true }}
       confirmLoading={decide.isPending}
     >
-      <Form form={form} layout="vertical">
+      <Form form={form} layout="vertical" onValuesChange={guard.changed}>
         <Form.Item
           name="reason"
           label={t("catalogReview.reasonLabel")}
