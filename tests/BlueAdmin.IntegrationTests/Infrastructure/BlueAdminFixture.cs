@@ -45,9 +45,9 @@ public class BlueAdminFixture : IAsyncLifetime
     /// <summary>A one-pixel PNG.</summary>
     public static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
-    /// <summary>Drops BlueID's cached answers after a test changed its data directly; a change made through BlueAdmin does so itself.</summary>
-    public Task ForgetAnswersAsync(string tenantId) =>
-        App.Services.GetRequiredService<BlueAdmin.Infrastructure.Integrations.Downstream.IDownstreamCache>().BumpAsync(tenantId, "ID", default);
+    /// <summary>Drops the cached answers of BlueID (or another system) after a test changed its data directly; a change made through BlueAdmin does so itself.</summary>
+    public Task ForgetAnswersAsync(string tenantId, string system = "ID") =>
+        App.Services.GetRequiredService<BlueAdmin.Infrastructure.Integrations.Downstream.IDownstreamCache>().BumpAsync(tenantId, system, default);
 
     /// <summary>Freezes this fixture's own Valkey while <paramref name="run"/> runs, as when it does not answer for a moment.</summary>
     public async Task WithoutValkeyAsync(Func<Task> run)
