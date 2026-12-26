@@ -93,13 +93,13 @@ export function IncidentDetails({ me, incident: i, service, showTenants }: { me:
         {t('health.impact')}
       </Typography.Title>
       <Typography.Paragraph className="ba-pre">{i.impact}</Typography.Paragraph>
-      {i.updates.length > 0 && (
+      {!!i.updates?.length && (
         <Typography.Title level={3} className="ba-h3">
           {t('health.updates')}
         </Typography.Title>
       )}
       <Timeline
-        items={i.updates.map((u) => ({
+        items={(i.updates ?? []).map((u) => ({
           children: (
             <>
               <Typography.Text strong>

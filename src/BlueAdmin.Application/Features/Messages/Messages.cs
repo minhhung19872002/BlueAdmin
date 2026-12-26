@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Integrations.BlueId;
@@ -53,17 +54,21 @@ public static class PostRules
         return actBy is not null && services.Count > 0 ? "high" : "medium";
     }
 
-    /// <summary>Posts the tenant may see now (published, audience), newest first. The audience list (jsonb) is checked while reading, so
-    /// posts for other organizations are never held or counted — a cap on the platform's rows hid older posts of this one (BUG-006).</summary>
-    public static async Task<List<Post>> VisibleAsync(IBlueAdminDb db, string tenantId, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Posts the tenant may see now (<see cref="Post.VisibleTo"/>), newest first. The database checks the audience, so posts for other
+    /// organizations are never read or counted — a cap on the platform's rows hid older posts of this one (BUG-006).</summary>
+    public static IQueryable<Post> Visible(IBlueAdminDb db, string tenantId, DateTimeOffset now)
     {
-        var visible = new List<Post>();
-        await foreach (var p in db.Posts.AsNoTracking().Where(p => p.DeletedAt == null && p.PublishedAt <= now).OrderByDescending(p => p.PublishedAt).AsAsyncEnumerable().WithCancellation(ct))
-        {
-            if (p.VisibleTo(tenantId, now)) visible.Add(p);
-        }
-        return visible;
+        var tenant = JsonSerializer.Serialize(new[] { tenantId });
+        return db.Posts.AsNoTracking().Where(p => p.DeletedAt == null && p.PublishedAt <= now && (p.Audience == null || EF.Functions.JsonContains(p.Audience, tenant)))
+            .OrderByDescending(p => p.PublishedAt);
     }
+
+    /// <summary>Without the text: a post's body is up to 20,000 characters a language, and lists and counts go over every post there is.</summary>
+    public static IQueryable<Post> WithoutBody(IQueryable<Post> posts) => posts.Select(p => new Post
+    {
+        Id = p.Id, Title = p.Title, Category = p.Category, Services = p.Services, Tags = p.Tags, ActBy = p.ActBy, PublishedAt = p.PublishedAt,
+        RolloutStartAt = p.RolloutStartAt, RolloutEndAt = p.RolloutEndAt, CreatedAt = p.CreatedAt, UpdatedAt = p.UpdatedAt,
+    });
 
     public static PostDto ToDto(Post p, PostRead? r, string? locale, DateTimeOffset now, string? relevance = null) => new(p.Id, p.Title.Resolve(locale), p.Body.Resolve(locale), p.Category.ToString(),
         p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false, r?.Helpful,
@@ -87,7 +92,10 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (r.Sort is { Length: > 0 } && !PostRules.Sorts.Contains(r.Sort)) throw AppException.Invalid("sort_unknown", "sort");
         if (r.Timing is { Length: > 0 } && !PostRules.Timings.Contains(r.Timing)) throw AppException.Invalid("timing_unknown", "timing");
         var now = clock.UtcNow;
-        var posts = await PostRules.VisibleAsync(db, admin.TenantId, now, ct);
+        // Only a search looks into the text of every post; otherwise it is read for the page that is shown.
+        var searches = !string.IsNullOrWhiteSpace(r.Q);
+        var visible = PostRules.Visible(db, admin.TenantId, now);
+        var posts = await (searches ? visible : PostRules.WithoutBody(visible)).ToListAsync(ct);
         var ids = posts.Select(p => p.Id).ToList();
         var reads = (await db.PostReads.AsNoTracking().Where(x => x.UserSub == admin.Sub && ids.Contains(x.PostId)).ToListAsync(ct)).ToDictionary(x => x.PostId);
         var unread = posts.Count(p => !(reads.TryGetValue(p.Id, out var x) && (x.ReadAt is not null || x.Archived)));
@@ -110,9 +118,9 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
                 used = products.Products.Where(p => p.Skus.Any(bought.Contains)).Select(p => p.Key).Append(Systems.BlueId).Append(ServiceKeys.Admin).ToHashSet(StringComparer.Ordinal);
             if (filterRelevance) q = q.Where(p => PostRules.RelevanceOf(p.Services, p.ActBy, used!) == r.Relevance);
         }
-        if (!string.IsNullOrWhiteSpace(r.Q))
+        if (searches)
         {
-            var term = r.Q.Trim();
+            var term = r.Q!.Trim();
             // A message ID ("MC" + the first 8 characters of the post id, docs/11 M-282) finds that post.
             var code = term.StartsWith("MC", StringComparison.OrdinalIgnoreCase) && term.Length == 10 ? term[2..].ToLowerInvariant() : null;
             q = q.Where(p => (code is not null && p.Id.ToString("N").StartsWith(code, StringComparison.Ordinal))
@@ -128,7 +136,14 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         };
         if (!string.IsNullOrEmpty(r.Sort)) q = PostRules.Sorted(q, r.Sort, r.Descending, admin.Locale, now);
         var list = q.ToList();
-        return new PostListDto(list.Skip(Math.Max(r.Skip, 0)).Take(Math.Clamp(r.Top, 1, 200))
+        var page = list.Skip(Math.Max(r.Skip, 0)).Take(Math.Clamp(r.Top, 1, 200)).ToList();
+        if (!searches)
+        {
+            var shown = page.Select(p => p.Id).ToList();
+            var bodies = await db.Posts.AsNoTracking().Where(p => shown.Contains(p.Id)).Select(p => new { p.Id, p.Body }).ToDictionaryAsync(p => p.Id, p => p.Body, ct);
+            foreach (var p in page) p.Body = bodies.GetValueOrDefault(p.Id) ?? [];
+        }
+        return new PostListDto(page
             .Select(p => PostRules.ToDto(p, reads.GetValueOrDefault(p.Id), admin.Locale, now, used is null ? null : PostRules.RelevanceOf(p.Services, p.ActBy, used))).ToList(), list.Count, unread);
     }
 }
@@ -164,10 +179,10 @@ public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin
         if (r.Ids.Count is 0 or > 500) throw AppException.Invalid("selection_invalid", "ids");
         if (r.Read is null && r.Archived is null && r.Favorite is null) throw AppException.Invalid("no_changes", null);
         var now = clock.UtcNow;
-        var visible = (await PostRules.VisibleAsync(db, admin.TenantId, now, ct)).Select(p => p.Id).ToHashSet();
-        if (r.Ids.Any(id => !visible.Contains(id))) throw AppException.NotFound("post_not_found");
+        var asked = r.Ids.Distinct().ToList();
+        if (await PostRules.Visible(db, admin.TenantId, now).CountAsync(p => asked.Contains(p.Id), ct) != asked.Count) throw AppException.NotFound("post_not_found");
         var existing = (await db.PostReads.Where(x => x.UserSub == admin.Sub && r.Ids.Contains(x.PostId)).ToListAsync(ct)).ToDictionary(x => x.PostId);
-        foreach (var id in r.Ids.Distinct())
+        foreach (var id in asked)
         {
             if (!existing.TryGetValue(id, out var read))
             {
@@ -330,7 +345,7 @@ public static class Digests
         var prefs = await db.DigestPrefs.Where(p => (p.MajorUpdateEmails || p.DataPrivacyEmails) && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
         foreach (var tenant in prefs.Where(p => p.TenantId is not null).GroupBy(p => p.TenantId!))
         {
-            var recent = (await PostRules.VisibleAsync(db, tenant.Key, now, ct)).Where(x => x.PublishedAt > oldest).ToList();
+            var recent = await PostRules.Visible(db, tenant.Key, now).Where(x => x.PublishedAt > oldest).ToListAsync(ct);
             foreach (var p in tenant)
             {
                 var due = recent.Where(x => x.PublishedAt > (p.NoticesSince ?? oldest) && !p.NotifiedPosts.Contains(x.Id)
@@ -367,8 +382,8 @@ public static class Digests
             if (p.LastSentAt is { } last && now - last < period) continue;
             var since = p.LastSentAt ?? now - period;
             // A post about no service in particular is about the whole platform: everyone gets it, whatever services they chose.
-            var posts = (await PostRules.VisibleAsync(db, p.TenantId!, now, ct))
-                .Where(x => x.PublishedAt > since && (p.Services.Count == 0 || x.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
+            var posts = (await PostRules.WithoutBody(PostRules.Visible(db, p.TenantId!, now).Where(x => x.PublishedAt > since)).ToListAsync(ct))
+                .Where(x => (p.Services.Count == 0 || x.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
             if (posts.Count == 0)
             {
                 p.LastSentAt = now;

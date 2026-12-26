@@ -6,8 +6,8 @@ using MediatR;
 
 namespace BlueAdmin.Application.Features.Reports;
 
-/// <summary>One product report's row for one person: the columns other than the person, and their values (null: no row in the period).</summary>
-public sealed record UserUsageReport(string Name, string? TitleKey, string? Title, IReadOnlyList<ReportColumn> Columns, IReadOnlyDictionary<string, JsonElement>? Row);
+/// <summary>One product report's row for one person: the columns other than the person, and their values (null: no row in the period). <c>Partial</c>: the report goes on past what was read, so the person may still be in it.</summary>
+public sealed record UserUsageReport(string Name, string? TitleKey, string? Title, IReadOnlyList<ReportColumn> Columns, IReadOnlyDictionary<string, JsonElement>? Row, bool Partial = false);
 
 public sealed record UserUsageProduct(string Product, string Name, SourceDto<IReadOnlyList<UserUsageReport>> Reports);
 
@@ -22,7 +22,7 @@ public sealed record UserUsageDto(string Period, bool Concealed, IReadOnlyList<U
 public sealed record GetUserUsage(string UserId, string Period) : IRequest<UserUsageDto>
 {
     /// <summary>Pages of one report read at most while looking for the person.</summary>
-    public const int MaxPages = 10;
+    public const int MaxPages = AdoptionRules.MaxPages;
 }
 
 public sealed class GetUserUsageHandler(IProductAdmin products, IBlueAdminDb db, ICurrentAdmin admin) : IRequestHandler<GetUserUsage, UserUsageDto>
@@ -68,7 +68,7 @@ public sealed class GetUserUsageHandler(IProductAdmin products, IBlueAdminDb db,
             if (cursor is null) break;
         }
         var key = columns.FirstOrDefault(c => c.Type == "user")?.Key;
-        return SourceResult<UserUsageReport>.Ok(new UserUsageReport(d.Name, d.TitleKey, d.Title, columns.Where(c => c.Key != key).ToList(), null));
+        return SourceResult<UserUsageReport>.Ok(new UserUsageReport(d.Name, d.TitleKey, d.Title, columns.Where(c => c.Key != key).ToList(), null, cursor is not null));
     }
 
     private static UserUsageReport Report(ReportDefinition d, IReadOnlyList<ReportColumn> columns, string userKey, IReadOnlyDictionary<string, JsonElement> row) =>

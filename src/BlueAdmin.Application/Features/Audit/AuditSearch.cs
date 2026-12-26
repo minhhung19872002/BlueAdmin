@@ -17,7 +17,11 @@ public sealed record AuditSourceDto(string Service, string Name, SourceDto<int> 
 public sealed record AuditSearchDto(IReadOnlyList<AuditEntryDto> Items, IReadOnlyList<AuditSourceDto> Sources, string? NextCursor, DateTimeOffset From, DateTimeOffset To);
 
 /// <summary>Search over BlueAdmin's own log, every product's log (contract 11) and BlueID's (request B-13), newest first (spec 6.9).</summary>
-public sealed record SearchAudit(DateTimeOffset? From, DateTimeOffset? To, string? Actor, string? Action, IReadOnlyList<string>? Services, string? Q, int Top, string? Cursor) : IRequest<AuditSearchDto>;
+public sealed record SearchAudit(DateTimeOffset? From, DateTimeOffset? To, string? Actor, string? Action, IReadOnlyList<string>? Services, string? Q, int Top, string? Cursor) : IRequest<AuditSearchDto>
+{
+    /// <summary>Gives everything one reading of the sources settled, not only <see cref="Top"/> entries: an export then asks each source once per page of the busiest one.</summary>
+    public bool Everything { get; init; }
+}
 
 public static class AuditRules
 {
@@ -143,12 +147,13 @@ public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blue
         var merged = all.Where(e => e.OccurredAt >= from && e.OccurredAt >= horizon && (cursor is null ? e.OccurredAt < upper : e.OccurredAt <= cursor.Before) && !seen.Contains(e.Id))
             .OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Id, StringComparer.Ordinal)
             .ToList();
-        var page = merged.Take(top).ToList();
+        var size = r.Everything ? int.MaxValue : top;
+        var page = merged.Take(size).ToList();
         string? next = null;
-        if (merged.Count > top || hasMore)
+        if (merged.Count > size || hasMore)
         {
             // A page can come out short, even empty, when BlueID's entries do not match the text: the next one goes on from where reading stopped.
-            var last = merged.Count > top ? page[^1].OccurredAt : horizon;
+            var last = merged.Count > size ? page[^1].OccurredAt : horizon;
             var end = last.AddMilliseconds(1);
             var atLast = page.Where(e => e.OccurredAt < end).Select(e => e.Id);
             if (cursor is not null && cursor.Before < end) atLast = atLast.Concat(cursor.SeenAtBefore);
@@ -182,7 +187,7 @@ public sealed class ExportAuditHandler(ISender mediator, IActionRecorder recorde
         AuditSearchDto? first = null;
         do
         {
-            var page = await mediator.Send(r.Query with { Top = PageSize, Cursor = cursor }, ct);
+            var page = await mediator.Send(r.Query with { Top = PageSize, Cursor = cursor, Everything = true }, ct);
             first ??= page;
             // A source that stops answering halfway would leave a file that looks complete.
             if (page.Sources.Any(s => !s.Source.Ok && answering.Contains(s.Service))) throw new AppException(503, "source_unavailable");

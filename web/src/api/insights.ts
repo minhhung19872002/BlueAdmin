@@ -268,7 +268,7 @@ export interface UserUsage {
   products: {
     product: string;
     name: string;
-    reports: Source<{ name: string; titleKey: string | null; title: string | null; columns: ReportColumn[]; row: Record<string, unknown> | null }[]>;
+    reports: Source<{ name: string; titleKey: string | null; title: string | null; columns: ReportColumn[]; row: Record<string, unknown> | null; partial?: boolean }[]>;
   }[];
 }
 

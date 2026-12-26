@@ -1047,6 +1047,7 @@
     "usage": {
       "concealed": "Tổ chức đang ẩn tên trong báo cáo sử dụng nên không hiện mức dùng của từng người.",
       "noRow": "Không có hoạt động trong kỳ này",
+      "partial": "Không thấy người này trong phần báo cáo đã đọc. Báo cáo có nhiều người hơn số tìm được ở đây: hãy mở báo cáo trong mục Báo cáo.",
       "none": "Chưa sản phẩm nào có báo cáo theo người"
     },
     "addresses": {
