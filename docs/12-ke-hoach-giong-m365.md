@@ -43,11 +43,11 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 
 21 mục đầu làm được khi có đủ điều kiện ở cột cuối; 9 mục sau cần sản phẩm hoặc dịch vụ chưa có.
 
+Hung bảo làm hết các đợt và phối hợp với các phiên khác (2026-12-27). Đã ghi yêu cầu: vai trò cho nhóm B-57, đối tác B-58, nhóm cộng tác B-59 (P-MAIL-27, P-CHAT-24, P-DRIVE-24), kênh phát hành B-60.
+
 ## Hung cần quyết
 
 1. Nhà cung cấp thanh toán (mở khoá 11 mục của đợt 3 và M-181).
-2. Có làm nhóm kiểu Microsoft 365 không (4 mục, việc của năm sản phẩm).
-3. Có yêu cầu BlueID cho gán vai trò theo nhóm và uỷ thác cho đối tác không (5 mục).
-4. Thêm những ngôn ngữ nào.
+2. Thêm những ngôn ngữ nào.
 
 70 mục `Ngoài phạm vi` (Copilot, Agents, Viva, Windows…) không nằm trong kế hoạch này: Blue chưa có sản phẩm tương ứng để quản trị.
