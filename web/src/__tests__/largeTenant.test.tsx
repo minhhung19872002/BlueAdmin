@@ -62,7 +62,7 @@ it('shows a view that comes whole a page at a time, and leaves BlueID’s pages 
 it('shows the first holders of a role that thousands hold, more on request, and whoever is searched for', async () => {
   const holders = ok(Array.from({ length: 1000 }, (_, i) => ({ assignmentId: `a${i}`, type: 'user', id: `u${i}`, name: `p${i}@acme.test`, scope: 'TENANT' })));
   const role = { code: 'GLOBAL_ADMIN', displayName: 'Global administrator', description: '', privileged: true, permissions: [], holders };
-  serve({ '/api/roles': { roles: [role], mine: [], assign: { available: true }, scoped: { available: false }, productRoles: ok([]), globalAdmins: ok([]) } });
+  serve({ '/api/roles': { roles: [role], myRoles: [], assign: { available: true }, scoped: { available: false }, productRoles: ok([]), globalAdmins: ok([]) } });
   show(<RolesPage />);
   await screen.findByText('p0@acme.test');
   const tags = () => document.querySelectorAll('td .ant-tag-close-icon').length;
