@@ -10,7 +10,17 @@ Cập nhật 2026-12-26. Phiên cloud dừng ở đây; làm tiếp trên máy c
 | `wip/cloud-export-role` | `main` + mọi phần máy chủ. **Bốn migration.** Chưa gộp vào `main`: chờ Hung |
 | `wip/cloud-handoff` | Của phiên trên máy. Phiên cloud không đụng tới |
 
-@@RESULTS@@
+## Phép thử
+
+Chạy trên máy cloud với gói `BlueID.AspNetCore` 1.38.0 thật (tự đóng gói từ nhãn `v1.38.0`, ngoài repo) và BlueID, sản phẩm giả trong `tests/`.
+
+| | `main` |
+|---|---|
+| Build | 0 lỗi, 0 cảnh báo |
+| Unit, hợp đồng | 29/29, 11/11 |
+| Tích hợp | 193/193 |
+| Web | 357/357 |
+| E2E | 195/195: lượt đầu 182, 13 ca đỏ đã sửa và chạy lại xanh |
 
 ## Có gì mới
 
@@ -87,6 +97,8 @@ Sau khi gộp:
 
 - Billing: nhắc thanh toán gửi hai lần hoặc trả người nhận về cũ, xuất hoá đơn dừng ở 1.000 dòng mà không báo (bản sửa ở commit `9b76edf`, có trong lịch sử nhánh wip); yêu cầu mua gửi được hai lần.
 - Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người mà không báo; thao tác hàng loạt lưu cả danh sách sau mỗi mục.
+- Nhãn từ sản phẩm có thể còn tiếng cũ tới khi hết hạn đệm sau khi đổi ngôn ngữ: khoá đệm ở `Downstream.cs` không có ngôn ngữ; thêm `admin.Locale` vào khoá ở cả chỗ đọc và chỗ ghi.
+- Chi tiết nhật ký còn hiện mã thô (`kind`, `MAIL`); biểu mẫu yêu cầu hỗ trợ ghi "EN", "VI" thay tên ngôn ngữ. Chưa kiểm ngôn ngữ ở hộp thoại mở từ hộp thoại khác, các bước sau của trình hướng dẫn, email.
 - Email tóm tắt không kiểm lại vai trò: người đã mất quyền Message center vẫn nhận.
 - Vai trò bị gỡ ở BlueID vẫn dùng được tối đa 12 giờ (B-56).
 - Ô ứng dụng đang gõ mất nếu trang tải lại sau khi người khác sửa; tệp đính kèm gửi lại sau khi mất trả lời thì có hai bản.
