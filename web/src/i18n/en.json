@@ -365,6 +365,18 @@
     "AwaitingBlueId": "Waiting for BlueID ({{request}})",
     "openProductAdmin": "Open {{system}} admin"
   },
+  "parts": {
+    "search": "Search",
+    "increase": "Increase",
+    "decrease": "Decrease",
+    "choices": "Choices",
+    "moreTabs": "More tabs",
+    "clear": "Clear",
+    "hour": "Select an hour",
+    "minute": "Select a minute",
+    "second": "Select a second",
+    "meridiem": "Select AM or PM"
+  },
   "error": {
     "title": "Something went wrong",
     "unauthenticated": "Your session ended. Sign in again.",
