@@ -25,12 +25,13 @@ public static class Recommendations
     public static string Id(string product, SummaryAction a) => $"{product}:{a.Code}:{a.Target?.Type}:{a.Target?.Id}";
 
     /// <summary>Where BlueAdmin has its own page for the target it links there (contract 4), otherwise to the product's deep link.</summary>
-    public static string? Path(TargetRef? t) => t switch
+    public static string? Path(TargetRef? t, string? deepLink = null) => t switch
     {
         { Type: "user" } => "/users/" + Uri.EscapeDataString(t.Id),
         { Type: "group" } => "/groups/" + Uri.EscapeDataString(t.Id),
         { Type: "domain" } => "/setup/domains/" + Uri.EscapeDataString(t.Id),
-        { Type: "tenant" } => "/settings/profile",
+        // What concerns the whole organization is done where the product says; without a link its profile is the nearest page.
+        { Type: "tenant" } => SafeUrl(deepLink) ? null : "/settings/profile",
         _ => null,
     };
 
@@ -100,7 +101,7 @@ public sealed class GetHomeSummaryHandler(IProductAdmin products, IBlueIdAdmin b
             {
                 var id = Recommendations.Id(x.Product.Key, a);
                 return new RecommendationDto(id, x.Product.Key, x.Product.Name, a.Code, a.Severity, a.Title, a.Description, a.Count,
-                    Recommendations.Path(a.Target), Recommendations.SafeUrl(a.DeepLink) ? a.DeepLink : x.Product.AdminCenterUrl, dismissed.Contains(id), a.TitleKey, a.DescriptionKey);
+                    Recommendations.Path(a.Target, a.DeepLink), Recommendations.SafeUrl(a.DeepLink) ? a.DeepLink : x.Product.AdminCenterUrl, dismissed.Contains(id), a.TitleKey, a.DescriptionKey);
             })))
             .OrderBy(r => r.Dismissed).ThenBy(r => Recommendations.Rank(r.Severity)).ThenBy(r => r.Product, StringComparer.Ordinal)
             .ToList();

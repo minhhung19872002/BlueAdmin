@@ -86,10 +86,26 @@ public sealed class ProductAdmin(IDownstream downstream, IOptions<BlueAdminOptio
                 System = product.ToUpperInvariant(), Method = HttpMethod.Post, Path = Base + "/users/" + Q(sub) + "/offboarding", Body = body,
                 Audit = new AuditInfo("offboarding.preview", "user", sub, userName, new Dictionary<string, string> { ["product"] = product }),
             }, ct);
-            return preview.As<OffboardingResult>();
+            return NameSteps(preview.As<OffboardingResult>(), steps);
         }
-        return (await Write(product, HttpMethod.Post, "/users/" + Q(sub) + "/offboarding", body,
-            new AuditInfo("offboarding.run", "user", sub, userName, new Dictionary<string, string> { ["product"] = product, ["steps"] = string.Join(',', steps.Select(s => s.Id)), ["requestId"] = requestId.ToString("D") }), ct)).As<OffboardingResult>();
+        return NameSteps((await Write(product, HttpMethod.Post, "/users/" + Q(sub) + "/offboarding", body,
+            new AuditInfo("offboarding.run", "user", sub, userName, new Dictionary<string, string> { ["product"] = product, ["steps"] = string.Join(',', steps.Select(s => s.Id)), ["requestId"] = requestId.ToString("D") }), ct)).As<OffboardingResult>(), steps);
+    }
+
+    /// <summary>
+    /// A refused parameter as "&lt;step&gt;.&lt;parameter&gt;", also when the product names it by the step's place in the request:
+    /// <c>steps[0].parameters.user</c> (docs/05, 6.2).
+    /// </summary>
+    private static SourceResult<OffboardingResult> NameSteps(SourceResult<OffboardingResult> r, IReadOnlyList<OffboardingSelection> steps) =>
+        r.Errors.Count == 0 ? r : r with { Errors = r.Errors.Select(e => e with { Field = StepField(e.Field, steps) }).ToList() };
+
+    private static string? StepField(string? field, IReadOnlyList<OffboardingSelection> steps)
+    {
+        const string open = "steps[", parameters = "].parameters.";
+        if (field is null || !field.StartsWith(open, StringComparison.Ordinal) || field.IndexOf(parameters, StringComparison.Ordinal) is not (> 0 and var end)) return field;
+        return int.TryParse(field.AsSpan(open.Length, end - open.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var i) && i < steps.Count
+            ? steps[i].Id + "." + field[(end + parameters.Length)..]
+            : field;
     }
 
     public async Task<SourceResult<OperationInfo>> GetOperationAsync(string product, string id, CancellationToken ct) =>
