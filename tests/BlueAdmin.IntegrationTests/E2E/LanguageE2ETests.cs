@@ -539,7 +539,7 @@ public sealed class LanguageE2ETests(E2EFixture fx)
             const see = (kind, s) => { if (s && wrong(s)) out.add(kind + ' "' + s.replace(/\s+/g, ' ').trim().slice(0, 160) + '"'); };
             see('title', document.title);
             const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-            for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement.closest('script, style, noscript, code, pre, textarea, [role=option][aria-label]' /* its label is what is read */) && !recorded(n.parentElement) see('text', n.data);
+            for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement.closest('script, style, noscript, code, pre, textarea, [role=option][aria-label]' /* its label is what is read */) && !recorded(n.parentElement)) see('text', n.data);
             for (const el of document.body.querySelectorAll('*')) for (const a of ['aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'title', 'placeholder', 'alt', 'data-label']) if (el.hasAttribute(a)) see(a, el.getAttribute(a));
             for (const icon of document.querySelectorAll('.anticon[role=img][aria-label]')) if (icon.getAttribute('aria-label') === icon.querySelector('svg')?.dataset.icon && !icon.hasAttribute('data-part')) out.add('icon called "' + icon.getAttribute('aria-label') + '"');
             return [...out];
