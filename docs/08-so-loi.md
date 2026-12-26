@@ -43,3 +43,4 @@ Mỗi lỗi: ngày, phase, triệu chứng, cách tái hiện, nguyên nhân, c�
 | BUG-042 | 2026-12-26 | 11 | Bấm ra ngoài, Esc hay X làm mất chữ đã gõ ở yêu cầu hỗ trợ, bài viết, sự cố, thông điệp | Gõ rồi bấm ra ngoài | Đóng mà không kiểm | `lib/useDiscardGuard.ts`: hỏi trước khi bỏ | `discardGuard.test.tsx` |
 | BUG-043 | 2026-12-26 | 11 | Chặn đăng nhập một người, đăng sự cố, tắt email của tên miền: không hỏi lại | Bấm nút | Gọi API ngay | Hỏi trước; chiều ngược lại vẫn một lần bấm | `discardGuard.test.tsx`, E2E |
 | BUG-044 | 2026-12-26 | 11 | Tải lại trang sau khi mở `?add=1` thì biểu mẫu mở lại | Mở `/users?add=1`, đóng, tải lại | Tham số còn trong địa chỉ | `lib/useAddLink.ts` | `discardGuard.test.tsx` |
+| BUG-045 | 2026-12-26 | 11 | Xuất CSV bị từ chối thì trình duyệt hiện JSON thô | Xuất khi máy chủ trả 400 hoặc 403 | Nút là liên kết thường | `ExportButton.tsx`: tải tệp, báo lỗi ngay trên trang | `exportButton.test.tsx` |
