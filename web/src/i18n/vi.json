@@ -654,6 +654,10 @@
     "noAccess": "Tài khoản của bạn không phải quản trị viên của tổ chức này."
   },
   "common": {
+    "discard": "Bỏ thay đổi",
+    "discardTitle": "Bỏ các thay đổi?",
+    "discardBody": "Nội dung bạn đã nhập chưa được lưu và sẽ mất.",
+    "keepEditing": "Tiếp tục soạn",
     "previous": "Trước",
     "next": "Tiếp",
     "back": "Quay lại",
@@ -688,6 +692,8 @@
     "BILLING": "Nhà cung cấp thanh toán"
   },
   "users": {
+    "blockTitle": "Chặn đăng nhập của {{name}}?",
+    "blockBody": "Người này không đăng nhập được vào sản phẩm nào cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
     "add": "Thêm người dùng",
     "export": "Xuất danh sách",
     "refresh": "Làm mới",
@@ -1496,6 +1502,9 @@
     }
   },
   "domains": {
+    "emailOff": "Tắt email",
+    "emailOffTitle": "Tắt email cho {{name}}?",
+    "emailOffBody": "Người có địa chỉ thuộc tên miền này có thể không nhận được thư nữa, và các bản ghi DNS của thư không còn được liệt kê hay kiểm tra ở đây. Bạn có thể bật lại.",
     "add": "Thêm tên miền",
     "verify": "Xác minh",
     "chooseServices": "Chọn dịch vụ",
@@ -2176,6 +2185,9 @@
     "closeBody": "Yêu cầu đã đóng không nhận thêm trả lời hay tệp. Nếu sự cố lặp lại, hãy mở yêu cầu mới."
   },
   "operator": {
+    "publishTitle": "Đăng “{{title}}”?",
+    "publishBodyAll": "Mọi tổ chức sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",
+    "publishBodyChosen": "Các tổ chức bạn đã chọn sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",
     "stat": {
       "openIncidents": "Sự cố đang diễn ra",
       "openSupport": "Yêu cầu hỗ trợ đang mở",

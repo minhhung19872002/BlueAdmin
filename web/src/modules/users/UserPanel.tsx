@@ -139,6 +139,17 @@ function UserActions({ me, detail, onDeleted }: { me: Me; detail: UserDetail; on
   const resource = u.accountType === 'RESOURCE';
   if (!writable && !securable) return null;
 
+  // The Microsoft 365 admin center asks too: a blocked person is locked out of every product at once. Unblocking needs no question.
+  const confirmBlock = () =>
+    modal.confirm({
+      title: t('users.blockTitle', { name: u.displayName }),
+      content: t('users.blockBody'),
+      okText: t('users.block'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: () => run(m.block.mutateAsync(u.id)),
+    });
+
   const confirmDelete = () =>
     modal.confirm({
       title: t('users.deleteTitle', { name: u.displayName }),
@@ -169,7 +180,7 @@ function UserActions({ me, detail, onDeleted }: { me: Me; detail: UserDetail; on
             icon={u.accountEnabled ? <StopOutlined /> : <UnlockOutlined />}
             capability={caps.data?.[u.accountEnabled ? 'block' : 'unblock']}
             disabled={self}
-            onClick={() => void run((u.accountEnabled ? m.block : m.unblock).mutateAsync(u.id))}
+            onClick={() => (u.accountEnabled ? void confirmBlock() : void run(m.unblock.mutateAsync(u.id)))}
           >
             {t(u.accountEnabled ? 'users.block' : 'users.unblock')}
           </GatedButton>

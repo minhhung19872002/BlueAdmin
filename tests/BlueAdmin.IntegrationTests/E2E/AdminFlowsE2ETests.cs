@@ -2270,12 +2270,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await create.GetByLabel("Title (English)").FillAsync("Slow mail " + tag);
             await create.GetByLabel("User impact (English)").FillAsync("Mail arrives late");
             await create.GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
+            // Every organization sees it: publishing asks first.
+            await page.GetByRole(AriaRole.Dialog, new() { Name = $"Publish “Slow mail {tag}”?" }).GetByRole(AriaRole.Button, new() { Name = "Publish" }).ClickAsync();
             await page.GetByRole(AriaRole.Button, new() { Name = "Slow mail " + tag }).ClickAsync(new() { Timeout = 20_000 });
             var panel = page.GetByRole(AriaRole.Dialog, new() { Name = "Slow mail " + tag }).First;
             await panel.GetByText("Mail arrives late").First.WaitForAsync();
             await AssertAccessibleAsync(page, $"operator incident panel {width}x{height}");
             await panel.GetByRole(AriaRole.Button, new() { Name = "Add update" }).ClickAsync();
-            var update = page.Locator(".ant-modal");
+            var update = page.GetByRole(AriaRole.Dialog).Filter(new() { Has = page.GetByLabel("Update (English)") });
             await update.GetByRole(AriaRole.Combobox, new() { Name = "Status" }).ClickAsync();
             await page.Locator(".ant-select-item-option-content").GetByText("Resolved", new() { Exact = true }).ClickAsync();
             await update.GetByLabel("Update (English)").FillAsync("Fixed " + tag);

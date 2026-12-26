@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { can, type Me } from "../api/me";
 import { useSuggestions } from "../api/service";
+import { useDiscardGuard } from "../lib/useDiscardGuard";
 import { Loaded } from "./Loaded";
 import { NewRequestForm } from "../modules/support/NewRequestForm";
 
@@ -25,7 +26,18 @@ export function HelpPanel({ me }: { me: Me }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"find" | "request">("find");
+  // Once opened the form stays while the admin looks for an article: what was typed is not lost.
+  const [asked, setAsked] = useState(false);
   const [q, setQ] = useState("");
+  const show = (v: "find" | "request") => {
+    setView(v);
+    if (v === "request") setAsked(true);
+  };
+  const guard = useDiscardGuard(() => {
+    setOpen(false);
+    setAsked(false);
+    setView("find");
+  });
   const found = useSuggestions(q);
   const canRequest = can(me, "SupportWrite");
 
@@ -42,7 +54,7 @@ export function HelpPanel({ me }: { me: Me }) {
       </Button>
       <Drawer
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={guard.close}
         title={t("help.open")}
         size={520}
         destroyOnHidden
@@ -51,7 +63,7 @@ export function HelpPanel({ me }: { me: Me }) {
           {canRequest && (
             <Segmented
               value={view}
-              onChange={(v) => setView(v as "find" | "request")}
+              onChange={(v) => show(v as "find" | "request")}
               options={[
                 { value: "find", label: t("help.find") },
                 { value: "request", label: t("help.request") },
@@ -99,7 +111,7 @@ export function HelpPanel({ me }: { me: Me }) {
                   <Button
                     type="link"
                     className="ba-inline-link"
-                    onClick={() => setView("request")}
+                    onClick={() => show("request")}
                   >
                     {t("help.request")}
                   </Button>
@@ -107,15 +119,18 @@ export function HelpPanel({ me }: { me: Me }) {
               )}
             </>
           )}
-          {view === "request" && canRequest && (
-            <NewRequestForm
-              me={me}
-              onCreated={(r) => {
-                setOpen(false);
-                setView("find");
-                navigate(`/support/${r.id}`);
-              }}
-            />
+          {asked && canRequest && (
+            // The key: Space numbers its children, and the other view has more of them.
+            <div key="request" hidden={view !== "request"}>
+              <NewRequestForm
+                me={me}
+                onChanged={guard.changed}
+                onCreated={(r) => {
+                  guard.done();
+                  navigate(`/support/${r.id}`);
+                }}
+              />
+            </div>
           )}
         </Space>
       </Drawer>

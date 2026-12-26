@@ -24,6 +24,7 @@ import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { formatDate } from '../../lib/format';
 import { pickedDayEnd, pickedDayStart, pickedMoment, toPicker } from '../../lib/pickedDay';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { serviceName, statusColor } from '../health/healthFormat';
 import { IncidentDetails, IncidentTable } from '../health/IncidentTable';
 import { SupportTable } from '../support/SupportTable';
@@ -232,7 +233,7 @@ interface IncidentForm {
 /** Incidents and advisories authored by operators (spec 7). */
 export function OperatorIncidentsPage({ me }: { me: Me }) {
   const { t } = useTranslation();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const list = useOperatorIncidents();
   const actions = useOperatorIncidentActions();
   const [creating, setCreating] = useState(false);
@@ -241,7 +242,33 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [form] = Form.useForm<IncidentForm>();
   const [upd] = Form.useForm<{ status: string; en: string; vi?: string }>();
+  const createGuard = useDiscardGuard(() => {
+    setCreating(false);
+    form.resetFields();
+  });
+  const updateGuard = useDiscardGuard(() => setUpdating(null));
   const fail = (e: unknown) => void message.error(errorText(t, e));
+  // Every organization, or the chosen ones, sees it and it cannot be deleted afterwards: ask first.
+  const publish = (v: IncidentForm) =>
+    void modal.confirm({
+      title: t('operator.publishTitle', { title: v.titleEn }),
+      content: t(v.affectedTenants?.length ? 'operator.publishBodyChosen' : 'operator.publishBodyAll'),
+      okText: t('operator.publish'),
+      cancelText: t('home.cancel'),
+      onOk: () =>
+        actions.create
+          .mutateAsync({
+            service: v.service,
+            classification: v.classification,
+            origin: v.origin,
+            status: v.status,
+            title: text(v.titleEn, v.titleVi),
+            impact: text(v.impactEn, v.impactVi),
+            affectedTenants: v.affectedTenants?.length ? v.affectedTenants : null,
+            publishAt: pickedMoment(v.publishAt, me.timeZone),
+          })
+          .then(createGuard.done, fail),
+    });
   const text = (en: string, vi?: string): Record<string, string> => (vi ? { en, vi } : { en });
   const rows = (view === 'open' ? list.data?.open : list.data?.history) ?? [];
   const shown = [...(list.data?.open ?? []), ...(list.data?.history ?? [])].find((i) => i.id === openId);
@@ -283,28 +310,13 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
           </>
         )}
       </Drawer>
-      <Drawer open={creating} size={640} title={t('operator.newIncident')} onClose={() => setCreating(false)} destroyOnHidden>
+      <Drawer open={creating} size={640} title={t('operator.newIncident')} onClose={createGuard.close} destroyOnHidden>
         <Form<IncidentForm>
           form={form}
           layout="vertical"
           initialValues={{ service: 'MAIL', classification: 'Incident', origin: 'Platform', status: 'Investigating' }}
-          onFinish={(v) =>
-            void actions.create
-              .mutateAsync({
-                service: v.service,
-                classification: v.classification,
-                origin: v.origin,
-                status: v.status,
-                title: text(v.titleEn, v.titleVi),
-                impact: text(v.impactEn, v.impactVi),
-                affectedTenants: v.affectedTenants?.length ? v.affectedTenants : null,
-                publishAt: pickedMoment(v.publishAt, me.timeZone),
-              })
-              .then(() => {
-                setCreating(false);
-                form.resetFields();
-              }, fail)
-          }
+          onValuesChange={createGuard.changed}
+          onFinish={publish}
         >
           <Form.Item name="service" label={t('health.col.service')}>
             <Select options={services.map((s) => ({ value: s, label: t(`systems.${s}`) }))} />
@@ -347,16 +359,16 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
         okText={t('operator.publish')}
         cancelText={t('home.cancel')}
         confirmLoading={actions.update.isPending}
-        onCancel={() => setUpdating(null)}
+        onCancel={updateGuard.close}
         mask={{ closable: false }}
         onOk={() =>
           upd.validateFields().then(
-            (v) => actions.update.mutateAsync({ id: updating!.id, status: v.status, text: text(v.en, v.vi) }).then(() => setUpdating(null), fail),
+            (v) => actions.update.mutateAsync({ id: updating!.id, status: v.status, text: text(v.en, v.vi) }).then(updateGuard.done, fail),
             () => undefined,
           )
         }
       >
-        <Form form={upd} layout="vertical">
+        <Form form={upd} layout="vertical" onValuesChange={updateGuard.changed}>
           <Form.Item name="status" label={t('health.col.status')}>
             <Select options={incidentStatuses.map((s) => ({ value: s, label: t(`health.incidentStatus.${s}`) }))} />
           </Form.Item>
@@ -395,6 +407,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
   const actions = useOperatorPostActions();
   const [editing, setEditing] = useState<OperatorPost | 'new' | null>(null);
   const [form] = Form.useForm<PostForm>();
+  const guard = useDiscardGuard(() => setEditing(null));
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const open = (p: OperatorPost | 'new') => {
     form.setFieldsValue(
@@ -464,7 +477,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
       />
       </div>
       </Loaded>
-      <Drawer open={editing !== null} size={720} mask={{ closable: false }} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
+      <Drawer open={editing !== null} size={720} mask={{ closable: false }} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={guard.close}>
         {editing !== null && editing !== 'new' && (
           <div className="ba-command-row">
             <Space className="ba-commands">
@@ -476,7 +489,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
                     okText: t('operator.delete'),
                     cancelText: t('home.cancel'),
                     okButtonProps: { danger: true },
-                    onOk: () => actions.remove.mutateAsync(editing.id).then(() => setEditing(null), fail),
+                    onOk: () => actions.remove.mutateAsync(editing.id).then(guard.done, fail),
                   })
                 }
               >
@@ -488,6 +501,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
         <Form<PostForm>
           form={form}
           layout="vertical"
+          onValuesChange={guard.changed}
           onFinish={(v) =>
             void actions.save
               .mutateAsync({
@@ -505,7 +519,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
                   publishedAt: pickedMoment(v.publishedAt, me.timeZone, was?.publishedAt),
                 },
               })
-              .then(() => setEditing(null), fail)
+              .then(guard.done, fail)
           }
         >
           <Form.Item name="titleEn" label={t('operator.titleEn')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
