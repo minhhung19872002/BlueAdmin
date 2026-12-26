@@ -17,7 +17,7 @@ interface NewRequest {
 }
 
 /** The new support request form: on the Support page and in the Help & support panel of every page (A-006). */
-export function NewRequestForm({ me, onCreated }: { me: Me; onCreated: (r: SupportRequest) => void }) {
+export function NewRequestForm({ me, onChanged, onCreated }: { me: Me; onChanged: () => void; onCreated: (r: SupportRequest) => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const actions = useSupportActions(false);
@@ -37,6 +37,7 @@ export function NewRequestForm({ me, onCreated }: { me: Me; onCreated: (r: Suppo
         form={form}
         layout="vertical"
         initialValues={{ severity: 'C', service: 'MAIL', contact: { name: me.displayName ?? '', email: me.email ?? '', preferredLanguage: me.locale.startsWith('vi') ? 'vi' : 'en' } }}
+        onValuesChange={onChanged}
         onFinish={(v) => void submit(v)}
       >
         <Form.Item name="title" label={t('support.col.title')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>

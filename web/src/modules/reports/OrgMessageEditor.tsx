@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card, Checkbox, DatePicker, Drawer, Form, Input, Radio, Select, Space, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
 import type { i18n as I18n } from 'i18next';
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useGroups } from '../../api/groups';
 import { orgMessageObjectives, orgMessageRepeats, type OrgMessageInput, type OrgMessages, type Texts } from '../../api/orgMessages';
 import { pickerText } from '../../components/Loaded';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { fromWall, toWall } from '../../lib/zonedPicker';
 
 const locales = ['en', 'vi'] as const;
@@ -43,6 +44,10 @@ export function OrgMessageEditor({ timeZone, value, products, canApprove, busy, 
   onSave: (v: OrgMessageInput, submit: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const guard = useDiscardGuard(onClose);
+  // A new value: the draft was saved, though sending it was refused and the editor stays.
+  const { clean: saved } = guard;
+  useEffect(() => saved(), [value, saved]);
   const [form] = Form.useForm<Values>();
   const [first] = useState(() => {
     const v = value ?? blank(timeZone);
@@ -74,7 +79,7 @@ export function OrgMessageEditor({ timeZone, value, products, canApprove, busy, 
       open
       size="large"
       title={t('orgMessages.editorTitle')}
-      onClose={onClose}
+      onClose={guard.close}
       footer={
         <Space wrap>
           <Button type="primary" loading={busy} onClick={() => save(true)}>
@@ -83,11 +88,11 @@ export function OrgMessageEditor({ timeZone, value, products, canApprove, busy, 
           <Button loading={busy} onClick={() => save(false)}>
             {t('orgMessages.saveDraft')}
           </Button>
-          <Button onClick={onClose}>{t('home.cancel')}</Button>
+          <Button onClick={guard.close}>{t('home.cancel')}</Button>
         </Space>
       }
     >
-      <Form form={form} layout="vertical" initialValues={first}>
+      <Form form={form} layout="vertical" initialValues={first} onValuesChange={guard.changed}>
         <Form.Item name="objective" label={t('orgMessages.objective')}>
           <Select options={orgMessageObjectives.map((o) => ({ value: o, label: t(`orgMessages.objectives.${o}`) }))} />
         </Form.Item>
