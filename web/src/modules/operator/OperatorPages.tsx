@@ -508,7 +508,8 @@ export function OperatorPostsPage({ me }: { me: Me }) {
           onFinish={(v) =>
             void actions.save
               .mutateAsync({
-                id: editing === 'new' || editing === null ? undefined : editing.id,
+                id: was?.id,
+                updatedAt: was?.updatedAt,
                 body: {
                   title: pair(v.titleEn, v.titleVi),
                   body: pair(v.bodyEn, v.bodyVi),

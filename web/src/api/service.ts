@@ -165,6 +165,7 @@ export interface OperatorPost {
   notHelpful: number;
   rolloutStartAt: string | null;
   rolloutEndAt: string | null;
+  updatedAt: string;
 }
 
 const enc = encodeURIComponent;
@@ -256,15 +257,20 @@ export function useSupportActions(operator: boolean) {
   };
   return {
     create: useMutation({
-      mutationFn: (b: { title: string; description: string; service: string; severity: string; contact: SupportContact; kind?: string }) => http.post<SupportRequest>('/api/support/requests', b),
+      mutationFn: (b: { title: string; description: string; service: string; severity: string; contact: SupportContact; kind?: string }) => http.once<SupportRequest>('/api/support/requests', b),
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['support', false] }),
     }),
-    reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.post<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),
-    nudge: useMutation({ mutationFn: (b: { id: string; reason: string; note?: string }) => http.post<SupportRequest>(`/api/support/requests/${enc(b.id)}/nudge`, b), onSuccess: refresh }),
+    reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.once<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),
+    nudge: useMutation({ mutationFn: (b: { id: string; reason: string; note?: string }) => http.once<SupportRequest>(`/api/support/requests/${enc(b.id)}/nudge`, b), onSuccess: refresh }),
     close: useMutation({ mutationFn: (id: string) => http.post<SupportRequest>(`/api/support/requests/${enc(id)}/close`), onSuccess: refresh }),
     update: useMutation({
-      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string; nudge?: string }) => http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b),
+      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string; nudge?: string }) => {
+        const shown = qc.getQueryData<SupportRequest>(['support-request', operator, b.id]);
+        return http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b, shown?.updatedAt ?? shown?.createdAt);
+      },
       onSuccess: refresh,
+      // Another operator or the customer changed it: show how it is now.
+      onError: (_, b) => void qc.invalidateQueries({ queryKey: ['support-request', operator, b.id] }),
     }),
     attach: useMutation({
       mutationFn: (b: { id: string; file: File }) => http.upload<{ id: string }>(`${supportBase(operator)}/${enc(b.id)}/attachments`, b.file),
@@ -311,8 +317,8 @@ export function useOperatorIncidentActions() {
   const qc = useQueryClient();
   const done = () => void qc.invalidateQueries({ queryKey: ['op-incidents'] });
   return {
-    create: useMutation({ mutationFn: (b: unknown) => http.post<Incident>('/api/operator/incidents', b), onSuccess: done }),
-    update: useMutation({ mutationFn: (b: { id: string; status: string; text: Record<string, string> }) => http.post<Incident>(`/api/operator/incidents/${enc(b.id)}/updates`, b), onSuccess: done }),
+    create: useMutation({ mutationFn: (b: unknown) => http.once<Incident>('/api/operator/incidents', b), onSuccess: done }),
+    update: useMutation({ mutationFn: (b: { id: string; status: string; text: Record<string, string> }) => http.once<Incident>(`/api/operator/incidents/${enc(b.id)}/updates`, b), onSuccess: done }),
   };
 }
 
@@ -322,7 +328,7 @@ export function useOperatorPostActions() {
   const qc = useQueryClient();
   const done = () => void qc.invalidateQueries({ queryKey: ['op-posts'] });
   return {
-    save: useMutation({ mutationFn: (b: { id?: string; body: unknown }) => (b.id ? http.put<OperatorPost>(`/api/operator/posts/${enc(b.id)}`, b.body) : http.post<OperatorPost>('/api/operator/posts', b.body)), onSuccess: done }),
+    save: useMutation({ mutationFn: (b: { id?: string; updatedAt?: string; body: unknown }) => (b.id ? http.put<OperatorPost>(`/api/operator/posts/${enc(b.id)}`, b.body, b.updatedAt) : http.once<OperatorPost>('/api/operator/posts', b.body)), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/operator/posts/${enc(id)}`), onSuccess: done }),
   };
 }

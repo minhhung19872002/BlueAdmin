@@ -136,7 +136,7 @@ export function NetworkPage({ me }: { me: Me }) {
           busy={save.isPending}
           onClose={() => setEditing(null)}
           onSave={(v) =>
-            saveAll(!('id' in editing) ? [...list, v] : list.map((l) => (l.id === editing.id ? { ...v, id: l.id } : l)), t('network.saved')).then(() => setEditing(null))
+            saveAll(!('id' in editing) ? [...list, v] : list.some((l) => l.id === editing.id) ? list.map((l) => (l.id === editing.id ? { ...v, id: l.id } : l)) : [...list, v], t('network.saved')).then(() => setEditing(null))
           }
           onDelete={
             !('id' in editing) ? undefined : () => saveAll(list.filter((l) => l.id !== editing.id), t('network.deleted')).then(() => setEditing(null))
