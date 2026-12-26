@@ -19,8 +19,11 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
 {
     public const string Reachability = "_reachability";
 
+    /// <summary>One process at a time, as every job here: two at once would open the same incident, or send the same emails, twice.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
+        await using var turn = await db.TryLockAsync("health-probe", ct);
+        if (turn is null) return;
         var now = clock.UtcNow;
         await ProbeBlueIdAsync(now, ct);
         var tenants = await ServedTenantsAsync(ct);
@@ -177,16 +180,23 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
 /// <summary>Incident emails that could not be sent, and daily/weekly message-center digests (spec 6.8).</summary>
 public sealed class DigestJob(IBlueAdminDb db, IOrgMailer email, IEmailSender platformEmail, ITextResources text, IPublicUrl publicUrl, IClock clock)
 {
-    public async Task<int> RunAsync(CancellationToken ct) =>
-        await IncidentNotices.RetryAsync(db, platformEmail, text, publicUrl.Value, clock.UtcNow, ct)
-        + await Digests.SendNoticesAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct) + await Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        var sent = await IncidentNotices.RetryAsync(db, platformEmail, text, publicUrl.Value, clock.UtcNow, ct);
+        await using var turn = await db.TryLockAsync("digest-emails", ct);
+        if (turn is null) return sent;
+        return sent + await Digests.SendNoticesAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct) + await Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
+    }
 }
 
 /// <summary>The bell on the admins' devices (docs/11 M-021). Looks up to ten seconds back, so rows still being committed are not skipped.</summary>
 public sealed class PushJob(IBlueAdminDb db, IPushSender push, ITextResources text, IClock clock)
 {
-    public Task<int> RunAsync(CancellationToken ct) =>
-        BlueAdmin.Application.Features.Home.PushNotifications.SendDueAsync(db, push, text, clock.UtcNow.AddSeconds(-10), ct);
+    public async Task<int> RunAsync(CancellationToken ct)
+    {
+        await using var turn = await db.TryLockAsync("push-notifications", ct);
+        return turn is null ? 0 : await BlueAdmin.Application.Features.Home.PushNotifications.SendDueAsync(db, push, text, clock.UtcNow.AddSeconds(-10), ct);
+    }
 }
 
 /// <summary>
@@ -198,6 +208,8 @@ public sealed class BillingReminderJob(IBlueAdminDb db, IDownstream downstream, 
     public async Task<int> RunAsync(CancellationToken ct)
     {
         if (!email.Enabled || !downstream.IsConfigured(Systems.BlueId)) return 0;
+        await using var turn = await db.TryLockAsync("billing-reminders", ct);
+        if (turn is null) return 0;
         var tenants = new List<BlueAdmin.Application.Features.Billing.TenantSubscriptions>();
         string? cursor = null;
         do

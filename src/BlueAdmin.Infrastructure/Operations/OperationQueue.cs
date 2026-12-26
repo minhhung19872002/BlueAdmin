@@ -65,12 +65,27 @@ public sealed class OperationQueue : BackgroundService, IOperationQueue
 #pragma warning restore CA1031
             {
                 _log.LogError(ex, "Operation {OperationId} failed", item.OperationId);
-                await FailAsync(item.OperationId);
+                await TryFailAsync(item.OperationId);
             }
             finally
             {
                 AmbientAdmin.Current = null;
             }
+        }
+    }
+
+    /// <summary>What made the operation fail (the database away) can stop its row from saying so; the worker must outlive that too.</summary>
+    private async Task TryFailAsync(Guid id)
+    {
+        try
+        {
+            await FailAsync(id);
+        }
+#pragma warning disable CA1031 // As above: whatever it is, the next operation still needs a worker.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            _log.LogError(ex, "Operation {OperationId} could not be marked as failed", id);
         }
     }
 

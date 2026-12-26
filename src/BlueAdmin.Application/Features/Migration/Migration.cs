@@ -3,6 +3,7 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Health;
 using BlueAdmin.Application.Features.Products;
+using BlueAdmin.Application.Features.Users;
 using BlueAdmin.Application.Integrations.Products;
 using MediatR;
 
@@ -202,5 +203,10 @@ public sealed class DeleteMigrationBatchHandler(IMailMigration migration) : IReq
 
 public sealed class GetMigrationErrorsHandler(IMailMigration migration) : IRequestHandler<GetMigrationErrors, string>
 {
-    public async Task<string> Handle(GetMigrationErrors r, CancellationToken ct) => (await migration.GetErrorsCsvAsync(r.BatchId, r.JobId, ct)).OrThrow();
+    /// <summary>Written again cell by cell: subjects come from whoever sent the mail, and a spreadsheet runs one that starts like a formula.</summary>
+    public async Task<string> Handle(GetMigrationErrors r, CancellationToken ct)
+    {
+        var rows = Csv.Parse((await migration.GetErrorsCsvAsync(r.BatchId, r.JobId, ct)).OrThrow());
+        return Csv.Bom + string.Concat(rows.Select(row => string.Join(',', row.Select(Csv.Escape)) + "\r\n"));
+    }
 }

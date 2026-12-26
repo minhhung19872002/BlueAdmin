@@ -78,6 +78,8 @@ public sealed class Downstream(
     {
         var target = Resolve(request.System);
         if (target?.BaseUrl is null) return SourceResult<DownstreamResponse>.Fail(SourceState.NotConfigured, "not_configured");
+        // An id "." or ".." survives escaping, and the URL then names another resource (/groups/x/members/.. is the group): nothing has such an id.
+        if (request.Path.Split('?')[0].Split('/').Any(s => s is "." or "..")) return SourceResult<DownstreamResponse>.Fail(SourceState.NotFound, "not_found");
 
         var isGet = request.Method == HttpMethod.Get;
         var cacheable = isGet && request.CacheFor is not null && request.Identity == CallIdentity.Admin && admin.IsAuthenticated;

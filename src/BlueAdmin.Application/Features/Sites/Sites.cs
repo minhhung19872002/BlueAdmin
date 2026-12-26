@@ -47,7 +47,7 @@ public static class SiteRules
     }
 }
 
-/// <summary>Owner subs to names, once per distinct id; an unknown id keeps only its id.</summary>
+/// <summary>Owner subs to names, once per distinct id; an unknown id, and one past the most looked up at once, keeps only its id.</summary>
 public sealed class SiteOwnerNames(IBlueIdDirectory directory)
 {
     public async Task<IReadOnlyDictionary<string, SiteOwner>> ResolveAsync(IEnumerable<string> ids, CancellationToken ct)
@@ -61,10 +61,12 @@ public sealed class SiteOwnerNames(IBlueIdDirectory directory)
         return found.ToDictionary(x => x.Id, StringComparer.Ordinal);
     }
 
+    public static SiteOwner Of(IReadOnlyDictionary<string, SiteOwner> names, string id) => names.GetValueOrDefault(id) ?? new SiteOwner(id, null, null);
+
     public async Task<SiteDto> DtoAsync(DriveSite site, CancellationToken ct)
     {
         var names = await ResolveAsync(site.Owners, ct);
-        return new SiteDto(site, site.Owners.Select(o => names[o]).ToList());
+        return new SiteDto(site, site.Owners.Select(o => Of(names, o)).ToList());
     }
 }
 
@@ -78,7 +80,7 @@ public sealed class ListSitesHandler(IDriveSites sites, SiteOwnerNames names, IP
         IReadOnlyDictionary<string, SiteOwner> owners = result.IsOk
             ? await names.ResolveAsync(result.Value!.Items.SelectMany(s => s.Owners), ct)
             : new Dictionary<string, SiteOwner>();
-        var mapped = result.Map<IReadOnlyList<SiteDto>>(p => p.Items.Select(s => new SiteDto(s, s.Owners.Select(o => owners[o]).ToList())).ToList());
+        var mapped = result.Map<IReadOnlyList<SiteDto>>(p => p.Items.Select(s => new SiteDto(s, s.Owners.Select(o => SiteOwnerNames.Of(owners, o)).ToList())).ToList());
         return new SiteListDto(SourceDto.From(Systems.Drive, mapped, drive?.AdminCenterUrl), result.Value?.NextCursor, admin.Has(Permission.SitesWrite), drive?.AdminCenterUrl);
     }
 }

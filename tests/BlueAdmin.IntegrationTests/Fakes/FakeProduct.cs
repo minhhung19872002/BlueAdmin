@@ -170,6 +170,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
 
     public ConcurrentDictionary<string, FakeMigrationBatch> MigrationBatches { get; } = new();
 
+    /// <summary>The error report of every job.</summary>
+    public string MigrationErrorsCsv { get; set; } = "folder,subject,error\r\nInbox,Hello,message_too_large\r\n";
+
     private static object ConnectionDto(FakeMigrationConnection x) => new
     {
         id = x.Id, kind = x.Kind, name = x.Name, directoryId = x.DirectoryId, clientId = x.ClientId, clientEmail = x.ClientEmail, hasSecret = x.Secret is not null,
@@ -924,7 +927,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var (caller, tid, err) = await AuthAsync(ctx);
             if (caller is null) return err!;
             if (!MigrationBatches.TryGetValue(id, out var b) || b.TenantId != tid || b.People.All(p => p.JobId != jobId)) return Fail(404, "migration_job_not_found");
-            return Results.Text("folder,subject,error\r\nInbox,Hello,message_too_large\r\n", "text/csv");
+            return Results.Text(MigrationErrorsCsv, "text/csv");
         });
 
         g.MapGet("/sites", async (HttpContext ctx) =>

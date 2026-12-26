@@ -1,5 +1,6 @@
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Integrations.Products;
+using BlueAdmin.Domain.Prefs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -21,8 +22,7 @@ public sealed class OrgMailer(IBlueAdminDb db, IProductAdmin products, IEmailSen
     public async Task<bool> SendAsync(string tenantId, IReadOnlyList<string> to, string subject, string body, CancellationToken ct)
     {
         if (to.Count == 0) return false;
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == tenantId, ct);
-        var sender = prefs?.NotificationSender;
+        var sender = await SenderAsync(tenantId, ct);
         if (sender?.Address is not { } address || !MailConfigured) return await email.SendAsync(to, subject, body, ct);
 
         string? error = null;
@@ -34,15 +34,21 @@ public sealed class OrgMailer(IBlueAdminDb db, IProductAdmin products, IEmailSen
             error = r.HttpStatus == 404 && r.ErrorCode is null or "not_found" ? NotProvided : r.ErrorCode ?? r.Reason ?? r.State.ToString();
             break;
         }
-        sender.LastAttemptAt = clock.UtcNow;
-        sender.LastOk = error is null;
-        sender.LastError = error;
-        db.OrgPrefs.Update(prefs!);
-        await db.SaveChangesAsync(ct);
+        // Only the outcome, on the sender as it is now: an admin may have saved other settings, or another address, since.
+        if (await SenderAsync(tenantId, ct) is { } current && current.Address == address)
+        {
+            current.LastAttemptAt = clock.UtcNow;
+            current.LastOk = error is null;
+            current.LastError = error;
+            await db.OrgPrefs.Where(o => o.TenantId == tenantId).ExecuteUpdateAsync(s => s.SetProperty(o => o.NotificationSender, current), ct);
+        }
         if (error is null) return true;
         log.LogWarning("BlueMail did not send a notification from the organization's address ({Error}); sending from the platform's", error);
         return await email.SendAsync(to, subject, body, ct);
     }
+
+    private Task<NotificationSender?> SenderAsync(string tenantId, CancellationToken ct) =>
+        db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == tenantId).Select(o => o.NotificationSender).FirstOrDefaultAsync(ct);
 
     /// <summary>Code kept when BlueMail has no endpoint for it yet.</summary>
     public const string NotProvided = "not_provided";

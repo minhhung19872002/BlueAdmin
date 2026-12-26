@@ -48,10 +48,13 @@ public static class HealthRules
     {
         var now = clock.UtcNow;
         var since = now - HistoryWindow;
-        var incidents = (await Published(db.Incidents.AsNoTracking(), now)
-                .Where(i => i.EndAt == null || i.EndAt >= since || i.StartAt >= since)
-                .OrderByDescending(i => i.StartAt).Take(500).ToListAsync(ct))
-            .Where(i => tenantId is null || i.AppliesTo(tenantId)).ToList();
+        // Who it affects is a JSON column, so the tenant is checked here, row by row: a limit before that would hide its incidents behind others'.
+        var incidents = new List<Incident>();
+        await foreach (var i in Published(db.Incidents.AsNoTracking(), now).Where(i => i.EndAt == null || i.EndAt >= since || i.StartAt >= since)
+            .OrderByDescending(i => i.StartAt).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            if (tenantId is null || i.AppliesTo(tenantId)) incidents.Add(i);
+        }
         var fresh = now - TimeSpan.FromSeconds(Math.Max(probeIntervalSeconds, 30) * 3);
         var probes = await db.ProbeResults.AsNoTracking().Where(p => p.CheckedAt >= fresh).ToListAsync(ct);
         var rows = Services(products).Select(s =>
