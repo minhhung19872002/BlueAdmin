@@ -20,6 +20,7 @@ import {
 import { ErrorView } from '../../components/Pages';
 import { TenantList, TenantPicker } from './Tenants';
 import { errorText } from '../../components/Gated';
+import { ListCut } from '../../components/ListCut';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { formatDate } from '../../lib/format';
@@ -210,7 +211,8 @@ export function OperatorSupportPage({ me }: { me: Me }) {
         </Space>
       </Space>
       <Loaded query={list}>
-        <SupportTable me={me} operator rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />
+        <ListCut show={list.data?.more} text={t('operator.cutRequests', { count: list.data?.items.length })} />
+        <SupportTable me={me} operator rows={list.data?.items ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />
       </Loaded>
       {id && <SupportThread me={me} id={id} operator onClose={() => navigate('/operator/support')} />}
     </div>
@@ -445,11 +447,12 @@ export function OperatorPostsPage({ me }: { me: Me }) {
         </Space>
       </div>
       <Loaded query={list}>
+      <ListCut show={list.data?.more} text={t('operator.cutPosts', { count: list.data?.items.length })} />
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<OperatorPost>
         rowKey="id"
         loading={list.isFetching}
-        dataSource={list.data ?? []}
+        dataSource={list.data?.items ?? []}
         columns={[
           {
             title: t('operator.col.title'),

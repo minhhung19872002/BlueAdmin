@@ -32,6 +32,8 @@ export interface UserList {
   users: Source<UserRow[]>;
   nextCursor: string | null;
   count: number | null;
+  /** There are more people, and no next page to reach them. */
+  more: boolean;
 }
 
 export interface Capability {

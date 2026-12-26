@@ -1,3 +1,4 @@
+using BlueAdmin.Api.Http;
 using BlueAdmin.Api.Auth;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Health;
@@ -146,8 +147,8 @@ public sealed class SupportController(ISender mediator) : ControllerBase
 {
     [HttpGet("requests")]
     [RequirePermission(Permission.SupportRead)]
-    public Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, [FromQuery] bool mine = false, [FromQuery] string? kind = null, CancellationToken ct = default) =>
-        mediator.Send(new ListSupportRequests(status, mine, kind), ct);
+    public async Task<IReadOnlyList<SupportRequestDto>> List([FromQuery] string? status = null, [FromQuery] bool mine = false, [FromQuery] string? kind = null, CancellationToken ct = default) =>
+        Response.Items(await mediator.Send(new ListSupportRequests(status, mine, kind), ct));
 
     [HttpGet("requests/export")]
     [RequirePermission(Permission.SupportRead)]
@@ -258,9 +259,9 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpGet("support")]
     [RequirePermission(Permission.Operator)]
-    public Task<IReadOnlyList<SupportRequestDto>> Desk([FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] string? assigned = null,
+    public async Task<IReadOnlyList<SupportRequestDto>> Desk([FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] string? assigned = null,
         [FromQuery] bool overdue = false, [FromQuery] string? kind = null, [FromQuery] string? q = null, [FromQuery] bool nudged = false, CancellationToken ct = default) =>
-        mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q, nudged), ct);
+        Response.Items(await mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q, nudged), ct));
 
     [HttpGet("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
@@ -325,7 +326,7 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
 
     [HttpGet("posts")]
     [RequirePermission(Permission.Operator)]
-    public Task<IReadOnlyList<OperatorPostDto>> Posts(CancellationToken ct) => mediator.Send(new ListOperatorPosts(), ct);
+    public async Task<IReadOnlyList<OperatorPostDto>> Posts(CancellationToken ct) => Response.Items(await mediator.Send(new ListOperatorPosts(), ct));
 
     [HttpPost("posts")]
     [RequirePermission(Permission.Operator)]

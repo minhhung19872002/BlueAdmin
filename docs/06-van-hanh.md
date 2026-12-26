@@ -87,6 +87,7 @@ Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFI
 4. Gọi `https://<BA_SITE>/api/...` với `Authorization: Bearer <thẻ>`; mô tả ở `GET /api/openapi.json`. Không cần cookie hay `X-BA-CSRF`.
    Cùng quyền (vai trò của chính người đó), kiểm tra và nhật ký như trang web; thao tác nhạy cảm cần đăng nhập trong 10 phút gần nhất
    (`reauth_required` → làm lại bước 1).
+   Danh sách trả về bị cắt ở giới hạn thì câu trả lời có tiêu đề `X-BA-More: true` (yêu cầu hỗ trợ, bài đăng) hoặc `"more": true` (người dùng).
 
 BlueAdmin đổi thẻ của script (Token Exchange) cho `/admin/v1`, `/directory/v1` (BlueID 1.32, B-27: `directory.read`/`directory.readwrite`,
 ghi theo vai trò của chính người đó) và các sản phẩm — mỗi API một lần đổi. Cần BlueID ≥ 1.32; BlueID cũ hơn từ chối đổi `directory.*`

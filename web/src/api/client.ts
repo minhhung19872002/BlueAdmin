@@ -30,6 +30,7 @@ export interface RequestOptions {
   body?: unknown;
   ifMatch?: string;
   signal?: AbortSignal;
+  onHeaders?: (h: Headers) => void;
 }
 
 /** The body as JSON. A proxy in front of the server answers with a page of its own: that is an error with a code, not a broken script. */
@@ -71,12 +72,24 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     }
     throw new ApiError(res.status, code, err.field, json);
   }
+  opts.onHeaders?.(res.headers);
   return json as T;
+}
+
+/** The first entries of a list; `more`: the server has others it did not send. */
+export interface Listed<T> {
+  items: T[];
+  more: boolean;
 }
 
 /** Writes are one place so the CSRF cookie exists: the first GET to /api issues it. */
 export const http = {
   get: <T>(path: string, signal?: AbortSignal) => api<T>(path, { signal }),
+  list: async <T>(path: string, signal?: AbortSignal): Promise<Listed<T>> => {
+    let more = false;
+    const items = await api<T[]>(path, { signal, onHeaders: (h) => (more = h.get('X-BA-More') === 'true') });
+    return { items, more };
+  },
   post: <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body }),
   upload: <T>(path: string, file: File) => {
     const form = new FormData();

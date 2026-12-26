@@ -241,7 +241,7 @@ export function supportBase(operator: boolean) {
 export const useSupportList = (operator: boolean, filter: Record<string, string>) =>
   useQuery({
     queryKey: ['support', operator, filter],
-    queryFn: ({ signal }) => http.get<SupportRequest[]>(`${supportBase(operator)}?${new URLSearchParams(filter).toString()}`, signal),
+    queryFn: ({ signal }) => http.list<SupportRequest>(`${supportBase(operator)}?${new URLSearchParams(filter).toString()}`, signal),
     placeholderData: keepPreviousData,
   });
 
@@ -316,7 +316,7 @@ export function useOperatorIncidentActions() {
   };
 }
 
-export const useOperatorPosts = () => useQuery({ queryKey: ['op-posts'], queryFn: ({ signal }) => http.get<OperatorPost[]>('/api/operator/posts', signal) });
+export const useOperatorPosts = () => useQuery({ queryKey: ['op-posts'], queryFn: ({ signal }) => http.list<OperatorPost>('/api/operator/posts', signal) });
 
 export function useOperatorPostActions() {
   const qc = useQueryClient();

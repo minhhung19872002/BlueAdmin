@@ -694,6 +694,7 @@
     "BILLING": "Nhà cung cấp thanh toán"
   },
   "users": {
+    "cut": "Chỉ hiện {{count}} người đầu tiên. Hãy tìm kiếm hoặc dùng bộ lọc để thấy những người còn lại.",
     "blockTitle": "Chặn đăng nhập của {{name}}?",
     "blockBody": "Người này không đăng nhập được vào sản phẩm nào cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
     "add": "Thêm người dùng",
@@ -1914,6 +1915,7 @@
       "database": "Cơ sở dữ liệu"
     },
     "report": {
+      "cut": "Ở đây chỉ hiện {{count}} sự cố đã báo mới nhất.",
       "button": "Báo sự cố",
       "send": "Gửi",
       "sent": "Đã gửi sự cố {{number}} tới đơn vị vận hành",
@@ -2110,6 +2112,7 @@
     "monthlyActive": "Người hoạt động trong 30 ngày qua"
   },
   "support": {
+    "cut": "Ở đây chỉ hiện {{count}} yêu cầu mới nhất. Tệp xuất ra có đầy đủ.",
     "filterLabel": "Trạng thái yêu cầu",
     "status": {
       "New": "Mới",
@@ -2187,6 +2190,8 @@
     "closeBody": "Yêu cầu đã đóng không nhận thêm trả lời hay tệp. Nếu sự cố lặp lại, hãy mở yêu cầu mới."
   },
   "operator": {
+    "cutRequests": "Chỉ hiện {{count}} yêu cầu đến hạn sớm nhất. Hãy tìm kiếm hoặc dùng bộ lọc để thấy các yêu cầu còn lại.",
+    "cutPosts": "Ở đây chỉ hiện {{count}} bài đăng mới nhất.",
     "publishTitle": "Đăng “{{title}}”?",
     "publishBodyAll": "Mọi tổ chức sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",
     "publishBodyChosen": "Các tổ chức bạn đã chọn sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",

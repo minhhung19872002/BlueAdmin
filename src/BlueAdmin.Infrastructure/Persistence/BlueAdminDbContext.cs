@@ -44,6 +44,44 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
         return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    public async Task<IAsyncDisposable?> TryLockAsync(string name, CancellationToken ct)
+    {
+        // A PostgreSQL session lock: the connection stays open until the lock is given back.
+        await Database.OpenConnectionAsync(ct);
+        var held = false;
+        try
+        {
+            held = await AdvisoryAsync("SELECT pg_try_advisory_lock(hashtextextended(@name, 0))", name, ct);
+        }
+        finally
+        {
+            if (!held) await Database.CloseConnectionAsync();
+        }
+        return held ? new HeldLock(this, name) : null;
+    }
+
+    private async Task<bool> AdvisoryAsync(string sql, string name, CancellationToken ct)
+    {
+        await using var cmd = Database.GetDbConnection().CreateCommand();
+        cmd.CommandText = sql;
+        var p = cmd.CreateParameter();
+        p.ParameterName = "name";
+        p.Value = name;
+        cmd.Parameters.Add(p);
+        return await cmd.ExecuteScalarAsync(ct) is true;
+    }
+
+    private sealed class HeldLock(BlueAdminDbContext db, string name) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            // A connection that broke took the lock with it.
+            if (db.Database.GetDbConnection().State == System.Data.ConnectionState.Open)
+                await db.AdvisoryAsync("SELECT pg_advisory_unlock(hashtextextended(@name, 0))", name, CancellationToken.None);
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Incident>(e =>

@@ -241,6 +241,9 @@ public sealed class ValidateImportHandler(IBlueIdDirectory directory, IProductAd
         var rows = r.Rows?.ToList() ?? ParseCsv(r.Csv ?? throw AppException.Invalid("csv_required", "csv"));
         if (rows.Count == 0) throw AppException.Invalid("csv_empty", "csv");
         if (rows.Count > ImportTemplate.MaxRows) throw AppException.Invalid("csv_too_many_rows", "csv");
+        if (rows.Any(x => x is null)) throw AppException.Invalid("import_has_issues", "rows");
+        // A row's number names it in the issues and the results. A script may leave the numbers out: then they are its lines of the file.
+        if (rows.DistinctBy(x => x.Row).Count() < rows.Count) rows = rows.Select((x, i) => x with { Row = i + 2 }).ToList();
         var domains = (await directory.ListDomainsAsync(ct)).OrThrow().Items.Where(d => d.Verified).Select(d => d.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var skus = products.Products.SelectMany(p => p.Skus).ToHashSet(StringComparer.Ordinal);
         var issues = new List<ImportIssue>();

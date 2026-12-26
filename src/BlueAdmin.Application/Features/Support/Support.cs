@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Messages;
 using BlueAdmin.Application.Features.Users;
 using BlueAdmin.Application.Integrations.BlueId;
@@ -121,11 +122,11 @@ public sealed class CreateSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin a
 }
 
 /// <summary><paramref name="Mine"/>: only the requests the signed-in admin opened (A-091, "Created by: me").</summary>
-public sealed record ListSupportRequests(string? Status, bool Mine = false, string? Kind = null, int Max = 500) : IRequest<IReadOnlyList<SupportRequestDto>>;
+public sealed record ListSupportRequests(string? Status, bool Mine = false, string? Kind = null, int Max = 500) : IRequest<Listed<SupportRequestDto>>;
 
-public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ListSupportRequests, IReadOnlyList<SupportRequestDto>>
+public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ListSupportRequests, Listed<SupportRequestDto>>
 {
-    public async Task<IReadOnlyList<SupportRequestDto>> Handle(ListSupportRequests r, CancellationToken ct)
+    public async Task<Listed<SupportRequestDto>> Handle(ListSupportRequests r, CancellationToken ct)
     {
         var q = db.SupportRequests.AsNoTracking().Where(x => x.TenantId == admin.TenantId && x.DeletedAt == null);
         if (r.Mine) q = q.Where(x => x.CreatedBy == admin.Sub);
@@ -142,7 +143,7 @@ public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin ad
             _ => throw AppException.Invalid("status_invalid", "status"),
         };
         var now = clock.UtcNow;
-        return (await q.OrderByDescending(x => x.CreatedAt).Take(r.Max).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, false)).ToList();
+        return Listed.From((await q.OrderByDescending(x => x.CreatedAt).Take(r.Max + 1).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, false)), r.Max);
     }
 }
 
@@ -156,8 +157,8 @@ public sealed class ExportSupportRequestsHandler(ISender mediator, IActionRecord
 {
     public async Task<string> Handle(ExportSupportRequests r, CancellationToken ct)
     {
-        var rows = await mediator.Send(new ListSupportRequests(r.Status, r.Mine, Max: ExportSupportRequests.MaxRows + 1), ct);
-        if (rows.Count > ExportSupportRequests.MaxRows) throw AppException.Invalid(Csv.TooManyRows);
+        var (rows, more) = await mediator.Send(new ListSupportRequests(r.Status, r.Mine, Max: ExportSupportRequests.MaxRows), ct);
+        if (more) throw AppException.Invalid(Csv.TooManyRows);
         var sb = new System.Text.StringBuilder(Csv.Bom);
         sb.Append("number,title,service,severity,status,createdAt,updatedAt,contactName,contactEmail,responseDueAt,firstResponseAt,overdue\r\n");
         foreach (var x in rows)

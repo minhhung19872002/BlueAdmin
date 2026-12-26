@@ -694,6 +694,7 @@
     "BILLING": "Payment provider"
   },
   "users": {
+    "cut": "Only the first {{count}} people are shown. Use the search or the filters to find the others.",
     "blockTitle": "Block sign-in for {{name}}?",
     "blockBody": "This person can't sign in to any product until you unblock them. Their mail, files and licenses stay.",
     "add": "Add a user",
@@ -1914,6 +1915,7 @@
       "database": "Database"
     },
     "report": {
+      "cut": "Only the newest {{count}} reported issues are shown here.",
       "button": "Report an issue",
       "send": "Send",
       "sent": "Issue {{number}} sent to the service operator",
@@ -2110,6 +2112,7 @@
     "monthlyActive": "Active users in the last 30 days"
   },
   "support": {
+    "cut": "Only the newest {{count}} requests are shown here. The exported file has all of them.",
     "filterLabel": "Request status",
     "status": {
       "New": "New",
@@ -2187,6 +2190,8 @@
     "closeBody": "No more replies or files can be added to a closed request. If the problem comes back, open a new one."
   },
   "operator": {
+    "cutRequests": "Only the {{count}} requests due first are shown. Use the search or the filters to find the others.",
+    "cutPosts": "Only the newest {{count}} posts are shown here.",
     "publishTitle": "Publish “{{title}}”?",
     "publishBodyAll": "Every organization will see it in Service health. It can't be deleted afterwards, only updated or resolved.",
     "publishBodyChosen": "The organizations you chose will see it in Service health. It can't be deleted afterwards, only updated or resolved.",

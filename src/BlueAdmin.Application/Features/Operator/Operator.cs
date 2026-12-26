@@ -16,17 +16,21 @@ namespace BlueAdmin.Application.Features.Operator;
 
 // Platform operator area (spec 7). Every handler here is reached only through endpoints that require Permission.Operator.
 
-public sealed record DeskQuery(string? Status, string? Severity, string? Assigned, bool OverdueOnly, string? Kind, string? Q, bool NudgedOnly = false) : IRequest<IReadOnlyList<SupportRequestDto>>;
-
-public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<DeskQuery, IReadOnlyList<SupportRequestDto>>
+public sealed record DeskQuery(string? Status, string? Severity, string? Assigned, bool OverdueOnly, string? Kind, string? Q, bool NudgedOnly = false) : IRequest<Listed<SupportRequestDto>>
 {
-    public async Task<IReadOnlyList<SupportRequestDto>> Handle(DeskQuery r, CancellationToken ct)
+    public const int Max = 500;
+}
+
+public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<DeskQuery, Listed<SupportRequestDto>>
+{
+    public async Task<Listed<SupportRequestDto>> Handle(DeskQuery r, CancellationToken ct)
     {
         var q = db.SupportRequests.AsNoTracking().Where(x => x.DeletedAt == null);
         q = r.Status switch
         {
             null or "" or "open" => q.Where(x => x.Status != SupportStatus.Closed && x.Status != SupportStatus.Resolved),
             "all" => q,
+            "closed" => q.Where(x => x.Status == SupportStatus.Closed || x.Status == SupportStatus.Resolved),
             _ => q.Where(x => x.Status == ReplySupportRequestHandler.ParseStatus(r.Status)),
         };
         if (!string.IsNullOrEmpty(r.Severity))
@@ -52,8 +56,13 @@ public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
             q = q.Where(x => x.Number == term || EF.Functions.ILike(x.Title, "%" + term.Replace("%", "\\%", StringComparison.Ordinal) + "%"));
         }
         var now = clock.UtcNow;
-        var list = (await q.OrderBy(x => x.ResponseDueAt).ThenBy(x => x.CreatedAt).Take(500).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, true));
-        return list.Where(x => (!r.OverdueOnly || x.Overdue) && (!r.NudgedOnly || x.Nudge is { Status: not nameof(NudgeStep.Actioned) })).ToList();
+        // Both filters look at every request, not only at the ones that fit in the list. As SupportRules.IsOverdue:
+        if (r.OverdueOnly) q = q.Where(x => x.FirstResponseAt == null && x.ResponseDueAt < now && (x.Status == SupportStatus.New || x.Status == SupportStatus.InProgress));
+        q = q.OrderBy(x => x.ResponseDueAt).ThenBy(x => x.CreatedAt);
+        if (!r.NudgedOnly) return Listed.From((await q.Take(DeskQuery.Max + 1).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, true)), DeskQuery.Max);
+        var never = new List<SupportNudge>();
+        var nudged = await q.Where(x => x.Nudges != never).ToListAsync(ct);
+        return Listed.From(nudged.Where(x => x.NudgeWaits).Select(x => SupportRules.ToDto(x, now, null, true)), DeskQuery.Max);
     }
 }
 
@@ -217,6 +226,7 @@ public sealed class CreateIncidentHandler(IBlueAdminDb db, ICurrentAdmin admin, 
             EndAt = Incident.IsClosed(status) ? now : null,
             AffectedTenants = ComposeRules.Tenants(i.AffectedTenants),
             PublishAt = i.PublishAt,
+            NoticePending = i.PublishAt > now,
         };
         db.Incidents.Add(incident);
         await db.SaveChangesAsync(ct);
@@ -241,6 +251,8 @@ public sealed class AddIncidentUpdateHandler(IBlueAdminDb db, ICurrentAdmin admi
         incident.Status = status;
         incident.EndAt = Incident.IsClosed(status) ? incident.EndAt ?? now : null;
         incident.UpdatedAt = now;
+        // This update's email, sent below, is also the first one of an incident that has just become visible.
+        if (incident.PublishAt <= now) incident.NoticePending = false;
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("health.incident.update", "incident", incident.Id.ToString("D"), incident.Title.Resolve("en"), true,
             details: new Dictionary<string, string> { ["status"] = status.ToString() }, ct: ct);
@@ -282,23 +294,26 @@ public static class PostCompose
         new(p.Id, p.Title, p.Body, p.Category.ToString(), p.Services, p.Tags, p.ActBy, p.PublishedAt, p.Audience, p.PublishedAt > now, RolloutStartAt: p.RolloutStartAt, RolloutEndAt: p.RolloutEndAt);
 }
 
-public sealed record ListOperatorPosts : IRequest<IReadOnlyList<OperatorPostDto>>;
-
-public sealed class ListOperatorPostsHandler(IBlueAdminDb db, IClock clock) : IRequestHandler<ListOperatorPosts, IReadOnlyList<OperatorPostDto>>
+public sealed record ListOperatorPosts : IRequest<Listed<OperatorPostDto>>
 {
-    public async Task<IReadOnlyList<OperatorPostDto>> Handle(ListOperatorPosts request, CancellationToken ct)
+    public const int Max = 500;
+}
+
+public sealed class ListOperatorPostsHandler(IBlueAdminDb db, IClock clock) : IRequestHandler<ListOperatorPosts, Listed<OperatorPostDto>>
+{
+    public async Task<Listed<OperatorPostDto>> Handle(ListOperatorPosts request, CancellationToken ct)
     {
-        var posts = await db.Posts.AsNoTracking().Where(p => p.DeletedAt == null).OrderByDescending(p => p.PublishedAt).Take(500).ToListAsync(ct);
+        var posts = await db.Posts.AsNoTracking().Where(p => p.DeletedAt == null).OrderByDescending(p => p.PublishedAt).Take(ListOperatorPosts.Max + 1).ToListAsync(ct);
         var ids = posts.Select(p => p.Id).ToList();
         // "Was this helpful?" answers of every organization (docs/11 M-285): totals only, never who answered.
         var votes = (await db.PostReads.AsNoTracking().Where(x => ids.Contains(x.PostId) && x.Helpful != null)
                 .GroupBy(x => new { x.PostId, x.Helpful }).Select(g => new { g.Key.PostId, g.Key.Helpful, Count = g.Count() }).ToListAsync(ct))
             .ToLookup(x => x.PostId);
-        return posts.Select(p => PostCompose.ToDto(p, clock.UtcNow) with
+        return Listed.From(posts.Select(p => PostCompose.ToDto(p, clock.UtcNow) with
         {
             Helpful = votes[p.Id].Where(v => v.Helpful == true).Sum(v => v.Count),
             NotHelpful = votes[p.Id].Where(v => v.Helpful == false).Sum(v => v.Count),
-        }).ToList();
+        }), ListOperatorPosts.Max);
     }
 }
 
