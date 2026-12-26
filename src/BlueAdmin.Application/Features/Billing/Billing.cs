@@ -6,6 +6,7 @@ using BlueAdmin.Application.Integrations.BlueId;
 using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Domain.Support;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace BlueAdmin.Application.Features.Billing;
 
@@ -52,7 +53,7 @@ public sealed record CreatePurchaseRequest(string Sku, int Seats, string Kind, s
 
 public sealed record PurchaseRequestDto(Guid Id, string Number, DateTimeOffset ResponseDueAt);
 
-public sealed class CreatePurchaseRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IProductAdmin products, IActionRecorder recorder, IClock clock)
+public sealed class CreatePurchaseRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IProductAdmin products, IActionRecorder recorder, IClock clock, ICurrentSessionId session)
     : IRequestHandler<CreatePurchaseRequest, PurchaseRequestDto>
 {
     public async Task<PurchaseRequestDto> Handle(CreatePurchaseRequest r, CancellationToken ct)
@@ -71,10 +72,14 @@ public sealed class CreatePurchaseRequestHandler(IBlueAdminDb db, ICurrentAdmin 
         if (string.IsNullOrWhiteSpace(r.ContactEmail) || !r.ContactEmail.Contains('@', StringComparison.Ordinal) || r.ContactEmail.Length > 320) throw AppException.Invalid("contact_email_invalid", "contactEmail");
         if (r.Note is { Length: > 4000 }) throw AppException.Invalid("too_long", "note");
 
+        // Sent twice (its answer was lost): one request.
+        var id = session.NewRowId("purchase");
+        if (await db.SupportRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) is { } same) return new PurchaseRequestDto(same.Id, same.Number, same.ResponseDueAt!.Value);
         var number = await db.NextSupportNumberAsync(ct);
         var now = clock.UtcNow;
         var request = new SupportRequest
         {
+            Id = id,
             TenantId = admin.TenantId,
             CreatedBy = admin.Sub,
             Number = "BA-" + number.ToString("D6", CultureInfo.InvariantCulture),

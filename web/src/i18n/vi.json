@@ -4288,9 +4288,7 @@
     "minute": "Chọn phút",
     "second": "Chọn giây",
     "meridiem": "Chọn buổi sáng hoặc chiều",
-    "stars": "{{count}} trên {{total}} sao"
-  },
-  "wizard": {
-    "stepOf": "Bước {{step}}/{{total}}: {{name}}"
+    "stars": "{{count}} trên {{total}} sao",
+    "loading": "Đang tải"
   }
 }

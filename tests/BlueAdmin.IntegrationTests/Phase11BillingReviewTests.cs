@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Billing;
 using BlueAdmin.Domain.Prefs;
@@ -87,6 +89,27 @@ public sealed class Phase11BillingReviewTests(BlueAdminFixture fx)
         await fx.RunJobAsync<BlueAdminDbContext>(async db =>
             (await db.OrgPrefs.AsNoTracking().SingleAsync(o => o.TenantId == first)).BillingNotifications.Recipients.Should().Equal("new@" + first + ".test"));
     }));
+
+    [Fact]
+    public Task A_purchase_request_sent_again_after_a_lost_answer_is_the_same_one() => WithTenantAsync(async (_, admin) =>
+    {
+        using var b = await fx.SignInAsync(admin);
+        async Task<string> SendAsync(string key)
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, "/api/billing/purchase-requests")
+            {
+                Content = JsonContent.Create(new { sku = "mail.standard", seats = 5, kind = "more", contactName = "Buyer", contactEmail = admin.Upn }),
+            };
+            req.Headers.Add("X-BA-CSRF", b.Csrf);
+            req.Headers.Add("Idempotency-Key", key);
+            var r = await b.Client.SendAsync(req);
+            r.StatusCode.Should().Be(HttpStatusCode.Created, await r.Content.ReadAsStringAsync());
+            return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("number").GetString()!;
+        }
+        var first = await SendAsync("one");
+        (await SendAsync("one")).Should().Be(first);
+        (await SendAsync("two")).Should().NotBe(first);
+    });
 
     [Fact]
     public Task An_invoice_export_that_does_not_fit_is_refused_not_cut() => WithTenantAsync(async (tenant, admin) =>

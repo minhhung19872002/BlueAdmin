@@ -190,10 +190,10 @@ export function useDecideLicenseRequest() {
 
 /** Emails a waiting request to colleagues (docs/11 M-170). */
 export const useShareLicenseRequest = () =>
-  useMutation({ mutationFn: (v: { id: string; emails: string[]; note?: string }) => http.post<void>(`/api/billing/license-requests/${encodeURIComponent(v.id)}/share`, { emails: v.emails, note: v.note }) });
+  useMutation({ mutationFn: (v: { id: string; emails: string[]; note?: string }) => http.once<void>(`/api/billing/license-requests/${encodeURIComponent(v.id)}/share`, { emails: v.emails, note: v.note }) });
 
 export const usePurchaseRequest = () =>
-  useMutation({ mutationFn: (body: PurchaseRequestBody) => http.post<{ id: string; number: string; responseDueAt: string }>('/api/billing/purchase-requests', body) });
+  useMutation({ mutationFn: (body: PurchaseRequestBody) => http.once<{ id: string; number: string; responseDueAt: string }>('/api/billing/purchase-requests', body) });
 
 export const useDomainList = () =>
   useQuery({ queryKey: ['domain-list'], queryFn: ({ signal }) => http.get<{ domains: Source<Domain[]>; capabilities: DomainCapabilities; platform: PlatformDomains | null }>('/api/domains', signal) });

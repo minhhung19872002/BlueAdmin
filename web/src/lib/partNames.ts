@@ -8,8 +8,8 @@ const fixed: Record<string, string> = {
   'expanded dropdown': 'parts.moreTabs',
 };
 
-/** Icons that are all there is in a button of Ant Design: the search of a field, the tabs that do not fit. */
-const lone: Record<string, string> = { search: 'parts.search', ellipsis: 'parts.moreTabs' };
+/** Icons that are all there is in a button of Ant Design: the search of a field (and its wait), the tabs that do not fit. */
+const lone: Record<string, string> = { search: 'parts.search', loading: 'parts.loading', ellipsis: 'parts.moreTabs' };
 
 /**
  * What screen readers say of Ant Design's own parts, in the language on screen. An icon calls itself by its file name ("user-add"): beside

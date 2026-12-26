@@ -8,7 +8,7 @@ Cập nhật 2026-12-26. Phiên cloud dừng ở đây; làm tiếp trên máy c
 |---|---|
 | `main` | Mọi phần của phiên cloud: web, máy chủ, phép thử, script `deploy/`. **Bốn migration.** |
 | `wip/cloud-export-role` | Đã gộp vào `main` ngày 2026-12-26 theo lời Hung; không dùng nữa |
-| `wip/cloud-handoff` | Của phiên trên máy. Phiên cloud không đụng tới |
+| `wip/cloud-handoff` | Của phiên trên máy: `main` + giấy phép/Billing, add-in, thư nhóm, bộ lọc và góp ý Message center. Đã gộp `main` (`e0f27e3`). **Thêm một migration.** Chưa gộp vào `main` |
 
 ## Phép thử
 
@@ -58,24 +58,24 @@ Chạy trên máy cloud với gói `BlueID.AspNetCore` 1.38.0 thật (tự đón
 
 Hai migration đầu đã diễn tập nâng cấp, quay lui, `Down()` với dữ liệu thử (`docs/06-van-hanh.md`); hai migration sau chỉ chạy trong phép thử.
 
-## Gộp với `wip/cloud-handoff`
+## `wip/cloud-handoff`: đã gộp và kiểm trên máy của Hung
 
-Tính với `7509871`. `main` nay đã gồm phần máy chủ: gộp `main` vào handoff một lần.
+Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026-12-26.
 
-| Gộp | Tệp xung đột | Cách xử lý |
-|---|---|---|
-| `main` | `en.json`, `vi.json` | giữ khoá của cả hai bên; hai tệp phải cùng bộ khoá (có phép thử) |
-| `main` | `MessagesPage.tsx`, `UsersPage.tsx` | giữ bố cục mới của `main`, đưa bộ lọc, góp ý và phần mới của handoff vào |
-| `main` | `docs/08-so-loi.md` | giữ cả hai; số BUG trùng thì đánh số lại phần của handoff sau BUG-091 |
-| `main` | `RealBlueIdE2ETests.cs` | hai bên cùng sửa hai kiểm tra cũ (tiếng Anh mặc định, trả lời khi duyệt giấy phép): chọn một, giữ phần bỏ qua ca lâu của `main` |
-| `main` | `Health.cs`, `Messages.cs`, `Operator.cs` | giữ cách lọc trong SQL (`PostRules.Visible`, `WithoutBody`, `GetIncidentForOperator`), thêm trường mới của handoff |
-| `main` | `OperatorPages.tsx`, `FakeProduct.cs` | giữ cả hai: khung sự cố tải riêng nội dung; bản giả trả lời theo hình dạng thật |
+| Việc | Kết quả |
+|---|---|
+| `7509871` (gộp `f087bec`), 23 bước: web, Release, unit, hợp đồng, tích hợp, E2E, axe, độ rộng màn hình | đạt hết |
+| `RealBlueIdE2ETests` với BlueID dev `580879b` (hợp đồng 1.81), trên `7509871` | 14 đạt, 0 đỏ; 7 bỏ qua vì cần BlueMail, BlueChat, BlueDrive, BlueOffice thật. Ca chạy lâu (`BA_E2E_LONG`) chưa chạy |
+| `wip/cloud-export-role` `e4f7815` trong worktree riêng, không sửa mã | Release và Debug 0 lỗi 0 cảnh báo; unit 29/29, hợp đồng 11/11, tích hợp 295/295, web 374/374, E2E 197/197 |
+| `90d7311` (gộp `e0f27e3`): build, unit 29/29, hợp đồng 11/11, tích hợp 299/299 | đạt |
+| `90d7311`, web | 375/376; ca còn lại (`largeTenant.test.tsx`) quá 5 giây khi máy bận, chạy riêng thì đạt |
+| `90d7311`, E2E và độ rộng màn hình | @@E2E@@ |
 
-Sau khi gộp:
-
-1. Khai endpoint của handoff (`/api/addins`, `/api/groups/{id}/mail`, góp ý bài đăng, chia sẻ yêu cầu giấy phép) vào `Phase11AccessTableTests` và `Phase11TenantIsolationTests`.
-2. Tạo migration còn thiếu của handoff (góp ý bài đăng, loại email sức khoẻ) **sau** bốn migration trên, bằng `dotnet ef`, để snapshot đúng.
-3. `docs/05`: handoff đặt add-in ở mục 9.2; không để hai mục cùng số.
+- Ca `Reads_invoices_and_goes_to_the_providers_page…` mà phiên cloud ghi đỏ: xanh ở lượt `e4f7815` trên máy này.
+- Migration `20261226085617_MessageFeedbackDetails` (cột `health_kinds`, `not_relevant`, `feedback_comment`) tạo lại bằng `dotnet ef` sau bốn migration trên; `has-pending-model-changes` báo khớp. **Stack dev trên máy đã áp bản này trước bốn migration kia**, EF sẽ áp nốt phần thiếu. Chưa diễn tập nâng cấp với dữ liệu thật.
+- Hai sửa lỗi Billing của `9b76edf` (nhắc thanh toán gửi hai lần, xuất hoá đơn cắt ở 1.000 dòng) đã có: BUG-092, BUG-093; yêu cầu mua không còn gửi trùng: BUG-095; `Phase11BillingReviewTests`.
+- Endpoint mới đã khai trong `Phase11AccessTableTests` và `Phase11TenantIsolationTests`. Riêng sửa, gỡ add-in chưa thử chéo tổ chức, vì BlueOffice không nối trong bộ phép thử đó.
+- Add-in của BlueOffice chưa thử với BlueOffice thật: họ chưa có API (P-OFFICE-15).
 
 **Bản add-in và thư nhóm của handoff còn thiếu** so với bản agent đã viết (bản đó không dùng, xem lại bằng `git show 43fc09c`, `git show e79a00a`; có trong lịch sử `main`):
 
@@ -105,7 +105,6 @@ Sau khi gộp:
 
 ## Biết mà chưa sửa
 
-- Billing: nhắc thanh toán gửi hai lần hoặc trả người nhận về cũ, xuất hoá đơn dừng ở 1.000 dòng mà không báo (bản sửa ở commit `9b76edf`, có trong lịch sử `main`); yêu cầu mua gửi được hai lần.
 - Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người mà không báo; thao tác hàng loạt lưu cả danh sách sau mỗi mục.
 - Nhãn từ sản phẩm có thể còn tiếng cũ tới khi hết hạn đệm sau khi đổi ngôn ngữ: khoá đệm ở `Downstream.cs` không có ngôn ngữ; thêm `admin.Locale` vào khoá ở cả chỗ đọc và chỗ ghi.
 - Chi tiết nhật ký còn hiện mã thô (`kind`, `MAIL`); biểu mẫu yêu cầu hỗ trợ ghi "EN", "VI" thay tên ngôn ngữ. Chưa kiểm ngôn ngữ ở hộp thoại mở từ hộp thoại khác, các bước sau của trình hướng dẫn, email.

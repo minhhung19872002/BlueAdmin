@@ -55,6 +55,11 @@ describe('language', () => {
     nameParts(document.body, i18n.t);
     expect([label('#add span'), label('#find span'), label('#own'), label('#up'), label('#star')]).toEqual([null, 'Tìm', 'Allowed', 'Tăng', '2 trên 5 sao']);
     expect(document.querySelector('#add span')!.getAttribute('aria-hidden')).toBe('true');
+    // A search that waits shows another icon in the same button.
+    document.querySelector('#find')!.innerHTML = '<span role="img" aria-label="loading" class="anticon anticon-loading"></span>';
+    nameParts(document.body, i18n.t);
+    expect(label('#find span')).toBe('Đang tải');
+    document.querySelector('#find')!.innerHTML = '<span role="img" aria-label="search" class="anticon anticon-search"></span>';
     await applyLocale('en');
     nameParts(document.body, i18n.t);
     expect([label('#find span'), label('#up'), label('#star')]).toEqual(['Search', 'Increase', '2 of 5 stars']);
