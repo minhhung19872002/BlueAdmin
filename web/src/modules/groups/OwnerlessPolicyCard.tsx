@@ -32,7 +32,7 @@ interface Values {
 export function OwnerlessPolicyCard() {
   const { t } = useTranslation();
   const { moment } = useWhen();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const p = useOwnerlessPolicy();
   const [form] = Form.useForm<Values>();
   const [operationId, setOperationId] = useState<string>();
@@ -69,6 +69,16 @@ export function OwnerlessPolicyCard() {
   };
   const notify = () =>
     p.notify.mutateAsync().then((op) => setOperationId(op.id), fail);
+  // Emails can't be taken back.
+  const ask = () =>
+    void modal.confirm({
+      title: t("groupPolicy.ownerless.ask"),
+      content: t("groupPolicy.ownerless.askBody", {
+        count: d?.membersToNotify,
+      }),
+      okText: t("groupPolicy.ownerless.send"),
+      onOk: notify,
+    });
   return (
     <Card
       title={
@@ -157,7 +167,7 @@ export function OwnerlessPolicyCard() {
                   type="primary"
                   disabled={!d.emailEnabled || unsaved}
                   loading={p.notify.isPending}
-                  onClick={() => void notify()}
+                  onClick={ask}
                 >
                   {t("groupPolicy.ownerless.notify")}
                 </Button>

@@ -323,4 +323,26 @@ describe('what the admin sees', () => {
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]!.body).toMatchObject({ capacity: 4 });
   }, 30_000);
+
+  it('says at the field that a room keeps a capacity, instead of saving the rest and ignoring the cleared one', async () => {
+    serve({ '/api/users/u1': detail({ displayName: 'Room', accountType: 'RESOURCE', resource: { kind: 'ROOM', capacity: 6, location: null } }), 'PATCH /api/users/u1': {} });
+    show(<UserPanel me={me} id="u1" onClose={() => undefined} />);
+    await type('Capacity', '');
+    await type('Location', 'Floor 2');
+    await press('Save details');
+    expect(await screen.findByText(i18n.t('resources.capacityKept', { now: 6 }))).toBeTruthy();
+    expect(writes).toHaveLength(0);
+    await type('Capacity', '8');
+    await press('Save details');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.body).toMatchObject({ capacity: 8, location: 'Floor 2' });
+  }, 30_000);
+
+  it('lets a room that never had a capacity stay without one', async () => {
+    serve({ '/api/users/u1': detail({ displayName: 'Room', accountType: 'RESOURCE', resource: { kind: 'ROOM', capacity: null, location: null } }), 'PATCH /api/users/u1': {} });
+    show(<UserPanel me={me} id="u1" onClose={() => undefined} />);
+    await type('Location', 'Floor 2');
+    await press('Save details');
+    await waitFor(() => expect(writes).toHaveLength(1));
+  }, 30_000);
 });

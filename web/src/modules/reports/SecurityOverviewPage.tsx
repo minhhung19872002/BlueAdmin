@@ -21,6 +21,7 @@ import {
   type AuditFilter,
 } from "../../api/insights";
 import { Loaded } from "../../components/Loaded";
+import { actionName } from "../../lib/auditActions";
 import { formatDateTime, formatNumber } from "../../lib/format";
 
 interface Person {
@@ -388,7 +389,7 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
                       },
                       {
                         title: t("audit.col.action"),
-                        render: (_: unknown, r) => r.actionLabel ?? r.action,
+                        render: (_: unknown, r) => actionName(t, r),
                       },
                       {
                         title: t("audit.col.result"),

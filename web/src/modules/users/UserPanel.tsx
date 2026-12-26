@@ -503,7 +503,11 @@ function ResourceFields({ userId, etag, resource, writable }: { userId: string; 
       <Typography.Paragraph strong>{t(`resources.kinds.${resource.kind}`, { defaultValue: resource.kind })}</Typography.Paragraph>
       <div className="ba-form-grid">
         {room && (
-          <Form.Item name="capacity" label={t('resources.capacity')}>
+          <Form.Item
+            name="capacity"
+            label={t('resources.capacity')}
+            rules={resource.capacity == null ? [] : [{ required: true, message: t('resources.capacityKept', { now: resource.capacity }) }]}
+          >
             <InputNumber min={1} max={100000} precision={0} />
           </Form.Item>
         )}

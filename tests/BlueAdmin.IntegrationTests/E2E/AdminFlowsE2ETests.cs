@@ -1809,6 +1809,14 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
             await SaveAsync("Save details");
             (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
+            // BlueID can't take a capacity away: the field says so and nothing is saved by halves.
+            await Assertions.Expect(capacity).ToHaveValueAsync("12", new() { Timeout = 20_000 });
+            await capacity.FillAsync("");
+            await page.GetByLabel("Location", new() { Exact = true }).FillAsync("Floor 3");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save details", Exact = true }).ClickAsync();
+            await page.GetByText("BlueID can't remove a capacity. It is 12 now").WaitForAsync(new() { Timeout = 20_000 });
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, "room-capacity.png") });
+            (room.Capacity, room.Location).Should().Be((12, "Floor 2"));
             await page.GetByRole(AriaRole.Button, new() { Name = "Manage contact information" }).ClickAsync(new() { Timeout = 20_000 });
             var name = page.GetByLabel("Display name", new() { Exact = true });
             await name.FillAsync($"Room {tag} big");
@@ -1970,6 +1978,41 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A-081: BlueAdmin's own actions have names in the audit log; one is found by its name, and its code stays in the details.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Finds_an_action_in_the_audit_log_by_its_name(int width, int height)
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        try
+        {
+            (await SendJsonAsync(page, "PUT", "/api/groups/ownerless-policy", new { membersToNotify = 2 })).GetProperty("membersToNotify").GetInt32().Should().Be(2);
+            await page.GotoAsync(fx.BaseUrl + "/reports/audit");
+            var action = page.GetByRole(AriaRole.Combobox, new() { NameRegex = new Regex("^Action") });
+            await action.FillAsync("ownerless group s");
+            var choice = page.Locator(".ant-select-item-option").Filter(new() { HasText = "Updated ownerless group settings" });
+            await choice.WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"audit activity list {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-audit-pick.png") });
+            await action.PressAsync("ArrowDown");
+            await Assertions.Expect(action).ToHaveAttributeAsync("aria-activedescendant", new Regex("_list_0$"));
+            await action.PressAsync("Enter");
+            await Assertions.Expect(action).ToHaveValueAsync("Updated ownerless group settings");
+            await page.RunAndWaitForResponseAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Search", Exact = true }).ClickAsync(),
+                r => r.Url.Contains("/api/audit/search?", StringComparison.Ordinal) && r.Url.Contains("action=group.ownerlessPolicy.update", StringComparison.Ordinal) && r.Status == 200, new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Updated ownerless group settings" }).First.ClickAsync();
+            await page.GetByRole(AriaRole.Dialog).GetByText("group.ownerlessPolicy.update", new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+            await AssertAccessibleAsync(page, $"audit details {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-audit-details.png") });
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>docs/11 M-133: the ownerless group policy is saved and members of a group nobody owns are emailed.</summary>
     [Theory]
     [InlineData(1366, 768)]
@@ -1993,7 +2036,18 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.ReloadAsync();
             await Assertions.Expect(page.GetByLabel("Weekly emails per group")).ToHaveValueAsync("4", new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Button, new() { Name = "Email members now" }).ClickAsync();
-            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups" });
+            // Nothing is sent before the admin says so.
+            var ask = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups now?" });
+            await ask.GetByText("Up to 1 member of each group").WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"ownerless groups question {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-ownerless-ask.png") });
+            await ask.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+            await Assertions.Expect(ask).ToBeHiddenAsync(new() { Timeout = 20_000 });
+            await Assertions.Expect(page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups" })).ToHaveCountAsync(0);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Email members now" }).ClickAsync();
+            await ask.GetByRole(AriaRole.Button, new() { Name = "Send emails" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Email members of ownerless groups", Exact = true });
             await dialog.GetByText(orphan.DisplayName).WaitForAsync(new() { Timeout = 30_000 });
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, $"ownerless groups {width}x{height}");
