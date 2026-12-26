@@ -262,12 +262,12 @@ function AddSiteModal({
             {
               required: true,
               whitespace: true,
-              max: 256,
+              max: 255,
               message: t("sites.nameRequired"),
             },
           ]}
         >
-          <Input maxLength={256} />
+          <Input maxLength={255} />
         </Form.Item>
         <Form.Item
           name="owners"
@@ -409,12 +409,12 @@ function SiteDrawer({
             {
               required: true,
               whitespace: true,
-              max: 256,
+              max: 255,
               message: t("sites.nameRequired"),
             },
           ]}
         >
-          <Input maxLength={256} />
+          <Input maxLength={255} />
         </Form.Item>
         <Form.Item
           name="quotaGb"
