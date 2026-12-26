@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { App, Button, Space, Table, Typography } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { ApiError, signInUrl } from '../../api/client';
 import { useCapabilities, useDeletedUsers, useUserMutations, type DeletedUser } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { SourceState } from '../../components/SourceState';
 import { errorText } from '../../components/Gated';
+import { Loaded } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
 import { useLabelledSelection } from '../../components/labelledSelection';
 import { OperationProgress } from './OperationProgress';
@@ -33,6 +34,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
   };
   const restore = (u: DeletedUser) =>
     void d.restore.mutateAsync(u.id).then(() => {
+      setSelected((s) => s.filter((id) => id !== u.id));
       if (!can(me, 'UsersResetPassword') || !caps.data?.resetPassword.available) return void message.success(t('users.deleted.restored', { name: u.displayName }));
       // The old password works again: offer a new one straight away, as Microsoft asks for one while restoring (docs/11 M-100).
       modal.confirm({
@@ -58,7 +60,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
       okText: t('users.deleted.purge'),
       okButtonProps: { danger: true },
       cancelText: t('home.cancel'),
-      onOk: () => d.purge.mutateAsync(u.id).catch(fail),
+      onOk: () => d.purge.mutateAsync(u.id).then(() => setSelected((s) => s.filter((id) => id !== u.id)), fail),
     });
 
   return (
@@ -74,21 +76,23 @@ export function DeletedUsersPage({ me }: { me: Me }) {
               {selected.length > 0 ? t('users.deleted.restoreSelected', { count: selected.length }) : t('users.deleted.restoreNone')}
             </Button>
           )}
-          <Button icon={<DownloadOutlined />} href="/api/users/deleted/export">
+          <ExportButton href="/api/users/deleted/export">
             {t('users.deleted.export')}
-          </Button>
+          </ExportButton>
         </Space>
       )}
+      <Loaded query={caps} />
       {cap?.awaitingRequest && <SourceState result={{ state: 'AwaitingBlueId', system: 'ID', request: cap.awaitingRequest }} systemName={t('systems.ID')} />}
       {d.list.data && d.list.data.state !== 'Ok' && <SourceState result={d.list.data} systemName={t('systems.ID')} onRetry={() => void d.list.refetch()} />}
       {cap?.available && (
+        <Loaded query={d.list}>
         <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<DeletedUser>
           rowKey="id"
           loading={d.list.isPending}
           rowSelection={canRestore ? selection : undefined}
           dataSource={rows}
-          locale={{ emptyText: t('users.deleted.empty') }}
+          locale={{ emptyText: d.list.data && !d.list.data.ok ? '–' : t('users.deleted.empty') }}
           pagination={{ pageSize: 50, hideOnSinglePage: true }}
           columns={[
             { title: t('users.col.displayName'), dataIndex: 'displayName' },
@@ -109,6 +113,7 @@ export function DeletedUsersPage({ me }: { me: Me }) {
           ]}
         />
         </div>
+        </Loaded>
       )}
       {resetting && <ResetPasswordDialog userId={resetting.id} name={resetting.displayName} onClose={() => setResetting(null)} />}
       {operationId && (

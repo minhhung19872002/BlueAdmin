@@ -25,6 +25,16 @@
     "accountOf": "{{name}}, tài khoản của tôi",
     "api": "API quản trị"
   },
+  "region": {
+    "title": "Ngôn ngữ và múi giờ",
+    "help": "Dùng cho mọi trang của trung tâm quản trị, chỉ riêng bạn.",
+    "timeZone": "Múi giờ",
+    "useThis": "Dùng múi giờ của thiết bị này: {{zone}}",
+    "name": {
+      "en": "English",
+      "vi": "Tiếng Việt"
+    }
+  },
   "nav": {
     "label": "Điều hướng",
     "pin": "Ghim vào thanh điều hướng",
@@ -111,44 +121,51 @@
       "users": {
         "title": "Người dùng",
         "body": "Thêm người, đặt lại mật khẩu, gán giấy phép.",
-        "count": "người dùng đang hoạt động",
+        "count_one": "người dùng đang hoạt động",
+        "count_other": "người dùng đang hoạt động",
         "add": "Thêm người dùng",
         "resetPassword": "Đặt lại mật khẩu"
       },
       "billing": {
         "title": "Thanh toán",
         "body": "Sản phẩm, số ghế và mức dùng giấy phép.",
-        "skus": "sản phẩm có giấy phép",
+        "skus_one": "sản phẩm có giấy phép",
+        "skus_other": "sản phẩm có giấy phép",
         "requests_other": "{{count}} yêu cầu giấy phép chờ trả lời",
         "requests_one": "{{count}} yêu cầu giấy phép chờ trả lời"
       },
       "domains": {
         "title": "Tên miền",
         "body": "Thêm tên miền và kiểm tra bản ghi DNS.",
-        "count": "tên miền",
+        "count_one": "tên miền",
+        "count_other": "tên miền",
         "unverified": "{{count}} chưa xác minh",
         "allVerified": "Đã xác minh hết"
       },
       "health": {
         "title": "Tình trạng dịch vụ",
         "body": "Trạng thái của từng dịch vụ Blue.",
-        "open": "vấn đề đang diễn ra",
+        "open_one": "vấn đề đang diễn ra",
+        "open_other": "vấn đề đang diễn ra",
         "allHealthy": "Mọi dịch vụ bình thường"
       },
       "messages": {
         "title": "Trung tâm tin nhắn",
         "body": "Thay đổi và thông báo cho tổ chức của bạn.",
-        "unread": "bài chưa đọc"
+        "unread_one": "bài chưa đọc",
+        "unread_other": "bài chưa đọc"
       },
       "recommended": {
         "title": "Việc nên làm",
         "body": "Những gì cần chú ý ở các sản phẩm.",
-        "count": "việc nên làm"
+        "count_one": "việc nên làm",
+        "count_other": "việc nên làm"
       },
       "support": {
         "title": "Hỗ trợ",
         "body": "Mở và theo dõi yêu cầu hỗ trợ.",
-        "open": "yêu cầu đang mở",
+        "open_one": "yêu cầu đang mở",
+        "open_other": "yêu cầu đang mở",
         "waiting": "{{count}} đang chờ bạn"
       },
       "setup": {
@@ -196,7 +213,7 @@
           "description": "Gia hạn ở BlueID trước khi ứng dụng không đăng nhập được."
         },
         "seatsFull": {
-          "title": "Một giấy phép đã dùng hết ghế",
+          "title": "Giấy phép {{item}} đã dùng hết ghế",
           "description": "Người mới chưa nhận được giấy phép này cho tới khi mua thêm hoặc giải phóng ghế."
         }
       }
@@ -233,7 +250,8 @@
       "setupDone": "Xong {{done}}/{{total}} bước",
       "openSetup": "Mở hướng dẫn thiết lập",
       "createSpace": "Tạo không gian trò chuyện trong BlueChat",
-      "learn": "Tìm hiểu"
+      "learn": "Tìm hiểu",
+      "allUsersPlain": "Tất cả người dùng"
     },
     "learn": {
       "domain": {
@@ -345,6 +363,12 @@
     "validation_failed": "Kiểm tra lại trường được đánh dấu.",
     "etag_mismatch": "Người khác vừa thay đổi mục này. Tải lại để xem bản mới nhất.",
     "generic": "Mã lỗi: {{code}}",
+    "bad_response": "Máy chủ trả lời theo cách trang này không đọc được. Hãy thử lại sau ít phút.",
+    "http_413": "Tệp quá lớn.",
+    "http_429": "Quá nhiều yêu cầu. Hãy đợi một chút rồi thử lại.",
+    "http_502": "BlueAdmin hiện không trả lời. Hãy thử lại sau ít phút.",
+    "http_503": "BlueAdmin hiện không trả lời. Hãy thử lại sau ít phút.",
+    "http_504": "BlueAdmin trả lời quá lâu. Hãy thử lại sau ít phút.",
     "network_error": "Mạng không sẵn sàng.",
     "awaiting_blueid": "Đang chờ BlueID.",
     "domain_not_verified": "Tên miền chưa được xác minh.",
@@ -397,6 +421,21 @@
     "domain_not_found": "Tên miền không thuộc tổ chức.",
     "field_required": "Trường này bắt buộc.",
     "field_invalid": "Giá trị không đúng quy định của trường.",
+    "partner_not_found": "Chưa có tổ chức nào xác minh tên miền này ở BlueID.",
+    "partner_is_self": "Tên miền này là của chính tổ chức bạn.",
+    "app_blocked": "Ứng dụng này đang bị chặn trong tổ chức. Hãy bỏ chặn trước.",
+    "app_not_blockable": "Không chặn được ứng dụng này.",
+    "app_not_blocked": "Ứng dụng này không còn bị chặn.",
+    "app_not_multitenant": "Ứng dụng này chỉ dành cho tổ chức của nó.",
+    "application_not_multi_tenant": "Ứng dụng này chỉ dành cho tổ chức của nó.",
+    "application_already_added": "Ứng dụng này đã được thêm.",
+    "application_not_found": "Không có ứng dụng nào mang client ID này.",
+    "entity_id_taken": "Ứng dụng khác đã dùng entity ID này.",
+    "already_assigned": "Đã được gán cho ứng dụng này.",
+    "consent_request_decided": "Yêu cầu này đã được trả lời.",
+    "sender_domain_not_allowed": "BlueMail không gửi thư từ tên miền này.",
+    "field_too_long": "Giá trị này quá dài.",
+    "profile_url_invalid": "Địa chỉ phải bắt đầu bằng https://.",
     "field_unknown": "Trường không tồn tại.",
     "field_read_only": "Trường này không sửa được.",
     "product_not_found": "Sản phẩm không tồn tại.",
@@ -634,7 +673,11 @@
     "addin_limit": "BlueOffice không nhận thêm add-in được nữa.",
     "addin_not_found": "Add-in này đã bị gỡ.",
     "addin_audience_empty": "Chọn ít nhất một người hoặc nhóm.",
-    "addin_audience_too_many": "Chọn tối đa 500 người và nhóm."
+    "addin_audience_too_many": "Chọn tối đa 500 người và nhóm.",
+    "outbound_token_required_for_new_url": "Nhập token của ứng dụng: địa chỉ mới cần có token.",
+    "page_failed": "Không mở được trang này. Có thể BlueAdmin đã được cập nhật sau khi bạn mở; hãy thử lại để tải phiên bản mới nhất.",
+    "file_unreadable": "Không đọc được tệp. Nếu bạn đã sửa tệp sau khi chọn, hãy chọn lại.",
+    "export_too_many_rows": "Có quá nhiều dòng cho một tệp. Hãy thu hẹp danh sách bằng bộ lọc hoặc ô tìm kiếm rồi xuất lại."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -645,6 +688,10 @@
     "noAccess": "Tài khoản của bạn không phải quản trị viên của tổ chức này."
   },
   "common": {
+    "discard": "Bỏ thay đổi",
+    "discardTitle": "Bỏ các thay đổi?",
+    "discardBody": "Nội dung bạn đã nhập chưa được lưu và sẽ mất.",
+    "keepEditing": "Tiếp tục soạn",
     "previous": "Trước",
     "next": "Tiếp",
     "back": "Quay lại",
@@ -679,6 +726,8 @@
     "BILLING": "Nhà cung cấp thanh toán"
   },
   "users": {
+    "blockTitle": "Chặn đăng nhập của {{name}}?",
+    "blockBody": "Người này không đăng nhập được vào sản phẩm nào cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
     "add": "Thêm người dùng",
     "export": "Xuất danh sách",
     "refresh": "Làm mới",
@@ -759,6 +808,8 @@
       "changeDomain": "Đổi tên miền",
       "changeDomainHelp": "{{count}} người giữ phần tên đăng nhập và chuyển sang tên miền bạn chọn. Từ đó họ đăng nhập bằng tên mới.",
       "newDomain": "Tên miền mới",
+      "blockTitle": "Chặn đăng nhập của {{count}} người dùng?",
+      "blockBody": "Họ không vào được cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
       "deleteTitle": "Xoá {{count}} người dùng?",
       "deleteBody": "Có thể khôi phục trong 30 ngày."
     },
@@ -858,6 +909,7 @@
       "addToGroup": "Thêm vào nhóm",
       "remove": "Bỏ",
       "removeFromGroup": "Bỏ khỏi {{group}}",
+      "removeFromGroupConfirm": "Gỡ {{name}} khỏi nhóm {{group}}?",
       "groupAdded": "Đã thêm vào {{group}}",
       "groupRemoved": "Đã bỏ khỏi {{group}}",
       "manageRoles": "Quản lý vai trò",
@@ -990,6 +1042,7 @@
       "JIT": "Lần đăng nhập đầu"
     },
     "filters": {
+      "loadFailed": "Không tải được các bộ lọc đã lưu",
       "title": "Bộ lọc",
       "active": "Bộ lọc: {{name}}",
       "clear": "Hiện tất cả (bỏ bộ lọc đã lưu)",
@@ -1076,7 +1129,8 @@
       "users.offboarding": "Cho nghỉ việc",
       "groups.ownerless.notify": "Gửi thư cho thành viên nhóm không có chủ"
     },
-    "progress": "Tiến độ"
+    "progress": "Tiến độ",
+    "licenseFailed": "Đã thêm tài khoản, nhưng chưa gán được giấy phép {{sku}}: {{reason}}"
   },
   "groups": {
     "typeLabel": "Loại nhóm",
@@ -1185,7 +1239,11 @@
       "add": "Thêm liên hệ",
       "notKept": "BlueMail không giữ cài đặt thư cho nhóm này.",
       "others": "Thành viên bên ngoài khác, quản lý ở BlueMail: {{list}}"
-    }
+    },
+    "exportOwnerless": "Tệp xuất gồm mọi nhóm, có chủ hay không. Tắt \"Chỉ nhóm chưa có chủ\" để xuất.",
+    "removeOwnerConfirm": "Gỡ {{name}} khỏi vai trò chủ nhóm?",
+    "removeLicenseTitle": "Gỡ giấy phép {{license}} khỏi {{name}}?",
+    "removeLicenseBody": "Mọi thành viên chỉ có giấy phép này nhờ nhóm sẽ mất giấy phép và các ứng dụng đi kèm."
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",
@@ -1198,6 +1256,7 @@
       "SHARED_MAILBOX": "Hộp thư dùng chung"
     },
     "capacity": "Sức chứa",
+    "capacityKept": "BlueID không xoá được sức chứa. Hiện là {{now}}: hãy nhập lại số này hoặc số khác.",
     "location": "Vị trí",
     "permissionsHelp": "Ai được mở hộp thư dùng chung hay đặt phòng được cài ở thẻ BlueMail của tài khoản.",
     "sharedHelp": "Hộp thư dùng chung là một địa chỉ nhiều người cùng đọc và gửi thư. Nó không đăng nhập và không dùng giấy phép.",
@@ -1503,6 +1562,9 @@
     }
   },
   "domains": {
+    "emailOff": "Tắt email",
+    "emailOffTitle": "Tắt email cho {{name}}?",
+    "emailOffBody": "Người có địa chỉ thuộc tên miền này có thể không nhận được thư nữa, và các bản ghi DNS của thư không còn được liệt kê hay kiểm tra ở đây. Bạn có thể bật lại.",
     "add": "Thêm tên miền",
     "verify": "Xác minh",
     "chooseServices": "Chọn dịch vụ",
@@ -1569,7 +1631,10 @@
       "fallbackHelp": "Đây là tên miền dự phòng. Tổ chức luôn giữ tên miền này; muốn gỡ, hãy đặt một tên miền nền tảng khác làm dự phòng trước.",
       "removeDefaultBody": "Đây là tên miền mặc định. {{fallback}} sẽ thành mặc định thay thế. Tên miền còn người hoặc địa chỉ dùng thì không gỡ được.",
       "dns": "Nền tảng quản lý DNS của tên miền này. Nếu sản phẩm cần bản ghi nào bên dưới, hãy nhờ nhà vận hành nền tảng."
-    }
+    },
+    "mixedScript": "Tên này trộn chữ của nhiều bảng chữ cái nên có thể bị nhầm với tên miền khác. Hãy kiểm từng chữ.",
+    "mixedScriptConfirm": "Tên này đúng, hãy thêm",
+    "mixedScriptRule": "Hãy xác nhận tên trước"
   },
   "setup": {
     "progress": "{{done}}/{{total}}",
@@ -1709,7 +1774,7 @@
       },
       "idle": {
         "title": "Hết phiên khi không hoạt động",
-        "help": "Đăng xuất quản trị viên khỏi trung tâm quản trị sau một khoảng không hoạt động. Ứng dụng Blue khác theo thời hạn thẻ của BlueID ở trên.",
+        "help": "Đăng xuất quản trị viên khỏi trung tâm quản trị sau một khoảng không hoạt động. Ứng dụng Blue khác theo mục \"Thời hạn phiên và thẻ\" trong danh sách này.",
         "off": "Giới hạn của nền tảng ({{minutes}} phút)",
         "minutes": "{{count}} phút",
         "saved": "Đã lưu"
@@ -1730,7 +1795,8 @@
         "owners": "Chủ nhóm được mời khách vào nhóm của mình",
         "ownersADMINS": "Chủ nhóm mời ở cổng tài khoản của họ; khách vào nhóm ngay.",
         "ownersMEMBERS": "Mọi thành viên đã được mời khách.",
-        "ownersNOBODY": "Không ai được mời khách, kể cả chủ nhóm."
+        "ownersNOBODY": "Không ai được mời khách, kể cả chủ nhóm.",
+        "domainsInvalid": "Không phải tên miền: {{list}}. Nhập tên như partner.example."
       },
       "profileFields": {
         "title": "Đại từ nhân xưng và cách đọc tên",
@@ -1798,7 +1864,8 @@
       "httpsRule": "Dùng địa chỉ https://",
       "adoptionScore": "Điểm áp dụng",
       "adoptionScoreHelp": "Tắt: không ai thấy trang Điểm áp dụng và BlueAdmin ngừng đọc dữ liệu áp dụng từ các sản phẩm. Báo cáo sử dụng vẫn còn.",
-      "logo-dark": "Logo cho nền tối"
+      "logo-dark": "Logo cho nền tối",
+      "removeImageConfirm": "Gỡ {{name}}? Muốn dùng lại, bạn phải tải lên lại."
     },
     "sender": {
       "title": "Thư thông báo từ tên miền của bạn",
@@ -1819,7 +1886,8 @@
       "editHelp": "Chỉ liệt kê tên miền đã xác minh. Địa chỉ không cần là hộp thư; thư trả lời gửi tới đó sẽ không được nhận.",
       "saved": "Đã lưu người gửi",
       "test": "Gửi thư thử cho tôi",
-      "testSent": "Đã gửi thư thử tới địa chỉ của bạn"
+      "testSent": "Đã gửi thư thử tới địa chỉ của bạn",
+      "localFormat": "Dùng tối đa 64 ký tự: chữ không dấu, chữ số, dấu chấm, gạch ngang, gạch dưới hoặc dấu cộng; bắt đầu và kết thúc bằng chữ hoặc số"
     },
     "search": {
       "placeholder": "Tìm trong mọi cài đặt",
@@ -2188,9 +2256,14 @@
     "sessionGo": "Vào phiên",
     "sessionWaiting": "Tổ chức này duyệt phiên hỗ trợ trước. Quản trị viên toàn cục của họ đã được hỏi; yêu cầu hết hạn {{until}}.",
     "sessionStart": "Bắt đầu phiên",
-    "sessionRequestsFailed": "Không đọc được yêu cầu mở phiên từ BlueID."
+    "sessionRequestsFailed": "Không đọc được yêu cầu mở phiên từ BlueID.",
+    "closeTitle": "Đóng yêu cầu {{number}}?",
+    "closeBody": "Yêu cầu đã đóng không nhận thêm trả lời hay tệp. Nếu sự cố lặp lại, hãy mở yêu cầu mới."
   },
   "operator": {
+    "publishTitle": "Đăng “{{title}}”?",
+    "publishBodyAll": "Mọi tổ chức sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",
+    "publishBodyChosen": "Các tổ chức bạn đã chọn sẽ thấy mục này trong Tình trạng dịch vụ. Sau đó không xoá được, chỉ cập nhật hoặc đánh dấu đã khắc phục được.",
     "stat": {
       "openIncidents": "Sự cố đang diễn ra",
       "openSupport": "Yêu cầu hỗ trợ đang mở",
@@ -2228,7 +2301,7 @@
     "services": "Dịch vụ",
     "tenants": "Tổ chức",
     "tenantsAwaiting": "Danh sách tổ chức cần yêu cầu BlueID {{request}}.",
-    "tenantsHelp": "Mã tổ chức. Để trống cho tất cả.",
+    "tenantsHelp": "Chọn tổ chức theo tên hoặc gõ mã tổ chức. Để trống là tất cả.",
     "titleEn": "Tiêu đề (tiếng Anh)",
     "titleVi": "Tiêu đề (tiếng Việt)",
     "updateEn": "Cập nhật (tiếng Anh)",
@@ -2380,7 +2453,9 @@
       "more": "Xem thêm",
       "moreFor": "Xem thêm: {{product}}",
       "activeOn": "Người hoạt động ngày {{date}}"
-    }
+    },
+    "firstRows_one": "Đang hiện {{count}} dòng đầu. Xuất CSV để có đủ.",
+    "firstRows_other": "Đang hiện {{count}} dòng đầu. Xuất CSV để có đủ."
   },
   "recommended": {
     "severity": {
@@ -2427,7 +2502,203 @@
       "SUCCESS": "Thành công",
       "FAILURE": "Thất bại"
     },
-    "ip": "Địa chỉ IP"
+    "ip": "Địa chỉ IP",
+    "actionHelp": "Chọn một hoạt động của trung tâm quản trị này, hoặc nhập phần đầu của mã, ví dụ user. hay network.locations.",
+    "name": {
+      "app.assign": "Gán ứng dụng cho người dùng hoặc nhóm",
+      "app.unassign": "Gỡ gán ứng dụng",
+      "app.assignmentRequired.update": "Đổi yêu cầu phải được gán của ứng dụng",
+      "app.block": "Chặn ứng dụng",
+      "app.unblock": "Bỏ chặn ứng dụng",
+      "app.catalogReview.approve": "Duyệt ứng dụng vào danh mục",
+      "app.catalogReview.reject": "Từ chối ứng dụng vào danh mục",
+      "app.consent.grant": "Cấp quyền cho ứng dụng",
+      "app.consent.revoke": "Thu hồi quyền của ứng dụng",
+      "app.consentRequest.approve": "Duyệt yêu cầu cấp quyền ứng dụng",
+      "app.consentRequest.deny": "Từ chối yêu cầu cấp quyền ứng dụng",
+      "app.external.add": "Thêm ứng dụng của nhà phát hành khác",
+      "app.external.remove": "Gỡ ứng dụng của nhà phát hành khác",
+      "app.listing.update": "Sửa thông tin danh mục của ứng dụng",
+      "app.provisioning.update": "Sửa cấp phát tài khoản sang ứng dụng",
+      "app.provisioning.delete": "Tắt cấp phát tài khoản sang ứng dụng",
+      "app.saml.create": "Thêm ứng dụng SAML",
+      "app.saml.update": "Sửa ứng dụng SAML",
+      "app.saml.delete": "Xoá ứng dụng SAML",
+      "app.saml.certificate.rotate": "Thay chứng chỉ ký SAML",
+      "audit.export": "Xuất nhật ký kiểm tra",
+      "billing.notifications.update": "Sửa thông báo thanh toán",
+      "billing.portal.open": "Mở cổng thanh toán",
+      "billing.purchase.request": "Gửi yêu cầu mua",
+      "contact.create": "Thêm liên hệ",
+      "contact.update": "Sửa liên hệ",
+      "contact.delete": "Xoá liên hệ",
+      "contact.import": "Nhập danh sách liên hệ",
+      "contact.export": "Xuất danh sách liên hệ",
+      "domain.add": "Thêm tên miền",
+      "domain.platform.add": "Thêm tên miền nền tảng",
+      "domain.verify": "Xác minh tên miền",
+      "domain.default": "Đặt tên miền mặc định",
+      "domain.fallback": "Đặt tên miền dự phòng",
+      "domain.services": "Đổi dịch vụ của tên miền",
+      "domain.remove": "Gỡ tên miền",
+      "feedback.submit": "Gửi góp ý về trung tâm quản trị",
+      "feedback.export": "Xuất góp ý về sản phẩm",
+      "group.create": "Thêm nhóm",
+      "group.update": "Sửa nhóm",
+      "group.delete": "Xoá nhóm",
+      "group.delete.permanent": "Xoá vĩnh viễn nhóm",
+      "group.restore": "Khôi phục nhóm",
+      "group.renew": "Gia hạn nhóm",
+      "group.export": "Xuất danh sách nhóm",
+      "group.alias.add": "Thêm địa chỉ thư cho nhóm",
+      "group.alias.remove": "Gỡ địa chỉ thư của nhóm",
+      "group.member.add": "Thêm thành viên nhóm",
+      "group.member.remove": "Gỡ thành viên nhóm",
+      "group.owner.add": "Thêm chủ nhóm",
+      "group.owner.remove": "Gỡ chủ nhóm",
+      "group.license.assign": "Gán giấy phép cho nhóm",
+      "group.license.plans": "Đổi ứng dụng trong giấy phép của nhóm",
+      "group.license.remove": "Gỡ giấy phép của nhóm",
+      "group.orgUnit.set": "Đổi đơn vị quản trị của nhóm",
+      "group.ownerClaims.issue": "Mời thành viên nhận làm chủ nhóm",
+      "group.ownerless.notify": "Gửi thư cho thành viên nhóm không có chủ",
+      "group.ownerlessPolicy.update": "Sửa cài đặt nhóm không có chủ",
+      "guest.invite": "Mời khách",
+      "guest.review": "Rà soát khách",
+      "health.incident.create": "Đăng sự cố",
+      "health.incident.update": "Cập nhật sự cố",
+      "health.incident.watch": "Theo dõi sự cố",
+      "health.incident.unwatch": "Ngừng theo dõi sự cố",
+      "invoice.export": "Xuất danh sách hoá đơn",
+      "license.assign": "Gán giấy phép cho người dùng",
+      "license.plans": "Đổi ứng dụng trong giấy phép của người dùng",
+      "license.remove": "Gỡ giấy phép của người dùng",
+      "license.request.approve": "Duyệt yêu cầu giấy phép",
+      "license.request.deny": "Từ chối yêu cầu giấy phép",
+      "license.export": "Xuất danh sách giấy phép",
+      "messages.digest.update": "Sửa cài đặt thư của trung tâm tin nhắn",
+      "messages.feedback": "Đánh giá bài trung tâm tin nhắn",
+      "messages.share": "Chia sẻ bài trung tâm tin nhắn",
+      "messages.post.create": "Thêm bài trung tâm tin nhắn",
+      "messages.post.update": "Sửa bài trung tâm tin nhắn",
+      "messages.post.delete": "Xoá bài trung tâm tin nhắn",
+      "migration.connection.create": "Thêm kết nối chuyển dữ liệu",
+      "migration.connection.update": "Sửa kết nối chuyển dữ liệu",
+      "migration.connection.check": "Kiểm tra kết nối chuyển dữ liệu",
+      "migration.connection.secret_delete": "Xoá khoá bí mật của kết nối chuyển dữ liệu",
+      "migration.connection.delete": "Xoá kết nối chuyển dữ liệu",
+      "migration.batch.create": "Thêm đợt chuyển dữ liệu",
+      "migration.batch.run": "Chạy đợt chuyển dữ liệu",
+      "migration.batch.cancel": "Dừng đợt chuyển dữ liệu",
+      "migration.batch.delete": "Xoá đợt chuyển dữ liệu",
+      "network.locations.update": "Sửa danh sách văn phòng",
+      "notification.mail.send": "Gửi thư thông báo",
+      "notifications.push.enable": "Bật thông báo trên trình duyệt",
+      "notifications.push.disable": "Tắt thông báo trên trình duyệt",
+      "offboarding.preview": "Xem trước việc cho người dùng nghỉ việc",
+      "offboarding.run": "Cho người dùng nghỉ việc ở một sản phẩm",
+      "org.profile.update": "Sửa thông tin tổ chức",
+      "org.tiles.update": "Sửa ô ứng dụng tuỳ chỉnh",
+      "org.reportPrivacy.update": "Sửa quyền riêng tư của báo cáo",
+      "org.adoptionScore.update": "Sửa cài đặt điểm áp dụng",
+      "org.branding.update": "Sửa thương hiệu của tổ chức",
+      "org.branding.logo.set": "Đổi logo của tổ chức",
+      "org.branding.logo.remove": "Gỡ logo của tổ chức",
+      "org.branding.logo-dark.set": "Đổi logo của tổ chức cho giao diện tối",
+      "org.branding.logo-dark.remove": "Gỡ logo của tổ chức cho giao diện tối",
+      "org.branding.background.set": "Đổi ảnh nền trang đăng nhập",
+      "org.branding.background.remove": "Gỡ ảnh nền trang đăng nhập",
+      "org.theme.create": "Thêm chủ đề riêng",
+      "org.theme.update": "Sửa chủ đề riêng",
+      "org.theme.delete": "Xoá chủ đề riêng",
+      "org.theme.order": "Sắp xếp lại chủ đề riêng",
+      "org.theme.logo.set": "Đổi logo của chủ đề riêng",
+      "org.theme.logo.remove": "Gỡ logo của chủ đề riêng",
+      "org.theme.logo-dark.set": "Đổi logo giao diện tối của chủ đề riêng",
+      "org.theme.logo-dark.remove": "Gỡ logo giao diện tối của chủ đề riêng",
+      "orgMessage.create": "Thêm thông điệp của tổ chức",
+      "orgMessage.update": "Sửa thông điệp của tổ chức",
+      "orgMessage.submit": "Gửi duyệt thông điệp của tổ chức",
+      "orgMessage.approve": "Duyệt thông điệp của tổ chức",
+      "orgMessage.reject": "Từ chối thông điệp của tổ chức",
+      "orgMessage.cancel": "Huỷ thông điệp của tổ chức",
+      "orgMessage.delete": "Xoá thông điệp của tổ chức",
+      "orgMessage.export": "Xuất danh sách thông điệp của tổ chức",
+      "orgUnit.create": "Thêm đơn vị quản trị",
+      "orgUnit.update": "Sửa đơn vị quản trị",
+      "orgUnit.delete": "Xoá đơn vị quản trị",
+      "policy.password.update": "Sửa chính sách mật khẩu",
+      "policy.mfa.update": "Sửa chính sách xác thực nhiều yếu tố",
+      "policy.tokens.update": "Sửa thời hạn phiên và thẻ",
+      "policy.self-service-reset.update": "Sửa cài đặt tự đặt lại mật khẩu",
+      "policy.guest-invitations.update": "Sửa cài đặt mời khách",
+      "policy.profile-fields.update": "Sửa cài đặt đại từ nhân xưng và cách đọc tên",
+      "policy.profile-card.update": "Sửa thẻ hồ sơ",
+      "policy.support-access.update": "Sửa cài đặt duyệt phiên hỗ trợ",
+      "policy.license-auto-claim.update": "Sửa chính sách tự nhận giấy phép",
+      "policy.license-requests.update": "Sửa cách xử lý yêu cầu giấy phép",
+      "policy.groups.update": "Sửa chính sách nhóm",
+      "policy.cross-tenant.update": "Sửa truy cập liên tổ chức",
+      "policy.cross-tenant.partner.delete": "Gỡ tổ chức đối tác",
+      "product.card.update": "Sửa cài đặt sản phẩm của người dùng",
+      "product.settings.update": "Sửa cài đặt sản phẩm",
+      "product_role.assign": "Giao vai trò sản phẩm",
+      "product_role.remove": "Gỡ vai trò sản phẩm",
+      "report.export": "Xuất báo cáo",
+      "resource.create": "Thêm tài nguyên hoặc hộp thư dùng chung",
+      "role.assign": "Giao vai trò quản trị",
+      "role.remove": "Gỡ vai trò quản trị",
+      "role.export": "Xuất danh sách quản trị viên",
+      "setting.idleTimeout.update": "Sửa thời gian hết phiên khi không hoạt động",
+      "setting.notificationSender.update": "Sửa địa chỉ gửi thư thông báo",
+      "setting.notificationSender.test": "Gửi thử thư thông báo",
+      "site.create": "Thêm site",
+      "site.update": "Sửa site",
+      "site.delete": "Xoá site",
+      "support.create": "Tạo yêu cầu hỗ trợ",
+      "support.reply": "Trả lời yêu cầu hỗ trợ",
+      "support.attachment.add": "Đính kèm tệp vào yêu cầu hỗ trợ",
+      "support.nudge": "Nhắc hỗ trợ",
+      "support.close": "Đóng yêu cầu hỗ trợ",
+      "support.export": "Xuất danh sách yêu cầu hỗ trợ",
+      "support.operator.reply": "Người vận hành trả lời yêu cầu hỗ trợ",
+      "support.operator.update": "Người vận hành cập nhật yêu cầu hỗ trợ",
+      "support.access.approve": "Duyệt phiên hỗ trợ",
+      "support.access.deny": "Từ chối phiên hỗ trợ",
+      "support.session.start": "Bắt đầu phiên hỗ trợ đã duyệt",
+      "support.session.open": "Mở phiên hỗ trợ",
+      "tenant.slug.update": "Đổi tên ngắn của tổ chức",
+      "user.create": "Thêm người dùng",
+      "user.update": "Sửa người dùng",
+      "user.rename": "Đổi tên đăng nhập",
+      "user.delete": "Xoá người dùng",
+      "user.delete.permanent": "Xoá vĩnh viễn người dùng",
+      "user.restore": "Khôi phục người dùng",
+      "user.export": "Xuất danh sách người dùng",
+      "user.alias.add": "Thêm địa chỉ thư cho người dùng",
+      "user.alias.remove": "Gỡ địa chỉ thư của người dùng",
+      "user.convertToShared": "Đổi người dùng thành hộp thư dùng chung",
+      "user.manager.set": "Đổi người quản lý của người dùng",
+      "user.orgUnit.set": "Đổi đơn vị quản trị của người dùng",
+      "user.password.reset": "Đặt lại mật khẩu người dùng",
+      "user.mfa.reset": "Đặt lại xác thực nhiều yếu tố của người dùng",
+      "user.sessions.revoke": "Đăng xuất người dùng khỏi mọi phiên",
+      "user.signin.block": "Chặn đăng nhập của người dùng",
+      "user.signin.unblock": "Bỏ chặn đăng nhập của người dùng",
+      "user.photo.set": "Đổi ảnh của người dùng",
+      "user.photo.remove": "Gỡ ảnh của người dùng",
+      "user.filter.create": "Lưu bộ lọc người dùng",
+      "user.filter.update": "Sửa bộ lọc người dùng",
+      "user.filter.delete": "Xoá bộ lọc người dùng",
+      "user.template.create": "Thêm mẫu người dùng",
+      "user.template.update": "Sửa mẫu người dùng",
+      "user.template.delete": "Xoá mẫu người dùng",
+      "addin.deploy": "Triển khai add-in",
+      "addin.update": "Cập nhật add-in",
+      "addin.remove": "Gỡ add-in",
+      "group.mail.update": "Sửa cài đặt thư của nhóm",
+      "license.request.share": "Chia sẻ yêu cầu giấy phép"
+    }
   },
   "adminCenters": {
     "help": "Trang quản trị riêng của từng dịch vụ. Bạn chỉ thấy nơi bạn có vai trò quản trị.",
@@ -2506,7 +2777,6 @@
     "noMembers": "Đơn vị chưa có người",
     "remove": "Gỡ",
     "removeName": "Gỡ {{name}}",
-    "moreMembers": "Chỉ hiện 100 người đầu.",
     "admins": "Quản trị viên của đơn vị",
     "adminsHelp": "Vai trò của họ chỉ áp dụng cho người và nhóm trong đơn vị này.",
     "role": "Vai trò",
@@ -2518,7 +2788,8 @@
     "findGroup": "Tìm nhóm",
     "addGroup": "Thêm nhóm",
     "noGroups": "Đơn vị này chưa có nhóm nào.",
-    "moreGroups": "Chỉ hiện 200 nhóm đầu."
+    "moreGroups": "Chỉ hiện 200 nhóm đầu.",
+    "removeConfirm": "Gỡ {{name}} khỏi đơn vị này?"
   },
   "migration": {
     "help": "Chuyển thư, lịch, danh bạ, quy tắc và chữ ký từ Microsoft 365 hoặc Google Workspace sang BlueMail. Kết nối đọc nguồn bằng một ứng dụng bạn đăng ký ở đó; mỗi đợt ghi ai chuyển vào hộp thư BlueMail nào. Chạy lại một đợt chỉ chép phần mới hoặc đã đổi. Không sửa gì ở nguồn.",
@@ -2796,12 +3067,17 @@
       "note": "Lời nhắn của quản trị viên (không bắt buộc)",
       "save": "Lưu cài đặt nhóm không chủ",
       "notify": "Gửi thư cho thành viên ngay",
+      "ask": "Gửi thư cho thành viên các nhóm không có chủ ngay?",
+      "askBody_one": "Tối đa {{count}} thành viên của mỗi nhóm chưa có chủ nhận thư mời làm chủ nhóm. Thư đã gửi không thu hồi được.",
+      "askBody_other": "Tối đa {{count}} thành viên của mỗi nhóm chưa có chủ nhận thư mời làm chủ nhóm. Thư đã gửi không thu hồi được.",
+      "send": "Gửi thư",
       "never": "Chưa gửi thư cho thành viên lần nào",
       "last": "Gửi lần cuối {{date}} về {{count}} nhóm",
       "noEmail": "BlueAdmin chưa cài đặt gửi thư nên không gửi được cho thành viên.",
       "weeks": "Số tuần gửi thư nhắc mỗi nhóm",
       "weeksHelp": "0 là tắt. Nếu bật, mỗi nhóm nhận một thư mỗi tuần tới khi có chủ hoặc hết số tuần này.",
-      "weeksRule": "Nhập số từ 0 đến 12"
+      "weeksRule": "Nhập số từ 0 đến 12",
+      "saveFirst": "Hãy lưu cài đặt nhóm không chủ trước: thư gửi theo cài đặt đã lưu."
     }
   },
   "marketplace": {
@@ -3102,7 +3378,8 @@
       "stop": "Ngừng cấp tài khoản",
       "stopConfirm": "Ngừng cấp tài khoản tới {{name}}?",
       "stopHelp": "Địa chỉ và thẻ bị gỡ. Người đã có trong ứng dụng vẫn ở đó.",
-      "stopped": "Đã ngừng cấp tài khoản"
+      "stopped": "Đã ngừng cấp tài khoản",
+      "tokenRule": "Nhập token của ứng dụng: địa chỉ mới cần có token"
     },
     "external": {
       "title": "Ứng dụng của nhà phát hành khác",
@@ -3177,7 +3454,8 @@
     "tab": {
       "apps": "Ứng dụng của bạn",
       "external": "Quyền và nhà phát hành khác"
-    }
+    },
+    "signInOn": "Cho phép đăng nhập vào ứng dụng này"
   },
   "crossTenant": {
     "intro": "Cách người của tổ chức bạn và của tổ chức Blue khác làm việc với nhau: làm khách, trò chuyện và gọi (truy cập bên ngoài), và kênh chia sẻ (kết nối trực tiếp). Cả hai tổ chức phải cho phép.",
@@ -3214,7 +3492,25 @@
     "partnerDomainHelp": "Tên miền tổ chức đó đã xác minh ở BlueID.",
     "partnerDomainRule": "Nhập tên miền, ví dụ doitac.vn"
   },
+  "keptForm": {
+    "back": "Nội dung bạn đã nhập trước khi đăng nhập lại vẫn còn đây nhưng chưa được lưu: hãy kiểm tra rồi lưu.",
+    "retype": "Mật khẩu, khóa bí mật không bao giờ được giữ lại. Hãy nhập lại trước khi lưu."
+  },
   "sync": {
+    "report": {
+      "created": "Đã tạo",
+      "updated": "Đã cập nhật",
+      "deleted": "Đã xóa",
+      "disabled": "Đã tắt",
+      "deactivated": "Đã ngừng hoạt động",
+      "reactivated": "Đã hoạt động lại",
+      "unchanged": "Không đổi",
+      "skipped": "Bỏ qua",
+      "failed": "Thất bại",
+      "errors": "Lỗi",
+      "users": "Người dùng",
+      "groups": "Nhóm"
+    },
     "intro": "Hệ thống đưa người vào tổ chức từ bên ngoài — hệ thống nhân sự hay thư mục qua SCIM, và tác tử đồng bộ thư mục của bạn — cùng các nhà cung cấp danh tính mà người của một số tên miền đăng nhập. Chúng được cài ở BlueID.",
     "clientsTitle": "Cấp tài khoản và đồng bộ thư mục",
     "idpTitle": "Nhà cung cấp danh tính liên kết",
@@ -3431,7 +3727,9 @@
       "byDay": "Chất lượng theo ngày",
       "failed": "Không đọc được: {{products}}. Số liệu dưới đây không gồm các ứng dụng này.",
       "nobody": "Chưa ứng dụng nào báo chất lượng kết nối theo dải địa chỉ."
-    }
+    },
+    "deleteTitle": "Xoá “{{name}}”?",
+    "deleteBody": "Các dải địa chỉ của địa điểm cũng bị xoá, và cuộc gọi, cuộc họp từ đó không còn được tính cho văn phòng nào. Không thể hoàn tác."
   },
   "giveFeedback": {
     "button": "Góp ý",
@@ -3473,7 +3771,7 @@
     "failed": {
       "title": "Đăng nhập thất bại, 7 ngày qua",
       "people": "Số người đăng nhập thất bại",
-      "concealed": "Tên đang được ẩn trong báo cáo (Cài đặt › Cài đặt tổ chức › Báo cáo).",
+      "concealed": "Tên đang được ẩn trong báo cáo (Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo).",
       "none": "Không có lần đăng nhập thất bại.",
       "user": "Người dùng",
       "failures": "Số lần thất bại",

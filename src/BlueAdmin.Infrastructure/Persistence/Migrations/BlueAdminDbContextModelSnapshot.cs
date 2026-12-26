@@ -332,6 +332,11 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("frequency");
 
+                    b.Property<string>("HealthKinds")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("health_kinds");
+
                     b.Property<string>("HealthServices")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -742,9 +747,18 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("favorite");
 
+                    b.Property<string>("FeedbackComment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("feedback_comment");
+
                     b.Property<bool?>("Helpful")
                         .HasColumnType("boolean")
                         .HasColumnName("helpful");
+
+                    b.Property<bool>("NotRelevant")
+                        .HasColumnType("boolean")
+                        .HasColumnName("not_relevant");
 
                     b.Property<Guid>("PostId")
                         .HasColumnType("uuid")

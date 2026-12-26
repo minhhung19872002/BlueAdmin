@@ -1,5 +1,6 @@
 // BFF client (D1/D2): cookie session, CSRF header on writes, stable error codes (spec 0.7).
 import i18n from '../i18n';
+import { attachmentName } from '../lib/download';
 
 export class ApiError extends Error {
   constructor(
@@ -32,6 +33,26 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** The body as JSON. A proxy in front of the server answers with a page of its own: that is an error with a code, not a broken script. */
+function parseJson(text: string, res: Response): unknown {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ApiError(res.status, res.ok ? 'bad_response' : `http_${res.status}`);
+  }
+}
+
+/** The server's refusal as an error with its code; an ended session goes to sign in. */
+function refusal(res: Response, json: unknown): ApiError {
+  const err = (json ?? {}) as { code?: string; field?: string };
+  const code = err.code ?? `http_${res.status}`;
+  if (res.status === 401 && code === 'unauthenticated') {
+    window.location.assign(signInUrl());
+  }
+  return new ApiError(res.status, code, err.field, json);
+}
+
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET';
   // The language on screen, so server-resolved text (messages, health) matches it; English by default.
@@ -52,16 +73,18 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const json = text ? (JSON.parse(text) as unknown) : undefined;
-  if (!res.ok) {
-    const err = (json ?? {}) as { code?: string; field?: string };
-    const code = err.code ?? `http_${res.status}`;
-    if (res.status === 401 && code === 'unauthenticated') {
-      window.location.assign(signInUrl());
-    }
-    throw new ApiError(res.status, code, err.field, json);
-  }
+  const json = parseJson(text, res);
+  if (!res.ok) throw refusal(res, json);
   return json as T;
+}
+
+/** A file the server makes (exports). An answer that is not an attachment, such as a proxy's page, is an error and not a file. */
+export async function apiFile(path: string): Promise<{ blob: Blob; name: string }> {
+  const res = await fetch(path, { headers: { Accept: '*/*', 'X-BA-Locale': i18n.language || 'en' }, credentials: 'same-origin' });
+  if (!res.ok) throw refusal(res, parseJson(await res.text(), res));
+  const name = attachmentName(res.headers.get('Content-Disposition'));
+  if (!name) throw new ApiError(res.status, 'bad_response');
+  return { blob: await res.blob(), name };
 }
 
 /** Writes are one place so the CSRF cookie exists: the first GET to /api issues it. */

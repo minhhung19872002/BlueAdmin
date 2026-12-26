@@ -18,6 +18,7 @@ export function ProductCardTab({ me, userId, product, name, adminCenterUrl }: { 
     <Space orientation="vertical" className="ba-full">
       {d.card.ok && d.card.value ? (
         <DescriptorForm
+          keepAs={`card:${userId}:${product}`}
           doc={d.card.value}
           canEdit={d.canEdit}
           locale={me.locale}

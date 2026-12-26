@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Card,
   Col,
@@ -21,7 +20,8 @@ import {
   useReport,
   type AuditFilter,
 } from "../../api/insights";
-import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
+import { actionName } from "../../lib/auditActions";
 import { formatDateTime, formatNumber } from "../../lib/format";
 
 interface Person {
@@ -103,9 +103,7 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
             loading={mfa.isPending}
             extra={settingsLink}
           >
-            {mfa.isError && (
-              <Alert type="warning" showIcon title={errorText(t, mfa.error)} />
-            )}
+            <Loaded query={mfa} />
             {coverage && (
               <Space orientation="vertical">
                 <Progress
@@ -149,13 +147,7 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
               </Button>
             }
           >
-            {failed.isError && (
-              <Alert
-                type="warning"
-                showIcon
-                title={errorText(t, failed.error)}
-              />
-            )}
+            <Loaded query={failed} />
             {failed.data && (
               <>
                 <Statistic
@@ -230,13 +222,7 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
               </Button>
             }
           >
-            {methods.isError && (
-              <Alert
-                type="warning"
-                showIcon
-                title={errorText(t, methods.error)}
-              />
-            )}
+            <Loaded query={methods} />
             {methods.data && (
               <>
                 <Typography.Paragraph>
@@ -313,9 +299,7 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
               </Button>
             }
           >
-            {apps.isError && (
-              <Alert type="warning" showIcon title={errorText(t, apps.error)} />
-            )}
+            <Loaded query={apps} />
             {apps.data && (
               <div
                 className="ba-table-scroll"
@@ -377,13 +361,7 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
                 </Button>
               }
             >
-              {audit.isError && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  title={errorText(t, audit.error)}
-                />
-              )}
+              <Loaded query={audit} />
               {audit.data && (
                 <div
                   className="ba-table-scroll"
@@ -411,7 +389,7 @@ export function SecurityOverviewPage({ me }: { me: Me }) {
                       },
                       {
                         title: t("audit.col.action"),
-                        render: (_: unknown, r) => r.actionLabel ?? r.action,
+                        render: (_: unknown, r) => actionName(t, r),
                       },
                       {
                         title: t("audit.col.result"),

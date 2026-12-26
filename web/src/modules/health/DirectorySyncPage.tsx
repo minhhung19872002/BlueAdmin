@@ -12,6 +12,9 @@ import { formatDate, formatDateTime } from "../../lib/format";
 
 const CERT_WARN_DAYS = 30;
 
+/** Fields of a sync report with a name of their own; an agent may send others, shown as they came. */
+const reportFields = new Set(["created", "updated", "deleted", "disabled", "deactivated", "reactivated", "unchanged", "skipped", "failed", "errors", "users", "groups"]);
+
 /** Directory sync status (A-069): who brings people in from outside, and which identity providers they sign in with. Read only. */
 export function DirectorySyncPage({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
@@ -27,7 +30,7 @@ export function DirectorySyncPage({ me }: { me: Me }) {
     r && Object.keys(r).length > 0
       ? Object.entries(r)
           .filter(([, v]) => typeof v === "number" || typeof v === "string")
-          .map(([k, v]) => `${k}: ${String(v)}`)
+          .map(([k, v]) => `${reportFields.has(k) ? t(`sync.report.${k}`) : k}: ${String(v)}`)
           .join(" · ")
       : t("sync.noReport");
   const status = (c: ProvisioningClient) => {

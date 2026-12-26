@@ -7,6 +7,7 @@ import {
   List,
   Progress,
   Space,
+  Spin,
   Tag,
   Typography,
 } from "antd";
@@ -15,6 +16,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "../api/me";
 import { useNotifications } from "../api/service";
+import { ExportLink } from "./ExportButton";
+import { Loaded } from "./Loaded";
 import { PushToggle, usePushState } from "./PushToggle";
 
 const running = (s: string) => s === "Queued" || s === "Running";
@@ -64,6 +67,8 @@ export function NotificationBell() {
         size={440}
       >
         <PushToggle allowed={pushAllowed} />
+        <Loaded query={n} />
+        {n.isPending && <Spin />}
         {d && d.posts.length === 0 && d.operations.length === 0 && (
           <Empty description={t("notifications.none")} />
         )}
@@ -81,12 +86,12 @@ export function NotificationBell() {
                   running(o.state)
                     ? []
                     : [
-                        <a
+                        <ExportLink
                           key="csv"
                           href={`/api/operations/${encodeURIComponent(o.id)}/results.csv`}
                         >
                           {t("operation.download")}
-                        </a>,
+                        </ExportLink>,
                       ]
                 }
               >

@@ -19,16 +19,19 @@ import { useAdoption, useAdoptionHistory, type Adoption } from "../../api/insigh
 import { useGroups } from "../../api/groups";
 import { adoptionActions } from "../../lib/adoptionActions";
 import { LineChart } from "../../components/LineChart";
+import { pickerText } from "../../components/Loaded";
 import { ErrorView } from "../../components/Pages";
-import { formatDate } from "../../lib/format";
+import { formatDate, formatNumber } from "../../lib/format";
 import { SourceState } from "../../components/SourceState";
 
 /** Adoption score (A-082, like Microsoft 365 Reports › Adoption Score › People experiences). */
 export function AdoptionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [period, setPeriod] = useState("D30");
   const [view, setView] = useState<"overview" | "actions">("overview");
-  const [groupId, setGroupId] = useState<string>();
+  // With its name: the chosen group is not always among those the last search found.
+  const [group, setGroup] = useState<{ value: string; label: string }>();
+  const groupId = group?.value;
   const [groupSearch, setGroupSearch] = useState("");
   const groups = useGroups("", groupSearch, null);
   const adoption = useAdoption(period, groupId);
@@ -67,8 +70,11 @@ export function AdoptionPage() {
           allowClear
           filterOption={false}
           onSearch={setGroupSearch}
-          value={groupId}
-          onChange={(v?: string) => setGroupId(v)}
+          labelInValue
+          value={group}
+          onChange={(v?: { value: string; label: string }) => setGroup(v)}
+          loading={groups.isFetching}
+          notFoundContent={pickerText(t, groups, groups.data?.groups.ok ?? true)}
           aria-label={t("adoption.group")}
           placeholder={t("adoption.wholeOrganization")}
           options={(groups.data?.groups.value ?? []).map((g) => ({ value: g.id, label: g.displayName }))}
@@ -80,7 +86,7 @@ export function AdoptionPage() {
           onRetry={() => void adoption.refetch()}
         />
       )}
-      {adoption.isPending && <Spin />}
+      {(adoption.isPending || adoption.isPlaceholderData) && <Spin />}
       {d && (
         <Space orientation="vertical" className="ba-full" size="large">
           <SourceState
@@ -153,6 +159,7 @@ export function AdoptionPage() {
                         <>
                           <Progress
                             percent={c.percent}
+                            format={() => `${formatNumber(c.percent!, i18n.language)}%`}
                             aria-label={t(`adoption.cat.${c.key}`)}
                           />
                           <Typography.Text>
@@ -242,6 +249,7 @@ function ExperienceCard({ d, onRetry }: { d: Adoption; onRetry: () => void }) {
         <>
           <Progress
             percent={e.goodPercent}
+            format={() => `${n(e.goodPercent!)}%`}
             aria-label={t("adoption.experience.good")}
           />
           <Typography.Text>
@@ -269,7 +277,7 @@ function ExperienceCard({ d, onRetry }: { d: Adoption; onRetry: () => void }) {
 
 /** The Actions view: what to do about the weakest categories (A-082). */
 function AdoptionActions({ d }: { d: Adoption }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const actions = adoptionActions(d.categories, d.people.value);
   if (actions.length === 0) {
     return (
@@ -301,9 +309,9 @@ function AdoptionActions({ d }: { d: Adoption }) {
           >
             <Typography.Paragraph>
               {a.inactive === null
-                ? t("adoption.actionPercent", { percent: a.percent })
+                ? t("adoption.actionPercent", { percent: formatNumber(a.percent, i18n.language) })
                 : t("adoption.actionInactive", {
-                    percent: a.percent,
+                    percent: formatNumber(a.percent, i18n.language),
                     count: a.inactive,
                   })}
             </Typography.Paragraph>

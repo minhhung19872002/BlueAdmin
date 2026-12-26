@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { Alert, App, Button, Drawer, Form, Input, Segmented, Select, Space, Table, Tag, Typography, Upload } from 'antd';
 import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { readCsvText } from '../../lib/csvInput';
 import { useSearchParams } from 'react-router-dom';
 import { useNetworkLocations, type NetworkLocation, type NetworkLocationInput } from '../../api/network';
 import type { Me } from '../../api/me';
-import { ErrorView } from '../../components/Pages';
+import { Loaded } from '../../components/Loaded';
 import { errorText } from '../../components/Gated';
 import { NetworkOverview, OfficeDays } from './NetworkOverview';
 import { NetworkTest } from './NetworkTest';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { mergeLocations, parseLocationsCsv } from '../../lib/locationsCsv';
 
 const TEMPLATE = 'name,city,country,subnets,egress\r\nHead office,Hanoi,VN,10.1.0.0/16;10.2.0.0/16,203.0.113.0/24\r\n';
@@ -36,7 +38,7 @@ export function NetworkPage({ me }: { me: Me }) {
     });
 
   const importFile = (file: File) =>
-    void file.text().then((text) => {
+    void readCsvText(file).then((text) => {
       const parsed = parseLocationsCsv(text);
       setSkipped(parsed.skipped);
       if (parsed.rows.length === 0) {
@@ -44,7 +46,7 @@ export function NetworkPage({ me }: { me: Me }) {
         return;
       }
       saveAll(mergeLocations(list, parsed.rows), t('network.import.done', { count: parsed.rows.length })).catch(() => undefined);
-    });
+    }, fail);
 
   return (
     <div className="ba-page">
@@ -63,9 +65,9 @@ export function NetworkPage({ me }: { me: Me }) {
           { value: 'test', label: t('network.test.title') },
         ]}
       />
-      {get.isError && tab !== 'test' && <ErrorView error={get.error} onRetry={() => void get.refetch()} />}
+      {get.isError && tab !== 'test' && <Loaded query={get} />}
       {tab === 'test' && <NetworkTest />}
-      {tab === 'overview' && (
+      {tab === 'overview' && !(get.isError && !get.data) && (
         <NetworkOverview
           me={me}
           offices={get.data?.locations}
@@ -74,7 +76,7 @@ export function NetworkPage({ me }: { me: Me }) {
           onAdd={(network) => setEditing({ egressRanges: [network] })}
         />
       )}
-      {tab === 'locations' && (
+      {tab === 'locations' && !(get.isError && !get.data) && (
         <>
       {canEdit && (
         <div className="ba-command-row">
@@ -166,14 +168,16 @@ function LocationDrawer({
   onDelete?: () => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const { modal } = App.useApp();
   const [form] = Form.useForm<NetworkLocationInput>();
   const value = 'id' in given ? given : null;
+  const guard = useDiscardGuard(onClose);
   return (
     <Drawer
       open
       size="large"
       title={value ? value.name : t('network.add')}
-      onClose={onClose}
+      onClose={guard.close}
       footer={
         canEdit && (
         <Space wrap>
@@ -181,17 +185,30 @@ function LocationDrawer({
             {t('network.save')}
           </Button>
           {onDelete && (
-            <Button danger loading={busy} onClick={() => void onDelete().catch(() => undefined)}>
+            <Button
+              danger
+              loading={busy}
+              onClick={() =>
+                void modal.confirm({
+                  title: t('network.deleteTitle', { name: value?.name ?? '' }),
+                  content: t('network.deleteBody'),
+                  okText: t('network.delete'),
+                  okButtonProps: { danger: true },
+                  cancelText: t('home.cancel'),
+                  onOk: () => onDelete().catch(() => undefined),
+                })
+              }
+            >
               {t('network.delete')}
             </Button>
           )}
-          <Button onClick={onClose}>{t('home.cancel')}</Button>
+          <Button onClick={guard.close}>{t('home.cancel')}</Button>
         </Space>
         )
       }
     >
       {value && <OfficeDays me={me} id={value.id} offices={offices} />}
-      <Form form={form} layout="vertical" disabled={!canEdit} initialValues={value ?? { name: '', city: null, country: null, subnets: [], egressRanges: given.egressRanges }}>
+      <Form form={form} layout="vertical" disabled={!canEdit} onValuesChange={guard.changed} initialValues={value ?? { name: '', city: null, country: null, subnets: [], egressRanges: given.egressRanges }}>
         <Form.Item name="name" label={t('network.col.name')} rules={[{ required: true, whitespace: true, message: t('network.nameRequired') }, { max: 100 }]}>
           <Input />
         </Form.Item>

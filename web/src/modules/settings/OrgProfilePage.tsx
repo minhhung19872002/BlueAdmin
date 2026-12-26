@@ -10,6 +10,8 @@ import { OrgSettingsHeader } from './OrgSettingsHeader';
 import { Fact, Facts } from '../../components/Facts';
 import { ErrorView } from '../../components/Pages';
 import { BrandingForm, EditOrgModal } from './OrgForms';
+import { ApiError } from '../../api/client';
+import { useUnsaved } from '../../lib/unsavedForms';
 import { NotificationSenderCard } from './NotificationSender';
 import { OrgThemesCard } from './OrgThemes';
 
@@ -22,14 +24,17 @@ export function OrgProfilePage() {
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [editing, setEditing] = useState(false);
   const d = profile.data;
+  // Only when the tiles themselves changed: saving another setting must not undo tiles not saved yet.
+  const savedTiles = d?.tiles;
   useEffect(() => {
-    if (d) setTiles(d.tiles);
-  }, [d]);
+    if (savedTiles) setTiles(savedTiles);
+  }, [savedTiles]);
   if (profile.isPending) return <Spin />;
   if (profile.isError) return <ErrorView error={profile.error} onRetry={() => void profile.refetch()} />;
   const tenant = d!.tenant;
+  const locale = d!.settings.value?.defaultLocale ?? tenant.value?.defaultLocale;
 
-  const submit = async (body: { tiles?: Tile[]; concealNames?: boolean; adoptionScore?: boolean }) => {
+  const submit = async (body: { concealNames?: boolean; adoptionScore?: boolean }) => {
     try {
       await save.mutateAsync(body);
       void message.success(t('common.saved'));
@@ -37,7 +42,6 @@ export function OrgProfilePage() {
       void message.error(errorText(t, e));
     }
   };
-  const setTile = (i: number, patch: Partial<Tile>) => setTiles(tiles.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   const editButton = (
             <GatedButton capability={d!.settings.ok ? d!.editTenant : { available: false, awaitingRequest: d!.editTenant.awaitingRequest }} onClick={() => setEditing(true)}>
@@ -53,10 +57,12 @@ export function OrgProfilePage() {
         <>
         <Card>
           {editButton}
+          {/* Without them there is nothing to edit, so say why the button is missing (waiting for BlueID shows on the button). */}
+          {tenant.ok && !d!.settings.ok && d!.settings.state !== 'AwaitingBlueId' && <SourceState result={d!.settings} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />}
           {tenant.ok && tenant.value ? (
             <Facts>
               <Fact label={t('settings.profile.name')}>{d!.settings.value?.name ?? tenant.value.name}</Fact>
-              <Fact label={t('settings.profile.locale')}>{d!.settings.value?.defaultLocale ?? tenant.value.defaultLocale ?? ''}</Fact>
+              <Fact label={t('settings.profile.locale')}>{locale ? t(`settings.profile.localeName.${locale}`, { defaultValue: locale }) : ''}</Fact>
               <Fact label={t('settings.profile.timeZone')}>{d!.settings.value?.defaultTimeZone ?? tenant.value.defaultTimeZone ?? ''}</Fact>
               <Fact label={t('settings.profile.dataRegion')}>{d!.settings.value?.dataRegion ?? tenant.value.dataRegion ?? ''}</Fact>
               {d!.settings.value?.profile && (
@@ -108,48 +114,8 @@ export function OrgProfilePage() {
       key: 'tiles',
       title: t('settings.profile.tiles'),
       description: t('settings.desc.tiles'),
-      content: (
-        <>
-        <Card>
-          <Typography.Paragraph type="secondary">{t('settings.profile.tilesHelp')}</Typography.Paragraph>
-          <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
-          <Table<Tile & { index: number }>
-            rowKey="index"
-            size="small"
-            pagination={false}
-            dataSource={tiles.map((x, index) => ({ ...x, index }))}
-            columns={[
-              {
-                title: t('settings.profile.tileName'),
-                render: (_, r) => <Input aria-label={t('settings.profile.tileName')} disabled={!d!.canEdit} maxLength={64} value={r.name} onChange={(e) => setTile(r.index, { name: e.target.value })} />,
-              },
-              {
-                title: t('settings.profile.tileUrl'),
-                render: (_, r) => <Input aria-label={t('settings.profile.tileUrl')} disabled={!d!.canEdit} type="url" value={r.url} onChange={(e) => setTile(r.index, { url: e.target.value })} />,
-              },
-              {
-                title: '',
-                render: (_, r) =>
-                  d!.canEdit && (
-                    <Button aria-label={t('settings.profile.removeTile')} icon={<DeleteOutlined />} onClick={() => setTiles(tiles.filter((_x, j) => j !== r.index))} />
-                  ),
-              },
-            ]}
-          />
-          </div>
-          {d!.canEdit && (
-            <Space className="ba-gap">
-              <Button icon={<PlusOutlined />} disabled={tiles.length >= 24} onClick={() => setTiles([...tiles, { name: '', url: 'https://' }])}>
-                {t('settings.profile.addTile')}
-              </Button>
-              <Button type="primary" loading={save.isPending} onClick={() => void submit({ tiles })}>
-                {t('common.save')}
-              </Button>
-            </Space>
-          )}
-        </Card>
-        </>
-      ),
+      content: <TilesCard tiles={tiles} saved={d!.tiles} canEdit={d!.canEdit} onChange={setTiles} />,
+      onClosed: () => setTiles(d!.tiles),
     },
     {
       key: 'reportPrivacy',
@@ -208,5 +174,85 @@ export function OrgProfilePage() {
       <OrgSettingsHeader page="profile" />
       <SettingsList label={t('nav.settings.profile')} items={items} />
     </div>
+  );
+}
+
+/** Links of the organization in the app launcher; what the server refuses shows under the tile's own field. */
+function TilesCard({ tiles, saved, canEdit, onChange }: { tiles: Tile[]; saved: Tile[]; canEdit: boolean; onChange: (tiles: Tile[]) => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const save = useSaveOrgPrefs();
+  const [refused, setRefused] = useState<{ field: string; text: string } | null>(null);
+  useUnsaved(canEdit && JSON.stringify(tiles) !== JSON.stringify(saved));
+  const change = (next: Tile[]) => {
+    setRefused(null);
+    onChange(next);
+  };
+  const submit = () =>
+    void save.mutateAsync({ tiles }).then(
+      () => {
+        setRefused(null);
+        void message.success(t('common.saved'));
+      },
+      (e: unknown) => {
+        const field = e instanceof ApiError ? e.field : undefined;
+        if (field && /^tiles\[\d+\]\.(name|url)$/.test(field)) setRefused({ field, text: errorText(t, e) });
+        else void message.error(errorText(t, e));
+      },
+    );
+  const input = (r: Tile & { index: number }, key: 'name' | 'url') => {
+    const field = `tiles[${r.index}].${key}`;
+    const error = refused?.field === field ? refused.text : null;
+    return (
+      <>
+        <Input
+          aria-label={t(key === 'name' ? 'settings.profile.tileName' : 'settings.profile.tileUrl')}
+          aria-describedby={error ? 'tile-refused' : undefined}
+          aria-invalid={!!error}
+          status={error ? 'error' : undefined}
+          disabled={!canEdit}
+          {...(key === 'name' ? { maxLength: 64 } : { type: 'url' })}
+          value={r[key]}
+          onChange={(e) => change(tiles.map((x, j) => (j === r.index ? { ...x, [key]: e.target.value } : x)))}
+        />
+        {error && (
+          <Typography.Text id="tile-refused" type="danger" role="alert">
+            {error}
+          </Typography.Text>
+        )}
+      </>
+    );
+  };
+  return (
+    <Card>
+      <Typography.Paragraph type="secondary">{t('settings.profile.tilesHelp')}</Typography.Paragraph>
+      <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
+        <Table<Tile & { index: number }>
+          rowKey="index"
+          size="small"
+          pagination={false}
+          dataSource={tiles.map((x, index) => ({ ...x, index }))}
+          columns={[
+            { title: t('settings.profile.tileName'), render: (_, r) => input(r, 'name') },
+            { title: t('settings.profile.tileUrl'), render: (_, r) => input(r, 'url') },
+            {
+              title: '',
+              render: (_, r) =>
+                canEdit && <Button aria-label={t('settings.profile.removeTile')} icon={<DeleteOutlined />} onClick={() => change(tiles.filter((_x, j) => j !== r.index))} />,
+            },
+          ]}
+        />
+      </div>
+      {canEdit && (
+        <Space className="ba-gap">
+          <Button icon={<PlusOutlined />} disabled={tiles.length >= 24} onClick={() => change([...tiles, { name: '', url: 'https://' }])}>
+            {t('settings.profile.addTile')}
+          </Button>
+          <Button type="primary" loading={save.isPending} onClick={submit}>
+            {t('common.save')}
+          </Button>
+        </Space>
+      )}
+    </Card>
   );
 }

@@ -1,23 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card, Checkbox, DatePicker, Drawer, Form, Input, Radio, Select, Space, Typography } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import type { i18n as I18n } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { orgMessageObjectives, orgMessageRepeats, type OrgMessageInput, type OrgMessages, type Texts } from '../../api/orgMessages';
 import { GroupsSelect } from '../../components/GroupsSelect';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
+import { fromWall, toWall } from '../../lib/zonedPicker';
 
 const locales = ['en', 'vi'] as const;
 export const templates = ['mfa', 'storage', 'profile', 'phishing'] as const;
 
 /** A ready-made message in both languages; the writer adds the link, the products and the dates. */
-export function templateMessage(i18n: I18n, key: string): OrgMessageInput {
+export function templateMessage(i18n: I18n, key: string, timeZone: string): OrgMessageInput {
   const all = (part: 'title' | 'body'): Texts => Object.fromEntries(locales.map((l) => [l, i18n.getFixedT(l)(`orgMessages.templates.${key}.${part}`)]));
-  return { ...blank(), title: all('title'), body: all('body'), objective: key === 'storage' ? 'ADOPTION' : key === 'profile' ? 'ONBOARDING' : 'SECURITY' };
+  return { ...blank(timeZone), title: all('title'), body: all('body'), objective: key === 'storage' ? 'ADOPTION' : key === 'profile' ? 'ONBOARDING' : 'SECURITY' };
 }
 
-const blank = (): OrgMessageInput => ({
+const blank = (timeZone: string): OrgMessageInput => ({
   title: {}, body: {}, buttonText: {}, buttonUrl: null, products: [], groups: [], urgent: false, objective: 'OTHER', repeatDays: 0,
-  startAt: dayjs().toISOString(), endAt: dayjs().add(14, 'day').endOf('day').toISOString(),
+  startAt: new Date().toISOString(), endAt: fromWall(toWall(new Date(), timeZone).add(14, 'day').endOf('day'), timeZone),
 });
 
 type Values = Omit<OrgMessageInput, 'startAt' | 'endAt' | 'groups' | 'buttonUrl'> & {
@@ -30,7 +32,9 @@ type Values = Omit<OrgMessageInput, 'startAt' | 'endAt' | 'groups' | 'buttonUrl'
 
 const clean = (v: Texts | undefined): Texts => Object.fromEntries(Object.entries(v ?? {}).filter(([, s]) => s?.trim()));
 
-export function OrgMessageEditor({ value, products, canApprove, busy, onClose, onSave }: {
+export function OrgMessageEditor({ timeZone, value, products, canApprove, busy, onClose, onSave }: {
+  /** The admin's own: the dates are typed and shown on its clock. */
+  timeZone: string;
   value?: OrgMessageInput;
   products: OrgMessages['products'];
   canApprove: boolean;
@@ -39,15 +43,19 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
   onSave: (v: OrgMessageInput, submit: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const guard = useDiscardGuard(onClose);
+  // A new value: the draft was saved, though sending it was refused and the editor stays.
+  const { clean: saved } = guard;
+  useEffect(() => saved(), [value, saved]);
   const [form] = Form.useForm<Values>();
   const [first] = useState(() => {
-    const v = value ?? blank();
+    const v = value ?? blank(timeZone);
     // A copy of a finished message starts now.
-    const over = dayjs(v.endAt).isBefore(dayjs());
-    const dates = over ? blank() : v;
+    const over = Date.parse(v.endAt) < Date.now();
+    const dates = over ? blank(timeZone) : v;
     return {
       title: v.title, body: v.body, buttonText: v.buttonText, buttonUrl: v.buttonUrl ?? '', products: v.products, urgent: v.urgent, objective: v.objective, repeatDays: v.repeatDays,
-      startAt: dayjs(dates.startAt), endAt: dayjs(dates.endAt), audience: v.groups.length ? 'groups' : 'everyone',
+      startAt: toWall(dates.startAt, timeZone), endAt: toWall(dates.endAt, timeZone), audience: v.groups.length ? 'groups' : 'everyone',
       groups: v.groups.map((g) => ({ value: g.id, label: g.name })),
     } as Values;
   });
@@ -59,7 +67,7 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
           {
             title: clean(v.title), body: clean(v.body), buttonText: clean(v.buttonText), buttonUrl: v.buttonUrl?.trim() || null, products: v.products ?? [], urgent: !!v.urgent, objective: v.objective, repeatDays: v.repeatDays,
             groups: v.audience === 'groups' ? (v.groups ?? []).map((g) => ({ id: g.value, name: g.label })) : [],
-            startAt: v.startAt.toISOString(), endAt: v.endAt.toISOString(),
+            startAt: fromWall(v.startAt, timeZone), endAt: fromWall(v.endAt, timeZone),
           },
           submit,
         ),
@@ -70,7 +78,7 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
       open
       size="large"
       title={t('orgMessages.editorTitle')}
-      onClose={onClose}
+      onClose={guard.close}
       footer={
         <Space wrap>
           <Button type="primary" loading={busy} onClick={() => save(true)}>
@@ -79,11 +87,11 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
           <Button loading={busy} onClick={() => save(false)}>
             {t('orgMessages.saveDraft')}
           </Button>
-          <Button onClick={onClose}>{t('home.cancel')}</Button>
+          <Button onClick={guard.close}>{t('home.cancel')}</Button>
         </Space>
       }
     >
-      <Form form={form} layout="vertical" initialValues={first}>
+      <Form form={form} layout="vertical" initialValues={first} onValuesChange={guard.changed}>
         <Form.Item name="objective" label={t('orgMessages.objective')}>
           <Select options={orgMessageObjectives.map((o) => ({ value: o, label: t(`orgMessages.objectives.${o}`) }))} />
         </Form.Item>
@@ -123,7 +131,7 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
           </Form.Item>
         )}
         <Form.Item name="startAt" label={t('orgMessages.start')} rules={[{ required: true, message: t('orgMessages.dateRequired') }]}>
-          <DatePicker showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
+          <DatePicker showNow={false} showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
         </Form.Item>
         <Form.Item
           name="endAt"
@@ -134,7 +142,7 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
             { validator: (_, v: Dayjs | null) => (!v || v.isAfter(form.getFieldValue('startAt') as Dayjs) ? Promise.resolve() : Promise.reject(new Error(t('error.org_message_dates_invalid')))) },
           ]}
         >
-          <DatePicker showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
+          <DatePicker showNow={false} showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
         </Form.Item>
         <Form.Item name="repeatDays" label={t('orgMessages.repeat')} extra={t('orgMessages.repeatHelp')}>
           <Select options={orgMessageRepeats.map((r) => ({ value: r, label: t(`orgMessages.repeats.${r}`) }))} />

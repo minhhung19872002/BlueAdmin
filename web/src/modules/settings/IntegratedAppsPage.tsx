@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   App,
   Button,
@@ -18,8 +18,10 @@ import {
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { useSearchParams } from "react-router-dom";
 import {
+  type AppAssignment,
   useAppAssignments,
   useAppMutations,
   useIntegratedApps,
@@ -33,8 +35,13 @@ import { FittingTabs } from "../../components/FittingTabs";
 import { errorText } from "../../components/Gated";
 import { Facts } from "../../components/Facts";
 import { ErrorView } from "../../components/Pages";
+import { Loaded, pickerText } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { UserPicker } from "../../components/UserPicker";
+import { showRefused } from "../../lib/refusedField";
+import { UnsavedFormsProvider, useUnsaved, useUnsavedForms } from "../../lib/unsavedForms";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
+import { samlClaims, type SamlClaims } from "../../lib/settingsForms";
 import { AppPermissions } from "./AppPermissions";
 import { AppCatalog, CatalogListing } from "./AppCatalog";
 import { AppControls } from "./AppControls";
@@ -57,6 +64,7 @@ interface Row {
   signingCertificate?: AppCertificate | null;
   encryptionCertificate?: AppCertificate | null;
   encryptionMethod?: string | null;
+  claims?: SamlClaims;
 }
 
 /** Integrated apps (A-066): software that signs in with BlueID, who is assigned, and whether only they may sign in (contract 4.5). */
@@ -89,6 +97,7 @@ export function IntegratedAppsPage() {
           signingCertificate: a.signingCertificate,
           encryptionCertificate: a.encryptionCertificate,
           encryptionMethod: a.encryptionMethod,
+          claims: samlClaims(a),
         })),
         ...value.oidc.map((a) => ({
           id: a.id,
@@ -133,7 +142,7 @@ export function IntegratedAppsPage() {
               rowKey="id"
               dataSource={shown}
               pagination={false}
-              locale={{ emptyText: t("apps.empty") }}
+              locale={{ emptyText: t(rows.length > 0 ? "common.noResults" : "apps.empty") }}
               columns={[
                 {
                   title: t("apps.col.name"),
@@ -264,12 +273,14 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const m = useAppMutations();
+  const guard = useDiscardGuard(onClose);
   const [form] = Form.useForm<
     SamlAppChange & { source: "METADATA" | "MANUAL" }
   >();
   const source = Form.useWatch("source", form) ?? "METADATA";
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     const app: SamlAppChange = {
       name: v.name,
       assignmentRequired: v.assignmentRequired,
@@ -281,16 +292,18 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
     m.saveSaml.mutateAsync({ id: null, app }).then(
       () => {
         void message.success(t("apps.added"));
-        onClose();
+        guard.done();
       },
-      (e: unknown) => void message.error(errorText(t, e)),
+      (e: unknown) => {
+        if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+      },
     );
   };
   return (
     <Modal
       open
       title={t("apps.addSaml")}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("apps.add")}
       confirmLoading={m.saveSaml.isPending}
@@ -298,12 +311,13 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{ source: "METADATA", assignmentRequired: true }}
       >
         <Form.Item
           name="name"
           label={t("apps.col.name")}
-          rules={[{ required: true, max: 100, message: t("apps.nameRule") }]}
+          rules={[{ required: true, whitespace: true, max: 100, message: t("apps.nameRule") }]}
         >
           <Input />
         </Form.Item>
@@ -328,7 +342,7 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
             <Form.Item
               name="entityId"
               label={t("apps.entityId")}
-              rules={[{ required: true, message: t("apps.entityRule") }]}
+              rules={[{ required: true, whitespace: true, message: t("apps.entityRule") }]}
             >
               <Input />
             </Form.Item>
@@ -362,7 +376,7 @@ function AddSamlApp({ onClose }: { onClose: () => void }) {
 function AppDrawer({
   row,
   canEdit,
-  onClose,
+  onClose: closed,
 }: {
   row: Row | null;
   canEdit: boolean;
@@ -374,18 +388,31 @@ function AppDrawer({
   const assignments = useAppAssignments(row?.id ?? null);
   const [target, setTarget] = useState<"USER" | "GROUP">("USER");
   const [userId, setUserId] = useState<string | undefined>();
-  const [groupId, setGroupId] = useState<string | undefined>();
+  const [group, setGroup] = useState<{ value: string; label: ReactNode } | undefined>();
   const [groupSearch, setGroupSearch] = useState("");
   const [editing, setEditing] = useState(false);
   const groups = useGroups("", groupSearch, null);
   const fail = (e: unknown) => void message.error(errorText(t, e));
+  // The next app starts empty: a person picked for this one must not be waiting there.
+  const onClose = () => {
+    setTarget("USER");
+    setUserId(undefined);
+    setGroup(undefined);
+    setGroupSearch("");
+    setEditing(false);
+    closed();
+  };
+  const forms = useUnsavedForms(onClose);
   if (!row) return <Drawer open={false} onClose={onClose} />;
+  const who = (a: AppAssignment) =>
+    a.groupName ?? a.userPrincipalName ?? a.groupId ?? a.userId ?? "";
   const setRequired = (required: boolean) =>
     (row.kind === "OIDC"
       ? m.setRequired.mutateAsync({ id: row.id, required, name: row.name })
       : m.saveSaml.mutateAsync({
           id: row.id,
           app: {
+            ...row.claims,
             name: row.name,
             entityId: row.identifier,
             acsUrl: row.acsUrl,
@@ -401,18 +428,18 @@ function AppDrawer({
       .mutateAsync({
         appId: row.id,
         userId: target === "USER" ? userId : undefined,
-        groupId: target === "GROUP" ? groupId : undefined,
+        groupId: target === "GROUP" ? group?.value : undefined,
         name: row.name,
       })
       .then(() => {
         setUserId(undefined);
-        setGroupId(undefined);
+        setGroup(undefined);
         void assignments.refetch();
         void message.success(t("apps.assigned"));
       }, fail);
   const list = assignments.data?.ok ? (assignments.data.value ?? []) : [];
   return (
-    <Drawer open title={row.name} onClose={onClose} size="large">
+    <Drawer open title={row.name} onClose={forms.close} size="large">
       <Space orientation="vertical" className="ba-full" size="large">
         <Facts
           items={[
@@ -468,6 +495,7 @@ function AppDrawer({
               onRetry={() => void assignments.refetch()}
             />
           ) : (
+            <Loaded query={assignments}>
             <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
             <Table
               rowKey="id"
@@ -495,13 +523,12 @@ function AppDrawer({
                             size="small"
                             danger
                             aria-label={t("apps.removeOf", {
-                              name: a.groupName ?? a.userPrincipalName ?? "",
+                              name: who(a),
                             })}
                             onClick={() =>
                               modal.confirm({
                                 title: t("apps.removeConfirm", {
-                                  name:
-                                    a.groupName ?? a.userPrincipalName ?? "",
+                                  name: who(a),
                                 }),
                                 okText: t("apps.remove"),
                                 okButtonProps: { danger: true },
@@ -524,6 +551,7 @@ function AppDrawer({
               ]}
             />
             </div>
+            </Loaded>
           )}
         </div>
         {canEdit && (
@@ -551,9 +579,11 @@ function AppDrawer({
                 placeholder={t("apps.pickGroup")}
                 filterOption={false}
                 onSearch={setGroupSearch}
-                value={groupId}
-                onChange={(v: string | undefined) => setGroupId(v)}
+                labelInValue
+                value={group}
+                onChange={(v: { value: string; label: ReactNode } | undefined) => setGroup(v)}
                 loading={groups.isFetching}
+                notFoundContent={pickerText(t, groups, groups.data?.groups.ok)}
                 options={(groups.data?.groups.value ?? []).map((g) => ({
                   value: g.id,
                   label: g.displayName,
@@ -562,7 +592,7 @@ function AppDrawer({
             )}
             <Button
               type="primary"
-              disabled={target === "USER" ? !userId : !groupId}
+              disabled={target === "USER" ? !userId : !group}
               loading={m.assign.isPending}
               onClick={() => void assign()}
             >
@@ -570,7 +600,9 @@ function AppDrawer({
             </Button>
           </Space>
         )}
-        <Provisioning row={row} canEdit={canEdit} />
+        <UnsavedFormsProvider value={forms.report}>
+          <Provisioning row={row} canEdit={canEdit} />
+        </UnsavedFormsProvider>
         {canEdit && row.kind === "SAML" && (
           <Button onClick={() => setEditing(true)}>{t("apps.edit")}</Button>
         )}
@@ -589,7 +621,7 @@ function AppDrawer({
                     .mutateAsync({ id: row.id, name: row.name })
                     .then(() => {
                       void message.success(t("apps.deleted"));
-                      onClose();
+                      forms.done();
                     }, fail),
               })
             }
@@ -598,7 +630,9 @@ function AppDrawer({
           </Button>
         )}
         {row.kind === "OIDC" && (
-          <CatalogListing appId={row.id} name={row.name} canEdit={canEdit} />
+          <UnsavedFormsProvider value={forms.report}>
+            <CatalogListing appId={row.id} name={row.name} canEdit={canEdit} />
+          </UnsavedFormsProvider>
         )}
       </Space>
     </Drawer>
@@ -613,7 +647,8 @@ function IdpCertificates({
   certificates: { thumbprint: string; notAfter: string; active: boolean }[];
   canEdit: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { day } = useWhen();
   const { message, modal } = App.useApp();
   const m = useAppMutations();
   const rotate = () =>
@@ -653,7 +688,7 @@ function IdpCertificates({
               title: t("apps.cert.notAfter"),
               key: "notAfter",
               render: (_, c) =>
-                new Date(c.notAfter).toLocaleDateString(i18n.language),
+                day(c.notAfter),
             },
             {
               title: t("apps.col.status"),
@@ -680,8 +715,10 @@ function IdpCertificates({
 /** Edit a SAML app: names, addresses and the app's own certificates (empty keeps; "remove" clears). */
 function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
   const { t } = useTranslation();
+  const { day } = useWhen();
   const { message } = App.useApp();
   const m = useAppMutations();
+  const guard = useDiscardGuard(onClose);
   const [form] = Form.useForm<{
     name: string;
     entityId: string;
@@ -692,15 +729,18 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
     encryptionCertificate?: string;
     removeEncryption: boolean;
     encryptionMethod: string;
+    enabled: boolean;
   }>();
   const cert = (pasted: string | undefined, remove: boolean) =>
     remove ? "" : pasted?.trim() ? pasted.trim() : null;
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     m.saveSaml
       .mutateAsync({
         id: row.id,
         app: {
+          ...row.claims,
           name: v.name,
           entityId: v.entityId,
           acsUrl: v.acsUrl,
@@ -712,29 +752,31 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
           ),
           encryptionMethod: v.encryptionMethod,
           assignmentRequired: row.assignmentRequired,
-          enabled: row.enabled,
+          enabled: v.enabled,
         },
       })
       .then(
         () => {
           void message.success(t("common.saved"));
-          onClose();
+          guard.done();
         },
-        (e: unknown) => void message.error(errorText(t, e)),
+        (e: unknown) => {
+          if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+        },
       );
   };
   const current = (c: AppCertificate | null | undefined) =>
     c
       ? t("apps.cert.current", {
           thumbprint: c.thumbprint,
-          date: new Date(c.notAfter).toLocaleDateString(),
+          date: day(c.notAfter),
         })
       : t("apps.cert.none");
   return (
     <Modal
       open
       title={t("apps.editTitle", { name: row.name })}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("common.save")}
       confirmLoading={m.saveSaml.isPending}
@@ -742,6 +784,7 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{
           name: row.name,
           entityId: row.identifier,
@@ -750,19 +793,20 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
           removeSigning: false,
           removeEncryption: false,
           encryptionMethod: row.encryptionMethod ?? "aes256-gcm",
+          enabled: row.enabled,
         }}
       >
         <Form.Item
           name="name"
           label={t("apps.col.name")}
-          rules={[{ required: true, max: 100, message: t("apps.nameRule") }]}
+          rules={[{ required: true, whitespace: true, max: 100, message: t("apps.nameRule") }]}
         >
           <Input />
         </Form.Item>
         <Form.Item
           name="entityId"
           label={t("apps.entityId")}
-          rules={[{ required: true, message: t("apps.entityRule") }]}
+          rules={[{ required: true, whitespace: true, message: t("apps.entityRule") }]}
         >
           <Input />
         </Form.Item>
@@ -794,7 +838,7 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
           <Input.TextArea rows={3} placeholder={t("apps.cert.paste")} />
         </Form.Item>
         {row.signingCertificate && (
-          <Form.Item name="removeSigning" valuePropName="checked">
+          <Form.Item name="removeSigning" label={t("apps.cert.removeSigning")} valuePropName="checked">
             <Switch aria-label={t("apps.cert.removeSigning")} />
           </Form.Item>
         )}
@@ -806,7 +850,7 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
           <Input.TextArea rows={3} placeholder={t("apps.cert.paste")} />
         </Form.Item>
         {row.encryptionCertificate && (
-          <Form.Item name="removeEncryption" valuePropName="checked">
+          <Form.Item name="removeEncryption" label={t("apps.cert.removeEncryption")} valuePropName="checked">
             <Switch aria-label={t("apps.cert.removeEncryption")} />
           </Form.Item>
         )}
@@ -819,6 +863,13 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
             }))}
           />
         </Form.Item>
+        <Form.Item
+          name="enabled"
+          label={t("apps.signInOn")}
+          valuePropName="checked"
+        >
+          <Switch aria-label={t("apps.signInOn")} />
+        </Form.Item>
       </Form>
     </Modal>
   );
@@ -830,6 +881,8 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
   const { message, modal } = App.useApp();
   const m = useAppMutations();
   const p = row.provisioning;
+  const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const [form] = Form.useForm<{
     targetUrl: string;
     token?: string;
@@ -837,7 +890,8 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
   }>();
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const save = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     m.setProvisioning
       .mutateAsync({
         appId: row.id,
@@ -848,8 +902,11 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
       })
       .then(() => {
         form.setFieldValue("token", "");
+        setDirty(false);
         void message.success(t("common.saved"));
-      }, fail);
+      }, (e: unknown) => {
+        if (!showRefused(form, t, e)) fail(e);
+      });
   };
   return (
     <div>
@@ -870,6 +927,7 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
         <Form
           key={row.id}
           form={form}
+          onValuesChange={() => setDirty(true)}
           layout="vertical"
           initialValues={{
             targetUrl: p?.targetUrl ?? "",
@@ -893,6 +951,16 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
             name="token"
             label={t("apps.scim.token")}
             extra={p?.targetUrl ? t("apps.scim.tokenKeep") : undefined}
+            dependencies={["targetUrl"]}
+            rules={[
+              // BlueID keeps the saved token for the saved address only.
+              ({ getFieldValue }) => ({
+                validator: (_, v?: string) =>
+                  v?.trim() || String(getFieldValue("targetUrl") ?? "").trim() === (p?.targetUrl ?? "")
+                    ? Promise.resolve()
+                    : Promise.reject(new Error(t("apps.scim.tokenRule"))),
+              }),
+            ]}
           >
             <Input.Password autoComplete="new-password" />
           </Form.Item>
@@ -924,7 +992,8 @@ function Provisioning({ row, canEdit }: { row: Row; canEdit: boolean }) {
                       m.removeProvisioning
                         .mutateAsync({ appId: row.id, name: row.name })
                         .then(() => {
-                          form.resetFields();
+                          form.setFieldsValue({ targetUrl: "", token: "", enabled: true });
+                          setDirty(false);
                           void message.success(t("apps.scim.stopped"));
                         }, fail),
                   })

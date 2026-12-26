@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Alert, App, Button, Card, Col, Drawer, Dropdown, Input, Modal, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { fold } from '../../lib/settingsSearch';
 import type { Me } from '../../api/me';
 import {
   orgMessageObjectives, orgMessagesExportUrl, orgMessageStatuses, useOrgMessageActivity, useOrgMessages, useOrgMessagesActivity,
   type OrgMessage, type OrgMessageDay, type OrgMessageInput, type OrgMessages, type OrgMessageStatus, type OrgMessageStep,
 } from '../../api/orgMessages';
+import { ExportButton } from '../../components/ExportButton';
 import { errorText } from '../../components/Gated';
 import { LineChart } from '../../components/LineChart';
 import { Facts } from '../../components/Facts';
+import { Loaded } from '../../components/Loaded';
 import { ErrorView } from '../../components/Pages';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
 import { OrgMessageEditor, templateMessage, templates } from './OrgMessageEditor';
@@ -73,20 +76,19 @@ export function OrgMessagesPage({ me }: { me: Me }) {
           {d?.canWrite && (
             <Dropdown
               trigger={['click']}
-              menu={{ items: templates.map((k) => ({ key: k, label: t(`orgMessages.templates.${k}.title`) })), onClick: ({ key }) => setEditing({ value: templateMessage(i18n, key) }) }}
+              menu={{ items: templates.map((k) => ({ key: k, label: t(`orgMessages.templates.${k}.title`) })), onClick: ({ key }) => setEditing({ value: templateMessage(i18n, key, me.timeZone) }) }}
             >
               <Button>{t('orgMessages.fromTemplate')}</Button>
             </Dropdown>
           )}
-          <Button icon={<DownloadOutlined />} href={orgMessagesExportUrl}>
+          <ExportButton href={orgMessagesExportUrl}>
             {t('orgMessages.export')}
-          </Button>
+          </ExportButton>
         </Space>
       </div>
       {silent.length > 0 && <Alert type="info" showIcon className="ba-gap" title={t('orgMessages.silent', { products: silent.map((p) => t(`systems.${p.product}`)).join(', ') })} />}
-      {get.isError && <ErrorView error={get.error} onRetry={() => void get.refetch()} />}
       {view === 'activity' && <Review me={me} />}
-      {view === 'messages' && (<>
+      {view === 'messages' && (<Loaded query={get}>
       <Space wrap className="ba-gap">
       <Input.Search allowClear className="ba-filter-wide" aria-label={t('orgMessages.search')} placeholder={t('orgMessages.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
       <Select
@@ -108,7 +110,7 @@ export function OrgMessagesPage({ me }: { me: Me }) {
         <Table<OrgMessage>
           rowKey="id"
           loading={get.isPending}
-          dataSource={(d?.messages ?? []).filter((m) => (!status || m.status === status) && (!objective || m.objective === objective) && Object.values(m.title).some((x) => x.toLowerCase().includes(search.trim().toLowerCase())))}
+          dataSource={(d?.messages ?? []).filter((m) => (!status || m.status === status) && (!objective || m.objective === objective) && Object.values(m.title).some((x) => fold(x).includes(fold(search.trim()))))}
           pagination={{ pageSize: 25, hideOnSinglePage: true, showSizeChanger: false }}
           locale={{ emptyText: t('orgMessages.none') }}
           columns={[
@@ -132,10 +134,11 @@ export function OrgMessagesPage({ me }: { me: Me }) {
           ]}
         />
       </div>
-      </>)}
+      </Loaded>)}
       {open && d && (
         <Details
           me={me}
+          busy={move.isPending}
           data={d}
           m={open}
           onClose={() => setOpenId(null)}
@@ -147,12 +150,17 @@ export function OrgMessagesPage({ me }: { me: Me }) {
             move.mutateAsync({ id: open.id, step, note }).then(() => {
               void message.success(t('common.saved'));
               if (step === 'delete') setOpenId(null);
-            }, fail)
+              return true;
+            }, (e: unknown) => {
+              fail(e);
+              return false;
+            })
           }
         />
       )}
       {editing && d && (
         <OrgMessageEditor
+          timeZone={me.timeZone}
           value={editing.value}
           products={d.products}
           canApprove={d.canApprove}
@@ -211,13 +219,15 @@ function Review({ me }: { me: Me }) {
   );
 }
 
-function Details({ me, data, m, onClose, onEdit, onMove }: {
+function Details({ me, busy, data, m, onClose, onEdit, onMove }: {
   me: Me;
+  busy: boolean;
   data: OrgMessages;
   m: OrgMessage;
   onClose: () => void;
   onEdit: (copy: boolean) => void;
-  onMove: (step: OrgMessageStep, note?: string) => Promise<unknown>;
+  /** False when it did not work: the reason is on screen already. */
+  onMove: (step: OrgMessageStep, note?: string) => Promise<boolean>;
 }) {
   const { t, i18n } = useTranslation();
   const { modal } = App.useApp();
@@ -284,6 +294,7 @@ function Details({ me, data, m, onClose, onEdit, onMove }: {
         {t('orgMessages.activity')}
       </Typography.Title>
       <Typography.Paragraph>{t('orgMessages.totals', { shown: count(m.shown), clicked: count(m.clicked), dismissed: count(m.dismissed) })}</Typography.Paragraph>
+      <Loaded query={days}>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('orgMessages.activity')}>
         <Table<OrgMessageDay>
           size="small"
@@ -301,14 +312,17 @@ function Details({ me, data, m, onClose, onEdit, onMove }: {
           ]}
         />
       </div>
+      </Loaded>
       <Modal
         open={deciding !== null}
         title={t(deciding === 'reject' ? 'orgMessages.rejectTitle' : 'orgMessages.approveTitle', { name })}
         okText={t(deciding === 'reject' ? 'orgMessages.reject' : 'orgMessages.approve')}
         cancelText={t('home.cancel')}
+        confirmLoading={busy}
         onCancel={() => setDeciding(null)}
         onOk={() =>
-          onMove(deciding ?? 'approve', note).then(() => {
+          onMove(deciding ?? 'approve', note).then((done) => {
+            if (!done) return;
             setDeciding(null);
             setNote('');
           })

@@ -13,7 +13,7 @@ export function ServicesPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const { product } = useParams();
   const services = useServices();
-  if (product) return <ProductSettingsView me={me} product={product} />;
+  if (product) return <ProductSettingsView key={product} me={me} product={product} />;
   if (services.isError) return <ErrorView error={services.error} onRetry={() => void services.refetch()} />;
   return (
     <div className="ba-page">
@@ -71,7 +71,7 @@ function ProductSettingsView({ me, product }: { me: Me; product: string }) {
         {d.name}
       </Typography.Title>
       {d.settings.ok && d.settings.value ? (
-        <DescriptorForm doc={d.settings.value} canEdit={d.canEdit} locale={me.locale} timeZone={me.timeZone} onSave={(values, etag) => patch.mutateAsync({ values, etag })} />
+        <DescriptorForm keepAs={`settings:${product}`} doc={d.settings.value} canEdit={d.canEdit} locale={me.locale} timeZone={me.timeZone} onSave={(values, etag) => patch.mutateAsync({ values, etag })} />
       ) : (
         <SourceState result={d.settings} systemName={d.name} onRetry={() => void settings.refetch()} />
       )}

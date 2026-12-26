@@ -1,15 +1,24 @@
 import { useState } from 'react';
 import { Alert, Button, Drawer, Input, Select, Space, Steps, Table, Typography, Upload } from 'antd';
-import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { readCommaCsv } from '../../lib/csvInput';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { useLicenseOptions, useUserMutations, type ImportIssue, type ImportRow } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { errorText } from '../../components/Gated';
+import { pickerText } from '../../components/Loaded';
 import { OperationProgress } from './OperationProgress';
 
 const editable = ['userPrincipalName', 'displayName', 'jobTitle', 'department'] as const;
 
+const shownFields = new Set<string>([...editable, 'licenses', 'password']);
+
 /** Most rows of one import (spec 6.2.3), the same for typed rows and a CSV file. */
 const maxRows = 1000;
+
+const pageSize = 20;
+const pageOf = (index: number) => Math.floor(index / pageSize) + 1;
 
 const emptyRow = (row: number): ImportRow => ({
   row, userPrincipalName: '', displayName: '', givenName: null, familyName: null, jobTitle: null, department: null,
@@ -31,6 +40,8 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
   // Rows typed or changed since the last check must be checked again before adding.
   const [checked, setChecked] = useState(false);
   const licenseOptions = useLicenseOptions();
+  const [page, setPage] = useState(1);
+  const guard = useDiscardGuard(onClose);
 
   const validate = async (body: { csv?: string; rows?: ImportRow[] }) => {
     setError(null);
@@ -39,6 +50,11 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
       setRows(r.rows);
       setIssues(r.issues);
       setChecked(true);
+      if (r.rows.length > 0) guard.changed();
+      // The first problem may be many pages away.
+      const first = r.rows.findIndex((x) => r.issues.some((i) => i.row === x.row));
+      if (first >= 0) setPage(pageOf(first));
+      else if (body.csv !== undefined) setPage(1);
     } catch (e) {
       setError(e);
     }
@@ -47,11 +63,13 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
   const issuesOf = (row: number, field?: string) => issues.filter((i) => i.row === row && (!field || i.field === field));
   const update = (row: number, field: (typeof editable)[number], value: string) => {
     setRows(rows.map((r) => (r.row === row ? { ...r, [field]: value } : r)));
+    guard.changed();
     setChecked(false);
   };
 
   const addRow = () => {
     setRows([...rows, emptyRow(rows.reduce((n, r) => Math.max(n, r.row), 1) + 1)]);
+    setPage(pageOf(rows.length));
     setChecked(false);
   };
 
@@ -66,6 +84,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
   const run = async () => {
     try {
       const op = await m.runImport.mutateAsync(rows);
+      guard.clean();
       setOperationId(op.id);
     } catch (e) {
       setError(e);
@@ -73,19 +92,19 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Drawer open size={960} title={t('users.import.title')} onClose={onClose} destroyOnHidden>
+    <Drawer open size={960} title={t('users.import.title')} onClose={guard.close} destroyOnHidden>
       <Steps size="small" current={rows.length === 0 ? 0 : issues.length > 0 ? 1 : 2} className="ba-steps"
         items={['upload', 'check', 'run'].map((k) => ({ title: t(`users.import.step.${k}`) }))} />
       <Space wrap className="ba-toolbar">
-        <Button icon={<DownloadOutlined />} href="/api/users/import/template">
+        <ExportButton href="/api/users/import/template">
           {t('users.import.template')}
-        </Button>
+        </ExportButton>
         <Upload
           accept=".csv,text/csv"
           maxCount={1}
           showUploadList={false}
           beforeUpload={(file) => {
-            void file.text().then((csv) => validate({ csv }));
+            void readCommaCsv(file).then((csv) => validate({ csv }), () => setError({ code: 'file_unreadable' }));
             return false;
           }}
         >
@@ -108,6 +127,8 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
               placeholder={t('users.import.commonLicenses')}
               value={commonSkus}
               onChange={setCommonSkus}
+              loading={licenseOptions.isPending}
+              notFoundContent={pickerText(t, licenseOptions)}
               options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
             />
             <Button disabled={commonSkus.length === 0} loading={m.validateImport.isPending} onClick={applyCommonLicenses}>
@@ -131,10 +152,23 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
             size="small"
             rowKey="row"
             dataSource={rows}
-            pagination={{ pageSize: 20 }}
+            pagination={{ pageSize, showSizeChanger: false, current: page, onChange: setPage }}
             scroll={{ x: true }}
             columns={[
-              { title: t('users.import.row'), dataIndex: 'row', width: 70 },
+              { title: t('users.import.row'), dataIndex: 'row', width: 70,
+                // Problems in columns this table does not show: named here, or the row could not be found.
+                render: (v: number, r: ImportRow) => (
+                  <Space orientation="vertical" size={0}>
+                    <span>{v}</span>
+                    {issuesOf(r.row)
+                      .filter((i) => !shownFields.has(i.field))
+                      .map((i) => (
+                        <Typography.Text key={`${i.field}:${i.code}`} type="danger">
+                          {t('offboarding.fieldError', { error: t(`error.${i.code}`, { defaultValue: i.code }), field: t(`users.field.${i.field}`, { defaultValue: i.field }) })}
+                        </Typography.Text>
+                      ))}
+                  </Space>
+                ) },
               ...editable.map((f) => ({
                 title: t(`users.import.col.${f}`),
                 key: f,
@@ -144,13 +178,14 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
                     <Space orientation="vertical" size={0}>
                       <Input
                         size="small"
+                        className="ba-cell-input"
                         aria-label={`${t(`users.import.col.${f}`)} ${r.row}`}
                         status={own.length > 0 ? 'error' : undefined}
                         value={(r[f] as string | null) ?? ''}
                         onChange={(e) => update(r.row, f, e.target.value)}
                       />
                       {own.map((i) => (
-                        <Typography.Text key={i.code} type="danger">
+                        <Typography.Text key={i.code} type="danger" className="ba-words">
                           {t(`error.${i.code}`, { defaultValue: i.code })}
                         </Typography.Text>
                       ))}
@@ -179,7 +214,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
                   <Space orientation="vertical" size={0}>
                     <span>{r.password ? t('users.import.passwordSet') : t('users.import.passwordNone')}</span>
                     {issuesOf(r.row, 'password').map((i) => (
-                      <Typography.Text key={i.code} type="danger">
+                      <Typography.Text key={i.code} type="danger" className="ba-words">
                         {t(`error.${i.code}`, { defaultValue: i.code })}
                       </Typography.Text>
                     ))}
@@ -192,6 +227,8 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
                 render: (_: unknown, r: ImportRow) => (
                   <Button size="small" type="link" danger onClick={() => {
                       setRows(rows.filter((x) => x.row !== r.row));
+                      if (rows.length > 1) guard.changed();
+                      else guard.clean();
                       setIssues(issues.filter((x) => x.row !== r.row));
                     }}>
                     {t('users.import.removeRow')}

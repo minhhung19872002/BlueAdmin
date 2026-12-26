@@ -2,6 +2,7 @@ import { App, Card, Select, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import { useIdleTimeout } from "../../api/products";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 
 /** Idle session timeout (A-063): applies to the admin center's own sessions. */
 export function IdleTimeoutCard({ canEdit }: { canEdit: boolean }) {
@@ -18,6 +19,7 @@ export function IdleTimeoutCard({ canEdit }: { canEdit: boolean }) {
       <Typography.Paragraph>
         {t("settings.security.idle.help")}
       </Typography.Paragraph>
+      <Loaded query={idle.get}>
       <Select
         aria-label={t("settings.security.idle.title")}
         className="ba-filter-select"
@@ -44,6 +46,7 @@ export function IdleTimeoutCard({ canEdit }: { canEdit: boolean }) {
           })),
         ]}
       />
+      </Loaded>
     </Card>
   );
 }

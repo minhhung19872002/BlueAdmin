@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError, http, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
+import { reasonText } from "../../lib/reasonText";
 
 interface ResetItem {
   id: string;
@@ -18,14 +19,22 @@ interface ResetItem {
  */
 export function BulkResetPasswordDialog({
   userIds,
+  names,
+  mustChange: keptMustChange = true,
+  onLeave,
   onClose,
 }: {
   userIds: string[];
+  /** Listed when the admin comes back from a fresh sign-in and no longer sees who was picked. */
+  names?: string[];
+  mustChange?: boolean;
+  /** Called just before going to sign in again. */
+  onLeave?: (mustChange: boolean) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const [mustChange, setMustChange] = useState(true);
+  const [mustChange, setMustChange] = useState(keptMustChange);
   const [items, setItems] = useState<ResetItem[] | null>(null);
   const reset = useMutation({
     mutationFn: () =>
@@ -39,9 +48,10 @@ export function BulkResetPasswordDialog({
     try {
       setItems(await reset.mutateAsync());
     } catch (e) {
-      if (e instanceof ApiError && e.code === "reauth_required")
+      if (e instanceof ApiError && e.code === "reauth_required") {
+        onLeave?.(mustChange);
         window.location.assign(signInUrl(undefined, true));
-      else void message.error(errorText(t, e));
+      } else void message.error(errorText(t, e));
     }
   };
 
@@ -66,6 +76,8 @@ export function BulkResetPasswordDialog({
             <OkBtn />
           </>
         )}
+        // Shown only now: a click beside the window must not lose them.
+        mask={{ closable: false }}
         destroyOnHidden
       >
         <div className="ba-print-area">
@@ -106,7 +118,7 @@ export function BulkResetPasswordDialog({
                   </Typography.Text>
                 ) : (
                   <Typography.Text type="danger">
-                    {errorText(t, { code: i.code ?? "source_unavailable" })}
+                    {reasonText(t, i.code ?? "source_unavailable")}
                   </Typography.Text>
                 ),
             },
@@ -131,6 +143,7 @@ export function BulkResetPasswordDialog({
       <Typography.Paragraph>
         {t("users.bulkPw.help", { count: userIds.length })}
       </Typography.Paragraph>
+      {names && <Typography.Paragraph strong>{names.join(", ")}</Typography.Paragraph>}
       <Checkbox
         checked={mustChange}
         onChange={(e) => setMustChange(e.target.checked)}

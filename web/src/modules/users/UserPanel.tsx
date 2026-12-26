@@ -10,6 +10,7 @@ import { ErrorView } from '../../components/Pages';
 import { FittingTabs } from '../../components/FittingTabs';
 import { Fact, Facts } from '../../components/Facts';
 import { GatedButton, errorText } from '../../components/Gated';
+import { Loaded } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
@@ -21,6 +22,7 @@ import { AddressesDialog } from './AddressesDialog';
 import { ContactInfoDrawer, profileFields, profileValue } from './ContactInfoDrawer';
 import { RenameDialog } from './RenameDialog';
 import { UserGroupsDialog } from './UserGroupsDialog';
+import { useKeptForm } from '../../components/KeptForm';
 import { UserRolesDialog } from './UserRolesDialog';
 import { ApiError, signInUrl } from '../../api/client';
 
@@ -39,7 +41,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
       (e: unknown) => void message.error(errorText(t, e)),
     );
   return (
-    <Drawer open size={760} onClose={onClose} title={d?.user.displayName ?? t('app.loading')} destroyOnHidden>
+    <Drawer open size={760} onClose={onClose} title={d?.user.displayName ?? t(user.isError ? 'error.title' : 'app.loading')} destroyOnHidden>
       {user.isPending && <Spin />}
       {user.isError && <ErrorView error={user.error} onRetry={() => void user.refetch()} />}
       {d && (
@@ -47,7 +49,8 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
           <Space wrap className="ba-gap">
             <UserPhoto me={me} user={d.user} />
             <Typography.Text type="secondary">{d.user.userPrincipalName}</Typography.Text>
-            {d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
+            {/* A room or shared mailbox never signs in. */}
+            {d.user.accountType === 'RESOURCE' ? null : d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
             <Tag>{t(`users.type.${d.user.accountType}`, { defaultValue: d.user.accountType })}</Tag>
             {marked && <Tag color="processing">{t('users.priority.tag')}</Tag>}
             {priority.canEdit && (
@@ -138,6 +141,17 @@ function UserActions({ me, detail, onDeleted }: { me: Me; detail: UserDetail; on
   const resource = u.accountType === 'RESOURCE';
   if (!writable && !securable) return null;
 
+  // The Microsoft 365 admin center asks too: a blocked person is locked out of every product at once. Unblocking needs no question.
+  const confirmBlock = () =>
+    modal.confirm({
+      title: t('users.blockTitle', { name: u.displayName }),
+      content: t('users.blockBody'),
+      okText: t('users.block'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: () => run(m.block.mutateAsync(u.id)),
+    });
+
   const confirmDelete = () =>
     modal.confirm({
       title: t('users.deleteTitle', { name: u.displayName }),
@@ -168,7 +182,7 @@ function UserActions({ me, detail, onDeleted }: { me: Me; detail: UserDetail; on
             icon={u.accountEnabled ? <StopOutlined /> : <UnlockOutlined />}
             capability={caps.data?.[u.accountEnabled ? 'block' : 'unblock']}
             disabled={self}
-            onClick={() => void run((u.accountEnabled ? m.block : m.unblock).mutateAsync(u.id))}
+            onClick={() => (u.accountEnabled ? void confirmBlock() : void run(m.unblock.mutateAsync(u.id)))}
           >
             {t(u.accountEnabled ? 'users.block' : 'users.unblock')}
           </GatedButton>
@@ -196,9 +210,16 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
   const caps = useCapabilities();
   const m = useUserMutations();
   const run = useRun();
-  const [open, setOpen] = useState<'groups' | 'roles' | 'rename' | 'addresses' | 'contact'>();
-  const close = () => setOpen(undefined);
   const u = detail.user;
+  // Giving a role asks for a fresh sign-in: the dialog opens again with the role that was chosen, for the same person only.
+  const roleDraft = useKeptForm<{ userId: string; role: string }>('user-role');
+  const mayGiveRoles = detail.roles.ok && can(me, 'RolesWrite') && u.id !== me.sub;
+  const [resumed, setResumed] = useState(mayGiveRoles && roleDraft.kept?.userId === u.id);
+  const [open, setOpen] = useState<'groups' | 'roles' | 'rename' | 'addresses' | 'contact' | undefined>(resumed ? 'roles' : undefined);
+  const close = () => {
+    setOpen(undefined);
+    setResumed(false);
+  };
   const name = u.displayName ?? u.userPrincipalName;
   const writable = canOnUser(me, 'UsersWrite', u);
   const securable = canOnUser(me, 'UsersResetPassword', u);
@@ -308,9 +329,7 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
           <Fact
             label={t('users.panel.roles')}
             action={
-              detail.roles.ok &&
-              can(me, 'RolesWrite') &&
-              !self && (
+              mayGiveRoles && (
                 <Button {...link} onClick={() => setOpen('roles')}>
                   {t('users.panel.manageRoles')}
                 </Button>
@@ -318,7 +337,8 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
             }
           >
             {detail.roles.ok ? (
-              (detail.roles.value ?? []).map((r) => t(`roles.name.${r.role}`, { defaultValue: r.role })).join(', ') || t('users.panel.noRoles')
+              // A role given for one unit only says so: the same role may be held for the whole organization too.
+              [...new Set((detail.roles.value ?? []).map((r) => t(`roles.name.${r.role}`, { defaultValue: r.role }) + (r.scope === 'ORG_UNIT' ? ` (${t('groups.unit')})` : '')))].join(', ') || t('users.panel.noRoles')
             ) : (
               <SourceState result={detail.roles} systemName={t('systems.ID')} onRetry={onRetry} />
             )}
@@ -358,7 +378,17 @@ function AccountTab({ me, detail, onRetry, onSignIns }: { me: Me; detail: UserDe
       {open === 'rename' && <RenameDialog userId={u.id} name={u.displayName} upn={u.userPrincipalName} onClose={close} />}
       {open === 'addresses' && <AddressesDialog user={u} onClose={close} />}
       {open === 'groups' && <UserGroupsDialog userId={u.id} userName={name} groups={detail.groups.value ?? []} onClose={close} />}
-      {open === 'roles' && <UserRolesDialog userId={u.id} userName={name} held={detail.roles.value ?? []} onClose={close} />}
+      {open === 'roles' && (
+        <UserRolesDialog
+          userId={u.id}
+          userName={name}
+          held={detail.roles.value ?? []}
+          kept={resumed ? roleDraft.kept?.role : undefined}
+          notice={resumed && roleDraft.notice}
+          onLeave={(role) => roleDraft.keep({ userId: u.id, role })}
+          onClose={close}
+        />
+      )}
       {open === 'contact' && <ContactInfoDrawer user={u} etag={detail.eTag ?? ''} onClose={close} />}
     </Space>
   );
@@ -371,7 +401,8 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   const provisioning = useProvisioning(can(me, 'UsersRead') ? detail.user.id : null, true);
   const m = useUserMutations();
   const assigned = new Set((detail.licenses.value ?? []).map((l) => l.sku));
-  const writable = can(me, 'LicensesWrite') && detail.user.accountType !== 'RESOURCE';
+  // Without the person's licenses every switch would look off, and could be turned "on" again.
+  const writable = detail.licenses.ok && can(me, 'LicensesWrite') && detail.user.accountType !== 'RESOURCE';
 
   const toggle = async (sku: string, assign: boolean) => {
     try {
@@ -385,9 +416,11 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
   return (
     <Space orientation="vertical" className="ba-full" size="large">
       {!detail.licenses.ok && <SourceState result={detail.licenses} systemName={t('systems.ID')} onRetry={onRetry} />}
-      {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} />}
+      {options.data && !options.data.seats.ok && <SourceState result={options.data.seats} systemName={t('systems.ID')} onRetry={() => void options.refetch()} />}
+      <Loaded query={options}>
       <List
         bordered
+        loading={options.isPending}
         dataSource={options.data?.options ?? []}
         renderItem={(o) => {
           const license = (detail.licenses.value ?? []).find((l) => l.sku === o.sku);
@@ -432,12 +465,15 @@ function LicensesTab({ me, detail, onRetry }: { me: Me; detail: UserDetail; onRe
           );
         }}
       />
+      </Loaded>
       {can(me, 'UsersRead') && (
         <>
           <Typography.Title level={3} className="ba-h3">
             {t('users.provisioning.title')}
           </Typography.Title>
-          <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+          <Loaded query={provisioning}>
+            <ProvisioningList data={provisioning.data} loading={provisioning.isLoading} />
+          </Loaded>
         </>
       )}
     </Space>
@@ -454,7 +490,7 @@ function ResourceFields({ userId, etag, resource, writable }: { userId: string; 
     const changes: Record<string, string | number | null> = {};
     if (room && v.capacity != null && v.capacity !== resource.capacity) changes.capacity = v.capacity;
     if ((v.location ?? '') !== (resource.location ?? '')) changes.location = v.location ?? '';
-    if (Object.keys(changes).length === 0) return;
+    if (Object.keys(changes).length === 0) return void message.info(t('error.no_changes'));
     try {
       await m.update.mutateAsync({ id: userId, etag, changes });
       void message.success(t('common.saved'));
@@ -467,8 +503,12 @@ function ResourceFields({ userId, etag, resource, writable }: { userId: string; 
       <Typography.Paragraph strong>{t(`resources.kinds.${resource.kind}`, { defaultValue: resource.kind })}</Typography.Paragraph>
       <div className="ba-form-grid">
         {room && (
-          <Form.Item name="capacity" label={t('resources.capacity')}>
-            <InputNumber min={1} max={100000} />
+          <Form.Item
+            name="capacity"
+            label={t('resources.capacity')}
+            rules={resource.capacity == null ? [] : [{ required: true, message: t('resources.capacityKept', { now: resource.capacity }) }]}
+          >
+            <InputNumber min={1} max={100000} precision={0} />
           </Form.Item>
         )}
         <Form.Item name="location" label={t('resources.location')}>

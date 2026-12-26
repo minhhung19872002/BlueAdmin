@@ -118,7 +118,7 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
                 await nav.WaitForAsync();
                 (await AdminFlowsE2ETests.SeriousAxeViolationsAsync(page)).Should().BeEmpty($"WCAG 2.1 AA with the menu drawer open at {width} px");
                 await nav.GetByRole(AriaRole.Menuitem, new() { Name = vi ? "Trang chủ" : "Home" }).ClickAsync();
-                await page.WaitForURLAsync(fx.BaseUrl + "/");
+                await PageWaits.UrlAsync(page, fx.BaseUrl + "/");
                 await nav.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
             }
             else if (width < 992)
@@ -136,6 +136,67 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
                 (await page.EvaluateAsync<int>("document.querySelector('h1').getBoundingClientRect().left")).Should().BeLessThan(120, "the page takes the room of the folded menu");
                 await page.GetByRole(AriaRole.Button, new() { Name = "Expand navigation" }).ClickAsync();
             }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>Words cut in two by the end of a table cell's line, ratings on several lines, and card titles that end in "…".</summary>
+    private const string CutTextScript = """
+        () => {
+          const cut = [];
+          for (const cell of document.querySelectorAll('.ba-table-scroll .ant-table-cell')) {
+            const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+              for (const m of n.data.matchAll(/[\p{L}\p{M}]{2,}/gu)) {
+                const r = document.createRange();
+                r.setStart(n, m.index);
+                r.setEnd(n, m.index + m[0].length);
+                if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) cut.push(`word broken: ${m[0]}`);
+              }
+            }
+          }
+          for (const el of document.querySelectorAll('.ant-card-head-title')) {
+            for (const x of [el, ...el.querySelectorAll('*')]) if (x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0) cut.push(`title cut: ${el.textContent}`);
+          }
+          for (const r of document.querySelectorAll('.ant-table-cell .ant-rate')) if (new Set([...r.children].map((x) => Math.round(x.getBoundingClientRect().top))).size > 1) cut.push('stars under each other');
+          return [...new Set(cut)];
+        }
+        """;
+
+    [Fact]
+    public async Task A_phone_shows_whole_words_in_tables_and_whole_card_titles()
+    {
+        var page = await fx.SignInAsync(fx.VietnameseAdmin, 375, 812);
+        try
+        {
+            var cut = new List<string>();
+            foreach (var path in new[] { "/recommendations", "/health", "/health/feedback", "/security", "/reports/adoption" })
+            {
+                await page.GotoAsync(fx.BaseUrl + path);
+                await PageWaits.HeadingAsync(page, path, fx.ServerLog);
+                await PageWaits.IdleAsync(page, path, fx.ServerLog);
+                foreach (var c in await page.EvaluateAsync<string[]>(CutTextScript)) cut.Add($"{path}: {c}");
+            }
+            cut.Should().BeEmpty($"words and titles are whole; found: {string.Join("; ", cut)}");
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public async Task The_services_filter_of_the_audit_log_has_room_for_a_choice()
+    {
+        var page = await fx.SignInAsync(fx.GlobalAdmin, 1366, 768);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/reports/audit");
+            var box = await page.Locator(".ant-form-item").Filter(new() { HasText = "Services" }).Locator(".ant-select").BoundingBoxAsync();
+            box!.Width.Should().BeGreaterThan(150);
         }
         finally
         {

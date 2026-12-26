@@ -18,9 +18,11 @@ Việc nền (Hangfire, lược đồ `jobs` trong PostgreSQL) chạy trong `api
    `redirectUris = https://<BA_SITE>/signin-oidc`, `backchannelLogoutUri = https://<BA_SITE>/blueid/backchannel-logout`,
    `eventEndpoint = https://<BA_SITE>/blueid/events`.
 2. **Khoá riêng** của client (EC P-256, PKCS#8), chỉ ở máy chủ:
-   `openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out deploy/secrets/blueadmin-client.key.pem`.
+   `openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out deploy/secrets/blueadmin-client.key.pem`,
+   rồi `chmod 700 deploy/secrets && chmod 644 deploy/secrets/blueadmin-client.key.pem`: `openssl` tạo tệp 600, còn `api` không chạy bằng root
+   nên không đọc được (log `Access to the path '/run/secrets/blueadmin_client_key' is denied`); thư mục 700 giữ khoá khỏi người dùng khác.
    Đưa JWK công khai (kid = `BA_BLUEID_KEYID`) cho người vận hành BlueID. Tệp được gắn vào container như Docker secret.
-3. `cp deploy/.env.example deploy/.env` và điền. `deploy/.env`, `deploy/secrets/`, `deploy/ca/*.crt` **không** commit.
+3. `cp deploy/.env.example deploy/.env` và điền. `BA_DB_PASSWORD` chỉ gồm chữ và số (`openssl rand -hex 24`); PostgreSQL chỉ nhận nó ở lần chạy đầu. `deploy/.env`, `deploy/secrets/`, `deploy/ca/*.crt` **không** commit.
 4. Biến `GITHUB_PACKAGES_TOKEN` (read:packages) khi build: được truyền như BuildKit secret, không nằm trong lớp ảnh nào.
 5. Thông báo đẩy (D20) không cần cấu hình; `api` phải ra được Internet cổng 443 tới `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `*.push.apple.com`. Đổi khoá client (bước 2) thì quản trị viên bật lại thông báo trên thiết bị của họ.
 
@@ -75,8 +77,8 @@ Chứng chỉ riêng chỉ được thêm làm gốc tin cậy (`BA_BLUEID__CAFI
 | `BA_SMTPHOST`, `BA_SMTPPORT`, `BA_MAILFROM` | Thư sự cố, tóm tắt, trả lời hỗ trợ; trống = không gửi (giao diện báo rõ) |
 | Sản phẩm | `BA_PRODUCTS__0__KEY`, `__NAME`, `__RESOURCE`, `__SCOPE`, `__BASEURL`, `__ADMINCENTERURL`, `__SKUS__0` … trong `deploy/products.env` (chép từ `products.env.example`, không đưa vào git; compose nạp nếu có) |
 | Cổng thanh toán (D17) | `BA_BILLING__BASEURL`, `__RESOURCE`, `__SCOPE` (mặc định `billing.admin`), `__PORTALNAME` — hợp đồng `docs/07-hop-dong-thanh-toan.md`; đặt trong `deploy/products.env`. Trống = trang hoá đơn báo "Chưa cấu hình" |
-| `BA_JOBSENABLED` | `false` tắt việc nền ở một bản `api` |
-| `BA_ALLOWNEWERSCHEMA` | `true` cho ảnh cũ chạy trên CSDL đã được bản mới migrate (mục 6); mặc định tắt |
+| `BA_JOBSENABLED` | `false` tắt việc nền ở một bản `api` (đặt trong `deploy/.env`) |
+| `BA_ALLOWNEWERSCHEMA` | `true` cho ảnh cũ chạy trên CSDL đã được bản mới migrate (mục 6); đặt trong `deploy/.env`; mặc định tắt |
 
 ### Script gọi API quản trị (A-009)
 
@@ -98,7 +100,8 @@ thì phần đọc/ghi danh bạ (người dùng, nhóm, thành viên) báo "ch�
 - Chỉ PostgreSQL cần sao lưu (nhật ký thao tác có chuỗi băm, yêu cầu hỗ trợ và tệp đính kèm, bài thông báo, sự cố, tuỳ chọn).
   `deploy/upgrade.sh backup` sao lưu vào `deploy/backups/` và đọc lại thử bản sao lưu; bằng tay:
   `docker compose -f deploy/docker-compose.yml exec postgres pg_dump -U blueadmin -Fc blueadmin > blueadmin-$(date +%F).dump`.
-- Khôi phục: `pg_restore -U blueadmin -d blueadmin --clean` vào container mới rồi khởi động `api`.
+- Khôi phục bằng tay: dừng `api`, chạy `docker compose … exec -T postgres pg_restore -U blueadmin -d blueadmin --clean --if-exists --exit-on-error < <tệp>.dump`
+  vào container mới (thiếu `--if-exists` thì báo hàng trăm lỗi "does not exist" và mã 1 dù dữ liệu vào đủ), rồi khởi động `api`.
 - Sau khôi phục, kiểm chuỗi nhật ký: `GET /api/audit/verify` (quản trị viên có quyền đọc nhật ký).
 - Valkey không cần sao lưu. Khoá bảo vệ dữ liệu (cookie) nằm trong Valkey: mất thì mọi người đăng nhập lại.
 
@@ -109,12 +112,15 @@ Dùng `deploy/upgrade.sh` (đọc `deploy/.env`; thêm tệp compose bằng `BA_
 ```bash
 git pull
 deploy/upgrade.sh check      # chỉ kiểm, không đổi gì: cấu hình compose, khoá client, postgres, chỗ trống cho sao lưu, GITHUB_PACKAGES_TOKEN
-deploy/upgrade.sh upgrade    # giữ ảnh đang chạy (blueadmin/api:pre-<mốc>), sao lưu, build --pull, in migration sẽ áp, chạy, chờ /healthz
+deploy/upgrade.sh upgrade    # giữ ảnh đang dùng (blueadmin/api:pre-<mốc>), build --pull, in migration sẽ áp, sao lưu, chạy, chờ /healthz
 deploy/upgrade.sh list       # các mốc: bản sao lưu và ảnh giữ lại
-deploy/upgrade.sh rollback <mốc>   # dừng api, khôi phục bản sao lưu của mốc, chạy ảnh giữ ở mốc, chờ /healthz
+deploy/upgrade.sh rollback <mốc>   # khôi phục bản sao lưu của mốc, chạy ảnh giữ ở mốc, chờ /healthz
 ```
 
 - Sao lưu nằm ở `deploy/backups/blueadmin-<mốc>.dump` (đọc lại **hết tệp** bằng `pg_restore -f -` trước khi đi tiếp, ghi lại tối đa ba lần); dọn tay khi không cần.
+- Hỏng trước bước chạy (build, đọc CSDL, sao lưu): `api` cũ vẫn chạy và `BA_IMAGE` vẫn trỏ ảnh cũ. Hỏng sau đó: `rollback <mốc>` như script in ra.
+- `rollback` khôi phục vào CSDL tạm `blueadmin_restore` rồi mới đổi chỗ, nên khôi phục hỏng thì bản đang chạy còn nguyên; cần chỗ trống cho thêm một bản CSDL.
+- Script chỉ tạo lại `api`. Bản mới có đổi `deploy/Caddyfile` thì chạy thêm `docker compose … restart caddy`; đổi `docker-compose.yml` thì `… up -d`.
 - Migration chạy khi `api` khởi động. Trước khi chạy, script in báo cáo chỉ đọc
   `docker compose … run --rm --no-deps api migrations` → `{"known", "applied", "pending", "unknown"}`.
 - **Ảnh cũ trên lược đồ mới bị chặn**: nếu CSDL có migration mà ảnh không biết (quay lui mà không khôi phục bản sao lưu), `api`
@@ -129,6 +135,18 @@ deploy/upgrade.sh rollback <mốc>   # dừng api, khôi phục bản sao lưu c
   4. `upgrade` lần hai → lại đúng một migration chờ, chạy tốt.
   5. Thêm một migration "của bản mới hơn" vào CSDL → `api` từ chối khởi động với thông báo trên, `migrations` trả mã 3; gỡ dòng đó → `api` tự lên lại.
   Lỗi tìm được khi diễn tập và đã sửa: `BA_CLIENT_KEY_FILE` dạng `D:/…` bị coi là đường dẫn tương đối.
+- Diễn tập (2026-12-26, máy tạm, chỉ dữ liệu thử; **gói BlueID thay thế và BlueID giả**, không phải bản thật): `main` (22 migration) →
+  `agent/round2` (24 migration).
+  - Cài mới; nạp 50 yêu cầu hỗ trợ kèm tệp, 5 sự cố, tuỳ chọn, thư tóm tắt, 120 dòng nhật ký (3 chuỗi). `upgrade` báo đúng hai migration chờ;
+    dữ liệu cũ giữ nguyên (so mã băm từng bảng), ba chuỗi nhật ký nguyên vẹn, chỉ sự cố hẹn giờ trong tương lai chưa xoá có `notice_pending`.
+  - `upgrade` lần hai: không còn migration chờ. `rollback`: về đúng 22 migration và dữ liệu trước nâng cấp. Ảnh cũ trên lược đồ mới: bị chặn, `migrations` trả mã 3;
+    với `BA_ALLOWNEWERSCHEMA=true` thì chạy. `Down()` của hai migration rồi `Up()` lại: dữ liệu nguyên vẹn, ảnh cũ chạy được ở lược đồ đã hạ.
+  - Cố ý làm hỏng: build lỗi, ảnh mới không khoẻ, sai mật khẩu CSDL, sai/không đọc được khoá, đầy đĩa sao lưu, bản sao lưu cụt, khôi phục hỏng giữa chừng, postgres tắt,
+    thiếu `.env` hay biến bắt buộc: đều có thông báo rõ và bản cũ còn chạy hoặc quay lui được.
+  - Đã sửa: hỏng trước bước chạy để lại `latest` trỏ ảnh mới; không in lý do; khôi phục hỏng làm mất CSDL đang chạy; `api` đang dừng thì không giữ ảnh;
+    chờ `/healthz` cần Caddy của stack nên luôn báo hỏng với `docker-compose.vm.yml`; `BA_ALLOWNEWERSCHEMA`, `BA_JOBSENABLED` trong `.env` không tới `api`;
+    bản sao lưu dở vẫn có trong `list`; Caddy còn trả 503 tới 15 giây sau khi `api` đã lên (nay khoảng 3 giây); đọc sai `.env` có dấu nháy hay xuống dòng kiểu Windows.
+  - Phép thử script, không cần Docker: `bash tests/deploy/upgrade.test.sh`.
 
 ### Bản thật trên máy dùng chung BlueStar (2026-12-14)
 

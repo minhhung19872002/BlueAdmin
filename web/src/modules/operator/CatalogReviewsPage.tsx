@@ -15,11 +15,14 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useCatalogReviews,
   useDecideCatalogReview,
   type CatalogReview,
 } from "../../api/apps";
+import { changedFrom } from "../../lib/catalogChange";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { errorText } from "../../components/Gated";
 import { Fact, Facts } from "../../components/Facts";
 import { ErrorView } from "../../components/Pages";
@@ -80,20 +83,24 @@ export function CatalogReviewsPage() {
 }
 
 function ReviewCard({ r }: { r: CatalogReview }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment } = useWhen();
   const { message, modal } = App.useApp();
   const decide = useDecideCatalogReview();
   const [rejecting, setRejecting] = useState(false);
   const p = r.previous;
-  const changed = (now: unknown, before: unknown) =>
-    p !== null &&
-    before !== null &&
-    before !== undefined &&
-    JSON.stringify(now) !== JSON.stringify(before) ? (
-      <Tag color="warning">
-        {t("catalogReview.changed", { before: String(before) })}
-      </Tag>
-    ) : null;
+  const tag = (before: string | undefined) =>
+    before !== undefined && (
+      <Tag color="warning">{t("catalogReview.changed", { before })}</Tag>
+    );
+  const changed = (
+    now: string | string[] | null,
+    before: string | string[] | null | undefined,
+    optional = false,
+  ) => {
+    const was = p === null ? undefined : changedFrom(now, before, optional);
+    return tag(was === null ? t("common.none") : was?.toString());
+  };
   const approve = () =>
     modal.confirm({
       title: t("catalogReview.approveConfirm", { name: r.application }),
@@ -139,16 +146,18 @@ function ReviewCard({ r }: { r: CatalogReview }) {
       )}
       <Facts>
         <Fact label={t("apps.external.publisher")}>
-          {r.publisher}
+          {r.publisher} {changed(r.publisher, p?.publisher)}
         </Fact>
         <Fact label={t("catalogReview.name")}>
           {r.application} {changed(r.application, p?.application)}
         </Fact>
         <Fact label={t("apps.listing.description")}>
-          {r.description ?? "—"} {changed(r.description, p?.description)}
+          {r.description ?? "—"} {changed(r.description, p?.description, true)}
         </Fact>
         <Fact label={t("apps.catalog.category")}>
-          {t(`apps.catalog.categories.${r.category}`)}
+          {t(`apps.catalog.categories.${r.category}`)}{" "}
+          {changed(r.category, p?.category) &&
+            tag(t(`apps.catalog.categories.${p?.category}`))}
         </Fact>
         <Fact label={t("apps.catalog.permissions")}>
           {r.scopes.join(", ")} {changed(r.scopes, p?.scopes)}
@@ -157,16 +166,16 @@ function ReviewCard({ r }: { r: CatalogReview }) {
           {r.redirectUris.join(", ")} {changed(r.redirectUris, p?.redirectUris)}
         </Fact>
         <Fact label={t("apps.catalog.homepage")}>
-          {r.homepageUrl ?? "—"}
+          {r.homepageUrl ?? "—"} {changed(r.homepageUrl, p?.homepageUrl, true)}
         </Fact>
         <Fact label={t("apps.catalog.privacy")}>
-          {r.privacyUrl ?? "—"}
+          {r.privacyUrl ?? "—"} {changed(r.privacyUrl, p?.privacyUrl, true)}
         </Fact>
         <Fact label={t("apps.catalog.terms")}>
-          {r.termsUrl ?? "—"}
+          {r.termsUrl ?? "—"} {changed(r.termsUrl, p?.termsUrl, true)}
         </Fact>
         <Fact label={t("catalogReview.submitted")}>
-          {new Date(r.submittedAt).toLocaleString(i18n.language)}
+          {moment(r.submittedAt)}
         </Fact>
         {r.reviewReason && (
           <Fact label={t("catalogReview.reason")}>
@@ -202,8 +211,10 @@ function Reject({ r, onClose }: { r: CatalogReview; onClose: () => void }) {
   const { message } = App.useApp();
   const decide = useDecideCatalogReview();
   const [form] = Form.useForm<{ reason: string }>();
+  const guard = useDiscardGuard(onClose);
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     decide
       .mutateAsync({
         applicationId: r.applicationId,
@@ -214,7 +225,7 @@ function Reject({ r, onClose }: { r: CatalogReview; onClose: () => void }) {
       .then(
         () => {
           void message.success(t("catalogReview.rejected"));
-          onClose();
+          guard.done();
         },
         (e: unknown) => void message.error(errorText(t, e)),
       );
@@ -223,13 +234,13 @@ function Reject({ r, onClose }: { r: CatalogReview; onClose: () => void }) {
     <Modal
       open
       title={t("catalogReview.rejectTitle", { name: r.application })}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("catalogReview.reject")}
       okButtonProps={{ danger: true }}
       confirmLoading={decide.isPending}
     >
-      <Form form={form} layout="vertical">
+      <Form form={form} layout="vertical" onValuesChange={guard.changed}>
         <Form.Item
           name="reason"
           label={t("catalogReview.reasonLabel")}

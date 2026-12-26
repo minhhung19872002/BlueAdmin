@@ -11,15 +11,18 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DownloadOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import {
   useContacts,
   type ContactValues,
   type MailContact,
 } from "../../api/contacts";
+import { ExportButton } from "../../components/ExportButton";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { ContactImport } from "./ContactImport";
 
 const textFields = [
@@ -47,8 +50,8 @@ export function ContactsPage() {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const c = useContacts(search, cursors[cursors.length - 1]);
   const [editing, setEditing] = useState<MailContact | "new" | null>(null);
+  const guard = useDiscardGuard(() => setEditing(null));
   const [importing, setImporting] = useState(false);
-  const [form] = Form.useForm<ContactValues>();
   const data = c.list.data;
   const canEdit = data?.canEdit === true;
 
@@ -81,8 +84,10 @@ export function ContactsPage() {
           });
       }
       void message.success(t("contacts.saved", { name: clean.displayName }));
-      setEditing(null);
+      guard.done();
     } catch (e) {
+      // Changed by someone else: opening the contact again then shows the latest.
+      if (editing !== "new") void c.list.refetch();
       void message.error(errorText(t, e));
     }
   };
@@ -122,12 +127,11 @@ export function ContactsPage() {
             {t("contacts.import.title")}
           </Button>
         )}
-        <Button
-          icon={<DownloadOutlined />}
+        <ExportButton
           href={`/api/contacts/export${search ? `?search=${encodeURIComponent(search)}` : ""}`}
         >
           {t("contacts.export")}
-        </Button>
+        </ExportButton>
       </Space>
         <Input.Search
           className="ba-search-inline"
@@ -153,6 +157,7 @@ export function ContactsPage() {
           onRetry={() => void c.list.refetch()}
         />
       )}
+      <Loaded query={c.list}>
       {/* A focusable, named scroll region: the table can be wider than a phone and is then scrolled by keyboard too. */}
       <div
         className="ba-table-scroll"
@@ -162,9 +167,10 @@ export function ContactsPage() {
       >
         <Table<MailContact>
           rowKey="id"
-          loading={c.list.isPending}
+          loading={c.list.isPending || c.list.isPlaceholderData}
           dataSource={data?.contacts.value ?? []}
-          locale={{ emptyText: t("contacts.empty") }}
+          // Nothing is claimed when BlueMail did not answer (said above).
+          locale={{ emptyText: data && !data.contacts.ok ? "–" : t("contacts.empty") }}
           pagination={false}
           columns={[
             { title: t("users.col.displayName"), dataIndex: "displayName" },
@@ -211,6 +217,7 @@ export function ContactsPage() {
           ]}
         />
       </div>
+      </Loaded>
       <Space className="ba-toolbar">
         <Button
           disabled={cursors.length < 2}
@@ -219,7 +226,7 @@ export function ContactsPage() {
           {t("contacts.previous")}
         </Button>
         <Button
-          disabled={!data?.nextCursor}
+          disabled={!data?.nextCursor || c.list.isPlaceholderData}
           onClick={() =>
             data?.nextCursor && setCursors([...cursors, data.nextCursor])
           }
@@ -236,15 +243,16 @@ export function ContactsPage() {
               ? t("contacts.add")
               : t("contacts.editName", { name: editing.displayName })
           }
-          onClose={() => setEditing(null)}
+          onClose={guard.close}
           destroyOnHidden
         >
+          {/* No shared form instance: it would keep the contact edited before and save it into this one. */}
           <Form<ContactValues>
-            form={form}
             layout="vertical"
             initialValues={
               editing === "new" ? { hiddenFromDirectory: false } : editing
             }
+            onValuesChange={guard.changed}
             onFinish={(v) => void save(v)}
           >
             <Form.Item
@@ -293,7 +301,7 @@ export function ContactsPage() {
               >
                 {t("common.save")}
               </Button>
-              <Button onClick={() => setEditing(null)}>
+              <Button onClick={guard.close}>
                 {t("home.cancel")}
               </Button>
             </Space>

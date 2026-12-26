@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Tooltip, Typography } from 'antd';
 import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useWhen } from "../../app/when";
+import { useNavigate, useParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import { can, type Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
 import { ServicePlans } from '../../components/ServicePlans';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { GroupMail } from './GroupMail';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
+import { Loaded } from '../../components/Loaded';
+import { MemberPages } from '../../components/MemberPages';
 import { SourceState } from '../../components/SourceState';
 import { Fact, Facts } from '../../components/Facts';
 import { FittingTabs } from '../../components/FittingTabs';
@@ -17,6 +21,7 @@ import { GatedButton, errorText } from '../../components/Gated';
 import { UserPicker } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
+import { useAddLink } from '../../lib/useAddLink';
 
 const types = ['', 'SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION', 'DYNAMIC'];
 
@@ -28,10 +33,8 @@ export function GroupsPage({ me }: { me: Me }) {
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const [params] = useSearchParams();
-  // ?add=1 opens the form directly (home quick actions, A-008).
-  const [creating, setCreating] = useState(params.get('add') === '1');
-  // Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center, docs/11 M-108): one list, no paging.
+  const [creating, setCreating] = useAddLink();
+  // Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center, docs/11 M-108).
   const [ownerless, setOwnerless] = useState(false);
   const list = useGroups(type, search, cursors[cursors.length - 1], ownerless);
   const data = list.data;
@@ -58,9 +61,18 @@ export function GroupsPage({ me }: { me: Me }) {
         <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>
           {t('groups.add')}
         </GatedButton>
-        <Button icon={<DownloadOutlined />} href={`/api/groups/export?${new URLSearchParams({ type, search }).toString()}`}>
-          {t('groups.export')}
-        </Button>
+        {ownerless ? (
+          // The file always lists every group of the type and search: it would not match the list on screen.
+          <Tooltip title={t('groups.exportOwnerless')}>
+            <Button icon={<DownloadOutlined />} disabled>
+              {t('groups.export')}
+            </Button>
+          </Tooltip>
+        ) : (
+          <ExportButton href={`/api/groups/export?${new URLSearchParams({ type, search }).toString()}`}>
+            {t('groups.export')}
+          </ExportButton>
+        )}
         <label className="ba-switch-label">
           <Switch
             size="small"
@@ -76,6 +88,7 @@ export function GroupsPage({ me }: { me: Me }) {
       </Space>
         <Input.Search
           allowClear
+          maxLength={200}
           className="ba-search-inline"
           placeholder={t('groups.search')}
           aria-label={t('groups.search')}
@@ -86,6 +99,8 @@ export function GroupsPage({ me }: { me: Me }) {
         />
       </div>
       {data && !data.groups.ok && <SourceState result={data.groups} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <Loaded query={list}>
+      {(!data || data.groups.ok) && (
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.groups.active')}>
       <Table<Group>
         rowKey="id"
@@ -108,15 +123,17 @@ export function GroupsPage({ me }: { me: Me }) {
         ]}
       />
       </div>
+      )}
+      </Loaded>
       <Space className="ba-pager">
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
           {t('common.previous')}
         </Button>
-        <Button disabled={!data?.nextCursor} onClick={() => setCursors([...cursors, data!.nextCursor])}>
+        <Button disabled={list.isPlaceholderData || !data?.nextCursor} onClick={() => setCursors([...cursors, data!.nextCursor])}>
           {t('common.next')}
         </Button>
       </Space>
-      {id && <GroupPanel me={me} id={id} onClose={() => navigate('/groups')} />}
+      {id && <GroupPanel key={id} me={me} id={id} onClose={() => navigate('/groups')} />}
       {creating && (
         <CreateGroupDrawer
           inUnits={!can(me, 'GroupsWrite')}
@@ -134,7 +151,8 @@ export function GroupsPage({ me }: { me: Me }) {
 function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { message, modal } = App.useApp();
-  const group = useGroup(id);
+  const [pages, setPages] = useState<(string | null)[]>([null]);
+  const group = useGroup(id, pages[pages.length - 1]);
   const members = useGroupMembers();
   const admin = useGroupAdmin();
   // Licenses are given for the whole organization: an admin of some units does not see them.
@@ -157,6 +175,21 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
     } catch (e) {
       void message.error(errorText(t, e));
     }
+  };
+
+  // Turning a license off takes it from everyone in the group at once: that is asked first.
+  const setLicense = (sku: string, name: string, assign: boolean) => {
+    const run = () => admin.license.mutateAsync({ id, sku, assign }).catch(fail);
+    if (assign) void run();
+    else
+      modal.confirm({
+        title: t('groups.removeLicenseTitle', { license: name, name: d?.group.displayName ?? '' }),
+        content: t('groups.removeLicenseBody'),
+        okText: t('groups.removeMember'),
+        okButtonProps: { danger: true },
+        cancelText: t('home.cancel'),
+        onOk: run,
+      });
   };
 
   return (
@@ -257,6 +290,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                       </Button>
                     </Space.Compact>
                   )}
+                  {d.owners.ok && (
                   <List
                     bordered
                     size="small"
@@ -267,9 +301,17 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                         actions={
                           d.capabilities.owners.available
                             ? [
-                                <Button key="r" size="small" type="link" danger onClick={() => void admin.removeOwner.mutateAsync({ id, userId: o.id }).catch(fail)}>
-                                  {t('groups.removeMember')}
-                                </Button>,
+                                <Popconfirm
+                                  key="r"
+                                  title={t('groups.removeOwnerConfirm', { name: o.displayName ?? o.id })}
+                                  okText={t('groups.removeMember')}
+                                  cancelText={t('home.cancel')}
+                                  onConfirm={() => admin.removeOwner.mutateAsync({ id, userId: o.id }).catch(fail)}
+                                >
+                                  <Button size="small" type="link" danger aria-label={t('orgUnits.removeName', { name: o.displayName ?? o.id })}>
+                                    {t('groups.removeMember')}
+                                  </Button>
+                                </Popconfirm>,
                               ]
                             : []
                         }
@@ -278,6 +320,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                       </List.Item>
                     )}
                   />
+                  )}
                   {d.capabilities.owners.awaitingRequest && <GatedButton capability={d.capabilities.owners}>{t('groups.editOwners')}</GatedButton>}
                   <Typography.Title level={3} className="ba-h3">
                     {t('groups.members')}
@@ -292,6 +335,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                     </Space.Compact>
                   )}
                   {!d.members.ok && <SourceState result={d.members} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
+                  {d.members.ok && (
                   <List
                     bordered
                     size="small"
@@ -310,7 +354,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                                   cancelText={t('home.cancel')}
                                   onConfirm={() => members.remove.mutateAsync({ groupId: id, id: m.id }).catch((e: unknown) => void message.error(errorText(t, e)))}
                                 >
-                                  <Button size="small" type="link" danger>
+                                  <Button size="small" type="link" danger aria-label={t('orgUnits.removeName', { name: m.displayName ?? m.id })}>
                                     {t('groups.removeMember')}
                                   </Button>
                                 </Popconfirm>,
@@ -323,6 +367,8 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                       </List.Item>
                     )}
                   />
+                  )}
+                  <MemberPages cursors={pages} next={d.membersNextCursor} busy={group.isPlaceholderData} empty={d.members.ok && (d.members.value ?? []).length === 0} onChange={setPages} />
                   </Space>
                 ),
               },
@@ -339,7 +385,9 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                   <Typography.Text type="secondary">{t('groups.licensesHelp')}</Typography.Text>
                   {!d.licenses.ok && <SourceState result={d.licenses} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
                   {d.licenses.ok && (
+                    <Loaded query={options}>
                     <List
+                      loading={options.isPending}
                       bordered
                       size="small"
                       dataSource={options.data?.options ?? []}
@@ -352,7 +400,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                               checked={(d.licenses.value ?? []).includes(o.sku)}
                               disabled={!d.capabilities.licenses.available}
                               loading={admin.license.isPending && admin.license.variables?.sku === o.sku}
-                              onChange={(assign) => void admin.license.mutateAsync({ id, sku: o.sku, assign }).catch(fail)}
+                              onChange={(assign) => setLicense(o.sku, o.productName ?? o.product, assign)}
                             />,
                           ]}
                         >
@@ -374,6 +422,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                         </List.Item>
                       )}
                     />
+                    </Loaded>
                   )}
                   </Space>
                 ),
@@ -389,14 +438,18 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
 
 /** The group's expiry under the group policy (contract 1.28) and renewing it; nothing shows when the policy does not cover it. */
 function GroupExpiry({ id, name, canRenew }: { id: string; name: string; canRenew: boolean }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { day } = useWhen();
   const { message } = App.useApp();
   const e = useGroupExpiration(id);
   const v = e.get.data?.value;
+  if (e.get.isError) return <Loaded query={e.get} />;
+  // Unknown is not the same as "never expires"; an older BlueID without this answer stays quiet.
+  if (e.get.data && !e.get.data.ok && e.get.data.state !== 'NotFound') return <SourceState result={e.get.data} systemName={t('systems.ID')} onRetry={() => void e.get.refetch()} />;
   if (!v?.covered || !v.expiresAt) return null;
   return (
     <Space wrap>
-      <Typography.Text>{t('groupPolicy.expiresOn', { date: new Date(v.expiresAt).toLocaleDateString(i18n.language) })}</Typography.Text>
+      <Typography.Text>{t('groupPolicy.expiresOn', { date: day(v.expiresAt) })}</Typography.Text>
       {canRenew && (
         <Button
           size="small"

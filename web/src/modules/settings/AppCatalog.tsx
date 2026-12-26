@@ -10,6 +10,7 @@ import {
   Modal,
   Select,
   Space,
+  Spin,
   Switch,
   Table,
   Tag,
@@ -26,6 +27,9 @@ import {
   type CatalogApp,
 } from "../../api/apps";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
+import { showRefused } from "../../lib/refusedField";
+import { useUnsaved } from "../../lib/unsavedForms";
 import { SourceState } from "../../components/SourceState";
 
 /**
@@ -83,6 +87,7 @@ export function AppCatalog() {
               }))}
             />
           </Space>
+          <Loaded query={data}>
           <div
             className="ba-table-scroll"
             tabIndex={0}
@@ -100,6 +105,7 @@ export function AppCatalog() {
                 {
                   title: t("apps.col.name"),
                   key: "name",
+                  className: "ba-col-text",
                   render: (_, a) => (
                     <>
                       <Typography.Text strong>{a.application}</Typography.Text>
@@ -119,7 +125,7 @@ export function AppCatalog() {
                 {
                   title: t("apps.catalog.category"),
                   key: "category",
-                  render: (_, a) => t(`apps.catalog.categories.${a.category}`),
+                  render: (_, a) => t(`apps.catalog.categories.${a.category}`, { defaultValue: a.category }),
                 },
                 {
                   title: t("apps.actions"),
@@ -144,6 +150,7 @@ export function AppCatalog() {
               ]}
             />
           </div>
+          </Loaded>
           <Space className="ba-pager" wrap>
             <Button
               disabled={cursors.length === 0}
@@ -276,6 +283,8 @@ export function CatalogListing({
   const listing = useAppListing(appId);
   const save = useSaveAppListing(appId);
   const [form] = Form.useForm<AppListingChange>();
+  const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const value = listing.data?.ok ? listing.data.value : null;
   const listed = Form.useWatch("listed", form);
   const https = {
@@ -283,13 +292,18 @@ export function CatalogListing({
     message: t("apps.listing.httpsRule"),
   };
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     save.mutateAsync({ ...v, listed: !!v.listed, name }).then(
-      (r) =>
+      (r) => {
+        setDirty(false);
         void message.success(
           r.listed ? t("apps.listing.submitted") : t("apps.listing.withdrawn"),
-        ),
-      (e: unknown) => void message.error(errorText(t, e)),
+        );
+      },
+      (e: unknown) => {
+        if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+      },
     );
   };
   return (
@@ -337,6 +351,7 @@ export function CatalogListing({
             form={form}
             layout="vertical"
             disabled={!canEdit}
+            onValuesChange={() => setDirty(true)}
             initialValues={value}
           >
             <Form.Item
@@ -410,7 +425,9 @@ export function CatalogListing({
             )}
           </Form>
         </>
-      ) : null}
+      ) : (
+        <Loaded query={listing}>{listing.isPending && <Spin />}</Loaded>
+      )}
     </Card>
   );
 }

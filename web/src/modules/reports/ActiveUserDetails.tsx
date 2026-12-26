@@ -1,29 +1,24 @@
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Popover, Space, Spin, Table, type TableColumnsType } from 'antd';
-import { DownloadOutlined, SettingOutlined } from '@ant-design/icons';
+import { SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import { activeUserDetailsCsvUrl, useActiveUserDetails, type ActiveUserRow } from '../../api/insights';
+import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
 import { SourceState } from '../../components/SourceState';
+import { keep, readHidden } from '../../lib/hiddenColumns';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
 
 /** Columns an admin hid, kept in this browser like those of the products' reports (docs/11 M-250). */
 const HIDDEN_KEY = 'ba-active-user-hidden-columns';
-const readHidden = (): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[];
-  } catch {
-    return [];
-  }
-};
 
 /** Active users by person (docs/11 M-251): days active in each product, licenses, last sign-in. */
 export function ActiveUserDetails({ me, period }: { me: Me; period: string }) {
   const { t } = useTranslation();
   const q = useActiveUserDetails(period);
-  const [hidden, setHidden] = useState(readHidden);
+  const [hidden, setHidden] = useState(() => readHidden(HIDDEN_KEY));
   if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <Spin />;
   const d = q.data;
@@ -88,9 +83,9 @@ export function ActiveUserDetails({ me, period }: { me: Me; period: string }) {
       ) : (
         <>
           <Space wrap>
-            <Button icon={<DownloadOutlined />} href={activeUserDetailsCsvUrl(period)}>
+            <ExportButton href={activeUserDetailsCsvUrl(period)}>
               {t('reports.exportCsv')}
-            </Button>
+            </ExportButton>
             <Popover
               trigger="click"
               title={t('reports.columns')}
@@ -102,11 +97,7 @@ export function ActiveUserDetails({ me, period }: { me: Me; period: string }) {
                   onChange={(v) => {
                     const next = optional.map((c) => c.key).filter((k) => !v.includes(k));
                     setHidden(next);
-                    try {
-                      localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
-                    } catch {
-                      // The choice lasts for this visit.
-                    }
+                    keep(HIDDEN_KEY, next);
                   }}
                 />
               }

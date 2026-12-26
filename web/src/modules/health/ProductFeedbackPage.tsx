@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -11,8 +11,8 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { useSearchParams } from "react-router-dom";
 import {
   feedbackExportUrl,
@@ -21,9 +21,10 @@ import {
   useProductFeedback,
   type FeedbackRow,
 } from "../../api/feedback";
+import { ExportButton } from "../../components/ExportButton";
 import { errorText } from "../../components/Gated";
 import { Fact, Facts } from "../../components/Facts";
-import { ErrorView } from "../../components/Pages";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { FeedbackSummary } from "./FeedbackSummary";
 
@@ -38,7 +39,8 @@ const kindColor = {
  * they allowed admins to contact them.
  */
 export function ProductFeedbackPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment } = useWhen();
   const [days, setDays] = useState(30);
   const [kind, setKind] = useState<string | null>(null);
   const [product, setProduct] = useState<string | null>(null);
@@ -52,7 +54,11 @@ export function ProductFeedbackPage() {
   const [cursors, setCursors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);
+  // The answer on screen: a next page that arrives after the filters changed belongs to the one before.
+  const shown = useRef(d);
   useEffect(() => {
+    shown.current = d;
+    setLoading(null);
     setExtra([]);
     setCursors(d?.cursors ?? {});
     setMoreError(null);
@@ -63,9 +69,11 @@ export function ProductFeedbackPage() {
   const more = (service: string) => {
     if (!d) return;
     setLoading(service);
+    setMoreError(null);
     moreFeedback(days, kind, service, cursors[service], d.to)
       .then(
         (r) => {
+          if (shown.current !== d) return;
           setExtra((x) => [...x, ...r.items]);
           setCursors((c) => {
             const next = { ...c };
@@ -74,9 +82,13 @@ export function ProductFeedbackPage() {
             return next;
           });
         },
-        (e: unknown) => setMoreError(errorText(t, e)),
+        (e: unknown) => {
+          if (shown.current === d) setMoreError(errorText(t, e));
+        },
       )
-      .finally(() => setLoading(null));
+      .finally(() => {
+        if (shown.current === d) setLoading(null);
+      });
   };
   return (
     <div className="ba-page">
@@ -98,9 +110,9 @@ export function ProductFeedbackPage() {
       />
       <div className="ba-command-row">
       <Space className="ba-toolbar ba-commands" wrap>
-        <Button icon={<DownloadOutlined />} href={feedbackExportUrl(days, kind, product)}>
+        <ExportButton href={feedbackExportUrl(days, kind, product)}>
           {t("feedback.export")}
-        </Button>
+        </ExportButton>
       </Space>
       <Space className="ba-toolbar" wrap>
         <Segmented
@@ -138,12 +150,7 @@ export function ProductFeedbackPage() {
         />
       </Space>
       </div>
-      {feedback.isError && (
-        <ErrorView
-          error={feedback.error}
-          onRetry={() => void feedback.refetch()}
-        />
-      )}
+      <Loaded query={feedback} />
       {d?.sources
         .filter((s) => s.state !== "Ok")
         .map((s) =>
@@ -167,11 +174,11 @@ export function ProductFeedbackPage() {
             />
           ),
         )}
-      {insights && <FeedbackSummary rows={rows} loading={feedback.isFetching} />}
+      {insights && !feedback.isError && <FeedbackSummary rows={rows} loading={feedback.isFetching} />}
       {moreError && (
         <Alert type="error" showIcon className="ba-gap" title={moreError} />
       )}
-      {!insights && <div
+      {!insights && !feedback.isError && <div
         className="ba-table-scroll"
         tabIndex={0}
         role="region"
@@ -189,7 +196,7 @@ export function ProductFeedbackPage() {
               title: t("feedback.col.submitted"),
               key: "at",
               render: (_, r) =>
-                new Date(r.item.submittedAt).toLocaleString(i18n.language),
+                moment(r.item.submittedAt),
             },
             { title: t("feedback.col.product"), dataIndex: "serviceName" },
             {
@@ -225,6 +232,7 @@ export function ProductFeedbackPage() {
                   <Button type="link" className="ba-link-cell" onClick={() => setOpen(r)}>
                     {r.item.text.length > 160 ? r.item.text.slice(0, 160) + "…" : r.item.text}
                   </Button>
+                  <br />
                   <Typography.Text type="secondary">
                     {[
                       r.item.areaLabel ?? r.item.area,
@@ -274,7 +282,7 @@ export function ProductFeedbackPage() {
             <Facts>
               <Fact label={t("feedback.col.product")}>{open.serviceName}</Fact>
               <Fact label={t("feedback.kind")}>{t(`feedback.kinds.${open.item.kind}`)}</Fact>
-              <Fact label={t("feedback.col.submitted")}>{new Date(open.item.submittedAt).toLocaleString(i18n.language)}</Fact>
+              <Fact label={t("feedback.col.submitted")}>{moment(open.item.submittedAt)}</Fact>
               <Fact label={t("feedback.col.rating")}>{open.item.rating === null ? t("feedback.notRated") : t("feedback.rating", { count: open.item.rating })}</Fact>
               <Fact label={t("feedback.summary.area")}>{open.item.areaLabel ?? open.item.area ?? t("feedback.summary.noArea")}</Fact>
               {(open.item.platform || open.item.appVersion) && (

@@ -51,6 +51,9 @@ services:
       BA_MAILFROM: ${BA_MAILFROM:-admin-center@localhost}
       BA_PLATFORMADMINURL: ${BA_PLATFORMADMINURL:-}
       BA_ALLOWEDHOSTS: ${BA_SITE:-localhost}
+      BA_JOBSENABLED: ${BA_JOBSENABLED:-true}
+      # Only for an older image on a newer schema (docs/06 section 6).
+      BA_ALLOWNEWERSCHEMA: ${BA_ALLOWNEWERSCHEMA:-false}
     secrets: [blueadmin_client_key]
     volumes:
       - ${BA_CA_DIR:-./ca}:/etc/blueadmin/ca:ro

@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import {
   Alert,
   App,
@@ -8,26 +9,21 @@ import {
   InputNumber,
   Radio,
   Select,
+  Spin,
   Switch,
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
-import { useGroupPolicy, useGroups, type GroupPolicy } from "../../api/groups";
+import { useWhen } from "../../app/when";
+import { http } from "../../api/client";
+import { useGroupPolicy, useGroups, type GroupDetail, type GroupPolicy } from "../../api/groups";
+import { Loaded, pickerText } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
+import { groupPolicyBody, type GroupPolicyValues } from "../../lib/groupForms";
 import { OwnerlessPolicyCard } from "./OwnerlessPolicyCard";
 
-interface Values {
-  prefix: string;
-  suffix: string;
-  blockedWords: string[];
-  enabled: boolean;
-  days: number;
-  appliesTo: "ALL" | "GROUPS";
-  groupIds: string[];
-}
-
-const toValues = (p: GroupPolicy): Values => ({
+const toValues = (p: GroupPolicy): GroupPolicyValues => ({
   prefix: p.naming.prefix ?? "",
   suffix: p.naming.suffix ?? "",
   blockedWords: p.naming.blockedWords ?? [],
@@ -39,11 +35,11 @@ const toValues = (p: GroupPolicy): Values => ({
 
 /** Group policies (A-023): naming and expiry. BlueID applies them wherever a group is made or renamed (contract 1.28). */
 export function GroupPoliciesPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { day } = useWhen();
   const { message } = App.useApp();
   const p = useGroupPolicy();
-  const groups = useGroups("", "", null);
-  const [form] = Form.useForm<Values>();
+  const [form] = Form.useForm<GroupPolicyValues>();
   const data = p.get.data;
   const policy = data?.policy;
   const appliesTo = Form.useWatch("appliesTo", form);
@@ -56,24 +52,13 @@ export function GroupPoliciesPage() {
   }, [policy?.value, form]);
 
   const save = async () => {
-    const v = await form.validateFields();
-    if (!data?.eTag) return;
+    // The form shows what is missing.
+    const v = await form.validateFields().catch(() => undefined);
+    if (!v || !data?.eTag || !policy?.value) return;
     p.save
       .mutateAsync({
         eTag: data.eTag,
-        policy: {
-          naming: {
-            prefix: v.prefix,
-            suffix: v.suffix,
-            blockedWords: v.blockedWords,
-          },
-          expiration: {
-            enabled: v.enabled,
-            days: v.days,
-            appliesTo: v.appliesTo,
-            groupIds: v.appliesTo === "GROUPS" ? v.groupIds : [],
-          },
-        },
+        policy: groupPolicyBody(v, policy.value),
       })
       .then(() => void message.success(t("common.saved")))
       .catch((e: unknown) => {
@@ -88,6 +73,8 @@ export function GroupPoliciesPage() {
         {t("nav.groups.policies")}
       </Typography.Title>
       <Typography.Paragraph>{t("groupPolicy.help")}</Typography.Paragraph>
+      {p.get.isPending && <Spin />}
+      <Loaded query={p.get} />
       {policy && !policy.ok && (
         <SourceState
           result={policy}
@@ -128,6 +115,14 @@ export function GroupPoliciesPage() {
             name="blockedWords"
             label={t("groupPolicy.blockedWords")}
             extra={t("groupPolicy.blockedWordsHelp")}
+            rules={[
+              {
+                validator: (_, v?: string[]) =>
+                  (v ?? []).every((w) => w.trim().length <= 64)
+                    ? Promise.resolve()
+                    : Promise.reject(new Error(t("error.too_long"))),
+              },
+            ]}
           >
             <Select
               mode="tags"
@@ -157,7 +152,7 @@ export function GroupPoliciesPage() {
                   { type: "number", min: 30, max: 3650 },
                 ]}
               >
-                <InputNumber min={30} max={3650} />
+                <InputNumber min={30} max={3650} precision={0} />
               </Form.Item>
               <Form.Item name="appliesTo" label={t("groupPolicy.appliesTo")}>
                 <Radio.Group
@@ -180,15 +175,7 @@ export function GroupPoliciesPage() {
                     },
                   ]}
                 >
-                  <Select
-                    mode="multiple"
-                    showSearch={{ optionFilterProp: "label" }}
-                    aria-label={t("groupPolicy.groups")}
-                    options={(groups.data?.groups.value ?? []).map((g) => ({
-                      value: g.id,
-                      label: g.displayName,
-                    }))}
-                  />
+                  <PolicyGroups />
                 </Form.Item>
               )}
               <Alert
@@ -200,9 +187,7 @@ export function GroupPoliciesPage() {
               {policy.value?.expiration.since && (
                 <Typography.Paragraph type="secondary">
                   {t("groupPolicy.since", {
-                    date: new Date(
-                      policy.value.expiration.since,
-                    ).toLocaleDateString(i18n.language),
+                    date: day(policy.value.expiration.since),
                   })}
                 </Typography.Paragraph>
               )}
@@ -221,5 +206,59 @@ export function GroupPoliciesPage() {
       )}
       <OwnerlessPolicyCard />
     </div>
+  );
+}
+
+/** Most chosen groups shown by name; the rest are counted ("+ 12"), so a long list does not ask BlueID for hundreds of names. */
+const maxShown = 20;
+
+/** The groups the expiry covers: searched at BlueID while typing (a list holds only 50), the chosen ones shown by name. */
+function PolicyGroups({
+  value = [],
+  onChange,
+}: {
+  value?: string[];
+  onChange?: (ids: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const [known, setKnown] = useState<Record<string, string>>({});
+  const found = useGroups("", search, null);
+  const list = found.data?.groups.value ?? [];
+  const names = {
+    ...known,
+    ...Object.fromEntries(list.map((g) => [g.id, g.displayName])),
+  };
+  // Names of the saved groups the search did not bring.
+  const missing = value.slice(0, maxShown).filter((id) => !names[id]);
+  const read = useQueries({
+    queries: missing.map((id) => ({
+      queryKey: ["group", id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        http.get<GroupDetail>(`/api/groups/${encodeURIComponent(id)}`, signal),
+      staleTime: 300_000,
+    })),
+  });
+  const nameOf = (id: string) => {
+    if (names[id]) return names[id];
+    const q = read[missing.indexOf(id)];
+    return q?.data?.group.displayName ?? (q?.isPending ? t("app.loading") : id);
+  };
+  return (
+    <Select
+      mode="multiple"
+      showSearch={{ filterOption: false, onSearch: setSearch }}
+      aria-label={t("groupPolicy.groups")}
+      maxTagCount={maxShown}
+      value={value}
+      onChange={(ids: string[]) => {
+        setKnown(names);
+        onChange?.(ids);
+      }}
+      labelRender={(l) => nameOf(String(l.value))}
+      loading={found.isFetching}
+      options={list.map((g) => ({ value: g.id, label: g.displayName }))}
+      notFoundContent={pickerText(t, found, found.data?.groups.ok !== false)}
+    />
   );
 }

@@ -13,6 +13,7 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useConsentRequestMutations,
   useConsentRequests,
@@ -21,6 +22,7 @@ import {
 } from "../../api/apps";
 import { ApiError, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 
 const filters = ["PENDING", "APPROVED", "DENIED", "ALL"] as const;
@@ -35,7 +37,8 @@ const statusColor: Record<ConsentRequestStatus, string> = {
  * Approving gives organization-wide consent with the request's scopes; denying answers every pending request for that app.
  */
 export function ConsentRequests() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment: when } = useWhen();
   const { message, modal } = App.useApp();
   const [status, setStatus] = useState<(typeof filters)[number]>("PENDING");
   const data = useConsentRequests(status);
@@ -47,7 +50,6 @@ export function ConsentRequests() {
     else void message.error(errorText(t, e));
   };
   const d = data.data;
-  const when = (v: string) => new Date(v).toLocaleString(i18n.language);
   const approve = (r: ConsentRequest) =>
     modal.confirm({
       title: t("apps.requests.approveConfirm", { name: r.application }),
@@ -80,6 +82,7 @@ export function ConsentRequests() {
           onRetry={() => void data.refetch()}
         />
       ) : (
+        <Loaded query={data}>
         <div
           className="ba-table-scroll"
           tabIndex={0}
@@ -191,6 +194,7 @@ export function ConsentRequests() {
             ]}
           />
         </div>
+        </Loaded>
       )}
       {denying && (
         <DenyRequest
@@ -217,7 +221,8 @@ function DenyRequest({
   const m = useConsentRequestMutations();
   const [form] = Form.useForm<{ reason?: string }>();
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     m.deny.mutateAsync({ request, reason: v.reason?.trim() }).then(() => {
       void message.success(t("apps.requests.denied"));
       onClose();

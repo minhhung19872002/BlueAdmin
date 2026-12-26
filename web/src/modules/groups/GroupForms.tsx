@@ -5,7 +5,11 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useGroupAdmin, useGroupMembers, useGroupUnits, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
 import { useDomains } from '../../api/users';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
+import { defaultDomainOf, domainOrDefault } from '../../lib/domains';
+import { groupChanges, groupFormValues, validGroupMailName } from '../../lib/groupForms';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { errorText } from '../../components/Gated';
 import { UserPicker, type UserOption } from '../../components/UserPicker';
 
@@ -14,7 +18,7 @@ const kinds = ['SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION'];
 /** The part of a group's address before the @, as the server checks it. */
 const mailNameRules = (t: TFunction) => [
   { required: true, message: t('users.required') },
-  { pattern: /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/, message: t('error.mail_invalid') },
+  { validator: (_: unknown, v?: string) => (!v || validGroupMailName(v) ? Promise.resolve() : Promise.reject(new Error(t('error.mail_invalid')))) },
 ];
 
 /** Add a group (spec 6.3) in the steps of the Microsoft 365 admin center (docs/11 M-109): Basics → Owners → Members → Settings → Review.
@@ -30,12 +34,15 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
   const domains = useDomains();
   const units = useGroupUnits(inUnits);
   const verified = (domains.data?.value ?? []).filter((d) => d.verified);
+  const defaultDomain = defaultDomainOf(verified);
+  const domainLabel = (name: string) => `@${verified.find((d) => d.name === name)?.unicodeName ?? name}`;
   const type = Form.useWatch('type', { form, preserve: true });
   const membership = Form.useWatch('membership', { form, preserve: true });
   const [step, setStep] = useState(0);
   const [owners, setOwners] = useState<UserOption[]>([]);
   const [people, setPeople] = useState<UserOption[]>([]);
   const [busy, setBusy] = useState(false);
+  const guard = useDiscardGuard(onClose);
   const dynamic = membership === 'DYNAMIC';
   const steps = ['basics', 'owners', 'members', 'settings', 'review'];
   // Fields checked before leaving each step.
@@ -59,7 +66,7 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
     try {
       const g = await admin.create.mutateAsync({
         ...v,
-        domain: v.type === 'SECURITY' ? undefined : (v.domain ?? verified.find((d) => d.isDefault)?.name),
+        domain: v.type === 'SECURITY' ? undefined : domainOrDefault(v.domain, defaultDomain),
         mailLocalPart: v.type === 'SECURITY' ? undefined : v.mailLocalPart,
         dynamicRule: v.membership === 'DYNAMIC' ? v.dynamicRule : undefined,
       });
@@ -89,19 +96,20 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
   };
 
   const v = form.getFieldsValue(true) as NewGroupBody;
-  const mail = v.type && v.type !== 'SECURITY' && v.mailLocalPart ? `${v.mailLocalPart}@${v.domain ?? verified.find((d) => d.isDefault)?.name ?? ''}` : null;
+  const mail = v.type && v.type !== 'SECURITY' && v.mailLocalPart ? `${v.mailLocalPart}@${domainOrDefault(v.domain, defaultDomain) ?? ''}` : null;
 
   return (
-    <Drawer open size={640} onClose={onClose} title={t('groups.add')}>
+    <Drawer open size={640} onClose={guard.close} title={t('groups.add')}>
       <Steps size="small" current={step} className="ba-steps" items={steps.map((k) => ({ title: t(`groups.wizard.step.${k}`) }))} />
+      <Loaded query={domains} />
       {domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
-      <Form form={form} layout="vertical" preserve initialValues={{ type: 'SECURITY', membership: 'ASSIGNED', visibility: 'PUBLIC' }}>
+      <Form form={form} layout="vertical" preserve onValuesChange={guard.changed} initialValues={{ type: 'SECURITY', membership: 'ASSIGNED', visibility: 'PUBLIC' }}>
         {step === 0 && (
           <>
             <Form.Item name="type" label={t('groups.col.type')}>
               <Radio.Group options={kinds.map((k) => ({ value: k, label: t(`groups.type.${k}`) }))} />
             </Form.Item>
-            <Form.Item name="displayName" label={t('groups.col.name')} rules={[{ required: true, message: t('users.required') }]}>
+            <Form.Item name="displayName" label={t('groups.col.name')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
               <Input maxLength={256} />
             </Form.Item>
             <Form.Item name="description" label={t('groups.field.description')}>
@@ -109,6 +117,7 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
             </Form.Item>
             {inUnits ? (
               <>
+                <Loaded query={units} />
                 {units.data && !units.data.ok && <SourceState result={units.data} systemName={t('systems.ID')} onRetry={() => void units.refetch()} />}
                 {/* A validator rather than required: antd would put aria-required on the Select wrapper, which has no role (WCAG 4.1.2). */}
                 <Form.Item
@@ -127,7 +136,7 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
               </Form.Item>
             )}
             {dynamic && (
-              <Form.Item name="dynamicRule" label={t('groups.field.dynamicRule')} extra={t('groups.field.dynamicRuleHelp')} rules={[{ required: true, message: t('users.required') }]}>
+              <Form.Item name="dynamicRule" label={t('groups.field.dynamicRule')} extra={t('groups.field.dynamicRuleHelp')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
                 <Input.TextArea maxLength={2048} rows={3} />
               </Form.Item>
             )}
@@ -141,7 +150,10 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
               value={owners.map((o) => o.value)}
               labels={owners}
               onChange={() => undefined}
-              onChangeOptions={setOwners}
+              onChangeOptions={(o) => {
+                setOwners(o);
+                guard.changed();
+              }}
             />
           </Form.Item>
         )}
@@ -156,7 +168,10 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
                 value={people.map((o) => o.value)}
                 labels={people}
                 onChange={() => undefined}
-                onChangeOptions={setPeople}
+                onChangeOptions={(o) => {
+                  setPeople(o);
+                  guard.changed();
+                }}
               />
             </Form.Item>
           ))}
@@ -168,12 +183,14 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
                   <Form.Item name="mailLocalPart" noStyle rules={mailNameRules(t)}>
                     <Input maxLength={64} aria-label={t('groups.col.mail')} />
                   </Form.Item>
-                  <Form.Item name="domain" noStyle>
+                  {/* A validator rather than required: antd would put aria-required on the Select wrapper, which has no role (WCAG 4.1.2). */}
+                  <Form.Item name="domain" noStyle rules={[{ validator: (_, d?: string) => (domainOrDefault(d, defaultDomain) ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
                     <Select
                       className="ba-domain-select"
                       aria-label={t('groups.field.domain')}
-                      placeholder={verified.find((d) => d.isDefault)?.name}
-                      options={verified.map((d) => ({ value: d.name, label: '@' + (d.unicodeName ?? d.name) }))}
+                      loading={domains.isPending}
+                      placeholder={defaultDomain && domainLabel(defaultDomain)}
+                      options={verified.map((d) => ({ value: d.name, label: domainLabel(d.name) }))}
                     />
                   </Form.Item>
                 </Space.Compact>
@@ -204,7 +221,7 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
         </div>
       )}
       <Space className="ba-gap">
-        {step > 0 && <Button onClick={() => setStep(step - 1)}>{t('common.back')}</Button>}
+        {step > 0 && <Button disabled={busy} onClick={() => setStep(step - 1)}>{t('common.back')}</Button>}
         {step < 4 ? (
           <Button type="primary" onClick={() => void next()}>
             {t('common.next')}
@@ -225,41 +242,60 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
   const { message } = App.useApp();
   const [form] = Form.useForm<GroupChanges>();
   const admin = useGroupAdmin();
+  const guard = useDiscardGuard(onClose);
   const domains = useDomains();
   const verified = domains.data?.ok ? (domains.data.value ?? []) : [];
   const hasMail = group.type !== 'SECURITY';
-  const at = group.mail?.lastIndexOf('@') ?? -1;
+  // As the form opened: the group may be read again meanwhile.
+  const [opened] = useState(() => groupFormValues(group));
 
   const submit = async (v: GroupChanges) => {
+    const changes = groupChanges(opened, v);
+    if (Object.keys(changes).length === 0) return guard.done();
     try {
-      await admin.update.mutateAsync({ id: group.id, changes: v });
-      onClose();
+      await admin.update.mutateAsync({ id: group.id, changes });
+      guard.done();
     } catch (e) {
       void message.error(errorText(t, e));
     }
   };
 
   return (
-    <Modal open title={t('groups.edit')} okText={t('common.save')} cancelText={t('home.cancel')} confirmLoading={admin.update.isPending} onOk={() => form.submit()} onCancel={onClose}>
+    <Modal open title={t('groups.edit')} okText={t('common.save')} cancelText={t('home.cancel')} confirmLoading={admin.update.isPending} onOk={() => form.submit()} onCancel={guard.close}>
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ displayName: group.displayName, description: group.description ?? '', visibility: group.visibility ?? 'PUBLIC', dynamicRule: group.dynamicRule ?? '', ...(group.mail ? { mailLocalPart: group.mail.slice(0, at), domain: group.mail.slice(at + 1) } : {}) }}
+        initialValues={opened}
+        onValuesChange={guard.changed}
         onFinish={(v) => void submit(v)}
       >
-        <Form.Item name="displayName" label={t('groups.col.name')} rules={[{ required: true, message: t('users.required') }]}>
+        <Form.Item name="displayName" label={t('groups.col.name')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
           <Input maxLength={256} />
         </Form.Item>
         <Form.Item name="description" label={t('groups.field.description')}>
           <Input.TextArea maxLength={1024} rows={2} />
         </Form.Item>
+        {hasMail && <Loaded query={domains} />}
+        {hasMail && domains.data && !domains.data.ok && <SourceState result={domains.data} systemName={t('systems.ID')} onRetry={() => void domains.refetch()} />}
         {hasMail && (
           <Form.Item label={t('groups.col.mail')} required extra={t('groups.mailHelp')}>
             <Space.Compact block>
-              <Form.Item name="mailLocalPart" noStyle rules={mailNameRules(t)}>
+              {/* An address kept as it is needs no check: the other fields must stay editable. */}
+              <Form.Item
+                name="mailLocalPart"
+                noStyle
+                rules={[
+                  {
+                    validator: (_, v?: string) =>
+                      (v ?? '') === (opened.mailLocalPart ?? '') || (v && validGroupMailName(v))
+                        ? Promise.resolve()
+                        : Promise.reject(new Error(t(v ? 'error.mail_invalid' : 'users.required'))),
+                  },
+                ]}
+              >
                 <Input maxLength={64} aria-label={t('groups.col.mail')} />
               </Form.Item>
-              <Form.Item name="domain" noStyle rules={[{ required: true, message: t('users.required') }]}>
+              <Form.Item name="domain" noStyle rules={[{ validator: (_, v?: string) => (v || !form.getFieldValue('mailLocalPart') ? Promise.resolve() : Promise.reject(new Error(t('users.required')))) }]}>
                 <Select
                   aria-label={t('groups.field.domain')}
                   className="ba-domain-select"
@@ -274,7 +310,7 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
           <Radio.Group options={['PUBLIC', 'PRIVATE'].map((k) => ({ value: k, label: t(`groups.visibility.${k}`) }))} />
         </Form.Item>
         {group.membership === 'DYNAMIC' && (
-          <Form.Item name="dynamicRule" label={t('groups.field.dynamicRule')} rules={[{ required: true, message: t('users.required') }]}>
+          <Form.Item name="dynamicRule" label={t('groups.field.dynamicRule')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input.TextArea maxLength={2048} rows={3} />
           </Form.Item>
         )}

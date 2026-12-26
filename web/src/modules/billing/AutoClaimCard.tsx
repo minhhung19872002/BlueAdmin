@@ -3,6 +3,7 @@ import { App, Button, Card, Select, Space, Switch, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import { useAutoClaim } from "../../api/billing";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 
 /**
@@ -51,6 +52,7 @@ export function AutoClaimCard({
       title={<h2 className="ba-card-title">{t("billing.autoClaim.title")}</h2>}
     >
       <Typography.Paragraph>{t("billing.autoClaim.help")}</Typography.Paragraph>
+      <Loaded query={autoClaim.get}>
       {policy && !policy.ok ? (
         <SourceState
           result={policy}
@@ -93,6 +95,7 @@ export function AutoClaimCard({
           )}
         </Space>
       )}
+      </Loaded>
     </Card>
   );
 }

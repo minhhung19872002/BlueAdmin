@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App, Button, Checkbox, Drawer, Space, Spin, Steps, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
@@ -7,6 +7,9 @@ import { DescriptorForm, checkField, toWire } from '../../components/DescriptorF
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
+import { reasonText } from '../../lib/reasonText';
+import { toggleStep } from '../../lib/offboardingSelection';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { OperationProgress } from './OperationProgress';
 
 type Params = Record<string, Record<string, unknown>>;
@@ -27,6 +30,8 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   const [operationId, setOperationId] = useState<string | null>(null);
   const [owner, setOwner] = useState<Record<string, unknown>>({});
   const d = plan.data;
+  const guard = useDiscardGuard(onClose);
+  const seen = useRef(new Set<string>());
 
   const productSteps = useMemo(
     () => (d?.products ?? []).flatMap((p) => (p.steps.value ?? []).map((s) => ({ product: p.product, name: p.name, step: s, key: `${p.product}:${s.id}` }))),
@@ -35,14 +40,22 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
 
   useEffect(() => {
     if (!d) return;
-    const initial = new Set<string>();
-    d.directory.filter((x) => x.defaultSelected && x.capability.available).forEach((x) => initial.add(`ID:${x.id}`));
-    productSteps.filter((x) => x.step.defaultSelected).forEach((x) => initial.add(x.key));
-    setSelected(initial);
+    // The plan can be read again ("Try again" on a product that did not answer): only steps not seen before get their defaults, the
+    // admin's choices stay.
+    const first = seen.current.size === 0;
+    const fresh = (key: string) => !seen.current.has(key);
+    const newSteps = productSteps.filter((x) => fresh(x.key));
+    const chosen = [
+      ...d.directory.filter((x) => fresh(`ID:${x.id}`) && x.defaultSelected && x.capability.available).map((x) => `ID:${x.id}`),
+      ...newSteps.filter((x) => x.step.defaultSelected).map((x) => x.key),
+    ];
+    setSelected((s) => new Set([...s, ...chosen]));
     // The mailbox's owner after conversion starts as the manager (BlueID 8.6 keeps the manager when none is given).
-    setOwner({ owner: d.managerId });
+    if (first) setOwner({ owner: d.managerId ? { id: d.managerId, displayName: d.managerName ?? undefined } : null });
     // Suggested values (e.g. the manager) come in each parameter's value (contract 6.1).
-    setParams(Object.fromEntries(productSteps.map((x) => [x.key, Object.fromEntries((x.step.parameters ?? []).map((f) => [f.key, f.value]))])));
+    const values = Object.fromEntries(newSteps.map((x) => [x.key, Object.fromEntries((x.step.parameters ?? []).map((f) => [f.key, f.value]))]));
+    setParams((p) => ({ ...p, ...values }));
+    [...d.directory.map((x) => `ID:${x.id}`), ...productSteps.map((x) => x.key)].forEach((k) => seen.current.add(k));
   }, [d, productSteps]);
 
   const labelOf = (key: string): string => {
@@ -56,25 +69,28 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
     // A product's own code (e.g. "admin_center.off.no_teams") comes with its translated sentence: show that.
     if (r.code && !i18n.exists(`error.${r.code}`) && r.message) return r.message;
     if (!r.code) return r.message ?? '';
-    const error = t(`error.${r.code}`, { defaultValue: r.code });
+    const system = productSteps.find((x) => x.key === r.key)?.name;
+    const error = reasonText(t, r.code, system);
     if (!r.field) return error;
     const paramKey = r.field.slice(r.field.indexOf('.') + 1);
     const f = productSteps.find((x) => x.key === r.key)?.step.parameters?.find((p) => p.key === paramKey);
     return t('offboarding.fieldError', { error, field: f?.label ?? paramKey });
   };
 
-  const toggle = (key: string, on: boolean, s?: Pick<OffboardingStep, 'conflicts' | 'requires'>, product?: string) => {
-    const next = new Set(selected);
-    if (on) {
-      next.add(key);
-      (s?.conflicts ?? []).forEach((c) => next.delete(`${product}:${c}`));
-      (s?.requires ?? []).forEach((r) => next.add(`${product}:${r}`));
-      // BlueID steps declare conflicts one way; a step another one conflicts with clears it too.
-      if (product === 'ID') d?.directory.filter((x) => x.conflicts?.includes(key.slice(3))).forEach((x) => next.delete(`ID:${x.id}`));
-    } else {
-      next.delete(key);
-    }
-    setSelected(next);
+  const steps = useMemo(
+    () => [
+      ...(d?.directory ?? []).map((x) => ({ key: `ID:${x.id}`, requires: [], conflicts: (x.conflicts ?? []).map((c) => `ID:${c}`) })),
+      ...productSteps.map((x) => ({
+        key: x.key,
+        requires: (x.step.requires ?? []).map((r) => `${x.product}:${r}`),
+        conflicts: (x.step.conflicts ?? []).map((c) => `${x.product}:${c}`),
+      })),
+    ],
+    [d, productSteps],
+  );
+  const toggle = (key: string, on: boolean) => {
+    setSelected((s) => toggleStep(steps, s, key, on));
+    guard.changed();
   };
 
   const input = (): OffboardingInput => ({
@@ -109,6 +125,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
     const go = async () => {
       try {
         const op = await run.mutateAsync(input());
+        guard.clean();
         setOperationId(op.id);
         setStep(2);
       } catch (e) {
@@ -138,14 +155,15 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   };
 
   return (
-    <Drawer open size={760} onClose={onClose} title={t('offboarding.title', { name: d?.displayName ?? '' })} destroyOnHidden>
+    <Drawer open size={760} onClose={guard.close} title={t('offboarding.title', { name: d?.displayName ?? '' })} destroyOnHidden>
       {plan.isPending && <Spin />}
       {plan.isError && <ErrorView error={plan.error} onRetry={() => void plan.refetch()} />}
       {d && (
         <Space orientation="vertical" className="ba-full" size="large">
           <Steps current={step} className="ba-steps" items={[{ title: t('offboarding.step.choose') }, { title: t('offboarding.step.preview') }, { title: t('offboarding.step.run') }]} />
-          {step === 0 && (
-            <>
+          {/* Hidden rather than taken away on the preview: "Back" then still shows the names of the people chosen. */}
+          <div hidden={step !== 0}>
+            <Space orientation="vertical" className="ba-full" size="large">
               <Typography.Title level={3} className="ba-h3">
                 {t('systems.ID')}
               </Typography.Title>
@@ -154,7 +172,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                   <Checkbox
                     checked={selected.has(`ID:${x.id}`)}
                     disabled={!x.capability.available}
-                    onChange={(e) => toggle(`ID:${x.id}`, e.target.checked, { conflicts: x.conflicts }, 'ID')}
+                    onChange={(e) => toggle(`ID:${x.id}`, e.target.checked)}
                   >
                     {t(`offboarding.directory.${x.id}`)}
                     {x.count !== null && ` (${x.count})`} {x.destructive && <Tag color="error">{t('offboarding.irreversible')}</Tag>}
@@ -162,10 +180,13 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                   {x.id === convertStep && <Typography.Text type="secondary">{t('offboarding.convertHelp')}</Typography.Text>}
                   {x.id === convertStep && selected.has(`ID:${x.id}`) && (
                     <DescriptorFormInline
-                      fields={[{ key: 'owner', type: 'user', label: t('offboarding.sharedOwner'), value: d.managerId, editable: true }]}
+                      fields={[{ key: 'owner', type: 'user', label: t('offboarding.sharedOwner'), value: null, editable: true }]}
                       values={owner}
                       me={me}
-                      onChange={setOwner}
+                      onChange={(v) => {
+                        setOwner(v);
+                        guard.changed();
+                      }}
                     />
                   )}
                   {!x.capability.available && x.capability.awaitingRequest && (
@@ -183,7 +204,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                     const key = `${p.product}:${s.id}`;
                     return (
                       <div key={key} className="ba-vertical">
-                        <Checkbox checked={selected.has(key)} onChange={(e) => toggle(key, e.target.checked, s, p.product)}>
+                        <Checkbox checked={selected.has(key)} onChange={(e) => toggle(key, e.target.checked)}>
                           {s.title ?? s.id} {s.destructive && <Tag color="error">{t('offboarding.destructive')}</Tag>}
                         </Checkbox>
                         {s.description && <Typography.Text type="secondary">{s.description}</Typography.Text>}
@@ -192,7 +213,10 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                             fields={s.parameters ?? []}
                             values={params[key] ?? {}}
                             me={me}
-                            onChange={(values) => setParams((all) => ({ ...all, [key]: values }))}
+                            onChange={(values) => {
+                              setParams((all) => ({ ...all, [key]: values }));
+                              guard.changed();
+                            }}
                           />
                         )}
                       </div>
@@ -203,8 +227,8 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
               <Button type="primary" disabled={selected.size === 0 || paramErrors} loading={preview.isPending} onClick={() => void doPreview()}>
                 {t('offboarding.preview')}
               </Button>
-            </>
-          )}
+            </Space>
+          </div>
           {step === 1 && (
             <>
               <Alert type="info" showIcon title={t('offboarding.previewHelp')} />
@@ -257,7 +281,7 @@ function DescriptorFormInline({
 }) {
   return (
     <DescriptorForm
-      doc={{ fields: fields.map((f) => ({ ...f, value: values[f.key] ?? f.value })) }}
+      doc={{ fields: fields.map((f) => ({ ...f, value: f.key in values ? values[f.key] : f.value })) }}
       canEdit
       locale={me.locale}
       timeZone={me.timeZone}

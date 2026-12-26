@@ -1,11 +1,14 @@
 import { App, Button, Card, Form, Input, Modal, Table, Typography } from "antd";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useBlockedAppMutations,
   useBlockedApps,
   type BlockedApp,
 } from "../../api/apps";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 
 /**
@@ -13,12 +16,13 @@ import { SourceState } from "../../components/SourceState";
  * assignments are kept, so unblocking brings the app back as it was.
  */
 export function BlockedApps() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment: when } = useWhen();
   const { message, modal } = App.useApp();
   const data = useBlockedApps();
   const m = useBlockedAppMutations();
+  const catalog = useQueryClient();
   const d = data.data;
-  const when = (v: string) => new Date(v).toLocaleString(i18n.language);
   const unblock = (a: BlockedApp) =>
     modal.confirm({
       title: t("apps.blocked.unblockConfirm", { name: a.application }),
@@ -28,7 +32,11 @@ export function BlockedApps() {
         m.unblock
           .mutateAsync({ applicationId: a.applicationId, name: a.application })
           .then(
-            () => void message.success(t("apps.blocked.unblocked")),
+            () => {
+              void message.success(t("apps.blocked.unblocked"));
+              // "Get apps" stays open in its tab and says which apps are blocked.
+              void catalog.invalidateQueries({ queryKey: ["apps", "catalog"] });
+            },
             (e: unknown) => void message.error(errorText(t, e)),
           ),
     });
@@ -44,6 +52,7 @@ export function BlockedApps() {
           onRetry={() => void data.refetch()}
         />
       ) : (
+        <Loaded query={data}>
         <div
           className="ba-table-scroll"
           tabIndex={0}
@@ -96,6 +105,7 @@ export function BlockedApps() {
             ]}
           />
         </div>
+        </Loaded>
       )}
     </Card>
   );
@@ -112,9 +122,11 @@ export function BlockApp({
   const { t } = useTranslation();
   const { message } = App.useApp();
   const m = useBlockedAppMutations();
+  const catalog = useQueryClient();
   const [form] = Form.useForm<{ reason?: string }>();
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     m.block
       .mutateAsync({
         applicationId: app.applicationId,
@@ -124,6 +136,7 @@ export function BlockApp({
       .then(
         () => {
           void message.success(t("apps.blocked.done"));
+          void catalog.invalidateQueries({ queryKey: ["apps", "catalog"] });
           onClose();
         },
         (e: unknown) => void message.error(errorText(t, e)),

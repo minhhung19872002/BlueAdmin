@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, List, Radio, Space, Table, Tag, Typography } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { Link, useNavigate } from "react-router-dom";
 import { can, type Me } from "../../api/me";
 import { useUsers, type UserRow } from "../../api/users";
@@ -13,6 +14,7 @@ import {
 import { usePosts } from "../../api/service";
 import { useAdminCenters } from "../../api/insights";
 import { LearnTab } from "./LearnTab";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 
 type View = "users" | "teams" | "products" | "changes" | "learn" | "setup";
@@ -87,7 +89,9 @@ function UsersTab({ me }: { me: Me }) {
           </Button>
         )}
         <Link to="/users">
-          {t("home.simple.allUsers", { count: d?.count ?? 0 })}
+          {typeof d?.count === "number"
+            ? t("home.simple.allUsers", { count: d.count })
+            : t("home.simple.allUsersPlain")}
         </Link>
       </Space>
       {d && !d.users.ok && (
@@ -97,6 +101,7 @@ function UsersTab({ me }: { me: Me }) {
           onRetry={() => void q.refetch()}
         />
       )}
+      <Loaded query={q}>
       <div
         className="ba-table-scroll"
         tabIndex={0}
@@ -126,6 +131,7 @@ function UsersTab({ me }: { me: Me }) {
           ]}
         />
       </div>
+      </Loaded>
     </Space>
   );
 }
@@ -160,6 +166,7 @@ function TeamsTab({ me }: { me: Me }) {
           onRetry={() => void q.refetch()}
         />
       )}
+      <Loaded query={q}>
       <div
         className="ba-table-scroll"
         tabIndex={0}
@@ -182,6 +189,7 @@ function TeamsTab({ me }: { me: Me }) {
           ]}
         />
       </div>
+      </Loaded>
     </Space>
   );
 }
@@ -200,6 +208,7 @@ function ProductsTab() {
           onRetry={() => void q.refetch()}
         />
       )}
+      <Loaded query={q}>
       <div
         className="ba-table-scroll"
         tabIndex={0}
@@ -237,12 +246,14 @@ function ProductsTab() {
           ]}
         />
       </div>
+      </Loaded>
     </Space>
   );
 }
 
 function ChangesTab() {
   const { t } = useTranslation();
+  const { day } = useWhen();
   const q = usePosts({
     view: "inbox",
     service: "",
@@ -254,6 +265,7 @@ function ChangesTab() {
   return (
     <Space orientation="vertical" className="ba-full">
       <Link to="/messages">{t("notifications.allPosts")}</Link>
+      <Loaded query={q}>
       <List
         size="small"
         bordered
@@ -269,7 +281,7 @@ function ChangesTab() {
               {p.actBy && (
                 <Typography.Text type="secondary">
                   {t("home.simple.actBy", {
-                    date: new Date(p.actBy).toLocaleDateString(),
+                    date: day(p.actBy),
                   })}
                 </Typography.Text>
               )}
@@ -277,6 +289,7 @@ function ChangesTab() {
           </List.Item>
         )}
       />
+      </Loaded>
     </Space>
   );
 }
@@ -294,6 +307,7 @@ function SetupTab() {
           })}
         </Typography.Text>
       )}
+      <Loaded query={q}>
       <List
         size="small"
         bordered
@@ -315,6 +329,7 @@ function SetupTab() {
           </List.Item>
         )}
       />
+      </Loaded>
       <Link to="/setup">{t("home.simple.openSetup")}</Link>
     </Space>
   );

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { http } from './client';
+import { useReadFailed } from '../components/useReadFailed';
 import type { SourceResult } from '../components/SourceState';
 import type { Subscription } from './billing';
 
@@ -81,6 +83,7 @@ export interface DirectoryGroup {
   displayName: string;
   mail: string | null;
   type: string;
+  membership?: string;
 }
 
 export interface LicenseAssignment {
@@ -386,10 +389,14 @@ export function usePriorityAccounts(enabled = true) {
 }
 
 export function useUserFilters(enabled = true) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const refresh = () => void qc.invalidateQueries({ queryKey: ['userFilters'] });
+  const list = useQuery({ queryKey: ['userFilters'], queryFn: ({ signal }) => http.get<UserFilter[]>('/api/users/filters', signal), enabled });
+  // They are entries of a menu: without a notice the admin takes a failed read for "no filters".
+  useReadFailed(list, t('users.filters.loadFailed'));
   return {
-    list: useQuery({ queryKey: ['userFilters'], queryFn: ({ signal }) => http.get<UserFilter[]>('/api/users/filters', signal), enabled }),
+    list,
     create: useMutation({ mutationFn: (v: UserFilterInput) => http.post<UserFilter>('/api/users/filters', v), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, ...v }: UserFilterInput & { id: string }) => http.put<UserFilter>(`/api/users/filters/${encodeURIComponent(id)}`, v), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (id: string) => http.del<void>(`/api/users/filters/${encodeURIComponent(id)}`), onSuccess: refresh }),

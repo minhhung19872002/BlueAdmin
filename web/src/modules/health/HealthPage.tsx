@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { ReportIssueButton, ReportedIssues } from './ReportIssue';
 import { useDigestPrefs, useHealth, useIncident, useSaveDigestPrefs, useWatchIncident, type Incident, type ServiceHealth } from '../../api/service';
+import { Loaded } from '../../components/Loaded';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { serviceName, statusColor } from './healthFormat';
@@ -19,7 +20,6 @@ export function HealthPage({ me }: { me: Me }) {
   const prefs = useDigestPrefs();
   const [customizing, setCustomizing] = useState(false);
   const [days, setDays] = useState(30);
-  if (health.isError) return <ErrorView error={health.error} onRetry={() => void health.refetch()} />;
   const d = health.data;
   // M-279: the services this admin chose to see (empty = all); incidents follow the same choice.
   const chosen = prefs.data?.healthServices ?? [];
@@ -46,6 +46,8 @@ export function HealthPage({ me }: { me: Me }) {
       </Space>
       </div>
       {health.isPending && <Spin />}
+      {/* Read again every minute: one failure keeps the page, the open tab and what is being typed. */}
+      <Loaded query={health} />
       {d && (
         <HealthTabs
           items={[
@@ -132,9 +134,9 @@ function IncidentDrawer({ me, id, onClose }: { me: Me; id: string; onClose: () =
   const health = useHealth();
   const i = incident.data;
   return (
-    <Drawer open size={640} onClose={onClose} title={i?.title ?? t('app.loading')}>
+    <Drawer open size={640} onClose={onClose} title={i?.title ?? t(incident.isError ? 'error.title' : 'app.loading')}>
       {incident.isPending && <Spin />}
-      {incident.isError && <ErrorView error={incident.error} />}
+      {incident.isError && <ErrorView error={incident.error} onRetry={() => void incident.refetch()} />}
       {i && (
         <Space orientation="vertical" className="ba-full">
           <div className="ba-command-row">

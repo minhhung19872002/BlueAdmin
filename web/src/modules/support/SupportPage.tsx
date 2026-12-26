@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Button, Drawer, Segmented, Space, Typography } from 'antd';
-import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useSupportList, type SupportRequest } from '../../api/service';
-import { ErrorView } from '../../components/Pages';
+import { ExportButton } from '../../components/ExportButton';
+import { Loaded } from '../../components/Loaded';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { SupportThread } from './SupportThread';
 import { NewRequestForm } from './NewRequestForm';
 import { SupportTable } from './SupportTable';
@@ -35,9 +37,9 @@ export function SupportPage({ me }: { me: Me }) {
             {t('support.new')}
           </Button>
         )}
-        <Button icon={<DownloadOutlined />} href={`/api/support/requests/export?${new URLSearchParams(filter).toString()}`}>
+        <ExportButton href={`/api/support/requests/export?${new URLSearchParams(filter).toString()}`}>
           {t('support.export')}
-        </Button>
+        </ExportButton>
       </Space>
         <Segmented
           aria-label={t('support.createdBy')}
@@ -46,8 +48,9 @@ export function SupportPage({ me }: { me: Me }) {
           options={['anyone', 'me'].map((k) => ({ value: k, label: t(`support.createdBy_${k}`) }))}
         />
       </div>
-      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <Loaded query={list}>
       <SupportTable me={me} rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/support/${r.id}`)} />
+      </Loaded>
       {id && <SupportThread me={me} id={id} operator={false} onClose={() => navigate('/support')} />}
       {creating && <NewRequestDrawer me={me} onClose={() => setCreating(false)} onCreated={(r) => navigate(`/support/${r.id}`)} />}
     </div>
@@ -56,12 +59,14 @@ export function SupportPage({ me }: { me: Me }) {
 
 function NewRequestDrawer({ me, onClose, onCreated }: { me: Me; onClose: () => void; onCreated: (r: SupportRequest) => void }) {
   const { t } = useTranslation();
+  const guard = useDiscardGuard(onClose);
   return (
-    <Drawer open size={640} title={t('support.new')} onClose={onClose} destroyOnHidden>
+    <Drawer open size={640} title={t('support.new')} onClose={guard.close} destroyOnHidden>
       <NewRequestForm
         me={me}
+        onChanged={guard.changed}
         onCreated={(r) => {
-          onClose();
+          guard.done();
           onCreated(r);
         }}
       />

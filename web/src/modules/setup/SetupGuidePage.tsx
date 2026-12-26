@@ -29,9 +29,14 @@ export function SetupGuidePage() {
   const favorites = me.data?.prefs.favoriteSetupSteps ?? [];
   const toggleFavorite = (key: string) => {
     if (!me.data) return;
-    const next = favorites.includes(key) ? favorites.filter((f) => f !== key) : [...favorites, key];
-    save.mutateAsync({ ...me.data.prefs, favoriteSetupSteps: next }).catch((e: unknown) => void message.error(errorText(t, e)));
+    // The server keeps the preferences as one whole: a second star clicked while the first is on its way builds on that one.
+    const prefs = save.isPending ? save.variables : me.data.prefs;
+    const next = prefs.favoriteSetupSteps.includes(key) ? prefs.favoriteSetupSteps.filter((f) => f !== key) : [...prefs.favoriteSetupSteps, key];
+    save.mutateAsync({ ...prefs, favoriteSetupSteps: next }).catch((e: unknown) => void message.error(errorText(t, e)));
   };
+  // A step whose source did not answer has that source's state: named as everywhere else.
+  const stateName = (s: { key: string; state: string }) =>
+    t([`setup.state.${s.state}`, `state.${s.state}`], { system: t(s.key === 'migrateMail' ? 'systems.MAIL' : 'systems.ID'), defaultValue: s.state });
   const words = fold(search).split(/\s+/).filter(Boolean);
   const steps = (d?.steps ?? []).filter((s) => {
     if (show === 'todo' && s.state === 'Done') return false;
@@ -44,7 +49,7 @@ export function SetupGuidePage() {
   const exportProgress = () =>
     downloadCsv(t('setup.export.file'), [
       [t('setup.export.step'), t('setup.export.state'), t('setup.export.detail')],
-      ...(d?.steps ?? []).map((s) => [t(`setup.step.${s.key}.title`), t(`setup.state.${s.state}`, { defaultValue: s.state }), t(`setup.step.${s.key}.help`, { detail: s.detail ?? '' })]),
+      ...(d?.steps ?? []).map((s) => [t(`setup.step.${s.key}.title`), stateName(s), t(`setup.step.${s.key}.help`, { detail: s.detail ?? '' })]),
     ]);
   return (
     <div className="ba-page">
@@ -124,7 +129,7 @@ export function SetupGuidePage() {
                 }
               />
               <span className="ba-setup-state">
-                <Tag color={stateColor[s.state] ?? 'warning'}>{t(`setup.state.${s.state}`, { defaultValue: s.state })}</Tag>
+                <Tag color={stateColor[s.state] ?? 'warning'}>{stateName(s)}</Tag>
               </span>
             </List.Item>
           );

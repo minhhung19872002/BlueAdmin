@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Col, Popover, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, SettingOutlined } from '@ant-design/icons';
+import { SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
 import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportColumn, type ReportDefinition } from '../../api/insights';
+import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
 import { SourceState } from '../../components/SourceState';
+import { keep, readHiddenByReport } from '../../lib/hiddenColumns';
 import { ActiveUserDetails } from './ActiveUserDetails';
 import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib/format';
 
@@ -18,13 +20,6 @@ const BY_PERSON = 'ALL/activeUserDetails';
 
 /** Columns an admin hid, per report ("product/name"), kept in this browser (docs/11 M-250). */
 const HIDDEN_KEY = 'ba-report-hidden-columns';
-const readHidden = (): Record<string, string[]> => {
-  try {
-    return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '{}') as Record<string, string[]>;
-  } catch {
-    return {};
-  }
-};
 
 /** Columns of BlueID's reports whose cells are codes with words of their own; anything else is shown as it came. */
 const codeColumns = new Set(['result', 'kind', 'method']);
@@ -54,7 +49,7 @@ export function ReportsPage({ me }: { me: Me }) {
   const setSelected = (v: string) => setParams({ report: v });
   const reportTitle = (r: ReportDefinition) => (r.titleKey ? t(r.titleKey, { defaultValue: r.title ?? r.name }) : (r.title ?? r.name));
   const [asTable, setAsTable] = useState(false);
-  const [hidden, setHidden] = useState<Record<string, string[]>>(readHidden);
+  const [hidden, setHidden] = useState<Record<string, string[]>>(() => readHiddenByReport(HIDDEN_KEY));
   const catalog = useReportCatalog();
   const active = useActiveUsers(period);
   const day = (v: string) => formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
@@ -69,7 +64,7 @@ export function ReportsPage({ me }: { me: Me }) {
           options: (p.reports.value ?? []).map((r) => ({ value: `${p.product}/${r.name}`, label: reportTitle(r) })),
         })),
     ],
-    [catalog.data],
+    [catalog.data, t],
   );
   const byPerson = selected === BY_PERSON;
   const [product, name] = byPerson ? [] : (selected?.split('/') ?? []);
@@ -84,8 +79,16 @@ export function ReportsPage({ me }: { me: Me }) {
     if (!selected || visible.length === 0) return;
     const next = { ...hidden, [selected]: allColumns.map((c) => c.key).filter((k) => !visible.includes(k)) };
     setHidden(next);
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+    keep(HIDDEN_KEY, next);
   };
+
+  // Lines share a chart only when they share a unit.
+  const chartColumns = (report.data?.data.columns ?? []).filter((c) => c.chart);
+  const charts = [
+    { unit: undefined, columns: chartColumns.filter((c) => c.type !== 'bytes' && c.type !== 'percent') },
+    { unit: 'bytes' as const, columns: chartColumns.filter((c) => c.type === 'bytes') },
+    { unit: 'percent' as const, columns: chartColumns.filter((c) => c.type === 'percent') },
+  ].filter((g) => g.columns.length > 0);
 
   const okSeries = (active.data?.series ?? []).filter((s) => s.values.ok);
   return (
@@ -176,11 +179,11 @@ export function ReportsPage({ me }: { me: Me }) {
       <div className="ba-command-row">
       <Space wrap className="ba-toolbar ba-commands">
         {selected && <Link to="/reports">{t('reports.all')}</Link>}
-        <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={selected} onChange={setSelected} options={options} />
+        <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={def || byPerson ? selected : undefined} onChange={setSelected} options={options} />
         {def && product && name && (
-          <Button icon={<DownloadOutlined />} href={reportCsvUrl(product, name, usablePeriod)}>
+          <ExportButton href={reportCsvUrl(product, name, usablePeriod)}>
             {t('reports.exportCsv')}
-          </Button>
+          </ExportButton>
         )}
         {def && allColumns.length > 0 && (
           <Popover
@@ -201,7 +204,7 @@ export function ReportsPage({ me }: { me: Me }) {
         {def && usablePeriod !== period && <Tag>{t(`reports.periods.${usablePeriod}`)}</Tag>}
       </Space>
       </div>
-      {!selected && (
+      {!selected && !catalog.isError && (
         <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('reports.productReports')}>
           <Table
             rowKey="value"
@@ -222,19 +225,19 @@ export function ReportsPage({ me }: { me: Me }) {
       {report.data && (
         <>
           {report.data.data.dataLatencyHours ? <Typography.Paragraph type="secondary">{t('reports.latency', { hours: report.data.data.dataLatencyHours })}</Typography.Paragraph> : null}
-          {def?.kind === 'DAILY' && !asTable && report.data.data.columns.some((c) => c.chart) && (
-            <Card className="ba-gap">
+          {def?.kind === 'DAILY' && !asTable && charts.map((g) => (
+            <Card key={g.unit ?? 'number'} className="ba-gap">
               <LineChart
-                title={reportTitle(def)}
+                title={charts.length > 1 ? `${reportTitle(def)}: ${g.columns.map(colLabel).join(', ')}` : reportTitle(def)}
+                unit={g.unit}
                 x={[...report.data.data.rows].reverse().map((r) => String(r.date ?? ''))}
-                series={report.data.data.columns
-                  .filter((c) => c.chart)
-                  .map((c) => ({ key: c.key, label: colLabel(c), values: [...report.data!.data.rows].reverse().map((r) => (typeof r[c.key] === 'number' ? (r[c.key] as number) : null)) }))}
+                series={g.columns.map((c) => ({ key: c.key, label: colLabel(c), values: [...report.data!.data.rows].reverse().map((r) => (typeof r[c.key] === 'number' ? (r[c.key] as number) : null)) }))}
                 locale={me.locale}
                 formatX={day}
               />
             </Card>
-          )}
+          ))}
+          {report.data.data.nextCursor && <Alert className="ba-gap" type="info" showIcon title={t('reports.firstRows', { count: report.data.data.rows.length })} />}
           <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
           <Table
             size="small"

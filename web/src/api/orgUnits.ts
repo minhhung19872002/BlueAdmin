@@ -42,15 +42,16 @@ export function useOrgUnits() {
   });
 }
 
-export function useOrgUnit(id: string | null) {
+export function useOrgUnit(id: string | null, membersCursor: string | null = null) {
   return useQuery({
-    queryKey: ["orgUnit", id],
+    queryKey: ["orgUnit", id, membersCursor],
     queryFn: ({ signal }) =>
       http.get<OrgUnitDetail>(
-        `/api/org-units/${encodeURIComponent(id!)}`,
+        `/api/org-units/${encodeURIComponent(id!)}${membersCursor ? `?membersCursor=${encodeURIComponent(membersCursor)}` : ""}`,
         signal,
       ),
     enabled: !!id,
+    placeholderData: (before, query) => (query?.queryKey[1] === id ? before : undefined),
   });
 }
 

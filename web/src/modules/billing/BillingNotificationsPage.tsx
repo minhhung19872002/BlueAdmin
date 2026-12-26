@@ -15,6 +15,7 @@ import {
   useBillingNotifications,
   type BillingNotifications,
 } from "../../api/billing";
+import { Loaded } from "../../components/Loaded";
 import { errorText } from "../../components/Gated";
 
 type Values = Omit<BillingNotifications, "emailEnabled">;
@@ -54,10 +55,12 @@ export function BillingNotificationsPage({ me }: { me: Me }) {
           title={t("messages.emailOff")}
         />
       )}
+      {/* Never an empty form when the settings did not come: saving it would drop the recipients there are. */}
+      <Loaded query={n.get}>
       <Form
         form={form}
         layout="vertical"
-        disabled={!editable || n.get.isPending}
+        disabled={!editable || !data}
         className="ba-form-grid"
       >
         <Form.Item
@@ -106,11 +109,13 @@ export function BillingNotificationsPage({ me }: { me: Me }) {
         <Button
           type="primary"
           loading={n.save.isPending}
+          disabled={!data}
           onClick={() => void save()}
         >
           {t("common.save")}
         </Button>
       )}
+      </Loaded>
     </div>
   );
 }

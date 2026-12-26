@@ -148,7 +148,7 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         listed.GetProperty("notHelpful").GetInt32().Should().Be(1);
         listed.GetProperty("notRelevant").GetInt32().Should().Be(1);
         listed.GetProperty("comments").EnumerateArray().Select(c => c.GetString()).Should().Equal(["We do not use this."], "operators read the comment, not who wrote it");
-        (await b.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = true, notRelevant = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = (bool?)null, notRelevant = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await b.GetJsonAsync<JsonElement>($"/api/messages/{id}")).GetProperty("notRelevant").GetBoolean().Should().BeFalse("it only goes with a no");
         (await a.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = (bool?)null })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await op.GetJsonAsync<JsonElement>("/api/operator/posts")).EnumerateArray().Single(p => p.GetProperty("id").GetString() == id)

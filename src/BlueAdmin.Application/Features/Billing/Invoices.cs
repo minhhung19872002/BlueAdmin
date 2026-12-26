@@ -82,7 +82,7 @@ public sealed class ExportInvoicesHandler(IBillingProvider billing, IActionRecor
             var page = (await billing.ListInvoicesAsync(new InvoiceQuery(r.From, r.To, r.Status, cursor, 100), ct)).OrThrow();
             foreach (var i in page.Items)
             {
-                if (rows >= InvoiceRules.ExportLimit) break;
+                if (rows >= InvoiceRules.ExportLimit) throw AppException.Invalid("export_too_many_rows");
                 sb.AppendJoin(',', new[]
                 {
                     i.Number, Iso(i.IssuedAt), Iso(i.DueAt), i.PeriodStart ?? "", i.PeriodEnd ?? "", i.Status, i.Currency,
@@ -92,7 +92,7 @@ public sealed class ExportInvoicesHandler(IBillingProvider billing, IActionRecor
             }
             cursor = page.NextCursor;
         }
-        while (cursor is not null && rows < InvoiceRules.ExportLimit);
+        while (cursor is not null);
         await recorder.RecordAsync("invoice.export", "invoices", "all", null, true,
             details: new Dictionary<string, string> { ["rows"] = Num(rows) }, ct: ct);
         return sb.ToString();

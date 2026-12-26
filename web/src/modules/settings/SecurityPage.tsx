@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { App, Button, Card, Form, InputNumber, Spin, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { usePatchSettings, useSecuritySettings, useSetBlueIdPolicy, type ProductSettings } from '../../api/products';
-import { errorText } from '../../components/Gated';
 import { DescriptorForm } from '../../components/DescriptorForm';
+import { useKeptForm } from '../../components/KeptForm';
 import { SourceState } from '../../components/SourceState';
 import { SelfServiceResetForm } from './SelfServiceResetForm';
 import { SettingsList, type Setting } from '../../components/SettingsList';
@@ -14,6 +15,9 @@ import { GuestInvitationsForm } from './GuestInvitationsForm';
 import { ProfileCardForm } from './ProfileCardForm';
 import { ProfileFieldsForm } from './ProfileFieldsForm';
 import { SupportAccessCard } from './SupportAccessCard';
+import { useFollowSaved } from '../../lib/savedValues';
+import { useUnsaved } from '../../lib/unsavedForms';
+import { useSaveFailed } from './useSaveFailed';
 
 /** Security and privacy (spec 6.7): BlueID policies plus every product's settings tagged "security" (contract 9). */
 export function SecurityPage({ me }: { me: Me }) {
@@ -126,24 +130,35 @@ const policyFields: Record<string, Field[]> = {
 function PolicyForm({ kind, policy, canEdit }: { kind: string; policy: Record<string, unknown>; canEdit: boolean }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
+  const draft = useKeptForm<Record<string, unknown>>(`policy:${kind}`);
   const [form] = Form.useForm<Record<string, unknown>>();
+  useFollowSaved(form, policy);
+  const [dirty, setDirty] = useState(canEdit && !!draft.kept);
+  useUnsaved(dirty);
   const fields = policyFields[kind] ?? [];
   return (
     <Form
       form={form}
       layout="vertical"
       disabled={!canEdit}
-      initialValues={policy}
+      initialValues={canEdit ? { ...policy, ...draft.kept } : policy}
+      onValuesChange={() => setDirty(true)}
       onFinish={(v) => {
-        const values = Object.fromEntries(fields.map((f) => [f.key, v[f.key] ?? null]).filter(([k, x]) => x !== policy[k as string]));
-        if (Object.keys(values).length === 0) return;
+        const values = Object.fromEntries(fields.map((f) => [f.key, v[f.key] ?? null]).filter(([k, x]) => x !== (policy[k as string] ?? null)));
+        if (Object.keys(values).length === 0) return setDirty(false);
         void save.mutateAsync({ kind, values }).then(
-          () => void message.success(t('settings.security.saved')),
-          (e: unknown) => void message.error(errorText(t, e)),
+          () => {
+            draft.done();
+            setDirty(false);
+            void message.success(t('settings.security.saved'));
+          },
+          (e: unknown) => failed(e, () => draft.keep(values), form),
         );
       }}
     >
+      {canEdit && draft.notice}
       {fields.map((f) => {
         const label = t(`settings.security.field.${kind}.${f.key}`);
         const fallback = kind === 'tokens' ? policy[`default${f.key[0].toUpperCase()}${f.key.slice(1)}`] : undefined;
@@ -177,7 +192,7 @@ function ProductSecurityCard({ me, p, onRetry }: { me: Me; p: ProductSettings; o
   return (
     <Card title={p.name}>
       {p.settings.ok && p.settings.value ? (
-        <DescriptorForm doc={p.settings.value} canEdit={p.canEdit} locale={me.locale} timeZone={me.timeZone} onSave={(values, etag) => patch.mutateAsync({ values, etag })} />
+        <DescriptorForm keepAs={`settings:${p.product}:security`} doc={p.settings.value} canEdit={p.canEdit} locale={me.locale} timeZone={me.timeZone} onSave={(values, etag) => patch.mutateAsync({ values, etag })} />
       ) : (
         <SourceState result={p.settings} systemName={p.name} onRetry={onRetry} />
       )}

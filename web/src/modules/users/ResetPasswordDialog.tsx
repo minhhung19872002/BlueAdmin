@@ -34,6 +34,7 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
     }
   };
 
+  // Shown only now: a click beside the window must not lose it.
   if (shown) {
     return (
       <Modal
@@ -48,6 +49,7 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
             <OkBtn />
           </>
         )}
+        mask={{ closable: false }}
         destroyOnHidden
       >
         <div className="ba-print-area">
@@ -80,7 +82,7 @@ export function ResetPasswordDialog({ userId, name, onClose }: { userId: string;
         </Form.Item>
         {mode === 'type' && (
           <Form.Item name="password" label={t('users.resetPw.password')} rules={[{ required: true, message: t('users.resetPw.required') }]}>
-            <Input.Password autoComplete="new-password" />
+            <Input.Password maxLength={256} autoComplete="new-password" />
           </Form.Item>
         )}
         <Form.Item name="mustChange" valuePropName="checked">

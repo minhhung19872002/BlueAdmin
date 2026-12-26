@@ -1,42 +1,57 @@
+import { useMemo, useState } from 'react';
 import { App, Button, ColorPicker, Form, Input, Modal, Select, Space, Switch, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { timeZoneOptions } from '../../lib/timeZones';
 import { supportedLocales } from '../../i18n';
 import { useOrgAdmin, type Branding, type TenantSettings } from '../../api/products';
 import { errorText } from '../../components/Gated';
 import { ImageRow } from './ImageRow';
 import { readableWithWhite } from '../../lib/contrast';
+import { showRefused } from '../../lib/refusedField';
+import { changedValues, useFollowSaved } from '../../lib/savedValues';
+import { pickedColor } from '../../lib/settingsForms';
+import { useUnsaved } from '../../lib/unsavedForms';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 
-const timeZones = (): string[] => (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
 
 /** Name, defaults, address and technical contact — BlueID's tenant (PATCH /admin/v1/tenant, contract 1.23). */
 export function EditOrgModal({ settings, onClose }: { settings: TenantSettings; onClose: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const org = useOrgAdmin();
+  const zones = useMemo(() => timeZoneOptions(settings.defaultTimeZone), [settings.defaultTimeZone]);
   const [form] = Form.useForm<TenantSettings>();
+  useFollowSaved(form, settings);
+  const guard = useDiscardGuard(onClose);
   const field = (key: string, max: number) => (
     <Form.Item name={['profile', key]} label={t(`settings.profile.field.${key}`)}>
       <Input maxLength={max} />
     </Form.Item>
   );
   return (
-    <Modal open width={640} title={t('settings.profile.editOrganization')} okText={t('common.save')} cancelText={t('home.cancel')} confirmLoading={org.organization.isPending} onOk={() => form.submit()} onCancel={onClose}>
+    <Modal open width={640} title={t('settings.profile.editOrganization')} okText={t('common.save')} cancelText={t('home.cancel')} confirmLoading={org.organization.isPending} onOk={() => form.submit()} onCancel={guard.close}>
       <Form
         form={form}
         name="organization"
         layout="vertical"
         initialValues={{ ...settings, profile: settings.profile ?? {} }}
-        onFinish={(v) =>
-          void org.organization.mutateAsync(v).then(
+        onValuesChange={guard.changed}
+        onFinish={(v) => {
+          // Only what changed: another admin may have changed the rest meanwhile.
+          const changes = changedValues(v, settings);
+          if (Object.keys(changes).length === 0) return guard.done();
+          void org.organization.mutateAsync(changes).then(
             () => {
               void message.success(t('common.saved'));
-              onClose();
+              guard.done();
             },
-            (e: unknown) => void message.error(errorText(t, e)),
-          )
-        }
+            (e: unknown) => {
+              if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+            },
+          );
+        }}
       >
-        <Form.Item name="name" label={t('settings.profile.name')} rules={[{ required: true, message: t('users.required') }]}>
+        <Form.Item name="name" label={t('settings.profile.name')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
           <Input maxLength={128} />
         </Form.Item>
         <Space wrap>
@@ -44,7 +59,7 @@ export function EditOrgModal({ settings, onClose }: { settings: TenantSettings; 
             <Select className="ba-domain-select" options={supportedLocales.map((l) => ({ value: l, label: t(`settings.profile.localeName.${l}`) }))} />
           </Form.Item>
           <Form.Item name="defaultTimeZone" label={t('settings.profile.timeZone')}>
-            <Select className="ba-domain-select" showSearch options={timeZones().map((z) => ({ value: z, label: z }))} />
+            <Select className="ba-domain-select" showSearch={{ optionFilterProp: 'label' }} options={zones} />
           </Form.Item>
         </Space>
         {field('street', 200)}
@@ -96,7 +111,9 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
   const { message } = App.useApp();
   const org = useOrgAdmin();
   const [form] = Form.useForm<Branding>();
-  const fail = (e: unknown) => void message.error(errorText(t, e));
+  useFollowSaved(form, branding);
+  const [dirty, setDirty] = useState(false);
+  useUnsaved(dirty);
   const image = (kind: 'logo' | 'logo-dark' | 'background', has: boolean, accept: string) => (
     <ImageRow name={t(`settings.profile.${kind}`)} has={has} accept={accept} canEdit={canEdit} save={(image) => org.image.mutateAsync({ kind, image })} />
   );
@@ -108,7 +125,18 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
         layout="vertical"
         disabled={!canEdit}
         initialValues={branding}
-        onFinish={(v) => void org.branding.mutateAsync(v).then(() => void message.success(t('common.saved')), fail)}
+        onValuesChange={() => setDirty(true)}
+        onFinish={(v) =>
+          void org.branding.mutateAsync(v).then(
+            () => {
+              setDirty(false);
+              void message.success(t('common.saved'));
+            },
+            (e: unknown) => {
+              if (!showRefused(form, t, e)) void message.error(errorText(t, e));
+            },
+          )
+        }
       >
         <Form.Item name="displayName" label={t('settings.profile.field.displayName')}>
           <Input maxLength={128} />
@@ -117,18 +145,18 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
           name="accentColor"
           label={t('settings.profile.field.accentColor')}
           rules={[{ validator: (_, v?: string | null) => (!v || readableWithWhite(v) ? Promise.resolve() : Promise.reject(new Error(t('error.branding_color_contrast')))) }]}
-          getValueFromEvent={(c: { toHexString: () => string } | null) => c?.toHexString() ?? null}
+          getValueFromEvent={pickedColor}
         >
           <ColorPicker format="hex" showText allowClear disabledAlpha aria-label={t('settings.profile.field.accentColor')} />
         </Form.Item>
         <Form.Item name="signInMessage" label={t('settings.profile.field.signInMessage')}>
           <Input.TextArea maxLength={500} rows={2} />
         </Form.Item>
-        <Space wrap>
-          <Form.Item name="termsUrl" label={t('settings.profile.field.termsUrl')}>
+        <Space wrap className="ba-full">
+          <Form.Item name="termsUrl" label={t('settings.profile.field.termsUrl')} rules={[{ pattern: /^https:\/\//, message: t('settings.profile.httpsRule') }]}>
             <Input type="url" maxLength={2048} />
           </Form.Item>
-          <Form.Item name="privacyUrl" label={t('settings.profile.field.privacyUrl')}>
+          <Form.Item name="privacyUrl" label={t('settings.profile.field.privacyUrl')} rules={[{ pattern: /^https:\/\//, message: t('settings.profile.httpsRule') }]}>
             <Input type="url" maxLength={2048} />
           </Form.Item>
         </Space>

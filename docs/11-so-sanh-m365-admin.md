@@ -69,7 +69,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-017 | Footer — Help & support (Need help?) | Có | A-006; E2E `Sends_a_support_request_from_the_help_panel_on_any_page` | L/microsoft-365/admin/get-help-support |
 | M-018 | Footer — Give feedback | Có | Nút "Give feedback" ở chân mọi trang (số sao, góp ý, cho phép liên hệ, trang đang xem) lưu ở BlueAdmin (`support.admin_feedback`, `feedback.submit`); người điều hành đọc ở `/operator/feedback` — `Admins_give_feedback_about_the_admin_center_and_operators_read_it` | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-019 | Global — Keyboard shortcuts (Shift+? shows all) | Có | A-068 phím tắt (`?`, `/`, `g`+chữ); E2E `Keyboard_shortcuts_list_open_pages_and_go_to_search` | L/microsoft-365/admin/admin-overview/admin-center-accessibility-overview |
-| M-020 | Global — 40 UI languages | Một phần | Hai ngôn ngữ EN (mặc định) và VI (`web/src/i18n/*.json`) | L/microsoft-365/admin/admin-overview/admin-center-overview |
+| M-020 | Global — 40 UI languages | Một phần | Hai ngôn ngữ EN (mặc định) và VI (`web/src/i18n/*.json`); mỗi người chọn ngôn ngữ và múi giờ ở menu tài khoản › **Language and time zone** (`LanguageRegion`, vitest `languageRegion`, 2026-12-26; E2E chưa kiểm) | L/microsoft-365/admin/admin-overview/admin-center-overview |
 | M-021 | Global — Microsoft 365 Admin mobile app | Có | PWA cài được, mở ngoại tuyến (A-094, D16); **thông báo đẩy** cho từng thiết bị (2026-12-22, D20): bật trong chuông thông báo, nhận bài mới của trung tâm thông báo và kết quả việc chạy nền của chính mình. `Phase11PushTests`, `WebPushCryptoTests`, E2E `Turns_notifications_on_and_off_for_this_device` | L/microsoft-365/admin/admin-overview/admin-mobile-app |
 | M-022 | Global — Admin app in Teams | Ngoài phạm vi | Tương đương là ứng dụng trong BlueChat — thuộc BlueChat | L/microsoftteams/manage-admin-app |
 
@@ -470,7 +470,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 4. ~~**M-100**~~ (Users, Xong 2026-12-14) — Users > Deleted users — Restore user (single or multi): Chọn nhiều người đã xoá + tuỳ chọn đặt lại mật khẩu sau khôi phục (API sẵn có).
 5. ~~**M-054**~~ (Users, Xong 2026-12-23) — Users > Active users — Filter set.
 6. ~~**M-072**~~ (Users, Xong 2026-12-14) — Users > Active users (multi-select) — Change domains: Thao tác nền gọi đổi tên đăng nhập (A-013) cho từng người đã chọn.
-7. **M-063** (Users, Một phần) — Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user: Trang Xong: nút In (trang in không lưu), Lưu thành mẫu (A-018), Thêm người khác.
+7. ~~**M-063**~~ (Users, Một phần — phần còn lại cố ý khác) — Users > Add a user (done page) — Print credentials / email info / Save as template / Add another user: Trang Xong: nút In (trang in không lưu), Lưu thành mẫu (A-018), Thêm người khác.
 8. ~~**M-055**~~ (Users, Xong 2026-12-14) — Users > Active users — Filter set > New filter (custom filter pane): Lưu bộ lọc theo tổ chức trong `prefs.org_prefs`; thêm lọc phòng ban/chức danh nếu `filter` của BlueID nhận.
 9. ~~**M-057**~~ (Users, Xong 2026-12-14) — Users > Active users — Edit filter / ⋯ > Delete (custom view): Sửa/xoá chế độ xem tuỳ chỉnh (cùng việc lưu bộ lọc).
 10. ~~**M-064**~~ (Users, Xong 2026-12-14) — Users > Add multiple users — Add users via rows on the page: Lưới nhập trực tiếp dùng chung bộ kiểm dòng của A-012.
@@ -482,7 +482,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 16. ~~**M-133**~~ (Teams & groups, Xong phần BlueAdmin 2026-12-16) — Settings > Org settings > Microsoft 365 Groups — Ownerless group policy (Configure policy wizard): Việc nền: tìm nhóm không chủ, thư mời thành viên làm chủ (người gửi A-068), cấu hình ở Nhóm › Chính sách.
 17. ~~**M-109**~~ (Teams & groups, Xong 2026-12-14) — Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group: Tách biểu mẫu tạo nhóm thành các bước Cơ bản → Chủ → Thành viên → Cài đặt → Xem lại.
 18. ~~**M-123**~~ (Teams & groups, Xong 2026-12-20) — Shared mailbox pane — Basic information > Edit: Kiểm `PATCH` tài khoản tài nguyên của BlueID; thêm "Sửa tên" ở khung hộp thư dùng chung.
-19. **M-138** (Roles, Một phần) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
+19. ~~**M-138**~~ (Roles, Cố ý khác 2026-12-24) — Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups: Nối giao diện khi chủ dữ liệu có API (xem danh sách dưới).
 20. ~~**M-139**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Compare roles (up to 3): Hộp so sánh tối đa 3 vai trò từ danh mục quyền `roles.permission` sẵn có.
 21. ~~**M-141**~~ (Roles, Xong 2026-12-14) — Roles > Role assignments — Search / Filter: Ô tìm trên trang Vai trò (lọc phía máy khách).
 22. ~~**M-146**~~ (Roles, Xong 2026-12-22) — Roles > Administrative units — AU-scoped admin abilities.
@@ -494,7 +494,7 @@ Thứ tự: Users → Teams & groups → Roles → Domains → Org settings → 
 28. ~~**M-268**~~ (Reports, Xong 2026-12-16) — Reports > Usage — View usage for a specific user; licensing info: Tab "Sử dụng" trong khung người gộp báo cáo theo người của các sản phẩm.
 29. ~~**M-271**~~ (Reports, Xong phần BlueAdmin 2026-12-16) — Reports > Adoption Score — Category detail pages, Group level aggregates, Microsoft 365 Apps health: Lọc Điểm áp dụng theo nhóm BlueID (đếm thành viên phía BlueAdmin).
 30. ~~**M-273**~~ (Reports, Xong phần BlueAdmin 2026-12-24) — Reports > Organizational messages — Create a message (pre-made/custom), drafts, approve/reject, copy, urgent/delayed delivery: Soạn/duyệt thông điệp ở BlueAdmin; sản phẩm hiện (cần hợp đồng mới).
-31. **M-274** (Reports, Chưa) — Reports > Organizational messages — Review activity + export performance: Thống kê lượt xem/bấm khi sản phẩm báo về.
+31. **M-274** (Reports, Một phần — phần BlueAdmin xong 2026-12-25, chờ BlueMail và BlueOffice) — Reports > Organizational messages — Review activity + export performance: Thống kê lượt xem/bấm khi sản phẩm báo về.
 32. ~~**M-279**~~ (Health / Message center, Xong 2026-12-16) — Health > Service health — Customize > Custom view / Email: Chọn dịch vụ theo người trong `user_prefs`, áp cho trang và thư.
 33. ~~**M-280**~~ (Health / Message center, Xong 2026-12-16) — Health > Service health — Issue detail page (feed, Manage notifications, translate): Nút "Báo tôi khi cập nhật" trên trang sự cố.
 34. ~~**M-282**~~ (Health / Message center, Xong 2026-12-16) — Health > Message center — Message list (columns: title, Service, Platform, Last updated, Message ID, Act by, Relevance, Status for your org, Tag, Category, Timing of change): Thêm cột mã bài và nền tảng.

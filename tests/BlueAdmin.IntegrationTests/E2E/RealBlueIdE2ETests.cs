@@ -254,6 +254,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         // Contract 1.23: POST /admin/v1/users/{id}/disable with the admin's own token (admin.readwrite, B-02).
         (await block.IsEnabledAsync()).Should().BeTrue("BlueAdmin asks admin.readwrite at sign-in (B-02)");
         await block.ClickAsync();
+        await page.GetByRole(AriaRole.Dialog, new() { Name = $"Block sign-in for E2E {local}?" }).GetByRole(AriaRole.Button, new() { Name = "Block sign-in" }).ClickAsync();
         await panel.GetByText("Sign-in blocked").WaitForAsync(new() { Timeout = 20_000 });
 
         // Offboarding: the directory steps BlueID's contract allows, previewed then run.

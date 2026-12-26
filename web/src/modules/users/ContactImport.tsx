@@ -9,9 +9,11 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { ApiError } from "../../api/client";
+import { readCommaCsv } from "../../lib/csvInput";
 import type { ContactImportResult } from "../../api/contacts";
+import { ExportButton } from "../../components/ExportButton";
 import { errorText } from "../../components/Gated";
 
 /** "Add multiple contacts" (A-019): a CSV of up to 200 contacts, each created at BlueMail, with the result of every row. */
@@ -26,6 +28,8 @@ export function ContactImport({
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const fieldName = (f: string) =>
+    f === "displayName" ? t("users.col.displayName") : t(f === "hiddenFromDirectory" ? "contacts.hideLabel" : `contacts.${f}`, { defaultValue: f });
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ContactImportResult | null>(null);
@@ -38,7 +42,11 @@ export function ContactImport({
     if (!file) return;
     setBusy(true);
     try {
-      setResult(await run(await file.text()));
+      // A file saved again after it was chosen can no longer be read.
+      const csv = await readCommaCsv(file).catch(() => {
+        throw new ApiError(0, "file_unreadable");
+      });
+      setResult(await run(csv));
     } catch (e) {
       void message.error(errorText(t, e));
     } finally {
@@ -55,12 +63,9 @@ export function ContactImport({
     >
       <Space orientation="vertical" className="ba-full">
         <Typography.Paragraph>{t("contacts.import.help")}</Typography.Paragraph>
-        <Button
-          icon={<DownloadOutlined />}
-          href="/api/contacts/import/template"
-        >
+        <ExportButton href="/api/contacts/import/template">
           {t("contacts.import.template")}
-        </Button>
+        </ExportButton>
         <label className="ba-vertical">
           <Typography.Text strong>{t("contacts.import.file")}</Typography.Text>
           <input
@@ -118,7 +123,7 @@ export function ContactImport({
                           {t(`error.${r.code}`, {
                             defaultValue: r.code ?? "",
                           })}
-                          {r.field ? ` (${r.field})` : ""}
+                          {r.field ? ` (${fieldName(r.field)})` : ""}
                         </Typography.Text>
                       ),
                   },

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { http } from '../api/client';
 import type { UserList } from '../api/users';
+import { pickerText } from './Loaded';
 
 export interface UserOption {
   value: string;
@@ -21,7 +22,7 @@ export function UserPicker(props: {
   initialOptions?: UserOption[];
   /** Names of people already chosen (shown on their tags only, never listed again). */
   labels?: UserOption[];
-  /** The chosen people with their names (multiple mode), for a summary elsewhere. */
+  /** The chosen people with their names, for a summary elsewhere. */
   onChangeOptions?: (options: UserOption[]) => void;
 }) {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ export function UserPicker(props: {
   const chosen = Array.isArray(props.value) ? props.value : [];
   const options: UserOption[] = props.multiple
     ? fresh.filter((o) => !chosen.includes(o.value))
-    : [...(props.initialOptions ?? []), ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
+    : [...(props.initialOptions ?? []).map((o) => ({ ...o, label: known[o.value] ?? o.label })), ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
   const named = [...(props.labels ?? []), ...(props.initialOptions ?? [])];
   return (
     <Select
@@ -61,11 +62,14 @@ export function UserPicker(props: {
           setSearch('');
           props.onChangeMany?.(v);
           props.onChangeOptions?.(v.map((id) => ({ value: id, label: labels[id] ?? id })));
-        } else props.onChange(v);
+        } else {
+          props.onChange(v);
+          props.onChangeOptions?.(v ? [{ value: v, label: labels[v] ?? v }] : []);
+        }
       }}
       loading={found.isFetching}
       // After a choice the list closes until something is typed again.
-      notFoundContent={search.length < 2 && chosen.length > 0 ? null : search.length < 2 ? t('common.typeToSearch') : t('common.noResults')}
+      notFoundContent={search.length < 2 && chosen.length > 0 ? null : search.length < 2 ? t('common.typeToSearch') : pickerText(t, found, found.data?.users.ok)}
       options={options}
     />
   );

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Dayjs } from "dayjs";
 import {
   Alert,
   App,
@@ -21,7 +23,10 @@ import {
 import { Facts } from "../../components/Facts";
 import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { ApiError, signInUrl } from "../../api/client";
+import { useWhen } from "../../app/when";
+import { readCsvText } from "../../lib/csvInput";
+import { isAfterToday, pickedDayEnd, pickedDayStart, toPicker } from "../../lib/pickedDay";
+import { ApiError, http, signInUrl } from "../../api/client";
 import {
   errorsCsvUrl,
   parsePeople,
@@ -32,9 +37,15 @@ import {
   type MigrationBatch,
   type MigrationConnection,
   type MigrationKind,
+  type MigrationOverview,
   type MigrationPerson,
   type Workload,
 } from "../../api/migration";
+import { useKeptForm } from "../../components/KeptForm";
+import { ExportLink } from "../../components/ExportButton";
+import { Loaded } from "../../components/Loaded";
+import { showRefused } from "../../lib/refusedField";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 
@@ -48,7 +59,6 @@ const statusColor: Record<string, string> = {
   NOT_STARTED: "default",
 };
 
-const when = (x: string | null) => (x ? new Date(x).toLocaleString() : "");
 
 /**
  * Data migration (admin center Setup › Migrations; BlueMail P-MAIL-13): connections to Microsoft 365 or Google Workspace,
@@ -56,18 +66,43 @@ const when = (x: string | null) => (x ? new Date(x).toLocaleString() : "");
  */
 export function MigrationPage() {
   const { t } = useTranslation();
+  const { day, moment: when } = useWhen();
   const { message, modal } = App.useApp();
   const m = useMigration();
   const data = m.overview.data;
   const connections = data?.connections.value?.items ?? [];
-  const batches = data?.batches.value?.items ?? [];
-  const [editing, setEditing] = useState<MigrationConnection | "new" | null>(
-    null,
-  );
+  const [cursors, setCursors] = useState<string[]>([]);
+  const cursor = cursors.length > 0 ? cursors[cursors.length - 1] : null;
+  // The page of batches on screen; the first one is the overview itself. While a batch runs, look again: its status moves on its own.
+  const list = useQuery({
+    queryKey: cursor === null ? ["migration"] : ["migration", "page", cursor],
+    queryFn: ({ signal }) =>
+      http.get<MigrationOverview>(
+        `/api/migration${cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`}`,
+        signal,
+      ),
+    refetchInterval: (q) =>
+      q.state.data?.batches.value?.items.some((b) => b.status === "RUNNING")
+        ? 10_000
+        : false,
+  });
+  const batchSource = list.data?.batches;
+  const batches = batchSource?.value?.items ?? [];
+  // A connection asks for a fresh sign-in when it is saved: the form that was open opens again, without its secret or key.
+  const draft = useKeptForm<KeptConnection>("migration-connection");
+  const [resume, setResume] = useState(draft.kept);
+  const [picked, setPicked] = useState<MigrationConnection | "new" | null>(null);
+  const editing =
+    picked ??
+    (resume && (resume.id === null ? "new" : (connections.find((c) => c.id === resume.id) ?? null)));
+  const setEditing = (c: MigrationConnection | "new" | null) => {
+    setResume(undefined);
+    setPicked(c);
+  };
   const [checking, setChecking] = useState<MigrationConnection | null>(null);
   const [addingBatch, setAddingBatch] = useState(false);
   const [openBatch, setOpenBatch] = useState<string | null>(null);
-  const [view, setView] = useState<"batches" | "connections">("batches");
+  const [view, setView] = useState<"batches" | "connections">(draft.kept ? "connections" : "batches");
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.code === "reauth_required")
@@ -121,6 +156,16 @@ export function MigrationPage() {
           onRetry={() => void m.overview.refetch()}
         />
       )}
+      {view === "batches" &&
+        batchSource &&
+        !batchSource.ok &&
+        data?.connections.ok !== false && (
+          <SourceState
+            result={batchSource}
+            systemName={t("systems.MAIL")}
+            onRetry={() => void list.refetch()}
+          />
+        )}
       {/* A segmented switch rather than tabs: antd's tab overflow button breaks the tablist role on a phone. */}
       <Segmented
         className="ba-toolbar ba-pivot"
@@ -148,6 +193,8 @@ export function MigrationPage() {
               </Typography.Text>
             )}
           </Space>
+          <Loaded query={list}>
+          {(!batchSource || batchSource.ok) && (
           <div
             className="ba-table-scroll"
             tabIndex={0}
@@ -156,7 +203,7 @@ export function MigrationPage() {
           >
             <Table<MigrationBatch>
               rowKey="id"
-              loading={m.overview.isPending}
+              loading={list.isPending}
               dataSource={batches}
               pagination={false}
               locale={{ emptyText: t("migration.noBatches") }}
@@ -201,6 +248,24 @@ export function MigrationPage() {
               ]}
             />
           </div>
+          )}
+          </Loaded>
+          {(cursor !== null || list.data?.nextCursor) && (
+            <Space>
+              <Button
+                disabled={cursor === null}
+                onClick={() => setCursors(cursors.slice(0, -1))}
+              >
+                {t("common.previous")}
+              </Button>
+              <Button
+                disabled={!list.data?.nextCursor}
+                onClick={() => setCursors([...cursors, list.data!.nextCursor!])}
+              >
+                {t("common.next")}
+              </Button>
+            </Space>
+          )}
         </Space>
       )}
       {view === "connections" && (
@@ -214,6 +279,8 @@ export function MigrationPage() {
               {t("migration.addConnection")}
             </Button>
           </Space>
+          <Loaded query={m.overview}>
+          {(!data || data.connections.ok) && (
           <div
             className="ba-table-scroll"
             tabIndex={0}
@@ -242,9 +309,7 @@ export function MigrationPage() {
                         <Tag color="success">{t("migration.secretKept")}</Tag>
                         {c.secretExpiresAt &&
                           t("migration.secretExpires", {
-                            date: new Date(
-                              c.secretExpiresAt,
-                            ).toLocaleDateString(),
+                            date: day(c.secretExpiresAt),
                           })}
                       </Space>
                     ) : (
@@ -288,13 +353,17 @@ export function MigrationPage() {
               ]}
             />
           </div>
+          )}
+          </Loaded>
         </Space>
       )}
       {editing && (
         <ConnectionModal
           connection={editing === "new" ? null : editing}
+          kept={picked ? undefined : resume?.values}
+          notice={picked ? null : draft.notice}
           onClose={() => setEditing(null)}
-          onSave={async (v) => {
+          onSave={async (v, refused) => {
             try {
               if (editing === "new") await m.createConnection.mutateAsync(v);
               else
@@ -304,11 +373,21 @@ export function MigrationPage() {
                   changes: v,
                 });
               void message.success(
-                t("migration.connectionSaved", { name: v.name ?? "" }),
+                t("migration.connectionSaved", {
+                  name: v.name ?? (editing === "new" ? "" : editing.name),
+                }),
               );
               setEditing(null);
             } catch (e) {
-              fail(e);
+              if (e instanceof ApiError && e.code === "reauth_required") {
+                // Named one by one: the secret and the key never leave the form.
+                const { kind, name, directoryId, clientId, secretExpiresAt } = v;
+                draft.keep(
+                  { id: editing === "new" ? null : editing.id, values: { kind, name, directoryId, clientId, secretExpiresAt } },
+                  !!v.secret || !!v.serviceAccountKey,
+                );
+              }
+              if (!refused(e)) fail(e);
             }
           }}
         />
@@ -327,14 +406,15 @@ export function MigrationPage() {
         <BatchModal
           connections={connections}
           onClose={() => setAddingBatch(false)}
-          onSave={async (v) => {
+          onSave={async (v, refused) => {
             try {
               const r = await m.createBatch.mutateAsync(v);
               void message.success(t("migration.batchAdded", { name: v.name }));
               setAddingBatch(false);
+              setCursors([]);
               setOpenBatch(r.batch.id);
             } catch (e) {
-              fail(e);
+              if (!refused(e)) fail(e);
             }
           }}
         />
@@ -398,26 +478,43 @@ export function MigrationPage() {
   );
 }
 
+/** What is kept of the connection form; id null = a new connection. */
+interface KeptConnection {
+  id: string | null;
+  values: Omit<ConnectionValues, "secret" | "serviceAccountKey">;
+}
+
 function ConnectionModal({
   connection,
+  kept,
+  notice,
   onClose,
   onSave,
 }: {
   connection: MigrationConnection | null;
+  kept?: KeptConnection["values"];
+  notice: ReactNode;
   onClose: () => void;
-  onSave: (v: ConnectionValues) => Promise<void>;
+  /** `refused` shows an error under its field; false when it names none of the form's. */
+  onSave: (v: ConnectionValues, refused: (e: unknown) => boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [form] = Form.useForm<
-    ConnectionValues & { expires?: { toISOString(): string } | null }
-  >();
+  const { timeZone } = useWhen();
+  const [form] = Form.useForm<ConnectionValues & { expires?: Dayjs | null }>();
+  const guard = useDiscardGuard(onClose);
+  const { changed } = guard;
+  // What came back after a fresh sign-in is not saved yet.
+  useEffect(() => {
+    if (kept) changed();
+  }, [kept, changed]);
   const [saving, setSaving] = useState(false);
   const kind: MigrationKind =
-    Form.useWatch("kind", form) ?? connection?.kind ?? "M365";
+    Form.useWatch("kind", form) ?? kept?.kind ?? connection?.kind ?? "M365";
   const isNew = connection === null;
 
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     const out: ConnectionValues = {};
     const put = (k: keyof ConnectionValues, x: string | null | undefined) => {
       const s = typeof x === "string" ? x.trim() : x;
@@ -433,14 +530,14 @@ function ConnectionModal({
       put("directoryId", v.directoryId);
       put("clientId", v.clientId);
       put("secret", v.secret);
-      const exp = v.expires ? v.expires.toISOString() : null;
+      const exp = pickedDayEnd(v.expires, timeZone, connection?.secretExpiresAt);
       if (exp !== (connection?.secretExpiresAt ?? null) && (isNew ? exp : true))
         out.secretExpiresAt = exp;
     } else put("serviceAccountKey", v.serviceAccountKey);
     if (Object.keys(out).length === 0) return onClose();
     setSaving(true);
     try {
-      await onSave(out);
+      await onSave(out, (e) => showRefused(form, t, e, { secretExpiresAt: "expires" }));
     } finally {
       setSaving(false);
     }
@@ -458,20 +555,25 @@ function ConnectionModal({
       cancelText={t("home.cancel")}
       confirmLoading={saving}
       onOk={() => void submit()}
-      onCancel={onClose}
+      onCancel={guard.close}
+      mask={{ closable: false }}
       destroyOnHidden
     >
+      {notice}
       <Typography.Paragraph type="secondary">
         {t(kind === "M365" ? "migration.m365Help" : "migration.googleHelp")}
       </Typography.Paragraph>
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{
-          kind: connection?.kind ?? "M365",
-          name: connection?.name,
-          directoryId: connection?.directoryId,
-          clientId: connection?.clientId,
+          kind: kept?.kind ?? connection?.kind ?? "M365",
+          name: kept?.name ?? connection?.name,
+          directoryId: kept?.directoryId ?? connection?.directoryId,
+          clientId: kept?.clientId ?? connection?.clientId,
+          // null = the admin took the date away; not there = not changed.
+          expires: toPicker(kept?.secretExpiresAt === undefined ? connection?.secretExpiresAt : kept.secretExpiresAt, timeZone),
         }}
       >
         {isNew && (
@@ -505,7 +607,7 @@ function ConnectionModal({
               label={t("migration.directoryId")}
               rules={[
                 {
-                  required: isNew,
+                  required: true,
                   pattern: /^[0-9a-fA-F-]{36}$/,
                   message: t("migration.guid"),
                 },
@@ -518,7 +620,7 @@ function ConnectionModal({
               label={t("migration.clientId")}
               rules={[
                 {
-                  required: isNew,
+                  required: true,
                   pattern: /^[0-9a-fA-F-]{36}$/,
                   message: t("migration.guid"),
                 },
@@ -537,7 +639,7 @@ function ConnectionModal({
               <Input.Password maxLength={1024} autoComplete="new-password" />
             </Form.Item>
             <Form.Item name="expires" label={t("migration.secretExpiresAt")}>
-              <DatePicker />
+              <DatePicker showNow={false} />
             </Form.Item>
           </>
         ) : (
@@ -602,6 +704,7 @@ function CheckModal({
       confirmLoading={busy}
       onOk={() => {
         setBusy(true);
+        setResult(null);
         run(address.trim() === "" ? null : address.trim())
           .then(setResult, onError)
           .finally(() => setBusy(false));
@@ -679,24 +782,27 @@ function BatchModal({
     users: { source: string; target: string }[];
     start: boolean;
     mailSince: string | null;
-  }) => Promise<void>;
+  }, refused: (e: unknown) => boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const { timeZone } = useWhen();
   const [form] = Form.useForm<{
     connectionId: string;
     name: string;
     workloads: Workload[];
     people: string;
     start: boolean;
-    mailSince?: { toISOString(): string } | null;
+    mailSince?: Dayjs | null;
   }>();
+  const guard = useDiscardGuard(onClose);
   const [saving, setSaving] = useState(false);
   const people = Form.useWatch("people", form) ?? "";
   const chosen: Workload[] = Form.useWatch("workloads", form) ?? [];
   const parsed = parsePeople(people);
 
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     setSaving(true);
     try {
       await onSave({
@@ -706,10 +812,10 @@ function BatchModal({
         users: parsePeople(v.people).users,
         start: v.start,
         mailSince:
-          v.workloads.includes("MAIL") && v.mailSince
-            ? v.mailSince.toISOString()
+          v.workloads.includes("MAIL")
+            ? pickedDayStart(v.mailSince, timeZone)
             : null,
-      });
+      }, (e) => showRefused(form, t, e, { users: "people" }));
     } finally {
       setSaving(false);
     }
@@ -724,15 +830,18 @@ function BatchModal({
       cancelText={t("home.cancel")}
       confirmLoading={saving}
       onOk={() => void submit()}
-      onCancel={onClose}
+      onCancel={guard.close}
+      mask={{ closable: false }}
       destroyOnHidden
     >
       <Form
         form={form}
         layout="vertical"
+        onValuesChange={guard.changed}
         initialValues={{
           connectionId:
-            connections.length === 1 ? connections[0].id : undefined,
+            connections.length === 1 && connections[0].hasSecret
+              ? connections[0].id : undefined,
           workloads: ["MAIL", "CALENDAR", "CONTACTS"],
           start: true,
         }}
@@ -747,7 +856,7 @@ function BatchModal({
           <Select
             options={connections.map((c) => ({
               value: c.id,
-              label: `${c.name} (${t(`migration.kind.${c.kind}`)})`,
+              label: `${c.name} (${t(`migration.kind.${c.kind}`)})${c.hasSecret ? "" : ` – ${t("migration.noSecret")}`}`,
               disabled: !c.hasSecret,
             }))}
           />
@@ -793,7 +902,7 @@ function BatchModal({
             label={t("migration.mailSince")}
             extra={t("migration.mailSinceHelp")}
           >
-            <DatePicker disabledDate={(d) => d.valueOf() > Date.now()} />
+            <DatePicker showNow={false} disabledDate={(d) => isAfterToday(d, timeZone)} />
           </Form.Item>
         )}
         <Form.Item
@@ -845,7 +954,12 @@ function BatchModal({
           maxCount={1}
           showUploadList={false}
           beforeUpload={(file) => {
-            void file.text().then((text) => form.setFieldValue("people", text));
+            void readCsvText(file).then((text) => {
+              form.setFieldValue("people", text);
+              guard.changed();
+              return form.validateFields(["people"]);
+            })
+            .catch(() => undefined);
             return false;
           }}
         >
@@ -873,9 +987,11 @@ function BatchDrawer({
   onDelete: (batch: MigrationBatch) => void;
 }) {
   const { t } = useTranslation();
+  const { day, moment: when } = useWhen();
   const q = useMigrationBatch(batchId);
   const d = q.data;
   const running = d?.batch.status === "RUNNING";
+  const [starting, setStarting] = useState(false);
 
   return (
     <Drawer
@@ -883,11 +999,10 @@ function BatchDrawer({
       onClose={onClose}
       size="large"
       title={d?.batch.name ?? t("migration.batch")}
+      loading={batchId !== null && q.isPending}
       destroyOnHidden
     >
-      {q.isError && (
-        <Alert type="error" showIcon title={errorText(t, q.error)} />
-      )}
+      <Loaded query={q} />
       {d && (
         <Space orientation="vertical" className="ba-full" size="middle">
           <Facts
@@ -915,9 +1030,7 @@ function BatchDrawer({
                     {
                       key: "since",
                       label: t("migration.mailSince"),
-                      children: new Date(
-                        d.batch.mailSince,
-                      ).toLocaleDateString(),
+                      children: day(d.batch.mailSince),
                     },
                   ]
                 : []),
@@ -937,7 +1050,11 @@ function BatchDrawer({
             <Button
               type="primary"
               disabled={running}
-              onClick={() => void onRun(d.batch.id)}
+              loading={starting}
+              onClick={() => {
+                setStarting(true);
+                void onRun(d.batch.id).finally(() => setStarting(false));
+              }}
             >
               {d.batch.runs === 0
                 ? t("migration.start")
@@ -1062,9 +1179,9 @@ function PersonReport({
       />
       </div>
       {person.jobId && person.failed > 0 && (
-        <a href={errorsCsvUrl(batchId, person.jobId)}>
+        <ExportLink href={errorsCsvUrl(batchId, person.jobId)}>
           {t("migration.errorsCsv")}
-        </a>
+        </ExportLink>
       )}
       {r.unmappedTotal > 0 && (
         <>

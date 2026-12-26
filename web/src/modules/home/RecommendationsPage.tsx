@@ -76,7 +76,8 @@ export function RecommendationsPage({ me }: { me: Me }) {
                 render: (_, r) => (
                   <Space wrap size={4}>
                     <Tag color={severityColor[r.severity]}>{t(`recommended.severity.${r.severity}`)}</Tag>
-                    {r.count !== null && r.count > 1 && <Tag>{t('recommended.affected', { count: r.count })}</Tag>}
+                    {/* BlueID's actions say their number in words, and for multifactor it is a percentage. */}
+                    {r.product !== 'ID' && r.count !== null && r.count > 1 && <Tag>{t('recommended.affected', { count: r.count })}</Tag>}
                     {r.dismissed && <Tag>{t('recommended.dismissed')}</Tag>}
                   </Space>
                 ),

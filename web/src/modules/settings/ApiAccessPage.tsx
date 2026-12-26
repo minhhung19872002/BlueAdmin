@@ -65,7 +65,7 @@ export function ApiAccessPage() {
                 </Typography.Text>
               </Fact>
               <Fact label={t("apiAccess.clientId")}>
-                <Typography.Text code copyable>
+                <Typography.Text code copyable={!!d.clientId}>
                   {d.clientId ?? "—"}
                 </Typography.Text>
               </Fact>

@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain, type PlatformDomains } from '../../api/billing';
+import { ExportButton } from '../../components/ExportButton';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { mixesScripts } from '../../lib/scripts';
 import { ErrorView } from '../../components/Pages';
+import { dnsSummaryType } from '../../lib/dnsSummary';
+import { recordValue, withService } from '../../lib/dnsRecord';
 
 const statusColor: Record<string, string> = { OK: 'success', MISSING: 'error', MISMATCH: 'warning', UNKNOWN: 'default' };
 
@@ -114,7 +119,8 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
   const { t } = useTranslation();
   const { message } = App.useApp();
   const admin = useDomainAdmin();
-  const [form] = Form.useForm<{ domain: string; email: boolean }>();
+  const [form] = Form.useForm<{ domain: string; email: boolean; mixed?: boolean }>();
+  const mixed = mixesScripts(Form.useWatch('domain', form) ?? '');
   return (
     <Modal open title={t('domains.add')} okText={t('domains.add')} cancelText={t('home.cancel')} confirmLoading={admin.add.isPending} onOk={() => form.submit()} onCancel={onClose}>
       <Typography.Paragraph type="secondary">{t('domains.addHelp')}</Typography.Paragraph>
@@ -123,7 +129,7 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
         layout="vertical"
         initialValues={{ email: true }}
         onFinish={(v) =>
-          void admin.add.mutateAsync({ domain: v.domain, supportedServices: v.email ? ['email'] : [] }).then(
+          void admin.add.mutateAsync({ domain: v.domain, supportedServices: v.email ? ['email'] : [], confirmMixedScript: mixed && !!v.mixed }).then(
             (d) => onAdded(d.name),
             (e: unknown) => void message.error(errorText(t, e)),
           )
@@ -135,6 +141,14 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
         <Form.Item name="email" valuePropName="checked">
           <Checkbox>{t('domains.useForEmail')}</Checkbox>
         </Form.Item>
+        {mixed && (
+          <>
+            <Alert type="warning" showIcon className="ba-gap" title={t('domains.mixedScript')} />
+            <Form.Item name="mixed" valuePropName="checked" rules={[{ validator: (_, v?: boolean) => (v ? Promise.resolve() : Promise.reject(new Error(t('domains.mixedScriptRule')))) }]}>
+              <Checkbox>{t('domains.mixedScriptConfirm')}</Checkbox>
+            </Form.Item>
+          </>
+        )}
       </Form>
     </Modal>
   );
@@ -207,7 +221,7 @@ function DomainRecords({ domain }: { domain: string }) {
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
-        {domain}
+        {info?.unicodeName ?? domain}
       </Typography.Title>
       <div className="ba-command-row">
       <Space wrap className="ba-toolbar ba-commands">
@@ -216,9 +230,9 @@ function DomainRecords({ domain }: { domain: string }) {
         <Button icon={<ReloadOutlined />} onClick={() => void dns.refetch()} loading={dns.isFetching}>
           {t('users.refresh')}
         </Button>
-        <Button icon={<DownloadOutlined />} href={`/api/domains/${encodeURIComponent(domain)}/records.txt`}>
+        <ExportButton href={`/api/domains/${encodeURIComponent(domain)}/records.txt`}>
           {t('domains.download')}
-        </Button>
+        </ExportButton>
         {caps && info && (
           <>
             {!info.verified && (
@@ -237,13 +251,25 @@ function DomainRecords({ domain }: { domain: string }) {
                   aria-label={t('domains.useForEmail')}
                   checked={(info.supportedServices ?? []).includes('email')}
                   loading={admin.services.isPending}
-                  onChange={(on) => void admin.services.mutateAsync({ name: domain, services: on ? ['email'] : [] }).catch(fail)}
+                  onChange={(on) => {
+                    const save = () => admin.services.mutateAsync({ name: domain, services: withService(info.supportedServices, 'email', on) }).then(() => undefined, fail);
+                    if (on) return void save();
+                    // Everyone with an address on the domain is affected.
+                    void modal.confirm({
+                      title: t('domains.emailOffTitle', { name: info.unicodeName ?? domain }),
+                      content: t('domains.emailOffBody'),
+                      okText: t('domains.emailOff'),
+                      okButtonProps: { danger: true },
+                      cancelText: t('home.cancel'),
+                      onOk: save,
+                    });
+                  }}
                 />
                 <Typography.Text>{t('domains.useForEmail')}</Typography.Text>
               </Space>
             )}
             {info.verified && !info.isDefault && (
-              <GatedButton capability={caps.setDefault} onClick={() => void admin.setDefault.mutateAsync(domain).catch(fail)}>
+              <GatedButton capability={caps.setDefault} loading={admin.setDefault.isPending} onClick={() => void admin.setDefault.mutateAsync(domain).catch(fail)}>
                 {t('domains.setDefault')}
               </GatedButton>
             )}
@@ -278,13 +304,14 @@ function DomainRecords({ domain }: { domain: string }) {
         )}
       </Space>
       </div>
+      <Loaded query={list} />
       {info?.isFallback && <Alert className="ba-gap" type="info" showIcon title={t('domains.platform.fallbackHelp')} />}
       {info?.isPlatform && <Typography.Paragraph type="secondary">{t('domains.platform.dns')}</Typography.Paragraph>}
       {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon title={t('domains.verifyHelp')} />}
       {d && check && (
         <Alert
           className="ba-gap"
-          type={d.missing + d.mismatch > 0 ? 'warning' : 'success'}
+          type={dnsSummaryType(d)}
           showIcon
           title={t('domains.summary', { ok: d.ok, missing: d.missing, mismatch: d.mismatch, unknown: d.unknown })}
         />
@@ -300,13 +327,14 @@ function DomainRecords({ domain }: { domain: string }) {
         columns={[
           { title: t('domains.col.product'), dataIndex: 'productName' },
           { title: t('domains.col.type'), key: 'type', render: (_, r) => r.record.type },
-          { title: t('domains.col.host'), key: 'name', render: (_, r) => <Typography.Text copyable>{r.record.name}</Typography.Text> },
+          { title: t('domains.col.host'), key: 'name', className: 'ba-col-text', render: (_, r) => <Typography.Text copyable>{r.record.name}</Typography.Text> },
           {
             title: t('domains.col.value'),
             key: 'value',
+            className: 'ba-col-text',
             render: (_, r) => (
               <Typography.Text copyable code>
-                {[r.record.priority, r.record.weight, r.record.port].filter((x) => x !== null && x !== undefined).join(' ')} {r.record.value}
+                {recordValue(r.record)}
               </Typography.Text>
             ),
           },

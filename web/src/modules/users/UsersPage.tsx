@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Alert, App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd';
-import { DownloadOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
+import { FilterOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { can, canInUnits, type Me } from '../../api/me';
 import { useCapabilities, useDomains, useLicenseOptions, usePriorityAccounts, useUserFilters, useUserMutations, useUsers, useUserTemplates, type UserFilter, type UserRow, type UserTemplate } from '../../api/users';
 import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
+import { ExportButton } from '../../components/ExportButton';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { pickerText } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
+import { savedColumns } from '../../lib/savedColumns';
+import { useAddLink } from '../../lib/useAddLink';
 import { AddUserWizard } from './AddUserWizard';
 import { ImportUsers } from './ImportUsers';
 import { UserPanel } from './UserPanel';
@@ -17,6 +21,8 @@ import { useRoles } from '../../api/groups';
 import { FittingTabs } from '../../components/FittingTabs';
 import { OperationProgress } from './OperationProgress';
 import { useLabelledSelection } from '../../components/labelledSelection';
+import { useKeptForm } from '../../components/KeptForm';
+import type { UserOption } from '../../components/UserPicker';
 
 const optionalColumns = ['jobTitle', 'department', 'office', 'usageLocation', 'accountType', 'createdAt', 'lastSignInAt'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
@@ -24,6 +30,8 @@ const userSources = ['LOCAL', 'SCIM', 'LDAP_SYNC', 'JIT'];
 const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'];
 /** Built-in filters, in the Filters menu so the tabs still fit a laptop; the one in use shows as a tab. */
 const filterViews = ['priority', 'mailboxUnlicensed', 'licenseErrors'];
+
+type KeptReset = { people: UserOption[]; mustChange: boolean };
 
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
 export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {
@@ -54,17 +62,15 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const priority = usePriorityAccounts(!unitsOnly);
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [columns, setColumns] = useState<OptionalColumn[]>(() => {
-    const saved = localStorage.getItem('ba-user-columns');
-    return saved ? (JSON.parse(saved) as OptionalColumn[]) : ['jobTitle', 'department'];
-  });
-  const [params] = useSearchParams();
-  const [adding, setAdding] = useState(params.get('add') === '1');
+  const [picked, setSelected] = useState<string[]>([]);
+  const [columns, setColumns] = useState<OptionalColumn[]>(() => savedColumns('ba-user-columns', optionalColumns, ['jobTitle', 'department']));
+  const [adding, setAdding] = useAddLink();
   const [importing, setImporting] = useState(false);
   const [template, setTemplate] = useState<UserTemplate>();
   const [managingTemplates, setManagingTemplates] = useState(false);
-  const [resettingPasswords, setResettingPasswords] = useState(false);
+  // Setting passwords asks for a fresh sign-in: the window opens again for the same people, by name.
+  const resetDraft = useKeptForm<KeptReset>('bulk-reset');
+  const [resetting, setResetting] = useState<Partial<KeptReset> & { people: UserOption[] } | undefined>(resetDraft.kept);
   const templates = useUserTemplates(can(me, 'UsersWrite'));
   const [operationId, setOperationId] = useState<string | null>(null);
   const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' | 'replaceLicense' } | null>(null);
@@ -76,11 +82,16 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
 
   const cursor = cursors[cursors.length - 1];
   const roleFilter = view === 'admins' ? role : undefined;
+  // A country code has two letters: the first one alone is still being typed.
+  const country = location.length === 2 ? location : '';
   const list = useUsers({
-    view, search, orderBy, top: 50, cursor, domain, location: location || undefined, role: roleFilter,
+    view, search, orderBy, top: 50, cursor, domain, location: country || undefined, role: roleFilter,
     department: department || undefined, jobTitle: jobTitle || undefined, source, office: office || undefined, signIn, sku: heldSku,
   });
-  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
+  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location: country, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
+  // Someone picked who has left the list since (deleted from their panel, say) is no longer counted or acted on.
+  const seen = list.data?.users.ok ? new Set((list.data.users.value ?? []).map((u) => u.id)) : undefined;
+  const selected = seen ? picked.filter((id) => seen.has(id)) : picked;
   const moreFilters = [office, signIn, heldSku].filter(Boolean).length;
 
   const applyFilter = (f?: UserFilter) => {
@@ -103,7 +114,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const saveFilter = async () => {
     if (!filterForm?.name.trim()) return;
     const body = {
-      name: filterForm.name.trim(), view, search: search || null, domain: domain ?? null, location: location || null,
+      name: filterForm.name.trim(), view, search: search || null, domain: domain ?? null, location: country || null,
       department: department || null, jobTitle: jobTitle || null, source: source ?? null, role: roleFilter ?? null,
       office: office || null, signIn: signIn ?? null, sku: heldSku ?? null,
     };
@@ -145,6 +156,11 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     setCursors([null]);
     setSelected([]);
   };
+  // A bulk action acts on the people in view: a choice made on another page would no longer be seen.
+  const turnPage = (next: (string | null)[]) => {
+    setCursors(next);
+    setSelected([]);
+  };
   const changeView = (v: string) => {
     setView(v);
     resetPaging();
@@ -168,7 +184,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       {
         title: t('users.col.licenses'),
         dataIndex: 'licenses',
-        render: (v: string[]) => (v.length === 0 ? <Typography.Text type="secondary">{t('users.unlicensed')}</Typography.Text> : v.map((s) => <Tag key={s}>{s}</Tag>)),
+        render: (v: string[]) => (v.length === 0 ? <Typography.Text type="secondary" className="ba-words">{t('users.unlicensed')}</Typography.Text> : v.map((s) => <Tag key={s}>{s}</Tag>)),
       },
       {
         title: t('users.col.signIn'),
@@ -207,6 +223,16 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       void message.error(errorText(t, e));
     }
   };
+
+  const confirmBlock = () =>
+    modal.confirm({
+      title: t('users.bulk.blockTitle', { count: selected.length }),
+      content: t('users.bulk.blockBody'),
+      okText: t('users.block'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: () => runBulk('block'),
+    });
 
   const confirmDelete = () =>
     modal.confirm({
@@ -268,9 +294,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             {t('users.import.title')}
           </Button>
         )}
-        <Button icon={<DownloadOutlined />} href={`/api/users/export?${exportQuery}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
+        <ExportButton href={`/api/users/export?${exportQuery}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
           {t('users.export')}
-        </Button>
+        </ExportButton>
         <Button icon={<ReloadOutlined />} onClick={() => void list.refetch()} aria-label={t('users.refresh')} />
         <Popover
           trigger="click"
@@ -320,12 +346,19 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 { key: 'delete', label: t('users.delete'), danger: true, disabled: !canInUnits(me, 'UsersWrite') },
               ],
               onClick: ({ key }) => {
-                if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') setBulkSku({ action: key });
-                else if (key === 'changeDomain') setChangingDomain(true);
+                if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') {
+                  // Nothing chosen from an earlier use: "Remove" would open ready to take away the license just given.
+                  setSku(undefined);
+                  setFromSku(undefined);
+                  setBulkSku({ action: key });
+                } else if (key === 'changeDomain') {
+                  setNewDomain(undefined);
+                  setChangingDomain(true);
+                }
                 else if (key === 'delete') confirmDelete();
                 else if (key === 'addPriority' || key === 'removePriority') void markPriority(key === 'addPriority');
-                else if (key === 'block') void runBulk('block');
-                else if (key === 'resetPassword') setResettingPasswords(true);
+                else if (key === 'block') confirmBlock();
+                else if (key === 'resetPassword') setResetting({ people: rows.filter((r) => selected.includes(r.id)).map((r) => ({ value: r.id, label: r.displayName })) });
               },
             }}
           >
@@ -391,6 +424,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             setDomain(v);
             resetPaging();
           }}
+          notFoundContent={pickerText(t, domains, domains.data?.ok)}
           options={(domains.data?.ok ? (domains.data.value ?? []) : []).map((d) => ({ value: d.name, label: d.name }))}
         />
         {view === 'admins' && roles.data && (
@@ -501,6 +535,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                   setHeldSku(v);
                   resetPaging();
                 }}
+                notFoundContent={pickerText(t, licenseOptions)}
                 options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
               />
             </Space>
@@ -527,14 +562,24 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       {/* Scrolls in a wrapper, not with scroll.x: Ant Design would copy "select all" into a hidden measuring row (axe aria-hidden-focus). */}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
-        <Table<UserRow> rowKey="id" size="middle" loading={list.isFetching} columns={cols} dataSource={rows} pagination={false} rowSelection={selection} />
+        <Table<UserRow>
+          rowKey="id"
+          size="middle"
+          loading={list.isFetching}
+          columns={cols}
+          dataSource={rows}
+          pagination={false}
+          rowSelection={selection}
+          // Nothing is claimed when the list did not come (said above).
+          locale={list.isError || (data && !data.ok) ? { emptyText: '–' } : undefined}
+        />
       </div>
       <Space className="ba-pager">
         {list.data?.count != null && <Typography.Text type="secondary">{t('users.total', { count: list.data.count })}</Typography.Text>}
-        <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
+        <Button disabled={cursors.length <= 1} onClick={() => turnPage(cursors.slice(0, -1))}>
           {t('common.previous')}
         </Button>
-        <Button disabled={!list.data?.nextCursor} onClick={() => setCursors([...cursors, list.data!.nextCursor])}>
+        <Button disabled={!list.data?.nextCursor || list.isPlaceholderData} onClick={() => turnPage([...cursors, list.data!.nextCursor])}>
           {t('common.next')}
         </Button>
       </Space>
@@ -560,7 +605,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
               aria-label={t('users.bulk.replaceFrom')}
               value={fromSku}
               onChange={setFromSku}
-              options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+              notFoundContent={pickerText(t, licenseOptions)}
+                options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
             />
             <Typography.Text strong>{t('users.bulk.replaceTo')}</Typography.Text>
           </>
@@ -570,7 +616,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           aria-label={bulkSku?.action === 'replaceLicense' ? t('users.bulk.replaceTo') : t('users.license')}
           value={sku}
           onChange={setSku}
-          options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+          notFoundContent={pickerText(t, licenseOptions)}
+                options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
         />
       </Modal>
       <Modal
@@ -592,6 +639,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           placeholder={t('users.bulk.newDomain')}
           value={newDomain}
           onChange={setNewDomain}
+          notFoundContent={pickerText(t, domains, domains.data?.ok)}
           options={(domains.data?.ok ? (domains.data.value ?? []) : []).filter((d) => d.verified).map((d) => ({ value: d.name, label: d.unicodeName ?? d.name }))}
         />
       </Modal>
@@ -624,7 +672,15 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           onOpenUser={(id) => navigate(`/users/${id}`)}
         />
       )}
-      {resettingPasswords && <BulkResetPasswordDialog userIds={selected} onClose={() => setResettingPasswords(false)} />}
+      {resetting && (
+        <BulkResetPasswordDialog
+          userIds={resetting.people.map((p) => p.value)}
+          names={resetting.mustChange === undefined ? undefined : resetting.people.map((p) => p.label)}
+          mustChange={resetting.mustChange}
+          onLeave={(mustChange) => resetDraft.keep({ people: resetting.people, mustChange })}
+          onClose={() => setResetting(undefined)}
+        />
+      )}
       {managingTemplates && (
         <UserTemplatesDrawer
           writable={writable}

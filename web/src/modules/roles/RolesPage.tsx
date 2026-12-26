@@ -1,16 +1,23 @@
-import { useState } from 'react';
-import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
-import { CheckOutlined, CloseOutlined, DownloadOutlined } from '@ant-design/icons';
+import { useState, type ReactNode } from 'react';
+import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles, type ProductRole, type Role, type RoleHolder } from '../../api/groups';
 import type { Source } from '../../api/users';
+import { ExportButton } from '../../components/ExportButton';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
-import { UserPicker } from '../../components/UserPicker';
+import { useKeptForm } from '../../components/KeptForm';
+import { UserPicker, type UserOption } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
+import { fold } from '../../lib/settingsSearch';
 import { Fact, Facts } from '../../components/Facts';
 import { FittingTabs } from '../../components/FittingTabs';
+
+/** A role being given, as kept across a fresh sign-in. */
+type KeptAssignment = { role?: string; product?: { resourceId: string; code: string }; person: UserOption };
 
 /** Admin roles (spec 6.4): BlueID's catalog with what each role allows in BlueAdmin, holders, assignment (contract 1.23, B-10). */
 export function RolesPage() {
@@ -18,21 +25,31 @@ export function RolesPage() {
   const { message, modal } = App.useApp();
   const roles = useRoles();
   const admin = useRoleAdmin();
-  const [assigning, setAssigning] = useState<{ role?: string; product?: ProductRole }>();
-  const [tab, setTab] = useState<'blueid' | 'products'>('blueid');
+  // Giving a role asks for a fresh sign-in: the dialog that was open opens again with what was chosen.
+  const draft = useKeptForm<KeptAssignment>('assign-role');
+  const [resume, setResume] = useState(draft.kept);
+  const [picked, setPicked] = useState<{ role?: string; product?: ProductRole }>();
+  const setAssigning = (a: typeof picked) => {
+    setResume(undefined);
+    setPicked(a);
+  };
+  const [tab, setTab] = useState<'blueid' | 'products'>(draft.kept?.product ? 'products' : 'blueid');
   // Search and "Compare roles" (up to three) of Role assignments in the Microsoft 365 admin center (docs/11 M-139, M-141).
   const [query, setQuery] = useState('');
   const [comparing, setComparing] = useState<string[]>([]);
   const [showCompare, setShowCompare] = useState(false);
   const [opened, setOpened] = useState<string>();
   const [section, setSection] = useState('general');
-  if (roles.isError) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
+  if (roles.isError && !roles.data) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
   const d = roles.data;
   const canAssign = !!d?.assign.available;
+  const keptProduct = resume?.product && d?.productRoles.value?.find((r) => r.resourceId === resume.product?.resourceId && r.code === resume.product.code);
+  const resumed = resume && canAssign && (!resume.product || keptProduct) ? { role: d?.roles.find((r) => r.code === resume.role)?.code, product: keptProduct } : undefined;
+  const assigning = picked ?? resumed;
   const roleName = (r: Pick<Role, 'code' | 'displayName'>) => t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code });
 
-  const q = query.trim().toLocaleLowerCase();
-  const matches = (...texts: (string | null | undefined)[]) => q === '' || texts.some((x) => x?.toLocaleLowerCase().includes(q));
+  const q = fold(query.trim());
+  const matches = (...texts: (string | null | undefined)[]) => q === '' || texts.some((x) => x && fold(x).includes(q));
   // Holders count too: a role is found by the sign-in name of who holds it.
   const holderNames = (h: Source<RoleHolder[]>) => (h.value ?? []).map((x) => x.name);
   const shownRoles = (d?.roles ?? []).filter((r) =>
@@ -53,27 +70,33 @@ export function RolesPage() {
     else void message.error(errorText(t, e));
   };
 
+  // A role given for one administrative unit is not the same as the role for everyone.
+  const holderText = (h: RoleHolder) =>
+    (h.name ?? h.id) + (h.type === 'group' ? ` (${t('roles.groupHolder')})` : '') + (h.scope === 'ORG_UNIT' ? ` (${t('groups.unit')})` : '');
   const holders = (source: Source<RoleHolder[]>, label: string, remove?: (h: RoleHolder) => void) =>
     source.state !== 'Ok' ? (
       <SourceState result={source} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
     ) : (source.value ?? []).length === 0 ? (
-      <Typography.Text type="secondary">{t('roles.noHolders')}</Typography.Text>
+      <Typography.Text type="secondary" className="ba-words">{t('roles.noHolders')}</Typography.Text>
     ) : (
       <Space wrap size={4}>
-        {(source.value ?? []).map((h) => (
+        {(source.value ?? []).map((h) => {
+          // What an app holds is set where the app is: only people and groups can be taken out here.
+          const removable = canAssign && !!remove && h.type !== 'application';
+          return (
           <Tag
             key={h.assignmentId}
-            closable={canAssign && !!remove}
-            closeIcon={canAssign && remove ? <CloseOutlined aria-label={t('roles.removeTitle', { role: label, name: h.name ?? h.id })} /> : undefined}
+            closable={removable}
+            closeIcon={removable ? <CloseOutlined aria-label={t('roles.removeTitle', { role: label, name: h.name ?? h.id })} /> : undefined}
             onClose={(e) => {
               e.preventDefault();
               remove?.(h);
             }}
           >
-            {h.name ?? h.id}
-            {h.type === 'group' ? ` (${t('roles.groupHolder')})` : ''}
+            {holderText(h)}
           </Tag>
-        ))}
+          );
+        })}
       </Space>
     );
 
@@ -95,6 +118,8 @@ export function RolesPage() {
         {t('nav.roles')}
       </Typography.Title>
       <Typography.Paragraph>{t('roles.help')}</Typography.Paragraph>
+      {roles.isPending && <Spin />}
+      <Loaded query={roles} />
       {d && (
         <Space orientation="vertical" className="ba-full" size="middle">
           <Typography.Text type="secondary">
@@ -114,9 +139,9 @@ export function RolesPage() {
             <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({})}>
               {t('roles.assign')}
             </GatedButton>
-            <Button icon={<DownloadOutlined />} href="/api/roles/export">
+            <ExportButton href="/api/roles/export">
               {t('roles.export')}
-            </Button>
+            </ExportButton>
             {tab === 'blueid' && (
               <Button disabled={comparing.length < 2} onClick={() => setShowCompare(true)}>
                 {t('roles.compare.button', { count: comparing.length })}
@@ -147,6 +172,8 @@ export function RolesPage() {
                     rowSelection={{
                       selectedRowKeys: comparing,
                       hideSelectAll: true,
+                      // Roles picked before a search stay picked.
+                      preserveSelectedRowKeys: true,
                       onChange: (k) => setComparing((k as string[]).slice(0, 3)),
                       getCheckboxProps: (r: Role) =>
                         ({
@@ -273,7 +300,7 @@ export function RolesPage() {
                             </Button>
                           }
                         >
-                          {role.holders.state === 'Ok' ? (role.holders.value ?? []).length || t('roles.noHolders') : <SourceState result={role.holders} systemName={t('systems.ID')} />}
+                          {role.holders.state === 'Ok' ? (role.holders.value ?? []).length || t('roles.noHolders') : <SourceState result={role.holders} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />}
                         </Fact>
                       </Facts>
                     ),
@@ -297,7 +324,7 @@ export function RolesPage() {
                             renderItem={(h) => (
                               <List.Item
                                 actions={
-                                  canAssign
+                                  canAssign && h.type !== 'application'
                                     ? [
                                         <Button
                                           key="r"
@@ -313,7 +340,7 @@ export function RolesPage() {
                                     : []
                                 }
                               >
-                                {h.name ?? h.id}
+                                {holderText(h)}
                               </List.Item>
                             )}
                           />
@@ -345,13 +372,20 @@ export function RolesPage() {
               product={assigning.product}
               roleName={roleName}
               onClose={() => setAssigning(undefined)}
-              onAssign={async (role, userId) => {
+              person={picked ? undefined : resume?.person}
+              notice={picked ? null : draft.notice}
+              onAssign={async (role, person) => {
+                const userId = person.value;
                 try {
                   if (assigning.product) await admin.product.mutateAsync({ resourceId: assigning.product.resourceId, role: assigning.product.code, userId, assign: true });
                   else await admin.assign.mutateAsync({ role, userId });
                   void message.success(t('roles.assigned'));
                   setAssigning(undefined);
                 } catch (e) {
+                  if (e instanceof ApiError && e.code === 'reauth_required') {
+                    const p = assigning.product;
+                    draft.keep(p ? { product: { resourceId: p.resourceId, code: p.code }, person } : { role, person });
+                  }
                   fail(e);
                 }
               }}
@@ -368,6 +402,8 @@ function AssignRoleModal({
   roles,
   product,
   roleName,
+  person: kept,
+  notice,
   onClose,
   onAssign,
 }: {
@@ -375,14 +411,17 @@ function AssignRoleModal({
   roles: Role[];
   product?: ProductRole;
   roleName: (r: Role) => string;
+  /** Chosen before a fresh sign-in. */
+  person?: UserOption;
+  notice: ReactNode;
   onClose: () => void;
-  onAssign: (role: string, userId: string) => Promise<void>;
+  onAssign: (role: string, person: UserOption) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [role, setRole] = useState(initialRole);
-  const [userId, setUserId] = useState<string>();
+  const [person, setPerson] = useState(kept);
   const [busy, setBusy] = useState(false);
-  const ready = !!userId && (!!product || !!role);
+  const ready = !!person && (!!product || !!role);
   return (
     <Modal
       open
@@ -394,9 +433,10 @@ function AssignRoleModal({
       onCancel={onClose}
       onOk={() => {
         setBusy(true);
-        void onAssign(product?.code ?? role!, userId!).finally(() => setBusy(false));
+        void onAssign(product?.code ?? role!, person!).finally(() => setBusy(false));
       }}
     >
+      {notice}
       <Form layout="vertical">
         {!product && (
           <Form.Item label={t('roles.role')} required>
@@ -404,7 +444,7 @@ function AssignRoleModal({
           </Form.Item>
         )}
         <Form.Item label={t('roles.person')} required>
-          <UserPicker value={userId} onChange={setUserId} label={t('roles.person')} />
+          <UserPicker value={person?.value} labels={person && [person]} onChange={() => undefined} onChangeOptions={(o) => setPerson(o[0])} label={t('roles.person')} />
         </Form.Item>
       </Form>
     </Modal>

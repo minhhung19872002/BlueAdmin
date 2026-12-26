@@ -88,6 +88,7 @@ export function NudgeButton({ id }: { id: string }) {
     a.nudge.mutateAsync({ id, ...v }).then(
       () => {
         setOpen(false);
+        form.resetFields();
         void message.success(t('nudge.sent'));
       },
       (e: unknown) => void message.error(errorText(t, e)),

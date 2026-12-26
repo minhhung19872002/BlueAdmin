@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Select } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useGroups } from '../api/groups';
+import { pickerText } from './Loaded';
 
-/** Searches groups at BlueID while typing; those in `without` are not offered. */
-export function GroupPicker({ value, onChange, label, without }: { value: string | undefined; onChange: (id: string | undefined) => void; label: string; without: string[] }) {
+/** Searches groups at BlueID while typing; those in `without` are not offered. `name`: of the chosen group, when it was chosen before this picker was shown. */
+export function GroupPicker({ value, name, onChange, label, without }: { value: string | undefined; name?: string; onChange: (id: string | undefined, name?: string) => void; label: string; without: string[] }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const found = useGroups('', search, null);
@@ -17,12 +18,13 @@ export function GroupPicker({ value, onChange, label, without }: { value: string
       aria-label={label}
       placeholder={label}
       value={value}
-      onChange={onChange}
+      onChange={(id: string | undefined, o) => onChange(id, o && !Array.isArray(o) ? o.label : undefined)}
+      labelRender={(l) => name ?? l.label ?? String(l.value)}
       onSearch={setSearch}
       filterOption={false}
       loading={found.isFetching}
       options={list.filter((g) => !without.includes(g.id)).map((g) => ({ value: g.id, label: g.mail ? `${g.displayName} (${g.mail})` : g.displayName }))}
-      notFoundContent={found.isFetching ? undefined : t('common.none')}
+      notFoundContent={pickerText(t, found, found.data?.groups.ok)}
     />
   );
 }
