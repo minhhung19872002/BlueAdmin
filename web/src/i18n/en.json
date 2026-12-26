@@ -25,6 +25,16 @@
     "accountOf": "{{name}}, my account",
     "api": "Admin API"
   },
+  "region": {
+    "title": "Language and time zone",
+    "help": "Used on every page of the admin center, for you only.",
+    "timeZone": "Time zone",
+    "useThis": "Use this device's time zone: {{zone}}",
+    "name": {
+      "en": "English",
+      "vi": "Tiếng Việt"
+    }
+  },
   "nav": {
     "label": "Navigation",
     "pin": "Pin to navigation",
@@ -344,6 +354,12 @@
     "validation_failed": "Check the highlighted field.",
     "etag_mismatch": "Someone else changed this. Reload to see the latest.",
     "generic": "Error code: {{code}}",
+    "bad_response": "The server gave an answer this page cannot read. Try again in a moment.",
+    "http_413": "The file is too large.",
+    "http_429": "Too many requests. Wait a moment, then try again.",
+    "http_502": "BlueAdmin does not answer right now. Try again in a moment.",
+    "http_503": "BlueAdmin does not answer right now. Try again in a moment.",
+    "http_504": "BlueAdmin took too long to answer. Try again in a moment.",
     "network_error": "The network is not available.",
     "awaiting_blueid": "Waiting for BlueID.",
     "domain_not_verified": "The domain is not verified.",

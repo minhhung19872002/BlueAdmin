@@ -25,12 +25,12 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSavePrefs, type Me, type NavItem } from '../api/me';
 import { http } from '../api/client';
-import { supportedLocales } from '../i18n';
 import { useUiPrefs } from '../app/prefs';
 import { pageHeading } from '../lib/pageTitle';
 import { CustomizeNav } from './CustomizeNav';
 import { HelpPanel } from './HelpPanel';
 import { IdleGuard } from './IdleGuard';
+import { LanguageRegion } from './LanguageRegion';
 import { InstallAppButton, OfflineNotice } from './InstallApp';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { PageTrail } from './PageTrail';
@@ -87,6 +87,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const savePrefs = useSavePrefs();
   const { mode, setMode } = useUiPrefs();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [regionOpen, setRegionOpen] = useState(false);
   // As in the Microsoft 365 admin center: wide screens (≥ 992 px) show the menu beside the page, folding to a rail of icons with its
   // menu button; tablets (768–991 px) start with the rail; phones keep the whole width for the page and open the menu as a drawer
   // from the top bar. The first render, before Grid measures, asks the media query.
@@ -201,7 +202,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             { key: 'theme', label: `${t('top.theme')}: ${mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}` },
             { type: 'divider' as const },
           ]),
-      ...supportedLocales.map((l) => ({ key: `lang:${l}`, label: `${t('top.language')}: ${l.toUpperCase()}` })),
+      { key: 'region', label: t('region.title') },
       { key: 'shortcuts', label: t('shortcuts.title') },
       { key: 'api', label: t('top.api') },
       { type: 'divider' },
@@ -213,7 +214,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       else if (key === 'api') navigate('/api-access');
       else if (key === 'simplified') savePrefs.mutate({ ...prefs, simplifiedView: !simplified });
       else if (key === 'theme') setMode(mode === 'dark' ? 'light' : 'dark');
-      else if (key.startsWith('lang:')) savePrefs.mutate({ ...prefs, locale: key.slice(5) });
+      else if (key === 'region') setRegionOpen(true);
     },
   };
 
@@ -334,6 +335,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             {navigation}
           </Drawer>
         )}
+        {regionOpen && <LanguageRegion me={me} onClose={() => setRegionOpen(false)} />}
         {customizing && (
           <CustomizeNav
             navigation={visible}

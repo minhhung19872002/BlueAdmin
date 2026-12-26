@@ -754,3 +754,10 @@ body,
   color: inherit;
   cursor: pointer;
 }
+
+/* A link that can be longer than a phone is wide goes on to a second line. */
+.ba-wrap-link.ant-btn {
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}

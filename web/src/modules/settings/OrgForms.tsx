@@ -1,18 +1,20 @@
+import { useMemo } from 'react';
 import { App, Button, ColorPicker, Form, Input, Modal, Select, Space, Switch, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { timeZoneOptions } from '../../lib/timeZones';
 import { supportedLocales } from '../../i18n';
 import { useOrgAdmin, type Branding, type TenantSettings } from '../../api/products';
 import { errorText } from '../../components/Gated';
 import { ImageRow } from './ImageRow';
 import { readableWithWhite } from '../../lib/contrast';
 
-const timeZones = (): string[] => (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
 
 /** Name, defaults, address and technical contact — BlueID's tenant (PATCH /admin/v1/tenant, contract 1.23). */
 export function EditOrgModal({ settings, onClose }: { settings: TenantSettings; onClose: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const org = useOrgAdmin();
+  const zones = useMemo(() => timeZoneOptions(settings.defaultTimeZone), [settings.defaultTimeZone]);
   const [form] = Form.useForm<TenantSettings>();
   const field = (key: string, max: number) => (
     <Form.Item name={['profile', key]} label={t(`settings.profile.field.${key}`)}>
@@ -44,7 +46,7 @@ export function EditOrgModal({ settings, onClose }: { settings: TenantSettings; 
             <Select className="ba-domain-select" options={supportedLocales.map((l) => ({ value: l, label: t(`settings.profile.localeName.${l}`) }))} />
           </Form.Item>
           <Form.Item name="defaultTimeZone" label={t('settings.profile.timeZone')}>
-            <Select className="ba-domain-select" showSearch options={timeZones().map((z) => ({ value: z, label: z }))} />
+            <Select className="ba-domain-select" showSearch={{ optionFilterProp: 'label' }} options={zones} />
           </Form.Item>
         </Space>
         {field('street', 200)}

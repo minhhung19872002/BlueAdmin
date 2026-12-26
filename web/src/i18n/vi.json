@@ -25,6 +25,16 @@
     "accountOf": "{{name}}, tài khoản của tôi",
     "api": "API quản trị"
   },
+  "region": {
+    "title": "Ngôn ngữ và múi giờ",
+    "help": "Dùng cho mọi trang của trung tâm quản trị, chỉ riêng bạn.",
+    "timeZone": "Múi giờ",
+    "useThis": "Dùng múi giờ của thiết bị này: {{zone}}",
+    "name": {
+      "en": "English",
+      "vi": "Tiếng Việt"
+    }
+  },
   "nav": {
     "label": "Điều hướng",
     "pin": "Ghim vào thanh điều hướng",
@@ -344,6 +354,12 @@
     "validation_failed": "Kiểm tra lại trường được đánh dấu.",
     "etag_mismatch": "Người khác vừa thay đổi mục này. Tải lại để xem bản mới nhất.",
     "generic": "Mã lỗi: {{code}}",
+    "bad_response": "Máy chủ trả lời theo cách trang này không đọc được. Hãy thử lại sau ít phút.",
+    "http_413": "Tệp quá lớn.",
+    "http_429": "Quá nhiều yêu cầu. Hãy đợi một chút rồi thử lại.",
+    "http_502": "BlueAdmin hiện không trả lời. Hãy thử lại sau ít phút.",
+    "http_503": "BlueAdmin hiện không trả lời. Hãy thử lại sau ít phút.",
+    "http_504": "BlueAdmin trả lời quá lâu. Hãy thử lại sau ít phút.",
     "network_error": "Mạng không sẵn sàng.",
     "awaiting_blueid": "Đang chờ BlueID.",
     "domain_not_verified": "Tên miền chưa được xác minh.",
