@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { fromZonedInput, toZonedInput } from '../lib/zonedInput';
 import { ApiError, signInUrl } from '../api/client';
 import { formatBytes, formatDate, formatDateTime } from '../lib/format';
+import { looksSecret } from '../lib/keptForm';
 import { errorText } from './Gated';
+import { useKeptForm } from './KeptForm';
 import { UserPicker } from './UserPicker';
 
 // Field descriptors of the admin contract (docs/05-hop-dong-quan-tri.md 3.3). BlueAdmin draws by descriptor; labels come translated from
@@ -51,6 +53,9 @@ interface Person {
 
 const asPeople = (v: unknown): Person[] => (Array.isArray(v) ? (v as Person[]) : v && typeof v === 'object' ? [v as Person] : []);
 
+/** The names of chosen people, kept with them: after a fresh sign-in the picker has not seen them. */
+const named = (v: unknown) => asPeople(v).map((p) => ({ value: p.id, label: p.displayName ?? p.id }));
+
 /** A pattern this browser cannot read is left to the product, which checks every value again. */
 function matchesPattern(pattern: string, v: string): boolean {
   try {
@@ -88,6 +93,7 @@ export function DescriptorForm({
   timeZone,
   onSave,
   onDraft,
+  keepAs = '',
 }: {
   doc: DescriptorDoc;
   canEdit: boolean;
@@ -96,10 +102,17 @@ export function DescriptorForm({
   onSave?: (values: Record<string, unknown>, etag: string) => Promise<unknown>;
   /** Without a save button: reports each change at once (offboarding parameters). */
   onDraft?: (changes: Record<string, unknown>) => void;
+  /** Names this form among those whose edits are kept across a fresh sign-in; one name per product and person. */
+  keepAs?: string;
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const [changes, setChanges] = useState<Record<string, unknown>>({});
+  const draft = useKeptForm<Record<string, unknown>>(`fields:${keepAs}`);
+  const [changes, setChanges] = useState<Record<string, unknown>>(() => {
+    // The product may have changed its fields meanwhile: only those that can still be edited come back.
+    const open = new Set(canEdit && keepAs ? (doc.fields ?? []).filter((f) => f.editable && editableTypes.has(f.type)).map((f) => f.key) : []);
+    return Object.fromEntries(Object.entries(draft.kept ?? {}).filter(([k]) => open.has(k)));
+  });
   const [saving, setSaving] = useState(false);
   // The field the product refused at the last save, until it is changed.
   const [refused, setRefused] = useState<{ key: string; code: string } | null>(null);
@@ -121,9 +134,12 @@ export function DescriptorForm({
     try {
       await onSave(changes, doc.etag);
       setChanges({});
+      draft.done();
       void message.success(t('common.saved'));
     } catch (e) {
       if (e instanceof ApiError && e.code === 'reauth_required') {
+        const safe = Object.entries(changes).filter(([k, v]) => typeof v !== 'string' || !looksSecret(k));
+        if (keepAs) draft.keep(Object.fromEntries(safe), safe.length < Object.keys(changes).length);
         window.location.assign(signInUrl(undefined, true));
         return;
       }
@@ -152,6 +168,7 @@ export function DescriptorForm({
 
   return (
     <Space orientation="vertical" className="ba-full" size="middle">
+      {canEdit && keepAs && draft.notice}
       {doc.status && <Tag>{doc.status.label ?? doc.status.state}</Tag>}
       {uniqueGroups.map((g) => {
         const inGroup = fields.filter((f) => (f.group ?? '') === g);
@@ -197,7 +214,7 @@ export function DescriptorForm({
           <Button type="primary" disabled={!dirty || Object.keys(errors).length > 0} loading={saving} onClick={() => void save()}>
             {t('common.save')}
           </Button>
-          <Button disabled={!dirty} onClick={() => { setChanges({}); setRefused(null); }}>
+          <Button disabled={!dirty} onClick={() => { setChanges({}); setRefused(null); draft.done(); }}>
             {t('home.cancel')}
           </Button>
         </Space>
@@ -312,7 +329,9 @@ function FieldRow({
             label={label}
             value={asPeople(value)[0]?.id}
             initialOptions={asPeople(f.value).map((p) => ({ value: p.id, label: p.displayName ?? p.id }))}
-            onChange={(v) => onChange(v ? { id: v } : null)}
+            labels={named(value)}
+            onChange={() => undefined}
+            onChangeOptions={([p]) => onChange(p ? { id: p.value, displayName: p.label } : null)}
           />
         );
       case 'users':
@@ -322,8 +341,9 @@ function FieldRow({
             label={label}
             value={asPeople(value).map((p) => p.id)}
             initialOptions={asPeople(f.value).map((p) => ({ value: p.id, label: p.displayName ?? p.id }))}
+            labels={named(value)}
             onChange={() => undefined}
-            onChangeMany={(ids) => onChange(ids.map((x) => ({ id: x })))}
+            onChangeOptions={(people) => onChange(people.map((p) => ({ id: p.value, displayName: p.label })))}
           />
         );
       default:

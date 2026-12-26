@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { App, Button, List, Select, Space, Typography } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useSetBlueIdPolicy, type ProfileCardPolicy } from '../../api/products';
+import { useKeptForm } from '../../components/KeptForm';
 import { useSaveFailed } from './useSaveFailed';
 
 /** What a person's card shows in the Blue apps (docs/11 M-224, BlueID 1.52): which fields, in which order. */
@@ -11,15 +12,24 @@ export function ProfileCardForm({ policy, canEdit }: { policy: ProfileCardPolicy
   const { message } = App.useApp();
   const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
-  const [fields, setFields] = useState(policy.fields);
-  useEffect(() => setFields(policy.fields), [policy]);
+  const draft = useKeptForm<{ fields: string[] }>('policy:profile-card');
+  // A field can have gone from the organization while the admin was signing in.
+  const [fields, setFields] = useState(() => (canEdit && draft.kept?.fields.filter((f) => policy.available.some((a) => a.name === f))) || policy.fields);
+  const [shown, setShown] = useState(policy);
+  if (shown !== policy) {
+    setShown(policy);
+    setFields(policy.fields);
+  }
   const label = (name: string) => policy.available.find((f) => f.name === name)?.label ?? t(`profileCard.field.${name.replace('.', '_')}`, { defaultValue: name.replace(/^extensions\./, '') });
   const rest = policy.available.filter((f) => !fields.includes(f.name));
   const changed = fields.join() !== policy.fields.join();
   const submit = (value: string[] | null) =>
     void save.mutateAsync({ kind: 'profile-card', values: { fields: value } }).then(
-      () => void message.success(t('settings.security.saved')),
-      failed,
+      () => {
+        draft.done();
+        void message.success(t('settings.security.saved'));
+      },
+      (e: unknown) => failed(e, () => value && draft.keep({ fields: value })),
     );
   const move = (i: number, by: number) => {
     const next = [...fields];
@@ -28,6 +38,7 @@ export function ProfileCardForm({ policy, canEdit }: { policy: ProfileCardPolicy
   };
   return (
     <Space orientation="vertical" className="ba-full">
+      {canEdit && draft.notice}
       <Typography.Paragraph type="secondary">{t('profileCard.help')}</Typography.Paragraph>
       {policy.isDefault && <Typography.Text>{t('profileCard.usual')}</Typography.Text>}
       <List

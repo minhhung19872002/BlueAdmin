@@ -353,7 +353,7 @@ function OrgUnitDrawer({
             )}
           />
           )}
-          <MemberPages cursors={pages} next={data.membersNextCursor} busy={d.isPlaceholderData} onChange={setPages} />
+          <MemberPages cursors={pages} next={data.membersNextCursor} busy={d.isPlaceholderData} empty={data.members.ok && (data.members.value ?? []).length === 0} onChange={setPages} />
 
           <Typography.Title level={2} className="ba-h3">
             {t("orgUnits.groups")}

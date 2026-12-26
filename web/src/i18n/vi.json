@@ -998,6 +998,7 @@
       "JIT": "Lần đăng nhập đầu"
     },
     "filters": {
+      "loadFailed": "Không tải được các bộ lọc đã lưu",
       "title": "Bộ lọc",
       "active": "Bộ lọc: {{name}}",
       "clear": "Hiện tất cả (bỏ bộ lọc đã lưu)",
@@ -3203,7 +3204,25 @@
     "partnerDomainHelp": "Tên miền tổ chức đó đã xác minh ở BlueID.",
     "partnerDomainRule": "Nhập tên miền, ví dụ doitac.vn"
   },
+  "keptForm": {
+    "back": "Nội dung bạn đã nhập trước khi đăng nhập lại vẫn còn đây nhưng chưa được lưu: hãy kiểm tra rồi lưu.",
+    "retype": "Mật khẩu, khóa bí mật không bao giờ được giữ lại. Hãy nhập lại trước khi lưu."
+  },
   "sync": {
+    "report": {
+      "created": "Đã tạo",
+      "updated": "Đã cập nhật",
+      "deleted": "Đã xóa",
+      "disabled": "Đã tắt",
+      "deactivated": "Đã ngừng hoạt động",
+      "reactivated": "Đã hoạt động lại",
+      "unchanged": "Không đổi",
+      "skipped": "Bỏ qua",
+      "failed": "Thất bại",
+      "errors": "Lỗi",
+      "users": "Người dùng",
+      "groups": "Nhóm"
+    },
     "intro": "Hệ thống đưa người vào tổ chức từ bên ngoài — hệ thống nhân sự hay thư mục qua SCIM, và tác tử đồng bộ thư mục của bạn — cùng các nhà cung cấp danh tính mà người của một số tên miền đăng nhập. Chúng được cài ở BlueID.",
     "clientsTitle": "Cấp tài khoản và đồng bộ thư mục",
     "idpTitle": "Nhà cung cấp danh tính liên kết",

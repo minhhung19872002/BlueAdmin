@@ -24,10 +24,14 @@ export function HelpPanel({ me }: { me: Me }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"find" | "request">("find");
+  // The search is part of support requests on the server (SupportRead): without it only what the admin may do is offered.
+  const canFind = can(me, "SupportRead");
+  const [picked, setView] = useState<"find" | "request">("find");
+  const view = canFind ? picked : "request";
   const [q, setQ] = useState("");
   const found = useSuggestions(q);
   const canRequest = can(me, "SupportWrite");
+  if (!canFind && !canRequest) return null;
 
   return (
     <>
@@ -48,7 +52,7 @@ export function HelpPanel({ me }: { me: Me }) {
         destroyOnHidden
       >
         <Space orientation="vertical" className="ba-full" size="middle">
-          {canRequest && (
+          {canFind && canRequest && (
             <Segmented
               value={view}
               onChange={(v) => setView(v as "find" | "request")}
