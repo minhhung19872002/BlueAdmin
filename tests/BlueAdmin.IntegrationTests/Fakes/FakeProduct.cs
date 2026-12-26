@@ -364,6 +364,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         return (jwt.Subject, jwt.GetClaim("tid").Value, null);
     }
 
+    /// <summary>The activeUsers report has a null count and a cursor that never ends.</summary>
+    public bool ActiveUsersBroken { get; set; }
+
     public sealed record FakeAuditEntry(string Id, DateTimeOffset OccurredAt, string Action, string TargetName);
 
     /// <summary>The product's own audit log (contract 11); tests add entries.</summary>
@@ -540,6 +543,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var days = period switch { "D7" => 7, "D30" => 30, "D90" => 90, "D180" => 180, _ => 0 };
             if (days == 0) return Fail(400, "period_unsupported");
             var to = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+            if (name == "activeUsers" && ActiveUsersBroken)
+            {
+                // Against the contract: a day without a number, and the same cursor again and again.
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "activeUsers", type = "int", label = "Active users" } },
+                    rows = new object[] { new { date = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), activeUsers = (int?)null } }, nextCursor = "again" }, ctx);
+            }
             if (name == "activeUsers")
             {
                 var rows = Enumerable.Range(0, days).Select(i => new Dictionary<string, object> { ["date"] = to.AddDays(-i).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), ["activeUsers"] = 10 + (i % 5) }).ToList();

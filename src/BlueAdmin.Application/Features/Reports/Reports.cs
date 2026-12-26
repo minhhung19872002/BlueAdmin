@@ -144,6 +144,8 @@ public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blu
                 if (++count > ReportRules.MaxExportRows) throw AppException.Invalid("export_too_large", null);
                 sb.Append(string.Join(',', columns.Select(c => Users.Csv.Escape(row.TryGetValue(c.Key, out var v) ? ReportRules.CellText(v, c.Type) : "")))).Append("\r\n");
             }
+            // The same cursor again would read this page for ever.
+            if (page.NextCursor is not null && page.NextCursor == cursor) throw new AppException(502, "source_incompatible");
             cursor = page.NextCursor;
         }
         while (cursor is not null);
@@ -170,7 +172,7 @@ public sealed class GetActiveUsersHandler(IProductAdmin products, IClock clock) 
                 var byDate = new Dictionary<string, long>(StringComparer.Ordinal);
                 foreach (var row in data.Rows)
                 {
-                    if (row.TryGetValue("date", out var d) && d.ValueKind == JsonValueKind.String && row.TryGetValue("activeUsers", out var v) && v.TryGetInt64(out var n))
+                    if (row.TryGetValue("date", out var d) && d.ValueKind == JsonValueKind.String && row.TryGetValue("activeUsers", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n))
                     {
                         byDate[d.GetString()!] = n;
                     }
