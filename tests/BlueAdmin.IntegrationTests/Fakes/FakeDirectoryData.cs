@@ -101,6 +101,9 @@ public sealed class FakeGroup
     public List<(string Type, string Id)> Members { get; } = [];
     public List<string> Owners { get; } = [];
 
+    /// <summary>BlueID answers 500 for this group's owners.</summary>
+    public bool OwnersBroken { get; set; }
+
     /// <summary>Contract 1.48: the unit whose admins manage the group.</summary>
     public string? OrgUnitId { get; set; }
 

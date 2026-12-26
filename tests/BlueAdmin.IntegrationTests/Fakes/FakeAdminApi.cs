@@ -752,7 +752,7 @@ internal static class FakeAdminApi
         a.MapGet("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
             Task.FromResult(Ok(g.Members.Select(m => FakeDirectoryApi.Member(blueId.Data, m.Type, m.Id)).ToList()))));
         a.MapGet("/groups/{id}/owners", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
-            Task.FromResult(Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()))));
+            Task.FromResult(g.OwnersBroken ? Fail(500, "server_error") : Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()))));
         a.MapPost("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupWriters, async g =>
         {
             var (c, _) = await UserAuthAsync(ctx, blueId, GroupWriters);
