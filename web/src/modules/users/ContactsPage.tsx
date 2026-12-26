@@ -11,13 +11,14 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DownloadOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import {
   useContacts,
   type ContactValues,
   type MailContact,
 } from "../../api/contacts";
+import { ExportButton } from "../../components/ExportButton";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { Loaded } from "../../components/Loaded";
@@ -124,12 +125,11 @@ export function ContactsPage() {
             {t("contacts.import.title")}
           </Button>
         )}
-        <Button
-          icon={<DownloadOutlined />}
+        <ExportButton
           href={`/api/contacts/export${search ? `?search=${encodeURIComponent(search)}` : ""}`}
         >
           {t("contacts.export")}
-        </Button>
+        </ExportButton>
       </Space>
         <Input.Search
           className="ba-search-inline"

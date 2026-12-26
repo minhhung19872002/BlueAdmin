@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, App, Button, Card, Col, Drawer, Dropdown, Input, Modal, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
-import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { fold } from '../../lib/settingsSearch';
 import type { Me } from '../../api/me';
@@ -8,6 +8,7 @@ import {
   orgMessageObjectives, orgMessagesExportUrl, orgMessageStatuses, useOrgMessageActivity, useOrgMessages, useOrgMessagesActivity,
   type OrgMessage, type OrgMessageDay, type OrgMessageInput, type OrgMessages, type OrgMessageStatus, type OrgMessageStep,
 } from '../../api/orgMessages';
+import { ExportButton } from '../../components/ExportButton';
 import { errorText } from '../../components/Gated';
 import { LineChart } from '../../components/LineChart';
 import { Facts } from '../../components/Facts';
@@ -80,9 +81,9 @@ export function OrgMessagesPage({ me }: { me: Me }) {
               <Button>{t('orgMessages.fromTemplate')}</Button>
             </Dropdown>
           )}
-          <Button icon={<DownloadOutlined />} href={orgMessagesExportUrl}>
+          <ExportButton href={orgMessagesExportUrl}>
             {t('orgMessages.export')}
-          </Button>
+          </ExportButton>
         </Space>
       </div>
       {silent.length > 0 && <Alert type="info" showIcon className="ba-gap" title={t('orgMessages.silent', { products: silent.map((p) => t(`systems.${p.product}`)).join(', ') })} />}

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Alert, App, Button, Checkbox, Dropdown, Input, Modal, Popover, Select, Space, Table, Tag, Typography, type TableColumnsType } from 'antd';
-import { DownloadOutlined, FilterOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
+import { FilterOutlined, PlusOutlined, ReloadOutlined, SettingOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, canInUnits, type Me } from '../../api/me';
 import { useCapabilities, useDomains, useLicenseOptions, usePriorityAccounts, useUserFilters, useUserMutations, useUsers, useUserTemplates, type UserFilter, type UserRow, type UserTemplate } from '../../api/users';
 import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
+import { ExportButton } from '../../components/ExportButton';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { pickerText } from '../../components/Loaded';
@@ -284,9 +285,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             {t('users.import.title')}
           </Button>
         )}
-        <Button icon={<DownloadOutlined />} href={`/api/users/export?${exportQuery}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
+        <ExportButton href={`/api/users/export?${exportQuery}&columns=displayName,userPrincipalName,licenses,accountEnabled,${columns.join(',')}`}>
           {t('users.export')}
-        </Button>
+        </ExportButton>
         <Button icon={<ReloadOutlined />} onClick={() => void list.refetch()} aria-label={t('users.refresh')} />
         <Popover
           trigger="click"

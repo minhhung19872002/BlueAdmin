@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Button, Drawer, Segmented, Space, Typography } from 'antd';
-import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useSupportList, type SupportRequest } from '../../api/service';
+import { ExportButton } from '../../components/ExportButton';
 import { Loaded } from '../../components/Loaded';
 import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { SupportThread } from './SupportThread';
@@ -36,9 +37,9 @@ export function SupportPage({ me }: { me: Me }) {
             {t('support.new')}
           </Button>
         )}
-        <Button icon={<DownloadOutlined />} href={`/api/support/requests/export?${new URLSearchParams(filter).toString()}`}>
+        <ExportButton href={`/api/support/requests/export?${new URLSearchParams(filter).toString()}`}>
           {t('support.export')}
-        </Button>
+        </ExportButton>
       </Space>
         <Segmented
           aria-label={t('support.createdBy')}
