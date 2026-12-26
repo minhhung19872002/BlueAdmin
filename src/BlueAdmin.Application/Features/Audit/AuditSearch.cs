@@ -25,7 +25,10 @@ public static class AuditRules
     public const int MaxDays = 90;
     public const int MaxExportRows = 50_000;
 
-    /// <summary>Keyset cursor across sources: the time of the last entry shown and the ids shown at that very time.</summary>
+    /// <summary>Most entries any source gives in one read (contract 11; BlueID and BlueAdmin's own log are the same).</summary>
+    public const int MaxFetch = 500;
+
+    /// <summary>Keyset cursor across sources: the time of the last entry shown and the ids shown within the millisecond from it (sources are asked up to its end).</summary>
     public sealed record Cursor(DateTimeOffset Before, IReadOnlyList<string> SeenAtBefore);
 
     public static string Encode(Cursor c) => Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(c));
@@ -71,14 +74,25 @@ public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blue
     {
         var (from, to) = AuditRules.Range(r.From, r.To, clock.UtcNow);
         if (r.Q is { Length: > 200 }) throw AppException.Invalid("search_too_long", "q");
-        var top = Math.Clamp(r.Top, 1, 500);
+        var top = Math.Clamp(r.Top, 1, AuditRules.MaxFetch);
         var cursor = r.Cursor is null ? null : AuditRules.Decode(r.Cursor);
         // Each source is asked for entries up to (and including) the cursor's time; the ones already shown are skipped.
         var upper = cursor is null ? to : cursor.Before.AddMilliseconds(1);
         var seen = new HashSet<string>(cursor?.SeenAtBefore ?? [], StringComparer.Ordinal);
         var wanted = r.Services is { Count: > 0 } ? new HashSet<string>(r.Services, StringComparer.Ordinal) : null;
         bool Wants(string s) => wanted is null || wanted.Contains(s);
-        var fetch = top + seen.Count;
+        // One more than the page needs, so a source with exactly a page of entries is told from one with more.
+        var fetch = Math.Min(top + seen.Count + 1, AuditRules.MaxFetch);
+        // How far back every source has been read: one that has more was read only down to the oldest entry it gave.
+        var horizon = DateTimeOffset.MinValue;
+        var hasMore = false;
+        void ReadTo(IReadOnlyList<AuditEntryDto> given, bool more)
+        {
+            if (given.Count == 0 || (!more && given.Count < fetch)) return;
+            hasMore = true;
+            var oldest = given.Min(e => e.OccurredAt);
+            if (oldest > horizon) horizon = oldest;
+        }
 
         var tasks = products.Products.Where(p => Wants(p.Key)).Select(async p =>
         {
@@ -87,7 +101,8 @@ public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blue
                 json.TryGetProperty("items", out var arr) && arr.ValueKind == JsonValueKind.Array
                     ? arr.Deserialize<List<ProductAuditItem>>(Json)!.Select(i => AuditRules.FromProduct(p.Key, i)).ToList()
                     : []);
-            return (Service: p.Key, p.Name, Items: items, p.AdminCenterUrl);
+            var more = res.IsOk && res.Value.TryGetProperty("nextCursor", out var n) && n.ValueKind == JsonValueKind.String;
+            return (Service: p.Key, p.Name, Items: items, More: more, p.AdminCenterUrl);
         }).ToList();
 
         var sources = new List<AuditSourceDto>();
@@ -95,12 +110,18 @@ public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blue
         if (Wants(AuditRules.Admin))
         {
             var own = await mediator.Send(new ListAdminActions(from, upper, r.Actor, r.Action, r.Q, fetch, null), ct);
-            all.AddRange(own.Items.Select(AuditRules.FromAdmin));
+            var mine = own.Items.Select(AuditRules.FromAdmin).ToList();
+            all.AddRange(mine);
+            ReadTo(mine, own.NextCursor is not null);
             sources.Add(new AuditSourceDto(AuditRules.Admin, "BlueAdmin", new SourceDto<int>(AuditRules.Admin, "Ok", own.Items.Count, null, null, null, null)));
         }
         foreach (var x in await Task.WhenAll(tasks))
         {
-            if (x.Items.IsOk) all.AddRange(x.Items.Value!);
+            if (x.Items.IsOk)
+            {
+                all.AddRange(x.Items.Value!);
+                ReadTo(x.Items.Value!, x.More);
+            }
             sources.Add(new AuditSourceDto(x.Service, x.Name, SourceDto.From(x.Service, x.Items.Map(v => v.Count), x.AdminCenterUrl)));
         }
         if (Wants(Systems.BlueId))
@@ -109,23 +130,33 @@ public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blue
             var actorId = Guid.TryParse(r.Actor, out _) ? r.Actor : null;
             var res = r.Actor is not null && actorId is null
                 ? SourceResult<IReadOnlyList<BlueIdAuditEntry>>.Ok([])
-                : await blueIdAdmin.ListAuditLogsAsync(r.Action, actorId, from, upper, Math.Min(fetch, 500), ct);
-            var items = res.Map<IReadOnlyList<AuditEntryDto>>(l => l.Select(AuditRules.FromBlueId).Where(e => AuditRules.Matches(e, r.Q)).ToList());
+                : await blueIdAdmin.ListAuditLogsAsync(r.Action, actorId, from, upper, fetch, ct);
+            var read = res.Map<IReadOnlyList<AuditEntryDto>>(l => l.Select(AuditRules.FromBlueId).ToList());
+            if (read.IsOk) ReadTo(read.Value!, false);
+            var items = read.Map<IReadOnlyList<AuditEntryDto>>(l => l.Where(e => AuditRules.Matches(e, r.Q)).ToList());
             if (items.IsOk) all.AddRange(items.Value!);
             sources.Add(new AuditSourceDto(Systems.BlueId, "BlueID", SourceDto.From(Systems.BlueId, items.Map(v => v.Count))));
         }
 
-        var merged = all.Where(e => e.OccurredAt >= from && e.OccurredAt < upper && !seen.Contains(e.Id))
+        // Entries between the cursor's time and the end of its millisecond were on an earlier page; those before the horizon wait for a later
+        // one, because a source with more may have newer entries than them.
+        var merged = all.Where(e => e.OccurredAt >= from && e.OccurredAt >= horizon && (cursor is null ? e.OccurredAt < upper : e.OccurredAt <= cursor.Before) && !seen.Contains(e.Id))
             .OrderByDescending(e => e.OccurredAt).ThenBy(e => e.Id, StringComparer.Ordinal)
             .ToList();
         var page = merged.Take(top).ToList();
         string? next = null;
-        if (merged.Count > top)
+        if (merged.Count > top || hasMore)
         {
-            var last = page[^1].OccurredAt;
-            var atLast = page.Where(e => e.OccurredAt == last).Select(e => e.Id);
-            if (cursor is not null && cursor.Before == last) atLast = atLast.Concat(cursor.SeenAtBefore);
-            next = AuditRules.Encode(new AuditRules.Cursor(last, atLast.Distinct(StringComparer.Ordinal).ToList()));
+            // A page can come out short, even empty, when BlueID's entries do not match the text: the next one goes on from where reading stopped.
+            var last = merged.Count > top ? page[^1].OccurredAt : horizon;
+            var end = last.AddMilliseconds(1);
+            var atLast = page.Where(e => e.OccurredAt < end).Select(e => e.Id);
+            if (cursor is not null && cursor.Before < end) atLast = atLast.Concat(cursor.SeenAtBefore);
+            var ids = atLast.Distinct(StringComparer.Ordinal).ToList();
+            // A source gave all it can and nothing was new: more entries at one moment than one read gives. Go on before that moment, or paging never ends.
+            next = AuditRules.Encode(cursor is not null && last >= cursor.Before && page.Count == 0
+                ? new AuditRules.Cursor(cursor.Before.AddMilliseconds(-1), [])
+                : new AuditRules.Cursor(last, ids));
         }
         return new AuditSearchDto(page, sources, next, from, to);
     }
@@ -138,15 +169,22 @@ public sealed record ExportAudit(SearchAudit Query) : IRequest<string>;
 
 public sealed class ExportAuditHandler(ISender mediator) : IRequestHandler<ExportAudit, string>
 {
+    /// <summary>Below <see cref="AuditRules.MaxFetch"/>, so entries already seen at the cursor's time do not crowd out new ones.</summary>
+    private const int PageSize = 400;
+
     public async Task<string> Handle(ExportAudit r, CancellationToken ct)
     {
         var sb = new StringBuilder(Users.Csv.Bom);
         sb.Append("occurredAt,service,actorType,actorId,actorName,action,actionLabel,targetType,targetId,targetName,result,ip,details\r\n");
         string? cursor = null;
         var count = 0;
+        var answering = new HashSet<string>(StringComparer.Ordinal);
         do
         {
-            var page = await mediator.Send(r.Query with { Top = 500, Cursor = cursor }, ct);
+            var page = await mediator.Send(r.Query with { Top = PageSize, Cursor = cursor }, ct);
+            // A source that stops answering halfway would leave a file that looks complete.
+            if (page.Sources.Any(s => !s.Source.Ok && answering.Contains(s.Service))) throw new AppException(503, "source_unavailable");
+            answering.UnionWith(page.Sources.Where(s => s.Source.Ok).Select(s => s.Service));
             foreach (var e in page.Items)
             {
                 if (++count > AuditRules.MaxExportRows) throw AppException.Invalid("export_too_large", null);
