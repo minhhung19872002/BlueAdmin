@@ -30,6 +30,11 @@ export function nameParts(root: ParentNode, t: TFunction): void {
       icon.setAttribute('aria-hidden', 'true');
     } else if (alone && lone[name]) icon.dataset.part = lone[name];
   });
+  // The stars of a rating are icons only: each one says how many it stands for.
+  root.querySelectorAll<HTMLElement>('.ant-rate [role="radio"][aria-posinset]').forEach((star) => {
+    const name = t('parts.stars', { count: Number(star.getAttribute('aria-posinset')), total: star.getAttribute('aria-setsize') });
+    if (star.getAttribute('aria-label') !== name) star.setAttribute('aria-label', name);
+  });
   root.querySelectorAll<HTMLElement>('[data-part]').forEach((el) => {
     const name = t(el.dataset.part!);
     if (el.getAttribute('aria-label') !== name) el.setAttribute('aria-label', name);

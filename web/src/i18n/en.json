@@ -4186,7 +4186,8 @@
     "hour": "Select an hour",
     "minute": "Select a minute",
     "second": "Select a second",
-    "meridiem": "Select AM or PM"
+    "meridiem": "Select AM or PM",
+    "stars": "{{count}} of {{total}} stars"
   },
   "wizard": {
     "stepOf": "Step {{step}} of {{total}}: {{name}}"
