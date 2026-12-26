@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Dayjs } from "dayjs";
 import {
   Alert,
   App,
@@ -23,7 +25,8 @@ import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useWhen } from "../../app/when";
 import { readCsvText } from "../../lib/csvInput";
-import { ApiError, signInUrl } from "../../api/client";
+import { isAfterToday, pickedDayEnd, pickedDayStart, toPicker } from "../../lib/pickedDay";
+import { ApiError, http, signInUrl } from "../../api/client";
 import {
   errorsCsvUrl,
   parsePeople,
@@ -34,9 +37,11 @@ import {
   type MigrationBatch,
   type MigrationConnection,
   type MigrationKind,
+  type MigrationOverview,
   type MigrationPerson,
   type Workload,
 } from "../../api/migration";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 
@@ -62,7 +67,23 @@ export function MigrationPage() {
   const m = useMigration();
   const data = m.overview.data;
   const connections = data?.connections.value?.items ?? [];
-  const batches = data?.batches.value?.items ?? [];
+  const [cursors, setCursors] = useState<string[]>([]);
+  const cursor = cursors.length > 0 ? cursors[cursors.length - 1] : null;
+  // The page of batches on screen; the first one is the overview itself. While a batch runs, look again: its status moves on its own.
+  const list = useQuery({
+    queryKey: cursor === null ? ["migration"] : ["migration", "page", cursor],
+    queryFn: ({ signal }) =>
+      http.get<MigrationOverview>(
+        `/api/migration${cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`}`,
+        signal,
+      ),
+    refetchInterval: (q) =>
+      q.state.data?.batches.value?.items.some((b) => b.status === "RUNNING")
+        ? 10_000
+        : false,
+  });
+  const batchSource = list.data?.batches;
+  const batches = batchSource?.value?.items ?? [];
   const [editing, setEditing] = useState<MigrationConnection | "new" | null>(
     null,
   );
@@ -123,6 +144,16 @@ export function MigrationPage() {
           onRetry={() => void m.overview.refetch()}
         />
       )}
+      {view === "batches" &&
+        batchSource &&
+        !batchSource.ok &&
+        data?.connections.ok !== false && (
+          <SourceState
+            result={batchSource}
+            systemName={t("systems.MAIL")}
+            onRetry={() => void list.refetch()}
+          />
+        )}
       {/* A segmented switch rather than tabs: antd's tab overflow button breaks the tablist role on a phone. */}
       <Segmented
         className="ba-toolbar ba-pivot"
@@ -150,6 +181,8 @@ export function MigrationPage() {
               </Typography.Text>
             )}
           </Space>
+          <Loaded query={list}>
+          {(!batchSource || batchSource.ok) && (
           <div
             className="ba-table-scroll"
             tabIndex={0}
@@ -158,7 +191,7 @@ export function MigrationPage() {
           >
             <Table<MigrationBatch>
               rowKey="id"
-              loading={m.overview.isPending}
+              loading={list.isPending}
               dataSource={batches}
               pagination={false}
               locale={{ emptyText: t("migration.noBatches") }}
@@ -203,6 +236,24 @@ export function MigrationPage() {
               ]}
             />
           </div>
+          )}
+          </Loaded>
+          {(cursor !== null || list.data?.nextCursor) && (
+            <Space>
+              <Button
+                disabled={cursor === null}
+                onClick={() => setCursors(cursors.slice(0, -1))}
+              >
+                {t("common.previous")}
+              </Button>
+              <Button
+                disabled={!list.data?.nextCursor}
+                onClick={() => setCursors([...cursors, list.data!.nextCursor!])}
+              >
+                {t("common.next")}
+              </Button>
+            </Space>
+          )}
         </Space>
       )}
       {view === "connections" && (
@@ -216,6 +267,8 @@ export function MigrationPage() {
               {t("migration.addConnection")}
             </Button>
           </Space>
+          <Loaded query={m.overview}>
+          {(!data || data.connections.ok) && (
           <div
             className="ba-table-scroll"
             tabIndex={0}
@@ -288,6 +341,8 @@ export function MigrationPage() {
               ]}
             />
           </div>
+          )}
+          </Loaded>
         </Space>
       )}
       {editing && (
@@ -304,7 +359,9 @@ export function MigrationPage() {
                   changes: v,
                 });
               void message.success(
-                t("migration.connectionSaved", { name: v.name ?? "" }),
+                t("migration.connectionSaved", {
+                  name: v.name ?? (editing === "new" ? "" : editing.name),
+                }),
               );
               setEditing(null);
             } catch (e) {
@@ -332,6 +389,7 @@ export function MigrationPage() {
               const r = await m.createBatch.mutateAsync(v);
               void message.success(t("migration.batchAdded", { name: v.name }));
               setAddingBatch(false);
+              setCursors([]);
               setOpenBatch(r.batch.id);
             } catch (e) {
               fail(e);
@@ -408,16 +466,16 @@ function ConnectionModal({
   onSave: (v: ConnectionValues) => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [form] = Form.useForm<
-    ConnectionValues & { expires?: { toISOString(): string } | null }
-  >();
+  const { timeZone } = useWhen();
+  const [form] = Form.useForm<ConnectionValues & { expires?: Dayjs | null }>();
   const [saving, setSaving] = useState(false);
   const kind: MigrationKind =
     Form.useWatch("kind", form) ?? connection?.kind ?? "M365";
   const isNew = connection === null;
 
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     const out: ConnectionValues = {};
     const put = (k: keyof ConnectionValues, x: string | null | undefined) => {
       const s = typeof x === "string" ? x.trim() : x;
@@ -433,7 +491,7 @@ function ConnectionModal({
       put("directoryId", v.directoryId);
       put("clientId", v.clientId);
       put("secret", v.secret);
-      const exp = v.expires ? v.expires.toISOString() : null;
+      const exp = pickedDayEnd(v.expires, timeZone, connection?.secretExpiresAt);
       if (exp !== (connection?.secretExpiresAt ?? null) && (isNew ? exp : true))
         out.secretExpiresAt = exp;
     } else put("serviceAccountKey", v.serviceAccountKey);
@@ -459,6 +517,7 @@ function ConnectionModal({
       confirmLoading={saving}
       onOk={() => void submit()}
       onCancel={onClose}
+      mask={{ closable: false }}
       destroyOnHidden
     >
       <Typography.Paragraph type="secondary">
@@ -472,6 +531,7 @@ function ConnectionModal({
           name: connection?.name,
           directoryId: connection?.directoryId,
           clientId: connection?.clientId,
+          expires: toPicker(connection?.secretExpiresAt, timeZone),
         }}
       >
         {isNew && (
@@ -505,7 +565,7 @@ function ConnectionModal({
               label={t("migration.directoryId")}
               rules={[
                 {
-                  required: isNew,
+                  required: true,
                   pattern: /^[0-9a-fA-F-]{36}$/,
                   message: t("migration.guid"),
                 },
@@ -518,7 +578,7 @@ function ConnectionModal({
               label={t("migration.clientId")}
               rules={[
                 {
-                  required: isNew,
+                  required: true,
                   pattern: /^[0-9a-fA-F-]{36}$/,
                   message: t("migration.guid"),
                 },
@@ -537,7 +597,7 @@ function ConnectionModal({
               <Input.Password maxLength={1024} autoComplete="new-password" />
             </Form.Item>
             <Form.Item name="expires" label={t("migration.secretExpiresAt")}>
-              <DatePicker />
+              <DatePicker showNow={false} />
             </Form.Item>
           </>
         ) : (
@@ -602,6 +662,7 @@ function CheckModal({
       confirmLoading={busy}
       onOk={() => {
         setBusy(true);
+        setResult(null);
         run(address.trim() === "" ? null : address.trim())
           .then(setResult, onError)
           .finally(() => setBusy(false));
@@ -682,13 +743,14 @@ function BatchModal({
   }) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const { timeZone } = useWhen();
   const [form] = Form.useForm<{
     connectionId: string;
     name: string;
     workloads: Workload[];
     people: string;
     start: boolean;
-    mailSince?: { toISOString(): string } | null;
+    mailSince?: Dayjs | null;
   }>();
   const [saving, setSaving] = useState(false);
   const people = Form.useWatch("people", form) ?? "";
@@ -696,7 +758,8 @@ function BatchModal({
   const parsed = parsePeople(people);
 
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     setSaving(true);
     try {
       await onSave({
@@ -706,8 +769,8 @@ function BatchModal({
         users: parsePeople(v.people).users,
         start: v.start,
         mailSince:
-          v.workloads.includes("MAIL") && v.mailSince
-            ? v.mailSince.toISOString()
+          v.workloads.includes("MAIL")
+            ? pickedDayStart(v.mailSince, timeZone)
             : null,
       });
     } finally {
@@ -725,6 +788,7 @@ function BatchModal({
       confirmLoading={saving}
       onOk={() => void submit()}
       onCancel={onClose}
+      mask={{ closable: false }}
       destroyOnHidden
     >
       <Form
@@ -732,7 +796,8 @@ function BatchModal({
         layout="vertical"
         initialValues={{
           connectionId:
-            connections.length === 1 ? connections[0].id : undefined,
+            connections.length === 1 && connections[0].hasSecret
+              ? connections[0].id : undefined,
           workloads: ["MAIL", "CALENDAR", "CONTACTS"],
           start: true,
         }}
@@ -747,7 +812,7 @@ function BatchModal({
           <Select
             options={connections.map((c) => ({
               value: c.id,
-              label: `${c.name} (${t(`migration.kind.${c.kind}`)})`,
+              label: `${c.name} (${t(`migration.kind.${c.kind}`)})${c.hasSecret ? "" : ` – ${t("migration.noSecret")}`}`,
               disabled: !c.hasSecret,
             }))}
           />
@@ -793,7 +858,7 @@ function BatchModal({
             label={t("migration.mailSince")}
             extra={t("migration.mailSinceHelp")}
           >
-            <DatePicker disabledDate={(d) => d.valueOf() > Date.now()} />
+            <DatePicker showNow={false} disabledDate={(d) => isAfterToday(d, timeZone)} />
           </Form.Item>
         )}
         <Form.Item
@@ -845,7 +910,11 @@ function BatchModal({
           maxCount={1}
           showUploadList={false}
           beforeUpload={(file) => {
-            void readCsvText(file).then((text) => form.setFieldValue("people", text));
+            void readCsvText(file).then((text) => {
+              form.setFieldValue("people", text);
+              return form.validateFields(["people"]);
+            })
+            .catch(() => undefined);
             return false;
           }}
         >
@@ -877,6 +946,7 @@ function BatchDrawer({
   const q = useMigrationBatch(batchId);
   const d = q.data;
   const running = d?.batch.status === "RUNNING";
+  const [starting, setStarting] = useState(false);
 
   return (
     <Drawer
@@ -884,11 +954,10 @@ function BatchDrawer({
       onClose={onClose}
       size="large"
       title={d?.batch.name ?? t("migration.batch")}
+      loading={batchId !== null && q.isPending}
       destroyOnHidden
     >
-      {q.isError && (
-        <Alert type="error" showIcon title={errorText(t, q.error)} />
-      )}
+      <Loaded query={q} />
       {d && (
         <Space orientation="vertical" className="ba-full" size="middle">
           <Facts
@@ -936,7 +1005,11 @@ function BatchDrawer({
             <Button
               type="primary"
               disabled={running}
-              onClick={() => void onRun(d.batch.id)}
+              loading={starting}
+              onClick={() => {
+                setStarting(true);
+                void onRun(d.batch.id).finally(() => setStarting(false));
+              }}
             >
               {d.batch.runs === 0
                 ? t("migration.start")
@@ -1061,7 +1134,7 @@ function PersonReport({
       />
       </div>
       {person.jobId && person.failed > 0 && (
-        <a href={errorsCsvUrl(batchId, person.jobId)}>
+        <a href={errorsCsvUrl(batchId, person.jobId)} download>
           {t("migration.errorsCsv")}
         </a>
       )}

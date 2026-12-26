@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Alert, App, Button, Checkbox, Form, Input, Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useLicenseRequestProcess, type LicenseRequestProcess } from '../../api/billing';
+import { Loaded } from '../../components/Loaded';
+import { SourceState } from '../../components/SourceState';
 import { errorText } from '../../components/Gated';
 
 /** "Connect your request process" (docs/11 M-170): people see the organization's message instead of asking here. Nothing on an older BlueID. */
@@ -13,6 +15,8 @@ export function OwnRequestProcess() {
   const [form] = Form.useForm<LicenseRequestProcess>();
   const own = Form.useWatch('ownProcess', form);
   const d = process.get.data;
+  if (process.get.isError && !d) return <Loaded query={process.get} />;
+  if (d && !d.process.ok && d.process.state !== 'AwaitingBlueId') return <SourceState result={d.process} systemName={t('systems.ID')} onRetry={() => void process.get.refetch()} />;
   if (!d?.process.ok || !d.process.value) return null;
   const value = d.process.value;
   const save = (v: LicenseRequestProcess) =>

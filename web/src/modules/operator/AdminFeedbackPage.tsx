@@ -2,7 +2,7 @@ import { Rate, Table, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import { useAdminFeedbackList, type AdminFeedbackItem } from '../../api/feedbackAdmin';
-import { ErrorView } from '../../components/Pages';
+import { Loaded } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
 
 /** Operators read what admins sent with "Give feedback" (docs/11 M-018); who sent it shows only when they allowed contact. */
@@ -15,7 +15,7 @@ export function AdminFeedbackPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.operator.feedback')}
       </Typography.Title>
-      {q.isError && <ErrorView error={q.error} onRetry={() => void q.refetch()} />}
+      <Loaded query={q}>
       {d && (
         <Typography.Paragraph>
           {t('operator.feedback.summary', {
@@ -50,6 +50,7 @@ export function AdminFeedbackPage({ me }: { me: Me }) {
           ]}
         />
       </div>
+      </Loaded>
     </div>
   );
 }

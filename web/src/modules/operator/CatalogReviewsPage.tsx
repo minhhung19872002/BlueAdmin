@@ -21,6 +21,7 @@ import {
   useDecideCatalogReview,
   type CatalogReview,
 } from "../../api/apps";
+import { changedFrom } from "../../lib/catalogChange";
 import { errorText } from "../../components/Gated";
 import { Fact, Facts } from "../../components/Facts";
 import { ErrorView } from "../../components/Pages";
@@ -87,15 +88,18 @@ function ReviewCard({ r }: { r: CatalogReview }) {
   const decide = useDecideCatalogReview();
   const [rejecting, setRejecting] = useState(false);
   const p = r.previous;
-  const changed = (now: unknown, before: unknown) =>
-    p !== null &&
-    before !== null &&
-    before !== undefined &&
-    JSON.stringify(now) !== JSON.stringify(before) ? (
-      <Tag color="warning">
-        {t("catalogReview.changed", { before: String(before) })}
-      </Tag>
-    ) : null;
+  const tag = (before: string | undefined) =>
+    before !== undefined && (
+      <Tag color="warning">{t("catalogReview.changed", { before })}</Tag>
+    );
+  const changed = (
+    now: string | string[] | null,
+    before: string | string[] | null | undefined,
+    optional = false,
+  ) => {
+    const was = p === null ? undefined : changedFrom(now, before, optional);
+    return tag(was === null ? t("common.none") : was?.toString());
+  };
   const approve = () =>
     modal.confirm({
       title: t("catalogReview.approveConfirm", { name: r.application }),
@@ -141,16 +145,18 @@ function ReviewCard({ r }: { r: CatalogReview }) {
       )}
       <Facts>
         <Fact label={t("apps.external.publisher")}>
-          {r.publisher}
+          {r.publisher} {changed(r.publisher, p?.publisher)}
         </Fact>
         <Fact label={t("catalogReview.name")}>
           {r.application} {changed(r.application, p?.application)}
         </Fact>
         <Fact label={t("apps.listing.description")}>
-          {r.description ?? "—"} {changed(r.description, p?.description)}
+          {r.description ?? "—"} {changed(r.description, p?.description, true)}
         </Fact>
         <Fact label={t("apps.catalog.category")}>
-          {t(`apps.catalog.categories.${r.category}`)}
+          {t(`apps.catalog.categories.${r.category}`)}{" "}
+          {changed(r.category, p?.category) &&
+            tag(t(`apps.catalog.categories.${p?.category}`))}
         </Fact>
         <Fact label={t("apps.catalog.permissions")}>
           {r.scopes.join(", ")} {changed(r.scopes, p?.scopes)}
@@ -159,13 +165,13 @@ function ReviewCard({ r }: { r: CatalogReview }) {
           {r.redirectUris.join(", ")} {changed(r.redirectUris, p?.redirectUris)}
         </Fact>
         <Fact label={t("apps.catalog.homepage")}>
-          {r.homepageUrl ?? "—"}
+          {r.homepageUrl ?? "—"} {changed(r.homepageUrl, p?.homepageUrl, true)}
         </Fact>
         <Fact label={t("apps.catalog.privacy")}>
-          {r.privacyUrl ?? "—"}
+          {r.privacyUrl ?? "—"} {changed(r.privacyUrl, p?.privacyUrl, true)}
         </Fact>
         <Fact label={t("apps.catalog.terms")}>
-          {r.termsUrl ?? "—"}
+          {r.termsUrl ?? "—"} {changed(r.termsUrl, p?.termsUrl, true)}
         </Fact>
         <Fact label={t("catalogReview.submitted")}>
           {moment(r.submittedAt)}
@@ -205,7 +211,8 @@ function Reject({ r, onClose }: { r: CatalogReview; onClose: () => void }) {
   const decide = useDecideCatalogReview();
   const [form] = Form.useForm<{ reason: string }>();
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     decide
       .mutateAsync({
         applicationId: r.applicationId,

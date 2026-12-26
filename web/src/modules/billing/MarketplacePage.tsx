@@ -9,6 +9,7 @@ import {
   Segmented,
   Select,
   Space,
+  Spin,
   Tag,
   Typography,
 } from "antd";
@@ -54,7 +55,7 @@ export function MarketplacePage() {
       (p) =>
         !q ||
         p.name.toLowerCase().includes(q) ||
-        p.skus.some((s) => s.sku.includes(q)),
+        p.skus.some((s) => s.sku.toLowerCase().includes(q)),
     )
     .sort(
       (a, b) =>
@@ -106,6 +107,7 @@ export function MarketplacePage() {
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+      {billing.isPending && <Spin />}
       {d && products.length === 0 && (
         <Typography.Paragraph>{t("common.noResults")}</Typography.Paragraph>
       )}
@@ -163,7 +165,11 @@ export function MarketplacePage() {
                     </Tag>
                   ) : (
                     <Typography.Text type="secondary">
-                      {t("billing.notBought")}
+                      {t(
+                        s.seats.state === "Ok"
+                          ? "billing.notBought"
+                          : "billing.filter.unknown",
+                      )}
                     </Typography.Text>
                   )}
                   {d?.purchaseRequest.available && (

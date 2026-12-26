@@ -7,6 +7,7 @@ import {
   Select,
   Segmented,
   Space,
+  Spin,
   Table,
   Tag,
   Typography,
@@ -15,7 +16,7 @@ import { DownloadOutlined, ExportOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useWhen } from "../../app/when";
 import type { Dayjs } from "dayjs";
-import { dayRange } from "../../lib/dayRange";
+import { pickedDayEnd, pickedDayStart } from "../../lib/pickedDay";
 import {
   invoiceDocument,
   invoiceExportUrl,
@@ -27,6 +28,7 @@ import {
   type Invoice,
   type InvoiceFilter,
 } from "../../api/billing";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { formatMoney } from "../../lib/format";
@@ -47,10 +49,9 @@ function usePortal() {
     setBusy(true);
     openBillingPortal(flow)
       .then((r) => window.location.assign(r.url))
-      .catch((e: unknown) => {
-        setBusy(false);
-        void message.error(errorText(t, e));
-      });
+      .catch((e: unknown) => void message.error(errorText(t, e)))
+      // Also after success: coming back with the browser's Back button may show this page as it was left.
+      .finally(() => setBusy(false));
   };
   return { open, busy };
 }
@@ -83,14 +84,15 @@ export function BillsPage() {
 
 function Invoices() {
   const { t, i18n } = useTranslation();
-  const { day: date } = useWhen();
+  const { day: date, timeZone } = useWhen();
   const { message } = App.useApp();
   const [from, setFrom] = useState<Dayjs | null>(null);
   const [to, setTo] = useState<Dayjs | null>(null);
   const [status, setStatus] = useState("");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const filter: InvoiceFilter = {
-    ...dayRange(from, to),
+    from: pickedDayStart(from, timeZone),
+    to: pickedDayEnd(to, timeZone),
     status,
   };
   const q = useInvoices(filter, cursors[cursors.length - 1]);
@@ -106,7 +108,12 @@ function Invoices() {
     <Space orientation="vertical" className="ba-full">
       <div className="ba-command-row">
         <Space className="ba-toolbar ba-commands">
-          <Button icon={<DownloadOutlined />} href={invoiceExportUrl(filter)}>
+          <Button
+            icon={<DownloadOutlined />}
+            href={invoiceExportUrl(filter)}
+            download
+            disabled={list?.ok === false}
+          >
             {t("bills.export")}
           </Button>
         </Space>
@@ -115,6 +122,7 @@ function Invoices() {
         <DatePicker
           aria-label={t("bills.from")}
           placeholder={t("bills.from")}
+          disabledDate={(d) => !!to && d.isAfter(to, "day")}
           onChange={(d: Dayjs | null) => {
             setFrom(d);
             reset();
@@ -123,6 +131,7 @@ function Invoices() {
         <DatePicker
           aria-label={t("bills.to")}
           placeholder={t("bills.to")}
+          disabledDate={(d) => !!from && d.isBefore(from, "day")}
           onChange={(d: Dayjs | null) => {
             setTo(d);
             reset();
@@ -153,6 +162,8 @@ function Invoices() {
           onRetry={() => void q.refetch()}
         />
       )}
+      <Loaded query={q}>
+      {(!list || list.ok) && (
       <div
         className="ba-table-scroll"
         tabIndex={0}
@@ -162,7 +173,7 @@ function Invoices() {
         <Table<Invoice>
           rowKey="id"
           size="small"
-          loading={q.isPending}
+          loading={q.isPending || q.isPlaceholderData}
           pagination={false}
           dataSource={list?.value ?? []}
           columns={[
@@ -189,16 +200,13 @@ function Invoices() {
               title: t("bills.col.due"),
               key: "due",
               render: (_, i) =>
-                i.amountDue > 0
-                  ? t("bills.dueBy", {
-                      amount: formatMoney(
-                        i.amountDue,
-                        i.currency,
-                        i18n.language,
-                      ),
-                      date: date(i.dueAt),
-                    })
-                  : "",
+{
+                if (i.amountDue <= 0) return "";
+                const amount = formatMoney(i.amountDue, i.currency, i18n.language);
+                return i.dueAt
+                  ? t("bills.dueBy", { amount, date: date(i.dueAt) })
+                  : amount;
+              },
             },
             {
               title: t("bills.status"),
@@ -226,6 +234,8 @@ function Invoices() {
           ]}
         />
       </div>
+      )}
+      </Loaded>
       <Space>
         <Button
           disabled={cursors.length <= 1}
@@ -234,7 +244,7 @@ function Invoices() {
           {t("common.previous")}
         </Button>
         <Button
-          disabled={!q.data?.nextCursor}
+          disabled={!q.data?.nextCursor || q.isPlaceholderData}
           onClick={() => setCursors([...cursors, q.data!.nextCursor])}
         >
           {t("common.next")}
@@ -252,6 +262,8 @@ function PaymentMethods() {
   const pm = account?.value?.paymentMethod;
   return (
     <Space orientation="vertical" className="ba-full">
+      <Loaded query={q} />
+      {q.isPending && <Spin />}
       {account && !account.ok && (
         <SourceState
           result={account}
@@ -265,12 +277,14 @@ function PaymentMethods() {
             {
               key: "method",
               label: t("bills.method"),
-              children: pm
-                ? t("bills.card", {
-                    brand: pm.brand ?? pm.type,
-                    last4: pm.last4 ?? "",
-                  })
-                : t("bills.noMethod"),
+              children: !pm
+                ? t("bills.noMethod")
+                : pm.last4
+                  ? t("bills.card", {
+                      brand: pm.brand ?? pm.type,
+                      last4: pm.last4,
+                    })
+                  : (pm.brand ?? pm.type),
             },
             ...(pm?.expMonth && pm.expYear
               ? [
@@ -328,6 +342,8 @@ export function BillingAccountsPage() {
         {t("nav.billing.accounts")}
       </Typography.Title>
       <Typography.Paragraph>{t("bills.accountHelp")}</Typography.Paragraph>
+      <Loaded query={q} />
+      {q.isPending && <Spin />}
       {account && !account.ok && (
         <SourceState
           result={account}
