@@ -318,6 +318,9 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
 /// <summary>Builds and sends due digests (Hangfire job, every 15 minutes).</summary>
 public static class Digests
 {
+    /// <summary>How long a digest that cannot be sent is tried again before its posts are given up.</summary>
+    private static readonly TimeSpan GiveUpAfter = TimeSpan.FromDays(2);
+
     /// <summary>Major updates and data privacy posts, one email each (docs/11 M-283). A post is remembered once sent, so a failed one is tried again for two days.</summary>
     public static async Task<int> SendNoticesAsync(IBlueAdminDb db, IOrgMailer email, ITextResources text, string publicUrl, DateTimeOffset now, CancellationToken ct)
     {
@@ -365,14 +368,28 @@ public static class Digests
             var since = p.LastSentAt ?? now - period;
             var posts = (await PostRules.VisibleAsync(db, p.TenantId!, now, ct))
                 .Where(x => x.PublishedAt > since && (p.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
-            p.LastSentAt = now;
-            if (posts.Count == 0) continue;
+            if (posts.Count == 0)
+            {
+                p.LastSentAt = now;
+                await db.SaveChangesAsync(ct);
+                continue;
+            }
             var lines = string.Join("\n", posts.Select(x => "• " + x.Title.Resolve(p.Locale) + (x.ActBy is { } a ? " (" + text.Get(p.Locale, "email.digest.actBy", new Dictionary<string, string> { ["date"] = a.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }) + ")" : "")
                 + "\n  " + publicUrl.TrimEnd('/') + "/messages/" + x.Id));
             var args = new Dictionary<string, string> { ["count"] = posts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["posts"] = lines, ["link"] = publicUrl.TrimEnd('/') + "/messages" };
-            if (await email.SendAsync(p.TenantId!, [p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.digest.subject", args), text.Get(p.Locale, "email.digest.body", args), ct)) sent++;
+            if (await email.SendAsync(p.TenantId!, [p.Email!, .. p.ExtraEmails], text.Get(p.Locale, "email.digest.subject", args), text.Get(p.Locale, "email.digest.body", args), ct))
+            {
+                p.LastSentAt = now;
+                sent++;
+            }
+            else
+            {
+                // Not sent: the same posts go with the next run, so the start of the period stays where it was.
+                p.LastSentAt = now - since < period + GiveUpAfter ? since : now;
+            }
+            // Person by person: a run that stops halfway does not send the same digest again.
+            await db.SaveChangesAsync(ct);
         }
-        await db.SaveChangesAsync(ct);
         return sent;
     }
 }

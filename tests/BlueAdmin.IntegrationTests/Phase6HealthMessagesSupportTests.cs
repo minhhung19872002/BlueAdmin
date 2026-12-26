@@ -417,6 +417,17 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         using var op = await fx.SignInAsync(fx.Operator);
         var title = Unique("Digest ");
         await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new { title = new Dictionary<string, string> { ["en"] = title }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PreventOrFix" });
+        // A digest the relay refuses is not lost: its posts go with the next run.
+        fx.Emails.Refuses = title;
+        try
+        {
+            await fx.RunJobAsync<DigestJob>(j => j.RunAsync(default));
+        }
+        finally
+        {
+            fx.Emails.Refuses = null;
+        }
+        fx.Emails.To("team@acme.test").Should().NotContain(m => m.Body.Contains(title, StringComparison.Ordinal));
         await fx.RunJobAsync<DigestJob>(j => j.RunAsync(default));
         fx.Emails.To("team@acme.test").Should().Contain(m => m.Body.Contains(title, StringComparison.Ordinal));
         var before = fx.Emails.To("team@acme.test").Count();
