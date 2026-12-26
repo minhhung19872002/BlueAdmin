@@ -29,6 +29,8 @@ export interface DriveSite {
   createdAt: string | null;
   lastActivityAt: string | null;
   etag: string | null;
+  /** Set for a deleted site only. */
+  deletedAt?: string | null;
 }
 
 export interface SiteOwner {
@@ -87,6 +89,28 @@ export function useSites(search: string, cursor: string | null) {
       mutationFn: (id: string) =>
         http.del<void>(`/api/sites/${encodeURIComponent(id)}`),
       onSuccess: refresh,
+    }),
+  };
+}
+
+/** Deleted sites that can still be restored. Their keys start with "sites", so a delete or a restore refreshes both lists. */
+export function useDeletedSites(search: string, cursor: string | null) {
+  const qc = useQueryClient();
+  const qs = new URLSearchParams({ top: "50" });
+  if (search) qs.set("search", search);
+  if (cursor) qs.set("cursor", cursor);
+  return {
+    list: useQuery({
+      queryKey: ["sites", "deleted", search, cursor],
+      queryFn: ({ signal }) =>
+        http.get<SiteList>(`/api/sites/deleted?${qs.toString()}`, signal),
+      placeholderData: keepPreviousData,
+    }),
+    restore: useMutation({
+      mutationFn: (id: string) =>
+        http.post<Site>(`/api/sites/${encodeURIComponent(id)}/restore`),
+      // Also after a refusal: someone else may have restored it already.
+      onSettled: () => void qc.invalidateQueries({ queryKey: ["sites"] }),
     }),
   };
 }

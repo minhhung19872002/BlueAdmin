@@ -2610,6 +2610,7 @@
       "site.create": "Thêm site",
       "site.update": "Sửa site",
       "site.delete": "Xoá site",
+      "site.restore": "Khôi phục site",
       "support.create": "Tạo yêu cầu hỗ trợ",
       "support.reply": "Trả lời yêu cầu hỗ trợ",
       "support.attachment.add": "Đính kèm tệp vào yêu cầu hỗ trợ",
@@ -2874,7 +2875,7 @@
     "mailSinceHelp": "Chỉ chuyển thư nhận từ ngày này; lịch, danh bạ, quy tắc không bị giới hạn. Để trống: mọi thư."
   },
   "sites": {
-    "help": "Không gian dùng chung ở BlueDrive nơi một nhóm giữ tệp và trang. Chủ sở hữu quản lý site và thành viên; xoá site thì nó vào thùng rác của BlueSite và khôi phục được.",
+    "help": "Không gian dùng chung ở BlueDrive nơi một nhóm giữ tệp và trang. Chủ sở hữu quản lý site và thành viên; site đã xoá chuyển vào mục Site đã xoá của BlueDrive và khôi phục được trong một thời gian.",
     "add": "Thêm site",
     "search": "Tìm site",
     "empty": "Chưa có site",
@@ -2883,7 +2884,8 @@
       "url": "Địa chỉ",
       "owner": "Chủ chính",
       "storage": "Dung lượng",
-      "sharing": "Chia sẻ ra ngoài"
+      "sharing": "Chia sẻ ra ngoài",
+      "deleted": "Đã xoá lúc"
     },
     "storageOf": "{{used}} / {{quota}}",
     "storageUsed": "Đang dùng {{used}}",
@@ -2904,8 +2906,21 @@
     "saved": "Đã lưu site {{name}}",
     "deleted": "Đã xoá site {{name}}",
     "deleteTitle": "Xoá site {{name}}?",
-    "deleteBody": "Site vào thùng rác của BlueSite; quản trị BlueSite khôi phục được.",
-    "orgLevel": "Theo tổ chức ({{level}})"
+    "deleteBody": "Site chuyển vào mục Site đã xoá của BlueDrive và khôi phục được trong một thời gian.",
+    "orgLevel": "Theo tổ chức ({{level}})",
+    "tab": {
+      "active": "Site đang dùng",
+      "deleted": "Site đã xoá"
+    },
+    "deletedHelp": "Các site đã xoá còn khôi phục được. BlueDrive giữ chúng một thời gian rồi xoá vĩnh viễn.",
+    "searchDeleted": "Tìm site đã xoá",
+    "emptyDeleted": "Không có site đã xoá",
+    "noDeletedMatch": "Không có site đã xoá nào khớp",
+    "restore": "Khôi phục",
+    "restoreName": "Khôi phục {{name}}",
+    "restoreTitle": "Khôi phục site {{name}}?",
+    "restoreBody": "Site trở lại đúng địa chỉ cũ với nội dung và chủ sở hữu. Người từng có quyền mở lại được.",
+    "restored": "Đã khôi phục site {{name}}"
   },
   "help": {
     "open": "Trợ giúp và hỗ trợ",

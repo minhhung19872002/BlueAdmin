@@ -7,6 +7,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Segmented,
   Select,
   Space,
   Table,
@@ -14,6 +15,7 @@ import {
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
   sharingLevels,
   useSites,
@@ -27,13 +29,36 @@ import { errorText } from "../../components/Gated";
 import { UserPicker } from "../../components/UserPicker";
 import { formatBytes } from "../../lib/format";
 import { quotaChange, quotaInGb } from "../../lib/groupForms";
+import { siteOwnerName as ownerName } from "../../lib/siteOwner";
 import { useDiscardGuard } from "../../lib/useDiscardGuard";
+import { DeletedSites } from "./DeletedSites";
 
-const ownerName = (o: Site["owners"][number]) =>
-  o.displayName ?? o.userPrincipalName ?? o.id;
-
-/** Sites (admin center Resources › Sites, A-027): BlueDrive's shared spaces, with owners, storage and outside sharing. */
+/** Sites (admin center Resources › Sites, A-027): BlueDrive's shared spaces, with owners, storage and outside sharing. Deleted ones have their own tab. */
 export function SitesPage() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const deleted = params.get("tab") === "deleted";
+  return (
+    <div className="ba-page">
+      <Typography.Title level={1} className="ba-h1">
+        {t("nav.groups.sites")}
+      </Typography.Title>
+      <Segmented
+        className="ba-pivot"
+        aria-label={t("nav.groups.sites")}
+        value={deleted ? "deleted" : "active"}
+        onChange={(v) => setParams(v === "deleted" ? { tab: "deleted" } : {})}
+        options={[
+          { value: "active", label: t("sites.tab.active") },
+          { value: "deleted", label: t("sites.tab.deleted") },
+        ]}
+      />
+      {deleted ? <DeletedSites /> : <ActiveSites />}
+    </div>
+  );
+}
+
+function ActiveSites() {
   const { t, i18n } = useTranslation();
   const { message, modal } = App.useApp();
   const [search, setSearch] = useState("");
@@ -63,10 +88,7 @@ export function SitesPage() {
     });
 
   return (
-    <div className="ba-page">
-      <Typography.Title level={1} className="ba-h1">
-        {t("nav.groups.sites")}
-      </Typography.Title>
+    <>
       <Typography.Paragraph>{t("sites.help")}</Typography.Paragraph>
       <div className="ba-command-row">
       <Space className="ba-toolbar ba-commands" wrap size={4}>
@@ -219,7 +241,7 @@ export function SitesPage() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
