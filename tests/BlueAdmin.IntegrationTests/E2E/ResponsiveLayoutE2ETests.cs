@@ -118,7 +118,7 @@ public sealed class ResponsiveLayoutE2ETests(E2EFixture fx)
                 await nav.WaitForAsync();
                 (await AdminFlowsE2ETests.SeriousAxeViolationsAsync(page)).Should().BeEmpty($"WCAG 2.1 AA with the menu drawer open at {width} px");
                 await nav.GetByRole(AriaRole.Menuitem, new() { Name = vi ? "Trang chủ" : "Home" }).ClickAsync();
-                await page.WaitForURLAsync(fx.BaseUrl + "/");
+                await PageWaits.UrlAsync(page, fx.BaseUrl + "/");
                 await nav.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
             }
             else if (width < 992)

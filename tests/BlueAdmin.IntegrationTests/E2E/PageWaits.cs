@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace BlueAdmin.IntegrationTests.E2E;
@@ -16,6 +17,14 @@ internal static class PageWaits
         page.RequestFinished += (s, r) => open.TryRemove(r, out _);
         page.RequestFailed += (s, r) => open.TryRemove(r, out _);
     }
+
+    /// <summary>
+    /// The address after a click. It is read again and again: <c>WaitForURLAsync</c> waits for the navigation itself and misses one the
+    /// app made (no page load) between its first look and its listening, which failed now and then on a busy machine.
+    /// </summary>
+    public static Task UrlAsync(IPage page, Regex url) => Assertions.Expect(page).ToHaveURLAsync(url, new() { Timeout = 20_000 });
+
+    public static Task UrlAsync(IPage page, string url) => Assertions.Expect(page).ToHaveURLAsync(url, new() { Timeout = 20_000 });
 
     public static async Task HeadingAsync(IPage page, string path, string serverLog) =>
         await ExplainAsync(page, path + ": no heading", serverLog, () => page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 }));

@@ -717,7 +717,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText("No setting matches what you typed.").WaitForAsync();
             await search.FillAsync("PASSWORD policy");
             await page.GetByRole(AriaRole.Button, new() { Name = "Password policy" }).ClickAsync();
-            await page.WaitForURLAsync(new Regex(@"/settings/security\?setting=passwordPolicy$"));
+            await PageWaits.UrlAsync(page, new Regex(@"/settings/security\?setting=passwordPolicy$"));
             await page.GetByRole(AriaRole.Heading, new() { Name = "Security & privacy", Level = 1, IncludeHidden = true }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Dialog, new() { Name = "Password policy" }).WaitForAsync(new() { Timeout = 20_000 });
 
@@ -727,7 +727,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await AssertAccessibleAsync(page, $"services with groups {width}x{height}");
             if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-services-groups.png") });
             await page.GetByRole(AriaRole.Link, new() { Name = "Groups", Exact = true }).ClickAsync();
-            await page.WaitForURLAsync(new Regex("/groups/policies$"));
+            await PageWaits.UrlAsync(page, new Regex("/groups/policies$"));
         }
         finally
         {
@@ -1229,7 +1229,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             }
         }
         await trail.GetByRole(AriaRole.Link, new() { Name = "Home" }).ClickAsync();
-        await page.WaitForURLAsync(fx.BaseUrl + "/");
+        await PageWaits.UrlAsync(page, fx.BaseUrl + "/");
         // Home is the start of the trail: none there, once the page has replaced the one before (the address changes first).
         await trail.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
         await page.Context.CloseAsync();
@@ -1704,7 +1704,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await drawer.GetByLabel("Email address").FillAsync(tag);
         await AssertAccessibleAsync(page, $"add shared mailbox {width}x{height}");
         await drawer.GetByRole(AriaRole.Button, new() { Name = "Add a shared mailbox" }).ClickAsync();
-        await page.WaitForURLAsync(new Regex("/users/"), new() { Timeout = 20_000 });
+        await PageWaits.UrlAsync(page, new Regex("/users/"));
         var created = fx.BlueId.Data.Users.Values.Single(u => u.Upn.StartsWith(tag + "@", StringComparison.Ordinal));
         created.AccountType.Should().Be("RESOURCE");
         created.ResourceKind.Should().Be("SHARED_MAILBOX");
@@ -1853,7 +1853,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await dialog.GetByLabel("What happens").FillAsync("After one minute, for everyone.");
             await AssertAccessibleAsync(page, $"report issue {width}x{height}");
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
-            await page.WaitForURLAsync(new Regex("/support/[^/]+$"), new() { Timeout = 20_000 });
+            await PageWaits.UrlAsync(page, new Regex("/support/[^/]+$"));
 
             await page.GotoAsync(fx.BaseUrl + "/health");
             await page.GetByText("Reported issues", new() { Exact = true }).ClickAsync(new() { Timeout = 20_000 });
@@ -1889,7 +1889,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await panel.GetByLabel("Description").FillAsync("Steps to reproduce " + tag);
         await AssertAccessibleAsync(page, $"help request {width}x{height}");
         await panel.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();
-        await page.WaitForURLAsync(new Regex("/support/[^/]+$"), new() { Timeout = 20_000 });
+        await PageWaits.UrlAsync(page, new Regex("/support/[^/]+$"));
         await page.GetByText("Cannot sign in " + tag).First.WaitForAsync(new() { Timeout = 20_000 });
         // Request history (A-091): only the requests I opened, and the same rows as CSV.
         await page.GotoAsync(fx.BaseUrl + "/support");
@@ -2637,7 +2637,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var page = await fx.SignInAsync(admin, width, height);
         try
         {
-            await page.WaitForURLAsync("**/users", new() { Timeout = 20_000 });
+            await PageWaits.UrlAsync(page, new Regex("/users$"));
             await page.GetByText("Your admin role covers only the people of: Sales " + tag).WaitForAsync(new() { Timeout = 20_000 });
             var row = page.GetByRole(AriaRole.Button, new() { Name = "Person " + tag });
             await row.WaitForAsync(new() { Timeout = 20_000 });
@@ -3164,7 +3164,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         {
             await page.GotoAsync(fx.BaseUrl + "/");
             await page.GetByRole(AriaRole.Navigation).GetByText("Security", new() { Exact = true }).First.ClickAsync();
-            await page.WaitForURLAsync(fx.BaseUrl + "/security");
+            await PageWaits.UrlAsync(page, fx.BaseUrl + "/security");
             await page.GetByRole(AriaRole.Heading, new() { Name = "Multifactor authentication", Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByText("members have a second step", new() { Exact = false }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Heading, new() { Name = "Failed sign-ins, last 7 days" }).WaitForAsync();
@@ -3177,7 +3177,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, "security page");
             await page.GetByRole(AriaRole.Button, new() { Name = "Security settings" }).ClickAsync();
-            await page.WaitForURLAsync(fx.BaseUrl + "/settings/security");
+            await PageWaits.UrlAsync(page, fx.BaseUrl + "/settings/security");
         }
         finally
         {
@@ -3331,7 +3331,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
             await page.Keyboard.PressAsync("g");
             await page.Keyboard.PressAsync("u");
-            await page.WaitForURLAsync(new Regex("/users$"), new() { Timeout = 10_000 });
+            await PageWaits.UrlAsync(page, new Regex("/users$"));
             await page.Keyboard.PressAsync("Slash");
             (await page.EvaluateAsync<string?>("() => document.activeElement?.getAttribute('aria-label')")).Should().Be("Search users, groups, settings");
         }
@@ -3736,7 +3736,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Stay signed in" }).ClickAsync();
             await dialog.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
             await page.Clock.RunForAsync((long)TimeSpan.FromMinutes(16).TotalMilliseconds);
-            await page.WaitForURLAsync(new Regex("/signed-out|/signout|/connect/endsession|/logout"), new() { Timeout = 20_000 });
+            await PageWaits.UrlAsync(page, new Regex("/signed-out|/signout|/connect/endsession|/logout"));
         }
         finally
         {
@@ -3764,7 +3764,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Heading, new() { Name = "BlueMail" }).WaitForAsync(new() { State = WaitForSelectorState.Hidden });
         await page.GetByRole(AriaRole.Button, new() { Name = "Details of BlueChat" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Buy", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(new Regex(@"/billing\?buy=chat\.standard"));
+        await PageWaits.UrlAsync(page, new Regex(@"/billing\?buy=chat\.standard"));
         await page.GetByRole(AriaRole.Dialog).GetByText("chat.standard").WaitForAsync(new() { Timeout = 20_000 });
         // docs/11 M-161: a cancellation asks for the subscription code again.
         var drawer = page.GetByRole(AriaRole.Dialog);
@@ -3808,7 +3808,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Mouse.MoveAsync(0, 0);
         await AssertAccessibleAsync(page, $"payment methods {width}x{height}");
         await page.GetByRole(AriaRole.Button, new() { Name = "Manage payment methods at Test provider" }).ClickAsync();
-        await page.WaitForURLAsync(new Regex("/portal/payment_methods"), new() { Timeout = 20_000 });
+        await PageWaits.UrlAsync(page, new Regex("/portal/payment_methods"));
 
         await page.GotoAsync(fx.BaseUrl + "/billing/accounts");
         await page.GetByText("0100000000").WaitForAsync(new() { Timeout = 20_000 });
@@ -3885,7 +3885,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         // Choosing a page with the keyboard moves focus to the page, as a page load would (screen readers read it next).
         await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Contacts" }).FocusAsync();
         await page.Keyboard.PressAsync("Enter");
-        await page.WaitForURLAsync(new Regex("/users/contacts$"));
+        await PageWaits.UrlAsync(page, new Regex("/users/contacts$"));
         await page.WaitForFunctionAsync("() => document.activeElement?.id === 'main'");
         await page.Context.CloseAsync();
     }
