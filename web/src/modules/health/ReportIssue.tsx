@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { App, Button, Form, Input, Modal, Select, Table, Tag } from "antd";
+import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import type { Me } from "../../api/me";
@@ -52,7 +53,7 @@ export function ReportIssueButton({ me }: { me: Me }) {
   };
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t("health.report.button")}</Button>
+      <Button icon={<ExclamationCircleOutlined />} onClick={() => setOpen(true)}>{t("health.report.button")}</Button>
       <Modal
         open={open}
         title={t("health.report.button")}
