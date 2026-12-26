@@ -10,7 +10,7 @@ namespace BlueAdmin.Application.Features.Sites;
 
 /// <summary>
 /// Sites (admin center Resources › Sites, inventory A-027): BlueDrive's shared spaces (P-DRIVE-12). BlueAdmin lists, adds, changes
-/// and deletes them through the admin contract, and names the owners from BlueID.
+/// deletes and restores them through the admin contract, and names the owners from BlueID.
 /// </summary>
 public sealed record SiteOwner(string Id, string? DisplayName, string? UserPrincipalName);
 
@@ -18,11 +18,12 @@ public sealed record SiteDto(DriveSite Site, IReadOnlyList<SiteOwner> Owners);
 
 public sealed record SiteListDto(SourceDto<IReadOnlyList<SiteDto>> Sites, string? NextCursor, bool CanEdit, string? AdminCenterUrl);
 
-public sealed record ListSites(string? Search, string? Cursor, int Top = 50) : IRequest<SiteListDto>;
+public sealed record ListSites(string? Search, string? Cursor, int Top = 50, bool Deleted = false) : IRequest<SiteListDto>;
 public sealed record GetSite(string Id) : IRequest<SiteDto>;
 public sealed record CreateSite(string? Name, IReadOnlyList<string>? Owners) : IRequest<SiteDto>;
 public sealed record UpdateSite(string Id, string? Etag, IReadOnlyDictionary<string, JsonElement>? Values) : IRequest<SiteDto>;
 public sealed record DeleteSite(string Id) : IRequest<Unit>;
+public sealed record RestoreSite(string Id) : IRequest<SiteDto>;
 
 public static class SiteRules
 {
@@ -79,7 +80,7 @@ public sealed class ListSitesHandler(IDriveSites sites, SiteOwnerNames names, IP
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         var drive = products.Find(Systems.Drive);
-        var result = await sites.ListAsync(r.Search, r.Cursor, r.Top, ct);
+        var result = r.Deleted ? await sites.ListDeletedAsync(r.Search, r.Cursor, r.Top, ct) : await sites.ListAsync(r.Search, r.Cursor, r.Top, ct);
         IReadOnlyDictionary<string, SiteOwner> owners = result.IsOk
             ? await names.ResolveAsync(result.Value!.Items.SelectMany(s => s.Owners), ct)
             : new Dictionary<string, SiteOwner>();
@@ -126,5 +127,25 @@ public sealed class DeleteSiteHandler(IDriveSites sites) : IRequestHandler<Delet
         if (current.State == SourceState.NotFound) throw AppException.NotFound("site_not_found");
         (await sites.DeleteAsync(r.Id, current.Value?.Name, ct)).OrThrow();
         return Unit.Value;
+    }
+}
+
+public sealed class RestoreSiteHandler(IDriveSites sites, SiteOwnerNames names) : IRequestHandler<RestoreSite, SiteDto>
+{
+    private const int MaxPages = 10;
+
+    public async Task<SiteDto> Handle(RestoreSite r, CancellationToken ct)
+    {
+        // BlueDrive reads one site only while it is active: the name for the audit row comes from the deleted ones.
+        string? name = null;
+        string? cursor = null;
+        for (var i = 0; i < MaxPages && name is null; i++)
+        {
+            var page = (await sites.ListDeletedAsync(null, cursor, 200, ct)).OrThrow();
+            name = page.Items.FirstOrDefault(s => string.Equals(s.Id, r.Id, StringComparison.OrdinalIgnoreCase))?.Name;
+            cursor = page.NextCursor;
+            if (name is null && string.IsNullOrEmpty(cursor)) throw AppException.NotFound("site_not_found");
+        }
+        return await names.DtoAsync((await sites.RestoreAsync(r.Id, name, ct)).OrThrow(), ct);
     }
 }

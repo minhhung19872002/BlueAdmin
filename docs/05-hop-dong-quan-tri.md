@@ -581,6 +581,22 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 - Tổ chức có địa chỉ riêng (BlueSite, BlueID mục 13.53) thì `url` là địa chỉ đó **của tổ chức người gọi**, cả ở đây lẫn ở `url` của từng site;
   chưa bật thì trả địa chỉ chung. BlueAdmin không tự ghép địa chỉ và giữ câu trả lời tối đa 10 phút: địa chỉ cũ nên dẫn sang địa chỉ mới.
 
+### 12.1. Site đã xoá và khôi phục (thêm 2026-12-26, tuỳ chọn, chỉ DRIVE)
+
+Danh sách, thêm, sửa, xoá site: P-DRIVE-12 (`docs/yeu-cau/P-drive.md`). Phần dưới ghi theo câu trả lời của BlueDrive (đọc mã `8b5b2ae`,
+2026-12-26); **chưa chạy cùng BlueDrive thật**.
+
+- `GET /blueadmin/v1/sites?status=deleted&search=&cursor=&top=` — cùng khuôn với danh sách site; mỗi mục có thêm `deletedAt` (ISO 8601 UTC).
+  Bỏ `status` hoặc `status=active` = site đang dùng, `deletedAt: null`.
+- `status` lạ → `400 validation_failed`, `errors[].field = "status"`. BlueAdmin dựa vào điều này: khi không có mục nào, nó hỏi thêm
+  `status=unknown&top=1`; `200` nghĩa là sản phẩm bỏ qua tham số (bản cũ), nên trang ghi "chưa hỗ trợ" chứ không phải danh sách trống.
+  Mục thiếu `deletedAt` cũng nghĩa là bản cũ.
+- `POST /blueadmin/v1/sites/{id}/restore` (không thân) → `200` với site như `GET …/sites/{id}`; không ở trong mục đã xoá, hoặc của tổ chức
+  khác → `404 site_not_found`. Quyền như xoá site; một dòng nhật ký ở sản phẩm.
+- `GET …/sites/{id}` trả `404` cho site đã xoá.
+- **Chưa có** trong câu trả lời: người xoá, hạn khôi phục, xoá vĩnh viễn (P-DRIVE-23). BlueAdmin không tự tính số ngày còn lại: site bị giữ
+  theo chính sách lưu giữ không bị xoá đúng hạn chung.
+
 ## 13. `GET /blueadmin/v1/health` — tình trạng thành phần
 
 ```json
@@ -609,7 +625,7 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | `support_session_read_only` | 403 | Phiên hỗ trợ không được ghi |
 | `validation_failed` | 400 | `errors[]` có `field_unknown`, `field_read_only`, `field_invalid`, `field_required` |
 | `period_unsupported`, `range_too_large`, `cursor_invalid` | 400 | |
-| `user_not_found`, `domain_not_found`, `report_not_found`, `operation_not_found`, `step_not_found` | 404 | |
+| `user_not_found`, `domain_not_found`, `report_not_found`, `operation_not_found`, `step_not_found`, `site_not_found` | 404 | |
 | `if_match_required`, `etag_mismatch` | 412 | |
 | `step_conflict` | 409 | Hai bước `conflicts` cùng được chọn |
 | `rate_limited` | 429 | Có `Retry-After` |
@@ -635,3 +651,4 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-25 | 2.6: thông điệp đã đóng có thể trả về lại (tần suất do quản trị viên đặt); hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |
 | 1.0 (làm rõ) | 2026-12-26 | Ghi lại theo câu trả lời của BlueChat và BlueDrive: 3.1 danh sách lỗi mở đầu bằng mã chung, 3.3 `null` = không khai và `required` cho `enum`, 4 việc của cả tổ chức mở `deepLink`, 5.1 `404` cho người BlueID có, 6.2 tên tham số theo vị trí bước, 11 `actor` lạ. Không đổi nghĩa gì sẵn có |
+| 1.0 (mở rộng) | 2026-12-26 | Thêm 12.1: site đã xoá (`GET /sites?status=deleted`) và khôi phục (`POST /sites/{id}/restore`). Tuỳ chọn, chỉ DRIVE; không đổi nghĩa gì sẵn có |

@@ -745,7 +745,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [InlineData(320, 640, false, "vi")] // WCAG 1.4.10 reflow: 320 CSS px, the width of 1280 px at 400 %
     public async Task No_page_scrolls_sideways_or_fails_axe(int width, int height, bool dark, string lang = "en")
     {
-        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/health/network?tab=locations", "/health/network?tab=test", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/messages", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
+        string[] paths = ["/", "/admin-centers", "/api-access", "/billing", "/billing/accounts", "/billing/bills", "/billing/licenses", "/billing/licenses?tab=auto-claim", "/billing/marketplace", "/billing/notifications", "/groups", "/groups/deleted", "/groups/policies", "/groups/resources", "/groups/shared-mailboxes", "/groups/sites", "/groups/sites?tab=deleted", "/health", "/health/directory-sync", "/health/feedback", "/health/network", "/health/network?tab=locations", "/health/network?tab=test", "/messages", "/recommendations", "/reports", "/reports/adoption", "/reports/messages", "/reports/audit", "/reports/experience", "/security", "/roles", "/roles/org-units", "/settings", "/settings/apps", "/settings/apps?tab=catalog", "/settings/apps?tab=external", "/settings/apps?tab=requests", "/settings/apps?tab=controls", "/settings/cross-tenant", "/settings/profile", "/settings/security", "/settings/services", "/setup", "/setup/domains", "/setup/migration", "/support", "/users", "/users/contacts", "/users/deleted", "/users/guests"];
         var page = await fx.SignInAsync(lang == "vi" ? fx.VietnameseAdmin : fx.GlobalAdmin, width, height, dark);
         try
         {
@@ -3926,6 +3926,62 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByRole(AriaRole.Dialog, new() { Name = "Delete site Team " + tag + "?" }).GetByRole(AriaRole.Button, new() { Name = "Delete" }).ClickAsync();
         await page.GetByText("Site Team " + tag + " deleted").WaitForAsync(new() { Timeout = 20_000 });
         site.Deleted.Should().BeTrue();
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Finds_a_deleted_site_and_restores_it(int width, int height)
+    {
+        var tag = "ds" + Guid.NewGuid().ToString("N")[..6];
+        var owner = fx.BlueId.Data.AddUser(BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Owner " + tag);
+        BlueAdmin.IntegrationTests.Fakes.FakeProduct.FakeSite Gone(string name) => new() { TenantId = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, Name = name, Alias = name.ToLowerInvariant().Replace(' ', '-'), Owners = [owner.Id], Deleted = true };
+        var site = Gone("Old team " + tag);
+        var other = Gone("Other " + tag);
+        fx.Drive.Sites[site.Id] = site;
+        fx.Drive.Sites[other.Id] = other;
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        async Task ShotAsync(string name)
+        {
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-deleted-sites-{name}.png") });
+        }
+        await page.GotoAsync(fx.BaseUrl + "/groups/sites");
+        await page.Locator(".ba-pivot").GetByText("Deleted sites", new() { Exact = true }).ClickAsync();
+        await PageWaits.UrlAsync(page, new Regex("tab=deleted$"));
+        await page.GetByText(other.Name, new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Searchbox, new() { Name = "Search deleted sites" }).FillAsync("old team " + tag);
+        await page.Keyboard.PressAsync("Enter");
+        await page.GetByText(other.Name, new() { Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
+        await page.GetByText("Owner " + tag, new() { Exact = true }).WaitForAsync();
+        await AssertAccessibleAsync(page, $"deleted sites {width}x{height}");
+        await ShotAsync("list");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Restore " + site.Name }).ClickAsync();
+        var confirm = page.GetByRole(AriaRole.Dialog, new() { Name = "Restore site " + site.Name + "?" });
+        await confirm.WaitForAsync();
+        site.Deleted.Should().BeTrue("nothing happens before the confirmation");
+        await AssertAccessibleAsync(page, $"restore site {width}x{height}");
+        await ShotAsync("confirm");
+        await confirm.GetByRole(AriaRole.Button, new() { Name = "Restore" }).ClickAsync();
+        await page.GetByText("Site " + site.Name + " restored").WaitForAsync(new() { Timeout = 20_000 });
+        site.Deleted.Should().BeFalse();
+        await page.GetByText("No deleted sites match your search").WaitForAsync(new() { Timeout = 20_000 });
+
+        fx.Drive.HasDeletedSites = false;
+        try
+        {
+            await page.ReloadAsync();
+            await page.GetByText("Not supported yet by BlueDrive").WaitForAsync(new() { Timeout = 20_000 });
+            (await page.GetByText("No deleted sites").CountAsync()).Should().Be(0);
+            await AssertAccessibleAsync(page, $"deleted sites not supported {width}x{height}");
+            await ShotAsync("unsupported");
+        }
+        finally
+        {
+            fx.Drive.HasDeletedSites = true;
+            fx.Drive.Sites.TryRemove(site.Id, out _);
+            fx.Drive.Sites.TryRemove(other.Id, out _);
+        }
         await page.Context.CloseAsync();
     }
 
