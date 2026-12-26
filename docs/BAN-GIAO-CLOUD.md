@@ -69,7 +69,7 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 | `wip/cloud-export-role` `e4f7815` trong worktree riêng, không sửa mã | Release và Debug 0 lỗi 0 cảnh báo; unit 29/29, hợp đồng 11/11, tích hợp 295/295, web 374/374, E2E 197/197 |
 | `aad642f` (gộp `e0f27e3`, thêm BUG-094, BUG-095): Release, unit 29/29, hợp đồng 11/11, tích hợp 300/300, E2E với BlueID và sản phẩm giả, axe, độ rộng 320–1920 px | đạt hết |
 | `aad642f`, web | 376/376, sau khi nới hạn giờ của `largeTenant.test.tsx` lên 30 giây (ca này quá 5 giây khi máy bận) |
-| `RealBlueIdE2ETests` sau khi gộp, image dựng từ `45a8569`, BlueID dev | 13 đạt, 0 đỏ (`Profile_card_owner…` chạy riêng với sản phẩm mẫu `sample.standard`); 8 bỏ qua: 7 ca cần sản phẩm thật, 1 ca lâu |
+| `RealBlueIdE2ETests` sau khi gộp, image dựng từ `45a8569`, BlueID dev | 14 đạt, 0 đỏ (`Profile_card_owner…` chạy riêng với sản phẩm mẫu `sample.standard`; ca lâu `BA_E2E_LONG` chạy riêng, 15 phút); 7 bỏ qua vì cần sản phẩm thật |
 
 - Ca `Reads_invoices_and_goes_to_the_providers_page…` mà phiên cloud ghi đỏ: xanh ở lượt `e4f7815` trên máy này.
 - Migration `20261226085617_MessageFeedbackDetails` (cột `health_kinds`, `not_relevant`, `feedback_comment`) tạo lại bằng `dotnet ef` sau bốn migration trên; `has-pending-model-changes` báo khớp. **Stack dev trên máy đã áp bản này trước bốn migration kia**, EF sẽ áp nốt phần thiếu. Đã diễn tập trên bản sao dữ liệu của stack dev: nâng từ cả hai trạng thái (đã có bản này trước, và `20261223205520_OrgMessages`), quay lui năm migration rồi nâng lại; không bảng nào mất dòng, lược đồ cuối giống nhau. Chưa diễn tập với bản sao dữ liệu production.
