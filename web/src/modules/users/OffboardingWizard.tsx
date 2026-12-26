@@ -9,6 +9,7 @@ import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { reasonText } from '../../lib/reasonText';
 import { toggleStep } from '../../lib/offboardingSelection';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { OperationProgress } from './OperationProgress';
 
 type Params = Record<string, Record<string, unknown>>;
@@ -29,6 +30,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   const [operationId, setOperationId] = useState<string | null>(null);
   const [owner, setOwner] = useState<Record<string, unknown>>({});
   const d = plan.data;
+  const guard = useDiscardGuard(onClose);
   const seen = useRef(new Set<string>());
 
   const productSteps = useMemo(
@@ -86,7 +88,10 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
     ],
     [d, productSteps],
   );
-  const toggle = (key: string, on: boolean) => setSelected((s) => toggleStep(steps, s, key, on));
+  const toggle = (key: string, on: boolean) => {
+    setSelected((s) => toggleStep(steps, s, key, on));
+    guard.changed();
+  };
 
   const input = (): OffboardingInput => ({
     directory: [...selected].filter((k) => k.startsWith('ID:')).map((k) => k.slice(3)),
@@ -120,6 +125,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
     const go = async () => {
       try {
         const op = await run.mutateAsync(input());
+        guard.clean();
         setOperationId(op.id);
         setStep(2);
       } catch (e) {
@@ -149,7 +155,7 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
   };
 
   return (
-    <Drawer open size={760} onClose={onClose} title={t('offboarding.title', { name: d?.displayName ?? '' })} destroyOnHidden>
+    <Drawer open size={760} onClose={guard.close} title={t('offboarding.title', { name: d?.displayName ?? '' })} destroyOnHidden>
       {plan.isPending && <Spin />}
       {plan.isError && <ErrorView error={plan.error} onRetry={() => void plan.refetch()} />}
       {d && (
@@ -177,7 +183,10 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                       fields={[{ key: 'owner', type: 'user', label: t('offboarding.sharedOwner'), value: null, editable: true }]}
                       values={owner}
                       me={me}
-                      onChange={setOwner}
+                      onChange={(v) => {
+                        setOwner(v);
+                        guard.changed();
+                      }}
                     />
                   )}
                   {!x.capability.available && x.capability.awaitingRequest && (
@@ -204,7 +213,10 @@ export function OffboardingWizard({ me, userId, onClose }: { me: Me; userId: str
                             fields={s.parameters ?? []}
                             values={params[key] ?? {}}
                             me={me}
-                            onChange={(values) => setParams((all) => ({ ...all, [key]: values }))}
+                            onChange={(values) => {
+                              setParams((all) => ({ ...all, [key]: values }));
+                              guard.changed();
+                            }}
                           />
                         )}
                       </div>

@@ -21,6 +21,8 @@ import { useRoles } from '../../api/groups';
 import { FittingTabs } from '../../components/FittingTabs';
 import { OperationProgress } from './OperationProgress';
 import { useLabelledSelection } from '../../components/labelledSelection';
+import { useKeptForm } from '../../components/KeptForm';
+import type { UserOption } from '../../components/UserPicker';
 
 const optionalColumns = ['jobTitle', 'department', 'office', 'usageLocation', 'accountType', 'createdAt', 'lastSignInAt'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
@@ -28,6 +30,8 @@ const userSources = ['LOCAL', 'SCIM', 'LDAP_SYNC', 'JIT'];
 const userViews = ['active', 'members', 'guests', 'resources', 'blocked', 'admins', 'licensed', 'unlicensed'];
 /** Built-in filters, in the Filters menu so the tabs still fit a laptop; the one in use shows as a tab. */
 const filterViews = ['priority', 'mailboxUnlicensed', 'licenseErrors'];
+
+type KeptReset = { people: UserOption[]; mustChange: boolean };
 
 /** Active users (spec 6.2.1) — views, search, columns, CSV export, cursor paging, bulk actions. */
 export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?: string }) {
@@ -58,13 +62,15 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const priority = usePriorityAccounts(!unitsOnly);
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [picked, setSelected] = useState<string[]>([]);
   const [columns, setColumns] = useState<OptionalColumn[]>(() => savedColumns('ba-user-columns', optionalColumns, ['jobTitle', 'department']));
   const [adding, setAdding] = useAddLink();
   const [importing, setImporting] = useState(false);
   const [template, setTemplate] = useState<UserTemplate>();
   const [managingTemplates, setManagingTemplates] = useState(false);
-  const [resettingPasswords, setResettingPasswords] = useState(false);
+  // Setting passwords asks for a fresh sign-in: the window opens again for the same people, by name.
+  const resetDraft = useKeptForm<KeptReset>('bulk-reset');
+  const [resetting, setResetting] = useState<Partial<KeptReset> & { people: UserOption[] } | undefined>(resetDraft.kept);
   const templates = useUserTemplates(can(me, 'UsersWrite'));
   const [operationId, setOperationId] = useState<string | null>(null);
   const [bulkSku, setBulkSku] = useState<{ action: 'assignLicense' | 'removeLicense' | 'replaceLicense' } | null>(null);
@@ -83,6 +89,9 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     department: department || undefined, jobTitle: jobTitle || undefined, source, office: office || undefined, signIn, sku: heldSku,
   });
   const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location: country, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
+  // Someone picked who has left the list since (deleted from their panel, say) is no longer counted or acted on.
+  const seen = list.data?.users.ok ? new Set((list.data.users.value ?? []).map((u) => u.id)) : undefined;
+  const selected = seen ? picked.filter((id) => seen.has(id)) : picked;
   const moreFilters = [office, signIn, heldSku].filter(Boolean).length;
 
   const applyFilter = (f?: UserFilter) => {
@@ -175,7 +184,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       {
         title: t('users.col.licenses'),
         dataIndex: 'licenses',
-        render: (v: string[]) => (v.length === 0 ? <Typography.Text type="secondary">{t('users.unlicensed')}</Typography.Text> : v.map((s) => <Tag key={s}>{s}</Tag>)),
+        render: (v: string[]) => (v.length === 0 ? <Typography.Text type="secondary" className="ba-words">{t('users.unlicensed')}</Typography.Text> : v.map((s) => <Tag key={s}>{s}</Tag>)),
       },
       {
         title: t('users.col.signIn'),
@@ -349,7 +358,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 else if (key === 'delete') confirmDelete();
                 else if (key === 'addPriority' || key === 'removePriority') void markPriority(key === 'addPriority');
                 else if (key === 'block') confirmBlock();
-                else if (key === 'resetPassword') setResettingPasswords(true);
+                else if (key === 'resetPassword') setResetting({ people: rows.filter((r) => selected.includes(r.id)).map((r) => ({ value: r.id, label: r.displayName })) });
               },
             }}
           >
@@ -663,7 +672,15 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           onOpenUser={(id) => navigate(`/users/${id}`)}
         />
       )}
-      {resettingPasswords && <BulkResetPasswordDialog userIds={selected} onClose={() => setResettingPasswords(false)} />}
+      {resetting && (
+        <BulkResetPasswordDialog
+          userIds={resetting.people.map((p) => p.value)}
+          names={resetting.mustChange === undefined ? undefined : resetting.people.map((p) => p.label)}
+          mustChange={resetting.mustChange}
+          onLeave={(mustChange) => resetDraft.keep({ people: resetting.people, mustChange })}
+          onClose={() => setResetting(undefined)}
+        />
+      )}
       {managingTemplates && (
         <UserTemplatesDrawer
           writable={writable}

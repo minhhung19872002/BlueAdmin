@@ -891,6 +891,7 @@
       "addToGroup": "Add to group",
       "remove": "Remove",
       "removeFromGroup": "Remove from {{group}}",
+      "removeFromGroupConfirm": "Remove {{name}} from {{group}}?",
       "groupAdded": "Added to {{group}}",
       "groupRemoved": "Removed from {{group}}",
       "manageRoles": "Manage roles",

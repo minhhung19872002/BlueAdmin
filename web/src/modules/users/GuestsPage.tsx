@@ -7,6 +7,7 @@ import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { Loaded } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 
 const stateColor: Record<string, string> = { PENDING: 'warning', ACCEPTED: 'success', EXPIRED: 'default' };
 
@@ -114,9 +115,10 @@ type DaysValues = { email?: string; displayName?: string; days: number };
 function DaysModal(props: { title: string; okText: string; withEmail?: boolean; loading: boolean; onClose: () => void; onSubmit: (v: DaysValues) => Promise<void> }) {
   const { t } = useTranslation();
   const [form] = Form.useForm<DaysValues>();
+  const guard = useDiscardGuard(props.onClose);
   return (
-    <Modal open title={props.title} okText={props.okText} cancelText={t('home.cancel')} confirmLoading={props.loading} onOk={() => form.submit()} onCancel={props.onClose} destroyOnHidden>
-      <Form form={form} name="guest" layout="vertical" initialValues={{ days: 90 }} onFinish={(v) => void props.onSubmit(v)}>
+    <Modal open title={props.title} okText={props.okText} cancelText={t('home.cancel')} confirmLoading={props.loading} onOk={() => form.submit()} onCancel={guard.close} destroyOnHidden>
+      <Form form={form} name="guest" layout="vertical" initialValues={{ days: 90 }} onValuesChange={guard.changed} onFinish={(v) => void props.onSubmit(v)}>
         {props.withEmail && (
           <>
             <Form.Item name="email" label={t('users.guests.colMail')} rules={[{ required: true, message: t('users.required') }, { type: 'email', message: t('error.email_invalid') }]}>

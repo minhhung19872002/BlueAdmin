@@ -891,6 +891,7 @@
       "addToGroup": "Thêm vào nhóm",
       "remove": "Bỏ",
       "removeFromGroup": "Bỏ khỏi {{group}}",
+      "removeFromGroupConfirm": "Gỡ {{name}} khỏi nhóm {{group}}?",
       "groupAdded": "Đã thêm vào {{group}}",
       "groupRemoved": "Đã bỏ khỏi {{group}}",
       "manageRoles": "Quản lý vai trò",

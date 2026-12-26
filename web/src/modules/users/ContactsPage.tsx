@@ -22,6 +22,7 @@ import { ExportButton } from "../../components/ExportButton";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { Loaded } from "../../components/Loaded";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { ContactImport } from "./ContactImport";
 
 const textFields = [
@@ -49,6 +50,7 @@ export function ContactsPage() {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const c = useContacts(search, cursors[cursors.length - 1]);
   const [editing, setEditing] = useState<MailContact | "new" | null>(null);
+  const guard = useDiscardGuard(() => setEditing(null));
   const [importing, setImporting] = useState(false);
   const data = c.list.data;
   const canEdit = data?.canEdit === true;
@@ -82,7 +84,7 @@ export function ContactsPage() {
           });
       }
       void message.success(t("contacts.saved", { name: clean.displayName }));
-      setEditing(null);
+      guard.done();
     } catch (e) {
       // Changed by someone else: opening the contact again then shows the latest.
       if (editing !== "new") void c.list.refetch();
@@ -241,7 +243,7 @@ export function ContactsPage() {
               ? t("contacts.add")
               : t("contacts.editName", { name: editing.displayName })
           }
-          onClose={() => setEditing(null)}
+          onClose={guard.close}
           destroyOnHidden
         >
           {/* No shared form instance: it would keep the contact edited before and save it into this one. */}
@@ -250,6 +252,7 @@ export function ContactsPage() {
             initialValues={
               editing === "new" ? { hiddenFromDirectory: false } : editing
             }
+            onValuesChange={guard.changed}
             onFinish={(v) => void save(v)}
           >
             <Form.Item
@@ -298,7 +301,7 @@ export function ContactsPage() {
               >
                 {t("common.save")}
               </Button>
-              <Button onClick={() => setEditing(null)}>
+              <Button onClick={guard.close}>
                 {t("home.cancel")}
               </Button>
             </Space>

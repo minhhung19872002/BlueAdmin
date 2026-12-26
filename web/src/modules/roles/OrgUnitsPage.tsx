@@ -27,6 +27,7 @@ import {
 import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { GroupPicker } from "../../components/GroupPicker";
 import { MemberPages } from "../../components/MemberPages";
 import { useKeptForm } from "../../components/KeptForm";
@@ -34,25 +35,37 @@ import { UserPicker, type UserOption } from "../../components/UserPicker";
 
 const ROOT = "__root";
 
-type KeptUnitAdmin = { unitId: string; role?: string; person?: UserOption };
+type NewUnit = { name: string; parentId?: string };
+type UnitChanges = { name?: string; parentId?: string };
+/** What was typed or picked and not saved yet, in an open unit or in the form of a new one. */
+type KeptUnit = {
+  unitId?: string;
+  edited?: UnitChanges;
+  people?: UserOption[];
+  group?: UserOption;
+  role?: string;
+  person?: UserOption;
+  adding?: NewUnit;
+};
+
+const isReauth = (e: unknown) =>
+  e instanceof ApiError && e.code === "reauth_required";
 
 /** Administrative units (admin center Roles › Administrative units, A-032): BlueID's organisational units. */
 export function OrgUnitsPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const list = useOrgUnits();
-  const m = useOrgUnitMutations();
-  const [adding, setAdding] = useState(false);
   const canAssignRoles = can(me, "RolesWrite");
-  // Giving a role in a unit asks for a fresh sign-in: the unit opens again with the role and person that were chosen.
-  const draft = useKeptForm<KeptUnitAdmin>("unit-admin");
-  const [resume, setResume] = useState(canAssignRoles ? draft.kept : undefined);
+  // Every change here can ask for a fresh sign-in: the unit, or the form of a new one, opens again with what was not saved yet.
+  const draft = useKeptForm<KeptUnit>("unit");
+  const [resume, setResume] = useState(draft.kept);
+  const [adding, setAdding] = useState(resume?.adding !== undefined);
   const [openId, setOpenId] = useState<string | null>(resume?.unitId ?? null);
-  const [form] = Form.useForm<{ name: string; parentId?: string }>();
   const units = list.data?.units.value ?? [];
   const canEdit = list.data?.canEdit === true;
   const fail = (e: unknown) => {
-    if (e instanceof ApiError && e.code === "reauth_required")
+    if (isReauth(e))
       window.location.assign(signInUrl(undefined, true));
     else void message.error(errorText(t, e));
   };
@@ -110,51 +123,18 @@ export function OrgUnitsPage({ me }: { me: Me }) {
       )}
       </Loaded>
       {adding && (
-        <Modal
-          open
-          title={t("orgUnits.add")}
-          okText={t("orgUnits.add")}
-          cancelText={t("home.cancel")}
-          confirmLoading={m.create.isPending}
-          onCancel={() => setAdding(false)}
-          onOk={() => form.submit()}
-          destroyOnHidden
-        >
-          <Form
-            form={form}
-            layout="vertical"
-            onFinish={(v) =>
-              void m.create
-                .mutateAsync({ name: v.name, parentId: v.parentId ?? null })
-                .then((u) => {
-                  setAdding(false);
-                  form.resetFields();
-                  setOpenId(u.id);
-                }, fail)
-            }
-          >
-            <Form.Item
-              name="name"
-              label={t("orgUnits.name")}
-              rules={[
-                {
-                  required: true,
-                  whitespace: true,
-                  message: t("users.required"),
-                },
-              ]}
-            >
-              <Input maxLength={128} />
-            </Form.Item>
-            <Form.Item name="parentId" label={t("orgUnits.parent")}>
-              <Select
-                allowClear
-                placeholder={t("orgUnits.top")}
-                options={units.map((u) => ({ value: u.id, label: u.path }))}
-              />
-            </Form.Item>
-          </Form>
-        </Modal>
+        <AddUnitModal
+          units={units}
+          kept={resume?.adding}
+          notice={resume?.adding && draft.notice}
+          onLeave={(v) => draft.keep({ adding: v })}
+          onClose={() => {
+            setAdding(false);
+            setResume(undefined);
+          }}
+          onAdded={setOpenId}
+          fail={fail}
+        />
       )}
       {openId && (
         <OrgUnitDrawer
@@ -175,6 +155,85 @@ export function OrgUnitsPage({ me }: { me: Me }) {
   );
 }
 
+function AddUnitModal({
+  units,
+  kept,
+  notice,
+  onLeave,
+  onClose,
+  onAdded,
+  fail,
+}: {
+  units: OrgUnitRow[];
+  /** What was typed before a fresh sign-in. */
+  kept?: NewUnit;
+  notice: ReactNode;
+  onLeave: (v: NewUnit) => void;
+  onClose: () => void;
+  onAdded: (id: string) => void;
+  fail: (e: unknown) => void;
+}) {
+  const { t } = useTranslation();
+  const m = useOrgUnitMutations();
+  const [form] = Form.useForm<NewUnit>();
+  const guard = useDiscardGuard(onClose);
+  return (
+    <Modal
+      open
+      title={t("orgUnits.add")}
+      okText={t("orgUnits.add")}
+      cancelText={t("home.cancel")}
+      confirmLoading={m.create.isPending}
+      onCancel={guard.close}
+      onOk={() => form.submit()}
+      destroyOnHidden
+    >
+      {notice}
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={kept}
+        onValuesChange={guard.changed}
+        onFinish={(v) =>
+          void m.create
+            .mutateAsync({ name: v.name, parentId: v.parentId ?? null })
+            .then(
+              (u) => {
+                guard.done();
+                onAdded(u.id);
+              },
+              (e: unknown) => {
+                if (isReauth(e)) onLeave(v);
+                fail(e);
+              },
+            )
+        }
+      >
+        <Form.Item
+          name="name"
+          label={t("orgUnits.name")}
+          rules={[
+            {
+              required: true,
+              whitespace: true,
+              message: t("users.required"),
+            },
+          ]}
+        >
+          <Input maxLength={128} />
+        </Form.Item>
+        <Form.Item name="parentId" label={t("orgUnits.parent")}>
+          <Select
+            allowClear
+            placeholder={t("orgUnits.top")}
+            options={units.map((u) => ({ value: u.id, label: u.path }))}
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 function OrgUnitDrawer({
   id,
   units,
@@ -183,16 +242,16 @@ function OrgUnitDrawer({
   notice,
   onLeave,
   onClose,
-  fail,
+  fail: failed,
 }: {
   id: string;
   units: OrgUnitRow[];
   canAssignRoles: boolean;
-  /** The role and person chosen before a fresh sign-in. */
-  kept?: KeptUnitAdmin;
+  /** What was not saved before a fresh sign-in. */
+  kept?: KeptUnit;
   notice: ReactNode;
-  /** Called with them just before going to sign in again. */
-  onLeave: (v: KeptUnitAdmin) => void;
+  /** Called with it just before going to sign in again. */
+  onLeave: (v: KeptUnit) => void;
   onClose: () => void;
   fail: (e: unknown) => void;
 }) {
@@ -201,15 +260,28 @@ function OrgUnitDrawer({
   const [pages, setPages] = useState<(string | null)[]>([null]);
   const d = useOrgUnit(id, pages[pages.length - 1]);
   const m = useOrgUnitMutations();
-  const [people, setPeople] = useState<string[]>([]);
-  const [group, setGroup] = useState<string>();
-  const [role, setRole] = useState(kept?.role);
-  const [person, setPerson] = useState(kept?.person);
-  const failRole = (e: unknown) => {
-    if (e instanceof ApiError && e.code === "reauth_required" && (role || person)) onLeave({ unitId: id, role, person });
-    fail(e);
-  };
+  const [people, setPeople] = useState(kept?.people ?? []);
+  const [group, setGroup] = useState(kept?.group);
+  const [role, setRole] = useState(canAssignRoles ? kept?.role : undefined);
+  const [person, setPerson] = useState(canAssignRoles ? kept?.person : undefined);
+  // Only what the admin changed: the rest follows the unit as it is now.
+  const [edited, setEdited] = useState<UnitChanges>(kept?.edited ?? {});
+  const guard = useDiscardGuard(onClose);
   const data = d.data;
+  const unsaved =
+    (edited.name !== undefined && edited.name.trim() !== data?.unit.name) ||
+    (edited.parentId !== undefined && edited.parentId !== (data?.unit.parentId ?? ROOT)) ||
+    people.length > 0 ||
+    Boolean(group || role || person);
+  const fail = (e: unknown) => {
+    if (isReauth(e) && unsaved) onLeave({ unitId: id, edited, people, group, role, person });
+    failed(e);
+  };
+  const close = () => {
+    if (unsaved) guard.changed();
+    else guard.clean();
+    guard.close();
+  };
   const canEdit = data?.canEdit === true;
   // A unit cannot move under itself or one of its own units.
   const below = (u: OrgUnitRow): boolean =>
@@ -230,11 +302,11 @@ function OrgUnitDrawer({
       open
       size={640}
       title={data?.unit.path ?? t("nav.roles.orgUnits")}
-      onClose={onClose}
+      onClose={close}
       destroyOnHidden
       loading={d.isPending}
     >
-      {(role || person) && notice}
+      {unsaved && notice}
       <Loaded query={d} />
       {data && (
         <>
@@ -243,9 +315,10 @@ function OrgUnitDrawer({
               layout="vertical"
               key={data.unit.id + data.unit.name + (data.unit.parentId ?? "")}
               initialValues={{
-                name: data.unit.name,
-                parentId: data.unit.parentId ?? ROOT,
+                name: edited.name ?? data.unit.name,
+                parentId: edited.parentId ?? data.unit.parentId ?? ROOT,
               }}
+              onValuesChange={(v: UnitChanges) => setEdited((x) => ({ ...x, ...v }))}
               onFinish={(v: { name: string; parentId: string }) => {
                 const name = v.name.trim();
                 const renamed = name !== data.unit.name;
@@ -262,7 +335,10 @@ function OrgUnitDrawer({
                     parentId: moved && v.parentId !== ROOT ? v.parentId : null,
                     moveToRoot: moved && v.parentId === ROOT,
                   })
-                  .then(() => void message.success(t("orgUnits.saved")), fail);
+                  .then(() => {
+                    setEdited({});
+                    void message.success(t("orgUnits.saved"));
+                  }, fail);
               }}
             >
               <Form.Item
@@ -320,9 +396,10 @@ function OrgUnitDrawer({
             <Space.Compact block className="ba-gap">
               <UserPicker
                 multiple
-                value={people}
+                value={people.map((p) => p.value)}
+                labels={people}
                 onChange={() => undefined}
-                onChangeMany={setPeople}
+                onChangeOptions={setPeople}
                 label={t("orgUnits.addPeople")}
               />
               <Button
@@ -330,7 +407,7 @@ function OrgUnitDrawer({
                 loading={m.members.isPending}
                 onClick={() =>
                   void m.members
-                    .mutateAsync({ id, add: people })
+                    .mutateAsync({ id, add: people.map((p) => p.value) })
                     .then(() => setPeople([]), fail)
                 }
               >
@@ -393,8 +470,9 @@ function OrgUnitDrawer({
           {data.canEditGroups && (
             <Space.Compact block className="ba-gap">
               <GroupPicker
-                value={group}
-                onChange={setGroup}
+                value={group?.value}
+                name={group?.label}
+                onChange={(v, name) => setGroup(v ? { value: v, label: name ?? v } : undefined)}
                 label={t("orgUnits.findGroup")}
                 without={(data.groups.value ?? []).map((g) => g.id)}
               />
@@ -403,7 +481,7 @@ function OrgUnitDrawer({
                 loading={m.groups.isPending}
                 onClick={() =>
                   void m.groups
-                    .mutateAsync({ id, add: [group!] })
+                    .mutateAsync({ id, add: [group!.value] })
                     .then(() => setGroup(undefined), fail)
                 }
               >
@@ -493,7 +571,7 @@ function OrgUnitDrawer({
                     .then(() => {
                       setRole(undefined);
                       setPerson(undefined);
-                    }, failRole)
+                    }, fail)
                 }
               >
                 {t("orgUnits.assign")}
@@ -516,7 +594,7 @@ function OrgUnitDrawer({
                           cancelText={t("home.cancel")}
                           okButtonProps={{ danger: true }}
                           onConfirm={() =>
-                            m.removeAdmin.mutateAsync(a.assignmentId).catch(failRole)
+                            m.removeAdmin.mutateAsync(a.assignmentId).catch(fail)
                           }
                         >
                           <Button

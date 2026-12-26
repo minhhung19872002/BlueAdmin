@@ -183,7 +183,7 @@ body,
 }
 
 .ba-filter-code {
-  width: 140px;
+  width: 160px;
 }
 
 .ba-filter-wide {
@@ -336,6 +336,17 @@ body,
 
 .ba-field-label {
   font-weight: 600;
+}
+
+/* A box in a table cell stays wide enough to type in on a phone; the table scrolls. */
+.ba-cell-input.ant-input {
+  min-width: 140px;
+}
+
+/* Text in a table cell breaks between words, not inside them. */
+.ant-typography.ba-words {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .ba-gap-inline {
@@ -501,6 +512,26 @@ body,
   background: var(--ba-surface);
 }
 
+/* A long address goes on to a second line instead of out of the list. */
+.ant-list-item {
+  overflow-wrap: anywhere;
+}
+
+.ant-list-item .ant-list-item-meta,
+.ant-list-item .ant-list-item-meta-content {
+  min-width: 0;
+}
+
+/* A picker gives way to the button after it, whatever its placeholder. */
+.ant-space-compact > .ant-select.ba-full {
+  min-width: 0;
+}
+
+/* Room for the cross next to a long title. */
+.ant-modal .ant-modal-title {
+  padding-inline-end: 24px;
+}
+
 .ant-list .ant-list-empty-text,
 .ant-table .ant-table-placeholder .ant-table-cell {
   color: var(--ba-textMuted);
@@ -561,6 +592,8 @@ body,
 .ba-page .ant-card,
 .ba-page .ant-space-vertical,
 .ba-page .ant-space-vertical > .ant-space-item,
+.ant-drawer .ant-space-vertical,
+.ant-drawer .ant-space-vertical > .ant-space-item,
 .ba-page .ant-space-horizontal > .ant-space-item {
   min-width: 0;
   max-width: 100%;

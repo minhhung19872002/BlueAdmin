@@ -174,6 +174,7 @@ describe('screens', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Ana' }));
     type('Display name', 'Ana changed');
     press('Cancel');
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByLabelText('Display name')).toBeNull());
     press('Edit Bob');
     await waitFor(() => expect(box('Display name').value).toBe('Bob'));
