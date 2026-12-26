@@ -37,8 +37,9 @@ public static class SamlAppRules
         var acs = Blank(c.AcsUrl);
         if (creating && metadata is null && (entityId is null || acs is null)) throw AppException.Invalid("field_required", entityId is null ? "entityId" : "acsUrl");
         if (acs is not null && !IsHttps(acs)) throw AppException.Invalid("field_invalid", "acsUrl");
-        var slo = Blank(c.SloUrl);
-        if (slo is not null && !IsHttps(slo)) throw AppException.Invalid("field_invalid", "sloUrl");
+        // For an existing app null keeps the single logout URL and "" removes it (contract 4.5); a new app has none to remove.
+        var slo = c.SloUrl is null || (creating && string.IsNullOrWhiteSpace(c.SloUrl)) ? null : c.SloUrl.Trim();
+        if (!string.IsNullOrEmpty(slo) && !IsHttps(slo)) throw AppException.Invalid("field_invalid", "sloUrl");
         if (c.EncryptionMethod is not null && !EncryptionMethods.Contains(c.EncryptionMethod, StringComparer.Ordinal)) throw AppException.Invalid("field_invalid", "encryptionMethod");
         var attributes = (c.Attributes ?? []).Where(a => !string.IsNullOrWhiteSpace(a.Name)).Select(a => new SamlAttribute(a.Name.Trim(), a.Value?.Trim() ?? "")).ToList();
         return c with { Name = c.Name.Trim(), EntityId = entityId, AcsUrl = acs, MetadataXml = metadata, SloUrl = slo, Attributes = attributes };

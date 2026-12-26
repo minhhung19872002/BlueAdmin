@@ -77,6 +77,11 @@ public sealed class Phase11IntegratedAppsTests(BlueAdminFixture fx)
                 .StatusCode.Should().Be(HttpStatusCode.OK);
             app.Name.Should().EndWith(" 2");
             app.SloUrl.Should().Be("https://wiki.example/slo");
+            // Left out keeps the single logout URL; empty removes it.
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/saml/{app.Id}", new { name = app.Name, entityId = app.EntityId, acsUrl = app.AcsUrl, assignmentRequired = false, enabled = true })).EnsureSuccessStatusCode();
+            app.SloUrl.Should().Be("https://wiki.example/slo");
+            (await a.SendAsync(HttpMethod.Put, $"/api/apps/saml/{app.Id}", new { name = app.Name, entityId = app.EntityId, acsUrl = app.AcsUrl, sloUrl = "", assignmentRequired = false, enabled = true })).EnsureSuccessStatusCode();
+            app.SloUrl.Should().BeNull();
 
             // SCIM push: https only; a new URL needs a token (BlueID's code passes through); the token is never read back.
             (await a.SendAsync(HttpMethod.Put, $"/api/apps/{app.Id}/provisioning", new { targetUrl = "http://wiki.example/scim", token = "t", enabled = true }))

@@ -1558,7 +1558,7 @@ internal static class FakeAdminApi
             app.Name = Str("name") ?? app.Name;
             app.EntityId = entityId;
             app.AcsUrl = acs;
-            if (body.TryGetProperty("sloUrl", out var slo)) app.SloUrl = slo.ValueKind == System.Text.Json.JsonValueKind.String ? slo.GetString() : app.SloUrl;
+            if (body.TryGetProperty("sloUrl", out var slo)) app.SloUrl = slo.ValueKind == System.Text.Json.JsonValueKind.String ? (slo.GetString() is { Length: > 0 } url ? url : null) : app.SloUrl;
             app.AssignmentRequired = body.TryGetProperty("assignmentRequired", out var req) && req.GetBoolean();
             app.Enabled = !body.TryGetProperty("enabled", out var en) || en.GetBoolean();
             blueId.EnterpriseApps[app.Id] = app;

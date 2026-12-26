@@ -577,7 +577,7 @@ public sealed record ExternalApp(string ApplicationId, string ClientId, string N
 
 public sealed record AppAssignment(string Id, string? UserId, string? UserPrincipalName, string? GroupId, string? GroupName);
 
-/// <summary>Body of <c>POST|PUT /admin/v1/enterprise-apps/saml</c>; certificates: null keeps, "" removes.</summary>
+/// <summary>Body of <c>POST|PUT /admin/v1/enterprise-apps/saml</c>; single logout URL and certificates: null keeps, "" removes.</summary>
 public sealed record SamlAppChange(
     string Name, string? EntityId, string? AcsUrl, string? NameIdFormat, IReadOnlyList<SamlAttribute>? Attributes, bool AssignmentRequired, bool Enabled,
     string? MetadataXml, string? SloUrl, string? SigningCertificate, string? EncryptionCertificate, string? EncryptionMethod);
