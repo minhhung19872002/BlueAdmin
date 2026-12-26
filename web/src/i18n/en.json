@@ -103,7 +103,8 @@
     "reports.experience": "Experience insights",
     "security": "Security",
     "trail": "Breadcrumb",
-    "reports.messages": "Organizational messages"
+    "reports.messages": "Organizational messages",
+    "settings.addins": "Add-ins"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -350,7 +351,18 @@
     "NotConfigured": "{{system}} is not configured",
     "TokenUnavailable": "Sign in again to reach {{system}}",
     "AwaitingBlueId": "Waiting for BlueID ({{request}})",
-    "openProductAdmin": "Open {{system}} admin"
+    "openProductAdmin": "Open {{system}} admin",
+    "notYet": "Not supported yet by {{system}}: {{features}}",
+    "feature": {
+      "mailboxAccess": "other people using this mailbox",
+      "webAccess": "turning mail on the web on or off",
+      "addressList": "hiding from the address book",
+      "autoReply": "automatic replies",
+      "sentItems": "keeping copies of sent mail",
+      "calendarSharing": "calendar sharing outside the organization",
+      "emailApps": "email apps report",
+      "platforms": "active users by platform"
+    }
   },
   "error": {
     "title": "Something went wrong",
@@ -668,7 +680,20 @@
     "outbound_token_required_for_new_url": "Enter the app's token: a new endpoint needs one.",
     "page_failed": "This page could not be opened. BlueAdmin may have been updated since you opened it; try again to load the latest version.",
     "file_unreadable": "The file could not be read. If you changed it after choosing it, choose it again.",
-    "export_too_many_rows": "There are too many rows for one file. Narrow the list with a filter or a search, then export again."
+    "group_contacts_limit": "A group can have at most 500 mail contacts.",
+    "addins_disabled": "Add-ins are turned off on the BlueOffice server. The person who runs the server can turn them on.",
+    "manifest_invalid": "This is not a valid add-in manifest.",
+    "manifest_too_large": "The manifest is larger than 64 KB.",
+    "manifest_url_invalid": "Enter an address that starts with https://.",
+    "manifest_unreachable": "BlueOffice could not read a manifest at this address.",
+    "addin_one_source": "Send a manifest file or an address, not both.",
+    "origin_not_approved": "The add-in loads from an address that the BlueOffice server does not allow.",
+    "addin_exists": "This add-in is already in the organization. Open it to update it.",
+    "addin_limit": "The organization has reached the most add-ins BlueOffice allows.",
+    "addin_id_mismatch": "This manifest belongs to another add-in.",
+    "addin_not_found": "The add-in no longer exists.",
+    "addin_nobody_assigned": "Choose at least one person or group.",
+    "addin_too_many_assigned": "Choose at most 500 people and groups. Use a group for more."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1216,7 +1241,24 @@
     "unitNotice": "Your admin role covers only the groups of: {{units}}.",
     "removeOwnerConfirm": "Remove {{name}} as an owner of the group?",
     "removeLicenseTitle": "Take {{license}} away from {{name}}?",
-    "removeLicenseBody": "Every member who has this license only through the group loses it and the apps it gives."
+    "removeLicenseBody": "Every member who has this license only through the group loses it and the apps it gives.",
+    "mail": {
+      "tab": "Mail",
+      "external": "Let people outside the organization email this group",
+      "externalHelp": "When off, mail from outside to the group address is refused.",
+      "only": {
+        "MEMBERS": "In {{system}}, only members may write to this group, so people outside still cannot unless they are members.",
+        "MANAGERS": "In {{system}}, only managers may write to this group, so people outside still cannot."
+      },
+      "contacts": "Mail contacts in this group",
+      "contactsHelp": "They receive mail sent to the group but cannot sign in. Add the contact to the organization first.",
+      "choose": "Find a mail contact",
+      "add": "Add contact",
+      "none": "No mail contacts in this group",
+      "others": "Other addresses outside the organization",
+      "othersHelp": "Added in {{system}} admin; change them there.",
+      "notYet": "{{system}} does not know this group yet. A new group can take a few minutes to appear."
+    }
   },
   "resources": {
     "help": "Rooms and equipment are accounts people book for meetings. They never sign in and use no license.",
@@ -2647,7 +2689,12 @@
       "user.filter.delete": "Deleted a user filter",
       "user.template.create": "Added a user template",
       "user.template.update": "Updated a user template",
-      "user.template.delete": "Deleted a user template"
+      "user.template.delete": "Deleted a user template",
+      "group.mail.update": "Updated mail settings of a group",
+      "addin.check": "Checked an add-in",
+      "addin.deploy": "Deployed an add-in",
+      "addin.update": "Updated an add-in",
+      "addin.remove": "Removed an add-in"
     }
   },
   "adminCenters": {
@@ -3971,5 +4018,63 @@
     "acknowledge": "Acknowledge nudge",
     "markDone": "Mark nudge as actioned",
     "waiting": "Nudged"
+  },
+  "addins": {
+    "help": "Add-ins that people in the organization can use in {{system}}. Deploy one and it appears for them, with nothing to install.",
+    "deploy": "Deploy an add-in",
+    "deployNow": "Deploy",
+    "search": "Search add-ins",
+    "empty": "No add-ins",
+    "col": {
+      "name": "Name",
+      "publisher": "Publisher",
+      "apps": "Works in",
+      "version": "Version",
+      "assigned": "Assigned to",
+      "status": "Status"
+    },
+    "on": "On",
+    "off": "Off",
+    "everyone": "Everyone in the organization",
+    "specific": "Specific people or groups",
+    "deployedTo": "Deployed: {{who}}",
+    "availableTo": "Can be installed by: {{who}}",
+    "how": "How people get it",
+    "mode": {
+      "AVAILABLE": "They can install it themselves",
+      "DEPLOYED": "It appears for them automatically"
+    },
+    "who": "Who gets it",
+    "people": "People",
+    "addGroup": "Add a group",
+    "cannotLookUp": "Your role cannot look up people or groups. Ask a global admin to assign it to specific people.",
+    "consent": "You agree to the permissions above for everyone who gets it.",
+    "from": "Where the manifest is",
+    "fromFile": "A manifest file",
+    "fromUrl": "A manifest address",
+    "choose": "Choose a file",
+    "url": "Address of the manifest",
+    "manifestHelp": "A JSON manifest of up to {{max}} KB. You see what it asks for before anyone gets it.",
+    "check": "Check",
+    "manifestField": "In the manifest: {{field}}",
+    "permissions": "Permissions",
+    "newPermission": "New",
+    "origins": "Loads from",
+    "description": "Description",
+    "versionChange": "{{from}} → {{to}}",
+    "trusted": "Trusted by the organization",
+    "trustedHelp": "Needed when the organization allows only trusted add-ins.",
+    "enabled": "Turned on",
+    "source": "Manifest",
+    "installs": "Installed by people",
+    "updatedAt": "Last changed",
+    "update": "Update",
+    "updateTitle": "Update {{name}}",
+    "updated": "Add-in {{name}} updated",
+    "deployed": "Add-in {{name}} deployed",
+    "remove": "Remove",
+    "removed": "Add-in {{name}} removed",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "Everyone loses it, including people who installed it themselves."
   }
 }

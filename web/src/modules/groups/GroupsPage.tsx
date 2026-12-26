@@ -9,6 +9,7 @@ import { can, type Me } from '../../api/me';
 import { useLicenseOptions } from '../../api/users';
 import { ExportButton } from '../../components/ExportButton';
 import { ServicePlans } from '../../components/ServicePlans';
+import { GroupMailTab } from './GroupMailTab';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { Loaded } from '../../components/Loaded';
@@ -412,7 +413,8 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                   </Space>
                 ),
               },
-            ].filter((i) => wholeOrg || i.key !== 'licenses')}
+              { key: 'mail', label: t('groups.mail.tab'), children: <GroupMailTab id={id} /> },
+            ].filter((i) => (i.key === 'mail' ? can(me, 'ProductMail') && !!d.group.mail : wholeOrg || i.key !== 'licenses'))}
           />
           {editing && <EditGroupModal group={d.group} onClose={() => setEditing(false)} />}
         </>

@@ -103,7 +103,7 @@ export const http = {
     const items = await api<T[]>(path, { signal, onHeaders: (h) => (more = h.get('X-BA-More') === 'true') });
     return { items, more };
   },
-  post: <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body }),
+  post: <T>(path: string, body?: unknown, ifMatch?: string) => api<T>(path, { method: 'POST', body, ifMatch }),
   upload: <T>(path: string, file: File) => {
     const form = new FormData();
     form.append('file', file);

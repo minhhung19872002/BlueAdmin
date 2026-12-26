@@ -103,7 +103,8 @@
     "reports.experience": "Trải nghiệm",
     "security": "Bảo mật",
     "trail": "Đường dẫn trang",
-    "reports.messages": "Thông điệp của tổ chức"
+    "reports.messages": "Thông điệp của tổ chức",
+    "settings.addins": "Add-in"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -350,7 +351,18 @@
     "NotConfigured": "{{system}} chưa được cấu hình",
     "TokenUnavailable": "Đăng nhập lại để truy cập {{system}}",
     "AwaitingBlueId": "Chờ BlueID ({{request}})",
-    "openProductAdmin": "Mở trang quản trị {{system}}"
+    "openProductAdmin": "Mở trang quản trị {{system}}",
+    "notYet": "{{system}} chưa hỗ trợ: {{features}}",
+    "feature": {
+      "mailboxAccess": "người khác dùng hộp thư này",
+      "webAccess": "bật tắt thư trên web",
+      "addressList": "ẩn khỏi sổ địa chỉ",
+      "autoReply": "trả lời tự động",
+      "sentItems": "giữ bản sao thư đã gửi",
+      "calendarSharing": "chia sẻ lịch ra ngoài tổ chức",
+      "emailApps": "báo cáo ứng dụng thư",
+      "platforms": "người hoạt động theo nền tảng"
+    }
   },
   "error": {
     "title": "Đã có lỗi",
@@ -668,7 +680,20 @@
     "outbound_token_required_for_new_url": "Nhập token của ứng dụng: địa chỉ mới cần có token.",
     "page_failed": "Không mở được trang này. Có thể BlueAdmin đã được cập nhật sau khi bạn mở; hãy thử lại để tải phiên bản mới nhất.",
     "file_unreadable": "Không đọc được tệp. Nếu bạn đã sửa tệp sau khi chọn, hãy chọn lại.",
-    "export_too_many_rows": "Có quá nhiều dòng cho một tệp. Hãy thu hẹp danh sách bằng bộ lọc hoặc ô tìm kiếm rồi xuất lại."
+    "group_contacts_limit": "Một nhóm có tối đa 500 liên hệ thư.",
+    "addins_disabled": "Add-in đang tắt trên máy chủ BlueOffice. Người vận hành máy chủ có thể bật.",
+    "manifest_invalid": "Đây không phải manifest add-in hợp lệ.",
+    "manifest_too_large": "Manifest lớn hơn 64 KB.",
+    "manifest_url_invalid": "Nhập địa chỉ bắt đầu bằng https://.",
+    "manifest_unreachable": "BlueOffice không đọc được manifest ở địa chỉ này.",
+    "addin_one_source": "Chỉ gửi tệp manifest hoặc địa chỉ, không gửi cả hai.",
+    "origin_not_approved": "Add-in tải từ địa chỉ mà máy chủ BlueOffice không cho phép.",
+    "addin_exists": "Tổ chức đã có add-in này. Mở add-in đó để cập nhật.",
+    "addin_limit": "Tổ chức đã đủ số add-in tối đa BlueOffice cho phép.",
+    "addin_id_mismatch": "Manifest này là của add-in khác.",
+    "addin_not_found": "Add-in không còn tồn tại.",
+    "addin_nobody_assigned": "Chọn ít nhất một người hoặc nhóm.",
+    "addin_too_many_assigned": "Chọn tối đa 500 người và nhóm. Nhiều hơn thì dùng nhóm."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1216,7 +1241,24 @@
     "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}.",
     "removeOwnerConfirm": "Gỡ {{name}} khỏi vai trò chủ nhóm?",
     "removeLicenseTitle": "Gỡ giấy phép {{license}} khỏi {{name}}?",
-    "removeLicenseBody": "Mọi thành viên chỉ có giấy phép này nhờ nhóm sẽ mất giấy phép và các ứng dụng đi kèm."
+    "removeLicenseBody": "Mọi thành viên chỉ có giấy phép này nhờ nhóm sẽ mất giấy phép và các ứng dụng đi kèm.",
+    "mail": {
+      "tab": "Thư",
+      "external": "Cho người ngoài tổ chức gửi thư tới nhóm này",
+      "externalHelp": "Khi tắt, thư từ bên ngoài gửi tới địa chỉ nhóm bị từ chối.",
+      "only": {
+        "MEMBERS": "Ở {{system}}, chỉ thành viên được gửi thư tới nhóm này, nên người ngoài vẫn không gửi được trừ khi là thành viên.",
+        "MANAGERS": "Ở {{system}}, chỉ người quản lý được gửi thư tới nhóm này, nên người ngoài vẫn không gửi được."
+      },
+      "contacts": "Liên hệ thư trong nhóm",
+      "contactsHelp": "Họ nhận thư gửi tới nhóm nhưng không đăng nhập được. Hãy thêm liên hệ vào tổ chức trước.",
+      "choose": "Tìm liên hệ thư",
+      "add": "Thêm liên hệ",
+      "none": "Nhóm chưa có liên hệ thư",
+      "others": "Địa chỉ khác ngoài tổ chức",
+      "othersHelp": "Được thêm ở trang quản trị {{system}}; muốn đổi thì vào đó.",
+      "notYet": "{{system}} chưa biết nhóm này. Nhóm mới có thể cần vài phút mới xuất hiện."
+    }
   },
   "resources": {
     "help": "Phòng và thiết bị là tài khoản mọi người đặt cho cuộc họp. Chúng không đăng nhập và không dùng giấy phép.",
@@ -2647,7 +2689,12 @@
       "user.filter.delete": "Xoá bộ lọc người dùng",
       "user.template.create": "Thêm mẫu người dùng",
       "user.template.update": "Sửa mẫu người dùng",
-      "user.template.delete": "Xoá mẫu người dùng"
+      "user.template.delete": "Xoá mẫu người dùng",
+      "group.mail.update": "Sửa cài đặt thư của nhóm",
+      "addin.check": "Kiểm tra add-in",
+      "addin.deploy": "Triển khai add-in",
+      "addin.update": "Sửa add-in",
+      "addin.remove": "Gỡ add-in"
     }
   },
   "adminCenters": {
@@ -3971,5 +4018,63 @@
     "acknowledge": "Tiếp nhận lời nhắc",
     "markDone": "Đánh dấu đã xử lý",
     "waiting": "Có lời nhắc"
+  },
+  "addins": {
+    "help": "Add-in mà người trong tổ chức dùng được trong {{system}}. Khi triển khai, add-in tự xuất hiện, người dùng không phải cài.",
+    "deploy": "Triển khai add-in",
+    "deployNow": "Triển khai",
+    "search": "Tìm add-in",
+    "empty": "Chưa có add-in",
+    "col": {
+      "name": "Tên",
+      "publisher": "Nhà phát hành",
+      "apps": "Dùng trong",
+      "version": "Phiên bản",
+      "assigned": "Giao cho",
+      "status": "Trạng thái"
+    },
+    "on": "Đang bật",
+    "off": "Đang tắt",
+    "everyone": "Mọi người trong tổ chức",
+    "specific": "Người hoặc nhóm cụ thể",
+    "deployedTo": "Đã triển khai: {{who}}",
+    "availableTo": "Được tự cài: {{who}}",
+    "how": "Người dùng nhận bằng cách nào",
+    "mode": {
+      "AVAILABLE": "Họ tự cài khi cần",
+      "DEPLOYED": "Tự xuất hiện, không cần cài"
+    },
+    "who": "Ai nhận",
+    "people": "Người",
+    "addGroup": "Thêm nhóm",
+    "cannotLookUp": "Vai trò của bạn không tra cứu được người và nhóm. Hãy nhờ quản trị viên toàn cục giao cho người cụ thể.",
+    "consent": "Bạn đồng ý các quyền ở trên thay cho mọi người nhận add-in.",
+    "from": "Lấy manifest từ đâu",
+    "fromFile": "Tệp manifest",
+    "fromUrl": "Địa chỉ manifest",
+    "choose": "Chọn tệp",
+    "url": "Địa chỉ của manifest",
+    "manifestHelp": "Manifest JSON tối đa {{max}} KB. Bạn xem trước các quyền nó cần rồi mới giao cho người dùng.",
+    "check": "Kiểm tra",
+    "manifestField": "Trong manifest: {{field}}",
+    "permissions": "Quyền",
+    "newPermission": "Mới",
+    "origins": "Tải từ",
+    "description": "Mô tả",
+    "versionChange": "{{from}} → {{to}}",
+    "trusted": "Được tổ chức tin cậy",
+    "trustedHelp": "Cần bật khi tổ chức chỉ cho dùng add-in tin cậy.",
+    "enabled": "Bật",
+    "source": "Manifest",
+    "installs": "Số người đã tự cài",
+    "updatedAt": "Thay đổi gần nhất",
+    "update": "Cập nhật",
+    "updateTitle": "Cập nhật {{name}}",
+    "updated": "Đã cập nhật add-in {{name}}",
+    "deployed": "Đã triển khai add-in {{name}}",
+    "remove": "Gỡ",
+    "removed": "Đã gỡ add-in {{name}}",
+    "removeTitle": "Gỡ {{name}}?",
+    "removeBody": "Mọi người đều mất add-in, kể cả người đã tự cài."
   }
 }

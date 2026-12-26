@@ -70,7 +70,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
               ...d.products.map((p) => ({
                 key: `product:${p.key}`,
                 label: p.name,
-                children: <ProductCardTab me={me} userId={d.user.id} product={p.key} name={p.name} adminCenterUrl={p.adminCenterUrl} />,
+                children: <ProductCardTab me={me} userId={d.user.id} resource={d.user.accountType === 'RESOURCE'} product={p.key} name={p.name} adminCenterUrl={p.adminCenterUrl} />,
               })),
               ...(can(me, 'ReportsRead') ? [{ key: 'usage', label: t('users.panel.usage'), children: <UserUsageTab me={me} userId={d.user.id} /> }] : []),
               ...(can(me, 'UsersRead') ? [{

@@ -4,8 +4,10 @@ import { Link, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { usePatchSettings, useProductSettings, useServices } from '../../api/products';
 import { DescriptorForm } from '../../components/DescriptorForm';
+import { NotYetProvided } from '../../components/NotYetProvided';
 import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
+import { missingInSettings } from '../../lib/contractFeatures';
 import { OrgSettingsHeader } from './OrgSettingsHeader';
 
 /** Settings → Services (spec 6.7): each product's org settings drawn from its descriptors (contract 9). */
@@ -71,7 +73,10 @@ function ProductSettingsView({ me, product }: { me: Me; product: string }) {
         {d.name}
       </Typography.Title>
       {d.settings.ok && d.settings.value ? (
+        <>
         <DescriptorForm keepAs={`settings:${product}`} doc={d.settings.value} canEdit={d.canEdit} locale={me.locale} timeZone={me.timeZone} onSave={(values, etag) => patch.mutateAsync({ values, etag })} />
+        <NotYetProvided system={d.name} features={missingInSettings(product, d.settings.value.fields)} />
+        </>
       ) : (
         <SourceState result={d.settings} systemName={d.name} onRetry={() => void settings.refetch()} />
       )}

@@ -2,6 +2,7 @@ import { Button, Card, Input, List, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { can, useMe } from '../../api/me';
 import { useServices } from '../../api/products';
 import { FittingTabs } from '../../components/FittingTabs';
 import { searchSettings, type SettingEntry } from '../../lib/settingsSearch';
@@ -13,6 +14,7 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const services = useServices();
+  const { data: me } = useMe();
   const [query, setQuery] = useState('');
   const entries = useMemo<SettingEntry[]>(() => {
     const at = (section: string, path: string, keys: [string, string?][]) =>
@@ -47,10 +49,11 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
       ...at('nav.settings.apps', '/settings/apps?tab=catalog', [['apps.catalog.title']]),
       ...at('nav.settings.apps', '/settings/apps?tab=external', [['apps.external.title'], ['apps.consent.title'], ['apps.blocked.title']]),
       ...at('nav.settings.apps', '/settings/apps?tab=requests', [['apps.requests.title']]),
+      ...(can(me, 'ProductOffice') && services.data?.some((s) => s.key === 'OFFICE') ? at('nav.settings.addins', '/settings/addins', [['nav.settings.addins']]) : []),
       ...at('nav.settings.crossTenant', '/settings/cross-tenant', [['nav.settings.crossTenant']]),
       ...at('top.api', '/api-access', [['top.api']]),
     ];
-  }, [services.data, t]);
+  }, [services.data, me, t]);
   const hits = searchSettings(entries, query);
   return (
     <>

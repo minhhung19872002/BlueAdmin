@@ -9,7 +9,9 @@ import { reportCsvUrl, useActiveUsers, useReport, useReportCatalog, type ReportC
 import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
+import { NotYetProvided } from '../../components/NotYetProvided';
 import { SourceState } from '../../components/SourceState';
+import { missingReports } from '../../lib/contractFeatures';
 import { keep, readHiddenByReport } from '../../lib/hiddenColumns';
 import { ActiveUserDetails } from './ActiveUserDetails';
 import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib/format';
@@ -174,6 +176,11 @@ export function ReportsPage({ me }: { me: Me }) {
           .filter((p) => !p.reports.ok)
           .map((p) => (
             <SourceState key={p.product} result={p.reports} systemName={p.name} onRetry={() => void catalog.refetch()} />
+          ))}
+        {(catalog.data?.products ?? [])
+          .filter((p) => p.reports.ok && !selected)
+          .map((p) => (
+            <NotYetProvided key={p.product} system={p.name} features={missingReports(p.product, p.reports.value ?? [])} />
           ))}
       </Space>
       <div className="ba-command-row">
