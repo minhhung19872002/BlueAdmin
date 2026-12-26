@@ -11,6 +11,7 @@ import {
 } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { ApiError } from "../../api/client";
 import { readCommaCsv } from "../../lib/csvInput";
 import type { ContactImportResult } from "../../api/contacts";
 import { errorText } from "../../components/Gated";
@@ -39,7 +40,11 @@ export function ContactImport({
     if (!file) return;
     setBusy(true);
     try {
-      setResult(await run(await readCommaCsv(file)));
+      // A file saved again after it was chosen can no longer be read.
+      const csv = await readCommaCsv(file).catch(() => {
+        throw new ApiError(0, "file_unreadable");
+      });
+      setResult(await run(csv));
     } catch (e) {
       void message.error(errorText(t, e));
     } finally {

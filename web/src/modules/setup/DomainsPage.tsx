@@ -4,9 +4,11 @@ import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain, type PlatformDomains } from '../../api/billing';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
+import { dnsSummaryType } from '../../lib/dnsSummary';
 import { recordValue, withService } from '../../lib/dnsRecord';
 
 const statusColor: Record<string, string> = { OK: 'success', MISSING: 'error', MISMATCH: 'warning', UNKNOWN: 'default' };
@@ -208,7 +210,7 @@ function DomainRecords({ domain }: { domain: string }) {
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
-        {domain}
+        {info?.unicodeName ?? domain}
       </Typography.Title>
       <div className="ba-command-row">
       <Space wrap className="ba-toolbar ba-commands">
@@ -217,7 +219,7 @@ function DomainRecords({ domain }: { domain: string }) {
         <Button icon={<ReloadOutlined />} onClick={() => void dns.refetch()} loading={dns.isFetching}>
           {t('users.refresh')}
         </Button>
-        <Button icon={<DownloadOutlined />} href={`/api/domains/${encodeURIComponent(domain)}/records.txt`}>
+        <Button icon={<DownloadOutlined />} href={`/api/domains/${encodeURIComponent(domain)}/records.txt`} download>
           {t('domains.download')}
         </Button>
         {caps && info && (
@@ -244,7 +246,7 @@ function DomainRecords({ domain }: { domain: string }) {
               </Space>
             )}
             {info.verified && !info.isDefault && (
-              <GatedButton capability={caps.setDefault} onClick={() => void admin.setDefault.mutateAsync(domain).catch(fail)}>
+              <GatedButton capability={caps.setDefault} loading={admin.setDefault.isPending} onClick={() => void admin.setDefault.mutateAsync(domain).catch(fail)}>
                 {t('domains.setDefault')}
               </GatedButton>
             )}
@@ -279,13 +281,14 @@ function DomainRecords({ domain }: { domain: string }) {
         )}
       </Space>
       </div>
+      <Loaded query={list} />
       {info?.isFallback && <Alert className="ba-gap" type="info" showIcon title={t('domains.platform.fallbackHelp')} />}
       {info?.isPlatform && <Typography.Paragraph type="secondary">{t('domains.platform.dns')}</Typography.Paragraph>}
       {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon title={t('domains.verifyHelp')} />}
       {d && check && (
         <Alert
           className="ba-gap"
-          type={d.missing + d.mismatch > 0 ? 'warning' : 'success'}
+          type={dnsSummaryType(d)}
           showIcon
           title={t('domains.summary', { ok: d.ok, missing: d.missing, mismatch: d.mismatch, unknown: d.unknown })}
         />

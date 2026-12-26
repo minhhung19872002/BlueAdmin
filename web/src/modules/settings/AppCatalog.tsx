@@ -10,6 +10,7 @@ import {
   Modal,
   Select,
   Space,
+  Spin,
   Switch,
   Table,
   Tag,
@@ -26,6 +27,7 @@ import {
   type CatalogApp,
 } from "../../api/apps";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 
 /**
@@ -83,6 +85,7 @@ export function AppCatalog() {
               }))}
             />
           </Space>
+          <Loaded query={data}>
           <div
             className="ba-table-scroll"
             tabIndex={0}
@@ -119,7 +122,7 @@ export function AppCatalog() {
                 {
                   title: t("apps.catalog.category"),
                   key: "category",
-                  render: (_, a) => t(`apps.catalog.categories.${a.category}`),
+                  render: (_, a) => t(`apps.catalog.categories.${a.category}`, { defaultValue: a.category }),
                 },
                 {
                   title: t("apps.actions"),
@@ -144,6 +147,7 @@ export function AppCatalog() {
               ]}
             />
           </div>
+          </Loaded>
           <Space className="ba-pager" wrap>
             <Button
               disabled={cursors.length === 0}
@@ -283,7 +287,8 @@ export function CatalogListing({
     message: t("apps.listing.httpsRule"),
   };
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     save.mutateAsync({ ...v, listed: !!v.listed, name }).then(
       (r) =>
         void message.success(
@@ -410,7 +415,9 @@ export function CatalogListing({
             )}
           </Form>
         </>
-      ) : null}
+      ) : (
+        <Loaded query={listing}>{listing.isPending && <Spin />}</Loaded>
+      )}
     </Card>
   );
 }

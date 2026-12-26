@@ -22,6 +22,7 @@ import {
 import { errorText } from "../../components/Gated";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
+import { isDomainName } from "../../lib/settingsForms";
 
 const guestKeys = [
   "inboundAllowed",
@@ -55,9 +56,11 @@ export function CrossTenantPage() {
     settings: CrossTenantSettings;
   } | null>(null);
   const value = ct.get.data?.policy.value;
+  // Only when the defaults themselves changed: saving a partner must not undo switches not saved yet.
+  const saved = value?.default;
   useEffect(() => {
-    if (value) defaults.setFieldsValue(value.default);
-  }, [value, defaults]);
+    if (saved) defaults.setFieldsValue(saved);
+  }, [saved, defaults]);
   if (ct.get.isPending) return <Spin />;
   if (ct.get.isError)
     return (
@@ -67,7 +70,8 @@ export function CrossTenantPage() {
   const label = (key: string) => t(`crossTenant.${key}`);
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const saveDefaults = async () => {
-    const v = await defaults.validateFields();
+    const v = await defaults.validateFields().catch(() => null);
+    if (!v) return;
     ct.save
       .mutateAsync({ ...value!.default, ...v })
       .then(() => void message.success(t("common.saved")), fail);
@@ -277,7 +281,8 @@ function PartnerModal({
     ? label("addPartner")
     : t("crossTenant.editTitle", { name: partner.name });
   const submit = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
     onSave({
       partnerTenantId: partner.tenantId,
       partnerDomain: adding ? v.partnerDomain : null,
@@ -315,10 +320,12 @@ function PartnerModal({
             label={label("partnerDomain")}
             extra={label("partnerDomainHelp")}
             rules={[
+              { required: true, message: label("partnerDomainRule") },
               {
-                required: true,
-                pattern: /^[^\s.]+(\.[^\s.]+)+$/,
-                message: label("partnerDomainRule"),
+                validator: (_, v?: string) =>
+                  !v || isDomainName(v.trim())
+                    ? Promise.resolve()
+                    : Promise.reject(new Error(label("partnerDomainRule"))),
               },
             ]}
           >

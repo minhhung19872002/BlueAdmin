@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -24,7 +24,7 @@ import {
 } from "../../api/feedback";
 import { errorText } from "../../components/Gated";
 import { Fact, Facts } from "../../components/Facts";
-import { ErrorView } from "../../components/Pages";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { FeedbackSummary } from "./FeedbackSummary";
 
@@ -54,7 +54,11 @@ export function ProductFeedbackPage() {
   const [cursors, setCursors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<string | null>(null);
   const [moreError, setMoreError] = useState<string | null>(null);
+  // The answer on screen: a next page that arrives after the filters changed belongs to the one before.
+  const shown = useRef(d);
   useEffect(() => {
+    shown.current = d;
+    setLoading(null);
     setExtra([]);
     setCursors(d?.cursors ?? {});
     setMoreError(null);
@@ -65,9 +69,11 @@ export function ProductFeedbackPage() {
   const more = (service: string) => {
     if (!d) return;
     setLoading(service);
+    setMoreError(null);
     moreFeedback(days, kind, service, cursors[service], d.to)
       .then(
         (r) => {
+          if (shown.current !== d) return;
           setExtra((x) => [...x, ...r.items]);
           setCursors((c) => {
             const next = { ...c };
@@ -76,9 +82,13 @@ export function ProductFeedbackPage() {
             return next;
           });
         },
-        (e: unknown) => setMoreError(errorText(t, e)),
+        (e: unknown) => {
+          if (shown.current === d) setMoreError(errorText(t, e));
+        },
       )
-      .finally(() => setLoading(null));
+      .finally(() => {
+        if (shown.current === d) setLoading(null);
+      });
   };
   return (
     <div className="ba-page">
@@ -140,12 +150,7 @@ export function ProductFeedbackPage() {
         />
       </Space>
       </div>
-      {feedback.isError && (
-        <ErrorView
-          error={feedback.error}
-          onRetry={() => void feedback.refetch()}
-        />
-      )}
+      <Loaded query={feedback} />
       {d?.sources
         .filter((s) => s.state !== "Ok")
         .map((s) =>
@@ -169,11 +174,11 @@ export function ProductFeedbackPage() {
             />
           ),
         )}
-      {insights && <FeedbackSummary rows={rows} loading={feedback.isFetching} />}
+      {insights && !feedback.isError && <FeedbackSummary rows={rows} loading={feedback.isFetching} />}
       {moreError && (
         <Alert type="error" showIcon className="ba-gap" title={moreError} />
       )}
-      {!insights && <div
+      {!insights && !feedback.isError && <div
         className="ba-table-scroll"
         tabIndex={0}
         role="region"

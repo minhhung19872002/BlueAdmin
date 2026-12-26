@@ -5,6 +5,7 @@ import type { Me } from '../../api/me';
 import type { SupportAccessRequest } from '../../api/products';
 import { useSessionRequests, useSupportActions, type SupportSessionStart } from '../../api/service';
 import { errorText } from '../../components/Gated';
+import { Loaded } from '../../components/Loaded';
 import { SupportRequestStatus } from '../../components/SupportRequestStatus';
 import { formatDateTime } from '../../lib/format';
 
@@ -63,6 +64,7 @@ export function SupportSession({ me, id }: { me: Me; id: string }) {
         ) : (
           <Alert type="info" showIcon title={t('support.sessionWaiting', { until: ready.request ? when(ready.request.expiresAt) : '' })} />
         ))}
+      <Loaded query={requests} />
       {requests.data && !requests.data.ok && <Alert type="warning" showIcon title={t('support.sessionRequestsFailed')} />}
       {rows.length > 0 && (
         <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('supportAccess.requests')}>

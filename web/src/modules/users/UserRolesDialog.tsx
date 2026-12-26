@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles } from '../../api/groups';
 import { errorText } from '../../components/Gated';
+import { Loaded } from '../../components/Loaded';
 
 type Held = { id: string; role: string; scope: string };
 
@@ -50,6 +51,7 @@ export function UserRolesDialog({ userId, userName, held, onClose }: { userId: s
   return (
     <Modal open title={t('users.panel.rolesTitle', { name: userName })} onCancel={onClose} footer={<Button onClick={onClose}>{t('common.close')}</Button>}>
       <Space orientation="vertical" className="ba-full">
+        <Loaded query={roles} />
         {canAssign && (
           <Space.Compact block>
             <Select

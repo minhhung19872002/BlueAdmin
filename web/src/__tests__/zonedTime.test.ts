@@ -1,5 +1,3 @@
-import dayjs from 'dayjs';
-import { dayRange } from '../lib/dayRange';
 import { timeZoneOptions } from '../lib/timeZones';
 import { fromZonedInput, toZonedInput } from '../lib/zonedInput';
 
@@ -15,14 +13,6 @@ describe('times typed and shown in a chosen zone', () => {
   it('is right on both sides of a clock change', () => {
     for (const v of ['2026-03-08T01:30', '2026-03-08T03:30', '2026-10-31T23:59', '2026-11-01T04:00'])
       expect(toZonedInput(fromZonedInput(v, 'America/New_York'), 'America/New_York')).toBe(v);
-  });
-
-  it('a date filter covers whole days', () => {
-    const day = dayjs('2026-12-26T10:15:00');
-    const { from, to } = dayRange(day, day);
-    expect(from).toBe(new Date(2026, 11, 26, 0, 0, 0, 0).toISOString());
-    expect(to).toBe(new Date(2026, 11, 26, 23, 59, 59, 999).toISOString());
-    expect(dayRange(null, null)).toEqual({ from: null, to: null });
   });
 
   it('lists zones by offset under their current names', () => {

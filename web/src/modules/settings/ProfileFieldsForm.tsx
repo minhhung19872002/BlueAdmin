@@ -1,7 +1,7 @@
 import { App, Space, Switch, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import { useSetBlueIdPolicy } from "../../api/products";
-import { errorText } from "../../components/Gated";
+import { useSaveFailed } from "./useSaveFailed";
 
 interface Policy {
   pronouns?: boolean;
@@ -21,6 +21,7 @@ export function ProfileFieldsForm({
 }) {
   const { t } = useTranslation();
   const { message, modal } = App.useApp();
+  const failed = useSaveFailed();
   const save = useSetBlueIdPolicy();
   const set = (key: keyof Policy, value: boolean) => {
     const run = () =>
@@ -28,7 +29,7 @@ export function ProfileFieldsForm({
         .mutateAsync({ kind: "profile-fields", values: { [key]: value } })
         .then(
           () => void message.success(t("settings.security.saved")),
-          (e: unknown) => void message.error(errorText(t, e)),
+          failed,
         );
     if (value) return void run();
     modal.confirm({

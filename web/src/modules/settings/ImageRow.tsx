@@ -14,9 +14,16 @@ const readBase64 = (file: File) =>
 /** One picture BlueID keeps (logo, dark logo, background): set or not, upload, remove. `save(null)` removes it. */
 export function ImageRow({ name, has, accept, canEdit, save }: { name: string; has: boolean; accept: string; canEdit: boolean; save: (base64: string | null) => Promise<unknown> }) {
   const { t } = useTranslation();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const done = () => void message.success(t('common.saved'));
+  const remove = () =>
+    modal.confirm({
+      title: t('settings.profile.removeImageConfirm', { name }),
+      okText: t('settings.profile.removeImage', { name }),
+      okButtonProps: { danger: true },
+      onOk: () => save(null).then(done, fail),
+    });
   return (
     <Space wrap>
       <Typography.Text>{name}</Typography.Text>
@@ -33,7 +40,7 @@ export function ImageRow({ name, has, accept, canEdit, save }: { name: string; h
           >
             <Button icon={<UploadOutlined />}>{t('settings.profile.upload', { name })}</Button>
           </Upload>
-          {has && <Button icon={<DeleteOutlined />} aria-label={t('settings.profile.removeImage', { name })} onClick={() => void save(null).then(done, fail)} />}
+          {has && <Button icon={<DeleteOutlined />} aria-label={t('settings.profile.removeImage', { name })} onClick={remove} />}
         </>
       )}
     </Space>

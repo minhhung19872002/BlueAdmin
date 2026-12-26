@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles, type ProductRole, type Role, type RoleHolder } from '../../api/groups';
 import type { Source } from '../../api/users';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { UserPicker } from '../../components/UserPicker';
@@ -27,7 +28,7 @@ export function RolesPage() {
   const [showCompare, setShowCompare] = useState(false);
   const [opened, setOpened] = useState<string>();
   const [section, setSection] = useState('general');
-  if (roles.isError) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
+  if (roles.isError && !roles.data) return <ErrorView error={roles.error} onRetry={() => void roles.refetch()} />;
   const d = roles.data;
   const canAssign = !!d?.assign.available;
   const roleName = (r: Pick<Role, 'code' | 'displayName'>) => t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code });
@@ -54,6 +55,9 @@ export function RolesPage() {
     else void message.error(errorText(t, e));
   };
 
+  // A role given for one administrative unit is not the same as the role for everyone.
+  const holderText = (h: RoleHolder) =>
+    (h.name ?? h.id) + (h.type === 'group' ? ` (${t('roles.groupHolder')})` : '') + (h.scope === 'ORG_UNIT' ? ` (${t('groups.unit')})` : '');
   const holders = (source: Source<RoleHolder[]>, label: string, remove?: (h: RoleHolder) => void) =>
     source.state !== 'Ok' ? (
       <SourceState result={source} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
@@ -61,20 +65,23 @@ export function RolesPage() {
       <Typography.Text type="secondary">{t('roles.noHolders')}</Typography.Text>
     ) : (
       <Space wrap size={4}>
-        {(source.value ?? []).map((h) => (
+        {(source.value ?? []).map((h) => {
+          // What an app holds is set where the app is: only people and groups can be taken out here.
+          const removable = canAssign && !!remove && h.type !== 'application';
+          return (
           <Tag
             key={h.assignmentId}
-            closable={canAssign && !!remove}
-            closeIcon={canAssign && remove ? <CloseOutlined aria-label={t('roles.removeTitle', { role: label, name: h.name ?? h.id })} /> : undefined}
+            closable={removable}
+            closeIcon={removable ? <CloseOutlined aria-label={t('roles.removeTitle', { role: label, name: h.name ?? h.id })} /> : undefined}
             onClose={(e) => {
               e.preventDefault();
               remove?.(h);
             }}
           >
-            {h.name ?? h.id}
-            {h.type === 'group' ? ` (${t('roles.groupHolder')})` : ''}
+            {holderText(h)}
           </Tag>
-        ))}
+          );
+        })}
       </Space>
     );
 
@@ -96,6 +103,8 @@ export function RolesPage() {
         {t('nav.roles')}
       </Typography.Title>
       <Typography.Paragraph>{t('roles.help')}</Typography.Paragraph>
+      {roles.isPending && <Spin />}
+      <Loaded query={roles} />
       {d && (
         <Space orientation="vertical" className="ba-full" size="middle">
           <Typography.Text type="secondary">
@@ -148,6 +157,8 @@ export function RolesPage() {
                     rowSelection={{
                       selectedRowKeys: comparing,
                       hideSelectAll: true,
+                      // Roles picked before a search stay picked.
+                      preserveSelectedRowKeys: true,
                       onChange: (k) => setComparing((k as string[]).slice(0, 3)),
                       getCheckboxProps: (r: Role) =>
                         ({
@@ -274,7 +285,7 @@ export function RolesPage() {
                             </Button>
                           }
                         >
-                          {role.holders.state === 'Ok' ? (role.holders.value ?? []).length || t('roles.noHolders') : <SourceState result={role.holders} systemName={t('systems.ID')} />}
+                          {role.holders.state === 'Ok' ? (role.holders.value ?? []).length || t('roles.noHolders') : <SourceState result={role.holders} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />}
                         </Fact>
                       </Facts>
                     ),
@@ -314,7 +325,7 @@ export function RolesPage() {
                                     : []
                                 }
                               >
-                                {h.name ?? h.id}
+                                {holderText(h)}
                               </List.Item>
                             )}
                           />

@@ -1,6 +1,6 @@
 import { AdminSearch } from './AdminSearch';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
+import { Alert, App, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
 import {
   AppstoreOutlined,
   BarChartOutlined,
@@ -23,8 +23,9 @@ import {
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useSavePrefs, type Me, type NavItem } from '../api/me';
+import { useSavePrefs, type Me, type NavItem, type Prefs } from '../api/me';
 import { http } from '../api/client';
+import { errorText } from './Gated';
 import { useUiPrefs } from '../app/prefs';
 import { pageHeading } from '../lib/pageTitle';
 import { CustomizeNav } from './CustomizeNav';
@@ -67,6 +68,7 @@ const matches = (query: string) => typeof window !== 'undefined' && window.match
 /** Top bar + left navigation (spec 6 layout): navigation comes from the server, already pruned by role. */
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const { t } = useTranslation();
+  const { message } = App.useApp();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -129,9 +131,14 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   }, [me.navigation]);
   const pinned = prefs.pinnedNav.map((k) => all.find((n) => n.key === k)).filter((n): n is NavItem => !!n);
 
+  const fail = (e: unknown) => void message.error(errorText(t, e));
+  // The server keeps the preferences as one whole: a change made while another is on its way builds on that one.
+  const current = savePrefs.isPending ? savePrefs.variables : prefs;
+  const save = (change: Partial<Prefs>) => savePrefs.mutate({ ...current, ...change }, { onError: fail });
+
   const togglePin = (key: string) => {
-    const pinnedNav = prefs.pinnedNav.includes(key) ? prefs.pinnedNav.filter((k) => k !== key) : [...prefs.pinnedNav, key];
-    savePrefs.mutate({ ...prefs, pinnedNav });
+    const pinnedNav = current.pinnedNav.includes(key) ? current.pinnedNav.filter((k) => k !== key) : [...current.pinnedNav, key];
+    save({ pinnedNav });
   };
 
   const label = (n: NavItem) => (
@@ -188,8 +195,12 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
 
   const signOut = async () => {
     await stopPushOnSignOut();
-    const r = await http.post<{ endSessionUrl: string | null }>('/api/session/signout');
-    window.location.assign(r.endSessionUrl ?? '/signed-out');
+    try {
+      const r = await http.post<{ endSessionUrl: string | null }>('/api/session/signout');
+      window.location.assign(r.endSessionUrl ?? '/signed-out');
+    } catch (e) {
+      fail(e);
+    }
   };
 
   const accountMenu: MenuProps = {
@@ -212,7 +223,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       if (key === 'signout') void signOut();
       else if (key === 'shortcuts') setShortcutsOpen(true);
       else if (key === 'api') navigate('/api-access');
-      else if (key === 'simplified') savePrefs.mutate({ ...prefs, simplifiedView: !simplified });
+      else if (key === 'simplified') save({ simplifiedView: !simplified });
       else if (key === 'theme') setMode(mode === 'dark' ? 'light' : 'dark');
       else if (key === 'region') setRegionOpen(true);
     },
@@ -241,7 +252,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       {(!roomy || !collapsed) && (
         <Space orientation="vertical" className="ba-nav-tools">
           {pinned.length > 0 && (
-            <Button type="link" size="small" onClick={() => savePrefs.mutate({ ...prefs, navPinnedOnly: !pinnedOnly })}>
+            <Button type="link" size="small" onClick={() => save({ navPinnedOnly: !pinnedOnly })}>
               {pinnedOnly ? t('nav.showAll') : t('nav.showPinned')}
             </Button>
           )}
@@ -286,7 +297,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
               <Switch
                 size="small"
                 checked={simplified}
-                onChange={(v) => savePrefs.mutate({ ...prefs, simplifiedView: v })}
+                onChange={(v) => save({ simplifiedView: v })}
                 aria-label={t('top.simplified')}
               />{' '}
               <span className="ba-hide-narrow">{simplified ? t('top.simplified') : t('top.dashboard')}</span>
@@ -343,7 +354,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             pinnedOnly={prefs.navPinnedOnly}
             onClose={() => setCustomizing(false)}
             onSave={(pinnedNav, navPinnedOnly) => {
-              savePrefs.mutate({ ...prefs, pinnedNav, navPinnedOnly });
+              save({ pinnedNav, navPinnedOnly });
               setCustomizing(false);
             }}
           />

@@ -19,6 +19,7 @@ import { useAdoption, useAdoptionHistory, type Adoption } from "../../api/insigh
 import { useGroups } from "../../api/groups";
 import { adoptionActions } from "../../lib/adoptionActions";
 import { LineChart } from "../../components/LineChart";
+import { pickerText } from "../../components/Loaded";
 import { ErrorView } from "../../components/Pages";
 import { formatDate } from "../../lib/format";
 import { SourceState } from "../../components/SourceState";
@@ -28,7 +29,9 @@ export function AdoptionPage() {
   const { t } = useTranslation();
   const [period, setPeriod] = useState("D30");
   const [view, setView] = useState<"overview" | "actions">("overview");
-  const [groupId, setGroupId] = useState<string>();
+  // With its name: the chosen group is not always among those the last search found.
+  const [group, setGroup] = useState<{ value: string; label: string }>();
+  const groupId = group?.value;
   const [groupSearch, setGroupSearch] = useState("");
   const groups = useGroups("", groupSearch, null);
   const adoption = useAdoption(period, groupId);
@@ -67,8 +70,11 @@ export function AdoptionPage() {
           allowClear
           filterOption={false}
           onSearch={setGroupSearch}
-          value={groupId}
-          onChange={(v?: string) => setGroupId(v)}
+          labelInValue
+          value={group}
+          onChange={(v?: { value: string; label: string }) => setGroup(v)}
+          loading={groups.isFetching}
+          notFoundContent={pickerText(t, groups, groups.data?.groups.ok ?? true)}
           aria-label={t("adoption.group")}
           placeholder={t("adoption.wholeOrganization")}
           options={(groups.data?.groups.value ?? []).map((g) => ({ value: g.id, label: g.displayName }))}
@@ -80,7 +86,7 @@ export function AdoptionPage() {
           onRetry={() => void adoption.refetch()}
         />
       )}
-      {adoption.isPending && <Spin />}
+      {(adoption.isPending || adoption.isPlaceholderData) && <Spin />}
       {d && (
         <Space orientation="vertical" className="ba-full" size="large">
           <SourceState

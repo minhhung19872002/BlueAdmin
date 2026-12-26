@@ -22,12 +22,15 @@ export function OrgProfilePage() {
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [editing, setEditing] = useState(false);
   const d = profile.data;
+  // Only when the tiles themselves changed: saving another setting must not undo tiles not saved yet.
+  const savedTiles = d?.tiles;
   useEffect(() => {
-    if (d) setTiles(d.tiles);
-  }, [d]);
+    if (savedTiles) setTiles(savedTiles);
+  }, [savedTiles]);
   if (profile.isPending) return <Spin />;
   if (profile.isError) return <ErrorView error={profile.error} onRetry={() => void profile.refetch()} />;
   const tenant = d!.tenant;
+  const locale = d!.settings.value?.defaultLocale ?? tenant.value?.defaultLocale;
 
   const submit = async (body: { tiles?: Tile[]; concealNames?: boolean; adoptionScore?: boolean }) => {
     try {
@@ -53,10 +56,12 @@ export function OrgProfilePage() {
         <>
         <Card>
           {editButton}
+          {/* Without them there is nothing to edit, so say why the button is missing (waiting for BlueID shows on the button). */}
+          {tenant.ok && !d!.settings.ok && d!.settings.state !== 'AwaitingBlueId' && <SourceState result={d!.settings} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />}
           {tenant.ok && tenant.value ? (
             <Facts>
               <Fact label={t('settings.profile.name')}>{d!.settings.value?.name ?? tenant.value.name}</Fact>
-              <Fact label={t('settings.profile.locale')}>{d!.settings.value?.defaultLocale ?? tenant.value.defaultLocale ?? ''}</Fact>
+              <Fact label={t('settings.profile.locale')}>{locale ? t(`settings.profile.localeName.${locale}`, { defaultValue: locale }) : ''}</Fact>
               <Fact label={t('settings.profile.timeZone')}>{d!.settings.value?.defaultTimeZone ?? tenant.value.defaultTimeZone ?? ''}</Fact>
               <Fact label={t('settings.profile.dataRegion')}>{d!.settings.value?.dataRegion ?? tenant.value.dataRegion ?? ''}</Fact>
               {d!.settings.value?.profile && (

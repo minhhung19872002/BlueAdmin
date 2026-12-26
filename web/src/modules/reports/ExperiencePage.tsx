@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { can, type Me } from '../../api/me';
 import { useActiveUsers } from '../../api/insights';
 import { useProductFeedback } from '../../api/feedback';
-import { ErrorView } from '../../components/Pages';
+import { Loaded } from '../../components/Loaded';
 import { experienceRows, type ExperienceRow } from './experience';
 
 const periods = [
@@ -23,6 +23,9 @@ export function ExperiencePage({ me }: { me: Me }) {
   const active = useActiveUsers(period);
   const feedback = useProductFeedback(days, null);
   const rows = experienceRows(active.data, canFeedback ? (feedback.data?.items ?? []) : []);
+  // No answer from a product is not "no feedback"; a product with more than one page says at least how much there is.
+  const known = (product: string) => !!feedback.data && !feedback.data.sources.some((s) => s.system === product && !s.ok);
+  const count = (v: number, r: ExperienceRow) => (known(r.product) ? `${n(v)}${feedback.data?.cursors[r.product] ? '+' : ''}` : '—');
   const n = (v: number | null) => (v === null ? '—' : v.toLocaleString(i18n.language, { maximumFractionDigits: 1 }));
   return (
     <div className="ba-page">
@@ -38,7 +41,8 @@ export function ExperiencePage({ me }: { me: Me }) {
         options={periods.map((p) => ({ value: p.value, label: t('feedback.days', { count: p.days }) }))}
       />
       {!canFeedback && <Alert type="info" showIcon className="ba-gap" title={t('experience.noFeedbackRole')} />}
-      {active.isError && <ErrorView error={active.error} onRetry={() => void active.refetch()} />}
+      {canFeedback && <Loaded query={feedback} />}
+      <Loaded query={active}>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.reports.experience')}>
         <Table<ExperienceRow>
           rowKey="product"
@@ -55,14 +59,15 @@ export function ExperiencePage({ me }: { me: Me }) {
             },
             ...(canFeedback
               ? [
-                  { title: t('experience.col.feedback'), dataIndex: 'feedback', render: (v: number) => n(v) },
+                  { title: t('experience.col.feedback'), dataIndex: 'feedback', render: count },
                   { title: t('experience.col.rating'), dataIndex: 'averageRating', render: (v: number | null) => n(v) },
-                  { title: t('experience.col.problems'), dataIndex: 'problems', render: (v: number) => n(v) },
+                  { title: t('experience.col.problems'), dataIndex: 'problems', render: count },
                 ]
               : []),
           ]}
         />
       </div>
+      </Loaded>
       <Typography.Paragraph className="ba-gap">
         <Link to="/reports">{t('experience.usageLink')}</Link>
         {canFeedback && (

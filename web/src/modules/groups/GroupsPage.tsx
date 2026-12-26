@@ -10,6 +10,7 @@ import { useLicenseOptions } from '../../api/users';
 import { ServicePlans } from '../../components/ServicePlans';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
+import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { Fact, Facts } from '../../components/Facts';
 import { FittingTabs } from '../../components/FittingTabs';
@@ -58,7 +59,7 @@ export function GroupsPage({ me }: { me: Me }) {
         <GatedButton type="primary" icon={<PlusOutlined />} capability={data?.capabilities.create} onClick={() => setCreating(true)}>
           {t('groups.add')}
         </GatedButton>
-        <Button icon={<DownloadOutlined />} href={`/api/groups/export?${new URLSearchParams({ type, search }).toString()}`}>
+        <Button icon={<DownloadOutlined />} href={`/api/groups/export?${new URLSearchParams({ type, search, ownerless: String(ownerless) }).toString()}`}>
           {t('groups.export')}
         </Button>
         <label className="ba-switch-label">
@@ -76,6 +77,7 @@ export function GroupsPage({ me }: { me: Me }) {
       </Space>
         <Input.Search
           allowClear
+          maxLength={200}
           className="ba-search-inline"
           placeholder={t('groups.search')}
           aria-label={t('groups.search')}
@@ -86,6 +88,8 @@ export function GroupsPage({ me }: { me: Me }) {
         />
       </div>
       {data && !data.groups.ok && <SourceState result={data.groups} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
+      <Loaded query={list}>
+      {(!data || data.groups.ok) && (
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('nav.groups.active')}>
       <Table<Group>
         rowKey="id"
@@ -108,15 +112,17 @@ export function GroupsPage({ me }: { me: Me }) {
         ]}
       />
       </div>
+      )}
+      </Loaded>
       <Space className="ba-pager">
         <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
           {t('common.previous')}
         </Button>
-        <Button disabled={!data?.nextCursor} onClick={() => setCursors([...cursors, data!.nextCursor])}>
+        <Button disabled={list.isPlaceholderData || !data?.nextCursor} onClick={() => setCursors([...cursors, data!.nextCursor])}>
           {t('common.next')}
         </Button>
       </Space>
-      {id && <GroupPanel me={me} id={id} onClose={() => navigate('/groups')} />}
+      {id && <GroupPanel key={id} me={me} id={id} onClose={() => navigate('/groups')} />}
       {creating && (
         <CreateGroupDrawer
           inUnits={!can(me, 'GroupsWrite')}
@@ -157,6 +163,21 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
     } catch (e) {
       void message.error(errorText(t, e));
     }
+  };
+
+  // Turning a license off takes it from everyone in the group at once: that is asked first.
+  const setLicense = (sku: string, name: string, assign: boolean) => {
+    const run = () => admin.license.mutateAsync({ id, sku, assign }).catch(fail);
+    if (assign) void run();
+    else
+      modal.confirm({
+        title: t('groups.removeLicenseTitle', { license: name, name: d?.group.displayName ?? '' }),
+        content: t('groups.removeLicenseBody'),
+        okText: t('groups.removeMember'),
+        okButtonProps: { danger: true },
+        cancelText: t('home.cancel'),
+        onOk: run,
+      });
   };
 
   return (
@@ -257,6 +278,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                       </Button>
                     </Space.Compact>
                   )}
+                  {d.owners.ok && (
                   <List
                     bordered
                     size="small"
@@ -267,9 +289,17 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                         actions={
                           d.capabilities.owners.available
                             ? [
-                                <Button key="r" size="small" type="link" danger onClick={() => void admin.removeOwner.mutateAsync({ id, userId: o.id }).catch(fail)}>
-                                  {t('groups.removeMember')}
-                                </Button>,
+                                <Popconfirm
+                                  key="r"
+                                  title={t('groups.removeOwnerConfirm', { name: o.displayName ?? o.id })}
+                                  okText={t('groups.removeMember')}
+                                  cancelText={t('home.cancel')}
+                                  onConfirm={() => admin.removeOwner.mutateAsync({ id, userId: o.id }).catch(fail)}
+                                >
+                                  <Button size="small" type="link" danger aria-label={t('orgUnits.removeName', { name: o.displayName ?? o.id })}>
+                                    {t('groups.removeMember')}
+                                  </Button>
+                                </Popconfirm>,
                               ]
                             : []
                         }
@@ -278,6 +308,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                       </List.Item>
                     )}
                   />
+                  )}
                   {d.capabilities.owners.awaitingRequest && <GatedButton capability={d.capabilities.owners}>{t('groups.editOwners')}</GatedButton>}
                   <Typography.Title level={3} className="ba-h3">
                     {t('groups.members')}
@@ -292,6 +323,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                     </Space.Compact>
                   )}
                   {!d.members.ok && <SourceState result={d.members} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
+                  {d.members.ok && (
                   <List
                     bordered
                     size="small"
@@ -310,7 +342,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                                   cancelText={t('home.cancel')}
                                   onConfirm={() => members.remove.mutateAsync({ groupId: id, id: m.id }).catch((e: unknown) => void message.error(errorText(t, e)))}
                                 >
-                                  <Button size="small" type="link" danger>
+                                  <Button size="small" type="link" danger aria-label={t('orgUnits.removeName', { name: m.displayName ?? m.id })}>
                                     {t('groups.removeMember')}
                                   </Button>
                                 </Popconfirm>,
@@ -323,6 +355,8 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                       </List.Item>
                     )}
                   />
+                  )}
+                  {d.membersNextCursor && <Typography.Text type="secondary">{t('groups.moreMembers', { count: (d.members.value ?? []).length })}</Typography.Text>}
                   </Space>
                 ),
               },
@@ -334,7 +368,9 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                   <Typography.Text type="secondary">{t('groups.licensesHelp')}</Typography.Text>
                   {!d.licenses.ok && <SourceState result={d.licenses} systemName={t('systems.ID')} onRetry={() => void group.refetch()} />}
                   {d.licenses.ok && (
+                    <Loaded query={options}>
                     <List
+                      loading={options.isPending}
                       bordered
                       size="small"
                       dataSource={options.data?.options ?? []}
@@ -347,7 +383,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                               checked={(d.licenses.value ?? []).includes(o.sku)}
                               disabled={!d.capabilities.licenses.available}
                               loading={admin.license.isPending && admin.license.variables?.sku === o.sku}
-                              onChange={(assign) => void admin.license.mutateAsync({ id, sku: o.sku, assign }).catch(fail)}
+                              onChange={(assign) => setLicense(o.sku, o.productName ?? o.product, assign)}
                             />,
                           ]}
                         >
@@ -369,6 +405,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                         </List.Item>
                       )}
                     />
+                    </Loaded>
                   )}
                   </Space>
                 ),
@@ -389,6 +426,9 @@ function GroupExpiry({ id, name, canRenew }: { id: string; name: string; canRene
   const { message } = App.useApp();
   const e = useGroupExpiration(id);
   const v = e.get.data?.value;
+  if (e.get.isError) return <Loaded query={e.get} />;
+  // Unknown is not the same as "never expires"; an older BlueID without this answer stays quiet.
+  if (e.get.data && !e.get.data.ok && e.get.data.state !== 'NotFound') return <SourceState result={e.get.data} systemName={t('systems.ID')} onRetry={() => void e.get.refetch()} />;
   if (!v?.covered || !v.expiresAt) return null;
   return (
     <Space wrap>

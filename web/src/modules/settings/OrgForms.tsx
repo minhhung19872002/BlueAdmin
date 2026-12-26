@@ -7,6 +7,7 @@ import { useOrgAdmin, type Branding, type TenantSettings } from '../../api/produ
 import { errorText } from '../../components/Gated';
 import { ImageRow } from './ImageRow';
 import { readableWithWhite } from '../../lib/contrast';
+import { pickedColor } from '../../lib/settingsForms';
 
 
 /** Name, defaults, address and technical contact — BlueID's tenant (PATCH /admin/v1/tenant, contract 1.23). */
@@ -38,7 +39,7 @@ export function EditOrgModal({ settings, onClose }: { settings: TenantSettings; 
           )
         }
       >
-        <Form.Item name="name" label={t('settings.profile.name')} rules={[{ required: true, message: t('users.required') }]}>
+        <Form.Item name="name" label={t('settings.profile.name')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
           <Input maxLength={128} />
         </Form.Item>
         <Space wrap>
@@ -119,7 +120,7 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
           name="accentColor"
           label={t('settings.profile.field.accentColor')}
           rules={[{ validator: (_, v?: string | null) => (!v || readableWithWhite(v) ? Promise.resolve() : Promise.reject(new Error(t('error.branding_color_contrast')))) }]}
-          getValueFromEvent={(c: { toHexString: () => string } | null) => c?.toHexString() ?? null}
+          getValueFromEvent={pickedColor}
         >
           <ColorPicker format="hex" showText allowClear disabledAlpha aria-label={t('settings.profile.field.accentColor')} />
         </Form.Item>
@@ -127,10 +128,10 @@ export function BrandingForm({ branding, canEdit }: { branding: Branding; canEdi
           <Input.TextArea maxLength={500} rows={2} />
         </Form.Item>
         <Space wrap>
-          <Form.Item name="termsUrl" label={t('settings.profile.field.termsUrl')}>
+          <Form.Item name="termsUrl" label={t('settings.profile.field.termsUrl')} rules={[{ pattern: /^https:\/\//, message: t('settings.profile.httpsRule') }]}>
             <Input type="url" maxLength={2048} />
           </Form.Item>
-          <Form.Item name="privacyUrl" label={t('settings.profile.field.privacyUrl')}>
+          <Form.Item name="privacyUrl" label={t('settings.profile.field.privacyUrl')} rules={[{ pattern: /^https:\/\//, message: t('settings.profile.httpsRule') }]}>
             <Input type="url" maxLength={2048} />
           </Form.Item>
         </Space>

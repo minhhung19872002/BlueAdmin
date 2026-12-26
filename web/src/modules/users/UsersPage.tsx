@@ -9,6 +9,7 @@ import { UserTemplatesDrawer } from './UserTemplatesDrawer';
 import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { pickerText } from '../../components/Loaded';
 import { formatDateTime } from '../../lib/format';
 import { savedColumns } from '../../lib/savedColumns';
 import { AddUserWizard } from './AddUserWizard';
@@ -143,6 +144,11 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
 
   const resetPaging = () => {
     setCursors([null]);
+    setSelected([]);
+  };
+  // A bulk action acts on the people in view: a choice made on another page would no longer be seen.
+  const turnPage = (next: (string | null)[]) => {
+    setCursors(next);
     setSelected([]);
   };
   const changeView = (v: string) => {
@@ -330,8 +336,15 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 { key: 'delete', label: t('users.delete'), danger: true, disabled: !canInUnits(me, 'UsersWrite') },
               ],
               onClick: ({ key }) => {
-                if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') setBulkSku({ action: key });
-                else if (key === 'changeDomain') setChangingDomain(true);
+                if (key === 'assignLicense' || key === 'removeLicense' || key === 'replaceLicense') {
+                  // Nothing chosen from an earlier use: "Remove" would open ready to take away the license just given.
+                  setSku(undefined);
+                  setFromSku(undefined);
+                  setBulkSku({ action: key });
+                } else if (key === 'changeDomain') {
+                  setNewDomain(undefined);
+                  setChangingDomain(true);
+                }
                 else if (key === 'delete') confirmDelete();
                 else if (key === 'addPriority' || key === 'removePriority') void markPriority(key === 'addPriority');
                 else if (key === 'block') confirmBlock();
@@ -401,6 +414,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
             setDomain(v);
             resetPaging();
           }}
+          notFoundContent={pickerText(t, domains, domains.data?.ok)}
           options={(domains.data?.ok ? (domains.data.value ?? []) : []).map((d) => ({ value: d.name, label: d.name }))}
         />
         {view === 'admins' && roles.data && (
@@ -511,6 +525,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                   setHeldSku(v);
                   resetPaging();
                 }}
+                notFoundContent={pickerText(t, licenseOptions)}
                 options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
               />
             </Space>
@@ -537,14 +552,24 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       {list.isError && <SourceState result={{ state: 'Unavailable', system: 'ID' }} systemName={t('systems.ID')} onRetry={() => void list.refetch()} />}
       {/* Scrolls in a wrapper, not with scroll.x: Ant Design would copy "select all" into a hidden measuring row (axe aria-hidden-focus). */}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
-        <Table<UserRow> rowKey="id" size="middle" loading={list.isFetching} columns={cols} dataSource={rows} pagination={false} rowSelection={selection} />
+        <Table<UserRow>
+          rowKey="id"
+          size="middle"
+          loading={list.isFetching}
+          columns={cols}
+          dataSource={rows}
+          pagination={false}
+          rowSelection={selection}
+          // Nothing is claimed when the list did not come (said above).
+          locale={list.isError || (data && !data.ok) ? { emptyText: '–' } : undefined}
+        />
       </div>
       <Space className="ba-pager">
         {list.data?.count != null && <Typography.Text type="secondary">{t('users.total', { count: list.data.count })}</Typography.Text>}
-        <Button disabled={cursors.length <= 1} onClick={() => setCursors(cursors.slice(0, -1))}>
+        <Button disabled={cursors.length <= 1} onClick={() => turnPage(cursors.slice(0, -1))}>
           {t('common.previous')}
         </Button>
-        <Button disabled={!list.data?.nextCursor} onClick={() => setCursors([...cursors, list.data!.nextCursor])}>
+        <Button disabled={!list.data?.nextCursor || list.isPlaceholderData} onClick={() => turnPage([...cursors, list.data!.nextCursor])}>
           {t('common.next')}
         </Button>
       </Space>
@@ -570,7 +595,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
               aria-label={t('users.bulk.replaceFrom')}
               value={fromSku}
               onChange={setFromSku}
-              options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+              notFoundContent={pickerText(t, licenseOptions)}
+                options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
             />
             <Typography.Text strong>{t('users.bulk.replaceTo')}</Typography.Text>
           </>
@@ -580,7 +606,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           aria-label={bulkSku?.action === 'replaceLicense' ? t('users.bulk.replaceTo') : t('users.license')}
           value={sku}
           onChange={setSku}
-          options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
+          notFoundContent={pickerText(t, licenseOptions)}
+                options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
         />
       </Modal>
       <Modal
@@ -602,6 +629,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           placeholder={t('users.bulk.newDomain')}
           value={newDomain}
           onChange={setNewDomain}
+          notFoundContent={pickerText(t, domains, domains.data?.ok)}
           options={(domains.data?.ok ? (domains.data.value ?? []) : []).filter((d) => d.verified).map((d) => ({ value: d.name, label: d.unicodeName ?? d.name }))}
         />
       </Modal>

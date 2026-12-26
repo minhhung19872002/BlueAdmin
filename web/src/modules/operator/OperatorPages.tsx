@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import dayjs, { type Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { Me } from '../../api/me';
@@ -19,7 +19,10 @@ import {
 } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
+import { Loaded } from '../../components/Loaded';
+import { SourceState } from '../../components/SourceState';
 import { formatDate } from '../../lib/format';
+import { pickedDayEnd, pickedDayStart, pickedMoment, toPicker } from '../../lib/pickedDay';
 import { serviceName, statusColor } from '../health/healthFormat';
 import { IncidentDetails, IncidentTable } from '../health/IncidentTable';
 import { SupportTable } from '../support/SupportTable';
@@ -36,13 +39,15 @@ export function OperatorOverviewPage() {
   const navigate = useNavigate();
   const o = useOverview();
   const [renaming, setRenaming] = useState<PlatformTenant | null>(null);
-  if (o.isError) return <ErrorView error={o.error} onRetry={() => void o.refetch()} />;
   const d = o.data;
+  // Read again every minute: one refresh that fails must not take the page, or a dialog open on it, away.
+  if (o.isError && !d) return <ErrorView error={o.error} onRetry={() => void o.refetch()} />;
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
         {t('nav.operator.overview')}
       </Typography.Title>
+      <Loaded query={o} />
       <Row gutter={[16, 16]}>
         {[
           ['openIncidents', '/operator/incidents'],
@@ -51,7 +56,16 @@ export function OperatorOverviewPage() {
           ['openPurchaseRequests', '/operator/support?kind=Commercial'],
         ].map(([k, to]) => (
           <Col key={k} xs={24} sm={12} lg={6}>
-            <Card hoverable onClick={() => navigate(to)} loading={o.isPending}>
+            <Card
+              hoverable
+              role="link"
+              tabIndex={0}
+              onClick={() => navigate(to)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') navigate(to);
+              }}
+              loading={o.isPending}
+            >
               <Statistic title={t(`operator.stat.${k}`)} value={d ? (d[k as keyof typeof d] as number) : 0} />
             </Card>
           </Col>
@@ -76,7 +90,8 @@ export function OperatorOverviewPage() {
       <Typography.Title level={2} className="ba-h3">
         {t('operator.tenants')}
       </Typography.Title>
-      {d && !d.tenants.ok && (
+      {d && !d.tenants.ok && d.tenants.state !== 'AwaitingBlueId' && <SourceState result={d.tenants} systemName={t('systems.ID')} onRetry={() => void o.refetch()} />}
+      {d && !d.tenants.ok && d.tenants.state === 'AwaitingBlueId' && (
         <Typography.Paragraph type="secondary">
           {t('operator.tenantsAwaiting', { request: d.tenants.request ?? '' })}{' '}
           {d.platformAdminUrl && (
@@ -192,8 +207,9 @@ export function OperatorSupportPage({ me }: { me: Me }) {
           <Typography.Text>{t('nudge.waiting')}</Typography.Text>
         </Space>
       </Space>
-      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
-      <SupportTable me={me} operator rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />
+      <Loaded query={list}>
+        <SupportTable me={me} operator rows={list.data ?? []} loading={list.isFetching} onOpen={(r) => navigate(`/operator/support/${r.id}`)} />
+      </Loaded>
       {id && <SupportThread me={me} id={id} operator onClose={() => navigate('/operator/support')} />}
     </div>
   );
@@ -242,8 +258,9 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
           </Button>
         </Space>
       </div>
-      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <Loaded query={list}>
       <IncidentTable me={me} rows={rows} loading={list.isFetching} label={t(`health.${view}`)} service={(v) => t(`systems.${v}`)} showTenants onOpen={(i) => setOpenId(i.id)} />
+      </Loaded>
       <Drawer open={!!shown} size={640} title={shown?.title} onClose={() => setOpenId(null)} destroyOnHidden>
         {shown && (
           <>
@@ -280,7 +297,7 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
                 title: text(v.titleEn, v.titleVi),
                 impact: text(v.impactEn, v.impactVi),
                 affectedTenants: v.affectedTenants?.length ? v.affectedTenants : null,
-                publishAt: v.publishAt ? v.publishAt.toISOString() : null,
+                publishAt: pickedMoment(v.publishAt, me.timeZone),
               })
               .then(() => {
                 setCreating(false);
@@ -300,23 +317,23 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
           <Form.Item name="status" label={t('health.col.status')}>
             <Select options={incidentStatuses.map((s) => ({ value: s, label: t(`health.incidentStatus.${s}`) }))} />
           </Form.Item>
-          <Form.Item name="titleEn" label={t('operator.titleEn')} rules={[{ required: true, message: t('users.required') }]}>
+          <Form.Item name="titleEn" label={t('operator.titleEn')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input maxLength={300} />
           </Form.Item>
           <Form.Item name="titleVi" label={t('operator.titleVi')}>
             <Input maxLength={300} />
           </Form.Item>
-          <Form.Item name="impactEn" label={t('operator.impactEn')} rules={[{ required: true, message: t('users.required') }]}>
-            <Input.TextArea rows={4} maxLength={5000} />
+          <Form.Item name="impactEn" label={t('operator.impactEn')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
+            <Input.TextArea rows={4} maxLength={4000} />
           </Form.Item>
           <Form.Item name="impactVi" label={t('operator.impactVi')}>
-            <Input.TextArea rows={4} maxLength={5000} />
+            <Input.TextArea rows={4} maxLength={4000} />
           </Form.Item>
           <Form.Item name="affectedTenants" label={t('operator.col.tenants')} extra={t('operator.tenantsHelp')}>
             <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
           </Form.Item>
           <Form.Item name="publishAt" label={t('operator.publishAt')}>
-            <DatePicker showTime />
+            <DatePicker showNow={false} showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={actions.create.isPending}>
             {t('operator.publish')}
@@ -330,9 +347,11 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
         cancelText={t('home.cancel')}
         confirmLoading={actions.update.isPending}
         onCancel={() => setUpdating(null)}
+        mask={{ closable: false }}
         onOk={() =>
-          upd.validateFields().then((v) =>
-            actions.update.mutateAsync({ id: updating!.id, status: v.status, text: text(v.en, v.vi) }).then(() => setUpdating(null), fail),
+          upd.validateFields().then(
+            (v) => actions.update.mutateAsync({ id: updating!.id, status: v.status, text: text(v.en, v.vi) }).then(() => setUpdating(null), fail),
+            () => undefined,
           )
         }
       >
@@ -340,11 +359,11 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
           <Form.Item name="status" label={t('health.col.status')}>
             <Select options={incidentStatuses.map((s) => ({ value: s, label: t(`health.incidentStatus.${s}`) }))} />
           </Form.Item>
-          <Form.Item name="en" label={t('operator.updateEn')} rules={[{ required: true, message: t('users.required') }]}>
-            <Input.TextArea rows={3} maxLength={5000} />
+          <Form.Item name="en" label={t('operator.updateEn')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
+            <Input.TextArea rows={3} maxLength={4000} />
           </Form.Item>
           <Form.Item name="vi" label={t('operator.updateVi')}>
-            <Input.TextArea rows={3} maxLength={5000} />
+            <Input.TextArea rows={3} maxLength={4000} />
           </Form.Item>
         </Form>
       </Modal>
@@ -389,14 +408,15 @@ export function OperatorPostsPage({ me }: { me: Me }) {
             services: p.services,
             tags: p.tags,
             audience: p.audience ?? [],
-            actBy: p.actBy ? dayjs(p.actBy) : undefined,
-            rolloutStartAt: p.rolloutStartAt ? dayjs(p.rolloutStartAt) : undefined,
-            rolloutEndAt: p.rolloutEndAt ? dayjs(p.rolloutEndAt) : undefined,
-            publishedAt: dayjs(p.publishedAt),
+            actBy: toPicker(p.actBy, me.timeZone),
+            rolloutStartAt: toPicker(p.rolloutStartAt, me.timeZone),
+            rolloutEndAt: toPicker(p.rolloutEndAt, me.timeZone),
+            publishedAt: toPicker(p.publishedAt, me.timeZone),
           },
     );
     setEditing(p);
   };
+  const was = editing === 'new' ? null : editing;
   const pair = (en: string, vi?: string): Record<string, string> => (vi ? { en, vi } : { en });
   return (
     <div className="ba-page">
@@ -410,7 +430,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
           </Button>
         </Space>
       </div>
-      {list.isError && <ErrorView error={list.error} onRetry={() => void list.refetch()} />}
+      <Loaded query={list}>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<OperatorPost>
         rowKey="id"
@@ -442,7 +462,8 @@ export function OperatorPostsPage({ me }: { me: Me }) {
         ]}
       />
       </div>
-      <Drawer open={editing !== null} size={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
+      </Loaded>
+      <Drawer open={editing !== null} size={720} mask={{ closable: false }} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
         {editing !== null && editing !== 'new' && (
           <div className="ba-command-row">
             <Space className="ba-commands">
@@ -477,22 +498,22 @@ export function OperatorPostsPage({ me }: { me: Me }) {
                   services: v.services ?? [],
                   tags: v.tags ?? [],
                   audience: v.audience?.length ? v.audience : null,
-                  actBy: v.actBy ? v.actBy.toISOString() : null,
-                  rolloutStartAt: v.rolloutStartAt ? v.rolloutStartAt.toISOString() : null,
-                  rolloutEndAt: v.rolloutEndAt ? v.rolloutEndAt.toISOString() : null,
-                  publishedAt: v.publishedAt ? v.publishedAt.toISOString() : null,
+                  actBy: pickedDayEnd(v.actBy, me.timeZone, was?.actBy),
+                  rolloutStartAt: pickedDayStart(v.rolloutStartAt, me.timeZone, was?.rolloutStartAt),
+                  rolloutEndAt: pickedDayEnd(v.rolloutEndAt, me.timeZone, was?.rolloutEndAt),
+                  publishedAt: pickedMoment(v.publishedAt, me.timeZone, was?.publishedAt),
                 },
               })
               .then(() => setEditing(null), fail)
           }
         >
-          <Form.Item name="titleEn" label={t('operator.titleEn')} rules={[{ required: true, message: t('users.required') }]}>
+          <Form.Item name="titleEn" label={t('operator.titleEn')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input maxLength={300} />
           </Form.Item>
           <Form.Item name="titleVi" label={t('operator.titleVi')}>
             <Input maxLength={300} />
           </Form.Item>
-          <Form.Item name="bodyEn" label={t('operator.bodyEn')} rules={[{ required: true, message: t('users.required') }]}>
+          <Form.Item name="bodyEn" label={t('operator.bodyEn')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input.TextArea rows={8} maxLength={20000} />
           </Form.Item>
           <Form.Item name="bodyVi" label={t('operator.bodyVi')}>
@@ -511,16 +532,28 @@ export function OperatorPostsPage({ me }: { me: Me }) {
             <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
           </Form.Item>
           <Form.Item name="actBy" label={t('messages.col.actBy')}>
-            <DatePicker />
+            <DatePicker showNow={false} />
           </Form.Item>
           <Form.Item name="rolloutStartAt" label={t('operator.rolloutStart')} extra={t('operator.rolloutHelp')}>
-            <DatePicker />
+            <DatePicker showNow={false} />
           </Form.Item>
-          <Form.Item name="rolloutEndAt" label={t('operator.rolloutEnd')}>
-            <DatePicker />
+          <Form.Item
+            name="rolloutEndAt"
+            label={t('operator.rolloutEnd')}
+            dependencies={['rolloutStartAt']}
+            rules={[
+              ({ getFieldValue }) => ({
+                validator: (_, end?: Dayjs | null) => {
+                  const start = getFieldValue('rolloutStartAt') as Dayjs | null | undefined;
+                  return !end || (start && !end.isBefore(start, 'day')) ? Promise.resolve() : Promise.reject(new Error(t('error.rollout_invalid')));
+                },
+              }),
+            ]}
+          >
+            <DatePicker showNow={false} />
           </Form.Item>
           <Form.Item name="publishedAt" label={t('operator.publishAt')}>
-            <DatePicker showTime />
+            <DatePicker showNow={false} showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
           </Form.Item>
           <Button type="primary" htmlType="submit" loading={actions.save.isPending}>
             {t('common.save')}

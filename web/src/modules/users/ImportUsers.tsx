@@ -5,9 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { readCommaCsv } from '../../lib/csvInput';
 import { useLicenseOptions, useUserMutations, type ImportIssue, type ImportRow } from '../../api/users';
 import { errorText } from '../../components/Gated';
+import { pickerText } from '../../components/Loaded';
 import { OperationProgress } from './OperationProgress';
 
 const editable = ['userPrincipalName', 'displayName', 'jobTitle', 'department'] as const;
+
+const shownFields = new Set<string>([...editable, 'licenses', 'password']);
 
 /** Most rows of one import (spec 6.2.3), the same for typed rows and a CSV file. */
 const maxRows = 1000;
@@ -86,7 +89,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
           maxCount={1}
           showUploadList={false}
           beforeUpload={(file) => {
-            void readCommaCsv(file).then((csv) => validate({ csv }));
+            void readCommaCsv(file).then((csv) => validate({ csv }), () => setError({ code: 'file_unreadable' }));
             return false;
           }}
         >
@@ -109,6 +112,8 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
               placeholder={t('users.import.commonLicenses')}
               value={commonSkus}
               onChange={setCommonSkus}
+              loading={licenseOptions.isPending}
+              notFoundContent={pickerText(t, licenseOptions)}
               options={(licenseOptions.data?.options ?? []).map((o) => ({ value: o.sku, label: `${o.productName ?? o.product} — ${o.sku}` }))}
             />
             <Button disabled={commonSkus.length === 0} loading={m.validateImport.isPending} onClick={applyCommonLicenses}>
@@ -135,7 +140,20 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
             pagination={{ pageSize: 20 }}
             scroll={{ x: true }}
             columns={[
-              { title: t('users.import.row'), dataIndex: 'row', width: 70 },
+              { title: t('users.import.row'), dataIndex: 'row', width: 70,
+                // Problems in columns this table does not show: named here, or the row could not be found.
+                render: (v: number, r: ImportRow) => (
+                  <Space orientation="vertical" size={0}>
+                    <span>{v}</span>
+                    {issuesOf(r.row)
+                      .filter((i) => !shownFields.has(i.field))
+                      .map((i) => (
+                        <Typography.Text key={`${i.field}:${i.code}`} type="danger">
+                          {t('offboarding.fieldError', { error: t(`error.${i.code}`, { defaultValue: i.code }), field: t(`users.field.${i.field}`, { defaultValue: i.field }) })}
+                        </Typography.Text>
+                      ))}
+                  </Space>
+                ) },
               ...editable.map((f) => ({
                 title: t(`users.import.col.${f}`),
                 key: f,

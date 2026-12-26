@@ -9,6 +9,7 @@ import {
   Modal,
   Select,
   Space,
+  Spin,
   Switch,
   Typography,
 } from "antd";
@@ -19,6 +20,7 @@ import {
   type NotificationSender,
 } from "../../api/products";
 import { errorText } from "../../components/Gated";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 
 /** Organization profile › email notifications from your domain (A-068, like the M365 setting of the same name). */
@@ -29,7 +31,14 @@ export function NotificationSenderCard() {
   const { message } = App.useApp();
   const [editing, setEditing] = useState(false);
   const d = get.data;
-  if (!d) return null;
+  if (!d)
+    return (
+      <Card title={t("settings.sender.title")}>
+        <Loaded query={get}>
+          <Spin />
+        </Loaded>
+      </Card>
+    );
   return (
     <Card title={t("settings.sender.title")}>
       <Space orientation="vertical" className="ba-full">
@@ -117,7 +126,8 @@ function EditSender({
     displayName?: string;
   }>();
   const submit = async () => {
-    const v = own ? await form.validateFields() : null;
+    const v = own ? await form.validateFields().catch(() => null) : null;
+    if (own && !v) return;
     save
       .mutateAsync(
         v
@@ -142,6 +152,7 @@ function EditSender({
       onCancel={onClose}
       onOk={() => void submit()}
       okText={t("common.save")}
+      okButtonProps={{ disabled: own && !d.domains.ok }}
       confirmLoading={save.isPending}
     >
       <Space orientation="vertical" className="ba-full">
@@ -173,6 +184,11 @@ function EditSender({
                     whitespace: true,
                     message: t("settings.sender.localRule"),
                   },
+                  {
+                    // The server's rule: letters and digits, with . _ + - between them.
+                    pattern: /^\s*[A-Za-z0-9]([A-Za-z0-9._+-]{0,62}[A-Za-z0-9])?\s*$/,
+                    message: t("settings.sender.localFormat"),
+                  },
                 ]}
               >
                 <Input />
@@ -192,9 +208,8 @@ function EditSender({
               <Form.Item
                 name="displayName"
                 label={t("settings.sender.name")}
-                rules={[{ max: 64 }]}
               >
-                <Input />
+                <Input maxLength={64} />
               </Form.Item>
               <Typography.Paragraph type="secondary">
                 {t("settings.sender.editHelp")}
@@ -203,7 +218,7 @@ function EditSender({
           ) : (
             <SourceState
               result={d.domains}
-              systemName="BlueID"
+              systemName={t("systems.ID")}
               onRetry={() => void get.refetch()}
             />
           ))}

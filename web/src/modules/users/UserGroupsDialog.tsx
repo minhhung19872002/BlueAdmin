@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useGroupMembers, useGroups } from '../../api/groups';
 import type { DirectoryGroup } from '../../api/users';
 import { errorText } from '../../components/Gated';
+import { pickerText } from '../../components/Loaded';
 
 /**
  * One person's groups from their panel (as "Manage groups" in the Microsoft 365 admin center): add them to a group or take them
@@ -16,7 +17,7 @@ export function UserGroupsDialog({ userId, userName, groups, onClose }: { userId
   const qc = useQueryClient();
   const members = useGroupMembers();
   const [search, setSearch] = useState('');
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState<{ id: string; name: string }>();
   const found = useGroups('', search, null);
   const current = new Set(groups.map((g) => g.id));
   const list = found.data?.groups.ok ? (found.data.groups.value ?? []) : [];
@@ -27,12 +28,11 @@ export function UserGroupsDialog({ userId, userName, groups, onClose }: { userId
 
   const add = async () => {
     if (!picked) return;
-    const name = list.find((g) => g.id === picked)?.displayName ?? picked;
     try {
-      await members.add.mutateAsync({ groupId: picked, type: 'user', id: userId });
+      await members.add.mutateAsync({ groupId: picked.id, type: 'user', id: userId });
       setPicked(undefined);
       refresh();
-      void message.success(t('users.panel.groupAdded', { group: name }));
+      void message.success(t('users.panel.groupAdded', { group: picked.name }));
     } catch (e) {
       void message.error(errorText(t, e));
     }
@@ -57,13 +57,14 @@ export function UserGroupsDialog({ userId, userName, groups, onClose }: { userId
             className="ba-full"
             aria-label={t('users.panel.findGroup')}
             placeholder={t('users.panel.findGroup')}
-            value={picked}
-            onChange={setPicked}
+            value={picked?.id}
+            // The name is kept with the choice: the list changes once the search box is empty again.
+            onChange={(id: string) => setPicked({ id, name: list.find((g) => g.id === id)?.displayName ?? id })}
             onSearch={setSearch}
             filterOption={false}
             loading={found.isFetching}
             options={options}
-            notFoundContent={found.isFetching ? undefined : t('common.none')}
+            notFoundContent={pickerText(t, found, found.data?.groups.ok)}
           />
           <Button type="primary" disabled={!picked} loading={members.add.isPending} onClick={() => void add()}>
             {t('users.panel.addToGroup')}

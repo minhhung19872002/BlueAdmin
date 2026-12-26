@@ -24,13 +24,34 @@ export function keepDraft(d: AddUserDraft, now = Date.now()): void {
   }
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+const isOptionalText = (v: unknown) => v === undefined || v === null || typeof v === 'string';
+
+/** What an older version, or anything else, left there must not break the wizard. */
+function isDraft(v: unknown): v is AddUserDraft {
+  if (!isRecord(v) || !isRecord(v.basics) || !isRecord(v.profile)) return false;
+  const b = v.basics;
+  return (
+    [b.displayName, b.userNameLocalPart, b.domain].every((x) => typeof x === 'string') &&
+    isOptionalText(b.givenName) &&
+    isOptionalText(b.familyName) &&
+    (b.passwordMode === 'auto' || b.passwordMode === 'manual') &&
+    typeof b.forceChange === 'boolean' &&
+    isTexts(v.licenses) &&
+    isTexts(v.roles) &&
+    (v.plansOff === undefined || (isRecord(v.plansOff) && Object.values(v.plansOff).every(isTexts))) &&
+    Object.values(v.profile).every(isOptionalText)
+  );
+}
+
 /** Reads the draft; it is used once. */
 export function readDraft(now = Date.now()): AddUserDraft | undefined {
   try {
     const raw = sessionStorage.getItem(KEY);
     if (!raw) return undefined;
-    const v = JSON.parse(raw) as { at: number; draft: AddUserDraft };
-    return now - v.at <= MAX_AGE ? v.draft : undefined;
+    const v = JSON.parse(raw) as { at?: unknown; draft?: unknown } | null;
+    return v && typeof v.at === 'number' && now - v.at <= MAX_AGE && isDraft(v.draft) ? v.draft : undefined;
   } catch {
     return undefined;
   }

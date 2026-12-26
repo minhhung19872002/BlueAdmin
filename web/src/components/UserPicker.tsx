@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { http } from '../api/client';
 import type { UserList } from '../api/users';
+import { pickerText } from './Loaded';
 
 export interface UserOption {
   value: string;
@@ -35,7 +36,7 @@ export function UserPicker(props: {
   });
   const fresh = (found.data?.users.value ?? []).map((u) => ({ value: u.id, label: `${u.displayName} (${u.userPrincipalName})` }));
   // Chosen people are not put back in the list: Enter on the first option would take them out again.
-  const options: UserOption[] = [...(props.initialOptions ?? []), ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
+  const options: UserOption[] = [...(props.initialOptions ?? []).map((o) => ({ ...o, label: known[o.value] ?? o.label })), ...fresh].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i);
   return (
     <Select
       showSearch
@@ -58,7 +59,7 @@ export function UserPicker(props: {
         } else props.onChange(v);
       }}
       loading={found.isFetching}
-      notFoundContent={search.length < 2 ? t('common.typeToSearch') : t('common.noResults')}
+      notFoundContent={search.length < 2 ? t('common.typeToSearch') : pickerText(t, found, found.data?.users.ok)}
       options={options}
     />
   );

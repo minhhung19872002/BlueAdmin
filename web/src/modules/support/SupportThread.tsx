@@ -17,13 +17,15 @@ const statuses = ['New', 'InProgress', 'WaitingCustomer', 'Resolved', 'Closed'];
 /** One support request with its thread (spec 6.10); the operator desk (spec 7) adds assignment, status, severity and a BlueID support session. */
 export function SupportThread({ me, id, operator, onClose }: { me: Me; id: string; operator: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const request = useSupportRequest(operator, id);
   const a = useSupportActions(operator);
   const [body, setBody] = useState('');
   const r = request.data;
   const fail = (e: unknown) => void message.error(errorText(t, e));
   const closed = r?.status === 'Closed';
+  // Reading requests (global reader) does not include answering, attaching or closing them.
+  const canWrite = !closed && (operator || can(me, 'SupportWrite'));
 
   const send = () =>
     a.reply.mutateAsync({ id, body }).then(
@@ -32,9 +34,9 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
     );
 
   return (
-    <Drawer open size={760} onClose={onClose} title={r ? `${r.number} · ${r.title}` : t('app.loading')}>
+    <Drawer open size={760} onClose={onClose} title={r ? `${r.number} · ${r.title}` : t(request.isError ? 'error.title' : 'app.loading')}>
       {request.isPending && <Spin />}
-      {request.isError && <ErrorView error={request.error} />}
+      {request.isError && <ErrorView error={request.error} onRetry={() => void request.refetch()} />}
       {r && (
         <Space orientation="vertical" className="ba-full" size="middle">
           <Space wrap>
@@ -72,7 +74,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
                 {`${f.fileName} (${formatBytes(f.size, me.locale)})`}
               </Typography.Link>
             ))}
-            {!closed && (
+            {canWrite && (
               <Upload
                 showUploadList={false}
                 customRequest={({ file, onSuccess, onError }) => {
@@ -102,16 +104,27 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
               <Typography.Paragraph className="ba-pre">{m.body}</Typography.Paragraph>
             </div>
           ))}
-          {!closed && (
+          {canWrite && (
             <Space orientation="vertical" className="ba-full">
               <Input.TextArea rows={4} maxLength={10000} value={body} onChange={(e) => setBody(e.target.value)} aria-label={t('support.reply')} placeholder={t('support.reply')} />
               <Space wrap>
                 <Button type="primary" disabled={!body.trim()} loading={a.reply.isPending} onClick={() => void send()}>
                   {t('support.send')}
                 </Button>
-                {!operator && r.status !== 'Resolved' && can(me, 'SupportWrite') && <NudgeButton id={id} />}
+                {!operator && r.status !== 'Resolved' && <NudgeButton id={id} />}
                 {!operator && (
-                  <Button onClick={() => void a.close.mutateAsync(id).catch(fail)} loading={a.close.isPending}>
+                  <Button
+                    loading={a.close.isPending}
+                    onClick={() =>
+                      void modal.confirm({
+                        title: t('support.closeTitle', { number: r.number }),
+                        content: t('support.closeBody'),
+                        okText: t('support.close'),
+                        cancelText: t('home.cancel'),
+                        onOk: () => a.close.mutateAsync(id).then(() => undefined, fail),
+                      })
+                    }
+                  >
                     {t('support.close')}
                   </Button>
                 )}

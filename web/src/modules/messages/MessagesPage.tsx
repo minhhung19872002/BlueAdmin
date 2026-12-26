@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { App, Button, Checkbox, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
 import { DownOutlined, InboxOutlined, LinkOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined, UpOutlined } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { can, type Me } from '../../api/me';
 import { useMonthlyActiveUsers } from '../../api/insights';
 import { useDigestPrefs, usePost, usePostActions, usePosts, useSaveDigestPrefs, type Post } from '../../api/service';
+import { Loaded } from '../../components/Loaded';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 import { Fact, Facts } from '../../components/Facts';
 import { useLabelledSelection } from '../../components/labelledSelection';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
+import { keep } from '../../lib/hiddenColumns';
 import { savedColumns } from '../../lib/savedColumns';
 
 const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
@@ -32,6 +35,7 @@ export function MessagesPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { id } = useParams();
   const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '', sort: '', descending: false });
   const [selected, setSelected] = useState<string[]>([]);
@@ -46,7 +50,18 @@ export function MessagesPage({ me }: { me: Me }) {
     if (beyond) setF((was) => ({ ...was, skip: Math.max(0, Math.ceil(total / 50) - 1) * 50 }));
   }, [beyond, total]);
   const actions = usePostActions();
-  const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch, skip: 0 });
+  // Opening a post marks it read at the server: the list and the bell say so once the pane is closed (not before: "Unread" keeps its place for the next one).
+  const closePost = () => {
+    void qc.invalidateQueries({ queryKey: ['posts'] });
+    void qc.invalidateQueries({ queryKey: ['notifications'] });
+    navigate('/messages');
+  };
+  // What is chosen is what is on screen: another list starts without a choice.
+  const show = (next: typeof f) => {
+    setSelected([]);
+    setF(next);
+  };
+  const set = (patch: Partial<typeof f>) => show({ ...f, ...patch, skip: 0 });
   const bulk = (b: { read?: boolean; archived?: boolean }) =>
     actions.state.mutateAsync({ ids: selected, ...b }).then(
       () => setSelected([]),
@@ -109,7 +124,7 @@ export function MessagesPage({ me }: { me: Me }) {
               onChange={(v) => {
                 const next = optionalColumns.filter((c) => (v as string[]).includes(c));
                 setColumns(next);
-                localStorage.setItem(COLUMNS_KEY, JSON.stringify(next));
+                keep(COLUMNS_KEY, next);
               }}
               options={optionalColumns.map((c) => ({ value: c, label: t(`messages.col.${c}`) }))}
             />
@@ -139,7 +154,7 @@ export function MessagesPage({ me }: { me: Me }) {
           {f.view === 'archived' ? <Button onClick={() => void bulk({ archived: false })}>{t('messages.unarchive')}</Button> : <Button onClick={() => void bulk({ archived: true })}>{t('messages.archive')}</Button>}
         </Space>
       )}
-      {posts.isError && <ErrorView error={posts.error} onRetry={() => void posts.refetch()} />}
+      <Loaded query={posts}>
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<Post>
         rowKey="id"
@@ -150,12 +165,13 @@ export function MessagesPage({ me }: { me: Me }) {
         onChange={(page, _filters, sorting, extra) => {
           const s = Array.isArray(sorting) ? sorting[0] : sorting;
           if (extra.action === 'sort') set({ sort: s?.order ? String(s.columnKey) : '', descending: s?.order === 'descend' });
-          else setF({ ...f, skip: ((page.current ?? 1) - 1) * 50 });
+          else show({ ...f, skip: ((page.current ?? 1) - 1) * 50 });
         }}
         columns={tableColumns}
       />
       </div>
-      {id && <PostDrawer key={id} me={me} id={id} list={(posts.data?.items ?? []).map((p) => p.id)} onGo={(to) => navigate(`/messages/${to}`)} onClose={() => navigate('/messages')} />}
+      </Loaded>
+      {id && <PostDrawer key={id} me={me} id={id} list={(posts.data?.items ?? []).map((p) => p.id)} onGo={(to) => navigate(`/messages/${to}`)} onClose={closePost} />}
       {prefsOpen && <DigestPrefsModal onClose={() => setPrefsOpen(false)} />}
     </div>
   );
@@ -183,7 +199,7 @@ function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list:
       open
       size={720}
       onClose={onClose}
-      title={p?.title ?? t('app.loading')}
+      title={p?.title ?? t(post.isError ? 'error.title' : 'app.loading')}
       extra={
         at >= 0 && (
           <Space>
@@ -194,7 +210,7 @@ function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list:
       }
     >
       {post.isPending && <Spin />}
-      {post.isError && <ErrorView error={post.error} />}
+      {post.isError && <ErrorView error={post.error} onRetry={() => void post.refetch()} />}
       {p && (
         <Space orientation="vertical" className="ba-full">
           <div className="ba-command-row">
@@ -277,10 +293,12 @@ function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list:
             actions.share.mutateAsync({ id, emails: v.emails, note: v.note, copyToMe: v.copyToMe }).then(
               () => {
                 setShare(false);
+                form.resetFields();
                 void message.success(t('messages.shared'));
               },
               (e: unknown) => void message.error(errorText(t, e)),
             ),
+            () => undefined,
           )
         }
       >
@@ -324,6 +342,7 @@ function DigestPrefsModal({ onClose }: { onClose: () => void }) {
             () => onClose(),
             (e: unknown) => void message.error(errorText(t, e)),
           ),
+          () => undefined,
         )
       }
     >

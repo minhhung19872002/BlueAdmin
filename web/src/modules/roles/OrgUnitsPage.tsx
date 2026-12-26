@@ -24,6 +24,7 @@ import {
   useOrgUnits,
   type OrgUnitRow,
 } from "../../api/orgUnits";
+import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { GroupPicker } from "../../components/GroupPicker";
@@ -72,6 +73,8 @@ export function OrgUnitsPage({ me }: { me: Me }) {
           onRetry={() => void list.refetch()}
         />
       )}
+      <Loaded query={list}>
+      {(!list.data || list.data.units.ok) && (
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
       <Table<OrgUnitRow>
         rowKey="id"
@@ -96,6 +99,8 @@ export function OrgUnitsPage({ me }: { me: Me }) {
         ]}
       />
       </div>
+      )}
+      </Loaded>
       {adding && (
         <Modal
           open
@@ -202,6 +207,7 @@ function OrgUnitDrawer({
       destroyOnHidden
       loading={d.isPending}
     >
+      <Loaded query={d} />
       {data && (
         <>
           {canEdit && (
@@ -212,16 +218,24 @@ function OrgUnitDrawer({
                 name: data.unit.name,
                 parentId: data.unit.parentId ?? ROOT,
               }}
-              onFinish={(v: { name: string; parentId: string }) =>
+              onFinish={(v: { name: string; parentId: string }) => {
+                const name = v.name.trim();
+                const renamed = name !== data.unit.name;
+                // Sent only when changed: the unit may have moved since this was read.
+                const moved = v.parentId !== (data.unit.parentId ?? ROOT);
+                if (!renamed && !moved) {
+                  void message.info(t("error.no_changes"));
+                  return;
+                }
                 void m.update
                   .mutateAsync({
                     id,
-                    name: v.name === data.unit.name ? undefined : v.name,
-                    parentId: v.parentId === ROOT ? null : v.parentId,
-                    moveToRoot: v.parentId === ROOT,
+                    name: renamed ? name : undefined,
+                    parentId: moved && v.parentId !== ROOT ? v.parentId : null,
+                    moveToRoot: moved && v.parentId === ROOT,
                   })
-                  .then(() => void message.success(t("orgUnits.saved")), fail)
-              }
+                  .then(() => void message.success(t("orgUnits.saved")), fail);
+              }}
             >
               <Form.Item
                 name="name"
@@ -272,7 +286,7 @@ function OrgUnitDrawer({
             {t("orgUnits.members")}
           </Typography.Title>
           {!data.members.ok && (
-            <SourceState result={data.members} systemName={t("systems.ID")} />
+            <SourceState result={data.members} systemName={t("systems.ID")} onRetry={() => void d.refetch()} />
           )}
           {canEdit && (
             <Space.Compact block className="ba-gap">
@@ -296,6 +310,7 @@ function OrgUnitDrawer({
               </Button>
             </Space.Compact>
           )}
+          {data.members.ok && (
           <List
             dataSource={data.members.value ?? []}
             locale={{ emptyText: t("orgUnits.noMembers") }}
@@ -304,21 +319,26 @@ function OrgUnitDrawer({
                 actions={
                   canEdit
                     ? [
-                        <Button
+                        <Popconfirm
                           key="remove"
-                          type="link"
-                          danger
-                          aria-label={t("orgUnits.removeName", {
-                            name: p.displayName,
-                          })}
-                          onClick={() =>
-                            void m.members
-                              .mutateAsync({ id, remove: [p.id] })
-                              .catch(fail)
+                          title={t("orgUnits.removeConfirm", { name: p.displayName })}
+                          okText={t("orgUnits.remove")}
+                          cancelText={t("home.cancel")}
+                          okButtonProps={{ danger: true }}
+                          onConfirm={() =>
+                            m.members.mutateAsync({ id, remove: [p.id] }).catch(fail)
                           }
                         >
-                          {t("orgUnits.remove")}
-                        </Button>,
+                          <Button
+                            type="link"
+                            danger
+                            aria-label={t("orgUnits.removeName", {
+                              name: p.displayName,
+                            })}
+                          >
+                            {t("orgUnits.remove")}
+                          </Button>
+                        </Popconfirm>,
                       ]
                     : []
                 }
@@ -330,6 +350,7 @@ function OrgUnitDrawer({
               </List.Item>
             )}
           />
+          )}
           {data.membersNextCursor && (
             <Typography.Text type="secondary">
               {t("orgUnits.moreMembers")}
@@ -343,7 +364,7 @@ function OrgUnitDrawer({
             {t("orgUnits.groupsHelp")}
           </Typography.Paragraph>
           {!data.groups.ok && (
-            <SourceState result={data.groups} systemName={t("systems.ID")} />
+            <SourceState result={data.groups} systemName={t("systems.ID")} onRetry={() => void d.refetch()} />
           )}
           {data.canEditGroups && (
             <Space.Compact block className="ba-gap">
@@ -375,21 +396,26 @@ function OrgUnitDrawer({
                   actions={
                     data.canEditGroups
                       ? [
-                          <Button
+                          <Popconfirm
                             key="remove"
-                            type="link"
-                            danger
-                            aria-label={t("orgUnits.removeName", {
-                              name: g.displayName,
-                            })}
-                            onClick={() =>
-                              void m.groups
-                                .mutateAsync({ id, remove: [g.id] })
-                                .catch(fail)
+                            title={t("orgUnits.removeConfirm", { name: g.displayName })}
+                            okText={t("orgUnits.remove")}
+                            cancelText={t("home.cancel")}
+                            okButtonProps={{ danger: true }}
+                            onConfirm={() =>
+                              m.groups.mutateAsync({ id, remove: [g.id] }).catch(fail)
                             }
                           >
-                            {t("orgUnits.remove")}
-                          </Button>,
+                            <Button
+                              type="link"
+                              danger
+                              aria-label={t("orgUnits.removeName", {
+                                name: g.displayName,
+                              })}
+                            >
+                              {t("orgUnits.remove")}
+                            </Button>
+                          </Popconfirm>,
                         ]
                       : []
                   }
@@ -412,7 +438,7 @@ function OrgUnitDrawer({
             {t("orgUnits.adminsHelp")}
           </Typography.Paragraph>
           {!data.admins.ok && (
-            <SourceState result={data.admins} systemName={t("systems.ID")} />
+            <SourceState result={data.admins} systemName={t("systems.ID")} onRetry={() => void d.refetch()} />
           )}
           {canAssignRoles && data.scopableRoles.length > 0 && (
             <Space wrap className="ba-gap">
@@ -448,6 +474,7 @@ function OrgUnitDrawer({
               </Button>
             </Space>
           )}
+          {data.admins.ok && (
           <List
             dataSource={data.admins.value ?? []}
             locale={{ emptyText: t("orgUnits.noAdmins") }}
@@ -456,21 +483,26 @@ function OrgUnitDrawer({
                 actions={
                   canAssignRoles
                     ? [
-                        <Button
+                        <Popconfirm
                           key="remove"
-                          type="link"
-                          danger
-                          aria-label={t("orgUnits.removeName", {
-                            name: a.userPrincipalName ?? a.userId,
-                          })}
-                          onClick={() =>
-                            void m.removeAdmin
-                              .mutateAsync(a.assignmentId)
-                              .catch(fail)
+                          title={t("roles.removeTitle", { role: roleName(a.role), name: a.userPrincipalName ?? a.userId })}
+                          okText={t("orgUnits.remove")}
+                          cancelText={t("home.cancel")}
+                          okButtonProps={{ danger: true }}
+                          onConfirm={() =>
+                            m.removeAdmin.mutateAsync(a.assignmentId).catch(fail)
                           }
                         >
-                          {t("orgUnits.remove")}
-                        </Button>,
+                          <Button
+                            type="link"
+                            danger
+                            aria-label={t("orgUnits.removeName", {
+                              name: a.userPrincipalName ?? a.userId,
+                            })}
+                          >
+                            {t("orgUnits.remove")}
+                          </Button>
+                        </Popconfirm>,
                       ]
                     : []
                 }
@@ -482,6 +514,7 @@ function OrgUnitDrawer({
               </List.Item>
             )}
           />
+          )}
         </>
       )}
     </Drawer>
