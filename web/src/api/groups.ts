@@ -118,8 +118,14 @@ export function useGroups(type: string, search: string, cursor: string | null, o
   return useQuery({ queryKey: ['groups', type, search, cursor, ownerless], queryFn: ({ signal }) => http.get<GroupList>(`/api/groups?${q.toString()}`, signal), placeholderData: keepPreviousData });
 }
 
-export function useGroup(id: string | null) {
-  return useQuery({ queryKey: ['group', id], queryFn: ({ signal }) => http.get<GroupDetail>(`/api/groups/${encodeURIComponent(id!)}`, signal), enabled: !!id });
+/** One group; `membersCursor` turns the page of its members, the one before stays on screen meanwhile. */
+export function useGroup(id: string | null, membersCursor: string | null = null) {
+  return useQuery({
+    queryKey: membersCursor ? ['group', id, membersCursor] : ['group', id],
+    queryFn: ({ signal }) => http.get<GroupDetail>(`/api/groups/${encodeURIComponent(id!)}${membersCursor ? `?membersCursor=${encodeURIComponent(membersCursor)}` : ''}`, signal),
+    enabled: !!id,
+    placeholderData: (before, query) => (query?.queryKey[1] === id ? before : undefined),
+  });
 }
 
 export function useGroupMembers() {

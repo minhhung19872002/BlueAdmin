@@ -204,7 +204,7 @@ export function useDomainAdmin() {
   };
   const d = (name: string) => `/api/domains/${encodeURIComponent(name)}`;
   return {
-    add: useMutation({ mutationFn: (v: { domain: string; supportedServices: string[] }) => http.post<Domain>('/api/domains', v), onSuccess: done }),
+    add: useMutation({ mutationFn: (v: { domain: string; supportedServices: string[]; confirmMixedScript?: boolean }) => http.post<Domain>('/api/domains', v), onSuccess: done }),
     verify: useMutation({ mutationFn: (name: string) => http.post<Domain>(`${d(name)}/verify`), onSuccess: done }),
     services: useMutation({ mutationFn: (v: { name: string; services: string[] }) => http.patch<Domain>(d(v.name), { supportedServices: v.services }), onSuccess: done }),
     setDefault: useMutation({ mutationFn: (name: string) => http.post<Domain>(`${d(name)}/default`), onSuccess: done }),

@@ -1182,7 +1182,6 @@
     "unitNotice": "Your admin role covers only the groups of: {{units}}.",
     "exportOwnerless": "The export lists every group, with or without an owner. Turn off \"Only groups without an owner\" to export.",
     "removeOwnerConfirm": "Remove {{name}} as an owner of the group?",
-    "moreMembers": "Only the first {{count}} members are shown.",
     "removeLicenseTitle": "Take {{license}} away from {{name}}?",
     "removeLicenseBody": "Every member who has this license only through the group loses it and the apps it gives."
   },
@@ -1563,7 +1562,10 @@
       "fallbackHelp": "This is the fallback domain. Your organization always keeps it; to remove it, make another platform domain the fallback first.",
       "removeDefaultBody": "This is the default domain. {{fallback}} becomes the default instead. A domain still used by people or addresses can't be removed.",
       "dns": "The platform runs the DNS of this domain. If a product needs a record below, ask the platform operator."
-    }
+    },
+    "mixedScript": "This name mixes letters of different alphabets, so it can be mistaken for another domain. Check every letter.",
+    "mixedScriptConfirm": "The name is right; add it",
+    "mixedScriptRule": "Confirm the name first"
   },
   "setup": {
     "progress": "{{done}} of {{total}}",
@@ -2211,7 +2213,7 @@
     "services": "Services",
     "tenants": "Organizations",
     "tenantsAwaiting": "The organization list needs BlueID request {{request}}.",
-    "tenantsHelp": "Organization IDs. Leave empty for all.",
+    "tenantsHelp": "Choose organizations by name, or type an organization ID. Leave empty for all.",
     "titleEn": "Title (English)",
     "titleVi": "Title (Vietnamese)",
     "updateEn": "Update (English)",
@@ -2490,7 +2492,6 @@
     "noMembers": "No people in this unit",
     "remove": "Remove",
     "removeName": "Remove {{name}}",
-    "moreMembers": "Only the first 100 people are shown.",
     "admins": "Admins of this unit",
     "adminsHelp": "Their role covers only the people and groups of this unit.",
     "role": "Role",

@@ -1,4 +1,5 @@
 import { recordValue, withService } from '../lib/dnsRecord';
+import { mixesScripts } from '../lib/scripts';
 import { savedColumns } from '../lib/savedColumns';
 
 describe('saved columns', () => {
@@ -28,5 +29,12 @@ describe('DNS records of a domain', () => {
     expect(withService(['email', 'chat'], 'email', false)).toEqual(['chat']);
     expect(withService(['chat'], 'email', true)).toEqual(['chat', 'email']);
     expect(withService(null, 'email', true)).toEqual(['email']);
+  });
+});
+
+describe('domain names in two alphabets', () => {
+  it('asks only when one label mixes them', () => {
+    expect(['contoso.vn', 'ví-dụ.vn', 'пример.com', 'shop-24.example', ''].some(mixesScripts)).toBe(false);
+    expect(['\u0430pple.com', 'www.g\u03bfogle.test'].every(mixesScripts)).toBe(true);
   });
 });

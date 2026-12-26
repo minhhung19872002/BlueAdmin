@@ -18,6 +18,7 @@ import {
   type PlatformTenant,
 } from '../../api/service';
 import { ErrorView } from '../../components/Pages';
+import { TenantList, TenantPicker } from './Tenants';
 import { errorText } from '../../components/Gated';
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
@@ -330,7 +331,7 @@ export function OperatorIncidentsPage({ me }: { me: Me }) {
             <Input.TextArea rows={4} maxLength={4000} />
           </Form.Item>
           <Form.Item name="affectedTenants" label={t('operator.col.tenants')} extra={t('operator.tenantsHelp')}>
-            <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
+            <TenantPicker />
           </Form.Item>
           <Form.Item name="publishAt" label={t('operator.publishAt')}>
             <DatePicker showNow={false} showTime={{ format: 'HH:mm' }} format="YYYY-MM-DD HH:mm" />
@@ -447,7 +448,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
             ),
           },
           { title: t('messages.col.category'), dataIndex: 'category', render: (v: string) => t(`messages.categories.${v}`) },
-          { title: t('operator.col.tenants'), dataIndex: 'audience', render: (v: string[] | null) => (v && v.length ? v.join(', ') : t('operator.allTenants')) },
+          { title: t('operator.col.tenants'), dataIndex: 'audience', render: (v: string[] | null) => <TenantList ids={v} /> },
           { title: t('operator.col.helpful'), key: 'helpful', render: (_, r) => t('operator.helpfulCounts', { yes: r.helpful, no: r.notHelpful }) },
           {
             title: t('messages.col.published'),
@@ -529,7 +530,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
             <Select mode="multiple" options={tags.map((c) => ({ value: c, label: t(`messages.tags.${c}`) }))} />
           </Form.Item>
           <Form.Item name="audience" label={t('operator.col.tenants')} extra={t('operator.tenantsHelp')}>
-            <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
+            <TenantPicker />
           </Form.Item>
           <Form.Item name="actBy" label={t('messages.col.actBy')}>
             <DatePicker showNow={false} />
