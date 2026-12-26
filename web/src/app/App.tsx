@@ -6,7 +6,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { useTranslation } from "react-i18next";
 import { canInUnits, useMe } from "../api/me";
 import { OfflineNotice } from "../components/InstallApp";
-import { applyLocale, normalizeLocale } from "../i18n";
+import i18next, { normalizeLocale } from "../i18n";
+import { forgetOtherLanguage } from "../lib/otherLanguage";
 import { cssVars, themeFor } from "../theme/theme";
 import type { Mode } from "../theme/tokens";
 import { AppShell } from "../components/AppShell";
@@ -222,6 +223,8 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryRead, refetchOnWindowFocus: false } },
 });
 
+i18next.on("languageChanged", () => forgetOtherLanguage(queryClient));
+
 function initialMode(): Mode {
   const saved = localStorage.getItem("ba-mode");
   if (saved === "dark" || saved === "light") return saved;
@@ -234,9 +237,6 @@ function SignedInApp() {
   const me = useMe();
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  useEffect(() => {
-    if (me.data) void applyLocale(me.data.locale);
-  }, [me.data]);
 
   if (me.isPending)
     return <Spin size="large" tip={t("app.loading")} fullscreen />;
@@ -450,6 +450,7 @@ export function App() {
         theme={themeFor(mode)}
         locale={antdLocales[lng]}
         direction={i18n.dir(lng)}
+        drawer={{ closable: { placement: 'end' } }}
       >
         <AntApp>
           <QueryClientProvider client={queryClient}>

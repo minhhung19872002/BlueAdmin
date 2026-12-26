@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
-import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, DiffOutlined, UserAddOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
 import { useRoleAdmin, useRoles, type ProductRole, type Role, type RoleHolder } from '../../api/groups';
@@ -154,14 +154,14 @@ export function RolesPage() {
           />
           <div className="ba-command-row">
           <Space wrap size={4} className="ba-toolbar ba-commands">
-            <GatedButton type="primary" capability={d.assign} onClick={() => setAssigning({})}>
+            <GatedButton type="primary" icon={<UserAddOutlined aria-hidden />} capability={d.assign} onClick={() => setAssigning({})}>
               {t('roles.assign')}
             </GatedButton>
             <ExportButton href="/api/roles/export">
               {t('roles.export')}
             </ExportButton>
             {tab === 'blueid' && (
-              <Button disabled={comparing.length < 2} onClick={() => setShowCompare(true)}>
+              <Button icon={<DiffOutlined aria-hidden />} disabled={comparing.length < 2} onClick={() => setShowCompare(true)}>
                 {t('roles.compare.button', { count: comparing.length })}
               </Button>
             )}

@@ -47,8 +47,10 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
       {user.isError && <ErrorView error={user.error} onRetry={() => void user.refetch()} />}
       {d && (
         <>
-          <Space wrap className="ba-gap">
+          <div className="ba-person">
             <UserPhoto me={me} user={d.user} />
+            <div className="ba-person-about">
+            <Space wrap>
             <Typography.Text type="secondary">{d.user.userPrincipalName}</Typography.Text>
             {/* A room or shared mailbox never signs in. */}
             {d.user.accountType === 'RESOURCE' ? null : d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
@@ -59,8 +61,10 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 {t(marked ? 'users.priority.remove' : 'users.priority.add')}
               </Button>
             )}
-          </Space>
-          <UserActions me={me} detail={d} onDeleted={onClose} />
+            </Space>
+              <UserActions me={me} detail={d} onDeleted={onClose} />
+            </div>
+          </div>
           <FittingTabs
             label={t('users.panel.section')}
             activeKey={section}

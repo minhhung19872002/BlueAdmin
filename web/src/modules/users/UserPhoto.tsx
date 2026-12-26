@@ -44,17 +44,17 @@ export function UserPhoto({ me, user }: { me: Me; user: DirectoryUser }) {
     }
   };
   return (
-    <>
+    <div className="ba-person-photo">
       {user.photo ? (
         <Avatar
-          size={48}
+          size={72}
           // The etag is only there so that a new picture gets a new address.
           src={`/api/users/${encodeURIComponent(user.id)}/photo?v=${encodeURIComponent(user.photo.etag ?? '')}`}
           alt={t('users.photo.alt', { name: user.displayName })}
           icon={<UserOutlined />}
         />
       ) : (
-        <Avatar size={48} icon={<UserOutlined />} aria-hidden />
+        <Avatar size={72} icon={<UserOutlined />} aria-hidden />
       )}
       {canChange && (
         <Upload
@@ -75,6 +75,6 @@ export function UserPhoto({ me, user }: { me: Me; user: DirectoryUser }) {
           {t('users.photo.remove')}
         </Button>
       )}
-    </>
+    </div>
   );
 }

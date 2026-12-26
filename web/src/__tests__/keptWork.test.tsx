@@ -308,7 +308,7 @@ describe('what is typed survives a fresh sign-in', () => {
     let fresh = false;
     const writes = serve((method, url) => (method !== 'GET' ? (fresh ? [200, {}] : reauth) : url.startsWith('/api/users?') ? [200, { users: ok([zoe]) }] : [200, roles]));
     open(<RolesPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Assign a role' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Assign a role$/ }));
     let form = within(await screen.findByRole('dialog'));
     await pick(form.getByRole('combobox', { name: 'Role' }), 'Help', 'Helpdesk administrator');
     await pick(form.getByRole('combobox', { name: 'Person' }), 'zo', zoeText);

@@ -1,32 +1,40 @@
 import { AdminSearch } from './AdminSearch';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, App, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Switch, Tooltip, Typography, type MenuProps } from 'antd';
+import { Alert, App, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Tooltip, Typography, type MenuProps } from 'antd';
 import {
   AppstoreOutlined,
   BarChartOutlined,
   BulbOutlined,
+  ContainerOutlined,
   CreditCardOutlined,
   CustomerServiceOutlined,
   HeartOutlined,
   HomeOutlined,
+  EditOutlined,
+  EllipsisOutlined,
   IdcardOutlined,
   MenuOutlined,
+  MoonOutlined,
   PushpinFilled,
   PushpinOutlined,
   SafetyOutlined,
   SecurityScanOutlined,
   SearchOutlined,
   SettingOutlined,
+  ShopOutlined,
+  SunOutlined,
   TeamOutlined,
   ToolOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useSavePrefs, type Me, type NavItem, type Prefs } from '../api/me';
+import { can, useSavePrefs, type Me, type NavItem, type Prefs } from '../api/me';
 import { http } from '../api/client';
 import { errorText } from './Gated';
 import { useUiPrefs } from '../app/prefs';
+import { arrangeNav, everydayNav, isCenter, navEntryOf } from '../lib/navLayout';
+import { keep } from '../lib/hiddenColumns';
 import { pageHeading } from '../lib/pageTitle';
 import { CustomizeNav } from './CustomizeNav';
 import { HelpPanel } from './HelpPanel';
@@ -52,6 +60,8 @@ const navIcons: Record<string, ReactNode> = {
   users: <UserOutlined />,
   teams: <TeamOutlined />,
   roles: <IdcardOutlined />,
+  resources: <ContainerOutlined />,
+  'billing.marketplace': <ShopOutlined />,
   billing: <CreditCardOutlined />,
   setup: <ToolOutlined />,
   settings: <SettingOutlined />,
@@ -61,6 +71,16 @@ const navIcons: Record<string, ReactNode> = {
   security: <SecurityScanOutlined />,
   admincenters: <AppstoreOutlined />,
   operator: <SafetyOutlined />,
+};
+
+/** "Show all" stays on in this browser. */
+const ALL_KEY = 'ba-nav-all';
+const readAll = () => {
+  try {
+    return localStorage.getItem(ALL_KEY) === 'true';
+  } catch {
+    return false;
+  }
 };
 
 const matches = (query: string) => typeof window !== 'undefined' && window.matchMedia(query).matches;
@@ -73,11 +93,13 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const location = useLocation();
 
   // Each page gets its own tab title from its heading (WCAG 2.4.2); headings load with the page's data, so follow #main.
+  // Tabs with an address of their own under one heading say theirs in data-title.
   useEffect(() => {
     const main = document.getElementById('main');
     if (!main) return;
     const update = () => {
-      const page = pageHeading(main.querySelector('h1')?.textContent);
+      const heading = main.querySelector('h1');
+      const page = pageHeading(heading?.dataset.title ?? heading?.textContent);
       const title = page ? t('app.pageTitle', { page, app: t('app.name') }) : t('app.name');
       if (document.title !== title) document.title = title;
     };
@@ -108,6 +130,12 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     }
   }, [roomy]);
   const [customizing, setCustomizing] = useState(false);
+  const [showAll, setShowAll] = useState(readAll);
+  const chooseAll = (v: boolean) => {
+    setShowAll(v);
+    keep(ALL_KEY, v);
+  };
+  const [helpAsked, setHelpAsked] = useState(0);
   const prefs = me.prefs;
   const simplified = prefs.simplifiedView;
 
@@ -119,14 +147,15 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         const children = filter(i.children);
         return children.length > 0 ? [{ ...i, children }] : [];
       });
-    return filter(me.navigation);
+    return filter(arrangeNav(me.navigation));
   }, [me.navigation, simplified]);
 
   const all = useMemo(() => flatten(me.navigation), [me.navigation]);
   // The icon of an entry's top-level section (pinned entries show it in the rail too).
   const iconOf = useMemo(() => {
     const map = new Map<string, ReactNode>();
-    for (const top of me.navigation) for (const n of flatten([top])) map.set(n.key, navIcons[top.key] ?? navIcons[n.key]);
+    for (const top of arrangeNav(me.navigation)) for (const n of flatten([top])) map.set(n.key, navIcons[top.key] ?? navIcons[n.key]);
+    for (const n of flatten(me.navigation)) if (!map.has(n.key)) map.set(n.key, navIcons[n.key.split('.')[0]]);
     return (key: string) => map.get(key);
   }, [me.navigation]);
   const pinned = prefs.pinnedNav.map((k) => all.find((n) => n.key === k)).filter((n): n is NavItem => !!n);
@@ -141,15 +170,17 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     save({ pinnedNav });
   };
 
+  // Under the heading "Admin centers" the page of the same name is "All admin centers".
+  const name = (n: NavItem) => t(n.key === 'admincenters' ? 'nav.allCenters' : `nav.${n.key}`);
   const label = (n: NavItem) => (
     <span className="ba-nav-item">
-      <span>{t(`nav.${n.key}`)}</span>
+      <span>{name(n)}</span>
       {n.children.length === 0 && (!roomy || !collapsed) && (
         <Tooltip title={prefs.pinnedNav.includes(n.key) ? t('nav.unpin') : t('nav.pin')}>
           <Button
             type="text"
             size="small"
-            aria-label={`${prefs.pinnedNav.includes(n.key) ? t('nav.unpin') : t('nav.pin')}: ${t(`nav.${n.key}`)}`}
+            aria-label={`${prefs.pinnedNav.includes(n.key) ? t('nav.unpin') : t('nav.pin')}: ${name(n)}`}
             icon={prefs.pinnedNav.includes(n.key) ? <PushpinFilled /> : <PushpinOutlined />}
             onClick={(e) => {
               e.stopPropagation();
@@ -164,12 +195,31 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const toItems = (items: NavItem[], top = true): MenuProps['items'] =>
     items.map((n) =>
       n.children.length > 0
-        ? { key: n.key, icon: top ? navIcons[n.key] : undefined, label: t(`nav.${n.key}`), children: toItems(n.children, false) }
+        ? { key: n.key, icon: top ? navIcons[n.key] : undefined, label: name(n), children: toItems(n.children, false) }
         : { key: n.key, icon: top ? iconOf(n.key) : undefined, label: label(n) },
     );
 
+  const selected = all
+    .filter((n) => n.children.length === 0 && (n.path === '/' ? location.pathname === '/' : location.pathname.startsWith(n.path)))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+
+  // The section of the page on screen is open, as in the Microsoft 365 admin center; the others stay as the person left them.
+  const entry = navEntryOf(selected?.key, me.navigation);
+  const section = arrangeNav(me.navigation).find((n) => n.children.some((c) => c.key === entry))?.key;
+  const [openSections, setOpenSections] = useState<string[]>([]);
+  useEffect(() => {
+    if (section) setOpenSections((o) => (o.includes(section) ? o : [...o, section]));
+  }, [section]);
+
   // "Show pinned" (A-007): only the pinned entries, Home first; "Show all" brings back the whole rail.
   const pinnedOnly = prefs.navPinnedOnly && pinned.length > 0;
+  // As in the Microsoft 365 admin center the menu starts short and "Show all" opens the rest. The rail of icons and the
+  // simplified view are short already; an admin with pins chooses between "Show pinned" and everything.
+  const open = !roomy || !collapsed;
+  const everyday = everydayNav(visible, section ?? entry);
+  const canShorten = open && !simplified && pinned.length === 0 && everyday.length < visible.length;
+  const listed = canShorten && !showAll ? everyday : visible;
+  const centers = listed.filter(isCenter);
   const menuItems: MenuProps['items'] = pinnedOnly
     ? [
         ...(pinned.some((n) => n.key === 'home') ? [] : (toItems(visible.filter((n) => n.key === 'home')) ?? [])),
@@ -179,19 +229,12 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         ...(pinned.length > 0
           ? [{ type: 'group' as const, key: 'pinned', label: t('nav.pinned'), children: pinned.map((n) => ({ key: `pin:${n.key}`, icon: iconOf(n.key), label: t(`nav.${n.key}`) })) }]
           : []),
-        ...(toItems(visible) ?? []),
+        ...(toItems(listed.filter((n) => !isCenter(n) && n.key !== 'operator')) ?? []),
+        ...(centers.length > 0 ? [{ type: 'divider' as const, key: 'centersLine' }, { type: 'group' as const, key: 'centers', label: t('nav.centers'), children: toItems(centers) }] : []),
+        ...(toItems(listed.filter((n) => n.key === 'operator')) ?? []),
       ];
 
-  const selected = all
-    .filter((n) => n.children.length === 0 && (n.path === '/' ? location.pathname === '/' : location.pathname.startsWith(n.path)))
-    .sort((a, b) => b.path.length - a.path.length)[0];
-
-  // The section of the page on screen is open, as in the Microsoft 365 admin center; the others stay as the person left them.
-  const section = me.navigation.find((n) => n.children.some((c) => c.key === selected?.key))?.key;
-  const [openSections, setOpenSections] = useState<string[]>([]);
-  useEffect(() => {
-    if (section) setOpenSections((o) => (o.includes(section) ? o : [...o, section]));
-  }, [section]);
+  const trail = entry === selected?.key ? selected : all.find((n) => n.key === entry);
 
   const signOut = async () => {
     await stopPushOnSignOut();
@@ -203,30 +246,29 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
     }
   };
 
+  // What the admin sets for themselves: under the gear of the top bar, and in the account menu on a phone, whose bar has no room for both.
+  const ownSettings: MenuProps['items'] = [
+    { key: 'simplified', label: `${t('top.simplified')}: ${simplified ? t('common.yes') : t('common.no')}` },
+    { key: 'theme', label: `${t('top.theme')}: ${mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}` },
+    { key: 'region', label: t('region.title') },
+    { key: 'shortcuts', label: t('shortcuts.title') },
+  ];
+  const onTopMenu: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'signout') void signOut();
+    else if (key === 'shortcuts') setShortcutsOpen(true);
+    else if (key === 'api') navigate('/api-access');
+    else if (key === 'simplified') save({ simplifiedView: !simplified });
+    else if (key === 'theme') setMode(mode === 'dark' ? 'light' : 'dark');
+    else if (key === 'region') setRegionOpen(true);
+  };
   const accountMenu: MenuProps = {
     items: [
-      // Phones: the two switches of the top bar live here, so the bar fits 320 px.
-      ...(roomy
-        ? []
-        : [
-            { key: 'simplified', label: `${t('top.simplified')}: ${simplified ? t('common.yes') : t('common.no')}` },
-            { key: 'theme', label: `${t('top.theme')}: ${mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}` },
-            { type: 'divider' as const },
-          ]),
-      { key: 'region', label: t('region.title') },
-      { key: 'shortcuts', label: t('shortcuts.title') },
+      ...(roomy ? [] : [...ownSettings, { type: 'divider' as const }]),
       { key: 'api', label: t('top.api') },
       { type: 'divider' },
       { key: 'signout', label: t('top.signOut') },
     ],
-    onClick: ({ key }) => {
-      if (key === 'signout') void signOut();
-      else if (key === 'shortcuts') setShortcutsOpen(true);
-      else if (key === 'api') navigate('/api-access');
-      else if (key === 'simplified') save({ simplifiedView: !simplified });
-      else if (key === 'theme') setMode(mode === 'dark' ? 'light' : 'dark');
-      else if (key === 'region') setRegionOpen(true);
-    },
+    onClick: onTopMenu,
   };
 
   const navigation = (
@@ -237,7 +279,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           items={menuItems}
           // The rail of icons opens a section as a popup: Ant Design keeps that state itself.
           {...(roomy && collapsed ? {} : { openKeys: openSections, onOpenChange: setOpenSections })}
-          selectedKeys={selected ? [selected.key, ...(pinnedOnly ? [`pin:${selected.key}`] : [])] : []}
+          selectedKeys={selected ? [entry ?? selected.key, ...(pinnedOnly ? [`pin:${selected.key}`] : [])] : []}
           onClick={({ key }) => {
             const k = key.startsWith('pin:') ? key.slice(4) : key;
             const item = all.find((n) => n.key === k);
@@ -249,16 +291,21 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           }}
         />
       </nav>
-      {(!roomy || !collapsed) && (
+      {open && (
         <Space orientation="vertical" className="ba-nav-tools">
+          <Button type="text" icon={<EditOutlined />} onClick={() => setCustomizing(true)}>
+            {t('nav.customize')}
+          </Button>
           {pinned.length > 0 && (
-            <Button type="link" size="small" onClick={() => save({ navPinnedOnly: !pinnedOnly })}>
+            <Button type="text" icon={<EllipsisOutlined />} onClick={() => save({ navPinnedOnly: !pinnedOnly })}>
               {pinnedOnly ? t('nav.showAll') : t('nav.showPinned')}
             </Button>
           )}
-          <Button type="link" size="small" icon={<SettingOutlined />} onClick={() => setCustomizing(true)}>
-            {t('nav.customize')}
-          </Button>
+          {canShorten && (
+            <Button type="text" icon={<EllipsisOutlined />} aria-expanded={showAll} onClick={() => chooseAll(!showAll)}>
+              {showAll ? t('nav.showLess') : t('nav.showAll')}
+            </Button>
+          )}
         </Space>
       )}
     </>
@@ -291,26 +338,14 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
               onClick={() => setSearchOpen(!searchOpen)}
             />
           )}
-          {roomy && (
-            <>
-            <label className="ba-header-text">
-              <Switch
-                size="small"
-                checked={simplified}
-                onChange={(v) => save({ simplifiedView: v })}
-                aria-label={t('top.simplified')}
-              />{' '}
-              <span className="ba-hide-narrow">{simplified ? t('top.simplified') : t('top.dashboard')}</span>
-            </label>
-            <label className="ba-header-text">
-              <Switch size="small" checked={mode === 'dark'} onChange={(v) => setMode(v ? 'dark' : 'light')} aria-label={t('top.theme')} />{' '}
-              <span className="ba-hide-narrow">{mode === 'dark' ? t('top.themeDark') : t('top.themeLight')}</span>
-            </label>
-            </>
-          )}
           <InstallAppButton />
           <NotificationBell />
-          <HelpPanel me={me} />
+          {roomy && (
+            <Dropdown menu={{ items: ownSettings, onClick: onTopMenu }} trigger={['click']}>
+              <Button type="text" className="ba-header-text" icon={<SettingOutlined />} aria-label={t('top.settings')} />
+            </Dropdown>
+          )}
+          <HelpPanel me={me} asked={helpAsked} />
           <IdleGuard minutes={me.idleTimeoutMinutes} onSignOut={signOut} />
           <KeyboardShortcuts me={me} open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
           <Dropdown menu={accountMenu} trigger={['click']}>
@@ -361,9 +396,16 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         )}
         <Content id="main" tabIndex={-1} className="ba-content">
           <OfflineNotice />
-          <PageTrail page={selected} />
+          <div className={trail?.path === '/' ? 'ba-trail-row ba-trail-home' : 'ba-trail-row'}>
+            <PageTrail page={trail} />
+            {roomy && trail && (
+              <Button type="text" size="small" icon={mode === 'dark' ? <SunOutlined /> : <MoonOutlined />} onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}>
+                {mode === 'dark' ? t('top.light') : t('top.dark')}
+              </Button>
+            )}
+          </div>
           {children}
-          <GiveFeedback />
+          <GiveFeedback onHelp={can(me, 'SupportRead') || can(me, 'SupportWrite') ? () => setHelpAsked((n) => n + 1) : undefined} />
         </Content>
       </Layout>
     </Layout>

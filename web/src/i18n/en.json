@@ -23,7 +23,10 @@
     "openNav": "Open navigation",
     "openSearch": "Open search",
     "accountOf": "{{name}}, my account",
-    "api": "Admin API"
+    "api": "Admin API",
+    "settings": "Settings of this admin center",
+    "dark": "Dark mode",
+    "light": "Light mode"
   },
   "region": {
     "title": "Language and time zone",
@@ -103,16 +106,17 @@
     "reports.experience": "Experience insights",
     "security": "Security",
     "trail": "Breadcrumb",
-    "reports.messages": "Organizational messages"
+    "reports.messages": "Organizational messages",
+    "resources": "Resources",
+    "centers": "Admin centers",
+    "allCenters": "All admin centers",
+    "showLess": "Show less"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
-    "customize": "Customize home",
     "save": "Save",
     "cancel": "Cancel",
     "reset": "Reset to default",
-    "hideCard": "Hide card",
-    "showCard": "Show card",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "open": "Open",
@@ -338,7 +342,16 @@
         ],
         "open": "Open Service health"
       }
-    }
+    },
+    "view": "Choose a view",
+    "addCards": "Add cards",
+    "addCardsHelp": "Choose the plus sign to put a card on your home page.",
+    "addCard": "Add the card {{name}}",
+    "noMoreCards": "Every card is on your home page.",
+    "cardMore": "More options: {{name}}",
+    "removeCard": "Remove",
+    "organization": "Your organization",
+    "drag": "Drag to move the card"
   },
   "state": {
     "Unsupported": "Not supported yet by {{system}}",
@@ -897,7 +910,11 @@
       "blockTitle": "Block sign-in for {{count}} users?",
       "blockBody": "They are kept out until you unblock them. Their mail, files and licenses stay.",
       "deleteTitle": "Delete {{count}} users?",
-      "deleteBody": "They can be restored for 30 days."
+      "deleteBody": "They can be restored for 30 days.",
+      "count": "{{count}} selected",
+      "clear": "Clear the selection",
+      "licenses": "Manage product licenses",
+      "more": "More actions"
     },
     "wizard": {
       "step": {
@@ -937,7 +954,19 @@
       "noRoles": "No admin role: user without admin access",
       "rolesHelp": "Give only the roles this person needs. Roles limited to an organizational unit are given on the Roles page.",
       "unit": "Organizational unit",
-      "unitHelp": "You can add people to the units you manage and the units below them."
+      "unitHelp": "You can add people to the units you manage and the units below them.",
+      "head": {
+        "basics": "Set up the basics",
+        "licenses": "Assign product licenses",
+        "profile": "Optional settings",
+        "review": "Review and finish"
+      },
+      "help": {
+        "basics": "Fill in who this person is and how they sign in the first time.",
+        "profile": "Choose an admin role and add profile details. You can leave all of this empty.",
+        "review": "Check what you chose. You can go back to change it."
+      },
+      "profileInfo": "Profile info"
     },
     "provisioning": {
       "notYet": "{{names}} hasn't picked up the license yet. Products learn it from BlueID within a minute or so; check again on the user's page.",
@@ -1010,7 +1039,7 @@
       "scoped": "Limited to an organizational unit — change it on the Roles page",
       "usage": "Usage",
       "viewSignIns": "View recent sign-ins",
-      "sessions": "Sessions",
+      "sessions": "Sign-out",
       "sessionsHelp": "Sign this person out of every device.",
       "mfa": "Multifactor authentication",
       "mfaHelp": "Make this person set up their sign-in methods again.",
@@ -1148,7 +1177,7 @@
       "none": "No product has per-person usage reports"
     },
     "addresses": {
-      "label": "Email addresses",
+      "label": "Username and email",
       "open": "Manage email addresses",
       "title": "Email addresses of {{name}}",
       "help": "Mail sent to any of these addresses arrives in the same place. To change the primary address, change the user name.",
@@ -1303,7 +1332,14 @@
       "dynamicMembers": "Members of a dynamic group come from its rule; nobody is added by hand.",
       "none": "None",
       "create": "Create group",
-      "partly": "{{name}} was created, but {{count}} owners or members could not be added. Add them from the group's panel."
+      "partly": "{{name}} was created, but {{count}} owners or members could not be added. Add them from the group's panel.",
+      "head": {
+        "basics": "Set up the basics",
+        "owners": "Assign owners",
+        "members": "Add members",
+        "settings": "Edit settings",
+        "review": "Review and finish adding group"
+      }
     },
     "mailHelp": "This replaces the current address. Mail sent to the old address no longer reaches the group.",
     "general": "General",
@@ -1707,7 +1743,14 @@
     },
     "mixedScript": "This name mixes letters of different alphabets, so it can be mistaken for another domain. Check every letter.",
     "mixedScriptConfirm": "The name is right; add it",
-    "mixedScriptRule": "Confirm the name first"
+    "mixedScriptRule": "Confirm the name first",
+    "steps": {
+      "label": "Domain setup",
+      "name": "Domain name",
+      "verify": "Verify you own it",
+      "records": "Add DNS records",
+      "finish": "Finish"
+    }
   },
   "setup": {
     "progress": "{{done}} of {{total}}",
@@ -2088,7 +2131,9 @@
       "label": "Issue origin",
       "Platform": "Found in the service",
       "Organization": "Found in your environment"
-    }
+    },
+    "about": "See issues of the Blue services, what your organization has to do about them, and past issues.",
+    "services": "Service status"
   },
   "email": {
     "incident": {
@@ -2239,7 +2284,9 @@
       "medium": "Medium",
       "low": "Low"
     },
-    "monthlyActive": "Active users in the last 30 days"
+    "monthlyActive": "Active users in the last 30 days",
+    "favoriteAdd": "Add to favorites: {{title}}",
+    "favoriteRemove": "Remove from favorites: {{title}}"
   },
   "support": {
     "cut": "Only the newest {{count}} requests are shown here. The exported file has all of them.",
@@ -3035,7 +3082,8 @@
     "search": "Describe what you need",
     "typeToSearch": "Type at least 3 characters to find articles.",
     "none": "No articles found",
-    "stillNeed": "Still need help?"
+    "stillNeed": "Still need help?",
+    "need": "Need help?"
   },
   "notifications": {
     "open": "Notifications: {{count}} new",
@@ -4127,5 +4175,20 @@
     "passkey": "The passkey was not accepted ({{code}})",
     "certificate": "The certificate was not accepted ({{code}})",
     "federation": "Signing in at the other identity provider failed ({{code}})"
+  },
+  "parts": {
+    "search": "Search",
+    "increase": "Increase",
+    "decrease": "Decrease",
+    "choices": "Choices",
+    "moreTabs": "More tabs",
+    "clear": "Clear",
+    "hour": "Select an hour",
+    "minute": "Select a minute",
+    "second": "Select a second",
+    "meridiem": "Select AM or PM"
+  },
+  "wizard": {
+    "stepOf": "Step {{step}} of {{total}}: {{name}}"
   }
 }
