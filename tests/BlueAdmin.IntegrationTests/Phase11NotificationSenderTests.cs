@@ -50,6 +50,20 @@ public sealed class Phase11NotificationSenderTests(BlueAdminFixture fx)
             fx.Mail.NotificationMails.Should().Contain(m => m.From == "alerts@acme.test" && m.To.Contains(fx.GlobalAdmin.Upn) && m.Subject.Contains("Test notification"));
             (await fx.AuditCountAsync("setting.notificationSender.test", "notificationSender")).Should().BeGreaterThan(0);
 
+            // A test that neither BlueMail nor the platform's relay sends is an error, not "Test sent".
+            fx.Mail.TakesNotifications = false;
+            fx.Emails.Refuses = "Test notification";
+            try
+            {
+                var refused = await a.SendAsync(HttpMethod.Post, "/api/settings/notification-sender/test");
+                refused.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+                (await refused.Content.ReadAsStringAsync()).Should().Contain("email_failed");
+            }
+            finally
+            {
+                fx.Emails.Refuses = null;
+            }
+
             // BlueMail without the endpoint yet: the mail still goes, from the platform's address, and the page says why.
             fx.Mail.TakesNotifications = false;
             (await SendAsync("second@example.org")).Should().BeTrue();

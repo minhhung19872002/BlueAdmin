@@ -108,6 +108,7 @@ public sealed class SendTestNotificationHandler(IBlueAdminDb db, IBlueIdAdmin bl
         var sent = await mailer.SendAsync(admin.TenantId, [to], text.Get(admin.Locale, "email.senderTest.subject"), text.Get(admin.Locale, "email.senderTest.body"), ct);
         var s = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.NotificationSender).FirstOrDefaultAsync(ct) ?? new NotificationSender();
         await recorder.RecordAsync("setting.notificationSender.test", "setting", "notificationSender", s.Address ?? "platform", sent, sent ? null : "email_failed", ct: ct);
+        if (!sent) throw new AppException(502, "email_failed");
         return await NotificationSenderRules.DtoAsync(s, blueIdAdmin, products, admin, ct);
     }
 }
