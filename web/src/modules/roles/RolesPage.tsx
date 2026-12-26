@@ -77,7 +77,7 @@ export function RolesPage() {
     source.state !== 'Ok' ? (
       <SourceState result={source} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
     ) : (source.value ?? []).length === 0 ? (
-      <Typography.Text type="secondary">{t('roles.noHolders')}</Typography.Text>
+      <Typography.Text type="secondary" className="ba-words">{t('roles.noHolders')}</Typography.Text>
     ) : (
       <Space wrap size={4}>
         {(source.value ?? []).map((h) => {
@@ -324,7 +324,7 @@ export function RolesPage() {
                             renderItem={(h) => (
                               <List.Item
                                 actions={
-                                  canAssign
+                                  canAssign && h.type !== 'application'
                                     ? [
                                         <Button
                                           key="r"

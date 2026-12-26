@@ -27,6 +27,7 @@ import { errorText } from "../../components/Gated";
 import { UserPicker } from "../../components/UserPicker";
 import { formatBytes } from "../../lib/format";
 import { quotaChange, quotaInGb } from "../../lib/groupForms";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 
 const ownerName = (o: Site["owners"][number]) =>
   o.displayName ?? o.userPrincipalName ?? o.id;
@@ -208,10 +209,12 @@ export function SitesPage() {
               });
               void message.success(t("sites.saved", { name: r.site.name }));
               setOpen(r);
+              return true;
             } catch (e) {
               void message.error(errorText(t, e));
               // Someone else may have changed the site: opening it again must show the latest, not the same old version.
               void s.list.refetch();
+              return false;
             }
           }}
         />
@@ -229,6 +232,7 @@ function AddSiteModal({
 }) {
   const { t } = useTranslation();
   const [form] = Form.useForm<{ name: string; owners: string[] }>();
+  const guard = useDiscardGuard(onClose);
   const [saving, setSaving] = useState(false);
   return (
     <Modal
@@ -237,7 +241,7 @@ function AddSiteModal({
       okText={t("sites.add")}
       cancelText={t("home.cancel")}
       confirmLoading={saving}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() =>
         void form.validateFields().then(async (v) => {
           setSaving(true);
@@ -250,7 +254,7 @@ function AddSiteModal({
       }
       destroyOnHidden
     >
-      <Form form={form} layout="vertical" initialValues={{ owners: [] }}>
+      <Form form={form} layout="vertical" initialValues={{ owners: [] }} onValuesChange={guard.changed}>
         <Form.Item
           name="name"
           label={t("sites.col.name")}
@@ -322,7 +326,8 @@ function SiteDrawer({
   site: Site;
   canEdit: boolean;
   onClose: () => void;
-  onSave: (changes: SiteChanges) => Promise<void>;
+  /** True when it was saved. */
+  onSave: (changes: SiteChanges) => Promise<boolean>;
   onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -334,6 +339,7 @@ function SiteDrawer({
     owners: string[];
   }>();
   const [saving, setSaving] = useState(false);
+  const guard = useDiscardGuard(onClose);
   const x = site.site;
 
   const save = async () => {
@@ -353,7 +359,7 @@ function SiteDrawer({
     }
     setSaving(true);
     try {
-      await onSave(changes);
+      if (await onSave(changes)) guard.clean();
     } finally {
       setSaving(false);
     }
@@ -362,7 +368,7 @@ function SiteDrawer({
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={guard.close}
       title={x.name}
       size="large"
       destroyOnHidden
@@ -388,6 +394,7 @@ function SiteDrawer({
         form={form}
         layout="vertical"
         disabled={!canEdit}
+        onValuesChange={guard.changed}
         initialValues={{
           name: x.name,
           quotaGb: quotaInGb(x.storageQuotaBytes),

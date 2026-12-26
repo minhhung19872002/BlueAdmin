@@ -180,6 +180,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             group.Members.Should().Contain(m => m.Id == person.Id, "BlueID holds the membership; BlueAdmin only asked for it");
 
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).ClickAsync();
+            await page.GetByRole(AriaRole.Tooltip).GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove from " + group.DisplayName }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
             group.Members.Should().NotContain(m => m.Id == person.Id);
             await dialog.GetByRole(AriaRole.Button, new() { Name = "Close" }).First.ClickAsync();
@@ -214,6 +215,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             person.AdminRoles.Should().Equal("HELPDESK_ADMIN");
 
             await remove.ClickAsync();
+            await page.GetByRole(AriaRole.Tooltip).GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             await remove.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
             person.AdminRoles.Should().BeEmpty();
         }
@@ -1641,7 +1643,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await bulk.GetByLabel("CSV file").SetInputFilesAsync(new FilePayload { Name = "contacts.csv", MimeType = "text/csv", Buffer = System.Text.Encoding.UTF8.GetBytes(csv) });
         await bulk.GetByRole(AriaRole.Button, new() { Name = "Add contacts" }).ClickAsync();
         await bulk.GetByText("Added: 1. Not added: 1.").WaitForAsync(new() { Timeout = 20_000 });
-        await bulk.GetByText("This field is required. (email)").WaitForAsync();
+        await bulk.GetByText("This field is required. (Email address)").WaitForAsync();
         await page.Mouse.MoveAsync(0, 0);
         await AssertAccessibleAsync(page, $"add multiple contacts {width}x{height}");
         fx.Mail.Contacts.Values.Should().Contain(c => c.Fields["email"].GetString() == $"bulk.{tag}@partner.example");

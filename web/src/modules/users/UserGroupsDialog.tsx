@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Button, List, Modal, Select, Space, Typography } from 'antd';
+import { App, Button, List, Modal, Popconfirm, Select, Space, Tag, Typography } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useGroupMembers, useGroups } from '../../api/groups';
@@ -77,11 +77,25 @@ export function UserGroupsDialog({ userId, userName, groups, onClose }: { userId
           locale={{ emptyText: t('common.none') }}
           renderItem={(g) => (
             <List.Item
-              actions={[
-                <Button key="remove" size="small" danger loading={members.remove.isPending && members.remove.variables?.groupId === g.id} onClick={() => void remove(g)} aria-label={t('users.panel.removeFromGroup', { group: g.displayName })}>
-                  {t('users.panel.remove')}
-                </Button>,
-              ]}
+              actions={
+                // Its rule decides who is in a dynamic group: BlueID refuses to take someone out.
+                g.membership === 'DYNAMIC'
+                  ? [<Tag key="dynamic">{t('groups.membership.DYNAMIC')}</Tag>]
+                  : [
+                      <Popconfirm
+                        key="remove"
+                        title={t('users.panel.removeFromGroupConfirm', { name: userName, group: g.displayName })}
+                        okText={t('users.panel.remove')}
+                        cancelText={t('home.cancel')}
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => remove(g)}
+                      >
+                        <Button size="small" danger loading={members.remove.isPending && members.remove.variables?.groupId === g.id} aria-label={t('users.panel.removeFromGroup', { group: g.displayName })}>
+                          {t('users.panel.remove')}
+                        </Button>
+                      </Popconfirm>,
+                    ]
+              }
             >
               <Typography.Text>{g.displayName}</Typography.Text>
             </List.Item>
