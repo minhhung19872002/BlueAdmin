@@ -7,6 +7,7 @@ import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Dom
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
+import { recordValue, withService } from '../../lib/dnsRecord';
 
 const statusColor: Record<string, string> = { OK: 'success', MISSING: 'error', MISMATCH: 'warning', UNKNOWN: 'default' };
 
@@ -237,7 +238,7 @@ function DomainRecords({ domain }: { domain: string }) {
                   aria-label={t('domains.useForEmail')}
                   checked={(info.supportedServices ?? []).includes('email')}
                   loading={admin.services.isPending}
-                  onChange={(on) => void admin.services.mutateAsync({ name: domain, services: on ? ['email'] : [] }).catch(fail)}
+                  onChange={(on) => void admin.services.mutateAsync({ name: domain, services: withService(info.supportedServices, 'email', on) }).catch(fail)}
                 />
                 <Typography.Text>{t('domains.useForEmail')}</Typography.Text>
               </Space>
@@ -306,7 +307,7 @@ function DomainRecords({ domain }: { domain: string }) {
             key: 'value',
             render: (_, r) => (
               <Typography.Text copyable code>
-                {[r.record.priority, r.record.weight, r.record.port].filter((x) => x !== null && x !== undefined).join(' ')} {r.record.value}
+                {recordValue(r.record)}
               </Typography.Text>
             ),
           },

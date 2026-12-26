@@ -764,6 +764,8 @@
       "changeDomain": "Change domains",
       "changeDomainHelp": "Each of the {{count}} people keeps their user name and moves to the domain you choose. They sign in with the new name from then on.",
       "newDomain": "New domain",
+      "blockTitle": "Block sign-in for {{count}} users?",
+      "blockBody": "They are kept out until you unblock them. Their mail, files and licenses stay.",
       "deleteTitle": "Delete {{count}} users?",
       "deleteBody": "They can be restored for 30 days."
     },

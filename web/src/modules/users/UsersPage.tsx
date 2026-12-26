@@ -10,6 +10,7 @@ import { BulkResetPasswordDialog } from './BulkResetPasswordDialog';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { formatDateTime } from '../../lib/format';
+import { savedColumns } from '../../lib/savedColumns';
 import { AddUserWizard } from './AddUserWizard';
 import { ImportUsers } from './ImportUsers';
 import { UserPanel } from './UserPanel';
@@ -55,10 +56,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const [orderBy, setOrderBy] = useState('displayName');
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [columns, setColumns] = useState<OptionalColumn[]>(() => {
-    const saved = localStorage.getItem('ba-user-columns');
-    return saved ? (JSON.parse(saved) as OptionalColumn[]) : ['jobTitle', 'department'];
-  });
+  const [columns, setColumns] = useState<OptionalColumn[]>(() => savedColumns('ba-user-columns', optionalColumns, ['jobTitle', 'department']));
   const [params] = useSearchParams();
   const [adding, setAdding] = useState(params.get('add') === '1');
   const [importing, setImporting] = useState(false);
@@ -76,11 +74,13 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
 
   const cursor = cursors[cursors.length - 1];
   const roleFilter = view === 'admins' ? role : undefined;
+  // A country code has two letters: the first one alone is still being typed.
+  const country = location.length === 2 ? location : '';
   const list = useUsers({
-    view, search, orderBy, top: 50, cursor, domain, location: location || undefined, role: roleFilter,
+    view, search, orderBy, top: 50, cursor, domain, location: country || undefined, role: roleFilter,
     department: department || undefined, jobTitle: jobTitle || undefined, source, office: office || undefined, signIn, sku: heldSku,
   });
-  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
+  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location: country, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
   const moreFilters = [office, signIn, heldSku].filter(Boolean).length;
 
   const applyFilter = (f?: UserFilter) => {
@@ -103,7 +103,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
   const saveFilter = async () => {
     if (!filterForm?.name.trim()) return;
     const body = {
-      name: filterForm.name.trim(), view, search: search || null, domain: domain ?? null, location: location || null,
+      name: filterForm.name.trim(), view, search: search || null, domain: domain ?? null, location: country || null,
       department: department || null, jobTitle: jobTitle || null, source: source ?? null, role: roleFilter ?? null,
       office: office || null, signIn: signIn ?? null, sku: heldSku ?? null,
     };
@@ -207,6 +207,16 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       void message.error(errorText(t, e));
     }
   };
+
+  const confirmBlock = () =>
+    modal.confirm({
+      title: t('users.bulk.blockTitle', { count: selected.length }),
+      content: t('users.bulk.blockBody'),
+      okText: t('users.block'),
+      okButtonProps: { danger: true },
+      cancelText: t('home.cancel'),
+      onOk: () => runBulk('block'),
+    });
 
   const confirmDelete = () =>
     modal.confirm({
@@ -324,7 +334,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
                 else if (key === 'changeDomain') setChangingDomain(true);
                 else if (key === 'delete') confirmDelete();
                 else if (key === 'addPriority' || key === 'removePriority') void markPriority(key === 'addPriority');
-                else if (key === 'block') void runBulk('block');
+                else if (key === 'block') confirmBlock();
                 else if (key === 'resetPassword') setResettingPasswords(true);
               },
             }}

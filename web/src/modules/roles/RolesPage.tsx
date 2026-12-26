@@ -9,6 +9,7 @@ import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { UserPicker } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
+import { fold } from '../../lib/settingsSearch';
 import { Fact, Facts } from '../../components/Facts';
 import { FittingTabs } from '../../components/FittingTabs';
 
@@ -31,8 +32,8 @@ export function RolesPage() {
   const canAssign = !!d?.assign.available;
   const roleName = (r: Pick<Role, 'code' | 'displayName'>) => t(`roles.name.${r.code}`, { defaultValue: r.displayName ?? r.code });
 
-  const q = query.trim().toLocaleLowerCase();
-  const matches = (...texts: (string | null | undefined)[]) => q === '' || texts.some((x) => x?.toLocaleLowerCase().includes(q));
+  const q = fold(query.trim());
+  const matches = (...texts: (string | null | undefined)[]) => q === '' || texts.some((x) => x && fold(x).includes(q));
   // Holders count too: a role is found by the sign-in name of who holds it.
   const holderNames = (h: Source<RoleHolder[]>) => (h.value ?? []).map((x) => x.name);
   const shownRoles = (d?.roles ?? []).filter((r) =>

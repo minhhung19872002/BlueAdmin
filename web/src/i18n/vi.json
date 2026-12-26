@@ -764,6 +764,8 @@
       "changeDomain": "Đổi tên miền",
       "changeDomainHelp": "{{count}} người giữ phần tên đăng nhập và chuyển sang tên miền bạn chọn. Từ đó họ đăng nhập bằng tên mới.",
       "newDomain": "Tên miền mới",
+      "blockTitle": "Chặn đăng nhập của {{count}} người dùng?",
+      "blockBody": "Họ không vào được cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
       "deleteTitle": "Xoá {{count}} người dùng?",
       "deleteBody": "Có thể khôi phục trong 30 ngày."
     },

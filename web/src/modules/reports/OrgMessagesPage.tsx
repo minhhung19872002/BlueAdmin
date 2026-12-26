@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, App, Button, Card, Col, Drawer, Dropdown, Input, Modal, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
 import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { fold } from '../../lib/settingsSearch';
 import type { Me } from '../../api/me';
 import {
   orgMessageObjectives, orgMessagesExportUrl, orgMessageStatuses, useOrgMessageActivity, useOrgMessages, useOrgMessagesActivity,
@@ -108,7 +109,7 @@ export function OrgMessagesPage({ me }: { me: Me }) {
         <Table<OrgMessage>
           rowKey="id"
           loading={get.isPending}
-          dataSource={(d?.messages ?? []).filter((m) => (!status || m.status === status) && (!objective || m.objective === objective) && Object.values(m.title).some((x) => x.toLowerCase().includes(search.trim().toLowerCase())))}
+          dataSource={(d?.messages ?? []).filter((m) => (!status || m.status === status) && (!objective || m.objective === objective) && Object.values(m.title).some((x) => fold(x).includes(fold(search.trim()))))}
           pagination={{ pageSize: 25, hideOnSinglePage: true, showSizeChanger: false }}
           locale={{ emptyText: t('orgMessages.none') }}
           columns={[

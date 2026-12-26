@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { App, Button, Checkbox, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
 import { DownOutlined, InboxOutlined, LinkOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined, UpOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { errorText } from '../../components/Gated';
 import { Fact, Facts } from '../../components/Facts';
 import { useLabelledSelection } from '../../components/labelledSelection';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
+import { savedColumns } from '../../lib/savedColumns';
 
 const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
@@ -35,16 +36,15 @@ export function MessagesPage({ me }: { me: Me }) {
   const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '', sort: '', descending: false });
   const [selected, setSelected] = useState<string[]>([]);
   const [prefsOpen, setPrefsOpen] = useState(false);
-  const [columns, setColumns] = useState<OptionalColumn[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(COLUMNS_KEY) ?? 'null') as OptionalColumn[] | null;
-      return saved ? saved.filter((c) => optionalColumns.includes(c)) : defaultColumns;
-    } catch {
-      return defaultColumns;
-    }
-  });
+  const [columns, setColumns] = useState<OptionalColumn[]>(() => savedColumns(COLUMNS_KEY, optionalColumns, defaultColumns));
   const posts = usePosts({ ...f, withRelevance: columns.includes('relevance') });
   const selection = useLabelledSelection(posts.data?.items ?? [], (p) => p.id, (p) => p.title, selected, setSelected);
+  // Archiving the last posts of the last page leaves that page empty: show the one before it.
+  const total = posts.data?.total;
+  const beyond = !posts.isFetching && total !== undefined && f.skip > 0 && f.skip >= total;
+  useEffect(() => {
+    if (beyond) setF((was) => ({ ...was, skip: Math.max(0, Math.ceil(total / 50) - 1) * 50 }));
+  }, [beyond, total]);
   const actions = usePostActions();
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch, skip: 0 });
   const bulk = (b: { read?: boolean; archived?: boolean }) =>
@@ -316,6 +316,7 @@ function DigestPrefsModal({ onClose }: { onClose: () => void }) {
       okText={t('common.save')}
       cancelText={t('home.cancel')}
       confirmLoading={save.isPending}
+      okButtonProps={{ disabled: !p }}
       onCancel={onClose}
       onOk={() =>
         form.validateFields().then((v) =>
@@ -326,7 +327,9 @@ function DigestPrefsModal({ onClose }: { onClose: () => void }) {
         )
       }
     >
-      {!p ? (
+      {prefs.isError ? (
+        <ErrorView error={prefs.error} onRetry={() => void prefs.refetch()} />
+      ) : !p ? (
         <Spin />
       ) : (
         <Form form={form} layout="vertical" initialValues={p}>
