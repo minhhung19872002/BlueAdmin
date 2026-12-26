@@ -2713,6 +2713,7 @@
       "site.create": "Added a site",
       "site.update": "Updated a site",
       "site.delete": "Deleted a site",
+      "site.restore": "Restored a site",
       "support.create": "Opened a support request",
       "support.reply": "Replied to a support request",
       "support.attachment.add": "Attached a file to a support request",
@@ -2977,7 +2978,7 @@
     "mailSinceHelp": "Only mail received from this day on moves; calendar, contacts and rules are not limited. Empty: all mail."
   },
   "sites": {
-    "help": "Shared spaces in BlueDrive where a team keeps its files and pages. Owners manage the site and its members; deleting a site moves it to the BlueSite recycle bin, where it can be restored.",
+    "help": "Shared spaces in BlueDrive where a team keeps its files and pages. Owners manage the site and its members; a deleted site moves to Deleted sites in BlueDrive, where it can be restored for a while.",
     "add": "Add a site",
     "search": "Search sites",
     "empty": "No sites",
@@ -2986,7 +2987,8 @@
       "url": "Address",
       "owner": "Primary owner",
       "storage": "Storage",
-      "sharing": "Outside sharing"
+      "sharing": "Outside sharing",
+      "deleted": "Deleted"
     },
     "storageOf": "{{used}} of {{quota}}",
     "storageUsed": "Uses {{used}}",
@@ -3007,8 +3009,21 @@
     "saved": "Site {{name}} saved",
     "deleted": "Site {{name}} deleted",
     "deleteTitle": "Delete site {{name}}?",
-    "deleteBody": "The site goes to the BlueSite recycle bin; an admin of BlueSite can restore it.",
-    "orgLevel": "As the organization allows ({{level}})"
+    "deleteBody": "The site moves to Deleted sites in BlueDrive, where it can be restored for a while.",
+    "orgLevel": "As the organization allows ({{level}})",
+    "tab": {
+      "active": "Active sites",
+      "deleted": "Deleted sites"
+    },
+    "deletedHelp": "Sites that were deleted and can still be restored. BlueDrive keeps them for a while, then deletes them permanently.",
+    "searchDeleted": "Search deleted sites",
+    "emptyDeleted": "No deleted sites",
+    "noDeletedMatch": "No deleted sites match your search",
+    "restore": "Restore",
+    "restoreName": "Restore {{name}}",
+    "restoreTitle": "Restore site {{name}}?",
+    "restoreBody": "The site comes back at the same address with its content and owners. People who had access can open it again.",
+    "restored": "Site {{name}} restored"
   },
   "help": {
     "open": "Help & support",

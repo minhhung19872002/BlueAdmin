@@ -109,7 +109,8 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         public long UsedBytes { get; init; } = 5L * 1024 * 1024;
         public long? QuotaBytes { get; set; } = 25L * 1024 * 1024 * 1024;
         public string? ExternalSharing { get; set; }
-        public bool Deleted { get; set; }
+        public bool Deleted { get => DeletedAt is not null; set => DeletedAt = value ? DateTimeOffset.UtcNow : null; }
+        public DateTimeOffset? DeletedAt { get; set; }
         public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
         public int Version { get; set; } = 1;
         public string Etag => "\"site" + Version + "\"";
@@ -118,7 +119,15 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>BlueDrive shared spaces (P-DRIVE-12); a delete is soft.</summary>
     public ConcurrentDictionary<string, FakeSite> Sites { get; } = new();
 
-    private static object SiteDto(FakeSite x) => new
+    /// <summary>False = a BlueDrive from before deleted sites: <c>status</c> is ignored, no <c>deletedAt</c>, no restore.</summary>
+    public bool HasDeletedSites { get; set; } = true;
+
+    private object SiteDto(FakeSite x) => HasDeletedSites ? new
+    {
+        id = x.Id, name = x.Name, url = "https://drive.blue.test/sites/" + x.Alias, owners = x.Owners, storageUsedBytes = x.UsedBytes, storageQuotaBytes = x.QuotaBytes,
+        externalSharing = x.ExternalSharing, effectiveExternalSharing = x.ExternalSharing ?? "EXISTING_GUESTS", createdAt = x.CreatedAt, lastActivityAt = x.CreatedAt, etag = x.Etag,
+        deletedAt = x.DeletedAt,
+    } : new
     {
         id = x.Id, name = x.Name, url = "https://drive.blue.test/sites/" + x.Alias, owners = x.Owners, storageUsedBytes = x.UsedBytes, storageQuotaBytes = x.QuotaBytes,
         externalSharing = x.ExternalSharing, effectiveExternalSharing = x.ExternalSharing ?? "EXISTING_GUESTS", createdAt = x.CreatedAt, lastActivityAt = x.CreatedAt, etag = x.Etag,
@@ -972,7 +981,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (top is < 1 or > 200) return Fail(400, "validation_failed", "top");
             var skip = 0;
             if (ctx.Request.Query["cursor"].ToString() is { Length: > 0 } cur && !int.TryParse(cur, out skip)) return Fail(400, "cursor_invalid");
-            var all = Sites.Values.Where(x => x.TenantId == tid && !x.Deleted)
+            var status = HasDeletedSites && ctx.Request.Query["status"].ToString() is { Length: > 0 } s ? s : "active";
+            if (status is not ("active" or "deleted")) return Refuse("field_invalid", "status");
+            var all = Sites.Values.Where(x => x.TenantId == tid && x.Deleted == (status == "deleted"))
                 .Where(x => search.Length == 0 || x.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Alias.Contains(search, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(x => x.Name, StringComparer.Ordinal).ToList();
             return Ok(new { items = all.Skip(skip).Take(top).Select(SiteDto).ToList(), nextCursor = skip + top < all.Count ? (skip + top).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
@@ -1028,6 +1039,16 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (!Sites.TryGetValue(id, out var x) || x.TenantId != tid || x.Deleted) return Fail(404, "site_not_found");
             x.Deleted = true;
             return Ok(new { id, deleted = true }, ctx);
+        });
+
+        g.MapPost("/sites/{id}/restore", async (HttpContext ctx, string id) =>
+        {
+            if (!HasDeletedSites) return Results.StatusCode(404);
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!Sites.TryGetValue(id, out var x) || x.TenantId != tid || !x.Deleted) return Fail(404, "site_not_found");
+            x.Deleted = false;
+            return Ok(SiteDto(x), ctx, x.Etag);
         });
 
         g.MapGet("/settings", async ctx =>
