@@ -2235,8 +2235,20 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = title });
             await drawer.GetByRole(AriaRole.Button, new() { Name = "Yes" }).ClickAsync();
             await drawer.Locator("[aria-pressed='true']").GetByText("Yes").WaitForAsync(new() { Timeout = 20_000 });
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "No", Exact = true }).ClickAsync();
+            await drawer.GetByRole(AriaRole.Checkbox, new() { Name = "This change isn't relevant to my organization" }).CheckAsync(new() { Timeout = 20_000 });
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Send feedback" }).ClickAsync();
+            await page.WaitForFunctionAsync("id => fetch('/api/messages/' + id).then(r => r.json()).then(p => p.notRelevant)", id, new() { Timeout = 20_000 });
             await page.Mouse.MoveAsync(0, 0);
             await AssertAccessibleAsync(page, $"message helpful {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-message-feedback.png") });
+            await page.GotoAsync(fx.BaseUrl + "/messages");
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Timing of change" }).ClickAsync(new() { Timeout = 20_000 });
+            await page.Locator(".ant-select-dropdown:visible .ant-select-item-option-content").GetByText("Choose dates").ClickAsync();
+            await page.Locator(".ant-picker-range").WaitForAsync(new() { Timeout = 10_000 });
+            await page.WaitForTimeoutAsync(400);
+            await AssertAccessibleAsync(page, $"message filters {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-message-filters.png") });
         }
         finally
         {
@@ -2980,6 +2992,13 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GotoAsync(fx.BaseUrl + "/billing/licenses?tab=requests");
             await page.GetByText("I answer customers " + tag).WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, $"license requests {width}x{height}");
+            await page.GetByRole(AriaRole.Button, new() { Name = $"Share the request of Asker {tag} for mail.standard" }).ClickAsync();
+            var share = page.GetByRole(AriaRole.Dialog, new() { Name = $"Share the request of Asker {tag}" });
+            await share.GetByRole(AriaRole.Combobox, new() { Name = "Email addresses" }).ClickAsync();
+            await page.Keyboard.TypeAsync(tag + "@partner.example ");
+            await AssertAccessibleAsync(page, $"share license request {width}x{height}");
+            await share.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+            await page.GetByText("Request shared").WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByRole(AriaRole.Button, new() { Name = $"Approve mail.standard for Asker {tag}" }).ClickAsync();
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = $"Approve the request of Asker {tag}?" });
             await dialog.GetByLabel("Message to the person (optional)").FillAsync("Welcome");

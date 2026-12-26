@@ -3,8 +3,8 @@ import { Button, Card, Checkbox, DatePicker, Drawer, Form, Input, Radio, Select,
 import dayjs, { type Dayjs } from 'dayjs';
 import type { i18n as I18n } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { useGroups } from '../../api/groups';
 import { orgMessageObjectives, orgMessageRepeats, type OrgMessageInput, type OrgMessages, type Texts } from '../../api/orgMessages';
+import { GroupsSelect } from '../../components/GroupsSelect';
 
 const locales = ['en', 'vi'] as const;
 export const templates = ['mfa', 'storage', 'profile', 'phishing'] as const;
@@ -144,25 +144,5 @@ export function OrgMessageEditor({ value, products, canApprove, busy, onClose, o
         </Form.Item>
       </Form>
     </Drawer>
-  );
-}
-
-/** Several groups, searched at BlueID while typing; the name goes along so the list reads without asking again. */
-function GroupsSelect(props: { id?: string; value?: { value: string; label: string }[]; onChange?: (v: { value: string; label: string }[]) => void }) {
-  const { t } = useTranslation();
-  const [search, setSearch] = useState('');
-  const found = useGroups('', search, null);
-  const list = found.data?.groups.ok ? (found.data.groups.value ?? []) : [];
-  return (
-    <Select
-      {...props}
-      mode="multiple"
-      labelInValue
-      maxCount={20}
-      showSearch={{ filterOption: false, onSearch: setSearch }}
-      loading={found.isFetching}
-      options={list.map((g) => ({ value: g.id, label: g.displayName }))}
-      notFoundContent={found.isFetching ? undefined : t('common.none')}
-    />
   );
 }

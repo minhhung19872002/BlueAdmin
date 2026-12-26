@@ -79,6 +79,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
         b.Entity<PostRead>(e =>
         {
             e.ToTable("reads", "messages");
+            e.Property(x => x.FeedbackComment).HasMaxLength(1000);
             e.HasIndex(x => new { x.PostId, x.UserSub }).IsUnique();
         });
         b.Entity<DigestPrefs>(e =>
@@ -88,6 +89,7 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.Services));
             Json(e.Property(x => x.ExtraEmails));
             Json(e.Property(x => x.HealthServices));
+            Json(e.Property(x => x.HealthKinds));
             Json(e.Property(x => x.WatchedIncidents));
             Json(e.Property(x => x.NotifiedPosts));
             e.HasIndex(x => new { x.TenantId, x.UserSub }).IsUnique();

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { App, Button, Checkbox, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
+import { App, Button, Checkbox, DatePicker, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
 import { DownOutlined, InboxOutlined, LinkOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined, UpOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -32,7 +33,7 @@ export function MessagesPage({ me }: { me: Me }) {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { id } = useParams();
-  const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '', sort: '', descending: false });
+  const [f, setF] = useState({ view: 'inbox', service: '', category: '', tag: '', q: '', skip: 0, relevance: '', timing: '', rollout: '', from: '', to: '', sort: '', descending: false });
   const [selected, setSelected] = useState<string[]>([]);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [columns, setColumns] = useState<OptionalColumn[]>(() => {
@@ -46,6 +47,16 @@ export function MessagesPage({ me }: { me: Me }) {
   const posts = usePosts({ ...f, withRelevance: columns.includes('relevance') });
   const selection = useLabelledSelection(posts.data?.items ?? [], (p) => p.id, (p) => p.title, selected, setSelected);
   const actions = usePostActions();
+  const [timingChoice, setTimingChoice] = useState('');
+  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
+  // This week, this month, next month and custom dates are periods; the others say how close the act-by date is.
+  const setTiming = (v = '') => {
+    const now = dayjs();
+    const period = v === 'week' ? ([now.startOf('week'), 'week'] as const) : v === 'month' ? ([now.startOf('month'), 'month'] as const) : v === 'nextMonth' ? ([now.startOf('month').add(1, 'month'), 'month'] as const) : null;
+    setTimingChoice(v);
+    setRange(null);
+    set({ timing: period || v === 'custom' ? '' : v, from: period ? period[0].toISOString() : '', to: period ? period[0].add(1, period[1]).toISOString() : '' });
+  };
   const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch, skip: 0 });
   const bulk = (b: { read?: boolean; archived?: boolean }) =>
     actions.state.mutateAsync({ ids: selected, ...b }).then(
@@ -129,8 +140,21 @@ export function MessagesPage({ me }: { me: Me }) {
           options={tags.map((c) => ({ value: c, label: t(`messages.tags.${c}`) }))} />
         <Select allowClear className="ba-domain-select" placeholder={t('messages.relevance.label')} aria-label={t('messages.relevance.label')} value={f.relevance || undefined} onChange={(v?: string) => set({ relevance: v ?? '' })}
           options={['high', 'medium', 'low'].map((c) => ({ value: c, label: t(`messages.relevance.${c}`) }))} />
-        <Select allowClear className="ba-domain-select" placeholder={t('messages.timing.label')} aria-label={t('messages.timing.label')} value={f.timing || undefined} onChange={(v?: string) => set({ timing: v ?? '' })}
-          options={['overdue', 'soon', 'later', 'none'].map((c) => ({ value: c, label: t(`messages.timing.${c}`) }))} />
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.timing.label')} aria-label={t('messages.timing.label')} value={timingChoice || undefined} onChange={setTiming}
+          options={['week', 'month', 'nextMonth', 'custom', 'overdue', 'soon', 'later', 'none'].map((c) => ({ value: c, label: t(`messages.timing.${c}`) }))} />
+        {timingChoice === 'custom' && (
+          <DatePicker.RangePicker
+            aria-label={t('messages.timing.custom')}
+            value={range}
+            onChange={(v) => {
+              const next = v?.[0] && v[1] ? ([v[0], v[1]] as [Dayjs, Dayjs]) : null;
+              setRange(next);
+              set({ from: next ? next[0].startOf('day').toISOString() : '', to: next ? next[1].add(1, 'day').startOf('day').toISOString() : '' });
+            }}
+          />
+        )}
+        <Select allowClear className="ba-domain-select" placeholder={t('messages.col.rollout')} aria-label={t('messages.col.rollout')} value={f.rollout || undefined} onChange={(v?: string) => set({ rollout: v ?? '' })}
+          options={['Scheduled', 'RollingOut', 'Launched'].map((c) => ({ value: c, label: t(`messages.rollout.${c}`) }))} />
       </Space>
       {selected.length > 0 && (
         <Space wrap className="ba-toolbar ba-commands">
@@ -244,25 +268,7 @@ function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list:
           </Facts>
           <Typography.Paragraph className="ba-pre">{p.body}</Typography.Paragraph>
           <Typography.Text type="secondary">{t('messages.col.messageId')}: {messageId(p.id)}</Typography.Text>
-          <Space wrap>
-            <Typography.Text>{t('messages.helpful.question')}</Typography.Text>
-            {([true, false] as const).map((v) => (
-              <Button
-                key={String(v)}
-                aria-pressed={p.helpful === v}
-                type={p.helpful === v ? 'primary' : 'default'}
-                loading={actions.rate.isPending}
-                onClick={() =>
-                  actions.rate
-                    .mutateAsync({ id, helpful: p.helpful === v ? null : v })
-                    .then(() => void message.success(t('messages.helpful.thanks')))
-                    .catch((e: unknown) => void message.error(errorText(t, e)))
-                }
-              >
-                {t(v ? 'messages.helpful.yes' : 'messages.helpful.no')}
-              </Button>
-            ))}
-          </Space>
+          <PostFeedback key={p.id} post={p} />
         </Space>
       )}
       <Modal
@@ -299,6 +305,52 @@ function PostDrawer({ me, id, list, onGo, onClose }: { me: Me; id: string; list:
         </Form>
       </Modal>
     </Drawer>
+  );
+}
+
+/** "Was this helpful?", then "not relevant to my organization" and a comment for the service operator (docs/11 M-285). */
+function PostFeedback({ post: p }: { post: Post }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const { rate } = usePostActions();
+  const [notRelevant, setNotRelevant] = useState(p.notRelevant);
+  const [comment, setComment] = useState(p.feedbackComment ?? '');
+  const send = (v: { helpful: boolean | null; notRelevant?: boolean; comment?: string }) =>
+    rate
+      .mutateAsync({ id: p.id, ...v })
+      .then(() => void message.success(t('messages.helpful.thanks')))
+      .catch((e: unknown) => void message.error(errorText(t, e)));
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Space wrap>
+        <Typography.Text>{t('messages.helpful.question')}</Typography.Text>
+        {([true, false] as const).map((v) => (
+          <Button
+            key={String(v)}
+            aria-pressed={p.helpful === v}
+            type={p.helpful === v ? 'primary' : 'default'}
+            loading={rate.isPending}
+            onClick={() => void send({ helpful: p.helpful === v ? null : v, notRelevant, comment })}
+          >
+            {t(v ? 'messages.helpful.yes' : 'messages.helpful.no')}
+          </Button>
+        ))}
+      </Space>
+      {p.helpful !== null && (
+        <>
+          {p.helpful === false && (
+            <Checkbox checked={notRelevant} onChange={(e) => setNotRelevant(e.target.checked)}>
+              {t('messages.helpful.notRelevant')}
+            </Checkbox>
+          )}
+          <Typography.Text>{t('messages.helpful.comment')}</Typography.Text>
+          <Input.TextArea aria-label={t('messages.helpful.comment')} rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
+          <Button disabled={notRelevant === p.notRelevant && comment === (p.feedbackComment ?? '')} loading={rate.isPending} onClick={() => void send({ helpful: p.helpful, notRelevant, comment })}>
+            {t('messages.helpful.send')}
+          </Button>
+        </>
+      )}
+    </Space>
   );
 }
 

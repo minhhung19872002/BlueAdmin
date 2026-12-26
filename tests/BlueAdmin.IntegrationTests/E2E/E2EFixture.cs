@@ -9,7 +9,7 @@ namespace BlueAdmin.IntegrationTests.E2E;
 /// Chrome driven by Playwright. Needs the web build (cd web &amp;&amp; npm run build) and Chrome (or BA_E2E_CHANNEL=chromium after
 /// "playwright install chromium").
 /// </summary>
-public sealed class E2EFixture : BlueAdminFixture
+public class E2EFixture : BlueAdminFixture
 {
     protected override bool RealServer => true;
 
@@ -66,6 +66,12 @@ public sealed class E2EFixture : BlueAdminFixture
         }
         return page;
     }
+}
+
+/// <summary>The same with BlueOffice connected, for what only BlueOffice has.</summary>
+public sealed class OfficeE2EFixture : E2EFixture
+{
+    protected override bool WithOffice => true;
 }
 
 [CollectionDefinition(Name)]

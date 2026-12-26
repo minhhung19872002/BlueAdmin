@@ -1,5 +1,6 @@
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
+using BlueAdmin.Application.Features.Messages;
 using BlueAdmin.Application.Integrations.BlueId;
 using MediatR;
 
@@ -23,6 +24,35 @@ public sealed class GetLicenseRequestsHandler(IBlueIdAdmin blueIdAdmin) : IReque
     {
         if (r.Status is not (null or "PENDING" or "APPROVED" or "DENIED")) throw AppException.Invalid("license_request_status_invalid", "status");
         return SourceDto.From(Systems.BlueId, await blueIdAdmin.ListLicenseRequestsAsync(r.Status, ct));
+    }
+}
+
+/// <summary>"Share request" (docs/11 M-170): emails a waiting request to colleagues who can judge it; audited.</summary>
+public sealed record ShareLicenseRequest(string Id, IReadOnlyList<string>? Emails, string? Note) : IRequest<Unit>;
+
+public sealed class ShareLicenseRequestHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IOrgMailer email, ITextResources text, IActionRecorder recorder, IPublicUrl publicUrl)
+    : IRequestHandler<ShareLicenseRequest, Unit>
+{
+    public async Task<Unit> Handle(ShareLicenseRequest r, CancellationToken ct)
+    {
+        var to = EmailRules.Recipients(r.Emails);
+        if (r.Note is { Length: > 2000 }) throw AppException.Invalid("too_long", "note");
+        if (!email.Enabled) throw new AppException(503, "email_not_configured");
+        var request = (await blueIdAdmin.ListLicenseRequestsAsync("PENDING", ct)).OrThrow().FirstOrDefault(x => x.Id == r.Id) ?? throw AppException.NotFound("license_request_not_found");
+        var args = new Dictionary<string, string>
+        {
+            ["from"] = admin.DisplayName ?? admin.UserPrincipalName ?? admin.Sub,
+            ["person"] = request.DisplayName ?? request.UserPrincipalName ?? request.UserId,
+            ["sku"] = request.Sku,
+            ["reason"] = request.Reason ?? "",
+            ["note"] = r.Note?.Trim() ?? "",
+            ["link"] = publicUrl.Value.TrimEnd('/') + "/billing/licenses?tab=requests",
+        };
+        var sent = await email.SendAsync(admin.TenantId, to, text.Get(admin.Locale, "email.licenseRequest.subject", args), text.Get(admin.Locale, "email.licenseRequest.body", args), ct);
+        await recorder.RecordAsync("license.request.share", "licenseRequest", request.Id, args["person"], sent, sent ? null : "email_failed",
+            new Dictionary<string, string> { ["recipients"] = to.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["sku"] = request.Sku }, ct);
+        if (!sent) throw new AppException(502, "email_failed");
+        return Unit.Value;
     }
 }
 

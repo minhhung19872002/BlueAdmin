@@ -94,21 +94,22 @@ public sealed class MessagesController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.MessagesRead)]
     public Task<PostListDto> List([FromQuery] string view = "inbox", [FromQuery] string? service = null, [FromQuery] string? category = null, [FromQuery] string? tag = null,
         [FromQuery] string? q = null, [FromQuery] int top = 50, [FromQuery] int skip = 0, [FromQuery] string? relevance = null, [FromQuery] string? timing = null,
-        [FromQuery] string? sort = null, [FromQuery] bool descending = false, [FromQuery] bool withRelevance = false, CancellationToken ct = default) =>
-        mediator.Send(new ListPosts(view, service, category, tag, q, top, skip, relevance, timing, sort, descending, withRelevance), ct);
+        [FromQuery] string? sort = null, [FromQuery] bool descending = false, [FromQuery] bool withRelevance = false,
+        [FromQuery] string? rollout = null, [FromQuery] DateTimeOffset? from = null, [FromQuery] DateTimeOffset? to = null, CancellationToken ct = default) =>
+        mediator.Send(new ListPosts(view, service, category, tag, q, top, skip, relevance, timing, sort, descending, withRelevance, rollout, from, to), ct);
 
     [HttpGet("{id:guid}")]
     [RequirePermission(Permission.MessagesRead)]
     public Task<PostDto> Get(Guid id, CancellationToken ct) => mediator.Send(new GetPost(id), ct);
 
-    public sealed record FeedbackBody(bool? Helpful);
+    public sealed record FeedbackBody(bool? Helpful, bool NotRelevant = false, string? Comment = null);
 
     /// <summary>"Was this helpful?" (docs/11 M-285).</summary>
     [HttpPut("{id:guid}/feedback")]
     [RequirePermission(Permission.MessagesRead)]
     public async Task<IActionResult> Feedback(Guid id, [FromBody] FeedbackBody body, CancellationToken ct)
     {
-        await mediator.Send(new RatePost(id, body.Helpful), ct);
+        await mediator.Send(new RatePost(id, body.Helpful, body.NotRelevant, body.Comment), ct);
         return NoContent();
     }
 

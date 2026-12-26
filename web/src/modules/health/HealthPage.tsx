@@ -157,11 +157,13 @@ function CustomizeHealth({ services, onClose }: { services: ServiceHealth[]; onC
   const save = useSaveDigestPrefs();
   const p = prefs.data;
   const [value, setValue] = useState<string[]>(p && p.healthServices.length > 0 ? p.healthServices : services.map((s) => s.service));
+  const kindsAll = ['Incident', 'Advisory'];
+  const [kinds, setKinds] = useState<string[]>(p && p.healthKinds.length > 0 ? p.healthKinds : kindsAll);
   const ok = () => {
     if (!p) return;
     const all = value.length === services.length;
     save
-      .mutateAsync({ frequency: p.frequency, services: p.services, extraEmails: p.extraEmails, incidentEmails: p.incidentEmails, healthServices: all ? [] : value })
+      .mutateAsync({ frequency: p.frequency, services: p.services, extraEmails: p.extraEmails, incidentEmails: p.incidentEmails, healthServices: all ? [] : value, healthKinds: kinds.length === kindsAll.length ? [] : kinds })
       .then(() => {
         void message.success(t('common.saved'));
         onClose();
@@ -169,7 +171,7 @@ function CustomizeHealth({ services, onClose }: { services: ServiceHealth[]; onC
       .catch((e: unknown) => void message.error(errorText(t, e)));
   };
   return (
-    <Modal open title={t('health.customize.title')} onCancel={onClose} onOk={ok} okText={t('common.save')} okButtonProps={{ disabled: value.length === 0 }} confirmLoading={save.isPending}>
+    <Modal open title={t('health.customize.title')} onCancel={onClose} onOk={ok} okText={t('common.save')} okButtonProps={{ disabled: value.length === 0 || kinds.length === 0 }} confirmLoading={save.isPending}>
       <Typography.Paragraph type="secondary">{t('health.customize.help')}</Typography.Paragraph>
       <Checkbox.Group
         className="ba-vertical"
@@ -177,6 +179,10 @@ function CustomizeHealth({ services, onClose }: { services: ServiceHealth[]; onC
         onChange={(v) => setValue(v as string[])}
         options={services.map((s) => ({ value: s.service, label: serviceName(t, s) }))}
       />
+      <Typography.Paragraph type="secondary" className="ba-gap">
+        {t('health.customize.kinds')}
+      </Typography.Paragraph>
+      <Checkbox.Group className="ba-vertical" value={kinds} onChange={(v) => setKinds(v as string[])} options={kindsAll.map((k) => ({ value: k, label: t(`health.customize.kind.${k}`) }))} />
     </Modal>
   );
 }

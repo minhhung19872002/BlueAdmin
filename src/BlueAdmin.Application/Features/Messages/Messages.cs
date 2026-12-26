@@ -11,7 +11,8 @@ namespace BlueAdmin.Application.Features.Messages;
 
 public sealed record PostDto(Guid Id, string Title, string Body, string Category, IReadOnlyList<string> Services, IReadOnlyList<string> Tags,
     DateTimeOffset? ActBy, DateTimeOffset PublishedAt, bool Read, bool Archived, bool Favorite, bool? Helpful = null,
-    DateTimeOffset? UpdatedAt = null, string? Rollout = null, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null, string? Relevance = null);
+    DateTimeOffset? UpdatedAt = null, string? Rollout = null, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null, string? Relevance = null,
+    bool NotRelevant = false, string? FeedbackComment = null);
 
 public sealed record PostListDto(IReadOnlyList<PostDto> Items, int Total, int Unread);
 
@@ -47,6 +48,13 @@ public static class PostRules
         _ => "later",
     };
 
+    /// <summary>The change happens between the two moments: its act-by date, or any part of its rollout.</summary>
+    public static bool HappensIn(Post p, DateTimeOffset? from, DateTimeOffset? to)
+    {
+        bool Overlaps(DateTimeOffset start, DateTimeOffset end) => (to is null || start < to) && (from is null || end >= from);
+        return (p.ActBy is { } act && Overlaps(act, act)) || (p.RolloutStartAt is { } start && Overlaps(start, p.RolloutEndAt ?? start));
+    }
+
     public static string RelevanceOf(IReadOnlyCollection<string> services, DateTimeOffset? actBy, IReadOnlySet<string> used)
     {
         if (services.Count > 0 && !services.Any(used.Contains)) return "low";
@@ -67,7 +75,7 @@ public static class PostRules
 
     public static PostDto ToDto(Post p, PostRead? r, string? locale, DateTimeOffset now, string? relevance = null) => new(p.Id, p.Title.Resolve(locale), p.Body.Resolve(locale), p.Category.ToString(),
         p.Services, p.Tags, p.ActBy, p.PublishedAt, r?.ReadAt is not null, r?.Archived ?? false, r?.Favorite ?? false, r?.Helpful,
-        p.UpdatedAt ?? p.PublishedAt, p.RolloutAt(now)?.ToString(), p.RolloutStartAt, p.RolloutEndAt, relevance);
+        p.UpdatedAt ?? p.PublishedAt, p.RolloutAt(now)?.ToString(), p.RolloutStartAt, p.RolloutEndAt, relevance, r?.NotRelevant ?? false, r?.FeedbackComment);
 }
 
 /// <summary>Message center (spec 6.8): posts by category, service and tag, with the admin's own read/archived/favorite state.</summary>
@@ -75,7 +83,7 @@ public static class PostRules
 /// <param name="WithRelevance">Also says how relevant each post is (the Relevance column); left out when BlueID does not answer.</param>
 /// <param name="Timing">A-071: when the change asks for action: overdue, soon (within 30 days), later, none.</param>
 public sealed record ListPosts(string View, string? Service, string? Category, string? Tag, string? Q, int Top, int Skip, string? Relevance = null, string? Timing = null,
-    string? Sort = null, bool Descending = false, bool WithRelevance = false) : IRequest<PostListDto>;
+    string? Sort = null, bool Descending = false, bool WithRelevance = false, string? Rollout = null, DateTimeOffset? From = null, DateTimeOffset? To = null) : IRequest<PostListDto>;
 
 public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IBlueIdAdmin blueIdAdmin, IProductAdmin products) : IRequestHandler<ListPosts, PostListDto>
 {
@@ -86,6 +94,7 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (r.Relevance is { Length: > 0 } && !PostRules.Relevances.Contains(r.Relevance)) throw AppException.Invalid("relevance_unknown", "relevance");
         if (r.Sort is { Length: > 0 } && !PostRules.Sorts.Contains(r.Sort)) throw AppException.Invalid("sort_unknown", "sort");
         if (r.Timing is { Length: > 0 } && !PostRules.Timings.Contains(r.Timing)) throw AppException.Invalid("timing_unknown", "timing");
+        if (r.Rollout is { Length: > 0 } && !Enum.IsDefined(typeof(RolloutStatus), r.Rollout)) throw AppException.Invalid("field_invalid", "rollout");
         var now = clock.UtcNow;
         var posts = await PostRules.VisibleAsync(db, admin.TenantId, now, ct);
         var ids = posts.Select(p => p.Id).ToList();
@@ -97,6 +106,8 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         if (!string.IsNullOrEmpty(r.Tag)) q = q.Where(p => p.Tags.Contains(r.Tag, StringComparer.Ordinal));
         if (!string.IsNullOrEmpty(r.Timing))
             q = q.Where(p => PostRules.TimingOf(p.ActBy, now) == r.Timing);
+        if (r.From is not null || r.To is not null) q = q.Where(p => PostRules.HappensIn(p, r.From, r.To));
+        if (!string.IsNullOrEmpty(r.Rollout)) q = q.Where(p => p.RolloutAt(now)?.ToString() == r.Rollout);
         var filterRelevance = !string.IsNullOrEmpty(r.Relevance);
         HashSet<string>? used = null;
         if (filterRelevance || r.WithRelevance)
@@ -184,12 +195,16 @@ public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin
 }
 
 /// <summary>"Was this helpful?" on one post (docs/11 M-285): the admin's answer, kept with their read state; null takes it back.</summary>
-public sealed record RatePost(Guid Id, bool? Helpful) : IRequest<Unit>;
+public sealed record RatePost(Guid Id, bool? Helpful, bool NotRelevant = false, string? Comment = null) : IRequest<Unit>
+{
+    public const int MaxComment = 1000;
+}
 
 public sealed class RatePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<RatePost, Unit>
 {
     public async Task<Unit> Handle(RatePost r, CancellationToken ct)
     {
+        if (r.Comment is { Length: > RatePost.MaxComment }) throw AppException.Invalid("too_long", "comment");
         var post = await db.Posts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == r.Id, ct);
         if (post is null || !post.VisibleTo(admin.TenantId, clock.UtcNow)) throw AppException.NotFound("post_not_found");
         var read = await db.PostReads.FirstOrDefaultAsync(x => x.UserSub == admin.Sub && x.PostId == r.Id, ct);
@@ -199,9 +214,11 @@ public sealed class RatePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock
             db.PostReads.Add(read);
         }
         read.Helpful = r.Helpful;
+        read.NotRelevant = r.Helpful == false && r.NotRelevant;
+        read.FeedbackComment = r.Helpful is null || string.IsNullOrWhiteSpace(r.Comment) ? null : r.Comment.Trim();
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("messages.feedback", "post", post.Id.ToString("D"), post.Title.Resolve("en"), true,
-            details: new Dictionary<string, string> { ["helpful"] = r.Helpful switch { true => "yes", false => "no", null => "cleared" } }, ct: ct);
+            details: new Dictionary<string, string> { ["helpful"] = r.Helpful switch { true => "yes", false => "no", null => "cleared" }, ["notRelevant"] = read.NotRelevant ? "true" : "false" }, ct: ct);
         return Unit.Value;
     }
 }
@@ -214,8 +231,7 @@ public sealed class SharePostHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
 {
     public async Task<Unit> Handle(SharePost r, CancellationToken ct)
     {
-        var to = r.Emails.Select(e => e.Trim()).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (to.Count is 0 or > 10 || to.Any(e => e.Length > 320 || !EmailRules.IsValid(e))) throw AppException.Invalid("emails_invalid", "emails");
+        var to = EmailRules.Recipients(r.Emails);
         if (r.CopyToMe)
         {
             if (string.IsNullOrEmpty(admin.Email)) throw AppException.Invalid("no_email_address", null);
@@ -243,6 +259,14 @@ public sealed class SharePostHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
 
 public static class EmailRules
 {
+    /// <summary>1 to 10 addresses to share something with, each once.</summary>
+    public static List<string> Recipients(IReadOnlyList<string>? emails)
+    {
+        var to = (emails ?? []).Select(e => e.Trim()).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (to.Count is 0 or > 10 || to.Any(e => e.Length > 320 || !IsValid(e))) throw AppException.Invalid("emails_invalid", "emails");
+        return to;
+    }
+
     public static bool IsValid(string e)
     {
         var at = e.IndexOf('@', StringComparison.Ordinal);
@@ -257,7 +281,8 @@ public interface IPublicUrl
 }
 
 public sealed record DigestPrefsDto(string Frequency, IReadOnlyList<string> Services, IReadOnlyList<string> ExtraEmails, bool IncidentEmails, string? Email, bool EmailEnabled,
-    IReadOnlyList<string>? HealthServices = null, IReadOnlyList<Guid>? WatchedIncidents = null, bool MajorUpdateEmails = false, bool DataPrivacyEmails = false);
+    IReadOnlyList<string>? HealthServices = null, IReadOnlyList<Guid>? WatchedIncidents = null, bool MajorUpdateEmails = false, bool DataPrivacyEmails = false,
+    IReadOnlyList<string>? HealthKinds = null);
 
 public sealed record GetDigestPrefs : IRequest<DigestPrefsDto>;
 
@@ -267,14 +292,14 @@ public sealed class GetDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
     {
         var p = await db.DigestPrefs.AsNoTracking().FirstOrDefaultAsync(x => x.UserSub == admin.Sub && x.TenantId == admin.TenantId, ct);
         return new DigestPrefsDto((p?.Frequency ?? DigestFrequency.None).ToString(), p?.Services ?? [], p?.ExtraEmails ?? [], p?.IncidentEmails ?? false, admin.Email, email.Enabled,
-            p?.HealthServices ?? [], p?.WatchedIncidents ?? [], p?.MajorUpdateEmails ?? false, p?.DataPrivacyEmails ?? false);
+            p?.HealthServices ?? [], p?.WatchedIncidents ?? [], p?.MajorUpdateEmails ?? false, p?.DataPrivacyEmails ?? false, p?.HealthKinds ?? []);
     }
 }
 
 /// <summary>Daily/weekly digest and incident notices (spec 6.8), sent to the admin's own email from the session.</summary>
-/// <summary>A null <paramref name="HealthServices"/>, <paramref name="MajorUpdateEmails"/> or <paramref name="DataPrivacyEmails"/> keeps what was saved: the two pages send only their own.</summary>
+/// <summary>A null <paramref name="HealthServices"/>, <paramref name="HealthKinds"/>, <paramref name="MajorUpdateEmails"/> or <paramref name="DataPrivacyEmails"/> keeps what was saved: the two pages send only their own.</summary>
 public sealed record SaveDigestPrefs(string Frequency, IReadOnlyList<string>? Services, IReadOnlyList<string>? ExtraEmails, bool IncidentEmails,
-    IReadOnlyList<string>? HealthServices = null, bool? MajorUpdateEmails = null, bool? DataPrivacyEmails = null) : IRequest<DigestPrefsDto>;
+    IReadOnlyList<string>? HealthServices = null, bool? MajorUpdateEmails = null, bool? DataPrivacyEmails = null, IReadOnlyList<string>? HealthKinds = null) : IRequest<DigestPrefsDto>;
 
 public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<SaveDigestPrefs, DigestPrefsDto>
 {
@@ -285,6 +310,8 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
         if (services.Any(s => !ServiceKeys.IsKnown(s))) throw AppException.Invalid("service_unknown", "services");
         var health = r.HealthServices?.Distinct(StringComparer.Ordinal).ToList();
         if (health is not null && health.Any(s => !ServiceKeys.IsKnown(s))) throw AppException.Invalid("service_unknown", "healthServices");
+        var kinds = r.HealthKinds?.Distinct(StringComparer.Ordinal).ToList();
+        if (kinds is not null && kinds.Any(k => !Enum.IsDefined(typeof(IncidentClassification), k))) throw AppException.Invalid("field_invalid", "healthKinds");
         var extra = (r.ExtraEmails ?? []).Select(e => e.Trim()).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (extra.Count > 10 || extra.Any(e => !EmailRules.IsValid(e))) throw AppException.Invalid("emails_invalid", "extraEmails");
         if ((freq != DigestFrequency.None || r.IncidentEmails || r.MajorUpdateEmails == true || r.DataPrivacyEmails == true) && string.IsNullOrEmpty(admin.Email)) throw AppException.Invalid("no_email_address", null);
@@ -299,6 +326,7 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
         p.ExtraEmails = extra;
         p.IncidentEmails = r.IncidentEmails;
         if (health is not null) p.HealthServices = health;
+        if (kinds is not null) p.HealthKinds = kinds;
         var wanted = p.MajorUpdateEmails || p.DataPrivacyEmails;
         p.MajorUpdateEmails = r.MajorUpdateEmails ?? p.MajorUpdateEmails;
         p.DataPrivacyEmails = r.DataPrivacyEmails ?? p.DataPrivacyEmails;
@@ -310,6 +338,7 @@ public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin,
         await recorder.RecordAsync("messages.digest.update", "user", admin.Sub, admin.DisplayName, true,
             details: new Dictionary<string, string> { ["frequency"] = freq.ToString(), ["incidentEmails"] = r.IncidentEmails ? "true" : "false", ["extraEmails"] = extra.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["healthServices"] = health is null ? "unchanged" : health.Count == 0 ? "all" : string.Join(' ', health),
+                ["healthKinds"] = kinds is null ? "unchanged" : kinds.Count == 0 ? "all" : string.Join(' ', kinds),
                 ["majorUpdateEmails"] = p.MajorUpdateEmails ? "true" : "false", ["dataPrivacyEmails"] = p.DataPrivacyEmails ? "true" : "false" }, ct: ct);
         return await mediator.Send(new GetDigestPrefs(), ct);
     }

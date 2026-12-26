@@ -95,6 +95,9 @@ const DirectorySyncPage = lazy(() =>
 const CrossTenantPage = lazy(() =>
   import("../modules/settings/CrossTenantPage").then((m) => ({ default: m.CrossTenantPage })),
 );
+const AddinsPage = lazy(() =>
+  import("../modules/settings/AddinsPage").then((m) => ({ default: m.AddinsPage })),
+);
 const IntegratedAppsPage = lazy(() =>
   import("../modules/settings/IntegratedAppsPage").then((m) => ({ default: m.IntegratedAppsPage })),
 );
@@ -353,6 +356,7 @@ function SignedInApp() {
               />
               <Route path="/settings/profile" element={<OrgProfilePage />} />
               <Route path="/settings/apps" element={<IntegratedAppsPage />} />
+              <Route path="/settings/addins" element={<AddinsPage me={data} />} />
               <Route path="/settings/cross-tenant" element={<CrossTenantPage />} />
             </>
           )}

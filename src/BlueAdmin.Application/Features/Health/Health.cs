@@ -153,7 +153,8 @@ public static class IncidentNotices
         if (!email.Enabled) return;
         // Admins who get incident emails for this service (docs/11 M-279: empty = every service), and those who follow this incident (M-280).
         var prefs = await db.DigestPrefs.AsNoTracking().Where(p => p.Email != null && p.DeletedAt == null).ToListAsync(ct);
-        var subscribers = prefs.Where(p => (p.IncidentEmails && (p.HealthServices.Count == 0 || p.HealthServices.Contains(incident.Service, StringComparer.Ordinal)))
+        var subscribers = prefs.Where(p => (p.IncidentEmails && (p.HealthServices.Count == 0 || p.HealthServices.Contains(incident.Service, StringComparer.Ordinal))
+                && (p.HealthKinds.Count == 0 || p.HealthKinds.Contains(incident.Classification.ToString(), StringComparer.Ordinal)))
             || p.WatchedIncidents.Contains(incident.Id));
         foreach (var p in subscribers.Where(p => p.TenantId is not null && incident.AppliesTo(p.TenantId)))
         {

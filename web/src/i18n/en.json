@@ -93,7 +93,8 @@
     "reports.experience": "Experience insights",
     "security": "Security",
     "trail": "Breadcrumb",
-    "reports.messages": "Organizational messages"
+    "reports.messages": "Organizational messages",
+    "settings.addins": "Add-ins"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -624,7 +625,16 @@
     "org_message_repeat_invalid": "Choose one of the listed intervals.",
     "slug_not_an_address": "Use 3 to 50 lowercase letters, digits and single hyphens, with a letter or digit at both ends.",
     "tenant_slug_taken": "Another organization has or had that name. Choose another one.",
-    "too_many_contacts": "Choose at most 500 contacts."
+    "too_many_contacts": "Choose at most 500 contacts.",
+    "addins_disabled": "Add-ins are turned off in BlueOffice.",
+    "manifest_invalid": "This file is not a valid add-in manifest.",
+    "manifest_mismatch": "This manifest belongs to another add-in.",
+    "manifest_too_large": "This manifest is too large.",
+    "addin_exists": "This add-in is already deployed. Open it to upload a new version.",
+    "addin_limit": "BlueOffice cannot hold more add-ins.",
+    "addin_not_found": "This add-in was removed.",
+    "addin_audience_empty": "Choose at least one person or group.",
+    "addin_audience_too_many": "Choose at most 500 people and groups."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1454,7 +1464,12 @@
       "message": "Message to the person (optional)",
       "approved": "{{name}} now has the license",
       "denied": "The request of {{name}} was denied",
-      "appsFailed": "{{name}} has the license, but its apps could not be turned off. Turn them off on the Licenses and apps tab of the person."
+      "appsFailed": "{{name}} has the license, but its apps could not be turned off. Turn them off on the Licenses and apps tab of the person.",
+      "share": "Share",
+      "shareFor": "Share the request of {{name}} for {{sku}}",
+      "shareTitle": "Share the request of {{name}}",
+      "shareNote": "Message (optional)",
+      "shared": "Request shared"
     },
     "scheduled": {
       "title": "Scheduled changes",
@@ -1906,7 +1921,12 @@
       "button": "Customize",
       "title": "Customize service health",
       "help": "Choose the services you see on this page and get incident emails about. Other admins keep their own choice.",
-      "showing": "Showing {{count}} of {{total}} services"
+      "showing": "Showing {{count}} of {{total}} services",
+      "kinds": "Send me emails about",
+      "kind": {
+        "Incident": "Incidents",
+        "Advisory": "Advisories"
+      }
     },
     "watch": {
       "start": "Email me about updates",
@@ -1973,6 +1993,10 @@
     "notice": {
       "subject": "[BlueAdmin] {{tags}}: {{title}}",
       "body": "{{title}}\n\n{{body}}\n\nOpen in the message center: {{link}}\n\nYou get this email because you asked for major updates or data privacy messages in BlueAdmin."
+    },
+    "licenseRequest": {
+      "subject": "[BlueAdmin] {{person}} asks for {{sku}}",
+      "body": "{{from}} shared a license request with you.\n\n{{note}}\n\n{{person}} asks for {{sku}}.\n{{reason}}\n\nAnswer it in BlueAdmin: {{link}}"
     }
   },
   "messages": {
@@ -2047,7 +2071,11 @@
       "overdue": "Act-by date passed",
       "soon": "Act within 30 days",
       "later": "Act later",
-      "none": "No action date"
+      "none": "No action date",
+      "week": "This week",
+      "month": "This month",
+      "nextMonth": "Next month",
+      "custom": "Choose dates"
     },
     "viewLabel": "Show posts",
     "columns": "Choose columns",
@@ -2061,7 +2089,10 @@
       "question": "Was this helpful?",
       "yes": "Yes",
       "no": "No",
-      "thanks": "Thanks for your feedback"
+      "thanks": "Thanks for your feedback",
+      "notRelevant": "This change isn't relevant to my organization",
+      "comment": "Tell the service operator more (they see this without your name)",
+      "send": "Send feedback"
     },
     "copyLink": "Copy link",
     "linkCopied": "Link copied",
@@ -2218,7 +2249,7 @@
       "TRIAL": "Trial",
       "DELETED": "Deleted"
     },
-    "helpfulCounts": "{{yes}} yes · {{no}} no",
+    "helpfulCounts": "{{yes}} yes · {{no}} no · {{off}} not relevant",
     "feedback": {
       "summary": "{{count}} messages · average rating {{average}}",
       "none": "No feedback yet",
@@ -2241,7 +2272,8 @@
       "title": "Change the short name of {{name}}",
       "warning": "The organization's own addresses change with this name, such as its BlueSite address. Links people saved lead to the new address only where the product supports it.",
       "help": "3 to 50 lowercase letters, digits and single hyphens. Domains, sign-in names and mail addresses do not change. The old name stays with this organization."
-    }
+    },
+    "postComments": "Comments from organizations"
   },
   "search": {
     "prefix": {
@@ -3691,5 +3723,47 @@
     "acknowledge": "Acknowledge nudge",
     "markDone": "Mark nudge as actioned",
     "waiting": "Nudged"
+  },
+  "addins": {
+    "intro": "Add-ins for BlueOffice that your organization offers its people. Deploying one lets people see and install it; each person still agrees to what it may do.",
+    "deploy": "Deploy add-in",
+    "run": "Deploy",
+    "empty": "No add-ins deployed yet.",
+    "name": "Name",
+    "publisher": "Publisher",
+    "hosts": "Works in",
+    "audience": "Who has access",
+    "status": "Status",
+    "on": "On",
+    "off": "Off",
+    "host": {
+      "DOCUMENT": "Documents",
+      "SPREADSHEET": "Spreadsheets",
+      "PRESENTATION": "Presentations"
+    },
+    "everyone": "Everyone",
+    "specific": "Specific users or groups",
+    "specificCount": "{{users}} people, {{groups}} groups",
+    "users": "People",
+    "groups": "Groups",
+    "audienceHelp": "People who join or leave a chosen group get or lose access with it.",
+    "file": "Manifest file (.json)",
+    "newVersion": "Upload a new version (.json)",
+    "version": "Version",
+    "id": "Add-in ID",
+    "updatedAt": "Last changed",
+    "description": "Description",
+    "permissions": "What it may do in a document",
+    "origins": "Servers it can contact",
+    "trusted": "Trust this add-in",
+    "trustedHelp": "A trusted add-in keeps its own web identity. It is needed when only trusted add-ins are allowed.",
+    "trustedWarning": "A trusted add-in can keep data and sign-ins of its own in the browser. Trust only publishers you know.",
+    "enabled": "Available to the people below",
+    "update": "Update",
+    "remove": "Remove add-in",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "People can no longer use this add-in. You can deploy it again from its manifest.",
+    "deployed": "{{name}} is deployed",
+    "cannotPick": "Choosing people or groups needs a role that can read users and groups, such as Global administrator."
   }
 }

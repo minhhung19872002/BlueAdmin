@@ -255,7 +255,8 @@ public sealed record PostInput(Dictionary<string, string> Title, Dictionary<stri
     IReadOnlyList<string>? Tags, DateTimeOffset? ActBy, DateTimeOffset? PublishedAt, IReadOnlyList<string>? Audience, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null);
 
 public sealed record OperatorPostDto(Guid Id, Dictionary<string, string> Title, Dictionary<string, string> Body, string Category, IReadOnlyList<string> Services,
-    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled, int Helpful = 0, int NotHelpful = 0, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null);
+    IReadOnlyList<string> Tags, DateTimeOffset? ActBy, DateTimeOffset PublishedAt, IReadOnlyList<string>? Audience, bool Scheduled, int Helpful = 0, int NotHelpful = 0, DateTimeOffset? RolloutStartAt = null, DateTimeOffset? RolloutEndAt = null,
+    int NotRelevant = 0, IReadOnlyList<string>? Comments = null);
 
 public static class PostCompose
 {
@@ -292,12 +293,17 @@ public sealed class ListOperatorPostsHandler(IBlueAdminDb db, IClock clock) : IR
         var ids = posts.Select(p => p.Id).ToList();
         // "Was this helpful?" answers of every organization (docs/11 M-285): totals only, never who answered.
         var votes = (await db.PostReads.AsNoTracking().Where(x => ids.Contains(x.PostId) && x.Helpful != null)
-                .GroupBy(x => new { x.PostId, x.Helpful }).Select(g => new { g.Key.PostId, g.Key.Helpful, Count = g.Count() }).ToListAsync(ct))
+                .GroupBy(x => new { x.PostId, x.Helpful, x.NotRelevant }).Select(g => new { g.Key.PostId, g.Key.Helpful, g.Key.NotRelevant, Count = g.Count() }).ToListAsync(ct))
             .ToLookup(x => x.PostId);
+        var comments = (await db.PostReads.AsNoTracking().Where(x => ids.Contains(x.PostId) && x.FeedbackComment != null)
+                .Select(x => new { x.PostId, x.FeedbackComment }).Take(2000).ToListAsync(ct))
+            .ToLookup(x => x.PostId, x => x.FeedbackComment!);
         return posts.Select(p => PostCompose.ToDto(p, clock.UtcNow) with
         {
             Helpful = votes[p.Id].Where(v => v.Helpful == true).Sum(v => v.Count),
             NotHelpful = votes[p.Id].Where(v => v.Helpful == false).Sum(v => v.Count),
+            NotRelevant = votes[p.Id].Where(v => v.NotRelevant).Sum(v => v.Count),
+            Comments = comments[p.Id].ToList(),
         }).ToList();
     }
 }

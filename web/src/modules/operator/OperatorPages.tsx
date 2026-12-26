@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, DatePicker, Drawer, Form, Input, List, Modal, Row, Segmented, Select, Space, Statistic, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -428,7 +428,7 @@ export function OperatorPostsPage({ me }: { me: Me }) {
           },
           { title: t('messages.col.category'), dataIndex: 'category', render: (v: string) => t(`messages.categories.${v}`) },
           { title: t('operator.col.tenants'), dataIndex: 'audience', render: (v: string[] | null) => (v && v.length ? v.join(', ') : t('operator.allTenants')) },
-          { title: t('operator.col.helpful'), key: 'helpful', render: (_, r) => t('operator.helpfulCounts', { yes: r.helpful, no: r.notHelpful }) },
+          { title: t('operator.col.helpful'), key: 'helpful', render: (_, r) => t('operator.helpfulCounts', { yes: r.helpful, no: r.notHelpful, off: r.notRelevant }) },
           {
             title: t('messages.col.published'),
             dataIndex: 'publishedAt',
@@ -443,6 +443,17 @@ export function OperatorPostsPage({ me }: { me: Me }) {
       />
       </div>
       <Drawer open={editing !== null} size={720} title={editing === 'new' ? t('operator.newPost') : t('operator.editPost')} onClose={() => setEditing(null)}>
+        {editing !== null && editing !== 'new' && !!editing.comments?.length && (
+          <List
+            bordered
+            size="small"
+            className="ba-gap"
+            header={t('operator.postComments')}
+            dataSource={editing.comments}
+            pagination={editing.comments.length > 5 && { pageSize: 5, size: 'small' }}
+            renderItem={(c) => <List.Item>{c}</List.Item>}
+          />
+        )}
         {editing !== null && editing !== 'new' && (
           <div className="ba-command-row">
             <Space className="ba-commands">

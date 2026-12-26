@@ -418,6 +418,16 @@ dụng** của BlueAdmin cho tenant (mục 2; việc nền không có người �
 - BlueMail ghi nhật ký của nó (mục 11) với người gửi là ứng dụng BlueAdmin.
 - Chưa có → `404`: BlueAdmin gửi bằng địa chỉ chung của nền tảng như trước và trang ghi "BlueMail chưa nhận gửi thay".
 
+### 9.2. `GET|POST /blueadmin/v1/addins`, `PATCH|DELETE …/{id}` — add-in của tổ chức (thêm 2026-12-26, tuỳ chọn, chỉ OFFICE)
+
+`GET` → `{ items: [ { id, name, publisher, description, version, hosts, permissions, allowedOrigins, trusted, enabled, assignment: { mode, users: [{ id, displayName }], groups: [{ id, displayName }] }, updatedAt, etag } ] }`.
+
+- `id` là mã trong manifest. `name`, `description` theo `Accept-Language` (mục 3.2). `hosts` ∈ `DOCUMENT`, `SPREADSHEET`, `PRESENTATION`. `permissions`, `allowedOrigins` chỉ đọc.
+- `assignment.mode` ∈ `EVERYONE`, `SPECIFIC`: ai **thấy và cài được**; không tự cài và không thay bước mỗi người đồng ý quyền. `enabled = false` ẩn với mọi người.
+- `trusted`: add-in giữ origin riêng; mặc định `false`, BlueAdmin hiện cảnh báo trước khi bật.
+- `POST` nhận `{ manifest, trusted?, assignment: { mode, users: [mã], groups: [mã] } }` (`manifest` là nội dung tệp JSON) → `201`. `PATCH` (kèm `If-Match`) nhận các khoá `manifest`, `enabled`, `trusted`, `assignment`, thiếu = giữ nguyên. `DELETE` → `204`.
+- Lỗi: `400 manifest_invalid` (kèm `errors[].field` = đường dẫn JSON), `400 manifest_mismatch` (manifest của add-in khác), `413 manifest_too_large`, `409 addin_exists`, `409 addin_limit`, `409 addins_disabled` (tính năng đang tắt, cả với `GET`), `404 addin_not_found`.
+
 ## 10. Báo cáo sử dụng
 
 ### 10.1. `GET /blueadmin/v1/reports`
@@ -623,6 +633,7 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-13 | Thêm 2.5: sản phẩm đọc ô ứng dụng tuỳ chỉnh qua `GET /api/launcher/tiles` (thẻ `launcher.read`, BlueID 1.38, B-31). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | Thêm 2.6: sản phẩm đọc thông điệp của tổ chức qua `GET /api/launcher/messages` và báo lượt hiện, bấm, đóng (cùng thẻ `launcher.read`). Tuỳ chọn; không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-24 | 10.4: `groupBy=network` cho báo cáo `experience` (P-CHAT-17) |
+| 1.0 (mở rộng) | 2026-12-26 | 9.2: add-in của tổ chức (P-OFFICE-15) |
 | 1.0 (mở rộng) | 2026-12-26 | 5.4: phần thư của nhóm (P-MAIL-22) |
 | 1.0 (mở rộng) | 2026-12-25 | 12: ghi rõ liên kết BlueSite là địa chỉ của tổ chức người gọi; hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 2.6: thông điệp đã đóng có thể trả về lại (tần suất do quản trị viên đặt); hình dạng không đổi |

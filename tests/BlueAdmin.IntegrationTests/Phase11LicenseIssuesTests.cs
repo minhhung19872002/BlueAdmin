@@ -64,6 +64,13 @@ public sealed class Phase11LicenseIssuesTests(BlueAdminFixture fx)
             waiting.GetProperty("value").EnumerateArray().Select(r => r.GetProperty("id").GetString()).Should().Contain([yes.Id, no.Id]);
             (await b.GetAsync("/api/billing/license-requests?status=pending%20")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+            // "Share request": colleagues get it by email.
+            var share = $"/api/billing/license-requests/{yes.Id}/share";
+            (await b.SendAsync(HttpMethod.Post, share, new { emails = new[] { "not an address" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Post, share, new { emails = new[] { tag + "@partner.example" }, note = "Is this fine?" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            fx.Emails.To(tag + "@partner.example").Single().Body.Should().Contain("Is this fine?").And.Contain("drive.standard").And.Contain("/billing/licenses?tab=requests");
+            (await b.SendAsync(HttpMethod.Post, "/api/billing/license-requests/none/share", new { emails = new[] { tag + "@partner.example" } })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
             seats["drive.standard"] = 0;
             (await Json(await Decide(yes, "approve"))).GetProperty("code").GetString().Should().Be("license_seats_exhausted");
             yes.Status.Should().Be("PENDING");

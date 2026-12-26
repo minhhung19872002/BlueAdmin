@@ -68,6 +68,12 @@ public sealed class PostRead : Entity
 
     /// <summary>"Was this helpful?" (docs/11 M-285): null = not answered. Operators see the totals per post.</summary>
     public bool? Helpful { get; set; }
+
+    /// <summary>"This change isn't relevant to my organization", said with a "no".</summary>
+    public bool NotRelevant { get; set; }
+
+    /// <summary>What the admin added to the answer; operators read it without the name.</summary>
+    public string? FeedbackComment { get; set; }
 }
 
 public enum DigestFrequency
@@ -94,6 +100,9 @@ public sealed class DigestPrefs : Entity
 
     /// <summary>Services shown on Service health and sent in incident emails (docs/11 M-279); empty = all.</summary>
     public List<string> HealthServices { get; set; } = [];
+
+    /// <summary>Kinds of issue sent in incident emails (<c>Incident</c>, <c>Advisory</c>); empty = both.</summary>
+    public List<string> HealthKinds { get; set; } = [];
 
     /// <summary>Incidents this admin follows (docs/11 M-280): emailed on every update, even with <see cref="IncidentEmails"/> off.</summary>
     public List<Guid> WatchedIncidents { get; set; } = [];

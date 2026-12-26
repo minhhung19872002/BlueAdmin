@@ -51,19 +51,26 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         saved.GetProperty("healthServices").EnumerateArray().Select(x => x.GetString()).Should().Equal("CHAT");
         var email = saved.GetProperty("email").GetString()!;
         var title = Unique("Watched ");
-        async Task<string> OpenAsync(string service, string name) => (await Json(await op.SendAsync(HttpMethod.Post, "/api/operator/incidents", new
+        async Task<string> OpenAsync(string service, string name, string classification = "Incident") => (await Json(await op.SendAsync(HttpMethod.Post, "/api/operator/incidents", new
         {
-            service, classification = "Incident", status = "Investigating",
+            service, classification, status = "Investigating",
             title = new Dictionary<string, string> { ["en"] = name }, impact = new Dictionary<string, string> { ["en"] = "Slow." },
             affectedTenants = new[] { BlueAdminFixture.TenantA },
         }))).GetProperty("id").GetString()!;
-        string? mail = null, chat = null;
+        string? mail = null, chat = null, advisory = null;
         try
         {
             mail = await OpenAsync("MAIL", title + " mail");
             chat = await OpenAsync("CHAT", title + " chat");
             fx.Emails.To(email).Should().Contain(m => m.Subject.Contains(title + " chat", StringComparison.Ordinal));
             fx.Emails.To(email).Should().NotContain(m => m.Subject.Contains(title + " mail", StringComparison.Ordinal), "MAIL is not among the chosen services");
+
+            // Incidents only: no email about an advisory.
+            var kinds = await Json(await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true, healthKinds = new[] { "Incident" } }));
+            kinds.GetProperty("healthKinds").EnumerateArray().Select(x => x.GetString()).Should().Equal("Incident");
+            advisory = await OpenAsync("CHAT", title + " advisory", "Advisory");
+            fx.Emails.To(email).Should().NotContain(m => m.Subject.Contains(title + " advisory", StringComparison.Ordinal));
+            (await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true, healthKinds = new[] { "Rumour" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
             // The message center saves its own settings without touching the chosen services.
             (await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = true })).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -82,12 +89,37 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         }
         finally
         {
-            await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = false, healthServices = Array.Empty<string>() });
-            foreach (var id in new[] { mail, chat }.Where(x => x is not null))
+            await a.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "None", incidentEmails = false, healthServices = Array.Empty<string>(), healthKinds = Array.Empty<string>() });
+            foreach (var id in new[] { mail, chat, advisory }.Where(x => x is not null))
             {
                 await op.SendAsync(HttpMethod.Post, $"/api/operator/incidents/{id}/updates", new { status = "Resolved", text = new Dictionary<string, string> { ["en"] = "Fixed." } });
             }
         }
+    }
+
+    [Fact]
+    public async Task Posts_are_narrowed_by_when_the_change_happens_and_its_rollout()
+    {
+        using var op = await fx.SignInAsync(fx.Operator);
+        var title = Unique("Timing ");
+        var now = DateTimeOffset.UtcNow;
+        async Task<string> PostAsync(string name, DateTimeOffset? actBy, DateTimeOffset? from, DateTimeOffset? to) => (await Json(await op.SendAsync(HttpMethod.Post, "/api/operator/posts", new
+        {
+            title = new Dictionary<string, string> { ["en"] = title + name }, body = new Dictionary<string, string> { ["en"] = "Body" }, category = "PlanForChange", actBy, rolloutStartAt = from, rolloutEndAt = to,
+        }))).GetProperty("id").GetString()!;
+        var act = await PostAsync(" act", now.AddDays(5), null, null);
+        var rolling = await PostAsync(" rolling", null, now.AddDays(-20), now.AddDays(20));
+        var later = await PostAsync(" later", now.AddDays(90), now.AddDays(80), null);
+        await PostAsync(" none", null, null, null);
+        using var a = await fx.SignInAsync(fx.GlobalAdmin);
+        async Task<List<string?>> FindAsync(string filter) =>
+            (await a.GetJsonAsync<JsonElement>($"/api/messages?view=all&q={Uri.EscapeDataString(title)}&{filter}")).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetString()).ToList();
+        string At(int days) => Uri.EscapeDataString(now.AddDays(days).ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        (await FindAsync($"from={At(0)}&to={At(7)}")).Should().BeEquivalentTo([act, rolling]);
+        (await FindAsync($"from={At(60)}")).Should().Equal(later);
+        (await FindAsync("rollout=RollingOut")).Should().Equal(rolling);
+        (await FindAsync("rollout=Scheduled")).Should().Equal(later);
+        (await a.SendAsync(HttpMethod.Get, "/api/messages?rollout=Soon")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -108,12 +140,16 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         (await a.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await a.GetJsonAsync<JsonElement>($"/api/messages/{id}")).GetProperty("helpful").GetBoolean().Should().BeTrue();
         using var b = await fx.SignInAsync(fx.OtherTenantAdmin);
-        (await b.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = false, notRelevant = true, comment = " We do not use this. " })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await a.SendAsync(HttpMethod.Put, $"/api/messages/{Guid.NewGuid()}/feedback", new { helpful = true })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         var listed = (await op.GetJsonAsync<JsonElement>("/api/operator/posts")).EnumerateArray().Single(p => p.GetProperty("id").GetString() == id);
         listed.GetProperty("helpful").GetInt32().Should().Be(1);
         listed.GetProperty("notHelpful").GetInt32().Should().Be(1);
+        listed.GetProperty("notRelevant").GetInt32().Should().Be(1);
+        listed.GetProperty("comments").EnumerateArray().Select(c => c.GetString()).Should().Equal(["We do not use this."], "operators read the comment, not who wrote it");
+        (await b.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = true, notRelevant = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await b.GetJsonAsync<JsonElement>($"/api/messages/{id}")).GetProperty("notRelevant").GetBoolean().Should().BeFalse("it only goes with a no");
         (await a.SendAsync(HttpMethod.Put, $"/api/messages/{id}/feedback", new { helpful = (bool?)null })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await op.GetJsonAsync<JsonElement>("/api/operator/posts")).EnumerateArray().Single(p => p.GetProperty("id").GetString() == id)
             .GetProperty("helpful").GetInt32().Should().Be(0);

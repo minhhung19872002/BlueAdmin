@@ -54,6 +54,20 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>The optional <c>lastActivityDate</c> column of <c>adoption</c> (contract 10.3) per tenant: sub → day.</summary>
     public ConcurrentDictionary<string, Dictionary<string, string>> LastActivity { get; } = new();
 
+    /// <summary>Add-ins (P-OFFICE-15): null = turned off at BlueOffice (<c>addins_disabled</c>).</summary>
+    public ConcurrentDictionary<string, FakeAddin>? Addins { get; set; } = new();
+
+    public sealed class FakeAddin
+    {
+        public JsonElement Manifest { get; set; }
+        public bool Enabled { get; set; } = true;
+        public bool Trusted { get; set; }
+        public string Mode { get; set; } = "EVERYONE";
+        public List<string> Users { get; set; } = [];
+        public List<string> Groups { get; set; } = [];
+        public int Version { get; set; } = 1;
+    }
+
     /// <summary>The mail side of groups (P-MAIL-22): a group not listed answers <c>group_not_found</c>.</summary>
     public ConcurrentDictionary<string, FakeMailGroup> MailGroups { get; } = new();
 
@@ -710,6 +724,73 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             m.Version++;
             return MailGroupResult(ctx, id, m);
         });
+
+        if (Key == "OFFICE")
+        {
+            object AddinDto(string id, FakeAddin a) => new
+            {
+                id, name = a.Manifest.GetProperty("name").GetProperty("en").GetString(), publisher = "Example", description = (string?)null, version = a.Manifest.GetProperty("version").GetString(),
+                hosts = new[] { "DOCUMENT" }, permissions = a.Manifest.GetProperty("permissions"), allowedOrigins = a.Manifest.GetProperty("allowedOrigins"), trusted = a.Trusted, enabled = a.Enabled,
+                assignment = new
+                {
+                    mode = a.Mode,
+                    users = a.Users.Select(x => new { id = x, displayName = blueId.Data.Users[x].DisplayName }),
+                    groups = a.Groups.Select(x => new { id = x, displayName = blueId.Data.Groups[x].DisplayName }),
+                },
+                updatedAt = DateTimeOffset.UtcNow, etag = "\"a" + a.Version + "\"",
+            };
+            // The manifest and the settings of a write, or the refusal.
+            IResult? ApplyAddin(JsonElement body, string? id, FakeAddin a)
+            {
+                if (body.TryGetProperty("manifest", out var text))
+                {
+                    try { a.Manifest = JsonDocument.Parse(text.GetString()!).RootElement.Clone(); }
+                    catch (JsonException) { return Fail(400, "manifest_invalid", ""); }
+                    if (!a.Manifest.TryGetProperty("version", out _)) return Fail(400, "manifest_invalid", "version");
+                    if (id is not null && a.Manifest.GetProperty("id").GetString() != id) return Fail(400, "manifest_mismatch");
+                }
+                if (body.TryGetProperty("enabled", out var enabled)) a.Enabled = enabled.GetBoolean();
+                if (body.TryGetProperty("trusted", out var trusted)) a.Trusted = trusted.GetBoolean();
+                if (body.TryGetProperty("assignment", out var to))
+                {
+                    a.Mode = to.GetProperty("mode").GetString()!;
+                    a.Users = to.GetProperty("users").EnumerateArray().Select(x => x.GetString()!).ToList();
+                    a.Groups = to.GetProperty("groups").EnumerateArray().Select(x => x.GetString()!).ToList();
+                }
+                return null;
+            }
+            g.MapGet("/addins", async (HttpContext ctx) =>
+            {
+                var (caller, _, err) = await AuthAsync(ctx);
+                if (caller is null) return err!;
+                return Addins is null ? Fail(409, "addins_disabled") : Ok(new { items = Addins.Select(x => AddinDto(x.Key, x.Value)) }, ctx);
+            });
+            g.MapPost("/addins", async (HttpContext ctx) =>
+            {
+                var (caller, _, err) = await AuthAsync(ctx);
+                if (caller is null) return err!;
+                var a = new FakeAddin();
+                if (ApplyAddin(await ctx.Request.ReadFromJsonAsync<JsonElement>(), null, a) is { } bad) return bad;
+                var id = a.Manifest.GetProperty("id").GetString()!;
+                return Addins!.TryAdd(id, a) ? Ok(AddinDto(id, a), ctx, null, 201) : Fail(409, "addin_exists");
+            });
+            g.MapMethods("/addins/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
+            {
+                var (caller, _, err) = await AuthAsync(ctx);
+                if (caller is null) return err!;
+                if (!Addins!.TryGetValue(id, out var a)) return Fail(404, "addin_not_found");
+                if (ctx.Request.Headers.IfMatch.ToString() != "\"a" + a.Version + "\"") return Fail(412, "etag_mismatch");
+                if (ApplyAddin(await ctx.Request.ReadFromJsonAsync<JsonElement>(), id, a) is { } bad) return bad;
+                a.Version++;
+                return Ok(AddinDto(id, a), ctx);
+            });
+            g.MapDelete("/addins/{id}", async (HttpContext ctx, string id) =>
+            {
+                var (caller, _, err) = await AuthAsync(ctx);
+                if (caller is null) return err!;
+                return Addins!.TryRemove(id, out _) ? Results.NoContent() : Fail(404, "addin_not_found");
+            });
+        }
 
         g.MapGet("/contacts/{id}", async (HttpContext ctx, string id) =>
         {

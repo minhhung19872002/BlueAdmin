@@ -66,6 +66,16 @@ public sealed class BillingController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.LicensesWrite)]
     public Task<LicenseDecision> DenyLicenseRequest(string id, [FromBody] DecisionBody body, CancellationToken ct) => mediator.Send(new DecideLicenseRequest(id, false, body.Message), ct);
 
+    public sealed record ShareRequestBody(IReadOnlyList<string>? Emails, string? Note);
+
+    [HttpPost("license-requests/{id}/share")]
+    [RequirePermission(Permission.LicensesWrite)]
+    public async Task<IActionResult> ShareLicenseRequest(string id, [FromBody] ShareRequestBody body, CancellationToken ct)
+    {
+        await mediator.Send(new ShareLicenseRequest(id, body.Emails, body.Note), ct);
+        return NoContent();
+    }
+
     [HttpPost("purchase-requests")]
     [RequirePermission(Permission.PurchaseRequest)]
     public async Task<IActionResult> Purchase([FromBody] CreatePurchaseRequest body, CancellationToken ct)

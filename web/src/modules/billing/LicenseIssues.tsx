@@ -3,7 +3,7 @@ import { Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag, Typo
 import { ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useDecideLicenseRequest, useLicenseErrors, useLicenseRequests, type LicenseError, type LicenseRequest, type ServicePlan } from '../../api/billing';
+import { useDecideLicenseRequest, useLicenseErrors, useLicenseRequests, useShareLicenseRequest, type LicenseError, type LicenseRequest, type ServicePlan } from '../../api/billing';
 import { can, type Me } from '../../api/me';
 import { errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
@@ -78,6 +78,46 @@ export function LicenseErrors({ me }: { me: Me }) {
   );
 }
 
+/** Emails the request to colleagues; answering it stays with who has the role. */
+function ShareRequest({ request, onClose }: { request: LicenseRequest; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { message } = App.useApp();
+  const share = useShareLicenseRequest();
+  const [form] = Form.useForm<{ emails: string[]; note?: string }>();
+  return (
+    <Modal
+      open
+      title={t('billing.requests.shareTitle', { name: request.displayName ?? request.userPrincipalName })}
+      okText={t('messages.send')}
+      cancelText={t('home.cancel')}
+      confirmLoading={share.isPending}
+      onCancel={onClose}
+      onOk={() => form.submit()}
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={(v) =>
+          void share.mutateAsync({ id: request.id, ...v }).then(
+            () => {
+              void message.success(t('billing.requests.shared'));
+              onClose();
+            },
+            (e: unknown) => void message.error(errorText(t, e)),
+          )
+        }
+      >
+        <Form.Item name="emails" label={t('messages.shareTo')} rules={[{ required: true, message: t('users.required') }]}>
+          <Select mode="tags" tokenSeparators={[',', ' ', ';']} maxCount={10} open={false} aria-label={t('messages.shareTo')} />
+        </Form.Item>
+        <Form.Item name="note" label={t('billing.requests.shareNote')}>
+          <Input.TextArea rows={3} maxLength={2000} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 const statusColor = { PENDING: 'processing', APPROVED: 'success', DENIED: 'default' } as const;
 
 /** Licenses › Requests (docs/11 M-170): approving assigns the license at once; without a free seat the request stays open. */
@@ -88,6 +128,7 @@ export function LicenseRequests({ me, free, plans }: { me: Me; free: (sku: strin
   const q = useLicenseRequests(status);
   const decide = useDecideLicenseRequest();
   const [open, setOpen] = useState<{ request: LicenseRequest; approve: boolean }>();
+  const [sharing, setSharing] = useState<LicenseRequest>();
   const [text, setText] = useState('');
   const [off, setOff] = useState<string[]>([]);
   if (q.isError) return <ErrorView error={q.error} onRetry={() => void q.refetch()} />;
@@ -167,6 +208,9 @@ export function LicenseRequests({ me, free, plans }: { me: Me; free: (sku: strin
                             <Button size="small" aria-label={t('billing.requests.denyFor', { name: r.displayName ?? r.userPrincipalName, sku: r.sku })} onClick={() => start(r, false)}>
                               {t('billing.requests.deny')}
                             </Button>
+                            <Button size="small" aria-label={t('billing.requests.shareFor', { name: r.displayName ?? r.userPrincipalName, sku: r.sku })} onClick={() => setSharing(r)}>
+                              {t('billing.requests.share')}
+                            </Button>
                           </Space>
                         ),
                     },
@@ -176,6 +220,7 @@ export function LicenseRequests({ me, free, plans }: { me: Me; free: (sku: strin
           />
         </div>
       )}
+      {sharing && <ShareRequest request={sharing} onClose={() => setSharing(undefined)} />}
       <Modal
         open={!!open}
         title={open && t(open.approve ? 'billing.requests.approveTitle' : 'billing.requests.denyTitle', { name: open.request.displayName ?? open.request.userPrincipalName })}

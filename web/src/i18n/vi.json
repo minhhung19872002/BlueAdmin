@@ -93,7 +93,8 @@
     "reports.experience": "Trải nghiệm",
     "security": "Bảo mật",
     "trail": "Đường dẫn trang",
-    "reports.messages": "Thông điệp của tổ chức"
+    "reports.messages": "Thông điệp của tổ chức",
+    "settings.addins": "Add-in"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -624,7 +625,16 @@
     "org_message_repeat_invalid": "Hãy chọn một khoảng thời gian trong danh sách.",
     "slug_not_an_address": "Dùng 3 đến 50 ký tự gồm chữ thường, chữ số và gạch nối đơn, hai đầu là chữ hoặc số.",
     "tenant_slug_taken": "Một tổ chức khác đang dùng hoặc từng dùng tên này. Hãy chọn tên khác.",
-    "too_many_contacts": "Chọn tối đa 500 liên hệ."
+    "too_many_contacts": "Chọn tối đa 500 liên hệ.",
+    "addins_disabled": "BlueOffice đang tắt tính năng add-in.",
+    "manifest_invalid": "Tệp này không phải manifest add-in hợp lệ.",
+    "manifest_mismatch": "Manifest này là của add-in khác.",
+    "manifest_too_large": "Manifest quá lớn.",
+    "addin_exists": "Add-in này đã được triển khai. Mở nó để tải lên bản mới.",
+    "addin_limit": "BlueOffice không nhận thêm add-in được nữa.",
+    "addin_not_found": "Add-in này đã bị gỡ.",
+    "addin_audience_empty": "Chọn ít nhất một người hoặc nhóm.",
+    "addin_audience_too_many": "Chọn tối đa 500 người và nhóm."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1454,7 +1464,12 @@
       "approved": "{{name}} đã có giấy phép",
       "denied": "Đã từ chối yêu cầu của {{name}}",
       "free_one": "Còn {{count}} chỗ trống.",
-      "appsFailed": "{{name}} đã có giấy phép, nhưng chưa tắt được các ứng dụng đã bỏ chọn. Hãy tắt chúng ở thẻ Giấy phép và ứng dụng của người đó."
+      "appsFailed": "{{name}} đã có giấy phép, nhưng chưa tắt được các ứng dụng đã bỏ chọn. Hãy tắt chúng ở thẻ Giấy phép và ứng dụng của người đó.",
+      "share": "Chia sẻ",
+      "shareFor": "Chia sẻ yêu cầu {{sku}} của {{name}}",
+      "shareTitle": "Chia sẻ yêu cầu của {{name}}",
+      "shareNote": "Lời nhắn (không bắt buộc)",
+      "shared": "Đã chia sẻ yêu cầu"
     },
     "scheduled": {
       "title": "Thay đổi đã hẹn",
@@ -1906,7 +1921,12 @@
       "button": "Tuỳ chỉnh",
       "title": "Tuỳ chỉnh tình trạng dịch vụ",
       "help": "Chọn các dịch vụ bạn xem trên trang này và nhận thư báo sự cố. Quản trị viên khác giữ lựa chọn riêng.",
-      "showing": "Đang hiện {{count}}/{{total}} dịch vụ"
+      "showing": "Đang hiện {{count}}/{{total}} dịch vụ",
+      "kinds": "Gửi email cho tôi về",
+      "kind": {
+        "Incident": "Sự cố",
+        "Advisory": "Khuyến cáo"
+      }
     },
     "watch": {
       "start": "Gửi thư cho tôi khi có cập nhật",
@@ -1973,6 +1993,10 @@
     "notice": {
       "subject": "[BlueAdmin] {{tags}}: {{title}}",
       "body": "{{title}}\n\n{{body}}\n\nMở ở trung tâm thông báo: {{link}}\n\nBạn nhận thư này vì đã đăng ký nhận thay đổi lớn hoặc bài về dữ liệu riêng tư trong BlueAdmin."
+    },
+    "licenseRequest": {
+      "subject": "[BlueAdmin] {{person}} xin giấy phép {{sku}}",
+      "body": "{{from}} chia sẻ với anh/chị một yêu cầu giấy phép.\n\n{{note}}\n\n{{person}} xin {{sku}}.\n{{reason}}\n\nTrả lời trong BlueAdmin: {{link}}"
     }
   },
   "messages": {
@@ -2047,7 +2071,11 @@
       "overdue": "Đã quá hạn cần làm",
       "soon": "Cần làm trong 30 ngày",
       "later": "Làm sau",
-      "none": "Không có hạn"
+      "none": "Không có hạn",
+      "week": "Tuần này",
+      "month": "Tháng này",
+      "nextMonth": "Tháng sau",
+      "custom": "Chọn ngày"
     },
     "viewLabel": "Hiện bài",
     "columns": "Chọn cột",
@@ -2061,7 +2089,10 @@
       "question": "Bài này có hữu ích không?",
       "yes": "Có",
       "no": "Không",
-      "thanks": "Cảm ơn góp ý của bạn"
+      "thanks": "Cảm ơn góp ý của bạn",
+      "notRelevant": "Thay đổi này không liên quan tới tổ chức của tôi",
+      "comment": "Nói thêm với bên vận hành (họ đọc mà không thấy tên anh/chị)",
+      "send": "Gửi góp ý"
     },
     "copyLink": "Sao chép liên kết",
     "linkCopied": "Đã sao chép liên kết",
@@ -2218,7 +2249,7 @@
       "TRIAL": "Dùng thử",
       "DELETED": "Đã xoá"
     },
-    "helpfulCounts": "{{yes}} có · {{no}} không",
+    "helpfulCounts": "{{yes}} có · {{no}} không · {{off}} không liên quan",
     "feedback": {
       "summary": "{{count}} góp ý · điểm trung bình {{average}}",
       "none": "Chưa có góp ý",
@@ -2241,7 +2272,8 @@
       "title": "Đổi tên ngắn của {{name}}",
       "warning": "Các địa chỉ riêng của tổ chức đổi theo tên này, ví dụ địa chỉ BlueSite. Liên kết mọi người đã lưu chỉ dẫn tới địa chỉ mới nếu sản phẩm hỗ trợ.",
       "help": "3 đến 50 ký tự gồm chữ thường, chữ số và gạch nối đơn. Tên miền, tên đăng nhập và địa chỉ thư không đổi. Tên cũ vẫn thuộc về tổ chức này."
-    }
+    },
+    "postComments": "Ý kiến từ các tổ chức"
   },
   "search": {
     "prefix": {
@@ -3691,5 +3723,47 @@
     "acknowledge": "Tiếp nhận lời nhắc",
     "markDone": "Đánh dấu đã xử lý",
     "waiting": "Có lời nhắc"
+  },
+  "addins": {
+    "intro": "Add-in của BlueOffice mà tổ chức cung cấp cho mọi người. Triển khai nghĩa là người được chọn thấy và cài được; mỗi người vẫn tự đồng ý quyền của add-in.",
+    "deploy": "Triển khai add-in",
+    "run": "Triển khai",
+    "empty": "Chưa triển khai add-in nào.",
+    "name": "Tên",
+    "publisher": "Nhà phát hành",
+    "hosts": "Dùng trong",
+    "audience": "Ai được dùng",
+    "status": "Trạng thái",
+    "on": "Bật",
+    "off": "Tắt",
+    "host": {
+      "DOCUMENT": "Văn bản",
+      "SPREADSHEET": "Bảng tính",
+      "PRESENTATION": "Trình chiếu"
+    },
+    "everyone": "Mọi người",
+    "specific": "Người hoặc nhóm cụ thể",
+    "specificCount": "{{users}} người, {{groups}} nhóm",
+    "users": "Người",
+    "groups": "Nhóm",
+    "audienceHelp": "Ai vào hoặc rời nhóm đã chọn thì có hoặc mất quyền dùng theo nhóm.",
+    "file": "Tệp manifest (.json)",
+    "newVersion": "Tải lên bản mới (.json)",
+    "version": "Phiên bản",
+    "id": "Mã add-in",
+    "updatedAt": "Sửa lần cuối",
+    "description": "Mô tả",
+    "permissions": "Được làm gì trong tài liệu",
+    "origins": "Máy chủ được liên hệ",
+    "trusted": "Tin cậy add-in này",
+    "trustedHelp": "Add-in tin cậy giữ danh tính web riêng. Cần bật khi tổ chức chỉ cho phép add-in tin cậy.",
+    "trustedWarning": "Add-in tin cậy có thể giữ dữ liệu và phiên đăng nhập riêng trong trình duyệt. Chỉ tin nhà phát hành anh/chị biết rõ.",
+    "enabled": "Cho những người dưới đây dùng",
+    "update": "Cập nhật",
+    "remove": "Gỡ add-in",
+    "removeTitle": "Gỡ {{name}}?",
+    "removeBody": "Mọi người không dùng được add-in này nữa. Có thể triển khai lại từ tệp manifest.",
+    "deployed": "Đã triển khai {{name}}",
+    "cannotPick": "Chọn người hoặc nhóm cần vai trò đọc được người dùng và nhóm, như Quản trị viên toàn cục."
   }
 }

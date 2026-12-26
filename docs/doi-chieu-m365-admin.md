@@ -129,6 +129,8 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
 - **Người điều hành** (2026-12-25, B-51): đổi tên ngắn của tổ chức, báo trước địa chỉ riêng đổi theo.
 - **Thư** (2026-12-26, P-MAIL-19…25): cài đặt hộp thư dùng chung, quyền hộp thư của người, sổ địa chỉ, web thư, chia sẻ lịch, báo cáo ứng dụng thư hiện theo khai báo của BlueMail; khung nhóm có thẻ Email (người ngoài gửi thư, liên hệ làm thành viên).
 - **Mật khẩu** (2026-12-26, M-070, M-076, M-100): đặt lại cho tối đa 40 người một lần, in được; khôi phục người đã xoá thì mời đặt mật khẩu mới.
+- **Add-in** (2026-12-26, M-203, M-204): trang Settings › Add-in triển khai, chọn người dùng, cập nhật, gỡ add-in của BlueOffice; chờ BlueOffice làm API (P-OFFICE-15). Trang chỉ hiện khi đã nối BlueOffice.
+- **Tình trạng và thông báo** (2026-12-26, M-279, M-282, M-285): chọn loại sự cố nhận thư; lọc bài theo thời gian thay đổi và trạng thái triển khai; góp ý kèm "không liên quan" và lời nhắn.
 - Billing (2026-12-16, docs/11 M-156, M-159, M-161): yêu cầu **giảm ghế**, **đổi sang gói khác** và **huỷ gói** (gõ lại mã gói để xác nhận) thành yêu cầu thương mại cho người điều hành, có nhật ký.
 - Billing (2026-12-20, docs/11 M-162, M-166): gói bị treo hoặc hết hạn có nút **Kích hoạt lại** (mở yêu cầu gia hạn với số ghế cũ); trang Giấy phép có nút **Gán** trên từng SKU, chọn tối đa 20 người và nhóm một lần.
 - Hộp thư dùng chung, phòng, thiết bị (2026-12-20, docs/11 M-123): khung tài khoản tài nguyên sửa tên; phòng sửa sức chứa, mọi loại sửa vị trí; ẩn đặt lại mật khẩu, chặn đăng nhập, thu hồi phiên, MFA (tài khoản không đăng nhập).
