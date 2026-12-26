@@ -6,15 +6,15 @@ Cập nhật 2026-12-26. Phiên cloud dừng ở đây; làm tiếp trên máy c
 
 | Nhánh | Nội dung |
 |---|---|
-| `main` | Giao diện web, phép thử, script `deploy/`. Không đổi mã máy chủ, không migration |
-| `wip/cloud-export-role` | `main` + mọi phần máy chủ. **Bốn migration.** Chưa gộp vào `main`: chờ Hung |
+| `main` | Mọi phần của phiên cloud: web, máy chủ, phép thử, script `deploy/`. **Bốn migration.** |
+| `wip/cloud-export-role` | Đã gộp vào `main` ngày 2026-12-26 theo lời Hung; không dùng nữa |
 | `wip/cloud-handoff` | Của phiên trên máy. Phiên cloud không đụng tới |
 
 ## Phép thử
 
 Chạy trên máy cloud với gói `BlueID.AspNetCore` 1.38.0 thật (tự đóng gói từ nhãn `v1.38.0`, ngoài repo) và BlueID, sản phẩm giả trong `tests/`.
 
-| | `main` | `wip/cloud-export-role` |
+| | `main` trước khi gộp (`37a23da`) | Sau khi gộp phần máy chủ (`main` hiện nay) |
 |---|---|---|
 | Build | 0 lỗi, 0 cảnh báo | 0 lỗi, 0 cảnh báo |
 | Unit, hợp đồng | 29/29, 11/11 | 29/29, 11/11 |
@@ -23,7 +23,7 @@ Chạy trên máy cloud với gói `BlueID.AspNetCore` 1.38.0 thật (tự đón
 | E2E | 195/195: lượt đầu 182, 13 ca đỏ đã sửa và chạy lại xanh | 196/197 |
 | `RealBlueIdE2ETests` với BlueID thật (`949ef2e`) | chưa chạy | 13 đạt, 0 đỏ, 8 bỏ qua (cần sản phẩm thật, và ca chạy lâu) |
 
-- Ca E2E đỏ của nhánh wip: `Reads_invoices_and_goes_to_the_providers_page…` (1366 px) hết giờ chờ mạng yên dù không còn yêu cầu nào mở. Chạy lại riêng 5 lượt đều xanh; **chưa rõ nguyên nhân**, chưa sửa.
+- Ca E2E đỏ sau khi gộp: `Reads_invoices_and_goes_to_the_providers_page…` (1366 px) hết giờ chờ mạng yên dù không còn yêu cầu nào mở. Chạy lại riêng 5 lượt đều xanh; **chưa rõ nguyên nhân**, chưa sửa.
 - Lượt BlueID thật chạy trên `e81a9bf`, trước khi gộp bản sửa sao đánh giá.
 
 **Dựng lại BlueID thật trên máy tạm:** SDK 10.0.405, hoặc nới `global.json` trong một bản sao và build với `-p:TreatWarningsAsErrors=false`;
@@ -33,14 +33,14 @@ Chạy trên máy cloud với gói `BlueID.AspNetCore` 1.38.0 thật (tự đón
 
 ## Có gì mới
 
-**Trên `main`**
+**Giao diện và triển khai**
 
 - Bố cục và thứ tự thao tác theo tài liệu công khai của trung tâm quản trị Microsoft 365: menu trái, nút bánh răng, trang chủ, thanh lệnh khi chọn người, khung người dùng, trình hướng dẫn, tên miền, sức khoẻ dịch vụ, Message center.
 - Ngôn ngữ và múi giờ: không trang nào lẫn hai thứ tiếng (có phép thử mở mọi trang bằng cả hai).
 - Lỗi và lý do đăng nhập thất bại của BlueID hiện bằng chữ, không còn mã thô.
 - `deploy/upgrade.sh`: bước nào hỏng thì bản cũ vẫn chạy được; quay lui khôi phục sang bản bên cạnh trước (cần thêm đĩa); tệp sao lưu chỉ chủ tài khoản đọc được. **Bản sao lưu cũ phải tự `chmod 600`.**
 
-**Chỉ trên `wip/cloud-export-role`**
+**Máy chủ**
 
 - Đúng theo BlueID thật: tạo và nhập người dùng không còn mất văn phòng, di động, quản lý, đơn vị; xoá trắng một ô thì có tác dụng; vai trò chỉ đọc `SECURITY_READER`, `AUDIT_READER` vào được; kết thúc một phiên không kết thúc mọi phiên. `USER_ADMIN` không còn tạo, sửa, xoá đơn vị (BlueID từ chối), chỉ thêm bớt người.
 - Đúng theo BlueChat, BlueDrive thật: hạn mức chưa đặt lưu được, lỗi hiện đúng ô, khách không bị báo "đã xoá".
@@ -60,16 +60,16 @@ Hai migration đầu đã diễn tập nâng cấp, quay lui, `Down()` với d�
 
 ## Gộp với `wip/cloud-handoff`
 
-Tính với `7509871`. Gộp theo thứ tự: `main` vào handoff, kiểm, rồi mới `wip/cloud-export-role`.
+Tính với `7509871`. `main` nay đã gồm phần máy chủ: gộp `main` vào handoff một lần.
 
 | Gộp | Tệp xung đột | Cách xử lý |
 |---|---|---|
 | `main` | `en.json`, `vi.json` | giữ khoá của cả hai bên; hai tệp phải cùng bộ khoá (có phép thử) |
 | `main` | `MessagesPage.tsx`, `UsersPage.tsx` | giữ bố cục mới của `main`, đưa bộ lọc, góp ý và phần mới của handoff vào |
 | `main` | `docs/08-so-loi.md` | giữ cả hai; số BUG trùng thì đánh số lại phần của handoff sau BUG-091 |
-| wip | `RealBlueIdE2ETests.cs` | hai bên cùng sửa hai kiểm tra cũ (tiếng Anh mặc định, trả lời khi duyệt giấy phép): chọn một, giữ phần bỏ qua ca lâu của wip |
-| wip | `Health.cs`, `Messages.cs`, `Operator.cs` | giữ cách lọc trong SQL (`PostRules.Visible`, `WithoutBody`, `GetIncidentForOperator`), thêm trường mới của handoff |
-| wip | `OperatorPages.tsx`, `FakeProduct.cs` | giữ cả hai: khung sự cố tải riêng nội dung; bản giả trả lời theo hình dạng thật |
+| `main` | `RealBlueIdE2ETests.cs` | hai bên cùng sửa hai kiểm tra cũ (tiếng Anh mặc định, trả lời khi duyệt giấy phép): chọn một, giữ phần bỏ qua ca lâu của `main` |
+| `main` | `Health.cs`, `Messages.cs`, `Operator.cs` | giữ cách lọc trong SQL (`PostRules.Visible`, `WithoutBody`, `GetIncidentForOperator`), thêm trường mới của handoff |
+| `main` | `OperatorPages.tsx`, `FakeProduct.cs` | giữ cả hai: khung sự cố tải riêng nội dung; bản giả trả lời theo hình dạng thật |
 
 Sau khi gộp:
 
@@ -77,7 +77,7 @@ Sau khi gộp:
 2. Tạo migration còn thiếu của handoff (góp ý bài đăng, loại email sức khoẻ) **sau** bốn migration trên, bằng `dotnet ef`, để snapshot đúng.
 3. `docs/05`: handoff đặt add-in ở mục 9.2; không để hai mục cùng số.
 
-**Bản add-in và thư nhóm của handoff còn thiếu** so với bản agent đã viết (bản đó không dùng, xem lại bằng `git show 43fc09c`, `git show e79a00a`; có trong lịch sử nhánh wip):
+**Bản add-in và thư nhóm của handoff còn thiếu** so với bản agent đã viết (bản đó không dùng, xem lại bằng `git show 43fc09c`, `git show e79a00a`; có trong lịch sử `main`):
 
 - Add-in: thêm bằng địa chỉ manifest (`manifestUrl`); tự triển khai (`DEPLOYED`) khác với cho tự cài (`AVAILABLE`); xem trước quyền trước khi lưu (`dryRun`); tìm và phân trang; đọc tên trước khi gỡ để nhật ký ghi tên.
 - Thư nhóm: hiện `whoCanPost` và `otherExternalMembers` mà BlueMail trả về; nhật ký ghi số liên hệ thêm và bớt.
@@ -98,7 +98,6 @@ Sau khi gộp:
 
 ## Hung cần quyết
 
-- Gộp `wip/cloud-export-role` vào `main`.
 - `tenant.deleted`: hợp đồng BlueID bắt xoá dữ liệu của tổ chức; nhật ký BlueAdmin chỉ ghi thêm nên chưa xoá.
 - Quyền còn hẹp hơn Microsoft: nhiều vai trò chưa gửi được yêu cầu hỗ trợ; quản trị ứng dụng không xem sức khoẻ dịch vụ; quản trị ứng dụng và người đọc báo cáo không xem nhật ký.
 - Quyền còn rộng hơn: bốn vai trò (tên miền, vai trò đặc quyền, đọc báo cáo, đọc Message center) xem được sức khoẻ dịch vụ; bài về quyền riêng tư ai đọc Message center cũng thấy.
@@ -106,7 +105,7 @@ Sau khi gộp:
 
 ## Biết mà chưa sửa
 
-- Billing: nhắc thanh toán gửi hai lần hoặc trả người nhận về cũ, xuất hoá đơn dừng ở 1.000 dòng mà không báo (bản sửa ở commit `9b76edf`, có trong lịch sử nhánh wip); yêu cầu mua gửi được hai lần.
+- Billing: nhắc thanh toán gửi hai lần hoặc trả người nhận về cũ, xuất hoá đơn dừng ở 1.000 dòng mà không báo (bản sửa ở commit `9b76edf`, có trong lịch sử `main`); yêu cầu mua gửi được hai lần.
 - Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người mà không báo; thao tác hàng loạt lưu cả danh sách sau mỗi mục.
 - Nhãn từ sản phẩm có thể còn tiếng cũ tới khi hết hạn đệm sau khi đổi ngôn ngữ: khoá đệm ở `Downstream.cs` không có ngôn ngữ; thêm `admin.Locale` vào khoá ở cả chỗ đọc và chỗ ghi.
 - Chi tiết nhật ký còn hiện mã thô (`kind`, `MAIL`); biểu mẫu yêu cầu hỗ trợ ghi "EN", "VI" thay tên ngôn ngữ. Chưa kiểm ngôn ngữ ở hộp thoại mở từ hộp thoại khác, các bước sau của trình hướng dẫn, email.
@@ -118,7 +117,7 @@ Sau khi gộp:
 
 ## Chờ bên khác (không làm giả)
 
-Chi tiết, ví dụ JSON và mã lỗi ở `docs/yeu-cau/` trên nhánh wip.
+Chi tiết, ví dụ JSON và mã lỗi ở `docs/yeu-cau/`.
 
 | Chờ ai | Chờ gì |
 |---|---|
