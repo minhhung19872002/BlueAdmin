@@ -123,9 +123,11 @@ public sealed class PreviewOffboardingHandler(IBlueIdDirectory directory, IBlueI
         {
             if (!res.IsOk)
             {
-                var field = res.Errors.Count > 0 ? res.Errors[0].Field : null;
-                items.AddRange(p.Steps.Select(s => new PreviewItem(p.Product + ":" + s.Id, "WOULD_FAIL", res.ErrorCode ?? res.State.ToString(), null, null,
-                    field is not null && field.StartsWith(s.Id + ".", StringComparison.Ordinal) ? field : null)));
+                items.AddRange(p.Steps.Select(s =>
+                {
+                    var own = res.Errors.FirstOrDefault(e => e.Field?.StartsWith(s.Id + ".", StringComparison.Ordinal) == true);
+                    return new PreviewItem(p.Product + ":" + s.Id, "WOULD_FAIL", own?.Code ?? res.ErrorCode ?? res.State.ToString(), null, null, own?.Field);
+                }));
                 continue;
             }
             items.AddRange(res.Value!.Results.Select(x => new PreviewItem(p.Product + ":" + x.Id, x.Status, x.MessageKey, null, x.Message)));

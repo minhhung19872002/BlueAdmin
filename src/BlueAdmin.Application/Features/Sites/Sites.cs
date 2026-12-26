@@ -30,11 +30,14 @@ public static class SiteRules
     private static readonly IReadOnlySet<string> Writable = new HashSet<string>(StringComparer.Ordinal) { "name", "storageQuotaBytes", "externalSharing", "owners" };
     public const int MaxOwners = 50;
 
+    /// <summary>The longest name BlueDrive takes.</summary>
+    public const int MaxName = 255;
+
     public static IReadOnlyDictionary<string, JsonElement> Check(IReadOnlyDictionary<string, JsonElement>? values)
     {
         if (values is null || values.Count == 0) throw AppException.Invalid("no_changes");
         if (values.Keys.FirstOrDefault(k => !Writable.Contains(k)) is { } unknown) throw AppException.Invalid("field_unknown", unknown);
-        if (values.TryGetValue("name", out var n) && (n.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(n.GetString()) || n.GetString()!.Length > 256))
+        if (values.TryGetValue("name", out var n) && (n.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(n.GetString()) || n.GetString()!.Length > MaxName))
             throw AppException.Invalid("field_invalid", "name");
         if (values.TryGetValue("storageQuotaBytes", out var q) && (q.ValueKind != JsonValueKind.Number || !q.TryGetInt64(out var bytes) || bytes <= 0))
             throw AppException.Invalid("field_invalid", "storageQuotaBytes");
@@ -95,7 +98,7 @@ public sealed class CreateSiteHandler(IDriveSites sites, SiteOwnerNames names) :
     public async Task<SiteDto> Handle(CreateSite r, CancellationToken ct)
     {
         var name = r.Name?.Trim();
-        if (string.IsNullOrEmpty(name) || name.Length > 256) throw AppException.Invalid("field_required", "name");
+        if (string.IsNullOrEmpty(name) || name.Length > SiteRules.MaxName) throw AppException.Invalid("field_required", "name");
         var owners = (r.Owners ?? []).Where(o => !string.IsNullOrWhiteSpace(o)).Distinct(StringComparer.Ordinal).ToList();
         if (owners.Count == 0) throw AppException.Invalid("field_required", "owners");
         if (owners.Count > SiteRules.MaxOwners) throw AppException.Invalid("field_invalid", "owners");

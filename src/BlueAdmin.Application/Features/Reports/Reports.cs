@@ -77,9 +77,13 @@ public static class ReportRules
         return data with { Rows = rows };
     }
 
+    private static readonly string[] PersonKeys = ["userPrincipalName", "displayName", "id"];
+
     public static string CellText(JsonElement cell, string type) => cell.ValueKind switch
     {
-        JsonValueKind.Object when type == "user" => cell.TryGetProperty("userPrincipalName", out var u) ? u.ToString() : cell.TryGetProperty("displayName", out var d) ? d.ToString() : "",
+        // A product may not know the person's address: the name, then the id, still says who the row is about.
+        JsonValueKind.Object when type == "user" => PersonKeys
+            .Select(k => cell.TryGetProperty(k, out var v) ? v.ToString() : "").FirstOrDefault(v => v.Length > 0) ?? "",
         JsonValueKind.Object => cell.TryGetProperty("displayName", out var d) ? d.ToString() : cell.TryGetProperty("url", out var url) ? url.ToString() : "",
         JsonValueKind.Null or JsonValueKind.Undefined => "",
         JsonValueKind.String => cell.GetString() ?? "",

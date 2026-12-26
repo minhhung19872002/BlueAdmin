@@ -2897,7 +2897,7 @@
     "owners": "Owners",
     "ownersHelp": "The first is the primary owner. Owners must be people in the organization.",
     "ownersRequired": "Choose at least one owner",
-    "nameRequired": "Enter a name (up to 256 characters)",
+    "nameRequired": "Enter a name (up to 255 characters)",
     "quota": "Storage limit (GB)",
     "quotaHelp": "From 0.1 GB to 100,000 GB.",
     "added": "Site {{name}} added",

@@ -119,7 +119,8 @@ public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blue
         {
             if (x.Items.IsOk)
             {
-                all.AddRange(x.Items.Value!);
+                // A product may give the system's own entries for a person it does not know.
+                all.AddRange(x.Items.Value!.Where(e => r.Actor is null || string.Equals(e.ActorId, r.Actor, StringComparison.OrdinalIgnoreCase)));
                 ReadTo(x.Items.Value!, x.More);
             }
             sources.Add(new AuditSourceDto(x.Service, x.Name, SourceDto.From(x.Service, x.Items.Map(v => v.Count), x.AdminCenterUrl)));
