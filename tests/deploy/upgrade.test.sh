@@ -60,6 +60,7 @@ before() { [ "$(grep -nF -- "$1" "$tmp/log" | head -1 | cut -d: -f1)" -lt "$(gre
 reset; run upgrade
 expect "upgrade works without this stack's Caddy" exits 0
 expect "the backup is taken after the build" before " build --pull" pg_dump
+expect "the backup is readable by its owner only" [ "$(stat -c %a "deploy/backups/blueadmin-$(stamp).dump")" = 600 ]
 expect "the previous image is kept" grep -q old-image "$tmp/tags/blueadmin_api_pre-$(stamp)"
 
 for step in build migrations dump; do
