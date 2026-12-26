@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { App, Button, Card, Masonry, Space, Typography } from 'antd';
-import { ArrowDownOutlined, ArrowUpOutlined, EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
+import { useRef, useState } from 'react';
+import { App, Button, Card, Drawer, Dropdown, List, Masonry, Space, Typography } from 'antd';
+import { AppstoreAddOutlined, DownOutlined, EllipsisOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { can, useSavePrefs, type HomeCard, type Me } from '../../api/me';
@@ -25,88 +25,164 @@ const cardTargets: Record<string, { path: string; permission: string }> = {
 
 const defaultLayout: HomeCard[] = Object.keys(cardTargets).map((key) => ({ key, visible: true }));
 
-/** Home (spec 6.1): cards the admin can reorder and hide; the layout is kept per person on the server. */
+/** Moves a card next to where another one is shown; hidden cards keep their place between them. */
+function moved(layout: HomeCard[], from: string, to: string): HomeCard[] {
+  const target = layout.findIndex((c) => c.key === to);
+  const card = layout.find((c) => c.key === from);
+  if (!card || target < 0 || from === to) return layout;
+  const next = layout.filter((c) => c.key !== from);
+  next.splice(target, 0, card);
+  return next;
+}
+
+/**
+ * Home (spec 6.1), as in the Microsoft 365 admin center: one row of commands (view, everyday actions, "Add cards"), then cards that
+ * are moved, removed and added in place; the layout is kept per person on the server. The simplified view shows the everyday lists
+ * instead of the cards.
+ */
 export function HomePage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const savePrefs = useSavePrefs();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<HomeCard[]>(me.prefs.homeLayout);
-  const layout = (editing ? draft : me.prefs.homeLayout).filter((c) => cardTargets[c.key] && can(me, cardTargets[c.key].permission));
+  const [adding, setAdding] = useState(false);
+  const [dragged, setDragged] = useState<string | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  // A change made while another is on its way builds on that one.
+  const prefs = savePrefs.isPending ? savePrefs.variables : me.prefs;
+  const save = (change: Partial<Me['prefs']>) => savePrefs.mutate({ ...prefs, ...change }, { onError: (e) => void message.error(errorText(t, e)) });
+  const saveLayout = (homeLayout: HomeCard[]) => save({ homeLayout });
 
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...draft];
-    const a = next.findIndex((c) => c.key === layout[i].key);
-    const b = next.findIndex((c) => c.key === layout[i + d]?.key);
-    if (a < 0 || b < 0) return;
-    [next[a], next[b]] = [next[b], next[a]];
-    setDraft(next);
-  };
-  const toggle = (key: string) => setDraft(draft.map((c) => (c.key === key ? { ...c, visible: !c.visible } : c)));
+  const allowed = prefs.homeLayout.filter((c) => cardTargets[c.key] && can(me, cardTargets[c.key].permission));
+  const shown = allowed.filter((c) => c.visible);
+  const hidden = allowed.filter((c) => !c.visible);
+  const simplified = me.prefs.simplifiedView;
+  const title = (key: string) => t(`home.cards.${key}.title`);
+
+  const show = (key: string, visible: boolean) => saveLayout(prefs.homeLayout.map((c) => (c.key === key ? { ...c, visible } : c)));
 
   return (
     <div className="ba-page">
-      <Space className="ba-page-head" wrap>
-        <Typography.Title level={1} className="ba-h1">
-          {t('home.greeting', { name: me.displayName ?? me.userPrincipalName ?? '' })}
-        </Typography.Title>
-        {editing ? (
-          <Space>
-            <Button onClick={() => setDraft(defaultLayout)}>{t('home.reset')}</Button>
-            <Button onClick={() => setEditing(false)}>{t('home.cancel')}</Button>
-            <Button
-              type="primary"
-              loading={savePrefs.isPending}
-              onClick={() => savePrefs.mutate({ ...me.prefs, homeLayout: draft }, { onSuccess: () => setEditing(false), onError: (e) => void message.error(errorText(t, e)) })}
-            >
-              {t('home.save')}
-            </Button>
-          </Space>
-        ) : (
-          <Button
-            onClick={() => {
-              setDraft(me.prefs.homeLayout);
-              setEditing(true);
+      <Typography.Title level={1} className="ba-h1">
+        {t('home.greeting', { name: me.displayName ?? me.userPrincipalName ?? '' })}
+      </Typography.Title>
+      <div className="ba-command-row">
+        <Space wrap className="ba-toolbar ba-commands">
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              selectedKeys: [simplified ? 'simplified' : 'dashboard'],
+              items: [
+                { key: 'dashboard', label: t('top.dashboard') },
+                { key: 'simplified', label: t('top.simplified') },
+              ],
+              onClick: ({ key }) => save({ simplifiedView: key === 'simplified' }),
             }}
           >
-            {t('home.customize')}
+            <Button icon={<DownOutlined />} iconPlacement="end" aria-label={`${t('home.view')}: ${simplified ? t('top.simplified') : t('top.dashboard')}`}>
+              {simplified ? t('top.simplified') : t('top.dashboard')}
+            </Button>
+          </Dropdown>
+          <QuickActions me={me} />
+          {!simplified && (
+            <Button ref={addButton} icon={<AppstoreAddOutlined />} onClick={() => setAdding(true)}>
+              {t('home.addCards')}
+            </Button>
+          )}
+        </Space>
+      </div>
+      {simplified ? (
+        <>
+          <SimplifiedHome me={me} />
+          {shown.some((c) => c.key === 'recommended') && (
+            <Card title={<h2 className="ba-card-title">{title('recommended')}</h2>} extra={<Link to={cardTargets.recommended.path}>{t('home.open')}</Link>} className="ba-gap">
+              <CardBody cardKey="recommended" me={me} />
+            </Card>
+          )}
+        </>
+      ) : (
+        /* Cards of different heights pack without holes, in the admin's order. */
+        <Masonry
+          fresh // card data loads later and changes the heights
+          className="ba-home-cards"
+          columns={{ xs: 1, md: 2, xl: 3 }}
+          gutter={16}
+          items={shown.map((c, i) => ({ key: c.key, data: { c, i } }))}
+          itemRender={({ data: { c, i } }) => (
+            <Card
+              onDragOver={(e) => {
+                if (dragged) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragged && dragged !== c.key) saveLayout(moved(prefs.homeLayout, dragged, c.key));
+                setDragged(null);
+              }}
+              title={
+                <h2
+                  className="ba-card-title ba-card-drag"
+                  title={t('home.drag')}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', c.key);
+                    setDragged(c.key);
+                  }}
+                  onDragEnd={() => setDragged(null)}
+                >
+                  {title(c.key)}
+                </h2>
+              }
+              extra={
+                <Space size="small">
+                  <Link to={cardTargets[c.key].path}>{t('home.open')}</Link>
+                  <Dropdown
+                    trigger={['click']}
+                    menu={{
+                      items: [
+                        { key: 'up', label: t('home.moveUp'), disabled: i === 0 },
+                        { key: 'down', label: t('home.moveDown'), disabled: i === shown.length - 1 },
+                        { key: 'remove', label: t('home.removeCard') },
+                      ],
+                      onClick: ({ key }) => {
+                        if (key !== 'remove') return saveLayout(moved(prefs.homeLayout, c.key, shown[i + (key === 'up' ? -1 : 1)].key));
+                        show(c.key, false);
+                        // The card takes its button with it: the keyboard goes on where the card can be put back.
+                        addButton.current?.focus();
+                      },
+                    }}
+                  >
+                    <Button type="text" size="small" icon={<EllipsisOutlined />} aria-label={t('home.cardMore', { name: title(c.key) })} />
+                  </Dropdown>
+                </Space>
+              }
+            >
+              <CardBody cardKey={c.key} me={me} />
+            </Card>
+          )}
+        />
+      )}
+      <Drawer
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={t('home.addCards')}
+        size={420}
+        destroyOnHidden
+        footer={
+          <Button onClick={() => saveLayout(defaultLayout)} loading={savePrefs.isPending}>
+            {t('home.reset')}
           </Button>
-        )}
-      </Space>
-      {!editing && <QuickActions me={me} />}
-      {!editing && me.prefs.simplifiedView && <SimplifiedHome me={me} />}
-      {/* Cards of different heights pack without holes, in the admin's order. */}
-      <Masonry
-        fresh // card data loads later and changes the heights
-        className="ba-home-cards"
-        columns={{ xs: 1, md: 2, xl: 3 }}
-        gutter={16}
-        items={layout.filter((c) => editing || c.visible).map((c, i) => ({ key: c.key, data: { c, i } }))}
-        itemRender={({ data: { c, i } }) => (
-              <Card
-                title={<h2 className="ba-card-title">{t(`home.cards.${c.key}.title`)}</h2>}
-                className={c.visible ? undefined : 'ba-card-hidden'}
-                extra={
-                  editing ? (
-                    <Space>
-                      <Button size="small" icon={<ArrowUpOutlined />} aria-label={t('home.moveUp')} disabled={i === 0} onClick={() => move(i, -1)} />
-                      <Button size="small" icon={<ArrowDownOutlined />} aria-label={t('home.moveDown')} disabled={i === layout.length - 1} onClick={() => move(i, 1)} />
-                      <Button
-                        size="small"
-                        icon={c.visible ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-                        aria-label={c.visible ? t('home.hideCard') : t('home.showCard')}
-                        onClick={() => toggle(c.key)}
-                      />
-                    </Space>
-                  ) : (
-                    <Link to={cardTargets[c.key].path}>{t('home.open')}</Link>
-                  )
-                }
-              >
-                {editing ? <Typography.Paragraph>{t(`home.cards.${c.key}.body`)}</Typography.Paragraph> : <CardBody cardKey={c.key} me={me} />}
-              </Card>
-        )}
-      />
+        }
+      >
+        <Typography.Paragraph type="secondary">{t('home.addCardsHelp')}</Typography.Paragraph>
+        <List
+          dataSource={hidden}
+          locale={{ emptyText: t('home.noMoreCards') }}
+          renderItem={(c) => (
+            <List.Item actions={[<Button key="add" type="text" icon={<PlusOutlined />} aria-label={t('home.addCard', { name: title(c.key) })} onClick={() => show(c.key, true)} />]}>
+              <List.Item.Meta title={title(c.key)} description={t(`home.cards.${c.key}.body`)} />
+            </List.Item>
+          )}
+        />
+      </Drawer>
     </div>
   );
 }

@@ -23,7 +23,10 @@
     "openNav": "Mở thanh điều hướng",
     "openSearch": "Mở ô tìm kiếm",
     "accountOf": "{{name}}, tài khoản của tôi",
-    "api": "API quản trị"
+    "api": "API quản trị",
+    "settings": "Cài đặt của trang quản trị này",
+    "dark": "Chế độ tối",
+    "light": "Chế độ sáng"
   },
   "region": {
     "title": "Ngôn ngữ và múi giờ",
@@ -103,16 +106,16 @@
     "reports.experience": "Trải nghiệm",
     "security": "Bảo mật",
     "trail": "Đường dẫn trang",
-    "reports.messages": "Thông điệp của tổ chức"
+    "reports.messages": "Thông điệp của tổ chức",
+    "resources": "Tài nguyên",
+    "centers": "Trang quản trị",
+    "allCenters": "Mọi trang quản trị",
+    "showLess": "Thu gọn danh sách"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
-    "customize": "Tuỳ chỉnh trang chủ",
-    "save": "Lưu",
     "cancel": "Huỷ",
     "reset": "Về mặc định",
-    "hideCard": "Ẩn thẻ",
-    "showCard": "Hiện thẻ",
     "moveUp": "Lên trên",
     "moveDown": "Xuống dưới",
     "open": "Mở",
@@ -338,7 +341,17 @@
         ],
         "open": "Mở Tình trạng dịch vụ"
       }
-    }
+    },
+    "view": "Chọn giao diện",
+    "addCards": "Thêm thẻ",
+    "addCardsHelp": "Chọn dấu cộng để đưa thẻ lên trang chủ của bạn.",
+    "addCard": "Thêm thẻ {{name}}",
+    "noMoreCards": "Mọi thẻ đã có trên trang chủ.",
+    "cardMore": "Tuỳ chọn khác: {{name}}",
+    "removeCard": "Gỡ bỏ",
+    "organization": "Tổ chức của bạn",
+    "drag": "Kéo để di chuyển thẻ",
+    "save": "Lưu"
   },
   "state": {
     "Unsupported": "{{system}} chưa hỗ trợ",
@@ -800,7 +813,11 @@
       "blockTitle": "Chặn đăng nhập của {{count}} người dùng?",
       "blockBody": "Họ không vào được cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
       "deleteTitle": "Xoá {{count}} người dùng?",
-      "deleteBody": "Có thể khôi phục trong 30 ngày."
+      "deleteBody": "Có thể khôi phục trong 30 ngày.",
+      "count": "Đã chọn {{count}}",
+      "clear": "Bỏ chọn",
+      "licenses": "Quản lý giấy phép sản phẩm",
+      "more": "Thao tác khác"
     },
     "wizard": {
       "step": {
@@ -838,7 +855,19 @@
       "noRoles": "Không có vai trò: người dùng thường",
       "rolesHelp": "Chỉ giao vai trò người này cần. Vai trò giới hạn theo đơn vị được giao ở trang Vai trò.",
       "unit": "Đơn vị tổ chức",
-      "unitHelp": "Bạn thêm được người vào các đơn vị mình quản lý và các đơn vị bên dưới."
+      "unitHelp": "Bạn thêm được người vào các đơn vị mình quản lý và các đơn vị bên dưới.",
+      "head": {
+        "basics": "Thiết lập thông tin cơ bản",
+        "licenses": "Gán giấy phép sản phẩm",
+        "profile": "Thiết lập thêm",
+        "review": "Xem lại và hoàn tất"
+      },
+      "help": {
+        "basics": "Điền thông tin của người này và cách họ đăng nhập lần đầu.",
+        "profile": "Chọn vai trò quản trị và thêm thông tin hồ sơ. Có thể bỏ trống tất cả.",
+        "review": "Kiểm tra những gì đã chọn. Có thể quay lại để sửa."
+      },
+      "profileInfo": "Thông tin hồ sơ"
     },
     "provisioning": {
       "notYet": "{{names}} chưa nhận giấy phép. Sản phẩm biết giấy phép qua sự kiện từ BlueID, thường trong khoảng một phút; xem lại ở trang người dùng sau.",
@@ -911,7 +940,7 @@
       "scoped": "Giới hạn trong một đơn vị tổ chức — đổi ở trang Vai trò",
       "usage": "Sử dụng",
       "viewSignIns": "Xem các lần đăng nhập gần đây",
-      "sessions": "Phiên đăng nhập",
+      "sessions": "Đăng xuất",
       "sessionsHelp": "Đăng xuất người này khỏi mọi thiết bị.",
       "mfa": "Xác thực nhiều yếu tố",
       "mfaHelp": "Bắt người này thiết lập lại các cách xác thực.",
@@ -1047,7 +1076,7 @@
       "none": "Chưa sản phẩm nào có báo cáo theo người"
     },
     "addresses": {
-      "label": "Địa chỉ email",
+      "label": "Tên đăng nhập và email",
       "open": "Quản lý địa chỉ email",
       "title": "Địa chỉ email của {{name}}",
       "help": "Thư gửi tới bất kỳ địa chỉ nào ở đây đều đến cùng một nơi. Muốn đổi địa chỉ chính, hãy đổi tên đăng nhập.",
@@ -1201,7 +1230,14 @@
       "dynamicMembers": "Thành viên của nhóm động lấy theo luật; không thêm tay.",
       "none": "Không có",
       "create": "Tạo nhóm",
-      "partly": "Đã tạo {{name}}, nhưng không thêm được {{count}} chủ nhóm hoặc thành viên. Hãy thêm ở khung của nhóm."
+      "partly": "Đã tạo {{name}}, nhưng không thêm được {{count}} chủ nhóm hoặc thành viên. Hãy thêm ở khung của nhóm.",
+      "head": {
+        "basics": "Thiết lập thông tin cơ bản",
+        "owners": "Chọn chủ nhóm",
+        "members": "Thêm thành viên",
+        "settings": "Chỉnh cài đặt",
+        "review": "Xem lại và tạo nhóm"
+      }
     },
     "mailHelp": "Địa chỉ này thay cho địa chỉ hiện tại. Thư gửi tới địa chỉ cũ không còn tới nhóm.",
     "general": "Chung",
@@ -1600,7 +1636,14 @@
     },
     "mixedScript": "Tên này trộn chữ của nhiều bảng chữ cái nên có thể bị nhầm với tên miền khác. Hãy kiểm từng chữ.",
     "mixedScriptConfirm": "Tên này đúng, hãy thêm",
-    "mixedScriptRule": "Hãy xác nhận tên trước"
+    "mixedScriptRule": "Hãy xác nhận tên trước",
+    "steps": {
+      "label": "Thiết lập tên miền",
+      "name": "Tên miền",
+      "verify": "Xác minh quyền sở hữu",
+      "records": "Thêm bản ghi DNS",
+      "finish": "Hoàn tất"
+    }
   },
   "setup": {
     "progress": "{{done}}/{{total}}",
@@ -1980,7 +2023,9 @@
       "label": "Nguồn gốc",
       "Platform": "Ở phía dịch vụ",
       "Organization": "Ở môi trường của bạn"
-    }
+    },
+    "about": "Xem sự cố của các dịch vụ Blue, việc tổ chức bạn cần xử lý và các sự cố đã qua.",
+    "services": "Trạng thái dịch vụ"
   },
   "email": {
     "incident": {
@@ -2131,7 +2176,9 @@
       "medium": "Trung bình",
       "low": "Thấp"
     },
-    "monthlyActive": "Người hoạt động trong 30 ngày qua"
+    "monthlyActive": "Người hoạt động trong 30 ngày qua",
+    "favoriteAdd": "Thêm vào mục yêu thích: {{title}}",
+    "favoriteRemove": "Bỏ khỏi mục yêu thích: {{title}}"
   },
   "support": {
     "filterLabel": "Trạng thái yêu cầu",
@@ -2908,7 +2955,8 @@
     "search": "Mô tả điều bạn cần",
     "typeToSearch": "Gõ ít nhất 3 ký tự để tìm bài viết.",
     "none": "Không tìm thấy bài viết",
-    "stillNeed": "Vẫn cần giúp?"
+    "stillNeed": "Vẫn cần giúp?",
+    "need": "Bạn cần giúp?"
   },
   "notifications": {
     "open": "Thông báo: {{count}} mới",
@@ -3965,5 +4013,8 @@
     "acknowledge": "Tiếp nhận lời nhắc",
     "markDone": "Đánh dấu đã xử lý",
     "waiting": "Có lời nhắc"
+  },
+  "wizard": {
+    "stepOf": "Bước {{step}}/{{total}}: {{name}}"
   }
 }

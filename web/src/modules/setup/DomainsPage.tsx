@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Steps, Switch, Table, Tag, Typography } from 'antd';
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain, type PlatformDomains } from '../../api/billing';
@@ -42,7 +42,7 @@ export function DomainsPage() {
       {d && (
         <div className="ba-command-row">
         <Space className="ba-toolbar ba-commands" wrap size={4}>
-          <GatedButton type="primary" capability={d.capabilities.add} onClick={() => setAdding(true)}>
+          <GatedButton type="primary" icon={<PlusOutlined />} capability={d.capabilities.add} onClick={() => setAdding(true)}>
             {t('domains.add')}
           </GatedButton>
           {d.platform && (
@@ -204,6 +204,21 @@ function AddPlatformDomainModal({ platform, onClose }: { platform: PlatformDomai
   );
 }
 
+/**
+ * Where the setup of a domain stands, in the steps of the Microsoft 365 admin center's wizard; gone once nothing is left to do. The
+ * page under it stays the same, so an admin can leave and come back at any step.
+ */
+function DomainSteps({ verified, dns }: { verified: boolean; dns?: DnsRecords }) {
+  const { t } = useTranslation();
+  const open = dns ? dns.missing + dns.mismatch : 0;
+  if (verified && open === 0) return null;
+  return (
+    <section aria-label={t('domains.steps.label')}>
+      <Steps size="small" className="ba-steps ba-gap" current={verified ? 2 : 1} items={(['name', 'verify', 'records', 'finish'] as const).map((k) => ({ title: t(`domains.steps.${k}`) }))} />
+    </section>
+  );
+}
+
 function DomainRecords({ domain }: { domain: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -305,6 +320,7 @@ function DomainRecords({ domain }: { domain: string }) {
       </Space>
       </div>
       <Loaded query={list} />
+      {info && !info.isPlatform && <DomainSteps verified={info.verified} dns={check ? d : undefined} />}
       {info?.isFallback && <Alert className="ba-gap" type="info" showIcon title={t('domains.platform.fallbackHelp')} />}
       {info?.isPlatform && <Typography.Paragraph type="secondary">{t('domains.platform.dns')}</Typography.Paragraph>}
       {info && !info.verified && <Alert className="ba-gap" type="warning" showIcon title={t('domains.verifyHelp')} />}

@@ -101,7 +101,29 @@ body,
 }
 
 .ba-nav-tools {
-  padding: 8px 16px;
+  width: 100%;
+  margin-block-start: 4px;
+  padding: 4px;
+  border-block-start: 1px solid var(--ba-border);
+}
+
+.ba-nav-tools .ant-btn {
+  width: 100%;
+  height: 40px;
+  justify-content: start;
+  padding-inline: 20px;
+}
+
+/* The entry of the page on screen has a bar at its start, as in the Microsoft 365 admin center. */
+.ba-sider .ant-menu-item-selected::before,
+.ba-nav-drawer .ant-menu-item-selected::before {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ba-primary);
 }
 
 .ba-fieldset {
@@ -137,15 +159,12 @@ body,
   min-width: 0;
 }
 
-.ba-page-head {
-  width: 100%;
-  justify-content: space-between;
-  margin-block-end: 16px;
-}
-
 .ba-h1 {
   margin: 0 !important;
   font-size: 24px !important;
+}
+.ba-h1 + div.ant-typography {
+  margin-block-start: 4px;
 }
 
 .ba-card-title {
@@ -153,8 +172,8 @@ body,
   font-size: 16px;
 }
 
-.ba-card-hidden {
-  opacity: 0.6;
+.ba-card-drag {
+  cursor: grab;
 }
 
 :focus-visible {
@@ -201,6 +220,11 @@ body,
   max-width: 100%;
 }
 
+/* Beside another control at the end of a command row. */
+.ba-commands .ba-search-inline {
+  width: 220px;
+}
+
 /* A toolbar never pushes the page wider than the screen. */
 .ba-toolbar,
 .ba-toolbar .ant-space-item {
@@ -244,6 +268,80 @@ body,
   margin-block-end: 24px;
 }
 
+/* A wizard: its steps at the side, the page of the step beside them. */
+.ba-wizard {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 24px;
+}
+
+.ba-wizard-steps {
+  padding-inline-end: 16px;
+  border-inline-end: 1px solid var(--ba-border);
+}
+
+.ba-wizard-page {
+  min-width: 0;
+}
+
+.ba-h2 {
+  font-size: 20px !important;
+  margin-block: 0 8px !important;
+}
+
+.ba-wizard-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 24px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--ba-border);
+}
+
+.ba-wizard-cancel {
+  margin-inline-start: auto;
+}
+
+/* The top of a person's panel: the picture, and beside it who they are and what can be done to the account. */
+.ba-person {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-block-end: 16px;
+}
+
+.ba-person-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ba-person-about {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.ba-person-about .ba-command-row {
+  border: 0;
+  margin-block: 8px 0;
+  padding: 0;
+}
+
+/* Panels: a large title and the close button at the end, as in the Microsoft 365 admin center. */
+.ant-drawer .ant-drawer-title {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.ant-drawer .ant-drawer-header {
+  border-block-end: 0;
+}
+
+.ant-drawer .ant-drawer-body {
+  padding-block-start: 8px;
+}
+
 .ba-h3 {
   font-size: 16px !important;
   margin-block: 16px 8px !important;
@@ -251,10 +349,6 @@ body,
 
 .ba-domain-select {
   min-width: 200px;
-}
-
-.ba-quick-actions {
-  margin-block-end: 16px;
 }
 
 .ba-table-scroll {
@@ -688,8 +782,25 @@ body,
   }
 }
 
-.ba-trail {
+.ba-trail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ba-trail-row:not(:empty) {
   margin-block-end: 8px;
+}
+
+/* The home page has no trail: the button shares the line of the greeting. */
+.ba-trail-home:not(:empty) {
+  position: relative;
+  z-index: 1;
+  inline-size: fit-content;
+  block-size: 24px;
+  margin-inline-start: auto;
+  margin-block-end: -24px;
 }
 
 /* Home cards read as one block: no line under the title, as in the Microsoft 365 admin center. */
@@ -710,6 +821,18 @@ body,
   margin-block: 12px;
   border-block-end: 1px solid var(--ba-border);
   padding-block-end: 8px;
+}
+/* A row with nothing but its search. */
+.ba-command-end {
+  justify-content: flex-end;
+}
+.ba-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* A page whose commands or filters are one group: the same line under them. */
 .ba-page > .ba-toolbar {
