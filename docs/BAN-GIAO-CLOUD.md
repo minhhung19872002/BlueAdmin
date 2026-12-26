@@ -4,7 +4,7 @@ Cập nhật 2026-12-26. Số lỗi (BUG-…) xem `docs/08-so-loi.md`.
 
 ## Đã xong
 
-**Trên `main`: chỉ giao diện web và phép thử, không đổi máy chủ, không migration** (BUG-020…045, 054, 055; trừ các lỗi máy chủ ghi ở nhánh wip).
+**Trên `main`: chỉ giao diện web và phép thử, không đổi máy chủ, không migration** (BUG-020…045, 054, 055, 065…083; trừ các lỗi máy chủ ghi ở nhánh wip).
 Tải lỗi thì báo và cho thử lại; giữ chữ đã gõ khi đóng khung hoặc phải đăng nhập lại; hỏi lại trước thao tác ảnh hưởng rộng;
 xem hết thành viên nhóm và đơn vị; tải tệp bị từ chối thì báo trên trang; người điều hành thấy tên tổ chức.
 
@@ -19,8 +19,7 @@ xem hết thành viên nhóm và đơn vị; tải tệp bị từ chối thì b
 
 Máy cloud không có khóa tải gói `BlueID.AspNetCore`, nên mọi phép thử .NET ở đây chạy với **một gói thay thế tạm** (ngoài repo) và BlueID giả
 trong `tests/`. Kết quả nhánh wip: unit 29, hợp đồng 11, tích hợp 228, web 337; E2E của nhánh chạy
-lần cuối trước khi gộp BUG-056…083 (179/180, phép thử còn lại đã sửa và chạy lại đạt). `main`: web 267, E2E 180/180 trước đợt giao diện cuối.
-BUG-065…083 (giao diện) đang chạy E2E ở bản gộp trước khi lên `main`.
+lần cuối trước khi gộp BUG-056…083 (179/180, phép thử còn lại đã sửa và chạy lại đạt). `main`: web 332/332, E2E 187/187.
 
 ## Chưa kiểm
 
