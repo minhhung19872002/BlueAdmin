@@ -1226,7 +1226,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
         await trail.GetByRole(AriaRole.Link, new() { Name = "Home" }).ClickAsync();
         await page.WaitForURLAsync(fx.BaseUrl + "/");
-        (await trail.CountAsync()).Should().Be(0, "home is the start of the trail");
+        // Home is the start of the trail: none there, once the page has replaced the one before (the address changes first).
+        await trail.WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });
         await page.Context.CloseAsync();
     }
 
