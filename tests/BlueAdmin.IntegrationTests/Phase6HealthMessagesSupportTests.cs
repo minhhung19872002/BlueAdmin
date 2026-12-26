@@ -638,6 +638,9 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
                 ((int)refused.StatusCode).Should().Be(status, slug);
                 (await Json(refused)).GetProperty("code").GetString().Should().Be(code);
             }
+            var missing = await op.SendAsync(HttpMethod.Put, "/api/operator/tenants/gone/slug", new { slug = "new-" + tid });
+            missing.StatusCode.Should().Be(HttpStatusCode.NotFound, "the organization is not there; the call is");
+            (await Json(missing)).GetProperty("code").GetString().Should().Be("tenant_not_found");
             var renamed = await op.SendAsync(HttpMethod.Put, path, new { slug = "New-" + tid });
             renamed.StatusCode.Should().Be(HttpStatusCode.OK);
             (await Json(renamed)).GetProperty("formerSlugs")[0].GetString().Should().Be(tid);

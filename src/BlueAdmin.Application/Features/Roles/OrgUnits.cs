@@ -22,7 +22,7 @@ public sealed record OrgUnitMember(string Id, string DisplayName, string UserPri
 public sealed record ScopedAdmin(string AssignmentId, string Role, string UserId, string? UserPrincipalName);
 
 public sealed record OrgUnitDetailDto(OrgUnitRow Unit, SourceDto<IReadOnlyList<OrgUnitMember>> Members, string? MembersNextCursor,
-    SourceDto<IReadOnlyList<ScopedAdmin>> Admins, IReadOnlyList<string> ScopableRoles, bool CanEdit,
+    SourceDto<IReadOnlyList<ScopedAdmin>> Admins, IReadOnlyList<string> ScopableRoles, bool CanEdit, bool CanEditMembers,
     SourceDto<IReadOnlyList<OrgUnitGroup>> Groups, bool MoreGroups, bool CanEditGroups);
 
 public sealed record OrgUnitGroup(string Id, string DisplayName, string? Mail);
@@ -107,7 +107,7 @@ public sealed class GetOrgUnitHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory
                 .Where(a => a.Scope == "ORG_UNIT" && a.OrgUnitId == r.Id && a.UserId is not null)
                 .Select(a => new ScopedAdmin(a.Id, a.Role, a.UserId!, a.UserPrincipalName)).ToList())),
             (rolesTask.Result.Value ?? []).Where(d => d.Source == "blueid" && d.Scopes.Contains("ORG_UNIT")).Select(d => d.Code).ToList(),
-            blueIdAdmin.AdminApiEnabled && admin.Has(Permission.OrgUnitsWrite),
+            blueIdAdmin.AdminApiEnabled && admin.Has(Permission.OrgUnitsWrite), blueIdAdmin.AdminApiEnabled && admin.Has(Permission.UsersWrite),
             groups, groupsTask.Result.Value?.NextCursor is not null, groups.Ok && admin.Has(Permission.GroupsWrite));
     }
 }

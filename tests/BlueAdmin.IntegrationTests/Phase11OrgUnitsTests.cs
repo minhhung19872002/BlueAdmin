@@ -62,7 +62,7 @@ public sealed class Phase11OrgUnitsTests(BlueAdminFixture fx)
         using (var userAdmin = await fx.SignInAsync(fx.UserAdmin))
         {
             var list = await userAdmin.GetJsonAsync<JsonElement>("/api/org-units");
-            list.GetProperty("canEdit").GetBoolean().Should().BeTrue();
+            list.GetProperty("canEdit").GetBoolean().Should().BeFalse("BlueID lets a global admin alone make and change units");
             (await userAdmin.SendAsync(HttpMethod.Post, $"/api/org-units/{hanoiId}/admins", new { role = "HELPDESK_ADMIN", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 

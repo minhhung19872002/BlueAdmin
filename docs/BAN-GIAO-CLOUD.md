@@ -23,12 +23,9 @@ trong `tests/`. Kết quả nhánh wip: unit 29, hợp đồng 11, tích hợp 2
 
 ## Chưa kiểm
 
-- Build và phép thử với gói `BlueID.AspNetCore` thật; nhận sự kiện BlueID ở `/blueid/events` (gói tạm không có phần này).
+- BlueID thật: gói `BlueID.AspNetCore` thật, sự kiện ở `/blueid/events`, mã lỗi, `sloUrl` và báo cáo đồng bộ đã so với hợp đồng và mã BlueID 1.81 (`docs/yeu-cau/B-blueid.md`, mục cuối) và thử với BlueID giả; chưa chạy với BlueID đang mở.
 - `RealBlueIdE2ETests` với BlueID dev (chỉ chạy trên máy của Hung).
 - BlueMail, BlueChat, BlueDrive, BlueOffice thật; máy gửi thư SMTP thật; quét 5.000 nhóm trên BlueID thật.
-- Xoá `sloUrl` của ứng dụng SAML: so lại với hợp đồng BlueID 4.5.
-- Mã lỗi `partner_not_found`, `partner_is_self`, `entity_id_taken`, `already_assigned`, `consent_request_decided`: chỉ thấy trong bản giả, so lại với hợp đồng BlueID.
-- Tên trường của báo cáo đồng bộ danh bạ (BUG-040): chỉ `created`, `updated`, `errors` thấy trong dữ liệu thử.
 
 ## Phải làm trước khi triển khai
 

@@ -65,6 +65,10 @@ Trạng thái: `Chờ` (chưa trả lời) / `Đã có (1.xx)` / `Từ chối` (
 | **B-50** | **Hai báo cáo đăng nhập**: số người mở từng ứng dụng (`reports/application-usage`) và phương thức đăng nhập đang dùng (`reports/authentication-methods`) | docs/11 M-301 (trang Bảo mật), M-248 (Reports). BlueID chủ động đưa ra | Mục 8.7 | BlueID cũ hơn 1.58: hai thẻ ghi "chờ B-50" | Xong — BlueID 1.58 (2026-12-24); BlueAdmin đã nối, đọc được số thật từ BlueID dev (2026-12-24) |
 | **B-51** | **Đổi tên ngắn của tổ chức** (`PUT /admin/v1/platform/tenants/{id}/slug`) | Tổng quan người điều hành; địa chỉ riêng của BlueSite đổi theo. BlueID chủ động đưa ra | Mục 13.53 | BlueID cũ hơn 1.80: báo "chờ B-51" | Xong — BlueID 1.80 (2026-12-25); BlueAdmin đã nối, chưa thử với BlueID thật |
 | **B-52** | **Kết nối đang hỏng** (`GET /admin/v1/connection-health`): tác tử đồng bộ, đẩy sang ứng dụng, luồng nhật ký | Trang Đồng bộ thư mục (A-069, docs/11 M-103). BlueID chủ động đưa ra | Mục 13.46 | BlueID cũ hơn 1.73: không hiện cảnh báo | Xong — BlueID 1.73 (2026-12-25); BlueAdmin đã nối, chưa thử với BlueID thật |
+| **B-53** | **Sửa văn bản hợp đồng mục 8.7**: `count=true` trả trường `count` (mã), văn bản ghi `total`; nhật ký nhận `top` tới 500, văn bản ghi ≤ 200 | Phân trang danh sách và nhật ký. Thấy khi đối chiếu với mã BlueID 1.81 | Ghi `count` như mục 8.2 và giới hạn thật của `top` | BlueAdmin đọc `count` như mã đang trả | Chờ |
+| **B-54** | **Báo lỗi khi thân có trường không nhận**: `POST /directory/v1/users` và `PATCH …/users/{id}` bỏ qua, không báo, những trường ngoài danh sách (`office`, `mobilePhone`, `usageLocation` lúc tạo; `managerId`, `orgUnitId`) | Tạo và sửa người (A-011): dữ liệu quản trị viên nhập bị mất mà câu trả lời vẫn là thành công | Trả 400 `validation_failed` kèm tên trường; tốt hơn: nhận luôn `office`, `mobilePhone`, `usageLocation` lúc tạo | BlueAdmin ghi các trường này bằng lời gọi riêng ngay sau khi tạo; hỏng thì trang kết quả nói rõ bước nào | Chờ |
+| **B-55** | **Bảng mã lỗi (mục 12) thiếu mã**: khoảng 40 mã API đang trả mà hợp đồng không ghi, ví dụ `role_not_assigned`, `admin_role_unknown`, `usage_location_invalid`, `org_unit_cycle`, `group_mail_required`, `owner_exists`, `member_not_found`, `password_common`, `password_reused`, `branding_*_invalid`, `domain_default_exists`; danh sách `failureCode` của nhật ký đăng nhập cũng không có | Câu chữ cho quản trị viên ở mọi trang ghi | Ghi đủ vào mục 12; thêm danh sách `failureCode` vào mục nhật ký đăng nhập | BlueAdmin dịch các mã đã thấy trong mã BlueID; mã lạ hiện nguyên | Chờ |
+| **B-56** | **Sự kiện khi vai trò quản trị của một người đổi** (gán, gỡ, hết hạn) | Phiên BlueAdmin giữ vai trò đọc lúc đăng nhập (tối đa 12 giờ); BlueID vẫn kiểm vai trò ở mỗi lời gọi, nhưng phần dữ liệu của chính BlueAdmin và của các sản phẩm thì không | Sự kiện `user.admin_roles_changed` (người, danh sách mã còn lại), hoặc gửi `user.sessions_revoked` khi gỡ vai trò | Người bị gỡ vai trò còn mở được các trang của BlueAdmin tới khi đăng nhập lại | Chờ |
 
 ## B-03 — nhóm endpoint `/admin/v1` cần vào hợp đồng
 
@@ -85,3 +89,22 @@ cho Bearer) ghi kèm.
 | Thương hiệu **(Đã có 1.23 — BlueAdmin đã nối, Phase 10)** | Logo, màu, nền | `PUT /admin/v1/branding` (`termsUrl`, `privacyUrl`), `PUT|DELETE /admin/v1/branding/background` |
 | Nhật ký | B-13 | — |
 | Nền tảng | B-07 | `/admin/v1/platform/tenants`, `…/support-sessions` (có khuôn) |
+
+## Đối chiếu với BlueID 1.81 (2026-12-26)
+
+Đọc hợp đồng, OpenAPI và mã BlueID; **chưa** chạy với BlueID thật. Những điều BlueAdmin nay dựa vào:
+
+| Lời gọi | Điều đúng |
+|---|---|
+| `PATCH …/users/{id}`, `PATCH /admin/v1/groups/{id}` | `null` hoặc vắng = giữ nguyên, `""` = xoá (8.7, 1.43) |
+| `POST /directory/v1/users` | Không có `office`, `mobilePhone`, `usageLocation`, `managerId`, `orgUnitId` (8.4): ghi sau khi tạo. Quản lý và đơn vị: `PUT /admin/v1/users/{id}/manager`, `…/org-unit`, `null` = gỡ |
+| `usageLocation` | Hai chữ cái in hoa |
+| `PUT /admin/v1/platform/tenants/{id}/slug` | Tên nằm trong `tenant`, `formerSlugs` ở ngoài (13.53); 404 `tenant_not_found` là không có tổ chức |
+| Mã lỗi | `saml_entity_taken`, `assignment_exists` (BlueAdmin từng ghi `entity_id_taken`, `already_assigned`); `partner_not_found`, `partner_is_self`, `consent_request_decided` đúng |
+| `PUT …/enterprise-apps/saml/{id}` | `sloUrl`: `""` = xoá, `null` = giữ |
+| Địa chỉ chuyển hướng | Không nhận ký tự đại diện (13.53) |
+| Báo cáo của tác tử đồng bộ | `mode` (`full`, `delta`), `startedAt`, `finishedAt`, `intervalSeconds`; `users` { `read`, `created`, `updated`, `unchanged`, `disabled`, `failed` }; `groups` { `read`, `created`, `updated`, `unchanged`, `failed` }; `errors` là danh sách câu chữ |
+| Vai trò BlueID phát | `GLOBAL_ADMIN`, `USER_ADMIN`, `GROUPS_ADMIN`, `HELPDESK_ADMIN`, `SECURITY_ADMIN`, `SECURITY_READER`, `APP_ADMIN`, `BILLING_ADMIN`, `AUDIT_READER`, `GUEST_INVITER`, `ATTRIBUTE_ASSIGNMENT_ADMIN`, `ATTRIBUTE_ASSIGNMENT_READER`, `LIFECYCLE_WORKFLOWS_ADMIN`, `PLATFORM_ADMIN`, `MAIL_ADMIN`, `CHAT_ADMIN`, `DRIVE_ADMIN`, `OFFICE_ADMIN`, vai trò tự tạo `CUSTOM_*`. Sửa đơn vị (`directory.org_units.write`): chỉ `GLOBAL_ADMIN` |
+| `user.sessions_revoked` | Có `sessionIds` = chỉ kết thúc các phiên đó; sự kiện nói về các phiên mở trước `toe` |
+| `tenant.suspended`, `tenant.deleted` | Từ chối mọi phiên của tổ chức; BlueAdmin dừng cả thông báo đẩy. **Chưa làm**: 7.5 bắt sản phẩm xoá dữ liệu của tổ chức khi `tenant.deleted`; nhật ký BlueAdmin là chuỗi chỉ ghi thêm nên cần chủ dự án quyết |
+| `failureCode` ở nhật ký đăng nhập | `unknown_user`, `bad_password`, `bad_current_password`, `locked`, `pass_through_unavailable`, `federated_domain`, `resource_account`, `user_disabled`, `tenant_inactive`, `stamp_changed`, `blocked_by_policy`, `app_blocked`, `guest_pending`, `guest_expired`, `home_account_inactive`, `cross_tenant_blocked`, `phr_required`, `mfa_failed`, `mfa_code_invalid`, `mfa_code_reused`, `mfa_locked`; chưa xong: `mfa_required`, `mfa_enrolment_required`, `extra_challenge`; họ mã `reset_*`, `passkey_*`, `certificate_*`, `federation_*`, `federated_*`, `oidc_*`, `saml_*` |

@@ -19,6 +19,9 @@ public sealed class AdminSession
     public string? RefreshToken { get; set; }
     public string? IdToken { get; set; }
     public DateTimeOffset AuthTime { get; set; }
+
+    /// <summary><c>iat</c> of the sign-in: a revocation ends the sessions of sign-ins up to its time (BlueID contract 7.5).</summary>
+    public DateTimeOffset IssuedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
 
@@ -35,8 +38,11 @@ public interface IAdminSessionStore
     /// <summary>Ends every BlueAdmin session of a BlueID session (back-channel logout).</summary>
     Task<int> DeleteByBlueIdSidAsync(string sid, CancellationToken ct);
 
-    /// <summary>Ends every BlueAdmin session of a person (user disabled, sessions revoked).</summary>
+    /// <summary>Ends every BlueAdmin session of a person (back-channel logout of the person).</summary>
     Task<int> DeleteBySubAsync(string sub, CancellationToken ct);
+
+    /// <summary>Ends a person's BlueAdmin sessions signed in at or before <paramref name="toe"/> (user disabled, sessions revoked).</summary>
+    Task<int> DeleteBySubAsync(string sub, DateTimeOffset toe, CancellationToken ct);
 
     /// <summary>Short exclusive lock for one session (refresh tokens rotate: two parallel refreshes would revoke the chain).</summary>
     Task<IAsyncDisposable?> LockAsync(string id, TimeSpan wait, CancellationToken ct);
@@ -84,6 +90,19 @@ public sealed class ValkeyAdminSessionStore(IConnectionMultiplexer valkey) : IAd
     public Task<int> DeleteByBlueIdSidAsync(string sid, CancellationToken ct) => DeleteSetAsync(SidKey(sid));
 
     public Task<int> DeleteBySubAsync(string sub, CancellationToken ct) => DeleteSetAsync(SubKey(sub));
+
+    public async Task<int> DeleteBySubAsync(string sub, DateTimeOffset toe, CancellationToken ct)
+    {
+        var db = valkey.GetDatabase();
+        var n = 0;
+        foreach (var id in await db.SetMembersAsync(SubKey(sub)))
+        {
+            if (await GetAsync(id.ToString(), ct) is { } session && session.IssuedAt > toe) continue;
+            if (await db.KeyDeleteAsync(Key(id.ToString()))) n++;
+            await db.SetRemoveAsync(SubKey(sub), id);
+        }
+        return n;
+    }
 
     private async Task<int> DeleteSetAsync(string setKey)
     {

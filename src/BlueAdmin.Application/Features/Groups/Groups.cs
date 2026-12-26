@@ -257,7 +257,8 @@ public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
         var group = (await directory.GetGroupAsync(r.Id, ct)).OrThrow();
         var changes = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (r.DisplayName is not null && r.DisplayName.Trim() != group.DisplayName) changes["displayName"] = GroupRules.Name(r.DisplayName);
-        if (r.Description is not null && r.Description.Trim() != (group.Description ?? "")) changes["description"] = GroupRules.Description(r.Description);
+        // At BlueID null leaves a field as it is and "" clears it (contract 8.4).
+        if (r.Description is not null && r.Description.Trim() != (group.Description ?? "")) changes["description"] = GroupRules.Description(r.Description) ?? "";
         if (r.Visibility is not null && r.Visibility != group.Visibility) changes["visibility"] = GroupRules.Visibility(r.Visibility);
         if (r.DynamicRule is not null && r.DynamicRule.Trim() != (group.DynamicRule ?? ""))
         {
