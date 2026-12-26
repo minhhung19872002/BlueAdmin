@@ -80,7 +80,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
     view, search, orderBy, top: 50, cursor, domain, location: country || undefined, role: roleFilter,
     department: department || undefined, jobTitle: jobTitle || undefined, source, office: office || undefined, signIn, sku: heldSku,
   });
-  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location: country, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}) }).toString();
+  const exportQuery = new URLSearchParams({ view, search, domain: domain ?? '', location: country, department, jobTitle, source: source ?? '', office, signIn: signIn ?? '', ...(heldSku ? { sku: heldSku } : {}), ...(roleFilter ? { role: roleFilter } : {}) }).toString();
   const moreFilters = [office, signIn, heldSku].filter(Boolean).length;
 
   const applyFilter = (f?: UserFilter) => {

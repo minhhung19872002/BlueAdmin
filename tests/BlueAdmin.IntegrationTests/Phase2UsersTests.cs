@@ -374,6 +374,10 @@ public sealed class Phase2UsersTests(BlueAdminFixture fx)
             .Select(r => r.GetProperty("id").GetString()).Should().Contain(fx.GlobalAdmin.Id).And.NotContain(fx.BillingAdmin.Id);
         (await b.GetAsync("/api/users?view=active&role=BILLING_ADMIN")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "a role filter belongs to the admins view");
         (await b.GetAsync("/api/users?view=admins&role=bad%20role")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // The export holds the same people as the list on screen (BUG-019).
+        (await b.Client.GetStringAsync("/api/users/export?view=admins&role=BILLING_ADMIN&columns=userPrincipalName")).Should()
+            .Contain(fx.BillingAdmin.Upn).And.NotContain(fx.GlobalAdmin.Upn);
+        (await b.GetAsync("/api/users/export?view=active&role=BILLING_ADMIN")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
