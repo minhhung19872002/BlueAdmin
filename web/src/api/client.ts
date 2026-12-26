@@ -30,6 +30,8 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   ifMatch?: string;
+  /** Sent twice with the same key, the server does it once. */
+  requestKey?: string;
   signal?: AbortSignal;
   onHeaders?: (h: Headers) => void;
 }
@@ -65,6 +67,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     if (token) headers['X-BA-CSRF'] = token;
   }
   if (opts.ifMatch) headers['If-Match'] = opts.ifMatch;
+  if (opts.requestKey) headers['Idempotency-Key'] = opts.requestKey;
   const res = await fetch(path, {
     method,
     headers,
@@ -95,6 +98,35 @@ export async function apiFile(path: string): Promise<{ blob: Blob; name: string 
   return { blob: await res.blob(), name };
 }
 
+/** Requests of `once` on their way, and the keys of those that got no answer. */
+const onTheWay = new Map<string, Promise<unknown>>();
+const unanswered = new Map<string, string>();
+
+/**
+ * A POST that starts or makes something. Clicked twice, it is one request; sent again after no answer came (the connection broke, a proxy
+ * gave up), it carries the same key, so the server gives back what the first one made. Once answered, the same content is a new request.
+ */
+function once<T>(path: string, body?: unknown): Promise<T> {
+  const what = `${path}\n${JSON.stringify(body) ?? ''}`;
+  const running = onTheWay.get(what);
+  if (running) return running as Promise<T>;
+  const requestKey = unanswered.get(what) ?? crypto.randomUUID();
+  unanswered.set(what, requestKey);
+  const sent = api<T>(path, { method: 'POST', body, requestKey }).then(
+    (answer) => {
+      unanswered.delete(what);
+      return answer;
+    },
+    (e: unknown) => {
+      // Refused: nothing was made. A 5xx or no answer at all: it may have been.
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500) unanswered.delete(what);
+      throw e;
+    },
+  ).finally(() => onTheWay.delete(what));
+  onTheWay.set(what, sent);
+  return sent;
+}
+
 /** Writes are one place so the CSRF cookie exists: the first GET to /api issues it. */
 export const http = {
   get: <T>(path: string, signal?: AbortSignal) => api<T>(path, { signal }),
@@ -104,6 +136,7 @@ export const http = {
     return { items, more };
   },
   post: <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body }),
+  once,
   upload: <T>(path: string, file: File) => {
     const form = new FormData();
     form.append('file', file);

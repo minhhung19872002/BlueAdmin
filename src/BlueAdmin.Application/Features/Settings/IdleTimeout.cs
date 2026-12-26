@@ -44,14 +44,10 @@ public sealed class SetIdleTimeoutHandler(IBlueAdminDb db, ICurrentAdmin admin, 
     public async Task<IdleTimeoutDto> Handle(SetIdleTimeout r, CancellationToken ct)
     {
         if (r.Minutes is { } m && !IdleTimeoutRules.Choices.Contains(m)) throw AppException.Invalid("field_invalid", "minutes");
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
         {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        prefs.IdleTimeoutMinutes = r.Minutes;
-        await db.SaveChangesAsync(ct);
+            prefs.IdleTimeoutMinutes = r.Minutes;
+        }, ct);
         timeouts.Forget(admin.TenantId);
         await recorder.RecordAsync("setting.idleTimeout.update", "setting", "idleTimeout", null, true,
             details: new Dictionary<string, string> { ["minutes"] = r.Minutes?.ToString(CultureInfo.InvariantCulture) ?? "off" }, ct: ct);

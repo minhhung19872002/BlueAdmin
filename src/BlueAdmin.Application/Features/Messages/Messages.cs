@@ -134,7 +134,7 @@ public sealed class ListPostsHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
 }
 
 /// <summary>Opens one post and marks it read.</summary>
-public sealed record GetPost(Guid Id) : IRequest<PostDto>;
+public sealed record GetPost(Guid Id) : IRequest<PostDto>, IRetryOnConflict;
 
 public sealed class GetPostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<GetPost, PostDto>
 {
@@ -155,7 +155,7 @@ public sealed class GetPostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock 
 }
 
 /// <summary>Marks posts read/unread, archived, favorite — the admin's own state, not an admin action on the tenant.</summary>
-public sealed record UpdatePostStates(IReadOnlyList<Guid> Ids, bool? Read, bool? Archived, bool? Favorite) : IRequest<Unit>;
+public sealed record UpdatePostStates(IReadOnlyList<Guid> Ids, bool? Read, bool? Archived, bool? Favorite) : IRequest<Unit>, IRetryOnConflict;
 
 public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<UpdatePostStates, Unit>
 {
@@ -184,7 +184,7 @@ public sealed class UpdatePostStatesHandler(IBlueAdminDb db, ICurrentAdmin admin
 }
 
 /// <summary>"Was this helpful?" on one post (docs/11 M-285): the admin's answer, kept with their read state; null takes it back.</summary>
-public sealed record RatePost(Guid Id, bool? Helpful) : IRequest<Unit>;
+public sealed record RatePost(Guid Id, bool? Helpful) : IRequest<Unit>, IRetryOnConflict;
 
 public sealed class RatePostHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<RatePost, Unit>
 {
@@ -274,7 +274,7 @@ public sealed class GetDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, 
 /// <summary>Daily/weekly digest and incident notices (spec 6.8), sent to the admin's own email from the session.</summary>
 /// <summary>A null <paramref name="HealthServices"/>, <paramref name="MajorUpdateEmails"/> or <paramref name="DataPrivacyEmails"/> keeps what was saved: the two pages send only their own.</summary>
 public sealed record SaveDigestPrefs(string Frequency, IReadOnlyList<string>? Services, IReadOnlyList<string>? ExtraEmails, bool IncidentEmails,
-    IReadOnlyList<string>? HealthServices = null, bool? MajorUpdateEmails = null, bool? DataPrivacyEmails = null) : IRequest<DigestPrefsDto>;
+    IReadOnlyList<string>? HealthServices = null, bool? MajorUpdateEmails = null, bool? DataPrivacyEmails = null) : IRequest<DigestPrefsDto>, IRetryOnConflict;
 
 public sealed class SaveDigestPrefsHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<SaveDigestPrefs, DigestPrefsDto>
 {

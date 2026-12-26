@@ -7,6 +7,7 @@ import type { Me } from '../api/me';
 import type { TenantSettings } from '../api/products';
 import '../i18n';
 import { changedValues, untouchedValues } from '../lib/savedValues';
+import { NetworkPage } from '../modules/health/NetworkPage';
 import { CrossTenantPage } from '../modules/settings/CrossTenantPage';
 import { GuestInvitationsForm } from '../modules/settings/GuestInvitationsForm';
 import { IntegratedAppsPage } from '../modules/settings/IntegratedAppsPage';
@@ -144,6 +145,41 @@ describe('what the server refuses is under its field', () => {
     await waitFor(() => expect(screen.queryByDisplayValue('http://wiki.example')).toBeNull());
     click('Custom app tiles');
     expect(await screen.findByDisplayValue('https://wiki.example')).toBeTruthy();
+  }, 30_000);
+
+  it('and a save over what another admin changed says so and keeps what was typed', async () => {
+    serve({
+      'GET /api/settings/profile': () => json(profile({ tilesVersion: 'shown' })),
+      'PUT /api/settings/profile/prefs': () => json({ code: 'etag_mismatch' }, 412),
+    });
+    show(<OrgProfilePage />, '/?setting=tiles');
+    fireEvent.change(await screen.findByDisplayValue('Wiki'), { target: { value: 'My wiki' } });
+    click('Save');
+    expect(await screen.findByText('Someone else changed this. Reload to see the latest.')).toBeTruthy();
+    expect(screen.getByDisplayValue('My wiki')).toBeTruthy();
+    const put = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    expect((put[1]!.headers as Record<string, string>)['If-Match']).toBe('shown');
+  }, 30_000);
+
+  it('and an office another admin deleted meanwhile is saved again from what was typed', async () => {
+    const office = (id: string, name: string) => ({ id, name, city: null, country: null, subnets: [], egressRanges: [] });
+    let saves = 0;
+    const writes = serve({
+      'GET /api/health/network/locations': () => json(saves === 0 ? { locations: [office('1', 'Hanoi'), office('2', 'Hue')], canEdit: true, version: 'one' } : { locations: [office('2', 'Hue')], canEdit: true, version: 'two' }),
+      'PUT /api/health/network/locations': () => (++saves === 1 ? json({ code: 'etag_mismatch' }, 412) : json({ locations: [], canEdit: true, version: 'three' })),
+    });
+    const { client } = show(<NetworkPage me={me} />, '/?tab=locations');
+    fireEvent.click(await screen.findByRole('button', { name: 'Hanoi' }));
+    type('Name', 'Hanoi, floor 2', await screen.findByRole('dialog'));
+    click('Save', screen.getByRole('dialog'));
+    await waitFor(() => expect(client.getQueryData<{ version: string }>(['network-locations'])?.version).toBe('two'));
+    expect(within(screen.getByRole('dialog')).getByDisplayValue('Hanoi, floor 2')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('dialog').querySelector('.ant-btn-loading')).toBeNull());
+    click('Save', screen.getByRole('dialog'));
+    await waitFor(() => expect(saves).toBe(2));
+    expect((writes.at(-1)!.body as { locations: { name: string }[] }).locations.map((l) => l.name)).toEqual(['Hue', 'Hanoi, floor 2']);
+    const sent = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => (init!.headers as Record<string, string>)['If-Match']);
+    expect(sent).toEqual(['one', 'two']);
   }, 30_000);
 
   it('of a partner organization', async () => {

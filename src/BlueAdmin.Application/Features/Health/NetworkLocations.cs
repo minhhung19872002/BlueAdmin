@@ -66,7 +66,7 @@ public static class NetworkLocationRules
 
 public sealed record NetworkLocationInput(Guid? Id, string Name, string? City, string? Country, IReadOnlyList<string>? Subnets, IReadOnlyList<string>? EgressRanges);
 
-public sealed record NetworkLocationsDto(IReadOnlyList<NetworkLocation> Locations, bool CanEdit);
+public sealed record NetworkLocationsDto(IReadOnlyList<NetworkLocation> Locations, bool CanEdit, string Version);
 
 public sealed record GetNetworkLocations : IRequest<NetworkLocationsDto>;
 
@@ -75,7 +75,7 @@ public sealed class GetNetworkLocationsHandler(IBlueAdminDb db, ICurrentAdmin ad
     public async Task<NetworkLocationsDto> Handle(GetNetworkLocations request, CancellationToken ct)
     {
         var list = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.NetworkLocations).FirstOrDefaultAsync(ct) ?? [];
-        return new NetworkLocationsDto(list.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), admin.Has(Permission.SettingsWrite));
+        return new NetworkLocationsDto(list.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), admin.Has(Permission.SettingsWrite), Versions.Of(list));
     }
 }
 
@@ -94,7 +94,7 @@ public sealed class GetNetworkTestHandler(IBlueAdminDb db, ICurrentAdmin admin) 
 }
 
 /// <summary>Saves the whole list (add, edit, delete and CSV import all send it); one audit row with what changed.</summary>
-public sealed record SaveNetworkLocations(IReadOnlyList<NetworkLocationInput> Locations) : IRequest<NetworkLocationsDto>;
+public sealed record SaveNetworkLocations(IReadOnlyList<NetworkLocationInput> Locations, string? IfMatch = null) : IRequest<NetworkLocationsDto>;
 
 public sealed class SaveNetworkLocationsHandler(IBlueAdminDb db, ICurrentAdmin admin, IActionRecorder recorder, ISender mediator)
     : IRequestHandler<SaveNetworkLocations, NetworkLocationsDto>
@@ -121,16 +121,14 @@ public sealed class SaveNetworkLocationsHandler(IBlueAdminDb db, ICurrentAdmin a
         var taken = next.SelectMany(l => l.Subnets.Select(s => (s, l.Name))).GroupBy(x => x.s, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (taken is not null) throw AppException.Invalid("subnet_in_two_locations", "subnets");
 
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
-        {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        var before = prefs.NetworkLocations.Select(l => l.Id).ToHashSet();
+        HashSet<Guid> before = [];
         var after = next.Select(l => l.Id).ToHashSet();
-        prefs.NetworkLocations = next;
-        await db.SaveChangesAsync(ct);
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
+        {
+            Versions.Check(r.IfMatch, Versions.Of(prefs.NetworkLocations));
+            before = prefs.NetworkLocations.Select(l => l.Id).ToHashSet();
+            prefs.NetworkLocations = next;
+        }, ct);
         await recorder.RecordAsync("network.locations.update", "org", admin.TenantId, null, true,
             details: new Dictionary<string, string>
             {

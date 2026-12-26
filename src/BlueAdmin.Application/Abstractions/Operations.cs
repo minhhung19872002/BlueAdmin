@@ -54,4 +54,10 @@ public interface ICurrentSessionId
 
     /// <summary>The BlueID access token a script called /api with (A-009, contract 1.31); null for the web's cookie session.</summary>
     string? BearerToken { get; }
+
+    /// <summary>
+    /// Id for a row this request makes. The same request again (same <c>Idempotency-Key</c>, same admin) gets the same id, so what it made
+    /// is found instead of made twice; without a key it is new for each request.
+    /// </summary>
+    Guid NewRowId(string kind);
 }

@@ -137,6 +137,7 @@ export interface OrgProfile {
   editTenant: Capability;
   branding: Capability;
   tiles: Tile[];
+  tilesVersion?: string;
   concealNames: boolean;
   canEdit: boolean;
   adoptionScore: boolean;
@@ -162,7 +163,7 @@ export const useOffboardingPreview = (userId: string) =>
   useMutation({ mutationFn: (input: OffboardingInput) => http.post<PreviewItem[]>(`/api/users/${enc(userId)}/offboarding/preview`, input) });
 
 export const useOffboardingRun = (userId: string) =>
-  useMutation({ mutationFn: (input: OffboardingInput) => http.post<Operation>(`/api/users/${enc(userId)}/offboarding`, input) });
+  useMutation({ mutationFn: (input: OffboardingInput) => http.once<Operation>(`/api/users/${enc(userId)}/offboarding`, input) });
 
 export const useServices = () => useQuery({ queryKey: ['services'], queryFn: ({ signal }) => http.get<ServiceEntry[]>('/api/settings/services', signal) });
 
@@ -238,7 +239,8 @@ export type LogoKind = 'logo' | 'logo-dark';
 export function useSaveOrgPrefs() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { tiles?: Tile[]; concealNames?: boolean; adoptionScore?: boolean }) => http.put<OrgProfile>('/api/settings/profile/prefs', body),
+    /** `version`: of the tiles the page showed, so another admin's are not replaced unseen. */
+    mutationFn: ({ version, ...body }: { tiles?: Tile[]; version?: string; concealNames?: boolean; adoptionScore?: boolean }) => http.put<OrgProfile>('/api/settings/profile/prefs', body, version),
     onSuccess: (data) => qc.setQueryData(['org-profile'], data),
   });
 }

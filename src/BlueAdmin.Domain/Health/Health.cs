@@ -57,6 +57,7 @@ public enum ComponentStatus
 
 public sealed class IncidentUpdate
 {
+    public Guid? Id { get; set; }
     public DateTimeOffset At { get; set; }
     public LocalizedText Text { get; set; } = new();
     public IncidentStatus Status { get; set; }

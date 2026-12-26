@@ -120,7 +120,7 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
       office: office || null, signIn: signIn ?? null, sku: heldSku ?? null,
     };
     try {
-      const saved = filterForm.id ? await savedFilters.update.mutateAsync({ id: filterForm.id, ...body }) : await savedFilters.create.mutateAsync(body);
+      const saved = filterForm.id ? await savedFilters.update.mutateAsync({ id: filterForm.id, updatedAt: activeFilter?.updatedAt ?? null, ...body }) : await savedFilters.create.mutateAsync(body);
       setActiveFilter(saved);
       setFilterForm(null);
       void message.success(t('users.filters.saved', { name: saved.name }));

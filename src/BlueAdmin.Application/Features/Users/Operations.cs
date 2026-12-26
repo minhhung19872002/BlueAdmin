@@ -8,6 +8,7 @@ using BlueAdmin.Domain.Operations;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace BlueAdmin.Application.Features.Users;
 
@@ -31,19 +32,41 @@ public static class OperationKinds
 }
 
 /// <summary>Shared start/finish of a background operation; items are saved as they finish so progress shows live.</summary>
-public static class OperationRunner
+public static partial class OperationRunner
 {
-    public static async Task<Operation> StartAsync(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session,
+    /// <summary>
+    /// Starts it, or gives back the one there is (<c>IsNew</c> false) when the same request comes twice: a retry with the same key, or the same
+    /// action of the same admin while it still runs. <paramref name="guard"/>: only one operation of this kind on it at a time, whoever asks.
+    /// </summary>
+    public static async Task<(Operation Op, bool IsNew)> StartAsync(IBlueAdminDb db, ICurrentAdmin admin, IOperationQueue queue, ICurrentSessionId session,
         string kind, IReadOnlyList<OperationItem> items, Dictionary<string, string> parameters, Func<IServiceProvider, Operation, OperationItem, CancellationToken, Task> perItem,
-        CancellationToken ct)
+        CancellationToken ct, string? guard = null)
     {
+        var fingerprint = Versions.Of(items.Select(i => i.Key + "|" + i.Label).Concat(parameters.Where(p => !p.Key.StartsWith("requestId:", StringComparison.Ordinal)).Select(p => p.Key + "=" + p.Value)));
         var op = new Operation
         {
+            Id = session.NewRowId(kind), Fingerprint = fingerprint, RunningKey = kind + "|" + (guard ?? admin.Sub + "|" + fingerprint),
             TenantId = admin.TenantId, CreatedBy = admin.Sub, StartedBy = admin.Sub, StartedByName = admin.DisplayName ?? admin.UserPrincipalName,
             Kind = kind, Total = items.Count, Items = items.ToList(), Parameters = parameters,
         };
-        db.Operations.Add(op);
-        await db.SaveChangesAsync(ct);
+        for (var tries = 1; ; tries++)
+        {
+            var there = await db.Operations.AsNoTracking().FirstOrDefaultAsync(o => o.TenantId == op.TenantId
+                && (o.Id == op.Id || (o.RunningKey == op.RunningKey && (o.State == OperationState.Queued || o.State == OperationState.Running))), ct);
+            if (there is not null)
+                return there.StartedBy == admin.Sub && there.Fingerprint == fingerprint ? (there, false) : throw AppException.Conflict("operation_running");
+            db.Operations.Add(op);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                break;
+            }
+            catch (DbUpdateException ex) when (tries < 3 && db.IsConflict(ex))
+            {
+                // The other request came first by a moment.
+                db.Forget();
+            }
+        }
         queue.Enqueue(op.Id, AdminSnapshot.Of(admin, session), async (sp, id, token) =>
         {
             var scopedDb = sp.GetRequiredService<IBlueAdminDb>();
@@ -63,6 +86,14 @@ public static class OperationRunner
                     item.Code = ex.Code;
                     item.Request = ex.Code == "awaiting_blueid" ? ex.Field : null;
                 }
+#pragma warning disable CA1031 // One item's trouble is its own result: the others still get theirs.
+                catch (Exception ex) when (!token.IsCancellationRequested)
+#pragma warning restore CA1031
+                {
+                    LogItemFailed(sp.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(OperationRunner)), ex, id, item.Key);
+                    item.State = "Failed";
+                    item.Code = "internal_error";
+                }
                 current.Done = current.Items.Count(i => i.State != "Pending");
                 current.Failed = current.Items.Count(i => i.State == "Failed");
                 current.Items = current.Items.ToList();
@@ -72,8 +103,11 @@ public static class OperationRunner
             current.FinishedAt = DateTimeOffset.UtcNow;
             await scopedDb.SaveChangesAsync(token);
         });
-        return op;
+        return (op, true);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Operation {OperationId}: item {Item} failed")]
+    private static partial void LogItemFailed(ILogger logger, Exception ex, Guid operationId, string item);
 }
 
 // ---------- bulk actions (spec 6.2.1) ----------
@@ -136,7 +170,7 @@ public sealed class BulkUserActionHandler(IBlueAdminDb db, ICurrentAdmin admin, 
         if (kind is OperationKinds.Block or OperationKinds.Restore or OperationKinds.ChangeDomain && !blueIdAdmin.AdminApiEnabled) throw new AppException(501, "awaiting_blueid", "B-02");
         if (kind is OperationKinds.Delete or OperationKinds.Block && ids.Contains(admin.Sub)) throw AppException.Invalid("cannot_include_self", "userIds");
 
-        var op = await OperationRunner.StartAsync(db, admin, queue, session, kind, ids.Select(i => new OperationItem { Key = i }).ToList(),
+        var (op, _) = await OperationRunner.StartAsync(db, admin, queue, session, kind, ids.Select(i => new OperationItem { Key = i }).ToList(),
             parameters,
             async (sp, operation, item, token) =>
             {
@@ -303,7 +337,7 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
         var validation = await mediator.Send(new ValidateImport(null, r.Rows), ct);
         if (validation.Issues.Count > 0) throw AppException.Invalid("import_has_issues", "rows");
         var byRow = validation.Rows.ToDictionary(x => x.Row.ToString(CultureInfo.InvariantCulture));
-        var op = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Import,
+        var (op, _) = await OperationRunner.StartAsync(db, admin, queue, session, OperationKinds.Import,
             validation.Rows.Select(x => new OperationItem { Key = x.Row.ToString(CultureInfo.InvariantCulture), Label = x.UserPrincipalName }).ToList(), [],
             async (sp, _, item, token) =>
             {

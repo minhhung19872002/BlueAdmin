@@ -110,21 +110,21 @@ public sealed class ChangePriorityAccountsHandler(IBlueAdminDb db, ICurrentAdmin
     /// <summary>The group that holds them; made the first time, and again when someone deleted it.</summary>
     private async Task<DirectoryGroup> GroupAsync(CancellationToken ct)
     {
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs?.PriorityGroupId is { } known)
-        {
-            var found = await directory.GetGroupAsync(known, ct);
-            if (found.State != SourceState.NotFound) return found.OrThrow();
-        }
-        var group = (await blueIdAdmin.CreateGroupAsync(new NewGroup(text.Get(admin.Locale, "users.priority.groupName"), "SECURITY",
+        if (await KnownAsync(ct) is { } group) return group;
+        // One admin at a time: two first marks at once would make two groups, and one list of people would be lost.
+        await using var turn = await db.LockAsync("priority-group:" + admin.TenantId, ct);
+        if (await KnownAsync(ct) is { } made) return made;
+        group = (await blueIdAdmin.CreateGroupAsync(new NewGroup(text.Get(admin.Locale, "users.priority.groupName"), "SECURITY",
             text.Get(admin.Locale, "users.priority.groupDescription"), null, "ASSIGNED", null, "PRIVATE"), ct)).OrThrow();
-        if (prefs is null)
-        {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        prefs.PriorityGroupId = group.Id;
-        await db.SaveChangesAsync(ct);
+        await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs => prefs.PriorityGroupId = group.Id, ct);
         return group;
+    }
+
+    private async Task<DirectoryGroup?> KnownAsync(CancellationToken ct)
+    {
+        var known = await db.OrgPrefs.AsNoTracking().Where(o => o.TenantId == admin.TenantId).Select(o => o.PriorityGroupId).FirstOrDefaultAsync(ct);
+        if (known is null) return null;
+        var found = await directory.GetGroupAsync(known, ct);
+        return found.State == SourceState.NotFound ? null : found.OrThrow();
     }
 }

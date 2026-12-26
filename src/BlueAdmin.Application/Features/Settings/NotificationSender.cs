@@ -71,26 +71,22 @@ public sealed class SetNotificationSenderHandler(IBlueAdminDb db, IBlueIdAdmin b
             if (!domains.Any(d => d.Verified && string.Equals(d.Name, domain, StringComparison.OrdinalIgnoreCase))) throw AppException.Invalid("sender_domain_unverified", "address");
         }
 
-        var prefs = await db.OrgPrefs.FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct);
-        if (prefs is null)
+        var saved = await db.ChangeOrgPrefsAsync(admin.TenantId, admin.Sub, prefs =>
         {
-            prefs = new OrgPrefs { TenantId = admin.TenantId, CreatedBy = admin.Sub };
-            db.OrgPrefs.Add(prefs);
-        }
-        var changed = prefs.NotificationSender.Address != address;
-        prefs.NotificationSender = new NotificationSender
-        {
-            Address = address,
-            DisplayName = address is null ? null : name,
-            // A new address starts without history; the same one keeps how its last send went.
-            LastAttemptAt = changed ? null : prefs.NotificationSender.LastAttemptAt,
-            LastOk = changed ? null : prefs.NotificationSender.LastOk,
-            LastError = changed ? null : prefs.NotificationSender.LastError,
-        };
-        await db.SaveChangesAsync(ct);
+            var changed = prefs.NotificationSender.Address != address;
+            prefs.NotificationSender = new NotificationSender
+            {
+                Address = address,
+                DisplayName = address is null ? null : name,
+                // A new address starts without history; the same one keeps how its last send went.
+                LastAttemptAt = changed ? null : prefs.NotificationSender.LastAttemptAt,
+                LastOk = changed ? null : prefs.NotificationSender.LastOk,
+                LastError = changed ? null : prefs.NotificationSender.LastError,
+            };
+        }, ct);
         await recorder.RecordAsync("setting.notificationSender.update", "setting", "notificationSender", address ?? "platform", true,
             details: new Dictionary<string, string> { ["address"] = address ?? "platform" }, ct: ct);
-        return await NotificationSenderRules.DtoAsync(prefs.NotificationSender, blueIdAdmin, products, admin, ct);
+        return await NotificationSenderRules.DtoAsync(saved.NotificationSender, blueIdAdmin, products, admin, ct);
     }
 }
 

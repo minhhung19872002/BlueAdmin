@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Security;
@@ -42,6 +44,15 @@ public sealed class CurrentAdmin(IHttpContextAccessor accessor, IOptions<BlueAdm
     public string? Email => Ambient is { } a ? a.Email : Claim(BaClaims.Email);
     public string? UserPrincipalName => Ambient is { } a ? a.UserPrincipalName : Claim(BaClaims.Upn);
     public string? SessionId => Ambient is { } a ? a.SessionId : RequestBearer is null ? Claim(BaClaims.SessionId) : null;
+
+    public const string RequestKeyHeader = "Idempotency-Key";
+    private readonly string _ownKey = Guid.NewGuid().ToString("N");
+
+    public Guid NewRowId(string kind)
+    {
+        var key = accessor.HttpContext?.Request.Headers[RequestKeyHeader].ToString() is { Length: > 0 and <= 200 } sent ? sent : _ownKey;
+        return new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', TenantId, Sub, kind, key))).AsSpan(0, 16));
+    }
 
     public IReadOnlySet<string> Roles => Ambient?.Roles ?? ReadRoles(User);
 
