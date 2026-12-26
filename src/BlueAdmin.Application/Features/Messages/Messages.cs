@@ -366,8 +366,9 @@ public static class Digests
             var period = p.Frequency == DigestFrequency.Daily ? TimeSpan.FromDays(1) : TimeSpan.FromDays(7);
             if (p.LastSentAt is { } last && now - last < period) continue;
             var since = p.LastSentAt ?? now - period;
+            // A post about no service in particular is about the whole platform: everyone gets it, whatever services they chose.
             var posts = (await PostRules.VisibleAsync(db, p.TenantId!, now, ct))
-                .Where(x => x.PublishedAt > since && (p.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
+                .Where(x => x.PublishedAt > since && (p.Services.Count == 0 || x.Services.Count == 0 || x.Services.Any(s => p.Services.Contains(s, StringComparer.Ordinal)))).ToList();
             if (posts.Count == 0)
             {
                 p.LastSentAt = now;

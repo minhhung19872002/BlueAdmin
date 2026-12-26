@@ -160,7 +160,7 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
             };
             db.Incidents.Add(incident);
             await db.SaveChangesAsync(ct);
-            await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, ct);
+            await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, incident, now, ct);
         }
         else if (allUp && open is not null)
         {
@@ -169,16 +169,17 @@ public sealed class HealthProbe(IBlueAdminDb db, IProductAdmin products, IDownst
             open.UpdatedAt = now;
             open.Updates = [.. open.Updates, new IncidentUpdate { At = now, Status = IncidentStatus.Resolved, Text = IncidentNotices.Localized(text, "health.auto.resolved", args) }];
             await db.SaveChangesAsync(ct);
-            await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, open, ct);
+            await IncidentNotices.NotifyAsync(db, email, text, publicUrl.Value, open, now, ct);
         }
     }
 }
 
-/// <summary>Daily/weekly message-center digests (spec 6.8).</summary>
-public sealed class DigestJob(IBlueAdminDb db, IOrgMailer email, ITextResources text, IPublicUrl publicUrl, IClock clock)
+/// <summary>Incident emails that could not be sent, and daily/weekly message-center digests (spec 6.8).</summary>
+public sealed class DigestJob(IBlueAdminDb db, IOrgMailer email, IEmailSender platformEmail, ITextResources text, IPublicUrl publicUrl, IClock clock)
 {
     public async Task<int> RunAsync(CancellationToken ct) =>
-        await Digests.SendNoticesAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct) + await Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
+        await IncidentNotices.RetryAsync(db, platformEmail, text, publicUrl.Value, clock.UtcNow, ct)
+        + await Digests.SendNoticesAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct) + await Digests.SendDueAsync(db, email, text, publicUrl.Value, clock.UtcNow, ct);
 }
 
 /// <summary>The bell on the admins' devices (docs/11 M-021). Looks up to ten seconds back, so rows still being committed are not skipped.</summary>

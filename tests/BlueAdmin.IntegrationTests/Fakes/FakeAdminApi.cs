@@ -721,7 +721,7 @@ internal static class FakeAdminApi
             var filter = FakeDirectoryApi.GroupFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
             var all = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid && InUnits(c, g)).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
-            var (page, next) = FakeDirectoryApi.Paginate(all, int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100, ctx.Request.Query["cursor"]);
+            var (page, next) = FakeDirectoryApi.Paginate(all, int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100, ctx.Request.Query["cursor"], blueId.Data.EndlessLists);
             return Ok(new { items = page.Select(FakeDirectoryApi.GroupJson), nextCursor = next });
         });
         // Contract 1.48 (B-40).

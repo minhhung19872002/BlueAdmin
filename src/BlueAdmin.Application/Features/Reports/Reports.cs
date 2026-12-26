@@ -120,7 +120,7 @@ public sealed class GetReportHandler(IProductAdmin products, IBlueIdAdmin blueId
 /// <summary>Whole period as CSV, built by BlueAdmin from the JSON pages so that concealment applies (contract 10.2).</summary>
 public sealed record ExportReport(string Product, string Name, string Period) : IRequest<string>;
 
-public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin, IClock clock) : IRequestHandler<ExportReport, string>
+public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blueIdAdmin, IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder) : IRequestHandler<ExportReport, string>
 {
     public async Task<string> Handle(ExportReport r, CancellationToken ct)
     {
@@ -149,6 +149,10 @@ public sealed class ExportReportHandler(IProductAdmin products, IBlueIdAdmin blu
             cursor = page.NextCursor;
         }
         while (cursor is not null);
+        await recorder.RecordAsync("report.export", "report", r.Product + "/" + r.Name, null, true, details: new Dictionary<string, string>
+        {
+            ["period"] = period, ["rows"] = count.ToString(CultureInfo.InvariantCulture), ["concealed"] = conceal ? "true" : "false",
+        }, ct: ct);
         return sb.ToString();
     }
 }

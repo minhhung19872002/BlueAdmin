@@ -19,8 +19,11 @@ public sealed record GroupDetailDto(DirectoryGroup Group, SourceDto<IReadOnlyLis
 /// <summary>Teams and groups list (spec 6.3): security, distribution, mail-enabled security, dynamic — filtered at BlueID (contract 8.2).</summary>
 public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor, bool Ownerless = false) : IRequest<GroupListDto>
 {
-    /// <summary>Most groups the ownerless filter looks through: BlueID's list has no owner count, so each group's owners are read.</summary>
-    public const int MaxOwnerlessScan = 500;
+    /// <summary>Groups looked through for one page of the ownerless filter: BlueID's list has no owner count, so each group's owners are read.</summary>
+    public const int OwnerlessStep = 500;
+
+    /// <summary>Most groups looked through in one go: for a page while none is found, for an export and for the emails to members.</summary>
+    public const int MaxOwnerlessScan = 5000;
 
     public static readonly IReadOnlySet<string> Types = new HashSet<string>(StringComparer.Ordinal) { "SECURITY", "DISTRIBUTION", "MAIL_SECURITY", "DYNAMIC" };
 
@@ -70,44 +73,50 @@ public sealed class ListGroupsHandler(IBlueIdDirectory directory, IBlueIdAdmin b
         return new GroupListDto(SourceDto.From(Systems.BlueId, result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)), result.Value?.NextCursor, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
     }
 
-    private async Task<GroupListDto> OwnerlessAsync(ListGroups r, CancellationToken ct) =>
-        new(SourceDto.From(Systems.BlueId, await OwnerlessScan.ReadAsync(directory, r.Type, r.Search, ct)), null, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
+    /// <summary>The next page goes on where this one stopped looking, so groups past the first ones are not taken for "has an owner".</summary>
+    private async Task<GroupListDto> OwnerlessAsync(ListGroups r, CancellationToken ct)
+    {
+        var found = await OwnerlessScan.ReadAsync(directory, r.Type, r.Search, r.Cursor, false, ct);
+        return new(SourceDto.From(Systems.BlueId, found.Map(p => p.Items)), found.Value?.NextCursor, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
+    }
 }
 
 /// <summary>
 /// Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center): no one gets the expiry notices or can manage members
-/// on their own. Looks through the first <see cref="ListGroups.MaxOwnerlessScan"/> groups of the type and search, four at a time.
+/// on their own. Looks through the groups of the type and search, the owners of four at a time.
 /// </summary>
 public static class OwnerlessScan
 {
-    /// <summary>Fails when the owners of any group could not be read: a list that leaves such groups out would look complete.</summary>
-    public static async Task<SourceResult<IReadOnlyList<DirectoryGroup>>> ReadAsync(IBlueIdDirectory directory, string? type, string? search, CancellationToken ct)
+    /// <summary>
+    /// Fails when the owners of any group could not be read: a list that leaves such groups out would look complete. The cursor is BlueID's,
+    /// null once every group was looked at.
+    /// </summary>
+    /// <param name="everything">On to the end (at most <see cref="ListGroups.MaxOwnerlessScan"/> groups) instead of one page's worth.</param>
+    public static async Task<SourceResult<Page<DirectoryGroup>>> ReadAsync(IBlueIdDirectory directory, string? type, string? search, string? cursor, bool everything, CancellationToken ct)
     {
-        var groups = new List<DirectoryGroup>();
-        string? cursor = null;
-        do
-        {
-            var page = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(type, search), Top = 200, Cursor = cursor }, ct);
-            if (!page.IsOk) return page.Forward<IReadOnlyList<DirectoryGroup>>();
-            groups.AddRange(page.Value!.Items);
-            cursor = page.Value.NextCursor;
-        }
-        while (cursor is not null && groups.Count < ListGroups.MaxOwnerlessScan);
-
         var ownerless = new System.Collections.Concurrent.ConcurrentBag<DirectoryGroup>();
         var failed = new System.Collections.Concurrent.ConcurrentBag<SourceResult<Page<GroupMember>>>();
-        await Parallel.ForEachAsync(groups.Take(ListGroups.MaxOwnerlessScan), new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (g, token) =>
+        var scanned = 0;
+        do
         {
-            if (!failed.IsEmpty) return;
-            var owners = await directory.GroupOwnersAsync(g.Id, token);
-            if (owners.IsOk)
+            var page = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(type, search), Top = 100, Cursor = cursor }, ct);
+            if (!page.IsOk) return page;
+            await Parallel.ForEachAsync(page.Value!.Items, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (g, token) =>
             {
-                if (owners.Value!.Items.Count == 0) ownerless.Add(g);
-            }
-            else if (owners.State != SourceState.NotFound) failed.Add(owners); // Not found: deleted since the list was read.
-        });
-        if (failed.TryPeek(out var failure)) return failure.Forward<IReadOnlyList<DirectoryGroup>>();
-        return SourceResult<IReadOnlyList<DirectoryGroup>>.Ok(ownerless.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList());
+                if (!failed.IsEmpty) return;
+                var owners = await directory.GroupOwnersAsync(g.Id, token);
+                if (owners.IsOk)
+                {
+                    if (owners.Value!.Items.Count == 0) ownerless.Add(g);
+                }
+                else if (owners.State != SourceState.NotFound) failed.Add(owners); // Not found: deleted since the list was read.
+            });
+            if (failed.TryPeek(out var failure)) return failure.Forward<Page<DirectoryGroup>>();
+            scanned += page.Value.Items.Count;
+            cursor = page.Value.NextCursor;
+        }
+        while (cursor is not null && scanned < ListGroups.MaxOwnerlessScan && (everything || scanned < ListGroups.OwnerlessStep || ownerless.IsEmpty));
+        return SourceResult<Page<DirectoryGroup>>.Ok(new Page<DirectoryGroup>(ownerless.OrderBy(g => g.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList(), cursor));
     }
 }
 
@@ -129,18 +138,20 @@ public sealed class ExportGroupsHandler(IBlueIdDirectory directory, IActionRecor
         {
             foreach (var g in groups)
             {
+                if (++rows > ExportGroups.MaxRows) throw AppException.Invalid(Csv.TooManyRows);
                 sb.AppendJoin(',', new[]
                 {
                     g.DisplayName, g.Mail ?? "", g.Type, g.Membership, g.Visibility ?? "", g.Description ?? "",
                     g.CreatedAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "", g.Id,
                 }.Select(Csv.Escape)).Append("\r\n");
-                rows++;
             }
         }
 
         if (r.Ownerless)
         {
-            Append((await OwnerlessScan.ReadAsync(directory, r.Type, r.Search, ct)).OrThrow());
+            var found = (await OwnerlessScan.ReadAsync(directory, r.Type, r.Search, null, true, ct)).OrThrow();
+            if (found.NextCursor is not null) throw AppException.Invalid(Csv.TooManyRows);
+            Append(found.Items);
         }
         else
         {
@@ -151,7 +162,7 @@ public sealed class ExportGroupsHandler(IBlueIdDirectory directory, IActionRecor
                 Append(page.Items);
                 cursor = page.NextCursor;
             }
-            while (cursor is not null && rows < ExportGroups.MaxRows);
+            while (cursor is not null);
         }
         await recorder.RecordAsync("group.export", "groups", string.IsNullOrEmpty(r.Type) ? "all" : r.Type, null, true,
             details: new Dictionary<string, string>

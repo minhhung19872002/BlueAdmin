@@ -257,6 +257,9 @@ public sealed class FakeDirectoryData
     /// <summary>A BlueID older than contract 1.58: the two reports of B-50 are not there.</summary>
     public bool ReportsBefore158 { get; set; }
 
+    /// <summary>The lists of people and groups go on for ever (their rows again and again): a tenant larger than any export takes.</summary>
+    public bool EndlessLists { get; set; }
+
     public void AddSignIn(FakeUser u, DateTimeOffset at, string result = "SUCCESS", string? failureCode = null) =>
         SignIns.Enqueue((u.TenantId, at, u.Id, result, new
         {

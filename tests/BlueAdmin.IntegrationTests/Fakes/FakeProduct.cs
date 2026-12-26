@@ -364,6 +364,10 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         return (jwt.Subject, jwt.GetClaim("tid").Value, null);
     }
 
+    /// <summary>Feedback, or contacts, that go on for ever: more than any export takes.</summary>
+    public bool EndlessFeedback { get; set; }
+    public bool EndlessContacts { get; set; }
+
     /// <summary>The activeUsers report has a null count and a cursor that never ends.</summary>
     public bool ActiveUsersBroken { get; set; }
 
@@ -651,6 +655,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var offset = int.TryParse(ctx.Request.Query["cursor"], out var o) ? o : 0;
             var hits = all.Where(x => x.At >= from && x.At < to && (kind.Length == 0 || x.Kind == kind)).OrderByDescending(x => x.At).ToList();
             var users = blueId.Data.Users;
+            if (EndlessFeedback) return Ok(new { items = Array.Empty<object>(), nextCursor = (offset + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) }, ctx);
             var items = hits.Skip(offset).Take(2).Select(x => new
             {
                 id = x.Id, submittedAt = x.At, kind = x.Kind, rating = x.Rating, text = x.Text, area = "general", areaLabel = "General", platform = "web", appVersion = "1.0",
@@ -671,6 +676,8 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var all = Contacts.Values.Where(x => x.TenantId == tid)
                 .Where(x => search.Length == 0 || x.Fields.Values.Any(v => v.ValueKind == JsonValueKind.String && v.GetString()!.Contains(search, StringComparison.OrdinalIgnoreCase)))
                 .OrderBy(x => x.Fields["displayName"].GetString(), StringComparer.Ordinal).ToList();
+            if (EndlessContacts && all.Count > 0)
+                return Ok(new { items = Enumerable.Repeat(ContactDto(all[0]), top), nextCursor = (skip + top).ToString(System.Globalization.CultureInfo.InvariantCulture) }, ctx);
             var page = all.Skip(skip).Take(top).Select(ContactDto).ToList();
             return Ok(new { items = page, nextCursor = skip + top < all.Count ? (skip + top).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
         });

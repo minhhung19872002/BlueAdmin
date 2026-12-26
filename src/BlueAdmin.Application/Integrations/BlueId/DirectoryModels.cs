@@ -463,7 +463,12 @@ public sealed record GroupLicensePlans(string Sku, IReadOnlyList<ServicePlan>? P
 /// <summary>Domains the platform gives out (contract 1.55, B-48): <c>{name}.{Suffix}</c>; no suffix = it gives none.</summary>
 public sealed record PlatformDomainInfo(string? Suffix, int Max, int Used);
 
-public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, long? Count = null);
+public sealed record Page<T>(IReadOnlyList<T> Items, string? NextCursor, long? Count = null)
+{
+    /// <summary>Set by BlueAdmin on a list it gathered itself: there were more people than it reads.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Truncated { get; init; }
+}
 
 /// <summary>Query of GET /directory/v1/users (contract 8.2).</summary>
 public sealed record UserQuery

@@ -164,10 +164,10 @@ public sealed class SearchAuditHandler(IProductAdmin products, IBlueIdAdmin blue
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 }
 
-/// <summary>CSV of a search, every page (spec 6.9), UTF-8 with BOM; formula-like cells are neutralised.</summary>
+/// <summary>CSV of a search, every page (spec 6.9), UTF-8 with BOM; formula-like cells are neutralised. One audit row, with the period and the filters.</summary>
 public sealed record ExportAudit(SearchAudit Query) : IRequest<string>;
 
-public sealed class ExportAuditHandler(ISender mediator) : IRequestHandler<ExportAudit, string>
+public sealed class ExportAuditHandler(ISender mediator, IActionRecorder recorder) : IRequestHandler<ExportAudit, string>
 {
     /// <summary>Below <see cref="AuditRules.MaxFetch"/>, so entries already seen at the cursor's time do not crowd out new ones.</summary>
     private const int PageSize = 400;
@@ -179,9 +179,11 @@ public sealed class ExportAuditHandler(ISender mediator) : IRequestHandler<Expor
         string? cursor = null;
         var count = 0;
         var answering = new HashSet<string>(StringComparer.Ordinal);
+        AuditSearchDto? first = null;
         do
         {
             var page = await mediator.Send(r.Query with { Top = PageSize, Cursor = cursor }, ct);
+            first ??= page;
             // A source that stops answering halfway would leave a file that looks complete.
             if (page.Sources.Any(s => !s.Source.Ok && answering.Contains(s.Service))) throw new AppException(503, "source_unavailable");
             answering.UnionWith(page.Sources.Where(s => s.Source.Ok).Select(s => s.Service));
@@ -198,6 +200,17 @@ public sealed class ExportAuditHandler(ISender mediator) : IRequestHandler<Expor
             cursor = page.NextCursor;
         }
         while (cursor is not null);
+        var filters = new Dictionary<string, string>
+        {
+            ["rows"] = count.ToString(CultureInfo.InvariantCulture),
+            ["from"] = first.From.UtcDateTime.ToString("O", CultureInfo.InvariantCulture), ["to"] = first.To.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+            ["services"] = r.Query.Services is { Count: > 0 } s ? string.Join(' ', s) : "all",
+            ["missing"] = string.Join(' ', first.Sources.Where(x => !x.Source.Ok).Select(x => x.Service)),
+        };
+        if (r.Query.Actor is not null) filters["actor"] = r.Query.Actor;
+        if (r.Query.Action is not null) filters["action"] = r.Query.Action;
+        if (r.Query.Q is not null) filters["q"] = r.Query.Q;
+        await recorder.RecordAsync("audit.export", "audit", "search", null, true, details: filters, ct: ct);
         return sb.ToString();
     }
 }
