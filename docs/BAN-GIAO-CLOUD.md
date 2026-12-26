@@ -72,7 +72,7 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 | `RealBlueIdE2ETests` sau khi gộp | **chưa chạy lại**; lượt 14 đạt ở trên là trước khi gộp |
 
 - Ca `Reads_invoices_and_goes_to_the_providers_page…` mà phiên cloud ghi đỏ: xanh ở lượt `e4f7815` trên máy này.
-- Migration `20261226085617_MessageFeedbackDetails` (cột `health_kinds`, `not_relevant`, `feedback_comment`) tạo lại bằng `dotnet ef` sau bốn migration trên; `has-pending-model-changes` báo khớp. **Stack dev trên máy đã áp bản này trước bốn migration kia**, EF sẽ áp nốt phần thiếu. Chưa diễn tập nâng cấp với dữ liệu thật.
+- Migration `20261226085617_MessageFeedbackDetails` (cột `health_kinds`, `not_relevant`, `feedback_comment`) tạo lại bằng `dotnet ef` sau bốn migration trên; `has-pending-model-changes` báo khớp. **Stack dev trên máy đã áp bản này trước bốn migration kia**, EF sẽ áp nốt phần thiếu. Đã diễn tập trên bản sao dữ liệu của stack dev: nâng từ cả hai trạng thái (đã có bản này trước, và `20261223205520_OrgMessages`), quay lui năm migration rồi nâng lại; không bảng nào mất dòng, lược đồ cuối giống nhau. Chưa diễn tập với bản sao dữ liệu production.
 - Hai sửa lỗi Billing của `9b76edf` (nhắc thanh toán gửi hai lần, xuất hoá đơn cắt ở 1.000 dòng) đã có: BUG-092, BUG-093; yêu cầu mua không còn gửi trùng: BUG-095; `Phase11BillingReviewTests`.
 - Endpoint mới đã khai trong `Phase11AccessTableTests` và `Phase11TenantIsolationTests`. Riêng sửa, gỡ add-in chưa thử chéo tổ chức, vì BlueOffice không nối trong bộ phép thử đó.
 - Add-in của BlueOffice chưa thử với BlueOffice thật: họ chưa có API (P-OFFICE-15).
