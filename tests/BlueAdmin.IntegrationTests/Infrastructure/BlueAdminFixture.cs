@@ -29,6 +29,10 @@ public class BlueAdminFixture : IAsyncLifetime
     public FakeProduct Mail { get; private set; } = null!;
     public FakeProduct Chat { get; private set; } = null!;
     public FakeProduct Drive { get; private set; } = null!;
+
+    /// <summary>BlueOffice, only where <see cref="WithOffice"/>: most tests describe an installation without it.</summary>
+    public FakeProduct Office { get; private set; } = null!;
+    protected virtual bool WithOffice => false;
     public FakeBillingGateway Billing { get; private set; } = null!;
     public WebApplication App { get; private set; } = null!;
     public TestServer Server { get; private set; } = null!;
@@ -72,8 +76,9 @@ public class BlueAdminFixture : IAsyncLifetime
         Mail = new FakeProduct(BlueId, "MAIL", "https://api.mail.blue.test", "mail.admin", "Mail.Admin");
         Chat = new FakeProduct(BlueId, "CHAT", "https://api.chat.blue.test", "chat.admin", "Chat.Admin");
         Drive = new FakeProduct(BlueId, "DRIVE", "https://api.drive.blue.test", "drive.admin", "Drive.Admin");
+        Office = new FakeProduct(BlueId, "OFFICE", "https://api.office.blue.test", "office.admin", "Office.Admin");
         Billing = new FakeBillingGateway(BlueId);
-        await Task.WhenAll(Mail.StartAsync(), Chat.StartAsync(), Drive.StartAsync(), Billing.StartAsync());
+        await Task.WhenAll(Mail.StartAsync(), Chat.StartAsync(), Drive.StartAsync(), Billing.StartAsync(), WithOffice ? Office.StartAsync() : Task.CompletedTask);
         Seed();
 
         var settings = new Dictionary<string, string?>
@@ -96,7 +101,7 @@ public class BlueAdminFixture : IAsyncLifetime
         settings["Serilog:WriteTo:0:Name"] = "File";
         settings["Serilog:WriteTo:0:Args:path"] = ServerLog;
         var i = 0;
-        foreach (var p in new[] { Mail, Chat, Drive })
+        foreach (var p in WithOffice ? new[] { Mail, Chat, Drive, Office } : [Mail, Chat, Drive])
         {
             settings[$"Products:{i}:Key"] = p.Key;
             settings[$"Products:{i}:Name"] = "Blue" + p.Key[0] + p.Key[1..].ToLowerInvariant();
@@ -157,6 +162,7 @@ public class BlueAdminFixture : IAsyncLifetime
         await Mail.DisposeAsync();
         await Chat.DisposeAsync();
         await Drive.DisposeAsync();
+        await Office.DisposeAsync();
         await Billing.DisposeAsync();
         await BlueId.DisposeAsync();
         await _postgres.DisposeAsync();
@@ -237,6 +243,18 @@ public class BlueAdminFixture : IAsyncLifetime
 public sealed class BlueAdminCollection : ICollectionFixture<BlueAdminFixture>
 {
     public const string Name = "BlueAdmin";
+}
+
+/// <summary>An installation that has BlueOffice too.</summary>
+public sealed class OfficeFixture : BlueAdminFixture
+{
+    protected override bool WithOffice => true;
+}
+
+[CollectionDefinition(Name)]
+public sealed class OfficeCollection : ICollectionFixture<OfficeFixture>
+{
+    public const string Name = "BlueAdmin with BlueOffice";
 }
 
 /// <summary>Cookie-keeping client over the test server; follows only BlueAdmin's own redirects, the BlueID ones by hand.</summary>

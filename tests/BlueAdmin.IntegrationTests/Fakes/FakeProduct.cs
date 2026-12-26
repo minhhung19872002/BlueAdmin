@@ -34,7 +34,7 @@ public enum FakeProductMode
 /// Test-only product implementing admin contract 1.0 (docs/05-hop-dong-quan-tri.md): token on behalf of the admin with the product
 /// admin scope, its own role check, envelope, BlueAdmin-Contract header, ETag/412, dry run, idempotent offboarding.
 /// </summary>
-public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, string scope, string adminRole) : IAsyncDisposable
+public sealed partial class FakeProduct(FakeBlueId blueId, string key, string resource, string scope, string adminRole) : IAsyncDisposable
 {
     private WebApplication? _app;
     public string Key { get; } = key;
@@ -386,6 +386,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     private void Map(WebApplication app)
     {
         var g = app.MapGroup("/blueadmin/v1");
+        MapExtras(g);
 
         g.MapGet("/summary", async ctx =>
         {
@@ -434,7 +435,8 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             foreach (var p in values.EnumerateObject())
             {
                 if (p.Name == "usedBytes") return Fail(400, "validation_failed", "usedBytes");
-                if (p.Name != "forwardTo" && p.Name != "quotaGb" && p.Name != "litigationHold") return Fail(400, "validation_failed", p.Name);
+                if (AccessKeys.Contains(p.Name) && MailboxKeys(sub).Contains(p.Name) && !AccessAllowed(sub, p.Value)) return Fail(400, "field_invalid", p.Name);
+                if (p.Name != "forwardTo" && p.Name != "quotaGb" && p.Name != "litigationHold" && !MailboxKeys(sub).Contains(p.Name)) return Fail(400, "validation_failed", p.Name);
             }
             var card = Cards.GetOrAdd(sub, _ => []);
             foreach (var p in values.EnumerateObject()) card[p.Name] = p.Value.Clone();
@@ -535,10 +537,10 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 items = new object[]
                 {
                     new { name = "activeUsers", titleKey = Key + ".rep.active", title = L(ctx, "Active users", "Người dùng hoạt động"), kind = "DAILY", periods = new[] { "D7", "D30", "D90", "D180" },
-                          columns = new object[] { new { key = "date", type = "date", label = L(ctx, "Date", "Ngày") }, new { key = "activeUsers", type = "int", label = L(ctx, "Active users", "Người hoạt động"), chart = true } } },
+                          columns = new object[] { new { key = "date", type = "date", label = L(ctx, "Date", "Ngày") }, new { key = "activeUsers", type = "int", label = L(ctx, "Active users", "Người hoạt động"), chart = true } }.Concat(PlatformColumns(ctx)) },
                     new { name = "usage", titleKey = Key + ".rep.usage", title = L(ctx, "Usage per user", "Mức dùng theo người"), kind = "PER_USER", periods = new[] { "D7", "D30" },
                           columns = new object[] { new { key = "user", type = "user", label = L(ctx, "User", "Người dùng") }, new { key = "bytes", type = "bytes", label = L(ctx, "Storage", "Dung lượng") } } },
-                },
+                }.Concat(ExtraReports(ctx)),
             }, ctx)).ExecuteAsync(ctx);
         });
 
@@ -555,6 +557,17 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 // Against the contract: a day without a number, and the same cursor again and again.
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "activeUsers", type = "int", label = "Active users" } },
                     rows = new object[] { new { date = to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), activeUsers = (int?)null } }, nextCursor = "again" }, ctx);
+            }
+            if (name == "emailApps" && Extended && Key == "MAIL")
+            {
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = EmailAppsColumns(ctx), nextCursor = (string?)null,
+                    rows = Daily(to, days, i => [("web", i < 3 ? 21 - i : null), ("imap", i < 3 ? 6 : null), ("smtp", i < 3 ? 4 : null)]) }, ctx);
+            }
+            if (name == "activeUsers" && PlatformColumns(ctx) is { Length: > 0 } platforms)
+            {
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, nextCursor = (string?)null,
+                    columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "activeUsers", type = "int", label = "Active users", chart = true } }.Concat(platforms),
+                    rows = Daily(to, days, i => [("activeUsers", 12), ("activeUsersWeb", i < 3 ? 9 : null), ("activeUsersDesktop", i < 3 ? 5 : null)]) }, ctx);
             }
             if (name == "activeUsers")
             {
@@ -1011,7 +1024,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var values = (await ctx.Request.ReadFromJsonAsync<JsonElement>()).GetProperty("values");
             foreach (var p in values.EnumerateObject())
             {
-                if (!Settings.ContainsKey(p.Name)) return Fail(400, "validation_failed", p.Name);
+                if (!Settings.ContainsKey(p.Name) && !(Extended && Key == "MAIL" && p.Name == "calendarExternalSharing")) return Fail(400, "validation_failed", p.Name);
                 if (p.Name == "quotaGb" && (p.Value.ValueKind != JsonValueKind.Number || p.Value.GetInt32() is < 1 or > 1024)) return Fail(400, "validation_failed", p.Name);
             }
             foreach (var p in values.EnumerateObject()) Settings[p.Name] = p.Value.Clone();
@@ -1066,7 +1079,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             titleKey = Key + ".card.title", title = Key,
             status = new { state, labelKey = Key + ".state." + state, label = state },
             groups = new[] { new { key = "main", labelKey = Key + ".card.main", label = L(ctx, "General", "Chung") } },
-            fields = new object[]
+            fields = new List<object>(MailboxFields(ctx, sub, card))
             {
                 new { key = "usedBytes", type = "bytes", labelKey = Key + ".card.used", label = L(ctx, "Used", "Đã dùng"), value = 1048576L, editable = false, group = "main" },
                 new { key = "quotaGb", type = "int", labelKey = Key + ".card.quota", label = L(ctx, "Quota (GB)", "Hạn mức (GB)"), value = card.TryGetValue("quotaGb", out var q) ? q : JsonSerializer.SerializeToElement(50), editable = true, group = "main", constraints = new { min = 1, max = 1024 } },
@@ -1088,7 +1101,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             new { key = "externalSharing", type = "enum", group = "sharing", tags = new[] { "security" }, value = Settings["externalSharing"], editable = true, labelKey = Key + ".set.ext", label = L(ctx, "External sharing", "Chia sẻ ra ngoài"),
                   constraints = new { options = new[] { new { value = "ANYONE", label = "Anyone" }, new { value = "ONLY_ORG", label = "Only organisation" } } } },
             new { key = "quotaGb", type = "int", group = "sharing", value = Settings["quotaGb"], editable = true, labelKey = Key + ".set.quota", label = "Quota", constraints = new { min = 1, max = 1024 } },
-        },
+        }.Concat(ExtraSettings(ctx)),
         links = new[] { new { key = "admin_center", label = "Admin", url = BaseUrl + "/admin" } },
     };
 }

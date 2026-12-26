@@ -10,7 +10,7 @@ namespace BlueAdmin.IntegrationTests.E2E;
 public sealed class DirectoryPanelsLayoutE2ETests(E2EFixture fx)
 {
     /// <summary>What is wrong in the panel or dialog on top. A drawer clips what does not fit, so the page itself does not scroll sideways.</summary>
-    private const string FaultsScript = """
+    internal const string FaultsScript = """
         () => {
           const faults = [];
           const box = [...document.querySelectorAll('[role=dialog]')].filter((e) => e.getBoundingClientRect().width > 0).at(-1);

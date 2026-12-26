@@ -233,6 +233,8 @@ public sealed class Downstream(
                 list.Add(new ApiError(c.GetString()!, e.TryGetProperty("field", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null));
             }
         }
+        // Some products put validation_failed before the errors that name a field (contract 3.4): those say what is wrong and where.
+        if (list.Count > 1 && list[0] is { Code: "validation_failed", Field: null }) list.RemoveAt(0);
         return list;
     }
 

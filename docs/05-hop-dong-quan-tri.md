@@ -202,6 +202,8 @@ If-Match: "c3a1…"
 
 - Chỉ khoá `editable = true`; khoá lạ/không sửa được → `400 validation_failed`, `errors[].field` = khoá, `code` = `field_unknown` /
   `field_read_only`; sai ràng buộc → `field_invalid`. **Nguyên tử**: lỗi một khoá thì không đổi khoá nào.
+  `errors[]` chỉ gồm các lỗi theo trường (BlueMail), hoặc có thêm `{ "code": "validation_failed", "field": null }` đứng đầu (BlueOffice): cả
+  hai đều đúng, BlueAdmin bỏ mục đứng đầu đó khi sau nó có lỗi theo trường.
 - Thiếu `If-Match` → `412 if_match_required`; lệch → `412 etag_mismatch`.
 - Thành công: `200` với **tài liệu mới đầy đủ** (như `GET`), `ETag` mới.
 - Mỗi lần ghi thành công sản phẩm **PHẢI** ghi một dòng nhật ký (sẽ hiện ở `GET /audit`, mục 11) và **PHẢI** có chỗ đọc giá trị đó
@@ -212,6 +214,19 @@ If-Match: "c3a1…"
 - Sản phẩm chưa cài một endpoint → `404` **không** có `errors[].code` là mã của mục 12 (hoặc `501`). BlueAdmin hiện "chưa hỗ trợ" +
   `adminCenterUrl`.
 - Đối tượng không tồn tại → `404` với mã (`user_not_found`, `report_not_found`, `domain_not_found`…).
+
+### 3.6. Phần thêm sau bản 1.0: nhận ra bằng sự có mặt
+
+Phần thêm (tuỳ chọn) không đổi số phiên bản và sản phẩm **không phải khai** đã có gì. BlueAdmin nhận ra bằng chính câu trả lời:
+
+| Phần thêm là | Sản phẩm có | Sản phẩm chưa có |
+|---|---|---|
+| Trường của thẻ, cài đặt | Có `key` đó trong `fields` | Không có `key`; BlueAdmin ghi "chưa cung cấp", không gửi khoá đó |
+| Báo cáo, cột báo cáo | Có `name` trong `GET /reports`, có `key` trong `columns` | Không có; báo cáo cũ dùng như trước |
+| Endpoint | `2xx`, hoặc lỗi có mã | `404` không mã (mục 3.5) |
+
+- Không khai một khoá mà sản phẩm không có gì để bật tắt (vd. `mobileAccess` khi chưa có ứng dụng di động): công tắc chết bị cấm (3.4).
+- Khoá đã đặt tên ở tài liệu này giữ nguyên nghĩa ở mọi sản phẩm; sản phẩm thêm khoá riêng thoải mái.
 
 ---
 
@@ -282,6 +297,105 @@ Rẻ, dùng sau khi gán/gỡ giấy phép để biết **đã có tác dụng**
 ```
 
 `state` như 5.1. `FAILED` **PHẢI** có `detail`.
+
+### 5.4. Khoá thẻ của hộp thư (MAIL; thêm 2026-12-26, tuỳ chọn)
+
+Tên khoá theo BlueMail (`8312462`, `UserCard.cs`). Thẻ của người và của hộp thư dùng chung (tài khoản tài nguyên) dùng chung khoá khi cùng nghĩa.
+
+| Khoá | Kiểu | Người | Hộp dùng chung | Nghĩa | Yêu cầu |
+|---|---|---|---|---|---|
+| `fullAccess` | `users` | ✓ (`sensitive`) | ✓ | Mở, đọc và làm việc trong hộp thư | P-MAIL-19, P-MAIL-04 |
+| `sendAs` | `users` | ✓ (`sensitive`) | ✓ | Gửi với tư cách hộp thư, người nhận không thấy người gửi thật | P-MAIL-19 |
+| `sendOnBehalf` | `users` | ✓ (`sensitive`) | ✓ | Gửi thay, thư ghi cả người gửi thật | P-MAIL-19 |
+| `webAccess` | `bool` | ✓ | | Dùng thư trong trình duyệt | P-MAIL-20 |
+| `mailPrograms` | `bool` | ✓ | ✓ | Người: IMAP và SMTP. Hộp dùng chung: thành viên gửi bằng địa chỉ này từ phần mềm thư | P-MAIL-20, 21 |
+| `mobileAccess` | `bool` | | | Chỉ khai khi có ứng dụng di động. BlueMail chưa có nên không khai | P-MAIL-20 |
+| `showInAddressList` | `bool` | ✓ | | Hiện trong sổ địa chỉ và gợi ý; thư gửi tới vẫn đến | P-MAIL-20 |
+| `forwardingAddress`, `forwardingKeepCopy` | `email` (`sensitive`), `bool` | ✓ | ✓ | Chuyển tiếp, giữ bản sao | P-MAIL-21 |
+| `autoReplyEnabled`, `autoReplyMessage` | `bool`, `text` | ✓ | ✓ | Trả lời tự động | P-MAIL-21 |
+| `saveSentAs`, `saveSentOnBehalf` | `bool` | | ✓ | Lưu bản sao vào Đã gửi của hộp dùng chung | P-MAIL-21 |
+
+```json
+{ "key": "fullAccess", "type": "users", "group": "access", "labelKey": "mail.card.fullAccess", "label": "Toàn quyền",
+  "value": [ { "id": "6f1c…", "displayName": "Lan Nguyễn" } ], "editable": true, "sensitive": true, "constraints": { "maxItems": 500 } }
+```
+
+- `PATCH` gửi **cả danh sách** mới (mảng `id`), thay danh sách cũ. Người không có ở sản phẩm, quá `maxItems`, hoặc chính chủ hộp thư →
+  `400`, `field_invalid` ở khoá đó; không ai bị đổi quyền.
+- Bật trả lời tự động mà chưa có nội dung → `field_required` ở `autoReplyMessage`. Địa chỉ chuyển tiếp ra ngoài tổ chức khi chính sách cấm →
+  `field_invalid` ở `forwardingAddress`.
+- Một lần ghi = một dòng nhật ký (`card.update`) với giá trị cũ và mới. Quyền đã gỡ có hiệu lực ngay ở phiên đang mở.
+
+### 5.5. `GET|PATCH /blueadmin/v1/groups/{id}` — phần thư của một nhóm (thêm 2026-12-26, tuỳ chọn, chỉ MAIL)
+
+Những gì nhóm có ở BlueMail mà BlueID không giữ (P-MAIL-22; BlueMail `8312462`, `AdminCenter/Groups.cs`). `{id}` là mã nhóm BlueID có địa
+chỉ thư. Thành viên là người vẫn ở BlueID.
+
+```json
+{ "id": "g-1…", "name": "Phòng kinh doanh", "email": "kinhdoanh@acme.vn",
+  "allowExternalSenders": false, "whoCanPost": "DOMAIN", "moderated": false,
+  "contacts": [ { "id": "0b6f…", "displayName": "Đại lý Hà Nội", "email": "hanoi@daily.example" } ],
+  "otherExternalMembers": [ "cu@doitac.example" ], "etag": "\"9c1…\"" }
+```
+
+- `allowExternalSenders` (mặc định `false`): người ngoài tổ chức gửi được thư tới nhóm. `whoCanPost` (chỉ đọc) ∈ `ANYONE`, `DOMAIN`, `MEMBERS`,
+  `MANAGERS`; `MEMBERS`/`MANAGERS` vẫn từ chối người ngoài dù `allowExternalSenders` bật.
+- `contacts`: liên hệ thư của tổ chức (`/contacts`, P-MAIL-12) là thành viên, tối đa 500, không phân trang. `otherExternalMembers`: địa chỉ ngoài gõ tay
+  ở trang quản trị sản phẩm, chỉ đọc.
+- `PATCH` có `If-Match`, thân **phẳng** như `/contacts` (không bọc `values`), hai trường đều tuỳ chọn: `{ "allowExternalSenders": true, "contacts": ["0b6f…"] }`.
+  `contacts` thay cả danh sách liên hệ, không đụng `otherExternalMembers`. Trả tài liệu mới như `GET`. Sai một trường thì không đổi gì.
+- Lỗi: `404 group_not_found` (nhóm không có, không có địa chỉ thư, hoặc sự kiện BlueID chưa tới), `400` với `field_invalid` / `field_read_only` / `field_unknown`,
+  `412` như 3.4. Quyền như ghi thẻ. Một dòng nhật ký khi có đổi (`group.save`).
+- Liên hệ đổi địa chỉ thì nhóm gửi tới địa chỉ mới; xoá liên hệ thì liên hệ rời mọi nhóm.
+
+### 5.6. `/blueadmin/v1/addins` — add-in của tổ chức (thêm 2026-12-26, tuỳ chọn, chỉ OFFICE)
+
+Như Integrated apps › Add-ins của M365 (P-OFFICE-15). Dựa trên danh mục BlueOffice đã có (`PUT|DELETE /api/admin/addins/{id}`, manifest JSON của
+`packages/addin-sdk`, `trusted`, `enabled`, 200 add-in, 65 536 ký tự); phần mới là đường `/blueadmin/v1`, thêm từ URL, và **giao cho người, nhóm**.
+Quyền như ghi cài đặt (`office.admin` và vai trò quản trị BlueOffice); thẻ ứng dụng không đọc được.
+
+```json
+{ "id": "vn.acme.hopdong", "name": "Tra cứu hợp đồng", "description": "Chèn số hợp đồng", "publisher": "Phòng CNTT", "version": "1.2.0",
+  "apps": [ { "value": "doc", "label": "BlueDoc" } ],
+  "permissions": [ { "value": "write-document", "label": "Sửa tài liệu" }, { "value": "network:https://api.acme.vn", "label": "Kết nối tới https://api.acme.vn" } ],
+  "origins": [ "https://addins.acme.vn" ],
+  "source": "URL", "manifestUrl": "https://addins.acme.vn/hopdong/manifest.json",
+  "trusted": false, "enabled": true,
+  "assignment": { "mode": "DEPLOYED", "scope": "SPECIFIC",
+                  "users": [ { "id": "6f1c…", "displayName": "Lan Nguyễn" } ], "groups": [ { "id": "g-1…", "displayName": "Kinh doanh" } ] },
+  "installs": 12, "createdAt": "2026-12-26T08:00:00Z", "updatedAt": "2026-12-26T08:00:00Z", "etag": "\"a7…\"" }
+```
+
+- `name`, `description`, nhãn của `apps` và `permissions` theo `Accept-Language` (3.2). `source` ∈ `FILE`, `URL`; `manifestUrl` là `null` khi `FILE`.
+- `assignment.mode`: `AVAILABLE` (người được giao thấy trong danh mục và tự cài, như BlueOffice hôm nay) hoặc `DEPLOYED` (tự có, người dùng không phải cài và
+  không gỡ được; quản trị viên đã đồng ý quyền thay họ). `scope`: `EVERYONE` hoặc `SPECIFIC` (`users` và `groups`, tổng ≤ 500; nhóm tính cả nhóm lồng
+  nhau). Người không được giao thì không thấy add-in. Add-in đã có trước khi cài phần này: `AVAILABLE` + `EVERYONE`.
+- Đổi giao, tắt, gỡ có hiệu lực ở lần mở trình soạn kế tiếp, chậm nhất 1 giờ. Người thôi được giao thì mất cả bản tự cài.
+- Cài đặt `addins` (mục 9: `ALL`/`TRUSTED_ONLY`/`NONE`) vẫn đứng trên: `NONE` thì không ai chạy add-in nào dù đã giao.
+
+| Gọi | Thân | Trả |
+|---|---|---|
+| `GET /addins?search=&top=&cursor=` | | `{ "items": [ … ], "nextCursor" }`, theo tên; `top` như 3.1 |
+| `GET /addins/{id}` | | Một add-in, có `ETag` |
+| `POST /addins` | `{ "manifest": { … } }` **hoặc** `{ "manifestUrl": "https://…" }`; tuỳ chọn `trusted` (`false`), `assignment` (`AVAILABLE`, `EVERYONE`), `dryRun` | `201` add-in mới. `dryRun: true`: kiểm như thật, trả `200` với tài liệu sẽ có (`etag`, `createdAt` là `null`), **không lưu, không ghi nhật ký** |
+| `PATCH /addins/{id}` + `If-Match` | Phẳng, mọi trường tuỳ chọn: `enabled`, `trusted`, `assignment` (thay cả khối, `users`/`groups` là mảng mã), `manifest` hoặc `manifestUrl` (bản mới của cùng add-in), `dryRun` | `200` tài liệu mới. `dryRun: true`: kiểm và trả tài liệu sẽ có, không lưu, không ghi nhật ký; BlueAdmin dùng để cho xem quyền mới trước khi cập nhật |
+| `DELETE /addins/{id}` | | `204`; gỡ cả bản người dùng tự cài |
+
+- Máy chủ sản phẩm tải `manifestUrl`: chỉ `https`, không theo chuyển hướng sang nơi khác, không tới địa chỉ nội bộ, ≤ 10 giây, ≤ 65 536 ký tự. Chỉ đọc lúc gọi;
+  sản phẩm không tự cập nhật. Bản mới có `permissions` nhiều hơn thì người tự cài phải đồng ý lại.
+- Mỗi lần ghi thật một dòng nhật ký: `addin.deploy`, `addin.update`, `addin.remove`, đích là mã add-in.
+
+| Mã | HTTP | Khi nào |
+|---|---|---|
+| `addins_disabled` | 409 | Tính năng add-in tắt ở máy chủ (`Addins:Enabled`). Mọi đường, cả `GET`: BlueAdmin nói cho quản trị viên biết thay vì "chưa hỗ trợ" |
+| `manifest_invalid` | 400 | Một mục mỗi lỗi, `field` = đường dẫn trong manifest (`ribbon.commands[0].id`), ≤ 20 mục |
+| `manifest_too_large` | 413 | Quá 65 536 ký tự |
+| `manifest_url_invalid` / `manifest_unreachable` | 400 / 422 | Địa chỉ không được phép / không tải được hoặc không phải JSON; `field: manifestUrl` |
+| `origin_not_approved` | 422 | Nguồn không có trong `Addins:ApprovedOrigins`; `field` = nguồn đó |
+| `addin_exists` / `addin_limit` | 409 | Đã có `id` này / đủ số add-in tối đa |
+| `addin_id_mismatch` | 422 | `PATCH` với manifest của add-in khác |
+| `addin_not_found` | 404 | |
+| `field_invalid` | 400 | `field: assignment.users` hoặc `assignment.groups`: mã không có, hoặc `SPECIFIC` mà cả hai rỗng |
 
 ## 6. Nghỉ việc
 
@@ -412,6 +526,15 @@ dụng** của BlueAdmin cho tenant (mục 2; việc nền không có người �
 - BlueMail ghi nhật ký của nó (mục 11) với người gửi là ứng dụng BlueAdmin.
 - Chưa có → `404`: BlueAdmin gửi bằng địa chỉ chung của nền tảng như trước và trang ghi "BlueMail chưa nhận gửi thay".
 
+### 9.2. Khoá cài đặt có tên chung (thêm 2026-12-26, tuỳ chọn)
+
+| Khoá | Sản phẩm | Kiểu | Giá trị | Yêu cầu |
+|---|---|---|---|---|
+| `calendarExternalSharing` | MAIL | `enum`, `tags: ["security"]` | `OFF` không chia sẻ lịch ra ngoài · `FREE_BUSY` (mặc định của BlueMail) chỉ rảnh/bận · `FULL` đầy đủ chi tiết | P-MAIL-23 |
+
+Đọc ở **mỗi lần mở** liên kết lịch, nên chuyển sang `OFF` thì liên kết đã gửi đi cũng ngừng. Đơn vị có chính sách riêng ở sản phẩm vẫn theo chính sách
+riêng đó. (BlueMail `8312462`, `AdminCenter/Settings.cs`.)
+
 ## 10. Báo cáo sử dụng
 
 ### 10.1. `GET /blueadmin/v1/reports`
@@ -456,6 +579,7 @@ dụng** của BlueAdmin cho tenant (mục 2; việc nền không có người �
 - `Accept: text/csv` → CSV UTF-8 có BOM, dòng đầu là `label` của cột, cột `user` thành `userPrincipalName`. Không phân trang (toàn bộ
   kỳ), tối đa 1 000 000 dòng.
 - Kỳ không hỗ trợ → `400 period_unsupported`; tên lạ → `404 report_not_found`.
+- Ô số không đo được (vd. ngày trước khi sản phẩm bắt đầu đếm) là `null`, **không** phải 0; BlueAdmin để trống ô và ngắt đường biểu đồ.
 
 ### 10.3. Báo cáo `adoption` — điểm áp dụng (thêm 2026-12-07, tuỳ chọn)
 
@@ -489,6 +613,28 @@ theo ngưỡng của sản phẩm, vd. mất gói > 5 %, độ trễ khứ hồi
 - **`&groupBy=network`** (thêm 2026-12-24, tuỳ chọn): thêm cột `network` (`string`, dải `/24` IPv4 hoặc `/48` IPv6 của địa chỉ ra Internet), mỗi ngày
   có thể nhiều dòng. `network` = `null` khi không biết dải **hoặc dải chỉ có một người dùng trong kỳ** (tránh nhận ra mạng nhà). Sản phẩm không chia được thì trả
   `400 group_by_unsupported`. BlueAdmin ghép dải với địa chỉ ra Internet của văn phòng (Health › Network connectivity).
+
+### 10.5. Báo cáo `emailApps` — dùng thư bằng gì (thêm 2026-12-26, tuỳ chọn, chỉ MAIL)
+
+Như Reports › Usage › Email apps usage của M365 (P-MAIL-24). `DAILY`, kỳ như 10.1, cột `date`, `web`, `imap`, `smtp` (`int`, `chart: true`) = **số người** trong ngày
+dùng cách đó. Một người có thể ở nhiều cột, nên không cộng các cột. Sản phẩm có ứng dụng di động thì thêm `mobile`; BlueMail chưa có nên không có cột.
+
+```json
+{ "rows": [ { "date": "2026-12-25", "web": 210, "imap": 64, "smtp": 41 }, { "date": "2026-12-24", "web": null, "imap": null, "smtp": null } ] }
+```
+
+### 10.6. `activeUsers` theo nền tảng (thêm 2026-12-26, tuỳ chọn)
+
+Như Microsoft 365 Apps usage › Platforms (P-OFFICE-16). Ba cột **tuỳ chọn** thêm vào báo cáo `activeUsers` có sẵn, kiểu `int`, `chart: true`:
+`activeUsersWeb`, `activeUsersDesktop`, `activeUsersMobile` = số người trong ngày dùng sản phẩm trên trình duyệt, ứng dụng máy tính, ứng dụng di động.
+
+```json
+{ "rows": [ { "date": "2026-12-25", "activeUsers": 120, "activeUsersWeb": 95, "activeUsersDesktop": 48 } ] }
+```
+
+- Chỉ khai cột của nền tảng sản phẩm có (BlueOffice: `Web`, `Desktop`). Một người dùng hai nền tảng tính ở cả hai cột, một lần ở `activeUsers`.
+- Nền tảng xác định ở máy chủ theo ứng dụng BlueID đã cấp thẻ hoặc phiên (phiên web, ứng dụng máy tính), không theo `User-Agent`.
+- `activeUsers` giữ nguyên nghĩa. Ngày trước khi bắt đầu đếm: ba cột `null`.
 
 ## 11. `GET /blueadmin/v1/audit` — nhật ký cho trang tìm nhật ký gộp
 
@@ -597,6 +743,7 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | `period_unsupported`, `range_too_large`, `cursor_invalid` | 400 | |
 | `user_not_found`, `domain_not_found`, `report_not_found`, `operation_not_found`, `step_not_found` | 404 | |
 | `if_match_required`, `etag_mismatch` | 412 | |
+| `contact_not_found`, `group_not_found`, `addin_not_found` | 404 | P-MAIL-12, mục 5.5, mục 5.6 (các mã khác của add-in: bảng ở 5.6) |
 | `step_conflict` | 409 | Hai bước `conflicts` cùng được chọn |
 | `rate_limited` | 429 | Có `Retry-After` |
 
@@ -620,3 +767,4 @@ GET /blueadmin/v1/feedback?from=2026-12-01T00:00:00Z&to=2026-12-08T00:00:00Z&kin
 | 1.0 (mở rộng) | 2026-12-25 | 12: ghi rõ liên kết BlueSite là địa chỉ của tổ chức người gọi; hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 2.6: thông điệp đã đóng có thể trả về lại (tần suất do quản trị viên đặt); hình dạng không đổi |
 | 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |
+| 1.0 (mở rộng) | 2026-12-26 | 3.6: phần thêm nhận ra bằng sự có mặt. 5.4 khoá thẻ hộp thư, 5.5 `GET\|PATCH /groups/{id}`, 9.2 `calendarExternalSharing`, 10.5 `emailApps`: chép đúng cái BlueMail `8312462` đã cài (P-MAIL-19 đến 24). 5.6 `/addins` (P-OFFICE-15) và 10.6 `activeUsers` theo nền tảng (P-OFFICE-16): chờ BlueOffice. Ghi rõ ở 3.4 hai cách xếp `errors[]`, ở 10.2 ô không đo được là `null`. Tất cả tuỳ chọn; không đổi nghĩa gì sẵn có |

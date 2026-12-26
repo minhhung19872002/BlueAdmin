@@ -70,7 +70,7 @@ Hai sửa lỗi máy chủ đã viết và có phép thử, nhưng rút khỏi n
 
 | Chờ ai | Chờ gì |
 |---|---|
-| BlueMail | P-MAIL-19 quyền hộp thư của người · 20 ẩn khỏi sổ địa chỉ, web/di động · 21 cài đặt hộp dùng chung · 22 người ngoài gửi tới nhóm, liên hệ làm thành viên · 23 chia sẻ lịch · 24 báo cáo ứng dụng thư · 25 thông điệp tổ chức |
-| BlueOffice | P-OFFICE-14 ô ứng dụng tuỳ chỉnh · 15 triển khai add-in · 16 báo cáo theo nền tảng · 17 thông điệp tổ chức |
+| BlueMail | P-MAIL-19 quyền hộp thư của người · 20 ẩn khỏi sổ địa chỉ, web/di động · 21 cài đặt hộp dùng chung · 22 người ngoài gửi tới nhóm, liên hệ làm thành viên · 23 chia sẻ lịch · 24 báo cáo ứng dụng thư · 25 thông điệp tổ chức. Có đủ ở nhánh chính `8312462` (đọc mã 2026-12-26; 20 không có di động): **còn phải chạy cùng BlueAdmin** |
+| BlueOffice | P-OFFICE-14 ô ứng dụng tuỳ chỉnh · 15 triển khai add-in · 16 báo cáo theo nền tảng · 17 thông điệp tổ chức. Ở nhánh chính `d37d063`: 14 có, chưa chạy cùng; 15 một phần; 16, 17 chưa. Hợp đồng ở docs/05 mục 5.6, 10.6, 2.6 |
 | Nhà cung cấp thanh toán (D17) | hoá đơn thật, thư hoá đơn kèm tệp |
 | Hung | khóa tải gói; 32 tệp trên máy; đồng ý gộp nhánh wip |

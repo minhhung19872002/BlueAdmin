@@ -3,6 +3,7 @@ using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Features.Groups;
 using BlueAdmin.Application.Features.Roles;
 using BlueAdmin.Application.Integrations.BlueId;
+using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Application.Security;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -71,6 +72,18 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     [HttpPost("{id}/renew")]
     [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<GroupExpiration> Renew(string id, [FromBody] RenewBody? b, CancellationToken ct) => mediator.Send(new RenewGroup(id, b?.DisplayName), ct);
+
+    /// <summary>Outside senders and mail contacts of a group with an email address, kept by BlueMail (P-MAIL-22), which lets only its own admins in.</summary>
+    [HttpGet("{id}/mail")]
+    [RequirePermission(Permission.ProductMail)]
+    public Task<SourceDto<MailGroup>> Mail(string id, CancellationToken ct) => mediator.Send(new GetGroupMail(id), ct);
+
+    public sealed record GroupMailBody(bool? AllowExternalSenders, IReadOnlyList<string>? Contacts);
+
+    [HttpPatch("{id}/mail")]
+    [RequirePermission(Permission.ProductMail)]
+    public Task<MailGroup> UpdateMail(string id, [FromBody] GroupMailBody b, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
+        mediator.Send(new UpdateGroupMail(id, ifMatch, b.AllowExternalSenders, b.Contacts), ct);
 
     [HttpGet("{id}")]
     [RequirePermission(Permission.GroupsRead, UnitScoped = true)]

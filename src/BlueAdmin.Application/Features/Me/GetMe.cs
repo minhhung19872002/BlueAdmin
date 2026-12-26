@@ -1,4 +1,5 @@
 using BlueAdmin.Application.Abstractions;
+using BlueAdmin.Application.Integrations.Products;
 using BlueAdmin.Application.Security;
 using BlueAdmin.Domain.Prefs;
 using MediatR;
@@ -35,7 +36,7 @@ public sealed record PrefsDto(IReadOnlyList<HomeCard> HomeLayout, IReadOnlyList<
 
 public sealed record GetMe : IRequest<MeDto>;
 
-public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IRequestHandler<GetMe, MeDto>
+public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db, IProductAdmin products) : IRequestHandler<GetMe, MeDto>
 {
     public async Task<MeDto> Handle(GetMe request, CancellationToken ct)
     {
@@ -46,6 +47,8 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db) : IReques
         var nav = Navigation.For(roles, admin.UnitScope);
         // M-215: an organization that turned the adoption score off does not see its page.
         if (org is { ReportPrivacy.AdoptionScore: false }) nav = Navigation.Without(nav, "reports.adoption");
+        // Add-ins are BlueOffice's (P-OFFICE-15): no page where BlueOffice is not part of the installation.
+        if (products.Find(Systems.Office) is null) nav = Navigation.Without(nav, "settings.addins");
         return new MeDto(
             admin.Sub,
             admin.TenantId,
