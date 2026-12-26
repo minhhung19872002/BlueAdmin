@@ -570,7 +570,8 @@ export function UsersPage({ me, initialView = 'active' }: { me: Me; initialView?
           loading={list.isFetching}
           columns={cols}
           dataSource={rows}
-          pagination={false}
+          // Priority accounts, license errors and mailboxes without a license come whole, thousands perhaps: those are paged here.
+          pagination={cursors.length === 1 && !list.data?.nextCursor ? { pageSize: 50, hideOnSinglePage: true, showSizeChanger: false } : false}
           rowSelection={selection}
           // Nothing is claimed when the list did not come (said above).
           locale={list.isError || (data && !data.ok) ? { emptyText: '–' } : undefined}

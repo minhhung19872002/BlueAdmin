@@ -19,6 +19,22 @@ import { FittingTabs } from '../../components/FittingTabs';
 /** A role being given, as kept across a fresh sign-in. */
 type KeptAssignment = { role?: string; product?: { resourceId: string; code: string }; person: UserOption };
 
+/** A product role can be held by thousands: the first ones, and more on request. */
+function FirstHolders({ holders, tag }: { holders: RoleHolder[]; tag: (h: RoleHolder) => ReactNode }) {
+  const { t } = useTranslation();
+  const [count, setCount] = useState(50);
+  return (
+    <Space wrap size={4}>
+      {holders.slice(0, count).map(tag)}
+      {holders.length > count && (
+        <Button size="small" type="link" onClick={() => setCount(count + 200)}>
+          {t('roles.moreHolders', { count: holders.length - count })}
+        </Button>
+      )}
+    </Space>
+  );
+}
+
 /** Admin roles (spec 6.4): BlueID's catalog with what each role allows in BlueAdmin, holders, assignment (contract 1.23, B-10). */
 export function RolesPage() {
   const { t } = useTranslation();
@@ -79,8 +95,10 @@ export function RolesPage() {
     ) : (source.value ?? []).length === 0 ? (
       <Typography.Text type="secondary" className="ba-words">{t('roles.noHolders')}</Typography.Text>
     ) : (
-      <Space wrap size={4}>
-        {(source.value ?? []).map((h) => {
+      <FirstHolders
+        // Someone who was searched for is not left behind the others.
+        holders={q === '' ? (source.value ?? []) : [...(source.value ?? [])].sort((a, b) => Number(!!b.name && fold(b.name).includes(q)) - Number(!!a.name && fold(a.name).includes(q)))}
+        tag={(h) => {
           // What an app holds is set where the app is: only people and groups can be taken out here.
           const removable = canAssign && !!remove && h.type !== 'application';
           return (
@@ -96,8 +114,8 @@ export function RolesPage() {
             {holderText(h)}
           </Tag>
           );
-        })}
-      </Space>
+        }}
+      />
     );
 
   const confirmRemove = (label: string, h: RoleHolder, run: () => Promise<void>) =>
@@ -319,6 +337,7 @@ export function RolesPage() {
                           <List
                             bordered
                             size="small"
+                            pagination={(role.holders.value ?? []).length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
                             dataSource={role.holders.value ?? []}
                             locale={{ emptyText: t('roles.noHolders') }}
                             renderItem={(h) => (

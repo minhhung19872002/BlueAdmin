@@ -1351,6 +1351,8 @@
     "assignProduct": "Assign",
     "groupHolder": "group",
     "noHolders": "Nobody",
+    "moreHolders_one": "Show {{count}} more",
+    "moreHolders_other": "Show {{count}} more",
     "tab": {
       "blueid": "BlueID roles",
       "products": "Product roles"
