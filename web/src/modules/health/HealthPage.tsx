@@ -1,4 +1,5 @@
 import { App, Button, Checkbox, Drawer, Modal, Segmented, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
+import { SettingOutlined } from '@ant-design/icons';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -11,7 +12,10 @@ import { errorText } from '../../components/Gated';
 import { serviceName, statusColor } from './healthFormat';
 import { IncidentDetails, IncidentTable } from './IncidentTable';
 
-/** Service health (spec 6.8): one row per service, open incidents and 30-day history, incident emails. */
+/**
+ * Service health (spec 6.8), in the order of the Microsoft 365 admin center: tabs, what the page is about, commands; then the issues
+ * the organization has to act on, the ones being worked on, and the status of every service.
+ */
 export function HealthPage({ me }: { me: Me }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -38,24 +42,51 @@ export function HealthPage({ me }: { me: Me }) {
       <Typography.Title level={1} className="ba-h1">
         {t('nav.health.service')}
       </Typography.Title>
-      <div className="ba-command-row">
-      <Space wrap className="ba-toolbar ba-commands">
-        <IncidentEmailSwitch />
-        {d && prefs.data && <Button onClick={() => setCustomizing(true)}>{t('health.customize.button')}</Button>}
-        {can(me, 'SupportWrite') && <ReportIssueButton me={me} />}
-      </Space>
-      </div>
       {health.isPending && <Spin />}
       {/* Read again every minute: one failure keeps the page, the open tab and what is being typed. */}
       <Loaded query={health} />
       {d && (
         <HealthTabs
+          commands={
+            <>
+              <Typography.Paragraph>{t('health.about')}</Typography.Paragraph>
+              <div className="ba-command-row">
+                <Space wrap className="ba-toolbar ba-commands">
+                  {can(me, 'SupportWrite') && <ReportIssueButton me={me} />}
+                  {prefs.data && (
+                    <Button icon={<SettingOutlined />} onClick={() => setCustomizing(true)}>
+                      {t('health.customize.button')}
+                    </Button>
+                  )}
+                  <IncidentEmailSwitch />
+                </Space>
+              </div>
+            </>
+          }
           items={[
             {
               key: 'overview',
               label: t('health.overview'),
               children: (
                 <Space orientation="vertical" className="ba-full" size="large">
+                  {d.open.some((i) => i.origin === 'Organization' && shows(i.service)) && (
+                    <>
+                      <Typography.Title level={2} className="ba-h3">
+                        {t('health.toActOn')}
+                      </Typography.Title>
+                      {incidentList(d.open.filter((i) => i.origin === 'Organization' && shows(i.service)), t('health.toActOn'))}
+                    </>
+                  )}
+                  <Typography.Title level={2} className="ba-h3">
+                    {t('health.open')}
+                  </Typography.Title>
+                  {chosen.length > 0 && (
+                    <Typography.Text type="secondary">{t('health.customize.showing', { count: chosen.length, total: d.services.length })}</Typography.Text>
+                  )}
+                  {incidentList(d.open.filter((i) => i.origin !== 'Organization' && shows(i.service)), t('health.open'))}
+                  <Typography.Title level={2} className="ba-h3">
+                    {t('health.services')}
+                  </Typography.Title>
                   <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('health.overview')}>
                   <Table<ServiceHealth>
                     rowKey="service"
@@ -87,21 +118,6 @@ export function HealthPage({ me }: { me: Me }) {
                     ]}
                   />
                   </div>
-                  {d.open.some((i) => i.origin === 'Organization' && shows(i.service)) && (
-                    <>
-                      <Typography.Title level={2} className="ba-h3">
-                        {t('health.toActOn')}
-                      </Typography.Title>
-                      {incidentList(d.open.filter((i) => i.origin === 'Organization' && shows(i.service)), t('health.toActOn'))}
-                    </>
-                  )}
-                  <Typography.Title level={2} className="ba-h3">
-                    {t('health.open')}
-                  </Typography.Title>
-                  {chosen.length > 0 && (
-                    <Typography.Text type="secondary">{t('health.customize.showing', { count: chosen.length, total: d.services.length })}</Typography.Text>
-                  )}
-                  {incidentList(d.open.filter((i) => i.origin !== 'Organization' && shows(i.service)), t('health.open'))}
                 </Space>
               ),
             },
@@ -238,12 +254,13 @@ function IncidentEmailSwitch() {
 }
 
 /** Tabs as a segmented control: antd Tabs add an overflow button at 375 px that breaks the tab list's ARIA (axe). */
-function HealthTabs({ items }: { items: { key: string; label: string; children: ReactNode }[] }) {
+function HealthTabs({ commands, items }: { commands: ReactNode; items: { key: string; label: string; children: ReactNode }[] }) {
   const [active, setActive] = useState(items[0]?.key ?? '');
   const current = items.find((i) => i.key === active) ?? items[0];
   return (
-    <Space orientation="vertical" className="ba-full" size="middle">
+    <Space orientation="vertical" className="ba-full ba-gap" size="middle">
       <Segmented className="ba-pivot" value={current?.key} onChange={(v) => setActive(String(v))} options={items.map((i) => ({ value: i.key, label: i.label }))} />
+      <div>{commands}</div>
       {current?.children}
     </Space>
   );

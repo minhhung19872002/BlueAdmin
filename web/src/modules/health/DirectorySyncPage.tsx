@@ -13,7 +13,10 @@ import { formatDate, formatDateTime } from "../../lib/format";
 const CERT_WARN_DAYS = 30;
 
 /** Fields of a sync report with a name of their own; an agent may send others, shown as they came. */
-const reportFields = new Set(["created", "updated", "deleted", "disabled", "deactivated", "reactivated", "unchanged", "skipped", "failed", "errors", "users", "groups"]);
+const reportFields = new Set(["read", "created", "updated", "deleted", "disabled", "deactivated", "reactivated", "unchanged", "skipped", "failed", "errors", "users", "groups", "mode"]);
+
+/** Error lines shown in full; an agent may send fifty. */
+const SHOWN_ERRORS = 3;
 
 /** Directory sync status (A-069): who brings people in from outside, and which identity providers they sign in with. Read only. */
 export function DirectorySyncPage({ me }: { me: Me }) {
@@ -26,13 +29,36 @@ export function DirectorySyncPage({ me }: { me: Me }) {
   const failing = problems.ok ? (problems.value ?? []) : [];
   const when = (v: string | null) =>
     v ? formatDateTime(v, i18n.language, me.timeZone) : t("sync.never");
-  const report = (r: Record<string, unknown> | null) =>
-    r && Object.keys(r).length > 0
-      ? Object.entries(r)
-          .filter(([, v]) => typeof v === "number" || typeof v === "string")
-          .map(([k, v]) => `${reportFields.has(k) ? t(`sync.report.${k}`) : k}: ${String(v)}`)
-          .join(" · ")
-      : t("sync.noReport");
+  const field = (k: string) => (reportFields.has(k) ? t(`sync.report.${k}`) : k);
+  const values = (o: object) =>
+    Object.entries(o)
+      .filter(([, v]) => typeof v === "number" || typeof v === "string")
+      .map(([k, v]) => `${field(k)}: ${String(v)}`)
+      .join(" · ");
+  /** What the agent sends (BlueID contract 4.3): how the run went, counters for people and for groups, and the errors as text. */
+  const report = (r: Record<string, unknown> | null) => {
+    if (!r || Object.keys(r).length === 0) return t("sync.noReport");
+    const { mode, startedAt, finishedAt, intervalSeconds, users, groups, errors, ...rest } = r;
+    const messages = Array.isArray(errors) ? errors.map(String) : [];
+    const run = [
+      typeof mode === "string" ? `${field("mode")}: ${t(`sync.report.${mode}`, { defaultValue: mode })}` : "",
+      typeof finishedAt === "string" ? `${t("sync.report.finishedAt")}: ${when(finishedAt)}` : "",
+    ].filter(Boolean).join(" · ");
+    const lines = [
+      run,
+      ...Object.entries({ users, groups }).map(([k, v]) => (v && typeof v === "object" ? `${field(k)} – ${values(v)}` : values({ [k]: v }))),
+      values(rest),
+      Array.isArray(errors) ? values({ errors: errors.length }) : values({ errors }),
+    ].filter(Boolean);
+    return (
+      <>
+        {lines.map((line) => <div key={line}>{line}</div>)}
+        {messages.slice(0, SHOWN_ERRORS).map((m, i) => (
+          <Typography.Text key={i} type="danger" style={{ display: "block" }}>{m}</Typography.Text>
+        ))}
+      </>
+    );
+  };
   const status = (c: ProvisioningClient) => {
     if (!c.enabled) return <Tag>{t("sync.disabled")}</Tag>;
     if (c.kind === "agent")

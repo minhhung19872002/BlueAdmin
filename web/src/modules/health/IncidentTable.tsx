@@ -46,8 +46,6 @@ export function IncidentTable({
               </Button>
             ),
           },
-          { title: t('health.issueCol.id'), key: 'id', render: (_, r) => issueId(r.id) },
-          { title: t('health.col.service'), dataIndex: 'service', render: (v: string) => service(v) },
           {
             title: t('health.issueCol.type'),
             key: 'classification',
@@ -58,11 +56,13 @@ export function IncidentTable({
               </Space>
             ),
           },
+          { title: t('health.col.service'), dataIndex: 'service', render: (v: string) => service(v) },
           { title: t('health.col.status'), dataIndex: 'status', render: (v: string) => t(`health.incidentStatus.${v}`) },
           ...(showTenants
             ? [{ title: t('operator.col.tenants'), dataIndex: 'affectedTenants', render: (v: string[] | null) => <TenantList ids={v} /> }]
             : []),
           { title: t('health.issueCol.updated'), dataIndex: 'lastUpdatedAt', render: (v: string) => formatDateTime(v, me.locale, me.timeZone) },
+          { title: t('health.issueCol.id'), key: 'id', render: (_, r) => issueId(r.id) },
         ]}
       />
     </div>
@@ -76,17 +76,17 @@ export function IncidentDetails({ me, incident: i, service, showTenants }: { me:
   return (
     <>
       <Facts>
-        <Fact label={t('health.issueCol.id')}>{issueId(i.id)}</Fact>
+        <Fact label={t('health.issueCol.started')}>{at(i.startAt)}</Fact>
         <Fact label={t('health.col.service')}>{service}</Fact>
-        <Fact label={t('health.col.status')}>{t(`health.incidentStatus.${i.status}`)}</Fact>
         <Fact label={t('health.issueCol.type')}>
           {t(`health.classification.${i.classification}`)}
           {i.autoDetected && ` · ${t('health.autoDetected')}`}
         </Fact>
         <Fact label={t('health.origin.label')}>{t(`health.origin.${i.origin}`)}</Fact>
-        <Fact label={t('health.issueCol.updated')}>{at(i.lastUpdatedAt)}</Fact>
-        <Fact label={t('health.issueCol.started')}>{at(i.startAt)}</Fact>
+        <Fact label={t('health.col.status')}>{t(`health.incidentStatus.${i.status}`)}</Fact>
         {i.endAt && <Fact label={t('health.issueCol.ended')}>{at(i.endAt)}</Fact>}
+        <Fact label={t('health.issueCol.updated')}>{at(i.lastUpdatedAt)}</Fact>
+        <Fact label={t('health.issueCol.id')}>{issueId(i.id)}</Fact>
         {showTenants && <Fact label={t('operator.col.tenants')}><TenantList ids={i.affectedTenants} /></Fact>}
       </Facts>
       <Typography.Title level={3} className="ba-h3">

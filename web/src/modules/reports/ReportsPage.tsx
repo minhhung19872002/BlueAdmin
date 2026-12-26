@@ -10,6 +10,7 @@ import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
 import { LineChart } from '../../components/LineChart';
 import { SourceState } from '../../components/SourceState';
+import { signInFailure } from '../../lib/signInFailure';
 import { keep, readHiddenByReport } from '../../lib/hiddenColumns';
 import { ActiveUserDetails } from './ActiveUserDetails';
 import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib/format';
@@ -36,6 +37,7 @@ export function cell(c: ReportColumn, v: unknown, me: Me, t: TFunction): string 
   if (typeof v === 'number') return c.type === 'bytes' ? formatBytes(v, me.locale) : c.type === 'percent' ? `${formatNumber(v, me.locale)}%` : formatNumber(v, me.locale);
   if (c.type === 'date' && typeof v === 'string') return formatDate(`${v}T00:00:00Z`, me.locale, 'UTC');
   if (c.labelKey?.startsWith('reports.identity.col.') && codeColumns.has(c.key)) return t(`reports.identity.value.${String(v)}`, { defaultValue: String(v) });
+  if (c.labelKey === 'reports.identity.col.failureCode') return signInFailure(t, String(v));
   return String(v);
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Drawer,
@@ -19,12 +19,16 @@ import { NewRequestForm } from "../modules/support/NewRequestForm";
 
 /**
  * Help & support on every page (admin center, A-006): find articles from the message center while typing, or send a support
- * request without leaving the page. The same suggestions and form as the Support page.
+ * request without leaving the page. The same suggestions and form as the Support page. `asked` counts how often the foot of the
+ * page asked for it: each time it opens.
  */
-export function HelpPanel({ me }: { me: Me }) {
+export function HelpPanel({ me, asked: askedTimes = 0 }: { me: Me; asked?: number }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (askedTimes > 0) setOpen(true);
+  }, [askedTimes]);
   // The search is part of support requests on the server (SupportRead): without it only what the admin may do is offered.
   const canFind = can(me, "SupportRead");
   const [picked, setView] = useState<"find" | "request">("find");
@@ -54,9 +58,7 @@ export function HelpPanel({ me }: { me: Me }) {
         icon={<QuestionCircleOutlined />}
         onClick={() => setOpen(true)}
         aria-label={t("help.open")}
-      >
-        <span className="ba-hide-narrow">{t("help.open")}</span>
-      </Button>
+      />
       <Drawer
         open={open}
         onClose={guard.close}

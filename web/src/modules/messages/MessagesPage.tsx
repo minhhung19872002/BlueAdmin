@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { App, Button, Checkbox, DatePicker, Drawer, Form, Input, Modal, Popover, Select, Space, Spin, Segmented, Switch, Table, Tag, Typography, type TableColumnsType } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { DownOutlined, InboxOutlined, LinkOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined, UpOutlined } from '@ant-design/icons';
+import { BellOutlined, DownOutlined, InboxOutlined, LinkOutlined, ShareAltOutlined, SettingOutlined, StarFilled, StarOutlined, UpOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -22,11 +22,11 @@ const views = ['inbox', 'unread', 'favorites', 'archived', 'all'];
 const categories = ['PlanForChange', 'StayInformed', 'PreventOrFix'];
 const tags = ['MAJOR_UPDATE', 'ADMIN_IMPACT', 'USER_IMPACT', 'DATA_PRIVACY', 'NEW_FEATURE', 'FEATURE_UPDATE', 'DEFERRED_FEATURE', 'RETIREMENT'];
 const services = ['ID', 'MAIL', 'CHAT', 'DRIVE', 'OFFICE', 'SITE', 'ADMIN'];
-/** Columns an admin may show or hide (docs/11 M-282, M-284), kept in this browser; the title always shows. */
-const optionalColumns = ['messageId', 'services', 'tags', 'category', 'actBy', 'rollout', 'relevance', 'published', 'updated', 'state'] as const;
+/** Columns an admin may show or hide (docs/11 M-282, M-284), in the order of the Microsoft 365 admin center, kept in this browser; the title always shows. */
+const optionalColumns = ['services', 'updated', 'messageId', 'actBy', 'relevance', 'rollout', 'tags', 'category', 'published', 'state'] as const;
 type OptionalColumn = (typeof optionalColumns)[number];
 const COLUMNS_KEY = 'ba-message-columns';
-const defaultColumns: OptionalColumn[] = ['messageId', 'services', 'category', 'actBy', 'rollout', 'published'];
+const defaultColumns: OptionalColumn[] = ['services', 'updated', 'messageId', 'actBy', 'rollout'];
 /** Columns the server sorts by; the others say something per admin or per organization. */
 const sortable = ['title', 'category', 'actBy', 'rollout', 'published', 'updated'];
 /** Short message ID shown and searched like the Microsoft 365 "MC" numbers: the first 8 characters of the post id. */
@@ -108,7 +108,22 @@ export function MessagesPage({ me }: { me: Me }) {
         </Button>
       ),
     },
-    ...columns.map((c) => ({ ...optional[c], key: c, ...sorter(c) })),
+    {
+      key: 'favorite',
+      width: 48,
+      // The heading of a column of buttons is read, not seen.
+      title: <span className="ba-visually-hidden">{t('messages.favorite')}</span>,
+      render: (_, r) => (
+        <Button
+          type="text"
+          size="small"
+          icon={r.favorite ? <StarFilled /> : <StarOutlined />}
+          aria-label={t(r.favorite ? 'messages.favoriteRemove' : 'messages.favoriteAdd', { title: r.title })}
+          onClick={() => void actions.state.mutateAsync({ ids: [r.id], favorite: !r.favorite }).catch((e: unknown) => void message.error(errorText(t, e)))}
+        />
+      ),
+    },
+    ...optionalColumns.filter((c) => columns.includes(c)).map((c) => ({ ...optional[c], key: c, ...sorter(c) })),
   ];
   return (
     <div className="ba-page">
@@ -125,7 +140,9 @@ export function MessagesPage({ me }: { me: Me }) {
       />
       <div className="ba-command-row">
       <Space wrap size={4} className="ba-toolbar ba-commands">
-        <Button onClick={() => setPrefsOpen(true)}>{t('messages.prefs')}</Button>
+        <Button icon={<BellOutlined />} onClick={() => setPrefsOpen(true)}>{t('messages.prefs')}</Button>
+      </Space>
+        <Space wrap size={4} className="ba-commands">
         <Popover
           trigger="click"
           title={t('messages.columns')}
@@ -144,8 +161,8 @@ export function MessagesPage({ me }: { me: Me }) {
         >
           <Button icon={<SettingOutlined />}>{t('messages.columns')}</Button>
         </Popover>
-      </Space>
         <Input.Search allowClear className="ba-search-inline" placeholder={t('messages.search')} aria-label={t('messages.search')} onSearch={(v) => set({ q: v.trim() })} />
+        </Space>
       </div>
       <Space wrap className="ba-toolbar">
         <Select allowClear className="ba-domain-select" placeholder={t('messages.service')} aria-label={t('messages.service')} value={f.service || undefined} onChange={(v?: string) => set({ service: v ?? '' })}

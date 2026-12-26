@@ -80,7 +80,7 @@ describe('members of a unit', () => {
       }
       if (url === '/api/org-units') return [200, { units: ok([unit]), canEdit: true }];
       const second = url.includes('membersCursor=c%2F2');
-      return [200, { unit, members: ok(second ? (zoe ? [person('Zoe')] : []) : [person('Ann')]), membersNextCursor: second || !zoe ? null : 'c/2', admins: ok([]), scopableRoles: [], canEdit: true, groups: ok([]), moreGroups: false, canEditGroups: false }];
+      return [200, { unit, members: ok(second ? (zoe ? [person('Zoe')] : []) : [person('Ann')]), membersNextCursor: second || !zoe ? null : 'c/2', admins: ok([]), scopableRoles: [], canEdit: true, canEditMembers: true, groups: ok([]), moreGroups: false, canEditGroups: false }];
     });
     open(<OrgUnitsPage me={me} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Branch' }));
@@ -126,10 +126,19 @@ describe('help panel', () => {
 });
 
 it('names the known fields of a sync report and leaves the others', async () => {
-  const client = { id: 'a1', name: 'LDAP', kind: 'agent', enabled: true, online: true, lastUsedAt: null, createdAt: '2026-01-01T00:00:00Z', lastSyncReport: { created: 2, errors: 0, ouSkips: 3 } };
+  const client = { id: 'a1', name: 'LDAP', kind: 'agent', enabled: true, online: true, lastUsedAt: null, createdAt: '2026-01-01T00:00:00Z', lastSyncReport: {
+    mode: 'full', startedAt: '2026-01-01T00:00:00Z', finishedAt: '2026-01-01T00:01:00Z', intervalSeconds: 900, ouSkips: 3,
+    users: { read: 40, created: 2, updated: 1, unchanged: 37, disabled: 0, failed: 1 }, groups: { read: 5, created: 0, updated: 0, unchanged: 5, failed: 0 },
+    errors: ['user ann@acme.test: no mail'],
+  } };
   serve(() => [200, { problems: ok([]), provisioning: ok({ clients: [client], scimBaseUrl: null }), federation: ok({ providers: [] }) }]);
   open(<DirectorySyncPage me={me} />);
-  expect(await screen.findByText('Created: 2 · Errors: 0 · ouSkips: 3')).toBeTruthy();
+  expect(await screen.findByText('Users – Read: 40 · Created: 2 · Updated: 1 · Unchanged: 37 · Disabled: 0 · Failed: 1')).toBeTruthy();
+  expect(screen.getByText('Groups – Read: 5 · Created: 0 · Updated: 0 · Unchanged: 5 · Failed: 0')).toBeTruthy();
+  expect(screen.getByText(/^Run: full · Finished: /)).toBeTruthy();
+  expect(screen.getByText('ouSkips: 3')).toBeTruthy();
+  expect(screen.getByText('Errors: 1')).toBeTruthy();
+  expect(screen.getByText('user ann@acme.test: no mail')).toBeTruthy();
 }, 30_000);
 
 describe('what is typed survives a fresh sign-in', () => {
@@ -299,7 +308,7 @@ describe('what is typed survives a fresh sign-in', () => {
     let fresh = false;
     const writes = serve((method, url) => (method !== 'GET' ? (fresh ? [200, {}] : reauth) : url.startsWith('/api/users?') ? [200, { users: ok([zoe]) }] : [200, roles]));
     open(<RolesPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Assign a role' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Assign a role$/ }));
     let form = within(await screen.findByRole('dialog'));
     await pick(form.getByRole('combobox', { name: 'Role' }), 'Help', 'Helpdesk administrator');
     await pick(form.getByRole('combobox', { name: 'Person' }), 'zo', zoeText);
@@ -339,7 +348,7 @@ describe('what is typed survives a fresh sign-in', () => {
       if (method !== 'GET') return fresh ? [200, {}] : reauth;
       if (url.startsWith('/api/users?')) return [200, { users: ok([zoe]) }];
       if (url === '/api/org-units') return [200, { units: ok([unit]), canEdit: true }];
-      return [200, { unit, members: ok([]), membersNextCursor: null, admins: ok([]), scopableRoles: ['HELPDESK_ADMIN'], canEdit: false, groups: ok([]), moreGroups: false, canEditGroups: false }];
+      return [200, { unit, members: ok([]), membersNextCursor: null, admins: ok([]), scopableRoles: ['HELPDESK_ADMIN'], canEdit: false, canEditMembers: false, groups: ok([]), moreGroups: false, canEditGroups: false }];
     });
     open(<OrgUnitsPage me={admin} />, { as: admin });
     fireEvent.click(await screen.findByRole('button', { name: 'Branch' }));

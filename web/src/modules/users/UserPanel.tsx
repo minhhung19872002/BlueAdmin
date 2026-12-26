@@ -11,6 +11,7 @@ import { FittingTabs } from '../../components/FittingTabs';
 import { Fact, Facts } from '../../components/Facts';
 import { GatedButton, errorText } from '../../components/Gated';
 import { Loaded } from '../../components/Loaded';
+import { signInFailure } from '../../lib/signInFailure';
 import { formatDateTime } from '../../lib/format';
 import { ProvisioningList } from './ProvisioningList';
 import { ProductCardTab } from './ProductCardTab';
@@ -46,8 +47,10 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
       {user.isError && <ErrorView error={user.error} onRetry={() => void user.refetch()} />}
       {d && (
         <>
-          <Space wrap className="ba-gap">
+          <div className="ba-person">
             <UserPhoto me={me} user={d.user} />
+            <div className="ba-person-about">
+            <Space wrap>
             <Typography.Text type="secondary">{d.user.userPrincipalName}</Typography.Text>
             {/* A room or shared mailbox never signs in. */}
             {d.user.accountType === 'RESOURCE' ? null : d.user.accountEnabled ? <Tag color="success">{t('users.signInAllowed')}</Tag> : <Tag color="error">{t('users.signInBlocked')}</Tag>}
@@ -58,8 +61,10 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                 {t(marked ? 'users.priority.remove' : 'users.priority.add')}
               </Button>
             )}
-          </Space>
-          <UserActions me={me} detail={d} onDeleted={onClose} />
+            </Space>
+              <UserActions me={me} detail={d} onDeleted={onClose} />
+            </div>
+          </div>
           <FittingTabs
             label={t('users.panel.section')}
             activeKey={section}
@@ -90,7 +95,7 @@ export function UserPanel({ me, id, onClose }: { me: Me; id: string; onClose: ()
                       {
                         title: t('reports.identity.col.result'),
                         key: 'result',
-                        render: (_, s) => (s.result === 'SUCCESS' ? <Tag color="success">{t('users.signIn.SUCCESS')}</Tag> : <Tag color="error">{s.failureCode ?? s.result}</Tag>),
+                        render: (_, s) => (s.result === 'SUCCESS' ? <Tag color="success">{t('users.signIn.SUCCESS')}</Tag> : <Tag color={s.result === 'INTERRUPTED' ? 'warning' : 'error'}>{signInFailure(t, s.failureCode) || t(`users.signIn.${s.result}`, { defaultValue: s.result })}</Tag>),
                       },
                       { title: t('reports.identity.col.ip'), dataIndex: 'ip' },
                     ]}

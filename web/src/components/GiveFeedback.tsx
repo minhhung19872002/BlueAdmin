@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { App, Button, Checkbox, Form, Input, Modal, Rate, Typography } from 'antd';
-import { MessageOutlined } from '@ant-design/icons';
+import { MessageOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useSubmitAdminFeedback } from '../api/feedbackAdmin';
 import { errorText } from './Gated';
 
-/** "Give feedback" about BlueAdmin itself (docs/11 M-018), at the foot of every page; the platform operators read it. */
-export function GiveFeedback() {
+/** "Give feedback" about BlueAdmin itself (docs/11 M-018), at the foot of every page, next to "Need help?" (`onHelp`); the platform operators read it. */
+export function GiveFeedback({ onHelp }: { onHelp?: () => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const location = useLocation();
@@ -16,6 +16,11 @@ export function GiveFeedback() {
   const [form] = Form.useForm<{ rating?: number; text?: string; contactAllowed?: boolean }>();
   return (
     <footer className="ba-footer">
+      {onHelp && (
+        <Button type="link" icon={<QuestionCircleOutlined />} onClick={onHelp}>
+          {t('help.need')}
+        </Button>
+      )}
       <Button type="link" icon={<MessageOutlined />} onClick={() => setOpen(true)}>
         {t('giveFeedback.button')}
       </Button>

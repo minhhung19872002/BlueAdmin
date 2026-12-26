@@ -8,7 +8,7 @@ import { searchSettings, type SettingEntry } from '../../lib/settingsSearch';
 
 const PAGES = ['services', 'security', 'profile'] as const;
 
-/** The head of the three Org settings pages: one search over every setting, and a tab for each page. */
+/** The head of the three Org settings pages, one page to the admin: its title, a tab for each list, and one search over every setting. */
 export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -55,18 +55,30 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
   const hits = searchSettings(entries, query);
   return (
     <>
-      <Typography.Title level={1} className="ba-h1">
-        {t(`nav.settings.${page}`)}
+      <Typography.Title
+        level={1}
+        className="ba-h1"
+        data-title={page === 'services' ? undefined : t('app.pageTitle', { page: t(`nav.settings.${page}`), app: t('nav.settings.services') })}
+      >
+        {t('nav.settings.services')}
       </Typography.Title>
-      <Input.Search
-        className="ba-search-inline ba-gap"
-        allowClear
-        placeholder={t('settings.search.placeholder')}
-        aria-label={t('settings.search.placeholder')}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onSearch={setQuery}
+      <FittingTabs
+        label={t('nav.settings')}
+        activeKey={page}
+        onChange={(k) => navigate(`/settings/${k}`)}
+        items={PAGES.map((k) => ({ key: k, label: t(k === 'services' ? 'settings.tabServices' : `nav.settings.${k}`) }))}
       />
+      <div className="ba-command-row ba-command-end">
+        <Input.Search
+          className="ba-search-inline"
+          allowClear
+          placeholder={t('settings.search.placeholder')}
+          aria-label={t('settings.search.placeholder')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onSearch={setQuery}
+        />
+      </div>
       {query.trim() && (
         <Card size="small" className="ba-gap" title={<h2 className="ba-card-title">{t('settings.search.results', { count: hits.length })}</h2>}>
           <List
@@ -83,12 +95,6 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
           />
         </Card>
       )}
-      <FittingTabs
-        label={t('nav.settings')}
-        activeKey={page}
-        onChange={(k) => navigate(`/settings/${k}`)}
-        items={PAGES.map((k) => ({ key: k, label: t(k === 'services' ? 'settings.tabServices' : `nav.settings.${k}`) }))}
-      />
     </>
   );
 }
