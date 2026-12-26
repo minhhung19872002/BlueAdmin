@@ -327,10 +327,11 @@ function DomainRecords({ domain }: { domain: string }) {
         columns={[
           { title: t('domains.col.product'), dataIndex: 'productName' },
           { title: t('domains.col.type'), key: 'type', render: (_, r) => r.record.type },
-          { title: t('domains.col.host'), key: 'name', render: (_, r) => <Typography.Text copyable>{r.record.name}</Typography.Text> },
+          { title: t('domains.col.host'), key: 'name', className: 'ba-col-text', render: (_, r) => <Typography.Text copyable>{r.record.name}</Typography.Text> },
           {
             title: t('domains.col.value'),
             key: 'value',
+            className: 'ba-col-text',
             render: (_, r) => (
               <Typography.Text copyable code>
                 {recordValue(r.record)}

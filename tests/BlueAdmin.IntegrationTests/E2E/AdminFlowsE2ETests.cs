@@ -948,6 +948,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=branding");
             await page.GetByLabel("Name on the sign-in page").WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(page, "organization profile");
+            var link = (await page.GetByLabel("Privacy statement (https)").BoundingBoxAsync())!;
+            (await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).First.BoundingBoxAsync())!.Y.Should().BeGreaterThan(link.Y + link.Height, "Save is below the fields, not beside the last one");
             await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=organization");
             await page.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Edit organization" });
@@ -3073,6 +3075,31 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>On a phone a card's title wraps next to its link instead of being cut, and the catalog's app column stays readable.</summary>
+    [Fact]
+    public async Task Card_titles_and_the_catalog_are_readable_on_a_phone()
+    {
+        var page = await fx.SignInAsync(fx.VietnameseAdmin, 375, 812);
+        try
+        {
+            await OpenAsync(page, "/security");
+            var cut = await page.EvaluateAsync<string[]>("[...document.querySelectorAll('.ant-card-head-title')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)");
+            cut.Should().BeEmpty("no card title is cut");
+            await OpenAsync(page, "/settings/apps?tab=catalog");
+            var name = page.GetByRole(AriaRole.Cell, new() { NameRegex = new Regex("^Partner CRM") });
+            await name.WaitForAsync(new() { Timeout = 20_000 });
+            (await name.BoundingBoxAsync())!.Width.Should().BeGreaterThan(150);
+            await OpenAsync(page, "/setup/domains/acme.test");
+            var value = page.GetByRole(AriaRole.Cell, new() { NameRegex = new Regex("mx.mail.blue.test") });
+            await value.WaitForAsync(new() { Timeout = 20_000 });
+            (await value.BoundingBoxAsync())!.Width.Should().BeGreaterThan(150);
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+    }
+
     [Fact]
     public async Task Security_page_gathers_mfa_failed_sign_ins_and_policy_changes()
     {
@@ -3323,6 +3350,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
 
             await page.GetByRole(AriaRole.Button, new() { Name = "Add an organization" }).ClickAsync();
             var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add an organization" });
+            // What BlueID refuses is said, and the dialog keeps what was chosen.
+            await dialog.GetByLabel("Domain of the organization").FillAsync("nobody.example");
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await page.GetByText("No organization has verified this domain in BlueID.").First.WaitForAsync(new() { Timeout = 20_000 });
             await dialog.GetByLabel("Domain of the organization").FillAsync("other.test");
             var ext = dialog.GetByRole(AriaRole.Combobox, new() { Name = "External access in (they chat and call your people)" });
             await ext.ClickAsync();

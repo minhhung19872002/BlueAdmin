@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { App, Button, Card, Form, InputNumber, Spin, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
@@ -14,6 +15,8 @@ import { GuestInvitationsForm } from './GuestInvitationsForm';
 import { ProfileCardForm } from './ProfileCardForm';
 import { ProfileFieldsForm } from './ProfileFieldsForm';
 import { SupportAccessCard } from './SupportAccessCard';
+import { useFollowSaved } from '../../lib/savedValues';
+import { useUnsaved } from '../../lib/unsavedForms';
 import { useSaveFailed } from './useSaveFailed';
 
 /** Security and privacy (spec 6.7): BlueID policies plus every product's settings tagged "security" (contract 9). */
@@ -131,6 +134,9 @@ function PolicyForm({ kind, policy, canEdit }: { kind: string; policy: Record<st
   const save = useSetBlueIdPolicy();
   const draft = useKeptForm<Record<string, unknown>>(`policy:${kind}`);
   const [form] = Form.useForm<Record<string, unknown>>();
+  useFollowSaved(form, policy);
+  const [dirty, setDirty] = useState(canEdit && !!draft.kept);
+  useUnsaved(dirty);
   const fields = policyFields[kind] ?? [];
   return (
     <Form
@@ -138,15 +144,17 @@ function PolicyForm({ kind, policy, canEdit }: { kind: string; policy: Record<st
       layout="vertical"
       disabled={!canEdit}
       initialValues={canEdit ? { ...policy, ...draft.kept } : policy}
+      onValuesChange={() => setDirty(true)}
       onFinish={(v) => {
         const values = Object.fromEntries(fields.map((f) => [f.key, v[f.key] ?? null]).filter(([k, x]) => x !== (policy[k as string] ?? null)));
-        if (Object.keys(values).length === 0) return;
+        if (Object.keys(values).length === 0) return setDirty(false);
         void save.mutateAsync({ kind, values }).then(
           () => {
             draft.done();
+            setDirty(false);
             void message.success(t('settings.security.saved'));
           },
-          (e: unknown) => failed(e, () => draft.keep(values)),
+          (e: unknown) => failed(e, () => draft.keep(values), form),
         );
       }}
     >

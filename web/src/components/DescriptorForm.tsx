@@ -5,6 +5,7 @@ import { fromZonedInput, toZonedInput } from '../lib/zonedInput';
 import { ApiError, signInUrl } from '../api/client';
 import { formatBytes, formatDate, formatDateTime } from '../lib/format';
 import { looksSecret } from '../lib/keptForm';
+import { useUnsaved } from '../lib/unsavedForms';
 import { errorText } from './Gated';
 import { useKeptForm } from './KeptForm';
 import { UserPicker } from './UserPicker';
@@ -126,6 +127,7 @@ export function DescriptorForm({
       .filter(([, e]) => e !== null),
   );
   const dirty = Object.keys(changes).length > 0;
+  useUnsaved(dirty);
 
   const save = async () => {
     if (!onSave || !doc.etag) return;

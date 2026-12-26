@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   App,
   Button,
@@ -12,6 +12,7 @@ import {
   Switch,
   Table,
   Typography,
+  type FormInstance,
 } from "antd";
 import { useTranslation } from "react-i18next";
 import {
@@ -22,6 +23,9 @@ import {
 import { errorText } from "../../components/Gated";
 import { ErrorView } from "../../components/Pages";
 import { SourceState } from "../../components/SourceState";
+import { showRefused } from "../../lib/refusedField";
+import { useFollowSaved } from "../../lib/savedValues";
+import { useDiscardGuard } from "../../lib/useDiscardGuard";
 import { isDomainName } from "../../lib/settingsForms";
 
 const guestKeys = [
@@ -56,11 +60,6 @@ export function CrossTenantPage() {
     settings: CrossTenantSettings;
   } | null>(null);
   const value = ct.get.data?.policy.value;
-  // Only when the defaults themselves changed: saving a partner must not undo switches not saved yet.
-  const saved = value?.default;
-  useEffect(() => {
-    if (saved) defaults.setFieldsValue(saved);
-  }, [saved, defaults]);
   if (ct.get.isPending) return <Spin />;
   if (ct.get.isError)
     return (
@@ -95,6 +94,8 @@ export function CrossTenantPage() {
             title={<h2 className="ba-card-title">{label("defaultTitle")}</h2>}
           >
             <Typography.Paragraph>{label("defaultHelp")}</Typography.Paragraph>
+            {/* Saving a partner must not undo switches not saved yet. */}
+            <FollowDefaults form={defaults} saved={value.default} />
             <Form
               form={defaults}
               layout="horizontal"
@@ -243,16 +244,21 @@ export function CrossTenantPage() {
           partner={editing}
           onClose={() => setEditing(null)}
           onSave={(c) =>
-            ct.save.mutateAsync(c).then(() => {
-              void message.success(t("common.saved"));
-              setEditing(null);
-            }, fail)
+            ct.save
+              .mutateAsync(c)
+              .then(() => void message.success(t("common.saved")))
           }
           saving={ct.save.isPending}
         />
       )}
     </div>
   );
+}
+
+/** Rendered with the form: before the answer comes there are no values to follow. */
+function FollowDefaults({ form, saved }: { form: FormInstance<CrossTenantSettings>; saved: CrossTenantSettings }) {
+  useFollowSaved(form, saved);
+  return null;
 }
 
 type PartnerValues = Pick<CrossTenantSettings, (typeof guestKeys)[number]> &
@@ -270,10 +276,12 @@ function PartnerModal({
     settings: CrossTenantSettings;
   };
   onClose: () => void;
-  onSave: (c: CrossTenantChange) => void;
+  onSave: (c: CrossTenantChange) => Promise<void>;
   saving: boolean;
 }) {
   const { t } = useTranslation();
+  const { message } = App.useApp();
+  const guard = useDiscardGuard(onClose);
   const [form] = Form.useForm<PartnerValues>();
   const label = (key: string) => t(`crossTenant.${key}`);
   const adding = partner.tenantId === null;
@@ -293,19 +301,22 @@ function PartnerModal({
       externalAccessOutbound: fromChoice(v.externalAccessOutbound),
       directConnectInbound: fromChoice(v.directConnectInbound),
       directConnectOutbound: fromChoice(v.directConnectOutbound),
+    }).then(guard.done, (e: unknown) => {
+      if (!showRefused(form, t, e)) void message.error(errorText(t, e));
     });
   };
   return (
     <Modal
       open
       title={title}
-      onCancel={onClose}
+      onCancel={guard.close}
       onOk={() => void submit()}
       okText={t("common.save")}
       confirmLoading={saving}
     >
       <Form
         form={form}
+        onValuesChange={guard.changed}
         layout="vertical"
         initialValues={{
           ...partner.settings,

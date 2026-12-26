@@ -26,6 +26,7 @@ import { ApiError, signInUrl } from "../../api/client";
 import { errorText } from "../../components/Gated";
 import { useKeptForm } from "../../components/KeptForm";
 import { Loaded } from "../../components/Loaded";
+import { showRefused } from "../../lib/refusedField";
 import { SourceState } from "../../components/SourceState";
 import { BlockApp } from "./BlockedApps";
 
@@ -65,6 +66,7 @@ export function AppPermissions() {
   return (
     <>
       <Loaded query={data} />
+      <Space orientation="vertical" className="ba-full" size="large">
       <Card
         title={<h2 className="ba-card-title">{t("apps.external.title")}</h2>}
       >
@@ -266,6 +268,7 @@ export function AppPermissions() {
           />
         )}
       </Card>
+      </Space>
       {adding && (
         <AddExternal onClose={() => setAdding(false)} onError={fail} />
       )}
@@ -311,7 +314,9 @@ function AddExternal({
       void message.success(t("apps.external.added_one", { name: a.name }));
       void catalog.invalidateQueries({ queryKey: ["apps", "catalog"] });
       onClose();
-    }, onError);
+    }, (e: unknown) => {
+      if (!showRefused(form, t, e)) onError(e);
+    });
   };
   return (
     <Modal

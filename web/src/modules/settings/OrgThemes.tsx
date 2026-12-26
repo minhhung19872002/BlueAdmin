@@ -8,6 +8,8 @@ import { errorText } from '../../components/Gated';
 import { pickerText } from '../../components/Loaded';
 import { ErrorView } from '../../components/Pages';
 import { SourceState } from '../../components/SourceState';
+import { showRefused } from '../../lib/refusedField';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { readableWithWhite } from '../../lib/contrast';
 import { ImageRow } from './ImageRow';
 
@@ -102,20 +104,27 @@ function ThemeDrawer({ theme, onSaved, onClose }: { theme: OrgTheme | undefined;
   const { t } = useTranslation();
   const { message } = App.useApp();
   const themes = useOrgThemes();
+  const [form] = Form.useForm<ThemeForm>();
+  const guard = useDiscardGuard(onClose);
   const [search, setSearch] = useState('');
   const found = useGroups('', search, null);
   return (
-    <Drawer open size={480} title={theme?.name ?? t('themes.add')} onClose={onClose}>
+    <Drawer open size={480} title={theme?.name ?? t('themes.add')} onClose={guard.close}>
       <Form<ThemeForm>
+        form={form}
+        onValuesChange={guard.changed}
         layout="vertical"
         initialValues={{ name: theme?.name ?? '', accentColor: theme?.accentColor ?? undefined, groups: (theme?.groups ?? []).map((g) => ({ value: g.id, label: g.displayName ?? g.id })) }}
         onFinish={(v) =>
           void themes.save.mutateAsync({ id: theme?.id, name: v.name, accentColor: v.accentColor, groupIds: v.groups.map((g) => g.value) }).then(
             (saved) => {
               void message.success(t('common.saved'));
+              guard.clean();
               onSaved(saved.id);
             },
-            (e: unknown) => void message.error(errorText(t, e)),
+            (e: unknown) => {
+              if (!showRefused(form, t, e, { groupIds: 'groups' })) void message.error(errorText(t, e));
+            },
           )
         }
       >

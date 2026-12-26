@@ -261,6 +261,11 @@ body,
   overflow-x: auto;
 }
 
+/* A column of text beside wide ones keeps a readable width; the table scrolls instead. */
+.ba-col-text {
+  min-width: 160px;
+}
+
 .ba-link-cell {
   padding-inline: 0;
   height: auto;
@@ -468,7 +473,7 @@ body,
   gap: 8px;
 }
 
-.ant-card-head-title {
+.ant-card .ant-card-head .ant-card-head-title {
   white-space: normal;
   overflow-wrap: anywhere;
 }

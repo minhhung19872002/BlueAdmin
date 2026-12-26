@@ -4,6 +4,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined } from '@ant-design/
 import { useTranslation } from 'react-i18next';
 import { useSetBlueIdPolicy, type ProfileCardPolicy } from '../../api/products';
 import { useKeptForm } from '../../components/KeptForm';
+import { useUnsaved } from '../../lib/unsavedForms';
 import { useSaveFailed } from './useSaveFailed';
 
 /** What a person's card shows in the Blue apps (docs/11 M-224, BlueID 1.52): which fields, in which order. */
@@ -23,6 +24,7 @@ export function ProfileCardForm({ policy, canEdit }: { policy: ProfileCardPolicy
   const label = (name: string) => policy.available.find((f) => f.name === name)?.label ?? t(`profileCard.field.${name.replace('.', '_')}`, { defaultValue: name.replace(/^extensions\./, '') });
   const rest = policy.available.filter((f) => !fields.includes(f.name));
   const changed = fields.join() !== policy.fields.join();
+  useUnsaved(canEdit && changed);
   const submit = (value: string[] | null) =>
     void save.mutateAsync({ kind: 'profile-card', values: { fields: value } }).then(
       () => {
