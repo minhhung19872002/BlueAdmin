@@ -13,6 +13,7 @@ import {
 } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { useSearchParams } from "react-router-dom";
 import {
   feedbackExportUrl,
@@ -38,7 +39,8 @@ const kindColor = {
  * they allowed admins to contact them.
  */
 export function ProductFeedbackPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment } = useWhen();
   const [days, setDays] = useState(30);
   const [kind, setKind] = useState<string | null>(null);
   const [product, setProduct] = useState<string | null>(null);
@@ -189,7 +191,7 @@ export function ProductFeedbackPage() {
               title: t("feedback.col.submitted"),
               key: "at",
               render: (_, r) =>
-                new Date(r.item.submittedAt).toLocaleString(i18n.language),
+                moment(r.item.submittedAt),
             },
             { title: t("feedback.col.product"), dataIndex: "serviceName" },
             {
@@ -274,7 +276,7 @@ export function ProductFeedbackPage() {
             <Facts>
               <Fact label={t("feedback.col.product")}>{open.serviceName}</Fact>
               <Fact label={t("feedback.kind")}>{t(`feedback.kinds.${open.item.kind}`)}</Fact>
-              <Fact label={t("feedback.col.submitted")}>{new Date(open.item.submittedAt).toLocaleString(i18n.language)}</Fact>
+              <Fact label={t("feedback.col.submitted")}>{moment(open.item.submittedAt)}</Fact>
               <Fact label={t("feedback.col.rating")}>{open.item.rating === null ? t("feedback.notRated") : t("feedback.rating", { count: open.item.rating })}</Fact>
               <Fact label={t("feedback.summary.area")}>{open.item.areaLabel ?? open.item.area ?? t("feedback.summary.noArea")}</Fact>
               {(open.item.platform || open.item.appVersion) && (

@@ -13,6 +13,8 @@ export function formatDateTime(value: string | Date | null | undefined, locale: 
 
 export function formatDate(value: string | Date | null | undefined, locale: string, timeZone: string): string {
   if (!value) return '';
+  // A calendar date without a time is that day everywhere: no zone may move it to the day before.
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) timeZone = 'UTC';
   const d = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return '';
   try {

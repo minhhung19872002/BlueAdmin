@@ -18,6 +18,7 @@ import {
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { useSearchParams } from "react-router-dom";
 import {
   useAppAssignments,
@@ -613,7 +614,8 @@ function IdpCertificates({
   certificates: { thumbprint: string; notAfter: string; active: boolean }[];
   canEdit: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { day } = useWhen();
   const { message, modal } = App.useApp();
   const m = useAppMutations();
   const rotate = () =>
@@ -653,7 +655,7 @@ function IdpCertificates({
               title: t("apps.cert.notAfter"),
               key: "notAfter",
               render: (_, c) =>
-                new Date(c.notAfter).toLocaleDateString(i18n.language),
+                day(c.notAfter),
             },
             {
               title: t("apps.col.status"),
@@ -680,6 +682,7 @@ function IdpCertificates({
 /** Edit a SAML app: names, addresses and the app's own certificates (empty keeps; "remove" clears). */
 function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
   const { t } = useTranslation();
+  const { day } = useWhen();
   const { message } = App.useApp();
   const m = useAppMutations();
   const [form] = Form.useForm<{
@@ -727,7 +730,7 @@ function EditSamlApp({ row, onClose }: { row: Row; onClose: () => void }) {
     c
       ? t("apps.cert.current", {
           thumbprint: c.thumbprint,
-          date: new Date(c.notAfter).toLocaleDateString(),
+          date: day(c.notAfter),
         })
       : t("apps.cert.none");
   return (

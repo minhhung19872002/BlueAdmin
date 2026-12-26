@@ -12,6 +12,7 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { useOwnerlessPolicy } from "../../api/groups";
 import { errorText } from "../../components/Gated";
 import { ErrorView } from "../../components/Pages";
@@ -28,7 +29,8 @@ interface Values {
  * "Notify members now" finds those groups and emails them a link of their own to accept or decline (BlueID contract 1.53).
  */
 export function OwnerlessPolicyCard() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment } = useWhen();
   const { message } = App.useApp();
   const p = useOwnerlessPolicy();
   const [form] = Form.useForm<Values>();
@@ -126,9 +128,7 @@ export function OwnerlessPolicyCard() {
           <Typography.Text type="secondary">
             {d.lastNotifiedAt
               ? t("groupPolicy.ownerless.last", {
-                  date: new Date(d.lastNotifiedAt).toLocaleString(
-                    i18n.language,
-                  ),
+                  date: moment(d.lastNotifiedAt),
                   count: d.lastGroups,
                 })
               : t("groupPolicy.ownerless.never")}

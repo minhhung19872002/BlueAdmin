@@ -13,6 +13,7 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useNotificationSender,
   type NotificationSender,
@@ -22,7 +23,8 @@ import { SourceState } from "../../components/SourceState";
 
 /** Organization profile › email notifications from your domain (A-068, like the M365 setting of the same name). */
 export function NotificationSenderCard() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment } = useWhen();
   const { get, test } = useNotificationSender();
   const { message } = App.useApp();
   const [editing, setEditing] = useState(false);
@@ -66,7 +68,7 @@ export function NotificationSenderCard() {
         {d.address && d.lastOk && d.lastAttemptAt && (
           <Typography.Text type="secondary">
             {t("settings.sender.lastSent", {
-              date: new Date(d.lastAttemptAt).toLocaleString(i18n.language),
+              date: moment(d.lastAttemptAt),
             })}
           </Typography.Text>
         )}

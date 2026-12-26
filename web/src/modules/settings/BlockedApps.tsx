@@ -1,5 +1,6 @@
 import { App, Button, Card, Form, Input, Modal, Table, Typography } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useBlockedAppMutations,
   useBlockedApps,
@@ -13,12 +14,12 @@ import { SourceState } from "../../components/SourceState";
  * assignments are kept, so unblocking brings the app back as it was.
  */
 export function BlockedApps() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment: when } = useWhen();
   const { message, modal } = App.useApp();
   const data = useBlockedApps();
   const m = useBlockedAppMutations();
   const d = data.data;
-  const when = (v: string) => new Date(v).toLocaleString(i18n.language);
   const unblock = (a: BlockedApp) =>
     modal.confirm({
       title: t("apps.blocked.unblockConfirm", { name: a.application }),

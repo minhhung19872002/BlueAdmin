@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { App as AntApp, ConfigProvider, Spin } from "antd";
 import enUS from "antd/es/locale/en_US";
 import viVN from "antd/es/locale/vi_VN";
+import "dayjs/locale/vi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { useTranslation } from "react-i18next";

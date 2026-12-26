@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, App, Button, Input, InputNumber, List, Select, Space, Switch, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { fromZonedInput, toZonedInput } from '../lib/zonedInput';
 import { ApiError, signInUrl } from '../api/client';
 import { formatBytes, formatDate, formatDateTime } from '../lib/format';
 import { errorText } from './Gated';
@@ -50,6 +51,15 @@ interface Person {
 
 const asPeople = (v: unknown): Person[] => (Array.isArray(v) ? (v as Person[]) : v && typeof v === 'object' ? [v as Person] : []);
 
+/** A pattern this browser cannot read is left to the product, which checks every value again. */
+function matchesPattern(pattern: string, v: string): boolean {
+  try {
+    return new RegExp(`^(?:${pattern})$`).test(v);
+  } catch {
+    return true;
+  }
+}
+
 /** Client-side check before sending; the product checks again (contract 3.4). Returns an error code or null. */
 export function checkField(f: FieldDescriptor, v: unknown): string | null {
   const empty = v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
@@ -62,7 +72,7 @@ export function checkField(f: FieldDescriptor, v: unknown): string | null {
   if (typeof v === 'string') {
     if (c.maxLength !== undefined && v.length > c.maxLength) return 'field_invalid';
     if (c.minLength !== undefined && v.length < c.minLength) return 'field_invalid';
-    if (c.pattern && !new RegExp(`^(?:${c.pattern})$`).test(v)) return 'field_invalid';
+    if (c.pattern && !matchesPattern(c.pattern, v)) return 'field_invalid';
     if (f.type === 'email' && !/^[^\s@]+@[^\s@]+$/.test(v)) return 'field_invalid';
     if (f.type === 'url' && !/^https:\/\/\S+$/.test(v)) return 'field_invalid';
   }
@@ -287,8 +297,8 @@ function FieldRow({
           <Input
             id={id}
             type="datetime-local"
-            value={value ? new Date(String(value)).toISOString().slice(0, 16) : ''}
-            onChange={(e) => onChange(e.target.value ? new Date(`${e.target.value}Z`).toISOString() : null)}
+            value={toZonedInput(value ? String(value) : null, timeZone)}
+            onChange={(e) => onChange(fromZonedInput(e.target.value, timeZone))}
           />
         );
       case 'user':

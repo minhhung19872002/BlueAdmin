@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, List, Radio, Space, Table, Tag, Typography } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { Link, useNavigate } from "react-router-dom";
 import { can, type Me } from "../../api/me";
 import { useUsers, type UserRow } from "../../api/users";
@@ -243,6 +244,7 @@ function ProductsTab() {
 
 function ChangesTab() {
   const { t } = useTranslation();
+  const { day } = useWhen();
   const q = usePosts({
     view: "inbox",
     service: "",
@@ -269,7 +271,7 @@ function ChangesTab() {
               {p.actBy && (
                 <Typography.Text type="secondary">
                   {t("home.simple.actBy", {
-                    date: new Date(p.actBy).toLocaleDateString(),
+                    date: day(p.actBy),
                   })}
                 </Typography.Text>
               )}

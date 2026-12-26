@@ -21,4 +21,11 @@ describe('api client', () => {
     await api('/api/x');
     expect((fetchMock.mock.calls[0][1]!.headers as Record<string, string>)['X-BA-Locale']).toBe('en');
   });
+
+  it('gives a proxy page instead of JSON a code people can be told about', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }));
+    await expect(api('/api/x')).rejects.toMatchObject({ status: 502, code: 'http_502' });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('<html>Sign in to the Wi-Fi</html>', { status: 200 }));
+    await expect(api('/api/x')).rejects.toMatchObject({ status: 200, code: 'bad_response' });
+  });
 });

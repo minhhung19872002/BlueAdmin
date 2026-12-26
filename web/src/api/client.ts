@@ -32,6 +32,16 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** The body as JSON. A proxy in front of the server answers with a page of its own: that is an error with a code, not a broken script. */
+function parseJson(text: string, res: Response): unknown {
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ApiError(res.status, res.ok ? 'bad_response' : `http_${res.status}`);
+  }
+}
+
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const method = opts.method ?? 'GET';
   // The language on screen, so server-resolved text (messages, health) matches it; English by default.
@@ -52,7 +62,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const json = text ? (JSON.parse(text) as unknown) : undefined;
+  const json = parseJson(text, res);
   if (!res.ok) {
     const err = (json ?? {}) as { code?: string; field?: string };
     const code = err.code ?? `http_${res.status}`;

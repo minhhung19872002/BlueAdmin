@@ -15,6 +15,7 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useCatalogReviews,
   useDecideCatalogReview,
@@ -80,7 +81,8 @@ export function CatalogReviewsPage() {
 }
 
 function ReviewCard({ r }: { r: CatalogReview }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment } = useWhen();
   const { message, modal } = App.useApp();
   const decide = useDecideCatalogReview();
   const [rejecting, setRejecting] = useState(false);
@@ -166,7 +168,7 @@ function ReviewCard({ r }: { r: CatalogReview }) {
           {r.termsUrl ?? "—"}
         </Fact>
         <Fact label={t("catalogReview.submitted")}>
-          {new Date(r.submittedAt).toLocaleString(i18n.language)}
+          {moment(r.submittedAt)}
         </Fact>
         {r.reviewReason && (
           <Fact label={t("catalogReview.reason")}>

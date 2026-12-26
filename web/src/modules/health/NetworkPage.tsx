@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, App, Button, Drawer, Form, Input, Segmented, Select, Space, Table, Tag, Typography, Upload } from 'antd';
 import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { readCsvText } from '../../lib/csvInput';
 import { useSearchParams } from 'react-router-dom';
 import { useNetworkLocations, type NetworkLocation, type NetworkLocationInput } from '../../api/network';
 import type { Me } from '../../api/me';
@@ -36,7 +37,7 @@ export function NetworkPage({ me }: { me: Me }) {
     });
 
   const importFile = (file: File) =>
-    void file.text().then((text) => {
+    void readCsvText(file).then((text) => {
       const parsed = parseLocationsCsv(text);
       setSkipped(parsed.skipped);
       if (parsed.rows.length === 0) {

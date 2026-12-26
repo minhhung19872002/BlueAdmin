@@ -21,6 +21,8 @@ import {
 import { Facts } from "../../components/Facts";
 import { PlusOutlined, UploadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
+import { readCsvText } from "../../lib/csvInput";
 import { ApiError, signInUrl } from "../../api/client";
 import {
   errorsCsvUrl,
@@ -48,7 +50,6 @@ const statusColor: Record<string, string> = {
   NOT_STARTED: "default",
 };
 
-const when = (x: string | null) => (x ? new Date(x).toLocaleString() : "");
 
 /**
  * Data migration (admin center Setup › Migrations; BlueMail P-MAIL-13): connections to Microsoft 365 or Google Workspace,
@@ -56,6 +57,7 @@ const when = (x: string | null) => (x ? new Date(x).toLocaleString() : "");
  */
 export function MigrationPage() {
   const { t } = useTranslation();
+  const { day, moment: when } = useWhen();
   const { message, modal } = App.useApp();
   const m = useMigration();
   const data = m.overview.data;
@@ -242,9 +244,7 @@ export function MigrationPage() {
                         <Tag color="success">{t("migration.secretKept")}</Tag>
                         {c.secretExpiresAt &&
                           t("migration.secretExpires", {
-                            date: new Date(
-                              c.secretExpiresAt,
-                            ).toLocaleDateString(),
+                            date: day(c.secretExpiresAt),
                           })}
                       </Space>
                     ) : (
@@ -845,7 +845,7 @@ function BatchModal({
           maxCount={1}
           showUploadList={false}
           beforeUpload={(file) => {
-            void file.text().then((text) => form.setFieldValue("people", text));
+            void readCsvText(file).then((text) => form.setFieldValue("people", text));
             return false;
           }}
         >
@@ -873,6 +873,7 @@ function BatchDrawer({
   onDelete: (batch: MigrationBatch) => void;
 }) {
   const { t } = useTranslation();
+  const { day, moment: when } = useWhen();
   const q = useMigrationBatch(batchId);
   const d = q.data;
   const running = d?.batch.status === "RUNNING";
@@ -915,9 +916,7 @@ function BatchDrawer({
                     {
                       key: "since",
                       label: t("migration.mailSince"),
-                      children: new Date(
-                        d.batch.mailSince,
-                      ).toLocaleDateString(),
+                      children: day(d.batch.mailSince),
                     },
                   ]
                 : []),

@@ -13,6 +13,7 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useAppPermissionMutations,
   useAppPermissions,
@@ -29,7 +30,8 @@ import { BlockApp } from "./BlockedApps";
  * `consents`). Like the M365 admin center's "Deployed apps" from other publishers and their permission review.
  */
 export function AppPermissions() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { day: date } = useWhen();
   const { message, modal } = App.useApp();
   const data = useAppPermissions();
   const m = useAppPermissionMutations();
@@ -43,7 +45,6 @@ export function AppPermissions() {
   };
   const d = data.data;
   if (!d) return null;
-  const date = (v: string) => new Date(v).toLocaleDateString(i18n.language);
   return (
     <>
       <Card

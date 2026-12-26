@@ -16,6 +16,10 @@ describe('field descriptors (admin contract 3.3)', () => {
     expect(checkField(field({ type: 'emails', constraints: { maxItems: 1 } }), ['a@x.test', 'b@x.test'])).toBe('field_invalid');
   });
 
+  it('leaves a pattern the browser cannot read to the product', () => {
+    expect(checkField(field({ constraints: { pattern: '(?i)[a-z' } }), 'abc')).toBeNull();
+  });
+
   it('sends only ids for user fields', () => {
     expect(toWire({ one: { id: 'u1', displayName: 'A' }, many: [{ id: 'u1' }, { id: 'u2' }], n: 3, s: 'x', none: null })).toEqual({
       one: 'u1',

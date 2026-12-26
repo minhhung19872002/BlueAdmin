@@ -13,6 +13,7 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import {
   useConsentRequestMutations,
   useConsentRequests,
@@ -35,7 +36,8 @@ const statusColor: Record<ConsentRequestStatus, string> = {
  * Approving gives organization-wide consent with the request's scopes; denying answers every pending request for that app.
  */
 export function ConsentRequests() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { moment: when } = useWhen();
   const { message, modal } = App.useApp();
   const [status, setStatus] = useState<(typeof filters)[number]>("PENDING");
   const data = useConsentRequests(status);
@@ -47,7 +49,6 @@ export function ConsentRequests() {
     else void message.error(errorText(t, e));
   };
   const d = data.data;
-  const when = (v: string) => new Date(v).toLocaleString(i18n.language);
   const approve = (r: ConsentRequest) =>
     modal.confirm({
       title: t("apps.requests.approveConfirm", { name: r.application }),

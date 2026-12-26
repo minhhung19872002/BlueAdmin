@@ -13,6 +13,9 @@ import {
 } from "antd";
 import { DownloadOutlined, ExportOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
+import type { Dayjs } from "dayjs";
+import { dayRange } from "../../lib/dayRange";
 import {
   invoiceDocument,
   invoiceExportUrl,
@@ -34,7 +37,6 @@ const statusColor: Record<string, string> = {
   UNCOLLECTIBLE: "error",
 };
 
-type Dayish = { toISOString(): string } | null;
 
 /** Sends the admin to the provider's page (D17): BlueAdmin keeps no card or account data of its own. */
 function usePortal() {
@@ -81,21 +83,19 @@ export function BillsPage() {
 
 function Invoices() {
   const { t, i18n } = useTranslation();
+  const { day: date } = useWhen();
   const { message } = App.useApp();
-  const [from, setFrom] = useState<Dayish>(null);
-  const [to, setTo] = useState<Dayish>(null);
+  const [from, setFrom] = useState<Dayjs | null>(null);
+  const [to, setTo] = useState<Dayjs | null>(null);
   const [status, setStatus] = useState("");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const filter: InvoiceFilter = {
-    from: from?.toISOString() ?? null,
-    to: to?.toISOString() ?? null,
+    ...dayRange(from, to),
     status,
   };
   const q = useInvoices(filter, cursors[cursors.length - 1]);
   const list = q.data?.invoices;
   const reset = () => setCursors([null]);
-  const date = (s: string | null) =>
-    s ? new Date(s).toLocaleDateString(i18n.language) : "";
 
   const download = (i: Invoice) =>
     invoiceDocument(i.id)
@@ -115,7 +115,7 @@ function Invoices() {
         <DatePicker
           aria-label={t("bills.from")}
           placeholder={t("bills.from")}
-          onChange={(d: Dayish) => {
+          onChange={(d: Dayjs | null) => {
             setFrom(d);
             reset();
           }}
@@ -123,7 +123,7 @@ function Invoices() {
         <DatePicker
           aria-label={t("bills.to")}
           placeholder={t("bills.to")}
-          onChange={(d: Dayish) => {
+          onChange={(d: Dayjs | null) => {
             setTo(d);
             reset();
           }}
@@ -306,6 +306,7 @@ function PaymentMethods() {
 /** Billing accounts (A-045): the organization's account at the provider; details change on the provider's page. */
 export function BillingAccountsPage() {
   const { t, i18n } = useTranslation();
+  const { day: date } = useWhen();
   const q = useBillingAccount();
   const portal = usePortal();
   const account = q.data?.account;
@@ -362,9 +363,7 @@ export function BillingAccountsPage() {
             {
               key: "next",
               label: t("bills.account.nextInvoice"),
-              children: a.nextInvoiceAt
-                ? new Date(a.nextInvoiceAt).toLocaleDateString(i18n.language)
-                : "",
+              children: date(a.nextInvoiceAt),
             },
           ]}
         />

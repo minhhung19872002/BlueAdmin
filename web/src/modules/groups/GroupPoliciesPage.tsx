@@ -12,6 +12,7 @@ import {
   Typography,
 } from "antd";
 import { useTranslation } from "react-i18next";
+import { useWhen } from "../../app/when";
 import { useGroupPolicy, useGroups, type GroupPolicy } from "../../api/groups";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
@@ -39,7 +40,8 @@ const toValues = (p: GroupPolicy): Values => ({
 
 /** Group policies (A-023): naming and expiry. BlueID applies them wherever a group is made or renamed (contract 1.28). */
 export function GroupPoliciesPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { day } = useWhen();
   const { message } = App.useApp();
   const p = useGroupPolicy();
   const groups = useGroups("", "", null);
@@ -200,9 +202,7 @@ export function GroupPoliciesPage() {
               {policy.value?.expiration.since && (
                 <Typography.Paragraph type="secondary">
                   {t("groupPolicy.since", {
-                    date: new Date(
-                      policy.value.expiration.since,
-                    ).toLocaleDateString(i18n.language),
+                    date: day(policy.value.expiration.since),
                   })}
                 </Typography.Paragraph>
               )}

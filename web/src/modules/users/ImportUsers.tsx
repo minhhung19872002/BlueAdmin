@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Button, Drawer, Input, Select, Space, Steps, Table, Typography, Upload } from 'antd';
 import { DownloadOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { readCommaCsv } from '../../lib/csvInput';
 import { useLicenseOptions, useUserMutations, type ImportIssue, type ImportRow } from '../../api/users';
 import { errorText } from '../../components/Gated';
 import { OperationProgress } from './OperationProgress';
@@ -85,7 +86,7 @@ export function ImportUsers({ onClose }: { onClose: () => void }) {
           maxCount={1}
           showUploadList={false}
           beforeUpload={(file) => {
-            void file.text().then((csv) => validate({ csv }));
+            void readCommaCsv(file).then((csv) => validate({ csv }));
             return false;
           }}
         >

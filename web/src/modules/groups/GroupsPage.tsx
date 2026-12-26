@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, App, Button, Drawer, Input, List, Popconfirm, Space, Segmented, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { useWhen } from "../../app/when";
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useGroup, useGroupAdmin, useGroupExpiration, useGroupMembers, useGroups, type Group } from '../../api/groups';
 import { can, type Me } from '../../api/me';
@@ -383,14 +384,15 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
 
 /** The group's expiry under the group policy (contract 1.28) and renewing it; nothing shows when the policy does not cover it. */
 function GroupExpiry({ id, name, canRenew }: { id: string; name: string; canRenew: boolean }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const { day } = useWhen();
   const { message } = App.useApp();
   const e = useGroupExpiration(id);
   const v = e.get.data?.value;
   if (!v?.covered || !v.expiresAt) return null;
   return (
     <Space wrap>
-      <Typography.Text>{t('groupPolicy.expiresOn', { date: new Date(v.expiresAt).toLocaleDateString(i18n.language) })}</Typography.Text>
+      <Typography.Text>{t('groupPolicy.expiresOn', { date: day(v.expiresAt) })}</Typography.Text>
       {canRenew && (
         <Button
           size="small"

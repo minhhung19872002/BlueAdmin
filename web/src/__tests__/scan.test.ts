@@ -54,12 +54,19 @@ describe('translations', () => {
     const parents = new Set([...all].flatMap((k) => k.split('.').map((_, i, parts) => parts.slice(0, i).join('.'))));
     const missing: string[] = [];
     for (const f of files(src, /\.tsx?$/)) {
-      for (const m of read(f).matchAll(/\bt\('([a-zA-Z0-9_.]+)'/g)) {
+      for (const m of read(f).matchAll(/\bt\(\s*['"]([a-zA-Z0-9_.]+)['"]/g)) {
         // A plural key ("x" with { count }) lives as x_one / x_other.
         if (!all.has(m[1]) && !all.has(`${m[1]}_other`) && !parents.has(m[1]!)) missing.push(`${relative(src, f)}: ${m[1]}`);
       }
     }
     expect(missing).toEqual([]);
+  });
+});
+
+describe('dates', () => {
+  it("are shown in the admin's time zone, never the browser's (use useWhen or lib/format)", () => {
+    const offenders = files(src, /\.tsx?$/).filter((f) => /new Date\([^;]*?\)\s*\.toLocale(Date|Time)?String\(/.test(read(f)));
+    expect(offenders.map((f) => relative(src, f))).toEqual([]);
   });
 });
 
