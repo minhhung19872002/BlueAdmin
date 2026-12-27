@@ -2071,7 +2071,7 @@
       "groupGuests": {
         "title": "Khách trong nhóm cộng tác",
         "allow": "Khách dùng được nội dung của nhóm cộng tác mà họ là thành viên",
-        "help": "Khi tắt, không thêm được khách vào nhóm cộng tác nào. Khách đang là thành viên vẫn có trong danh sách nhưng không còn truy cập được nội dung của nhóm."
+        "help": "Khi tắt, không thêm được khách vào nhóm cộng tác nào. Khách đang là thành viên vẫn có trong danh sách nhưng không còn truy cập được nội dung của nhóm. Thư của nhóm không bao giờ mở cho khách."
       },
       "profileFields": {
         "title": "Đại từ nhân xưng và cách đọc tên",

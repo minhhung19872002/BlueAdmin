@@ -2071,7 +2071,7 @@
       "groupGuests": {
         "title": "Guests in collaboration groups",
         "allow": "Guests can use what is in the collaboration groups they belong to",
-        "help": "When it is off, no guest can be added to a collaboration group. Guests who are already members stay in the list but lose access to what is in the group."
+        "help": "When it is off, no guest can be added to a collaboration group. Guests who are already members stay in the list but lose access to what is in the group. The email of a group is never open to guests."
       },
       "profileFields": {
         "title": "Pronouns and name pronunciation",

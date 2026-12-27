@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.Playwright;
 
@@ -501,7 +502,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
                 userNameLocalPart = tag, domain = "bluemail.test", displayName = "Apps " + tag, licenses = new[] { Sku }, disabledPlans = new Dictionary<string, string[]> { [Sku] = [plans[0]] },
                 password = new { mode = "auto", forceChange = true },
             });
-            made.Status.Should().Be(201);
+            made.Status.Should().Be(201, made.Body.ToString());
             var userId = made.Body.GetProperty("user").GetProperty("id").GetString()!;
             cleanup.Push("/api/users/" + userId);
             made.Body.GetProperty("steps").EnumerateArray().Should().Contain(s => s.GetProperty("step").GetString() == "license:" + Sku && s.GetProperty("state").GetString() == "Ok");
@@ -1813,6 +1814,161 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
 
     [BlueChatDevFact]
     public Task BlueChats_space_of_a_collaboration_group_follows_the_group_for_real() => GroupPartScenarioAsync("CHAT");
+
+    /// <summary>
+    /// P-DRIVE-27, P-CHAT-27, docs/11 M-131: a guest of a collaboration group reaches its part in the product only while the organization lets
+    /// guests in. Needs BlueID dev's mail catcher (BA_E2E_MAIL_API) and the product's web (BA_E2E_DRIVE_WEB, BA_E2E_CHAT_WEB).
+    /// </summary>
+    [BlueDriveDevFact]
+    public Task BlueDrive_keeps_guests_out_of_a_groups_site_while_the_organization_does_for_real() =>
+        WithEvidenceAsync(nameof(BlueDrive_keeps_guests_out_of_a_groups_site_while_the_organization_does_for_real), () => GuestScenarioAsync("DRIVE"));
+
+    [BlueChatDevFact]
+    public Task BlueChat_keeps_guests_out_of_a_groups_team_while_the_organization_does_for_real() =>
+        WithEvidenceAsync(nameof(BlueChat_keeps_guests_out_of_a_groups_team_while_the_organization_does_for_real), () => GuestScenarioAsync("CHAT"));
+
+    private async Task GuestScenarioAsync(string product)
+    {
+        const string Setting = "/api/settings/security/blueid/collaboration-groups";
+        var mailApi = (Environment.GetEnvironmentVariable("BA_E2E_MAIL_API") ?? "http://localhost:54025").TrimEnd('/');
+        var web = (Environment.GetEnvironmentVariable($"BA_E2E_{product}_WEB") ?? (product == "DRIVE" ? "http://localhost:5200" : "http://localhost:5173")).TrimEnd('/');
+        var signIn = web + (product == "DRIVE" ? "/api/v1/auth/signin?returnUrl=/" : "/auth/signin");
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var guestMail = $"e2e.{tag}@example.test";
+        var admin = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_DRIVE_ADMIN") ?? "admin@acme.test");
+        using var http = new HttpClient();
+        async Task<(int Status, JsonElement Json)> Call(string method, string path, object? body = null)
+        {
+            var csrf = (await admin.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await admin.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(300, text.Length)]}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+        // The newest mail to the guest that has what is looked for.
+        async Task<string> MailedAsync(string pattern)
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                var found = JsonDocument.Parse(await http.GetStringAsync($"{mailApi}/api/v1/search?query=" + Uri.EscapeDataString("to:" + guestMail))).RootElement.GetProperty("messages");
+                foreach (var m in found.EnumerateArray())
+                {
+                    var text = JsonDocument.Parse(await http.GetStringAsync($"{mailApi}/api/v1/message/{m.GetProperty("ID").GetString()}")).RootElement.GetProperty("Text").GetString()!;
+                    if (Regex.Match(text, pattern) is { Success: true } hit) return hit.Value;
+                }
+                await Task.Delay(1000);
+            }
+            throw new TimeoutException($"no mail to the guest has {pattern}");
+        }
+        async Task<bool> MayAsync() => (await Call("GET", "/api/settings/security")).Json.GetProperty("collaborationGroups").GetProperty("value").GetProperty("guestsMayAccess").GetBoolean();
+        async Task LetAsync(bool on)
+        {
+            if (await MayAsync() != on) (await Call("PUT", Setting, new { values = new { guestsMayAccess = on } })).Status.Should().Be(200);
+        }
+
+        var before = await MayAsync();
+        string? group = null, guest = null;
+        try
+        {
+            var me = (await Call("GET", "/api/me")).Json.GetProperty("sub").GetString()!;
+            group = (await Call("POST", "/api/groups", new { displayName = "BlueAdmin guest team " + tag, type = "COLLABORATION", membership = "ASSIGNED", mailLocalPart = "ba-guest-" + tag, domain = "acme.test", visibility = "PRIVATE", allowGuests = true })).Json.GetProperty("id").GetString()!;
+            (await Call("POST", $"/api/groups/{group}/owners", new { userId = me })).Status.Should().BeOneOf(200, 204, 409);
+            (await Call("POST", $"/api/groups/{group}/members", new { type = "user", id = me })).Status.Should().BeOneOf(200, 204, 409);
+            var invited = await Call("POST", "/api/users/guests/invitations", new { email = guestMail, displayName = "E2E " + tag, expiresInDays = 1 });
+            invited.Status.Should().BeOneOf(200, 201);
+            guest = invited.Json.GetProperty("id").GetString()!;
+            (await Call("POST", $"/api/users/{guest}/licenses", new { sku = product.ToLowerInvariant() + ".standard" })).Status.Should().BeLessThan(300, "the product lets in only people with a license");
+
+            // Off: the group takes no guest at all.
+            await LetAsync(false);
+            var refused = await Call("POST", $"/api/groups/{group}/members", new { type = "user", id = guest });
+            (refused.Status, refused.Json.GetProperty("code").GetString()).Should().Be((422, "group_guests_not_allowed"));
+            await LetAsync(true);
+            (await Call("POST", $"/api/groups/{group}/members", new { type = "user", id = guest })).Status.Should().BeLessThan(300);
+
+            string? space = null;
+            if (product == "DRIVE")
+            {
+                string? site = null;
+                for (var i = 0; i < 40 && site is null; i++)
+                {
+                    await Task.Delay(5000);
+                    site = (await Call("GET", "/api/sites?search=" + tag)).Json.GetProperty("sites").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("site"))
+                        .Where(x => x.GetProperty("groupId").GetString() == group).Select(x => x.GetProperty("id").GetString()).SingleOrDefault();
+                }
+
+                site.Should().NotBeNull("BlueDrive opens the group's site");
+                await admin.GotoAsync(signIn);
+                await admin.WaitForURLAsync(u => u.StartsWith(web, StringComparison.Ordinal), new() { Timeout = 30_000 });
+                var details = await admin.APIRequest.GetAsync($"{web}/api/v1/sites/{site}");
+                details.Status.Should().Be(200, await details.TextAsync());
+                space = (await details.JsonAsync())!.Value.GetProperty("spaceId").GetString()!;
+            }
+
+            // The guest accepts with the code from the mail and opens the product.
+            var link = await MailedAsync(@"https://\S+/invite\?token=[A-Za-z0-9_-]+");
+            var context = await _browser!.NewContextAsync(new() { IgnoreHTTPSErrors = true, Locale = "en-US" });
+            var page = _lastPage = await context.NewPageAsync();
+            await page.GotoAsync(link);
+            await page.Locator("#invite-send-code").ClickAsync();
+            await page.Locator("#Code").FillAsync(await MailedAsync(@"(?<![\w-])\d{6}(?![\w-])"));
+            await page.Locator("#invite-verify").ClickAsync();
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            output.WriteLine($"  accepted, at {page.Url.Split('?')[0]}");
+            // Accepting signs the guest in at BlueID.
+            await page.GotoAsync(signIn);
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            page.Url.Should().StartWith(web);
+            async Task<(int Status, string Text)> AskAsync(string path)
+            {
+                var r = await page.APIRequest.GetAsync(web + path);
+                r.Status.Should().BeOneOf([200, 404], "the guest is signed in and has a license");
+                return (r.Status, await r.TextAsync());
+            }
+            string? posts = null;
+            async Task<bool> ReachesAsync()
+            {
+                if (product == "DRIVE") return (await AskAsync("/api/v1/workspaces/" + space)).Status == 200;
+                var team = JsonDocument.Parse((await AskAsync("/api/v1/teams")).Text).RootElement.GetProperty("data").EnumerateArray()
+                    .FirstOrDefault(x => x.GetProperty("name").GetString()!.EndsWith(tag, StringComparison.Ordinal));
+                var listed = team.ValueKind == JsonValueKind.Object;
+                if (listed) posts ??= $"/api/v1/teams/{team.GetProperty("id").GetString()}/channels/{team.GetProperty("channels")[0].GetProperty("id").GetString()}/posts";
+
+                // Not in the list is not enough: what was read before must be closed too.
+                return posts is not null && (await AskAsync(posts)).Status == 200 && listed;
+            }
+            // The products read the setting again within two minutes.
+            async Task OpensAsync(bool expected)
+            {
+                for (var i = 0; i < 26 && await ReachesAsync() != expected; i++) await Task.Delay(5000);
+                (await ReachesAsync()).Should().Be(expected);
+                if (posts is not null) (await AskAsync(posts)).Status.Should().Be(expected ? 200 : 404);
+                output.WriteLine($"  guest reaches the group's part: {expected}");
+            }
+
+            await OpensAsync(true);
+            await LetAsync(false);
+            await OpensAsync(false);
+            (await Call("GET", $"/api/groups/{group}")).Json.GetProperty("members").GetRawText().Should().Contain(guest, "the guest stays a member");
+            await LetAsync(true);
+            await OpensAsync(true);
+        }
+        finally
+        {
+            await LetAsync(before);
+            if (group is not null)
+            {
+                await Call("DELETE", "/api/groups/" + group);
+                await Call("DELETE", $"/api/groups/{group}/permanent");
+            }
+
+            if (guest is not null)
+            {
+                await Call("DELETE", "/api/users/" + guest);
+                await Call("DELETE", $"/api/users/{guest}/permanent");
+            }
+        }
+    }
 
     /// <summary>P-CHAT-24, P-DRIVE-24: one group made here; the product's part opens, closes with the group and comes back with it.</summary>
     private async Task GroupPartScenarioAsync(string product)
