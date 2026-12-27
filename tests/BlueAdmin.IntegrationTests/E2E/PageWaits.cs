@@ -29,8 +29,40 @@ internal static class PageWaits
     public static async Task HeadingAsync(IPage page, string path, string serverLog) =>
         await ExplainAsync(page, path + ": no heading", serverLog, () => page.GetByRole(AriaRole.Heading, new() { Level = 1 }).First.WaitForAsync(new() { Timeout = 20_000 }));
 
+    /// <summary>
+    /// Playwright's "network idle", or what <see cref="Watch"/> saw: now and then Playwright never tells of it although every request has
+    /// ended, and the wait ran out on a page that was ready.
+    /// </summary>
     public static async Task IdleAsync(IPage page, string path, string serverLog = "") =>
-        await ExplainAsync(page, path + ": requests did not end", serverLog, () => page.WaitForLoadStateAsync(LoadState.NetworkIdle));
+        await ExplainAsync(page, path + ": requests did not end", serverLog, async () =>
+        {
+            using var stop = new CancellationTokenSource();
+            var idle = page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+            var first = await Task.WhenAny(idle, QuietAsync(page, stop.Token));
+            await stop.CancelAsync();
+            // The one left behind ends by itself later; its timeout is nobody's.
+            _ = idle.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            await first;
+        });
+
+    /// <summary>Ends when the page is loaded and no request was open for a second; never for a page that is not watched.</summary>
+    private static async Task QuietAsync(IPage page, CancellationToken ct)
+    {
+        try
+        {
+            var since = DateTimeOffset.UtcNow;
+            while (DateTimeOffset.UtcNow - since < TimeSpan.FromSeconds(1))
+            {
+                await Task.Delay(100, ct);
+                if (!Pending.TryGetValue(page, out var open) || !open.IsEmpty || await page.EvaluateAsync<string>("document.readyState") != "complete") since = DateTimeOffset.UtcNow;
+            }
+        }
+        catch (Exception e) when (e is PlaywrightException or OperationCanceledException)
+        {
+            // The page went elsewhere or the other wait ended first: that one decides.
+            await Task.Delay(Timeout.Infinite, ct).ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+    }
 
     private static async Task ExplainAsync(IPage page, string what, string serverLog, Func<Task> wait)
     {
