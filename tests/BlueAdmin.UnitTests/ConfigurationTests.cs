@@ -1,13 +1,28 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
+using BlueAdmin.Infrastructure.Notifications;
 using BlueAdmin.Infrastructure.Options;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 
 namespace BlueAdmin.UnitTests;
 
 /// <summary>Spec lesson 6: a switch nobody reads is a dead switch. Every configuration property is read somewhere in src.</summary>
 public sealed class ConfigurationTests
 {
+    [Theory]
+    [InlineData("", null)]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    [InlineData("https://id.example.com/admin", "https://id.example.com/admin")]
+    public void An_address_nobody_filled_in_is_no_link(string? configured, string? shown)
+    {
+        var options = new BlueAdminOptions { PlatformAdminUrl = configured };
+        options.BlueId.AdminUrl = configured;
+        var settings = new AppSettings(Options.Create(options));
+        (settings.BlueIdAdminUrl, settings.PlatformAdminUrl).Should().Be((shown, shown));
+    }
+
     [Fact]
     public void Every_configuration_property_has_a_reader()
     {

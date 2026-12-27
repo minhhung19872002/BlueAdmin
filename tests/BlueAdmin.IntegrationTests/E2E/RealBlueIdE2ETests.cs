@@ -1561,7 +1561,7 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             if (ifMatch is not null) options.Headers = new Dictionary<string, string> { ["If-Match"] = ifMatch };
             var r = await api.FetchAsync(BaseUrl + path, options);
             var text = await r.TextAsync();
-            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(1500, text.Length)]}");
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(6000, text.Length)]}");
             return (r.Status, text.TrimStart().StartsWith('{') ? JsonDocument.Parse(text).RootElement.Clone() : default);
         }
 
@@ -1834,6 +1834,224 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
 
     [BlueChatDevFact]
     public Task BlueChats_space_of_a_collaboration_group_follows_the_group_for_real() => GroupPartScenarioAsync("CHAT");
+
+    [BlueMailDevFact]
+    public Task BlueMails_reports_settings_audit_and_records_answer_for_real() => ReadContractAsync("MAIL");
+
+    [BlueChatDevFact]
+    public Task BlueChats_reports_settings_audit_and_records_answer_for_real() => ReadContractAsync("CHAT");
+
+    [BlueDriveDevFact]
+    public Task BlueDrives_reports_settings_audit_and_records_answer_for_real() => ReadContractAsync("DRIVE");
+
+    [BlueOfficeDevFact]
+    public Task BlueOffices_reports_settings_audit_and_records_answer_for_real() => ReadContractAsync("OFFICE");
+
+    /// <summary>
+    /// P-MAIL-19 to 23: what BlueAdmin changes at BlueMail for a person, a shared mailbox, a distribution list and the organization's
+    /// calendars. Each change is read back; the test's people and group are deleted and the setting goes back as it was.
+    /// </summary>
+    [BlueMailDevFact]
+    public async Task BlueMails_card_group_and_calendar_changes_round_trip_for_real()
+    {
+        const string Domain = "bluemail.test", Setting = "calendarExternalSharing";
+        var admin = await SignInAsync("admin@bluemail.test");
+        var tag = "bm" + Guid.NewGuid().ToString("N")[..6];
+        async Task<(int Status, JsonElement Json)> Call(string method, string path, object? body = null, string? ifMatch = null)
+        {
+            var headers = new Dictionary<string, string> { ["X-BA-CSRF"] = (await admin.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value };
+            if (ifMatch is not null) headers["If-Match"] = ifMatch;
+            var r = await admin.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = headers });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {(path == "/api/users" ? "" : text[..Math.Min(6000, text.Length)])}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+        async Task<JsonElement> CardAsync(string id)
+        {
+            for (var i = 0; ; i++)
+            {
+                var card = (await Call("GET", $"/api/users/{id}/cards/MAIL")).Json.GetProperty("card");
+                if (card.GetProperty("state").GetString() == "Ok" && card.GetProperty("value").GetProperty("fields").GetArrayLength() > 1) return card.GetProperty("value");
+                if (i == 30) throw new TimeoutException("BlueMail has no card: " + card.GetRawText());
+                await Task.Delay(2000);
+            }
+        }
+        static JsonElement Field(JsonElement of, string key) => of.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == key);
+        async Task<string> PersonAsync(string name)
+        {
+            var made = await Call("POST", "/api/users", new { userNameLocalPart = tag + name, domain = Domain, displayName = $"Mail {name} {tag}", licenses = new[] { "mail.standard" }, password = new { mode = "auto", forceChange = true } });
+            made.Status.Should().Be(201, made.Json.ToString());
+            return made.Json.GetProperty("user").GetProperty("id").GetString()!;
+        }
+        // Turns every switch over and gives every list of people the colleague; what the card then says must be that.
+        async Task ChangeAllAsync(string id, string colleague, string mail)
+        {
+            // Forwarding and automatic replies are turned on with what they need.
+            var changes = new List<Dictionary<string, object>>
+            {
+                new() { ["forwardingAddress"] = mail, ["forwardingKeepCopy"] = true },
+                new() { ["autoReplyEnabled"] = true, ["autoReplyMessage"] = "Away " + tag },
+            };
+            foreach (var f in (await CardAsync(id)).GetProperty("fields").EnumerateArray().Where(f => f.GetProperty("editable").GetBoolean()))
+            {
+                var key = f.GetProperty("key").GetString()!;
+                if (changes.Any(c => c.ContainsKey(key))) continue;
+                if (f.GetProperty("type").GetString() == "bool") changes.Add(new() { [key] = !f.GetProperty("value").GetBoolean() });
+                if (f.GetProperty("type").GetString() == "users") changes.Add(new() { [key] = new[] { colleague } });
+            }
+
+            output.WriteLine("  changing " + string.Join(", ", changes.SelectMany(c => c.Keys)));
+            foreach (var values in changes)
+            {
+                var saved = await Call("PATCH", $"/api/users/{id}/cards/MAIL", new { values }, (await CardAsync(id)).GetProperty("etag").GetString());
+                saved.Status.Should().Be(200, saved.Json.ToString());
+                var card = await CardAsync(id);
+                foreach (var (key, value) in values)
+                {
+                    var now = Field(card, key).GetProperty("value").GetRawText();
+                    if (value is bool on) now.Should().Be(on ? "true" : "false", key);
+                    else now.Should().Contain(value as string ?? colleague, key);
+                }
+            }
+        }
+
+        var people = new List<string>();
+        string? group = null;
+        try
+        {
+            people.Add(await PersonAsync("a"));
+            people.Add(await PersonAsync("b"));
+            await CardAsync(people[1]);
+            await ChangeAllAsync(people[0], people[1], $"{tag}b@{Domain}");
+
+            group = (await Call("POST", "/api/groups", new { displayName = "Mail list " + tag, type = "DISTRIBUTION", membership = "ASSIGNED", mailLocalPart = tag + "l", domain = Domain })).Json.GetProperty("id").GetString()!;
+            JsonElement mail = default;
+            for (var i = 0; i < 30; i++)
+            {
+                mail = (await Call("GET", $"/api/groups/{group}/mail")).Json;
+                if (mail.GetProperty("state").GetString() == "Ok") break;
+                await Task.Delay(2000);
+            }
+
+            mail.GetProperty("value").GetProperty("allowExternalSenders").GetBoolean().Should().BeFalse("only the organization writes to a new list");
+            (await Call("PATCH", $"/api/groups/{group}/mail", new { allowExternalSenders = true }, mail.GetProperty("value").GetProperty("etag").GetString())).Status.Should().Be(200);
+            (await Call("GET", $"/api/groups/{group}/mail")).Json.GetProperty("value").GetProperty("allowExternalSenders").GetBoolean().Should().BeTrue();
+
+            async Task<JsonElement> SettingsAsync() => (await Call("GET", "/api/settings/services/MAIL")).Json.GetProperty("settings").GetProperty("value");
+            static JsonElement Calendar(JsonElement s) => s.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == Setting);
+            var settings = await SettingsAsync();
+            var was = Calendar(settings).GetProperty("value").GetString()!;
+            var other = Calendar(settings).GetProperty("constraints").GetProperty("options").EnumerateArray().Select(x => x.GetProperty("value").GetString()!).First(v => v != was);
+            async Task SetAsync(string value) => (await Call("PATCH", "/api/settings/services/MAIL", new { values = new Dictionary<string, string> { [Setting] = value } }, (await SettingsAsync()).GetProperty("etag").GetString())).Status.Should().Be(200);
+            try
+            {
+                await SetAsync(other);
+                Calendar(await SettingsAsync()).GetProperty("value").GetString().Should().Be(other);
+            }
+            finally
+            {
+                await SetAsync(was);
+            }
+
+            var shared = await Call("POST", "/api/resources", new { kind = "SHARED_MAILBOX", displayName = "Mail shared " + tag, userNameLocalPart = tag + "s", domain = Domain });
+            shared.Status.Should().Be(201, shared.Json.ToString());
+            people.Add(shared.Json.GetProperty("id").GetString()!);
+            await ChangeAllAsync(people[2], people[1], $"{tag}b@{Domain}");
+
+            var room = await Call("POST", "/api/resources", new { kind = "ROOM", displayName = "Mail room " + tag, userNameLocalPart = tag + "r", domain = Domain, capacity = 8 });
+            room.Status.Should().Be(201, room.Json.ToString());
+            people.Add(room.Json.GetProperty("id").GetString()!);
+            await CardAsync(people[3]);
+        }
+        finally
+        {
+            if (group is not null)
+            {
+                await Call("DELETE", "/api/groups/" + group);
+                await Call("DELETE", $"/api/groups/{group}/permanent");
+            }
+
+            foreach (var id in people)
+            {
+                await Call("DELETE", "/api/users/" + id);
+                await Call("DELETE", $"/api/users/{id}/permanent");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The parts of the product contract that only read (6, 8 to 12), each as BlueAdmin shows it: every report in every period and as CSV,
+    /// settings, audit, DNS records, links and the last day of activity. Everything found is told at once.
+    /// </summary>
+    private async Task ReadContractAsync(string product)
+    {
+        var page = await SignInAsync(Environment.GetEnvironmentVariable($"BA_E2E_{product}_ADMIN") ?? "admin@acme.test");
+        var wrong = new List<string>();
+        async Task<JsonElement?> Get(string path)
+        {
+            var r = await page.APIRequest.GetAsync(BaseUrl + path);
+            var text = await r.TextAsync();
+            output.WriteLine($"GET {path}: {r.Status} {text[..Math.Min(400, text.Length)]}");
+            if (r.Status == 200) return text.StartsWith('{') || text.StartsWith('[') ? JsonDocument.Parse(text).RootElement.Clone() : JsonDocument.Parse("{}").RootElement.Clone();
+            wrong.Add($"{path}: {r.Status} {text[..Math.Min(200, text.Length)]}");
+            return null;
+        }
+        void Ok(string what, JsonElement source)
+        {
+            if (source.GetProperty("state").GetString() != "Ok") wrong.Add($"{what}: {source.GetRawText()}");
+        }
+
+        var catalog = (await Get("/api/reports"))!.Value.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == product).GetProperty("reports");
+        Ok("reports", catalog);
+        foreach (var report in catalog.GetProperty("value").EnumerateArray())
+        {
+            var name = report.GetProperty("name").GetString()!;
+            foreach (var period in report.GetProperty("periods").EnumerateArray().Select(p => p.GetString()))
+            {
+                if (await Get($"/api/reports/{product}/{name}?period={period}") is not { } answer) continue;
+                var data = answer.GetProperty("data");
+                var keys = data.GetProperty("columns").EnumerateArray().Select(c => c.GetProperty("key").GetString()!).ToHashSet();
+                var rows = data.GetProperty("rows").EnumerateArray().ToList();
+                if (keys.Count == 0) wrong.Add($"{name} {period}: no columns");
+                if (rows.SelectMany(r => r.EnumerateObject()).Select(c => c.Name).Except(keys).ToList() is { Count: > 0 } unknown) wrong.Add($"{name} {period}: cells without a column: {string.Join(", ", unknown)}");
+                if (data.GetProperty("from").GetString() is { } from && data.GetProperty("to").GetString() is { } to && string.CompareOrdinal(from, to) > 0) wrong.Add($"{name} {period}: from {from} is after to {to}");
+            }
+
+            var csv = await page.APIRequest.GetAsync($"{BaseUrl}/api/reports/{product}/{name}.csv?period={report.GetProperty("periods")[0].GetString()}");
+            if (csv.Status != 200) wrong.Add($"{name}.csv: {csv.Status} {await csv.TextAsync()}");
+        }
+
+        if (await Get("/api/reports/active-users/details?period=D30") is { } active)
+        {
+            var mine = active.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == product);
+            Ok("active users by person", mine.GetProperty("data"));
+            if (!mine.GetProperty("hasLastDay").GetBoolean()) wrong.Add("active users by person: no last day of activity");
+        }
+
+        if (await Get("/api/settings/services/" + product) is { } settings) Ok("settings", settings.GetProperty("settings"));
+
+        var until = DateTimeOffset.UtcNow;
+        var since = until.AddDays(-30);
+        string Day(DateTimeOffset d) => Uri.EscapeDataString(d.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+        if (await Get($"/api/audit/search?services={product}&from={Day(since)}&to={Day(until)}") is { } audit)
+        {
+            Ok("audit", audit.GetProperty("sources").EnumerateArray().Single(x => x.GetProperty("service").GetString() == product).GetProperty("source"));
+            var times = audit.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("occurredAt").GetDateTimeOffset()).ToList();
+            if (times.Any(t => t < since || t > until)) wrong.Add("audit: entries outside the days asked for");
+            if (!times.SequenceEqual(times.OrderDescending())) wrong.Add("audit: not the newest first");
+        }
+
+        // A domain that serves this product, when the organization has one.
+        foreach (var domain in (await Get("/api/domains"))!.Value.GetProperty("domains").GetProperty("value").EnumerateArray().Select(d => d.GetProperty("name").GetString()!))
+        {
+            if (await Get($"/api/domains/{domain}/records") is not { } records) continue;
+            foreach (var source in records.GetProperty("sources").EnumerateArray().Where(x => x.GetProperty("product").GetString() == product)) Ok($"records of {domain}", source.GetProperty("records"));
+        }
+
+        foreach (var center in (await Get("/api/admin-centers"))!.Value.EnumerateArray().Where(c => c.GetProperty("system").GetString() == product)) Ok("links", center.GetProperty("source"));
+        wrong.Should().BeEmpty($"{product} answers what the contract says");
+        await page.Context.CloseAsync();
+    }
 
     /// <summary>
     /// P-DRIVE-27, P-CHAT-27, docs/11 M-131: a guest of a collaboration group reaches its part in the product only while the organization lets
