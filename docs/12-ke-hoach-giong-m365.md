@@ -32,9 +32,9 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 |---|---|---|---|
 | Chưa chọn nhà cung cấp thanh toán, không giữ thẻ (D17, A-046) | M-151, 153, 158, 160, 165, 174, 175, 226 (và M-181 ở mục Một phần) | 8 | Được, sau khi chọn nhà cung cấp. Thẻ vẫn nhập ở trang của họ |
 | Mỗi tổ chức một tài khoản thanh toán; gói do người điều hành quản | M-164, 177, 178 | 3 | Được, cùng lúc với nhóm trên |
-| Không có "nhóm Microsoft 365" (nhóm có hộp thư, tệp, chat chung) | M-104, 119, 131, 260 | 4 | BlueID xong (1.84) và phần BlueAdmin xong (2026-12-27); chờ BlueMail, BlueChat, BlueDrive làm phần của họ |
-| BlueID chỉ gán vai trò quản trị cho người | M-111, 138 | 2 | BlueID xong (1.86) và phần BlueAdmin xong (2026-12-27); chờ thử với BlueID thật |
-| Quan hệ đối tác để đợt sau (D16) | M-206, 207, 208 | 3 | BlueAdmin đã viết theo hợp đồng 1.87 (2026-12-27); BlueID 1.87 đã lên main, còn thử cùng |
+| Không có "nhóm Microsoft 365" (nhóm có hộp thư, tệp, chat chung) | M-104, 119, 131, 260 | 4 | BlueID xong (1.84) và phần BlueAdmin xong (2026-12-27); BlueMail đạt khi thử cùng; BlueChat đã viết, chờ thử; chờ BlueDrive |
+| BlueID chỉ gán vai trò quản trị cho người | M-111, 138 | 2 | Xong, đạt với BlueID dev thật (2026-12-27); BlueID 1.86 chưa lên bản thật |
+| Quan hệ đối tác để đợt sau (D16) | M-206, 207, 208 | 3 | BlueAdmin đã viết theo hợp đồng 1.87 (2026-12-27); thử cùng BlueID dev: mời, chấp nhận, vào tổ chức khách, kết thúc đạt; BlueID đang sửa lỗi đăng nhập lại khi ở khách |
 | Mọi tổ chức nhận bản mới cùng lúc | M-239 | 1 | Trang cài đặt đã xong (2026-12-27); chờ từng sản phẩm đọc kênh phát hành |
 | Không có chợ ứng dụng bên thứ ba | M-155, 157, 172 | 3 | Chỉ khi mở chợ ứng dụng |
 | Không quản lý thiết bị, không có bộ cài trên máy | M-094, 219, 295 | 3 | Chỉ khi có sản phẩm quản lý thiết bị |
