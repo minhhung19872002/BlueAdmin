@@ -61,6 +61,25 @@ public sealed class Phase7ReportsHomeSearchTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Text_of_a_product_follows_the_admins_language_at_once()
+    {
+        // The catalog is kept for ten minutes: it must not come back in the language chosen before.
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        async Task<string?> TitleAsync(string locale)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/reports");
+            request.Headers.Add("X-BA-Locale", locale);
+            using var response = await admin.Client.SendAsync(request);
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var mail = doc.RootElement.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "MAIL");
+            return mail.GetProperty("reports").GetProperty("value").EnumerateArray().Single(r => r.GetProperty("name").GetString() == "usage").GetProperty("title").GetString();
+        }
+        (await TitleAsync("en")).Should().Be("Usage per user");
+        (await TitleAsync("vi")).Should().Be("Mức dùng theo người");
+        (await TitleAsync("en")).Should().Be("Usage per user");
+    }
+
+    [Fact]
     public async Task Report_catalog_lists_every_product_and_one_broken_product_only_loses_its_entry()
     {
         using var admin = await fx.SignInAsync(fx.GlobalAdmin);

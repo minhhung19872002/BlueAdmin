@@ -78,7 +78,7 @@ export function NewRequestForm({ me, onChanged, onCreated }: { me: Me; onChanged
           <Input maxLength={40} />
         </Form.Item>
         <Form.Item name={['contact', 'preferredLanguage']} label={t('support.language')}>
-          <Select options={['en', 'vi'].map((l) => ({ value: l, label: l.toUpperCase() }))} />
+          <Select options={['en', 'vi'].map((l) => ({ value: l, label: t(`region.name.${l}`) }))} />
         </Form.Item>
         <Typography.Paragraph type="secondary">{t('support.attachLater')}</Typography.Paragraph>
         <Button type="primary" htmlType="submit" loading={actions.create.isPending}>

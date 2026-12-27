@@ -83,9 +83,11 @@ public sealed class Downstream(
 
         var isGet = request.Method == HttpMethod.Get;
         var cacheable = isGet && request.CacheFor is not null && request.Identity == CallIdentity.Admin && admin.IsAuthenticated;
+        // The answer carries text in the admin's language: another language is another answer.
+        var cacheKey = request.Path + "|" + request.Accept + "|" + admin.Locale;
         if (cacheable)
         {
-            var hit = await cache.GetAsync(admin.TenantId, admin.Sub, request.System, request.Path + "|" + request.Accept, ct);
+            var hit = await cache.GetAsync(admin.TenantId, admin.Sub, request.System, cacheKey, ct);
             if (hit is not null) return SourceResult<DownstreamResponse>.Ok(JsonSerializer.Deserialize<DownstreamResponse>(hit, Json)!);
         }
 
@@ -134,7 +136,7 @@ public sealed class Downstream(
             var result = await MapAsync(response, target, cts.Token);
             if (cacheable && result.IsOk)
             {
-                await cache.SetAsync(admin.TenantId, admin.Sub, request.System, request.Path + "|" + request.Accept,
+                await cache.SetAsync(admin.TenantId, admin.Sub, request.System, cacheKey,
                     JsonSerializer.Serialize(result.Value, Json), request.CacheFor!.Value, CancellationToken.None);
             }
             return result;

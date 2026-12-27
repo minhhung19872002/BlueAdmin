@@ -106,8 +106,7 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 ## Biết mà chưa sửa
 
 - Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người mà không báo; thao tác hàng loạt lưu cả danh sách sau mỗi mục.
-- Nhãn từ sản phẩm có thể còn tiếng cũ tới khi hết hạn đệm sau khi đổi ngôn ngữ: khoá đệm ở `Downstream.cs` không có ngôn ngữ; thêm `admin.Locale` vào khoá ở cả chỗ đọc và chỗ ghi.
-- Chi tiết nhật ký còn hiện mã thô (`kind`, `MAIL`); biểu mẫu yêu cầu hỗ trợ ghi "EN", "VI" thay tên ngôn ngữ. Chưa kiểm ngôn ngữ ở hộp thoại mở từ hộp thoại khác, các bước sau của trình hướng dẫn, email.
+- Chi tiết nhật ký còn hiện mã thô (`kind`, `MAIL`). Chưa kiểm ngôn ngữ ở hộp thoại mở từ hộp thoại khác, các bước sau của trình hướng dẫn, email.
 - Email tóm tắt không kiểm lại vai trò: người đã mất quyền Message center vẫn nhận.
 - Vai trò bị gỡ ở BlueID vẫn dùng được tối đa 12 giờ (B-56).
 - Ô ứng dụng đang gõ mất nếu trang tải lại sau khi người khác sửa; tệp đính kèm gửi lại sau khi mất trả lời thì có hai bản.
