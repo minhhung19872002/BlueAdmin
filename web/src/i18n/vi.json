@@ -362,6 +362,8 @@
     "Unavailable": "{{system}} không phản hồi",
     "Forbidden": "Bạn không có quyền trong {{system}}",
     "NotFound": "Không tìm thấy trong {{system}}",
+    "settingUp": "{{system}} đang chuẩn bị",
+    "settingUpHint": "Thường mất chưa tới một phút. Trang tự kiểm tra lại.",
     "Rejected": "{{system}} từ chối yêu cầu",
     "Incompatible": "{{system}} dùng phiên bản hợp đồng khác",
     "NotConfigured": "{{system}} chưa được cấu hình",

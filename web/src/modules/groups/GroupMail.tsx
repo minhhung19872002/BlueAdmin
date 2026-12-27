@@ -3,12 +3,12 @@ import { App, Button, List, Select, Space, Spin, Switch, Typography } from 'antd
 import { useTranslation } from 'react-i18next';
 import { useContacts } from '../../api/contacts';
 import { useGroupMail } from '../../api/groupMail';
-import { SourceState } from '../../components/SourceState';
+import { isSettingUp, SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 import { errorText } from '../../components/Gated';
 
 /** Mail of a group (docs/11 M-118, M-120): may outsiders write to it, and which contacts get its mail. */
-export function GroupMail({ id, name, canEdit }: { id: string; name: string; canEdit: boolean }) {
+export function GroupMail({ id, name, createdAt, canEdit }: { id: string; name: string; createdAt: string | null; canEdit: boolean }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const { mail, update } = useGroupMail(id);
@@ -18,8 +18,8 @@ export function GroupMail({ id, name, canEdit }: { id: string; name: string; can
   if (mail.isPending) return <Spin />;
   if (mail.isError) return <ErrorView error={mail.error} onRetry={() => void mail.refetch()} />;
   const d = mail.data;
-  if (d.state === 'NotFound') return <Typography.Text type="secondary">{t('groups.mail.notKept')}</Typography.Text>;
-  if (!d.ok || !d.value) return <SourceState result={d} systemName={t('systems.MAIL')} onRetry={() => void mail.refetch()} />;
+  if (d.state === 'NotFound' && !isSettingUp(d.state, createdAt)) return <Typography.Text type="secondary">{t('groups.mail.notKept')}</Typography.Text>;
+  if (!d.ok || !d.value) return <SourceState result={d} systemName={t('systems.MAIL')} createdAt={createdAt} onRetry={() => void mail.refetch()} />;
   const g = d.value;
   const contacts = g.contacts ?? [];
   const save = (v: { allowExternalSenders?: boolean; copyToMembers?: boolean; contacts?: string[] }) =>

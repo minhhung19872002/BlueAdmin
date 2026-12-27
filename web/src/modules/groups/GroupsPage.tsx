@@ -370,7 +370,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
               {
                 key: 'mail',
                 label: t('groups.mail.tab'),
-                children: <GroupMail id={id} name={d.group.displayName} canEdit={can(me, 'GroupsWrite')} />,
+                children: <GroupMail id={id} name={d.group.displayName} createdAt={d.group.createdAt} canEdit={can(me, 'GroupsWrite')} />,
               },
               {
                 key: 'parts',

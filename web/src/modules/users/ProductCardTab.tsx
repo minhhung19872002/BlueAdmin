@@ -7,7 +7,7 @@ import { SourceState } from '../../components/SourceState';
 import { ErrorView } from '../../components/Pages';
 
 /** A product's card for one user (contract 5.1), drawn from its field descriptors. */
-export function ProductCardTab({ me, userId, product, name, adminCenterUrl }: { me: Me; userId: string; product: string; name: string; adminCenterUrl: string | null }) {
+export function ProductCardTab({ me, userId, product, name, adminCenterUrl, createdAt }: { me: Me; userId: string; product: string; name: string; adminCenterUrl: string | null; createdAt: string | null }) {
   const { t } = useTranslation();
   const card = useUserCard(userId, product);
   const patch = usePatchCard(userId, product);
@@ -26,7 +26,7 @@ export function ProductCardTab({ me, userId, product, name, adminCenterUrl }: { 
           onSave={(values, etag) => patch.mutateAsync({ values, etag })}
         />
       ) : (
-        <SourceState result={d.card} systemName={name} onRetry={() => void card.refetch()} />
+        <SourceState result={d.card} systemName={name} createdAt={createdAt} onRetry={() => void card.refetch()} />
       )}
       {adminCenterUrl && (
         <Button href={adminCenterUrl} target="_blank" rel="noopener noreferrer">

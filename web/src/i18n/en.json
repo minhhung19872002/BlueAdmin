@@ -362,6 +362,8 @@
     "Unavailable": "{{system}} is not responding",
     "Forbidden": "You don't have permission in {{system}}",
     "NotFound": "Not found in {{system}}",
+    "settingUp": "{{system}} is setting this up",
+    "settingUpHint": "This usually takes less than a minute. The page checks again by itself.",
     "Rejected": "{{system}} refused the request",
     "Incompatible": "{{system}} uses another contract version",
     "NotConfigured": "{{system}} is not configured",
