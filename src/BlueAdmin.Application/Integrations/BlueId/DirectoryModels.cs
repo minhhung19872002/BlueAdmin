@@ -279,6 +279,9 @@ public sealed record DirectoryGroup
     /// <summary>Guests may be added (contract 1.84); null for the other kinds of group.</summary>
     public bool? AllowGuests { get; init; }
 
+    /// <summary>The organization lets guests reach what is in the group, whatever AllowGuests says (contract 1.89, B-61); null for the other kinds, or a BlueID before 1.89.</summary>
+    public bool? GuestAccess { get; init; }
+
     /// <summary>Made to hold admin roles (contract 1.86, B-57); set when it is created and never changed.</summary>
     public bool IsAssignableToRole { get; init; }
     public string? Source { get; init; }

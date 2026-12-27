@@ -18,7 +18,8 @@ public sealed record AdoptionCategoryDto(
     IReadOnlyList<AdoptionFrequency> Frequency, SourceDto<IReadOnlyList<AdoptionBreakdown>> Groups, bool TooManyPeople);
 
 /// <param name="Measured">The product's report has the category; without it <paramref name="ActiveUsers"/> says nothing.</param>
-public sealed record AdoptionProduct(string Product, string Name, SourceDto<bool> Data, bool Measured, int ActiveUsers, double? Percent);
+/// <param name="Partial">The product has more activity than is read.</param>
+public sealed record AdoptionProduct(string Product, string Name, SourceDto<bool> Data, bool Measured, int ActiveUsers, double? Percent, bool Partial = false);
 
 /// <summary>People active on <paramref name="From"/> to <paramref name="To"/> days of the period.</summary>
 public sealed record AdoptionFrequency(int From, int To, int People);
@@ -71,7 +72,7 @@ public sealed class GetAdoptionCategoryHandler(IProductAdmin products, IBlueIdAd
                     days[user] = Math.Max(n, days.GetValueOrDefault(user));
                 }
             }
-            rows.Add(new AdoptionProduct(product.Key, product.Name, SourceDto.From(product.Key, result.Map(_ => true), product.AdminCenterUrl), measured, here.Count, measured ? Share(here.Count) : null));
+            rows.Add(new AdoptionProduct(product.Key, product.Name, SourceDto.From(product.Key, result.Map(_ => true), product.AdminCenterUrl), measured, here.Count, measured ? Share(here.Count) : null, measured && result.Value!.Partial));
         }
 
         var any = rows.Any(p => p.Measured);

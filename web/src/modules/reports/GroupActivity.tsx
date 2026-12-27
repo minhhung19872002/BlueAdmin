@@ -5,6 +5,7 @@ import type { Me } from '../../api/me';
 import { groupActivityCsvUrl, useGroupActivity, type GroupActivityRow } from '../../api/insights';
 import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
+import { PartialNotice } from '../../components/PartialNotice';
 import { SourceState } from '../../components/SourceState';
 import { formatBytes, formatDate, formatNumber } from '../../lib/format';
 
@@ -60,6 +61,7 @@ export function GroupActivity({ me, period }: { me: Me; period: string }) {
       ) : (
         <>
           <ExportButton href={groupActivityCsvUrl(period)}>{t('reports.exportCsv')}</ExportButton>
+          <PartialNotice products={d.products.filter((p) => p.partial).map((p) => p.name)} />
           {d.truncated && <Alert type="info" showIcon title={t('reports.groups.truncated', { count: d.groups.value?.length ?? 0 })} />}
           <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('reports.groups.title')}>
             <Table<GroupActivityRow>

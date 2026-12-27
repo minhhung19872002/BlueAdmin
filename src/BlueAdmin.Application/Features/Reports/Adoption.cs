@@ -16,9 +16,10 @@ public sealed record AdoptionCategory(string Key, bool Measured, int ActiveUsers
 /// Adoption score (inventory A-082, like Microsoft 365 Adoption Score › People experiences). <paramref name="Score"/> is the mean of the
 /// measured categories' percentages (0–100); <paramref name="People"/> is the enabled members BlueID counts.
 /// </summary>
+/// <param name="Partial">Products with more activity than is read: the score counts too few people.</param>
 public sealed record AdoptionDto(
     string Period, SourceDto<int> People, double? Score, IReadOnlyList<AdoptionCategory> Categories, IReadOnlyList<SourceDto<IReadOnlyList<string>>> Sources,
-    ExperienceDto Experience);
+    ExperienceDto Experience, IReadOnlyList<string> Partial);
 
 /// <summary>
 /// Technology experience (A-082, like Adoption Score › Network connectivity): real-time sessions the products measured and how many were
@@ -98,10 +99,11 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
         }).ToList();
         var scored = categories.Where(c => c.Percent is not null).Select(c => c.Percent!.Value).ToList();
         double? score = scored.Count > 0 ? Math.Round(scored.Average(), 0) : null;
+        var partial = perProduct.Where(p => p.Result is { IsOk: true, Value.Partial: true }).Select(p => p.Product.Name).ToList();
         // Only a complete score of the whole organization is kept: a product that did not answer would make the line jump.
-        if (score is { } value && string.IsNullOrEmpty(r.GroupId) && perProduct.All(p => p.Result.IsOk || p.Result.State == SourceState.NotConfigured || p.Result.ErrorCode == "report_not_found"))
+        if (score is { } value && partial.Count == 0 && string.IsNullOrEmpty(r.GroupId) && perProduct.All(p => p.Result.IsOk || p.Result.State == SourceState.NotConfigured || p.Result.ErrorCode == "report_not_found"))
             await KeepAsync(r.Period, value, categories, ct);
-        return new AdoptionDto(r.Period, SourceDto.From(Systems.BlueId, people), score, categories, sources, Experience(await experienceTask));
+        return new AdoptionDto(r.Period, SourceDto.From(Systems.BlueId, people), score, categories, sources, Experience(await experienceTask), partial);
     }
 
     /// <summary>Remembers the score of the day, once, for the history (docs/11 M-270); rows older than a year go.</summary>
@@ -193,7 +195,8 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
         row.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) && n > 0 ? n : 0;
 
     /// <param name="Active">Per person, the days active in each category; only days above zero.</param>
-    internal sealed record ProductAdoption(IReadOnlyList<string> Categories, IReadOnlyList<(string User, IReadOnlyDictionary<string, long> Days)> Active);
+    /// <param name="Partial">The report goes on past what was read.</param>
+    internal sealed record ProductAdoption(IReadOnlyList<string> Categories, IReadOnlyList<(string User, IReadOnlyDictionary<string, long> Days)> Active, bool Partial);
 
     /// <summary>All pages of the product's <c>adoption</c> report: the categories it measures (its columns) and who was active in each.</summary>
     internal static async Task<SourceResult<ProductAdoption>> ReadAsync(IProductAdmin products, string product, string period, CancellationToken ct)
@@ -216,6 +219,6 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
             cursor = page.Value.NextCursor;
         }
         while (cursor is not null && ++pages < AdoptionRules.MaxPages);
-        return SourceResult<ProductAdoption>.Ok(new ProductAdoption(categories ?? [], activeUsers));
+        return SourceResult<ProductAdoption>.Ok(new ProductAdoption(categories ?? [], activeUsers, cursor is not null));
     }
 }

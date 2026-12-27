@@ -9,6 +9,7 @@ import { auditQuery, useAuditSearch, type AuditEntry, type AuditFilter } from '.
 import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { actionCode, actionName, actionOptions } from '../../lib/auditActions';
+import { detailLabel, detailValue } from '../../lib/auditDetails';
 import { formatDateTime } from '../../lib/format';
 import { toWall, wallRange } from '../../lib/zonedPicker';
 
@@ -149,8 +150,8 @@ function AuditSearch({ me }: { me: Me }) {
             <Fact label={t('audit.col.result')}>{t(`audit.result.${open.result}`, { defaultValue: open.result })}</Fact>
             <Fact label={t('audit.ip')}>{open.ip ?? ''}</Fact>
             {Object.entries(open.details).map(([k, v]) => (
-              <Fact key={k} label={k}>
-                {v}
+              <Fact key={k} label={detailLabel(t, k)}>
+                {detailValue(t, k, v)}
               </Fact>
             ))}
           </Facts>

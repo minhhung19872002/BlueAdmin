@@ -324,8 +324,11 @@ public sealed class AddSupportAttachmentHandler(IBlueAdminDb db, ICurrentAdmin a
         if (!SupportRules.AllowedTypes.Contains(type)) throw AppException.Invalid("file_type_not_allowed", "file");
         var req = await SupportAccess.FindAsync(db, admin, r.Id, r.Operator, ct);
         if (req.Status == SupportStatus.Closed) throw new AppException(409, "support_request_closed");
+        var hash = Convert.ToHexString(SHA256.HashData(r.Content));
+        // Sent again after the answer was lost: the file is there already.
+        if (req.Attachments.FirstOrDefault(a => a.Sha256 == hash && a.FileName == name) is { } same) return new AttachmentDto(same.Id, same.FileName, same.ContentType, same.Size);
         if (req.Attachments.Count >= SupportRules.MaxAttachments) throw AppException.Invalid("too_many_attachments", "file");
-        var meta = new SupportAttachment { FileName = name, ContentType = type, Size = r.Content.Length, Sha256 = Convert.ToHexString(SHA256.HashData(r.Content)) };
+        var meta = new SupportAttachment { FileName = name, ContentType = type, Size = r.Content.Length, Sha256 = hash };
         db.SupportAttachmentBlobs.Add(new SupportAttachmentBlob { Id = meta.Id, RequestId = req.Id, TenantId = req.TenantId, CreatedBy = admin.Sub, Content = r.Content });
         req.Attachments = [.. req.Attachments, meta];
         req.UpdatedAt = clock.UtcNow;

@@ -609,6 +609,8 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
         }
         var id = await CreateAsync();
         var fileId = await AttachAsync(id);
+        (await AttachAsync(id)).Should().Be(fileId, "sent again, it is the same file");
+        (await a.GetJsonAsync<JsonElement>("/api/support/requests/" + id)).GetProperty("attachments").GetArrayLength().Should().Be(1);
         var elsewhere = await AttachAsync(await CreateAsync());
         var refused = await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason = "NoUpdate", attachmentIds = new[] { elsewhere } });
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, "a file of another request is not shown here");

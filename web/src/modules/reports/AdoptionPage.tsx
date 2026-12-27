@@ -22,6 +22,7 @@ import { LineChart } from "../../components/LineChart";
 import { pickerText } from "../../components/Loaded";
 import { ErrorView } from "../../components/Pages";
 import { formatDate, formatNumber } from "../../lib/format";
+import { PartialNotice } from "../../components/PartialNotice";
 import { SourceState } from "../../components/SourceState";
 
 /** Adoption score (A-082, like Microsoft 365 Reports › Adoption Score › People experiences). */
@@ -116,6 +117,7 @@ export function AdoptionPage() {
                 />
               ),
             )}
+          <PartialNotice products={d.partial ?? []} />
           {view === "actions" && <AdoptionActions d={d} />}
           {view === "overview" && (
             <>

@@ -72,7 +72,8 @@ public sealed record SecuritySettingsDto(
     SourceDto<JsonElement> GuestInvitations,
     bool CanEdit,
     SourceDto<JsonElement>? ProfileFields = null,
-    SourceDto<JsonElement>? ProfileCard = null);
+    SourceDto<JsonElement>? ProfileCard = null,
+    SourceDto<JsonElement>? CollaborationGroups = null);
 
 /// <summary>BlueID's tenant policies (contract 1.23, B-03) and the fields BlueAdmin lets an admin change in each.</summary>
 public static class BlueIdPolicies
@@ -92,6 +93,8 @@ public static class BlueIdPolicies
         ["profile-card"] = new HashSet<string>(StringComparer.Ordinal) { "fields" },
         // Contract 1.83 (B-60): who gets new features of the Blue apps early.
         ["release-track"] = new HashSet<string>(StringComparer.Ordinal) { "track", "groupIds" },
+        // Contract 1.89 (B-61): whether guests reach what is in the collaboration groups they belong to.
+        ["collaboration-groups"] = new HashSet<string>(StringComparer.Ordinal) { "guestsMayAccess" },
     };
 }
 
@@ -174,6 +177,9 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
         var profileCard = await Policy("profile-card");
         // A BlueID before contract 1.52 does not have it.
         if (profileCard.State is nameof(SourceState.NotFound) or nameof(SourceState.Unsupported)) profileCard = SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-44");
+        var collaborationGroups = await Policy("collaboration-groups");
+        // A BlueID before contract 1.89 does not have it.
+        if (collaborationGroups.State is nameof(SourceState.NotFound) or nameof(SourceState.Unsupported)) collaborationGroups = SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-61");
         var perProduct = await Task.WhenAll(products.Products.Select(async p =>
         {
             var doc = await products.GetSettingsAsync(p.Key, ct);
@@ -186,7 +192,8 @@ public sealed class GetSecuritySettingsHandler(IProductAdmin products, IBlueIdAd
             guestInvitations,
             admin.Has(Permission.SecuritySettingsWrite),
             profileFields,
-            profileCard);
+            profileCard,
+            collaborationGroups);
     }
 }
 

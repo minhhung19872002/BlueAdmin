@@ -115,6 +115,9 @@ public sealed class FakeGroup
     /// <summary>Contract 1.84: collaboration groups only.</summary>
     public bool AllowGuests { get; set; }
 
+    /// <summary>The organization's setting (contract 1.89), written to its groups when it is saved.</summary>
+    public bool GuestAccess { get; set; } = true;
+
     /// <summary>Contract 1.86: made to hold admin roles, and those it holds.</summary>
     public bool RoleAssignable { get; set; }
     public List<string> AdminRoles { get; } = [];

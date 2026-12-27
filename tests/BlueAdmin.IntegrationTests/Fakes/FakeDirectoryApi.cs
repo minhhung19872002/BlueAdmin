@@ -95,7 +95,7 @@ internal static class FakeDirectoryApi
     {
         id = g.Id, displayName = g.DisplayName, description = g.Description, mail = g.Mail, type = g.Type, membership = g.Membership,
         addresses = g.Mail is null ? [] : g.Aliases.Select(a => new { address = a, type = "ALIAS" }).Prepend(new { address = g.Mail, type = "PRIMARY" }).ToArray(),
-        dynamicRule = g.DynamicRule, visibility = g.Visibility, orgUnitId = g.OrgUnitId, allowGuests = g.Type == "COLLABORATION" ? g.AllowGuests : (bool?)null, isAssignableToRole = g.RoleAssignable, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
+        dynamicRule = g.DynamicRule, visibility = g.Visibility, orgUnitId = g.OrgUnitId, allowGuests = g.Type == "COLLABORATION" ? g.AllowGuests : (bool?)null, guestAccess = g.Type == "COLLABORATION" ? g.GuestAccess : (bool?)null, isAssignableToRole = g.RoleAssignable, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
     };
 
     internal static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter<FakeUser>.Parse(filter, attr => attr switch

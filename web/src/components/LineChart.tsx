@@ -40,7 +40,10 @@ export function LineChart({ title, x, series, locale, formatX, unit }: { title: 
   const ticks = [0, top / 2, top];
   const path = (vals: (number | null)[]) =>
     vals.map((v, i) => (v === null ? null : `${i === 0 || vals[i - 1] === null ? 'M' : 'L'}${px(i).toFixed(1)},${py(v).toFixed(1)}`)).filter(Boolean).join(' ');
-  const labelIdx = [0, Math.floor((x.length - 1) / 2), x.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  const thirds = [0, Math.floor((x.length - 1) / 2), x.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  // The date in the middle is left out where the three do not fit side by side, at the same width a character.
+  const thirdsRoom = thirds.reduce((sum, i) => sum + formatX(x[i]).length * 7 + 8, 0);
+  const labelIdx = thirdsRoom > W - PAD.left - PAD.right ? thirds.filter((i) => i === 0 || i === x.length - 1) : thirds;
   // End labels of lines that finish close together are moved apart, in the order of the lines.
   const ends = series
     .map((s, i) => ({ i, last: s.values.map((v, j) => (v === null ? -1 : j)).reduce((a, b) => Math.max(a, b), -1) }))

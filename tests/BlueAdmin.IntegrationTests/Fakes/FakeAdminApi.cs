@@ -802,7 +802,7 @@ internal static class FakeAdminApi
             var memberId = user ?? b.GetProperty("groupId").GetString()!;
             if (user is not null && blueId.Data.Users.TryGetValue(user, out var person) && !InUnits(c!, person)) return Fail(404, "user_not_found");
             if (g.Type == "COLLABORATION" && user is null) return Fail(422, "group_nesting_not_allowed");
-            if (g.Type == "COLLABORATION" && !g.AllowGuests && blueId.Data.Users.TryGetValue(memberId, out var guest) && guest.AccountType == "GUEST") return Fail(422, "group_guests_not_allowed");
+            if (g.Type == "COLLABORATION" && (!g.AllowGuests || !g.GuestAccess) && blueId.Data.Users.TryGetValue(memberId, out var guest) && guest.AccountType == "GUEST") return Fail(422, "group_guests_not_allowed");
             if (g.Members.Any(m => m.Id == memberId)) return Fail(409, "member_exists");
             g.Members.Add((user is null ? "group" : "user", memberId));
             return Ok(new { });
@@ -1257,6 +1257,8 @@ internal static class FakeAdminApi
             // Contract 1.52: null fields is BlueID's usual list.
             "license-requests" => new() { ["ownProcess"] = false, ["message"] = null, ["url"] = null },
             "profile-card" => new() { ["fields"] = null },
+            // Contract 1.89 default: guests reach the collaboration groups they belong to.
+            "collaboration-groups" => new() { ["guestsMayAccess"] = true },
             // Contract 1.83 default: nobody early.
             "release-track" => new() { ["track"] = "STANDARD", ["groupIds"] = new System.Text.Json.Nodes.JsonArray() },
             "profile-fields" => new() { ["pronouns"] = false, ["namePronunciation"] = false },
@@ -1268,12 +1270,13 @@ internal static class FakeAdminApi
             },
             _ => new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() },
         });
-        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations", "license-auto-claim", "profile-fields", "release-track" })
+        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations", "license-auto-claim", "profile-fields", "release-track", "collaboration-groups" })
         {
             a.MapGet("/policies/" + kind, async (HttpContext ctx) =>
             {
                 var (c, err) = await AuthAsync(ctx, blueId, [.. Security, "GLOBAL_READER"]);
                 if (c is null) return err!;
+                if (kind == "collaboration-groups" && blueId.NoCollaborationGroups) return Results.NotFound();
                 return Ok(PolicyOf(c.Tid, kind).DeepClone());
             });
             a.MapPut("/policies/" + kind, async (HttpContext ctx) =>
@@ -1283,6 +1286,7 @@ internal static class FakeAdminApi
                 var body = System.Text.Json.Nodes.JsonNode.Parse((await ReadAsync(ctx)).GetRawText())!.AsObject();
                 if (kind == "password" && (body["minLength"]?.GetValue<int>() ?? 0) < 8) return Fail(400, "validation_failed", "minLength");
                 if (kind == "mfa" && body["rememberDeviceDays"]?.GetValue<int>() is < 0 or > 90) return Fail(400, "validation_failed", "rememberDeviceDays");
+                if (kind == "collaboration-groups" && body["guestsMayAccess"] is null) return Fail(400, "policy_value_invalid", "guestsMayAccess");
                 if (kind == "guest-invitations")
                 {
                     var mode = body["domainMode"]?.GetValue<string>() ?? PolicyOf(c.Tid, kind)["domainMode"]!.GetValue<string>();
@@ -1322,6 +1326,10 @@ internal static class FakeAdminApi
                     if ((body["enabled"]?.GetValue<bool>() ?? true) && methods == 0) return Fail(400, "policy_value_invalid", "emailMethods");
                     if (body["appliesTo"]?.GetValue<string>() == "GROUPS" && groups.Count is 0 or > 20) return Fail(400, "policy_value_invalid", "groupIds");
                     if (groups.Any(g => !blueId.Data.Groups.TryGetValue(g, out var grp) || grp.TenantId != c.Tid)) return Fail(400, "group_not_found", "groupIds");
+                }
+                if (kind == "collaboration-groups")
+                {
+                    foreach (var g in blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid)) g.GuestAccess = body["guestsMayAccess"]!.GetValue<bool>();
                 }
                 var policy = PolicyOf(c.Tid, kind);
                 if (kind == "profile-fields")

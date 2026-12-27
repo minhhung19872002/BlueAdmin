@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAdoptionCategory, useAdoptionHistory, type AdoptionBreakdown, type AdoptionCategoryDetails, type AdoptionGroup } from "../../api/insights";
 import { LineChart } from "../../components/LineChart";
 import { ErrorView } from "../../components/Pages";
+import { PartialNotice } from "../../components/PartialNotice";
 import { SourceState } from "../../components/SourceState";
 import { adoptionActions } from "../../lib/adoptionActions";
 import { formatDate, formatNumber } from "../../lib/format";
@@ -44,6 +45,7 @@ export function AdoptionCategoryPage() {
       {d && (
         <Space orientation="vertical" className="ba-full" size="large">
           <SourceState result={d.people} systemName="BlueID" onRetry={retry} />
+          <PartialNotice products={d.products.filter((p) => p.partial).map((p) => p.name)} />
           {d.products
             .filter((p) => !p.data.ok && p.data.code !== "report_not_found")
             .map((p) => (

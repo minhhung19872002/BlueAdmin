@@ -1124,6 +1124,31 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             Parse((await Call("GET", "/api/groups/" + team)).Text).GetProperty("group").GetProperty("allowGuests").GetBoolean().Should().BeTrue();
             (await Call("GET", $"/api/groups/{team}/parts")).Status.Should().Be(200);
 
+            // Guests in every collaboration group (B-61, contract 1.89).
+            var everyGroup = Parse((await Call("GET", "/api/settings/security")).Text).GetProperty("collaborationGroups");
+            everyGroup.GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/collaboration-groups (1.89)");
+            var mayAccess = everyGroup.GetProperty("value").GetProperty("guestsMayAccess").GetBoolean();
+            async Task GuestsAsync(bool on)
+            {
+                if (on == Parse((await Call("GET", "/api/settings/security")).Text).GetProperty("collaborationGroups").GetProperty("value").GetProperty("guestsMayAccess").GetBoolean()) return;
+                var (status, text) = await Call("PUT", "/api/settings/security/blueid/collaboration-groups", new { values = new { guestsMayAccess = on } });
+                status.Should().Be(200, text);
+            }
+            try
+            {
+                foreach (var on in new[] { false, true })
+                {
+                    await GuestsAsync(on);
+                    var now = Parse((await Call("GET", "/api/groups/" + team)).Text).GetProperty("group");
+                    now.GetProperty("guestAccess").GetBoolean().Should().Be(on);
+                    now.GetProperty("allowGuests").GetBoolean().Should().BeTrue("the group keeps its own setting");
+                }
+            }
+            finally
+            {
+                await GuestsAsync(mayAccess);
+            }
+
             // Group that holds an admin role (B-57); the signed-in global admin is its member, so nobody gains anything.
             var holders = await MakeAsync(new { displayName = "BlueAdmin holders " + tag, type = "SECURITY", membership = "ASSIGNED", isAssignableToRole = true });
             made.Add(holders);

@@ -7,6 +7,7 @@ import type { Me } from '../../api/me';
 import { activeUserDetailsCsvUrl, useActiveUserDetails, type ActiveUserRow } from '../../api/insights';
 import { ExportButton } from '../../components/ExportButton';
 import { ErrorView } from '../../components/Pages';
+import { PartialNotice } from '../../components/PartialNotice';
 import { SourceState } from '../../components/SourceState';
 import { keep, readHidden } from '../../lib/hiddenColumns';
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format';
@@ -105,6 +106,7 @@ export function ActiveUserDetails({ me, period }: { me: Me; period: string }) {
               <Button icon={<SettingOutlined />}>{t('reports.columns')}</Button>
             </Popover>
           </Space>
+          <PartialNotice products={d.products.filter((p) => p.partial).map((p) => p.name)} />
           {d.truncated && <Alert type="info" showIcon title={t('reports.details.truncated', { count: d.people.value?.length ?? 0 })} />}
           <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('reports.details.title')}>
             <Table<ActiveUserRow> size="small" rowKey="id" loading={q.isFetching} dataSource={d.people.value ?? []} columns={columns} pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }} />

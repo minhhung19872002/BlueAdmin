@@ -254,7 +254,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                       </Fact>
                       {d.group.visibility && <Fact label={t('groups.col.visibility')}>{t(`groups.visibility.${d.group.visibility}`, { defaultValue: d.group.visibility })}</Fact>}
                       {d.group.isAssignableToRole && <Fact label={t('groups.forRoles')}>{t('groups.forRolesFact')}</Fact>}
-                      {d.group.allowGuests != null && <Fact label={t('groups.guests')}>{t(d.group.allowGuests ? 'groups.guestsOn' : 'groups.guestsOff')}</Fact>}
+                      {d.group.allowGuests != null && <Fact label={t('groups.guests')}>{t(d.group.guestAccess === false ? 'groups.guestsOrgOff' : d.group.allowGuests ? 'groups.guestsOn' : 'groups.guestsOff')}</Fact>}
                       {d.orgUnitName && <Fact label={t('groups.unit')}>{d.orgUnitName}</Fact>}
                       {d.group.createdAt && <Fact label={t('users.col.createdAt')}>{formatDateTime(d.group.createdAt, me.locale, me.timeZone)}</Fact>}
                       <Fact wide label={t('groups.description')}>{d.group.description || t('common.none')}</Fact>

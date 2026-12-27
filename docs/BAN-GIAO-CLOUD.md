@@ -105,10 +105,9 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 
 ## Biết mà chưa sửa
 
-- Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người mà không báo; thao tác hàng loạt lưu cả danh sách sau mỗi mục.
-- Chi tiết nhật ký còn hiện mã thô (`kind`, `MAIL`). Chưa kiểm ngôn ngữ ở hộp thoại mở từ hộp thoại khác, các bước sau của trình hướng dẫn, email.
+- Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người (từ 2026-12-27 trang báo rõ là đếm thiếu). Thao tác hàng loạt lưu cả danh sách sau mỗi mục: giữ như vậy, tối đa 500 mục và nhờ thế máy tắt giữa chừng vẫn biết mục nào đã xong.
+- Chi tiết nhật ký: tên trường và tên dịch vụ đã có chữ (2026-12-27); giá trị khác giữ như lúc ghi.
 - Vai trò bị gỡ ở BlueID mất hiệu lực ngay khi có sự kiện của BlueID 1.85 (B-56); BlueID bản thật trước 1.85 thì vẫn tới 12 giờ.
-- Ô ứng dụng đang gõ mất nếu trang tải lại sau khi người khác sửa; tệp đính kèm gửi lại sau khi mất trả lời thì có hai bản.
 - Khoá PEM đúng dạng nhưng chưa đăng ký ở BlueID vẫn qua `upgrade.sh check`; ảnh và bản sao lưu cũ không tự dọn.
 
 ## Chờ bên khác (không làm giả)
@@ -117,9 +116,9 @@ Chi tiết, ví dụ JSON và mã lỗi ở `docs/yeu-cau/`.
 
 | Chờ ai | Chờ gì |
 |---|---|
-| BlueID | B-53 đến B-56; lọc nhóm không có chủ và người thiếu giấy phép |
+| BlueID | B-53 đến B-56; B-61 (bản 1.89 lên dev để thử cùng); lọc nhóm không có chủ và người thiếu giấy phép |
 | BlueMail | P-MAIL-19 đến 25 **đã có trong `main` của họ** (đọc ở `8312462`), thiếu phần di động ở 20 và 24: cần chạy cùng nhau |
-| BlueChat | P-CHAT-20, 21, 23, 24 **đạt khi thử cùng bản dev** (2026-12-27), còn 22 và 25 |
+| BlueChat | P-CHAT-20, 21, 23, 24 **đạt khi thử cùng bản dev** (2026-12-27); 22 Chat tự thử ở `AdminCenterTests` (đặt `BC_RECORDING_DEPLOYED=false`), không thử cùng được vì bản dev có máy ghi; còn 25 |
 | BlueDrive | P-DRIVE-19 đến 24 **đạt khi thử cùng bản dev** (2026-12-27), chờ Hung duyệt PR 85, 86 ở BlueDrive; P-DRIVE-25 |
 | BlueOffice | P-OFFICE-15 (chưa có `/blueadmin/v1/addins`), 16, 17; 14 đã có trong `main` của họ |
 | Nhà cung cấp thanh toán (D17) | hoá đơn thật, thư hoá đơn kèm tệp |

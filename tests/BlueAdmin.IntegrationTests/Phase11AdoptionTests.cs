@@ -42,6 +42,30 @@ public sealed class Phase11AdoptionTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task Says_which_product_has_more_activity_than_is_read_and_keeps_no_such_score()
+    {
+        // The product gives two people a page (contract 10.2) and a hundred pages are read.
+        var tid = BlueAdminFixture.TenantA;
+        fx.Mail.Adoption[tid] = (["communication"], Enumerable.Range(0, 205).ToDictionary(i => "many" + i.ToString("D3"), _ => new Dictionary<string, int> { ["communication"] = 1 }));
+        fx.Chat.Adoption[tid] = (["communication"], new() { ["one"] = new() { ["communication"] = 1 } });
+        try
+        {
+            using var a = await fx.SignInAsync(fx.GlobalAdmin);
+            var d = await a.GetJsonAsync<JsonElement>("/api/reports/adoption?period=D7");
+            d.GetProperty("partial").EnumerateArray().Select(x => x.GetString()).Should().Equal("BlueMail");
+            var category = await a.GetJsonAsync<JsonElement>("/api/reports/adoption/communication?period=D7");
+            category.GetProperty("products").EnumerateArray().Where(p => p.GetProperty("partial").GetBoolean()).Select(p => p.GetProperty("product").GetString()).Should().Equal("MAIL");
+            var people = await a.GetJsonAsync<JsonElement>("/api/reports/active-users/details?period=D7");
+            people.GetProperty("products").EnumerateArray().Where(p => p.GetProperty("partial").GetBoolean()).Select(p => p.GetProperty("product").GetString()).Should().Equal("MAIL");
+        }
+        finally
+        {
+            fx.Mail.Adoption.TryRemove(tid, out _);
+            fx.Chat.Adoption.TryRemove(tid, out _);
+        }
+    }
+
+    [Fact]
     public async Task A_category_shows_products_frequency_and_groups_of_ten_or_more()
     {
         // docs/11 M-271. A department under ten people is left out, only counted.

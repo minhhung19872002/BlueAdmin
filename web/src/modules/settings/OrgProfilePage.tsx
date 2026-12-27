@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { App, Button, Card, Input, Space, Spin, Switch, Table, Typography } from 'antd';
+import { useState } from 'react';
+import { Alert, App, Button, Card, Input, Space, Spin, Switch, Table, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useOrgProfile, useSaveOrgPrefs, type Tile } from '../../api/products';
@@ -15,6 +15,7 @@ import { ApiError } from '../../api/client';
 import { useUnsaved } from '../../lib/unsavedForms';
 import { NotificationSenderCard } from './NotificationSender';
 import { OrgThemesCard } from './OrgThemes';
+import { sameTiles, useTiles } from './useTiles';
 
 /** Organization profile (spec 6.7): BlueID tenant data, custom launcher tiles and report privacy (BlueAdmin's own data). */
 export function OrgProfilePage() {
@@ -22,14 +23,9 @@ export function OrgProfilePage() {
   const { message } = App.useApp();
   const profile = useOrgProfile();
   const save = useSaveOrgPrefs();
-  const [tiles, setTiles] = useState<Tile[]>([]);
   const [editing, setEditing] = useState(false);
   const d = profile.data;
-  // Only when the tiles themselves changed: saving another setting must not undo tiles not saved yet.
-  const savedTiles = d?.tiles;
-  useEffect(() => {
-    if (savedTiles) setTiles(savedTiles);
-  }, [savedTiles]);
+  const tiles = useTiles(d?.tiles);
   if (profile.isPending) return <Spin />;
   if (profile.isError) return <ErrorView error={profile.error} onRetry={() => void profile.refetch()} />;
   const tenant = d!.tenant;
@@ -115,8 +111,8 @@ export function OrgProfilePage() {
       key: 'tiles',
       title: t('settings.profile.tiles'),
       description: t('settings.desc.tiles'),
-      content: <TilesCard tiles={tiles} saved={d!.tiles} version={d!.tilesVersion} canEdit={d!.canEdit} onChange={setTiles} />,
-      onClosed: () => setTiles(d!.tiles),
+      content: <TilesCard edited={tiles} saved={d!.tiles} version={d!.tilesVersion} canEdit={d!.canEdit} onRefresh={() => void profile.refetch()} />,
+      onClosed: () => tiles.reset(d!.tiles),
     },
     {
       key: 'reportPrivacy',
@@ -194,17 +190,19 @@ export function OrgProfilePage() {
 }
 
 /** Links of the organization in the app launcher; what the server refuses shows under the tile's own field. */
-function TilesCard({ tiles, saved, version, canEdit, onChange }: { tiles: Tile[]; saved: Tile[]; version?: string; canEdit: boolean; onChange: (tiles: Tile[]) => void }) {
+function TilesCard({ edited, saved, version, canEdit, onRefresh }: { edited: ReturnType<typeof useTiles>; saved: Tile[]; version?: string; canEdit: boolean; onRefresh: () => void }) {
+  const { tiles } = edited;
   const { t } = useTranslation();
   const { message } = App.useApp();
   const save = useSaveOrgPrefs();
   const [refused, setRefused] = useState<{ field: string; text: string } | null>(null);
-  useUnsaved(canEdit && JSON.stringify(tiles) !== JSON.stringify(saved));
+  useUnsaved(canEdit && !sameTiles(tiles, saved));
   const change = (next: Tile[]) => {
     setRefused(null);
-    onChange(next);
+    edited.change(next);
   };
-  const submit = () =>
+  const submit = () => {
+    edited.sending(tiles);
     void save.mutateAsync({ tiles, version }).then(
       () => {
         setRefused(null);
@@ -214,8 +212,12 @@ function TilesCard({ tiles, saved, version, canEdit, onChange }: { tiles: Tile[]
         const field = e instanceof ApiError ? e.field : undefined;
         if (field && /^tiles\[\d+\]\.(name|url)$/.test(field)) setRefused({ field, text: errorText(t, e) });
         else void message.error(errorText(t, e));
+        edited.sending(null);
+        // Another admin saved first: get their tiles, what is typed here stays.
+        if (e instanceof ApiError && (e.status === 409 || e.status === 412)) onRefresh();
       },
     );
+  };
   const input = (r: Tile & { index: number }, key: 'name' | 'url') => {
     const field = `tiles[${r.index}].${key}`;
     const error = refused?.field === field ? refused.text : null;
@@ -242,6 +244,26 @@ function TilesCard({ tiles, saved, version, canEdit, onChange }: { tiles: Tile[]
   return (
     <Card>
       <Typography.Paragraph type="secondary">{t('settings.profile.tilesHelp')}</Typography.Paragraph>
+      {edited.changed && (
+        <Alert
+          role="status"
+          type="warning"
+          showIcon
+          className="ba-gap"
+          title={t('settings.profile.tilesChanged')}
+          description={t('settings.profile.tilesChangedHelp')}
+          action={
+            <Button
+              onClick={() => {
+                setRefused(null);
+                edited.reset(saved);
+              }}
+            >
+              {t('settings.profile.tilesShowSaved')}
+            </Button>
+          }
+        />
+      )}
       <div className="ba-table-scroll" tabIndex={0} role="region" aria-label={t('common.table')}>
         <Table<Tile & { index: number }>
           rowKey="index"

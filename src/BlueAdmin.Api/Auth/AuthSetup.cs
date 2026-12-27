@@ -35,11 +35,8 @@ public static class AuthSetup
     public static IServiceCollection AddBlueAdminAuth(this IServiceCollection services, BlueAdminOptions options)
     {
         var bid = options.BlueId;
-        services.AddAuthentication(o =>
-            {
-                o.DefaultScheme = AutoScheme;
-                o.DefaultChallengeScheme = OidcScheme;
-            })
+        // No scheme for challenges: a call to /api without a session gets 401; only /signin sends the browser to BlueID.
+        services.AddAuthentication(AutoScheme)
             .AddPolicyScheme(AutoScheme, "Cookie or BlueID bearer", o =>
                 o.ForwardDefaultSelector = ctx => BearerOf(ctx.Request) is null ? CookieAuthenticationDefaults.AuthenticationScheme : BlueIdDefaults.Scheme)
             .AddCookie(o =>

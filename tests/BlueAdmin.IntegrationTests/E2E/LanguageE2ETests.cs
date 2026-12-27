@@ -207,6 +207,36 @@ public sealed class LanguageE2ETests(E2EFixture fx)
         found.Select(f => f.Key + "   <- " + f.Value).Order(StringComparer.Ordinal).Should().BeEmpty($"every page is in one language ({lang})");
     }
 
+    /// <summary>What the panels and dialogs of the pages open in turn: a second dialog, a question, a menu. Writes are refused as above.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("vi")]
+    public async Task No_dialog_opened_from_another_mixes_languages(string lang)
+    {
+        var found = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        var opened = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
+        var page = await SignInAsync(Seed("GLOBAL_ADMIN"), lang);
+        try
+        {
+            var group = fx.BlueId.Data.Groups.Values.First(g => g.TenantId == Tenant).Id;
+            var user = fx.BlueId.Data.Users.Values.First(u => u.TenantId == Tenant && u.AdminRoles.Count == 0 && u.DeletedAt is null).Id;
+            await RefuseWritesAsync(page);
+            // Panels open from their own address; the dialogs come from their buttons.
+            foreach (var path in new[] { "/users/" + user, "/groups/" + group })
+            {
+                await OpenAsync(page, path);
+                await page.Locator(".ant-drawer-open:visible").First.WaitForAsync(new() { Timeout = 20_000 });
+                await InnerButtonsAsync(page, path, opened, found);
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+        _nested.Should().BeGreaterThan(3, "the check is worth something only when dialogs open dialogs");
+        found.Select(f => f.Key + "   <- " + f.Value).Order(StringComparer.Ordinal).Should().BeEmpty($"every dialog is in one language ({lang})");
+    }
+
     /// <summary>The later steps of the wizards, which open only after the one before is filled in, up to the page that says it is done.</summary>
     [Theory]
     [InlineData("en")]
@@ -259,7 +289,7 @@ public sealed class LanguageE2ETests(E2EFixture fx)
             person.OrgUnitId = unit.Id;
             data.AddUser(Tenant, "guest@zorblatt.test", "Quillon Guss").AccountType = "GUEST";
             data.AddUser(Tenant, "gone@zorblatt.test", "Quillon Gorm").DeletedAt = DateTimeOffset.UtcNow.AddDays(-1);
-            data.AddGroup(Tenant, "Zorblatt Alfa").Members.Add(("USER", person.Id));
+            data.AddGroup(Tenant, "Zorblatt Alfa").Members.Add(("user", person.Id));
             data.AddGroup(Tenant, "Zorblatt Delta", "MICROSOFT365");
             data.AddSignIn(person, DateTimeOffset.UtcNow.AddHours(-1));
             data.AddSignIn(person, DateTimeOffset.UtcNow.AddHours(-2), "FAILURE", "invalid_password");
@@ -437,6 +467,45 @@ public sealed class LanguageE2ETests(E2EFixture fx)
             }
         }
     }
+
+    /// <summary>The buttons of the open panel, tab by tab; the page is opened again whenever one of them led away or left something open.</summary>
+    private async Task InnerButtonsAsync(IPage page, string path, ConcurrentDictionary<string, bool> opened, ConcurrentDictionary<string, string> found)
+    {
+        const string box = ".ant-drawer-open";
+        const string layers = ":is(.ant-modal-wrap, .ant-drawer-open, .ant-popover, .ant-dropdown):visible";
+        await ScanAsync(page, path, found);
+        var tabs = (await page.EvaluateAsync<string[]>(ControlsScript, box)).Where(n => n.StartsWith("tab:", StringComparison.Ordinal)).ToList();
+        foreach (var tab in tabs.Count == 0 ? [""] : tabs)
+        {
+            var fresh = false;
+            async Task<bool> ShowAsync()
+            {
+                await OpenAsync(page, path);
+                await page.Locator(".ant-drawer-open:visible").First.WaitForAsync(new() { Timeout = 20_000 });
+                if (tab.Length > 0 && !await ClickAsync(page, box, tab)) return false;
+                await ScanAsync(page, $"{path} > {tab}", found);
+                return true;
+            }
+            if (!await ShowAsync()) continue;
+            fresh = true;
+            var depth = await page.Locator(layers).CountAsync();
+            foreach (var inner in (await page.EvaluateAsync<string[]>(ControlsScript, box)).Where(n => n.StartsWith("button:", StringComparison.Ordinal) && !Closing.Contains(n["button:".Length..])))
+            {
+                if (!opened.TryAdd(path.Split('/')[1] + " > " + inner, true)) continue;
+                if (!fresh && !await ShowAsync()) break;
+                if (!await ClickAsync(page, box, inner)) continue;
+                await ScanAsync(page, $"{path} > {tab} > {inner}", found);
+                if (await page.Locator(layers).CountAsync() > depth) Interlocked.Increment(ref _nested);
+                await page.Keyboard.PressAsync("Escape");
+                await page.WaitForTimeoutAsync(350); // the closing animation
+                fresh = await page.Locator(layers).CountAsync() == depth && new Uri(page.Url).PathAndQuery == path;
+            }
+        }
+    }
+
+    private static readonly HashSet<string> Closing = new(StringComparer.Ordinal) { "", "Close", "Đóng", "Cancel", "Huỷ" };
+
+    private int _nested;
 
     private static async Task<bool> ClickAsync(IPage page, string box, string name)
     {

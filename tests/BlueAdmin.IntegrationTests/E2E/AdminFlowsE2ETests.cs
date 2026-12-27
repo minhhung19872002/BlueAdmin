@@ -4366,7 +4366,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await dialog.GetByRole(AriaRole.Radio, new() { Name = "Show pinned" }).CheckAsync();
         await AssertAccessibleAsync(page, "customize navigation");
         await dialog.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "Show all" }).WaitForAsync(new() { Timeout = 20_000 });
+        // "Show all" is there before the pins are saved too.
+        await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Contacts" }).WaitForAsync(new() { Timeout = 20_000 });
         (await nav.GetByRole(AriaRole.Menuitem).AllInnerTextsAsync()).Select(x => x.Trim()).Should().Equal("Home", "Contacts", "Sites");
         await page.GetByRole(AriaRole.Button, new() { Name = "Show all" }).ClickAsync();
         await nav.GetByRole(AriaRole.Menuitem, new() { Name = "Users" }).WaitForAsync(new() { Timeout = 20_000 });

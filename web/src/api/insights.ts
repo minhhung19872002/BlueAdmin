@@ -123,7 +123,7 @@ export interface ActiveUserDetails {
   activityOff: boolean;
   people: Source<ActiveUserRow[]>;
   truncated: boolean;
-  products: { product: string; name: string; data: Source<boolean>; hasLastDay: boolean }[];
+  products: { product: string; name: string; data: Source<boolean>; hasLastDay: boolean; partial?: boolean }[];
 }
 
 /** Active users by person (docs/11 M-251). */
@@ -267,6 +267,8 @@ export interface Adoption {
   categories: AdoptionCategory[];
   sources: Source<string[]>[];
   experience: AdoptionExperience;
+  /** Products with more activity than is read. */
+  partial?: string[];
 }
 
 /** The organization's score per day (docs/11 M-270), oldest first; days nobody opened the score are missing. */
@@ -309,7 +311,7 @@ export interface AdoptionCategoryDetails {
   people: Source<number>;
   activeUsers: number;
   percent: number | null;
-  products: { product: string; name: string; data: Source<boolean>; measured: boolean; activeUsers: number; percent: number | null }[];
+  products: { product: string; name: string; data: Source<boolean>; measured: boolean; activeUsers: number; percent: number | null; partial?: boolean }[];
   frequency: { from: number; to: number; people: number }[];
   groups: Source<AdoptionBreakdown[]>;
   tooManyPeople: boolean;

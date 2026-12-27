@@ -71,6 +71,7 @@ export interface SecuritySettings {
   guestInvitations: Source<Record<string, unknown>>;
   profileFields: Source<Record<string, unknown>> | null;
   profileCard: Source<ProfileCardPolicy> | null;
+  collaborationGroups?: Source<Record<string, unknown>> | null;
   products: ProductSettings[];
   canEdit: boolean;
 }

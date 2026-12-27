@@ -208,3 +208,12 @@ it('a chart shows a day that stands alone, and says when there is nothing', () =
   rerender(draw([null, null, null]));
   expect(screen.getByText('Use: no data')).toBeTruthy();
 });
+
+it('a chart leaves out the date in the middle when three do not fit side by side', () => {
+  const draw = (length: number) => <LineChart title="Use" x={['a', 'b', 'c']} series={[{ key: 's', label: 'S', values: [1, 2, 3] }]} locale="en" formatX={(v) => v.repeat(length)} />;
+  const dates = (box: HTMLElement) => [...box.querySelectorAll('svg text')].map((el) => el.textContent![0]).filter((c) => 'abc'.includes(c!));
+  const { container, rerender } = render(draw(6));
+  expect(dates(container)).toEqual(['a', 'b', 'c']);
+  rerender(draw(40));
+  expect(dates(container)).toEqual(['a', 'c']);
+});

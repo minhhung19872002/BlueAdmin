@@ -11,6 +11,7 @@ import { SettingsList, type Setting } from '../../components/SettingsList';
 import { OrgSettingsHeader } from './OrgSettingsHeader';
 import { ErrorView } from '../../components/Pages';
 import { IdleTimeoutCard } from './IdleTimeoutCard';
+import { CollaborationGuestsForm } from './CollaborationGuestsForm';
 import { GuestInvitationsForm } from './GuestInvitationsForm';
 import { ProfileCardForm } from './ProfileCardForm';
 import { ProfileFieldsForm } from './ProfileFieldsForm';
@@ -62,6 +63,21 @@ export function SecurityPage({ me }: { me: Me }) {
           <SourceState result={d.guestInvitations} systemName={t('systems.ID')} onRetry={retry} />
         ),
     },
+    ...(d.collaborationGroups
+      ? [
+          {
+            key: 'groupGuests',
+            title: t('settings.security.groupGuests.title'),
+            description: desc('groupGuests'),
+            content:
+              d.collaborationGroups.ok && d.collaborationGroups.value ? (
+                <CollaborationGuestsForm policy={d.collaborationGroups.value} canEdit={d.canEdit} />
+              ) : (
+                <SourceState result={d.collaborationGroups} systemName={t('systems.ID')} onRetry={retry} />
+              ),
+          },
+        ]
+      : []),
     ...(d.profileFields
       ? [
           {

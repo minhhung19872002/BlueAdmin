@@ -9,6 +9,7 @@ import '../i18n';
 import { changedValues, untouchedValues } from '../lib/savedValues';
 import { NetworkPage } from '../modules/health/NetworkPage';
 import { CrossTenantPage } from '../modules/settings/CrossTenantPage';
+import { CollaborationGuestsForm } from '../modules/settings/CollaborationGuestsForm';
 import { GuestInvitationsForm } from '../modules/settings/GuestInvitationsForm';
 import { IntegratedAppsPage } from '../modules/settings/IntegratedAppsPage';
 import { EditOrgModal } from '../modules/settings/OrgForms';
@@ -101,6 +102,15 @@ describe('a settings form saves only what changed', () => {
     click('Save');
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]!.body).toEqual({ values: { ownersMayInvite: true } });
+  }, 30_000);
+
+  it('guests kept out of collaboration groups for the whole organization', async () => {
+    const writes = serve({ 'PUT /api/settings/security/blueid/collaboration-groups': () => json({}) });
+    show(<CollaborationGuestsForm policy={{ guestsMayAccess: true }} canEdit />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Guests can use what is in the collaboration groups they belong to' }));
+    click('Save');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]!.body).toEqual({ values: { guestsMayAccess: false } });
   }, 30_000);
 });
 

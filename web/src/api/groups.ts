@@ -17,6 +17,8 @@ export interface Group {
   orgUnitId?: string | null;
   /** Collaboration groups only: guests may be added (BlueID contract 1.84). */
   allowGuests?: boolean | null;
+  /** The organization lets guests reach what is in collaboration groups (contract 1.89), whatever allowGuests says; missing means yes. */
+  guestAccess?: boolean | null;
   /** Made to hold admin roles (BlueID contract 1.86). */
   isAssignableToRole?: boolean;
   dynamicRule?: string | null;
