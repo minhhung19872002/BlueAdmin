@@ -14,7 +14,7 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 - [x] M-271: đối chiếu lại từng trang chi tiết của Adoption Score, bổ sung phần dữ liệu hiện có cho phép.
 - [x] M-245: đối chiếu lại trang Setup, thêm các bước tính được từ nguồn hiện có.
 - [x] M-063: gửi thông tin đăng nhập qua thư, **không kèm mật khẩu**.
-- [ ] M-020: vá phần ngôn ngữ chưa kiểm (thư gửi đi đã xong; còn bước sau của trình hướng dẫn), rồi thêm ngôn ngữ theo danh sách Hung chọn (3.554 chuỗi mỗi ngôn ngữ).
+- [ ] M-020: vá phần ngôn ngữ chưa kiểm (thư gửi đi đã xong; các bước của trình hướng dẫn đạt 2026-12-27), rồi thêm ngôn ngữ theo danh sách Hung chọn (3.554 chuỗi mỗi ngôn ngữ).
 - [x] Khác biệt nhỏ ghi ở `BAN-GIAO-CLOUD.md`: bộ chọn kỳ báo cáo, trình tự thêm tên miền.
 
 ## Đợt 2 — Cần sản phẩm khác làm phần của họ
