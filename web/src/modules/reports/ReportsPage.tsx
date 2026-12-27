@@ -13,11 +13,14 @@ import { SourceState } from '../../components/SourceState';
 import { signInFailure } from '../../lib/signInFailure';
 import { keep, readHiddenByReport } from '../../lib/hiddenColumns';
 import { ActiveUserDetails } from './ActiveUserDetails';
+import { GroupActivity } from './GroupActivity';
 import { formatBytes, formatDate, formatDateTime, formatNumber } from '../../lib/format';
 
 const periods = ['D7', 'D30', 'D90', 'D180'];
 /** BlueAdmin's own report across the products (docs/11 M-251); their activity per person covers 7 or 30 days. */
 const BY_PERSON = 'ALL/activeUserDetails';
+/** Collaboration groups across the products (docs/11 M-260). */
+const BY_GROUP = 'ALL/groupActivity';
 
 /** Columns an admin hid, per report ("product/name"), kept in this browser (docs/11 M-250). */
 const HIDDEN_KEY = 'ba-report-hidden-columns';
@@ -58,7 +61,7 @@ export function ReportsPage({ me }: { me: Me }) {
 
   const options = useMemo(
     () => [
-      { label: t('reports.details.service'), options: [{ value: BY_PERSON, label: t('reports.details.title') }] },
+      { label: t('reports.details.service'), options: [{ value: BY_PERSON, label: t('reports.details.title') }, { value: BY_GROUP, label: t('reports.groups.title') }] },
       ...(catalog.data?.products ?? [])
         .filter((p) => p.reports.ok)
         .map((p) => ({
@@ -69,7 +72,8 @@ export function ReportsPage({ me }: { me: Me }) {
     [catalog.data, t],
   );
   const byPerson = selected === BY_PERSON;
-  const [product, name] = byPerson ? [] : (selected?.split('/') ?? []);
+  const byGroup = selected === BY_GROUP;
+  const [product, name] = byPerson || byGroup ? [] : (selected?.split('/') ?? []);
   const def = catalog.data?.products.find((p) => p.product === product)?.reports.value?.find((r) => r.name === name);
   const personPeriod = period === 'D7' ? 'D7' : 'D30';
   const usablePeriod = def && !def.periods.includes(period) ? (def.periods[0] ?? period) : period;
@@ -99,8 +103,8 @@ export function ReportsPage({ me }: { me: Me }) {
         {t('nav.reports.usage')}
       </Typography.Title>
       <Space wrap className="ba-toolbar">
-        <Segmented aria-label={t('reports.period')} value={byPerson ? personPeriod : period} onChange={(v) => setPeriod(String(v))} options={(byPerson ? ['D7', 'D30'] : periods).map((p) => ({ value: p, label: t(`reports.periods.${p}`) }))} />
-        {!byPerson && (
+        <Select className="ba-filter-select" aria-label={t('reports.period')} value={byPerson ? personPeriod : period} onChange={setPeriod} options={(byPerson ? ['D7', 'D30'] : periods).map((p) => ({ value: p, label: t(`reports.past.${p}`) }))} />
+        {!byPerson && !byGroup && (
           <Segmented aria-label={t('reports.view')} value={asTable ? 'table' : 'chart'} onChange={(v) => setAsTable(v === 'table')}
             options={[{ value: 'chart', label: t('reports.chart') }, { value: 'table', label: t('reports.table') }]} />
         )}
@@ -168,7 +172,7 @@ export function ReportsPage({ me }: { me: Me }) {
       )}
 
       <Typography.Title level={2} className="ba-h3">
-        {byPerson ? t('reports.details.title') : def ? reportTitle(def) : t('reports.productReports')}
+        {byPerson ? t('reports.details.title') : byGroup ? t('reports.groups.title') : def ? reportTitle(def) : t('reports.productReports')}
       </Typography.Title>
       {catalog.isError && <ErrorView error={catalog.error} onRetry={() => void catalog.refetch()} />}
       <Space orientation="vertical" className="ba-full">
@@ -181,7 +185,7 @@ export function ReportsPage({ me }: { me: Me }) {
       <div className="ba-command-row">
       <Space wrap className="ba-toolbar ba-commands">
         {selected && <Link to="/reports">{t('reports.all')}</Link>}
-        <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={def || byPerson ? selected : undefined} onChange={setSelected} options={options} />
+        <Select className="ba-report-select" showSearch optionFilterProp="label" placeholder={t('reports.choose')} aria-label={t('reports.choose')} value={def || byPerson || byGroup ? selected : undefined} onChange={setSelected} options={options} />
         {def && product && name && (
           <ExportButton href={reportCsvUrl(product, name, usablePeriod)}>
             {t('reports.exportCsv')}
@@ -222,7 +226,8 @@ export function ReportsPage({ me }: { me: Me }) {
       )}
       {def?.description && <Typography.Paragraph type="secondary">{def.description}</Typography.Paragraph>}
       {byPerson && <ActiveUserDetails me={me} period={personPeriod} />}
-      {selected && !byPerson && report.isPending && <Spin />}
+      {byGroup && <GroupActivity me={me} period={period} />}
+      {selected && !byPerson && !byGroup && report.isPending && <Spin />}
       {report.isError && <ErrorView error={report.error} onRetry={() => void report.refetch()} />}
       {report.data && (
         <>

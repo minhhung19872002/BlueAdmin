@@ -7,10 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace BlueAdmin.Api.Events;
 
 /// <summary>
-/// BlueID events to BlueAdmin's resource (request B-01): end the admin's BlueAdmin sessions when BlueID ends theirs (contract 7.5).
+/// BlueID events to BlueAdmin's resource (request B-01): end the admin's BlueAdmin sessions when BlueID ends theirs (contract 7.5), and
+/// change what they may do when their admin roles change (contract 1.85, request B-56).
 /// Idempotent: deleting a missing session or push subscription is a no-op.
 /// </summary>
-public sealed class SessionEndingEvents(IAdminSessionStore sessions, BlueAdminDbContext db, ILogger<SessionEndingEvents> log) : IBlueIdEventHandler
+public sealed class SessionEndingEvents(IAdminSessionStore sessions, AdminRoleChanges roles, BlueAdminDbContext db, ILogger<SessionEndingEvents> log) : IBlueIdEventHandler
 {
     public async Task HandleAsync(BlueIdEvent e, CancellationToken ct)
     {
@@ -30,6 +31,9 @@ public sealed class SessionEndingEvents(IAdminSessionStore sessions, BlueAdminDb
                 var n = await sessions.DeleteBySubAsync(e.SubjectId, e.Toe, ct);
                 await StopPushAsync(e, ct);
                 log.LogInformation("{Type}: ended {Count} BlueAdmin session(s)", e.Type, n);
+                break;
+            case "user.admin_roles_changed" when e.Payload.TryGetProperty("adminRoles", out var left) && left.ValueKind == JsonValueKind.Array:
+                await roles.ApplyAsync(e.TenantId, e.SubjectId, left.EnumerateArray().Where(r => r.ValueKind == JsonValueKind.String).Select(r => r.GetString()!).ToList(), e.Toe, ct);
                 break;
             case "tenant.suspended":
             case "tenant.deleted":

@@ -22,7 +22,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const p = url.pathname;
-  if (p.startsWith('/api') || p.startsWith('/signin') || p.startsWith('/signout') || p.startsWith('/blueid') || p === '/healthz') return;
+  if (p.startsWith('/api') || p.startsWith('/signin') || p.startsWith('/signout') || p.startsWith('/blueid') || p.startsWith('/partner/') || p === '/healthz') return;
 
   // Hashed build files never change: cache first.
   if (p.startsWith('/assets/') || p.startsWith('/icons/')) {

@@ -17,8 +17,8 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
 {
     [HttpGet]
     [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
-    public Task<GroupListDto> List([FromQuery] string? type = null, [FromQuery] string? search = null, [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool ownerless = false, CancellationToken ct = default) =>
-        mediator.Send(new ListGroups(type, search, top, cursor, ownerless), ct);
+    public Task<GroupListDto> List([FromQuery] string? type = null, [FromQuery] string? search = null, [FromQuery] int top = 50, [FromQuery] string? cursor = null, [FromQuery] bool ownerless = false, [FromQuery] bool roleAssignable = false, CancellationToken ct = default) =>
+        mediator.Send(new ListGroups(type, search, top, cursor, ownerless, roleAssignable), ct);
 
     [HttpGet("export")]
     [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
@@ -77,36 +77,41 @@ public sealed class GroupsController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.GroupsRead, UnitScoped = true)]
     public Task<GroupDetailDto> Get(string id, [FromQuery] string? membersCursor = null, CancellationToken ct = default) => mediator.Send(new GetGroup(id, membersCursor), ct);
 
-    public sealed record CreateBody(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility, string? OrgUnitId);
+    public sealed record CreateBody(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility, string? OrgUnitId, bool? AllowGuests = null, bool IsAssignableToRole = false);
 
     [HttpPost]
     [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<DirectoryGroup> Create([FromBody] CreateBody b, CancellationToken ct) =>
-        mediator.Send(new CreateGroup(b.DisplayName, b.Type, b.Description, b.MailLocalPart, b.Domain, b.Membership, b.DynamicRule, b.Visibility, b.OrgUnitId), ct);
+        mediator.Send(new CreateGroup(b.DisplayName, b.Type, b.Description, b.MailLocalPart, b.Domain, b.Membership, b.DynamicRule, b.Visibility, b.OrgUnitId, b.AllowGuests, b.IsAssignableToRole), ct);
 
     /// <summary>Units an admin of some units may add groups to (docs/11 M-144).</summary>
     [HttpGet("units")]
     [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<SourceDto<IReadOnlyList<OrgUnit>>> Units(CancellationToken ct) => mediator.Send(new BlueAdmin.Application.Features.Users.GetUserUnits(Permission.GroupsWrite), ct);
 
-    public sealed record UpdateBody(string? DisplayName, string? Description, string? Visibility, string? DynamicRule, string? MailLocalPart, string? Domain);
+    public sealed record UpdateBody(string? DisplayName, string? Description, string? Visibility, string? DynamicRule, string? MailLocalPart, string? Domain, bool? AllowGuests = null);
 
     [HttpPatch("{id}")]
     [RequirePermission(Permission.GroupsWrite, UnitScoped = true)]
     public Task<DirectoryGroup> Update(string id, [FromBody] UpdateBody b, CancellationToken ct) =>
-        mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule, b.MailLocalPart, b.Domain), ct);
+        mediator.Send(new UpdateGroup(id, b.DisplayName, b.Description, b.Visibility, b.DynamicRule, b.MailLocalPart, b.Domain, b.AllowGuests), ct);
 
     /// <summary>The mail side of a group at BlueMail (P-MAIL-22). For the whole organization only: BlueMail knows no organization units.</summary>
     [HttpGet("{id}/mail")]
     [RequirePermission(Permission.GroupsRead)]
     public Task<SourceDto<MailGroup>> Mail(string id, CancellationToken ct) => mediator.Send(new GetGroupMail(id), ct);
 
-    public sealed record MailBody(bool? AllowExternalSenders, IReadOnlyList<string>? Contacts, string? Name);
+    public sealed record MailBody(bool? AllowExternalSenders, IReadOnlyList<string>? Contacts, string? Name, bool? CopyToMembers = null);
 
     [HttpPatch("{id}/mail")]
     [RequirePermission(Permission.GroupsWrite)]
     public Task<MailGroup> UpdateMail(string id, [FromBody] MailBody b, [FromHeader(Name = "If-Match")] string? etag, CancellationToken ct) =>
-        mediator.Send(new UpdateGroupMail(id, etag, b.AllowExternalSenders, b.Contacts, b.Name), ct);
+        mediator.Send(new UpdateGroupMail(id, etag, b.AllowExternalSenders, b.Contacts, b.Name, b.CopyToMembers), ct);
+
+    /// <summary>The shared mailbox, chat space and site of a collaboration group (docs/11 M-104).</summary>
+    [HttpGet("{id}/parts")]
+    [RequirePermission(Permission.GroupsRead)]
+    public Task<IReadOnlyList<GroupPartDto>> Parts(string id, CancellationToken ct) => mediator.Send(new GetGroupParts(id), ct);
 
     public sealed record AliasBody(string? MailLocalPart, string? Domain);
 
@@ -227,13 +232,13 @@ public sealed class RolesController(ISender mediator) : ControllerBase
         return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"admins-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
-    public sealed record AssignBody(string Role, string UserId);
+    public sealed record AssignBody(string Role, string? UserId, string? GroupId = null);
 
     [HttpPost("assignments")]
     [RequirePermission(Permission.RolesWrite)]
     public async Task<IActionResult> Assign([FromBody] AssignBody body, CancellationToken ct)
     {
-        await mediator.Send(new AssignAdminRole(body.Role, body.UserId), ct);
+        await mediator.Send(new AssignAdminRole(body.Role, body.UserId, body.GroupId), ct);
         return NoContent();
     }
 

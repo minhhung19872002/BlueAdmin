@@ -350,6 +350,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("health_kinds");
 
+                    b.Property<bool>("HealthPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("health_paused");
+
                     b.Property<string>("HealthServices")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -375,6 +379,10 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                     b.Property<bool>("MajorUpdateEmails")
                         .HasColumnType("boolean")
                         .HasColumnName("major_update_emails");
+
+                    b.Property<bool>("MessagesPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("messages_paused");
 
                     b.Property<DateTimeOffset?>("NoticesSince")
                         .HasColumnType("timestamp with time zone")

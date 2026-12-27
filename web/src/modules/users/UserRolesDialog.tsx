@@ -6,11 +6,12 @@ import { useRoleAdmin, useRoles } from '../../api/groups';
 import { errorText } from '../../components/Gated';
 import { Loaded } from '../../components/Loaded';
 
-type Held = { id: string; role: string; scope: string };
+type Held = { id: string; role: string; scope: string; groupId?: string | null; groupName?: string | null };
 
 /**
  * One person's admin roles from their panel (as "Manage roles" in the Microsoft 365 admin center): assign a role or take one
- * away. BlueID decides who may assign what; roles limited to an organizational unit are changed on the Roles page.
+ * away. BlueID decides who may assign what; roles limited to an organizational unit are changed on the Roles page,
+ * and those that come from a group at the group.
  */
 export function UserRolesDialog({ userId, userName, held, kept, notice, onLeave, onClose }: {
   userId: string;
@@ -29,7 +30,7 @@ export function UserRolesDialog({ userId, userName, held, kept, notice, onLeave,
   const admin = useRoleAdmin();
   const [picked, setPicked] = useState(kept);
   const name = (code: string) => t(`roles.name.${code}`, { defaultValue: roles.data?.roles.find((r) => r.code === code)?.displayName ?? code });
-  const heldCodes = new Set(held.map((h) => h.role));
+  const heldCodes = new Set(held.filter((h) => !h.groupId).map((h) => h.role));
   const options = (roles.data?.roles ?? []).filter((r) => !heldCodes.has(r.code)).map((r) => ({ value: r.code, label: name(r.code) }));
   // A kept role may be held by now, or gone.
   const chosen = options.find((o) => o.value === picked)?.value;
@@ -93,7 +94,7 @@ export function UserRolesDialog({ userId, userName, held, kept, notice, onLeave,
           renderItem={(h) => (
             <List.Item
               actions={
-                canAssign && h.scope !== 'ORG_UNIT'
+                canAssign && h.scope !== 'ORG_UNIT' && !h.groupId
                   ? [
                       <Popconfirm
                         key="remove"
@@ -114,6 +115,7 @@ export function UserRolesDialog({ userId, userName, held, kept, notice, onLeave,
               <Space orientation="vertical" size={0}>
                 <Typography.Text>{name(h.role)}</Typography.Text>
                 {h.scope === 'ORG_UNIT' && <Typography.Text type="secondary">{t('users.panel.scoped')}</Typography.Text>}
+                {h.groupId && <Typography.Text type="secondary">{t('roles.via', { group: h.groupName ?? h.groupId })}</Typography.Text>}
               </Space>
             </List.Item>
           )}

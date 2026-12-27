@@ -8,7 +8,7 @@ const everyday = new Set(['home', 'users', 'teams', 'billing.marketplace', 'bill
 
 const childOrder: Record<string, string[]> = {
   users: ['users.active', 'users.contacts', 'users.guests', 'users.deleted'],
-  settings: ['setup.domains', 'settings.services', 'settings.apps', 'settings.crossTenant'],
+  settings: ['setup.domains', 'settings.services', 'settings.apps', 'settings.crossTenant', 'settings.partners'],
   health: ['health.service', 'health.messages', 'health.feedback', 'health.network', 'health.directorySync'],
 };
 

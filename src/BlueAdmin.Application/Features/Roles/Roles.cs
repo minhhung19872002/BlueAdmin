@@ -9,8 +9,9 @@ using MediatR;
 
 namespace BlueAdmin.Application.Features.Roles;
 
-/// <summary>Someone holding a role: a person (BlueID admin roles, D56) or, for product roles, a person or a group.</summary>
-public sealed record RoleHolder(string AssignmentId, string Type, string Id, string? Name, string Scope);
+/// <summary>Someone holding a role: a person, a group or, for product roles, an app.</summary>
+/// <param name="Via">The group or partner that gives this person the role; taken away there only.</param>
+public sealed record RoleHolder(string AssignmentId, string Type, string Id, string? Name, string Scope, string? Via = null);
 
 /// <summary>One admin role: BlueID's name and description, what it lets its holder do in BlueAdmin (spec 6.4), who holds it.</summary>
 public sealed record RoleDto(string Code, string? DisplayName, string? Description, bool Privileged, IReadOnlyList<string> Permissions, SourceDto<IReadOnlyList<RoleHolder>> Holders);
@@ -24,6 +25,7 @@ public sealed record RolesDto(
     IReadOnlyList<string> MyRoles,
     Capability Assign,
     Capability ScopeByOrgUnit,
+    Capability AssignToGroups,
     SourceDto<IReadOnlyList<ProductRoleDto>> ProductRoles,
     SourceDto<IReadOnlyList<RoleHolder>> GlobalAdmins);
 
@@ -37,7 +39,12 @@ public static class RoleRules
         AdminRoles.GlobalAdmin, AdminRoles.PrivilegedRoleAdmin, AdminRoles.SecurityAdmin, AdminRoles.UserAdmin,
     };
 
-    public static RoleHolder Holder(AdminRoleAssignment a) => new(a.Id, "user", a.UserId ?? "", a.UserPrincipalName, a.Scope);
+    public static RoleHolder Holder(AdminRoleAssignment a) => a.UserId is null && a.GroupId is not null
+        ? new(a.Id, "group", a.GroupId, a.GroupName, a.Scope)
+        : new(a.Id, "user", a.UserId ?? "", a.UserPrincipalName, a.Scope, a.PartnershipId is not null ? a.PartnerName ?? a.PartnershipId : a.GroupId is null ? null : a.GroupName ?? a.GroupId);
+
+    /// <summary>BlueID gives admin roles to groups since contract 1.86 (B-57): its roles then say so.</summary>
+    public static bool ForGroups(IEnumerable<AdminRoleDefinition> definitions) => definitions.Any(d => d.Source == "blueid" && d.AssignableTo.Contains("GROUP"));
 
     public static RoleHolder Holder(AppRoleAssignment a) =>
         new(a.Id, a.GroupId is not null ? "group" : a.ApplicationId is not null ? "application" : "user", a.UserId ?? a.GroupId ?? a.ApplicationId ?? "", a.PrincipalName, "TENANT");
@@ -72,6 +79,7 @@ public sealed class GetRolesHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admi
             blueIdAdmin.AdminApiEnabled ? new Capability(admin.Has(Permission.RolesWrite), null) : new Capability(false, "B-02"),
             // Roles scoped to an organisational unit are in the contract (scope ORG_UNIT); BlueAdmin assigns tenant-wide roles only.
             new Capability(false, null),
+            RoleRules.ForGroups(blueIdRoles.Values) ? new Capability(admin.Has(Permission.RolesWrite), null) : new Capability(false, "B-57"),
             await ProductRolesAsync(definitions, ct),
             HoldersOf(AdminRoles.GlobalAdmin));
     }
@@ -92,19 +100,26 @@ public sealed class GetRolesHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admi
     }
 }
 
-/// <summary>Give a person a BlueID admin role for the whole tenant (contract 1.23, D56: people only). Sensitive: recent sign-in.</summary>
-public sealed record AssignAdminRole(string Role, string UserId) : IRequest<Unit>;
+/// <summary>Give a person, or a group made for it (contract 1.86), a BlueID admin role for the whole tenant. Sensitive: recent sign-in.</summary>
+public sealed record AssignAdminRole(string Role, string? UserId, string? GroupId = null) : IRequest<Unit>;
 
 public sealed class AssignAdminRoleHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdmin admin, IClock clock, IAppSettings settings) : IRequestHandler<AssignAdminRole, Unit>
 {
     public async Task<Unit> Handle(AssignAdminRole r, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(r.UserId)) throw AppException.Invalid("user_required", "userId");
+        if (string.IsNullOrWhiteSpace(r.UserId) && string.IsNullOrWhiteSpace(r.GroupId)) throw AppException.Invalid("user_required", "userId");
+        if (!string.IsNullOrWhiteSpace(r.UserId) && !string.IsNullOrWhiteSpace(r.GroupId)) throw AppException.Invalid("principal_required", "userId");
         if (RoleRules.Privileged.Contains(r.Role) && !admin.Has(Permission.RolesWriteGlobal)) throw new AppException(403, "forbidden");
         ProductAccess.RequireRecentSignIn(admin, clock, settings);
         var definitions = (await blueIdAdmin.ListAdminRolesAsync(ct)).OrThrow();
         if (!definitions.Any(d => d.Source == "blueid" && d.Code == r.Role)) throw AppException.Invalid("role_unknown", "role");
-        (await blueIdAdmin.AssignAdminRoleAsync(r.UserId, r.Role, null, ct)).OrThrow();
+        if (string.IsNullOrWhiteSpace(r.GroupId))
+        {
+            (await blueIdAdmin.AssignAdminRoleAsync(r.UserId!, r.Role, null, ct)).OrThrow();
+            return Unit.Value;
+        }
+        if (!RoleRules.ForGroups(definitions)) throw new AppException(501, "awaiting_blueid", "B-57");
+        (await blueIdAdmin.AssignAdminRoleToGroupAsync(r.GroupId, r.Role, null, ct)).OrThrow();
         return Unit.Value;
     }
 }
@@ -119,9 +134,12 @@ public sealed class RemoveAdminRoleHandler(IBlueIdAdmin blueIdAdmin, ICurrentAdm
         var assignments = (await blueIdAdmin.ListAdminRoleAssignmentsAsync(ct)).OrThrow();
         var a = assignments.FirstOrDefault(x => x.Id == r.AssignmentId) ?? throw AppException.NotFound("role_assignment_not_found");
         if (RoleRules.Privileged.Contains(a.Role) && !admin.Has(Permission.RolesWriteGlobal)) throw new AppException(403, "forbidden");
-        if (a.Role == AdminRoles.GlobalAdmin && assignments.Count(x => x.Role == AdminRoles.GlobalAdmin) <= 1) throw new AppException(422, "last_global_admin");
+        if (a is { UserId: not null, GroupId: not null }) throw new AppException(409, "role_from_group");
+        if (a.PartnershipId is not null) throw new AppException(409, "role_from_partner");
+        // Only people who have the role themselves count: a group could be emptied (contract 1.86).
+        if (a.Role == AdminRoles.GlobalAdmin && a.UserId is not null && assignments.Count(x => x.Role == AdminRoles.GlobalAdmin && x.GroupId is null) <= 1) throw new AppException(422, "last_global_admin");
         ProductAccess.RequireRecentSignIn(admin, clock, settings);
-        (await blueIdAdmin.RemoveAdminRoleAsync(a.Id, a.Role, a.UserId, a.UserPrincipalName, ct)).OrThrow();
+        (await blueIdAdmin.RemoveAdminRoleAsync(a, ct)).OrThrow();
         return Unit.Value;
     }
 }
@@ -158,11 +176,11 @@ public sealed class ExportAdminsHandler(ISender mediator, IActionRecorder record
         if (roles.ProductRoles.State == nameof(SourceState.Unavailable) || roles.ProductRoles.Value?.Any(x => x.Holders.State == nameof(SourceState.Unavailable)) == true)
             throw new AppException(503, "source_unavailable");
         var sb = new System.Text.StringBuilder(Csv.Bom);
-        sb.Append("source,product,role,roleName,holderType,holder,holderId,scope\r\n");
+        sb.Append("source,product,role,roleName,holderType,holder,holderId,scope,viaGroup\r\n");
         var rows = 0;
         void Row(string source, string? product, string code, string? name, RoleHolder h)
         {
-            sb.AppendJoin(',', new[] { source, product ?? "", code, name ?? "", h.Type, h.Name ?? "", h.Id, h.Scope }.Select(Csv.Escape)).Append("\r\n");
+            sb.AppendJoin(',', new[] { source, product ?? "", code, name ?? "", h.Type, h.Name ?? "", h.Id, h.Scope, h.Via ?? "" }.Select(Csv.Escape)).Append("\r\n");
             rows++;
         }
         foreach (var role in roles.Roles)

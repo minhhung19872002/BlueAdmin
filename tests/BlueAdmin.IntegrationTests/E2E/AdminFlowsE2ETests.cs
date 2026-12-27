@@ -502,7 +502,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         var addDialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Add domain" });
         await addDialog.GetByLabel("Domain").FillAsync(name);
         await AssertAccessibleAsync(page, "add domain");
-        await addDialog.GetByRole(AriaRole.Button, new() { Name = "Add domain" }).ClickAsync();
+        await addDialog.GetByRole(AriaRole.Button, new() { Name = "Use this domain" }).ClickAsync();
         // The domain's page opens with BlueID's TXT record first and a warning until it is verified (contract 1.23, B-03).
         await page.GetByRole(AriaRole.Heading, new() { Name = name }).WaitForAsync(new() { Timeout = 20_000 });
         await page.GetByText("Proves you own the domain").WaitForAsync(new() { Timeout = 20_000 });
@@ -1187,6 +1187,131 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Locator(".ant-segmented-item-label", new() { HasText = "Product roles" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "Assign" }).First.WaitForAsync(new() { Timeout = 20_000 });
         await AssertAccessibleAsync(page, "product roles tab");
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Makes_a_group_for_admin_roles_and_gives_it_one(int width, int height)
+    {
+        var tag = "rg" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        async Task ShotAsync(string name)
+        {
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-role-group-{name}.png") });
+        }
+        await page.GotoAsync(fx.BaseUrl + "/groups");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a group", Exact = true }).ClickAsync(new() { Timeout = 20_000 });
+        var wizard = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a group" });
+        await wizard.GetByLabel("Name").FillAsync("Holders " + tag);
+        var next = wizard.GetByRole(AriaRole.Button, new() { Name = "Next" });
+        await next.ClickAsync();
+        await wizard.GetByRole(AriaRole.Combobox, new() { Name = "Owners" }).WaitForAsync();
+        await next.ClickAsync();
+        await wizard.GetByRole(AriaRole.Combobox, new() { Name = "Members" }).WaitForAsync();
+        await next.ClickAsync();
+        await wizard.GetByRole(AriaRole.Switch, new() { Name = "Admin roles" }).ClickAsync();
+        await AssertAccessibleAsync(page, $"group for admin roles {width}x{height}");
+        await ShotAsync("switch");
+        await next.ClickAsync();
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Create" }).ClickAsync();
+        await page.GetByText("Can hold admin roles").WaitForAsync(new() { Timeout = 20_000 });
+        var group = fx.BlueId.Data.Groups.Values.Single(g => g.DisplayName == "Holders " + tag);
+        group.RoleAssignable.Should().BeTrue();
+
+        await page.GotoAsync(fx.BaseUrl + "/roles");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Assign a role" }).ClickAsync(new() { Timeout = 20_000 });
+        var dialog = page.GetByRole(AriaRole.Dialog, new() { Name = "Assign an admin role" });
+        await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Role" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Helpdesk");
+        await page.Locator(".ant-select-item-option-content").GetByText(new Regex("Helpdesk")).First.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await dialog.GetByText("Group", new() { Exact = true }).First.ClickAsync();
+        await dialog.GetByRole(AriaRole.Combobox, new() { Name = "Group" }).ClickAsync();
+        await page.Keyboard.TypeAsync("Holders " + tag);
+        await page.GetByRole(AriaRole.Option, new() { NameRegex = new Regex(tag) }).WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+        // Groups of the words typed so far are listed first; Enter would take one of them.
+        await Assertions.Expect(page.Locator(".ant-select-dropdown:visible .ant-select-item-option").Filter(new() { HasNotText = tag })).ToHaveCountAsync(0, new() { Timeout = 20_000 });
+        await page.Keyboard.PressAsync("Enter");
+        await AssertAccessibleAsync(page, $"role for a group {width}x{height}");
+        await ShotAsync("assign");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Assign" }).ClickAsync();
+        await page.GetByText("Role assigned").WaitForAsync(new() { Timeout = 20_000 });
+        group.AdminRoles.Should().Equal("HELPDESK_ADMIN");
+        await page.GetByText($"Holders {tag} (group)").First.WaitForAsync(new() { Timeout = 20_000 });
+        group.AdminRoles.Clear();
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Invites_a_customer_that_accepts_and_ends_the_partner(int width, int height)
+    {
+        var name = "Care " + Guid.NewGuid().ToString("N")[..6];
+        async Task ShotAsync(IPage p, string what)
+        {
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await p.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-partners-{what}.png") });
+        }
+        var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
+        await page.GotoAsync(fx.BaseUrl + "/settings/partners");
+        await page.GetByRole(AriaRole.Tab, new() { Name = "Customers" }).ClickAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Invite a customer" }).ClickAsync();
+        var drawer = page.GetByRole(AriaRole.Dialog, new() { Name = "Invite a customer" });
+        await drawer.GetByLabel("Relationship").FillAsync(name);
+        await drawer.GetByRole(AriaRole.Combobox, new() { Name = "Roles" }).ClickAsync();
+        foreach (var role in new[] { "User administrator", "Groups administrator" })
+        {
+            await page.Keyboard.TypeAsync(role);
+            await page.Locator(".ant-select-item-option-content").GetByText(role, new() { Exact = true }).First.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Enter");
+        }
+        await page.Keyboard.PressAsync("Tab");
+        await AssertAccessibleAsync(page, $"invite a customer {width}x{height}");
+        await ShotAsync(page, "invite");
+        await drawer.GetByRole(AriaRole.Button, new() { Name = "Create invitation link" }).ClickAsync();
+        var link = await drawer.GetByRole(AriaRole.Textbox, new() { Name = "Invitation link" }).InputValueAsync();
+        await AssertAccessibleAsync(page, $"invitation link {width}x{height}");
+        await ShotAsync(page, "link");
+        var made = fx.BlueId.Partners.All.Values.Single(p => p.Name == name);
+        link.Should().EndWith("#" + Uri.EscapeDataString(made.Code));
+
+        var other = await fx.SignInAsync(fx.OtherTenantAdmin, width, height);
+        await other.GotoAsync(fx.BaseUrl + "/settings/partners/accept#" + Uri.EscapeDataString(made.Code));
+        await other.GetByText(name).WaitForAsync(new() { Timeout = 20_000 });
+        other.Url.Should().NotContain("#", "the code does not stay in the address");
+        await other.GetByRole(AriaRole.Checkbox, new() { Name = "Groups administrator" }).UncheckAsync();
+        await AssertAccessibleAsync(other, $"accept a partner {width}x{height}");
+        await ShotAsync(other, "accept");
+        await other.GetByRole(AriaRole.Button, new() { Name = "Accept", Exact = true }).ClickAsync();
+        await other.WaitForURLAsync("**/settings/partners", new() { Timeout = 20_000 });
+        made.Roles.Should().Equal("USER_ADMIN");
+        var row = other.GetByRole(AriaRole.Row).Filter(new() { HasText = name });
+        await row.GetByRole(AriaRole.Button).First.ClickAsync();
+        await other.GetByRole(AriaRole.Button, new() { Name = "Remove User administrator" }).WaitForAsync();
+        await AssertAccessibleAsync(other, $"partner panel {width}x{height}");
+        await ShotAsync(other, "panel");
+        await other.GetByRole(AriaRole.Button, new() { Name = "End the relationship" }).ClickAsync();
+        await other.GetByRole(AriaRole.Dialog, new() { NameRegex = new Regex("^End the relationship with") }).GetByRole(AriaRole.Button, new() { Name = "End the relationship" }).ClickAsync();
+        await other.GetByText("Relationship ended").WaitForAsync(new() { Timeout = 20_000 });
+        (made.Status, made.EndedBy).Should().Be(("ENDED", "CUSTOMER"));
+        await other.Context.CloseAsync();
+        await page.Context.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Someone_of_a_partner_sees_for_whom_they_work()
+    {
+        var tag = "pw" + Guid.NewGuid().ToString("N")[..6];
+        var worker = fx.BlueId.Data.AddUser(Infrastructure.BlueAdminFixture.TenantA, tag + "@acme.test", "Partner Person", "USER_ADMIN");
+        worker.Partner = ("rel-" + tag, Guid.NewGuid().ToString(), "Care Company");
+        var page = await fx.SignInAsync(worker, 375, 812);
+        await page.GotoAsync(fx.BaseUrl + "/users");
+        await page.GetByText("You manage this organization for Care Company").WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Return to your organization" }).WaitForAsync();
+        await AssertAccessibleAsync(page, "partner session");
+        if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, "375x812-partners-session.png") });
         await page.Context.CloseAsync();
     }
 
@@ -3442,6 +3567,90 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
     }
 
+    /// <summary>A section of a panel: a tab, or the same choice in a select where the tabs do not fit.</summary>
+    private static async Task OpenTabAsync(IPage page, ILocator panel, string name)
+    {
+        var tab = panel.GetByRole(AriaRole.Tab, new() { Name = name, Exact = true });
+        var select = panel.Locator(".ba-view-select");
+        await tab.Or(select).First.WaitForAsync(new() { Timeout = 20_000 });
+        if (await select.CountAsync() == 0)
+        {
+            await tab.ClickAsync();
+            return;
+        }
+        await select.ClickAsync();
+        await page.Locator(".ant-select-item-option").Filter(new() { HasTextString = name }).First.ClickAsync();
+    }
+
+    /// <summary>docs/11 M-104, M-119, M-131 and M-260: a collaboration group from the wizard, what the products opened for it, and its activity.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Adds_a_collaboration_group_and_reads_its_apps_and_activity(int width, int height)
+    {
+        var tid = Infrastructure.BlueAdminFixture.TenantA;
+        var tag = "team" + Guid.NewGuid().ToString("N")[..6];
+        var page = await fx.SignInAsync(fx.BlueId.Data.AddUser(tid, tag + "@acme.test", "Team Admin", "GLOBAL_ADMIN"), width, height);
+        var shots = Environment.GetEnvironmentVariable("BA_E2E_SHOTS");
+        string? id = null;
+        Func<bool, Task>? showNames = null;
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/groups");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add a group" }).ClickAsync(new() { Timeout = 20_000 });
+            var wizard = page.GetByRole(AriaRole.Dialog, new() { Name = "Add a group" });
+            await wizard.GetByLabel("Collaboration", new() { Exact = true }).ClickAsync();
+            await wizard.GetByLabel("Group name").FillAsync(tag);
+            await AssertAccessibleAsync(page, $"add collaboration group {width}x{height}");
+            if (shots is { Length: > 0 }) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-group-kind.png") });
+            for (var i = 0; i < 3; i++) await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+            await wizard.GetByRole(AriaRole.Textbox, new() { Name = "Email" }).FillAsync(tag);
+            await wizard.GetByRole(AriaRole.Switch, new() { Name = "Guests" }).ClickAsync();
+            await AssertAccessibleAsync(page, $"collaboration group settings {width}x{height}");
+            await wizard.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
+            await wizard.GetByText("Guests can be added").WaitForAsync();
+            await wizard.GetByRole(AriaRole.Button, new() { Name = "Create group" }).ClickAsync();
+            var panel = page.GetByRole(AriaRole.Dialog, new() { Name = tag });
+            await panel.GetByText("Guests can be added").WaitForAsync(new() { Timeout = 20_000 });
+            id = fx.BlueId.Data.Groups.Values.Single(g => g.DisplayName == tag).Id;
+            fx.Mail.MailGroups[id] = new Fakes.FakeProduct.FakeMailGroup { CopyToMembers = false };
+            fx.Mail.GroupParts[id] = ("PROVISIONED", "https://mail.acme.test/shared", new() { ["mailReceived"] = 7, ["lastActivityDate"] = "2026-12-20" });
+            fx.Chat.GroupParts[id] = ("PENDING", null, new() { ["channelMessages"] = 0, ["activeUsers"] = 0 });
+
+            await page.GotoAsync(fx.BaseUrl + "/groups/" + id);
+            await OpenTabAsync(page, panel, "Apps");
+            await panel.GetByText("Shared mailbox (BlueMail)").WaitForAsync(new() { Timeout = 20_000 });
+            await panel.GetByText("Setting up").WaitForAsync();
+            await panel.GetByText("Not created").WaitForAsync();
+            if (shots is { Length: > 0 }) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-group-apps.png") });
+            await AssertAccessibleAsync(page, $"group apps {width}x{height}");
+            await OpenTabAsync(page, panel, "Email");
+            await panel.GetByRole(AriaRole.Switch, new() { Name = "Send copies of group mail and events to members" }).ClickAsync(new() { Timeout = 20_000 });
+            await panel.GetByRole(AriaRole.Switch, new() { Name = "Send copies of group mail and events to members", Checked = true }).WaitForAsync(new() { Timeout = 20_000 });
+
+            // Names in reports are hidden unless the organization shows them.
+            var csrf = (await page.Context.CookiesAsync([fx.BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            showNames = show => page.APIRequest.PutAsync(fx.BaseUrl + "/api/settings/profile/prefs", new() { DataObject = new { concealNames = !show }, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            await showNames(true);
+            await page.GotoAsync(fx.BaseUrl + "/reports?report=ALL%2FgroupActivity");
+            var table = page.GetByRole(AriaRole.Region, new() { Name = "Group activity" });
+            await table.GetByRole(AriaRole.Link, new() { Name = tag }).WaitForAsync(new() { Timeout = 20_000 });
+            if (shots is { Length: > 0 }) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-group-activity.png"), FullPage = true });
+            await AssertAccessibleAsync(page, $"group activity {width}x{height}");
+        }
+        finally
+        {
+            if (showNames is not null) await showNames(false);
+            if (id is not null)
+            {
+                fx.Mail.MailGroups.TryRemove(id, out _);
+                fx.Mail.GroupParts.TryRemove(id, out _);
+                fx.Chat.GroupParts.TryRemove(id, out _);
+            }
+            await page.Context.CloseAsync();
+        }
+    }
+
     /// <summary>docs/11 M-239 and M-290: release preferences for chosen groups, and the survey scores on the feedback insights.</summary>
     [Theory]
     [InlineData(1366, 768)]
@@ -4222,6 +4431,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         BlueAdmin.IntegrationTests.Fakes.FakeProduct.FakeSite Gone(string name) => new() { TenantId = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA, Name = name, Alias = name.ToLowerInvariant().Replace(' ', '-'), Owners = [owner.Id], Deleted = true };
         var site = Gone("Old team " + tag);
         var other = Gone("Other " + tag);
+        other.DeletedBy = owner.Id;
         fx.Drive.Sites[site.Id] = site;
         fx.Drive.Sites[other.Id] = other;
         var page = await fx.SignInAsync(fx.GlobalAdmin, width, height);
@@ -4233,6 +4443,18 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.Locator(".ba-pivot").GetByText("Deleted sites", new() { Exact = true }).ClickAsync();
         await PageWaits.UrlAsync(page, new Regex("tab=deleted$"));
         await page.GetByText(other.Name, new() { Exact = true }).WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Columnheader, new() { Name = "Can be restored until" }).WaitForAsync();
+        var throwaway = Gone("Throwaway " + tag);
+        fx.Drive.Sites[throwaway.Id] = throwaway;
+        await page.ReloadAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Delete permanently: " + throwaway.Name }).ClickAsync(new() { Timeout = 20_000 });
+        var forGood = page.GetByRole(AriaRole.Dialog, new() { Name = "Delete site " + throwaway.Name + " permanently?" });
+        await forGood.WaitForAsync();
+        fx.Drive.Sites.ContainsKey(throwaway.Id).Should().BeTrue("nothing happens before the confirmation");
+        await AssertAccessibleAsync(page, $"delete site for good {width}x{height}");
+        await forGood.GetByRole(AriaRole.Button, new() { Name = "Delete permanently" }).ClickAsync();
+        await page.GetByText("Site " + throwaway.Name + " was deleted permanently").WaitForAsync(new() { Timeout = 20_000 });
+        fx.Drive.Sites.ContainsKey(throwaway.Id).Should().BeFalse();
         await page.GetByRole(AriaRole.Searchbox, new() { Name = "Search deleted sites" }).FillAsync("old team " + tag);
         await page.Keyboard.PressAsync("Enter");
         await page.GetByText(other.Name, new() { Exact = true }).WaitForAsync(new() { State = WaitForSelectorState.Detached, Timeout = 20_000 });

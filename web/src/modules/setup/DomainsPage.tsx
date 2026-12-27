@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Steps, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Drawer, Form, Input, Modal, Select, Space, Steps, Switch, Table, Tag, Typography } from 'antd';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDnsRecords, useDomainAdmin, useDomainList, type DnsRecords, type Domain, type PlatformDomains } from '../../api/billing';
 import { ExportButton } from '../../components/ExportButton';
 import { Loaded } from '../../components/Loaded';
+import { WizardFooter, WizardFrame } from '../../components/WizardFrame';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
+import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { mixesScripts } from '../../lib/scripts';
 import { ErrorView } from '../../components/Pages';
 import { dnsSummaryType } from '../../lib/dnsSummary';
 import { recordValue, withService } from '../../lib/dnsRecord';
+
+const domainSteps = ['name', 'verify', 'records', 'finish'] as const;
 
 const statusColor: Record<string, string> = { OK: 'success', MISSING: 'error', MISMATCH: 'warning', UNKNOWN: 'default' };
 
@@ -74,7 +78,7 @@ export function DomainsPage() {
         </div>
       )}
       {adding && (
-        <AddDomainModal
+        <AddDomainDrawer
           onClose={() => setAdding(false)}
           onAdded={(name) => {
             setAdding(false);
@@ -115,19 +119,22 @@ export function DomainsPage() {
   );
 }
 
-function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (name: string) => void }) {
+/** The first step of the setup of a domain, as in the Microsoft 365 admin center: the page of the domain goes on with the others. */
+function AddDomainDrawer({ onClose, onAdded }: { onClose: () => void; onAdded: (name: string) => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const admin = useDomainAdmin();
   const [form] = Form.useForm<{ domain: string; email: boolean; mixed?: boolean }>();
+  const guard = useDiscardGuard(onClose);
   const mixed = mixesScripts(Form.useWatch('domain', form) ?? '');
   return (
-    <Modal open title={t('domains.add')} okText={t('domains.add')} cancelText={t('home.cancel')} confirmLoading={admin.add.isPending} onOk={() => form.submit()} onCancel={onClose}>
-      <Typography.Paragraph type="secondary">{t('domains.addHelp')}</Typography.Paragraph>
+    <Drawer open size={800} onClose={guard.close} title={t('domains.add')}>
+      <WizardFrame steps={domainSteps.map((k) => t(`domains.steps.${k}`))} current={0} title={t('domains.steps.name')} help={t('domains.addHelp')}>
       <Form
         form={form}
         layout="vertical"
         initialValues={{ email: true }}
+        onValuesChange={guard.changed}
         onFinish={(v) =>
           void admin.add.mutateAsync({ domain: v.domain, supportedServices: v.email ? ['email'] : [], confirmMixedScript: mixed && !!v.mixed }).then(
             (d) => onAdded(d.name),
@@ -150,7 +157,13 @@ function AddDomainModal({ onClose, onAdded }: { onClose: () => void; onAdded: (n
           </>
         )}
       </Form>
-    </Modal>
+      <WizardFooter onCancel={guard.close} busy={admin.add.isPending}>
+        <Button type="primary" loading={admin.add.isPending} onClick={() => form.submit()}>
+          {t('domains.useThis')}
+        </Button>
+      </WizardFooter>
+      </WizardFrame>
+    </Drawer>
   );
 }
 
@@ -214,7 +227,7 @@ function DomainSteps({ verified, dns }: { verified: boolean; dns?: DnsRecords })
   if (verified && open === 0) return null;
   return (
     <section aria-label={t('domains.steps.label')}>
-      <Steps size="small" className="ba-steps ba-gap" current={verified ? 2 : 1} items={(['name', 'verify', 'records', 'finish'] as const).map((k) => ({ title: t(`domains.steps.${k}`) }))} />
+      <Steps size="small" className="ba-steps ba-gap" current={verified ? 2 : 1} items={domainSteps.map((k) => ({ title: t(`domains.steps.${k}`) }))} />
     </section>
   );
 }

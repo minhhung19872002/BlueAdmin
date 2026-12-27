@@ -71,8 +71,12 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>The mail side of groups (P-MAIL-22): a group not listed answers <c>group_not_found</c>.</summary>
     public ConcurrentDictionary<string, FakeMailGroup> MailGroups { get; } = new();
 
+    /// <summary>What the product opened for collaboration groups (contract 5.4 and 10.6): state, address, and the numbers of the group report.</summary>
+    public ConcurrentDictionary<string, (string State, string? Url, Dictionary<string, object?> Counts)> GroupParts { get; } = new();
+
     public sealed class FakeMailGroup
     {
+        public bool? CopyToMembers { get; set; }
         public bool AllowExternalSenders { get; set; }
         public string WhoCanPost { get; set; } = "ANYONE";
         public List<string> Contacts { get; set; } = [];
@@ -142,6 +146,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         public string? ExternalSharing { get; set; }
         public bool Deleted { get => DeletedAt is not null; set => DeletedAt = value ? DateTimeOffset.UtcNow : null; }
         public DateTimeOffset? DeletedAt { get; set; }
+        public string? DeletedBy { get; set; }
+        public string? GroupId { get; init; }
+
+        /// <summary>A retention policy keeps it: no last day, no deleting for good.</summary>
+        public bool OnHold { get; set; }
         public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
         public int Version { get; set; } = 1;
         public string Etag => "\"site" + Version + "\"";
@@ -157,7 +166,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     {
         id = x.Id, name = x.Name, url = "https://drive.blue.test/sites/" + x.Alias, owners = x.Owners, storageUsedBytes = x.UsedBytes, storageQuotaBytes = x.QuotaBytes,
         externalSharing = x.ExternalSharing, effectiveExternalSharing = x.ExternalSharing ?? "EXISTING_GUESTS", createdAt = x.CreatedAt, lastActivityAt = x.CreatedAt, etag = x.Etag,
-        deletedAt = x.DeletedAt,
+        deletedAt = x.DeletedAt, groupId = x.GroupId, deletedBy = x.DeletedBy, restoreUntil = x.OnHold ? null : x.DeletedAt?.AddDays(93),
     } : new
     {
         id = x.Id, name = x.Name, url = "https://drive.blue.test/sites/" + x.Alias, owners = x.Owners, storageUsedBytes = x.UsedBytes, storageQuotaBytes = x.QuotaBytes,
@@ -655,6 +664,15 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "user", type = "user", label = "User" }, new { key = "storageUsed", type = "bytes", label = "Storage" } }, rows,
                     nextCursor = skip + ReportPage < owners.Count ? (skip + ReportPage).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
             }
+            if (name == "groupActivity" && !GroupParts.IsEmpty)
+            {
+                // One group a page, so readers have to follow the cursor.
+                var parts = GroupParts.Where(p => blueId.Data.Groups[p.Key].TenantId == tid).OrderBy(p => p.Key, StringComparer.Ordinal).ToList();
+                var at = int.TryParse(ctx.Request.Query["cursor"], out var skip) ? skip : 0;
+                var rows = parts.Skip(at).Take(1).Select(p => new Dictionary<string, object?>(p.Value.Counts) { ["group"] = new { id = p.Key, displayName = blueId.Data.Groups[p.Key].DisplayName } }).ToList();
+                return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns = new object[] { new { key = "group", type = "group", label = "Group" } }, rows,
+                    nextCursor = at + 1 < parts.Count ? (at + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : null }, ctx);
+            }
             if (name == "usage")
             {
                 var users = blueId.Data.Users.Values.Where(u => u.TenantId == tid && u.DeletedAt is null).OrderBy(u => u.Upn, StringComparer.Ordinal).ToList();
@@ -781,13 +799,17 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
         {
             id, name = blueId.Data.Groups[id].DisplayName, email = blueId.Data.Groups[id].Mail, allowExternalSenders = m.AllowExternalSenders, whoCanPost = m.WhoCanPost, moderated = false,
             contacts = m.Contacts.Select(c => Contacts[c]).Select(c => new { id = c.Id, displayName = c.Fields["displayName"].GetString(), email = c.Fields["email"].GetString() }),
-            otherExternalMembers = Array.Empty<string>(), etag = "\"g" + m.Version + "\"",
+            otherExternalMembers = Array.Empty<string>(), copyToMembers = m.CopyToMembers, collaboration = m.CopyToMembers is not null,
+            state = GroupParts.TryGetValue(id, out var part) ? part.State : null, url = GroupParts.TryGetValue(id, out var where) ? where.Url : null, etag = "\"g" + m.Version + "\"",
         }, ctx, "\"g" + m.Version + "\"");
         g.MapGet("/groups/{id}", async (HttpContext ctx, string id) =>
         {
             var (caller, tid, err) = await AuthAsync(ctx);
             if (caller is null) return err!;
-            return MailGroups.TryGetValue(id, out var m) && blueId.Data.Groups[id].TenantId == tid ? MailGroupResult(ctx, id, m) : Fail(404, "group_not_found");
+            return MailGroups.TryGetValue(id, out var m) && blueId.Data.Groups[id].TenantId == tid ? MailGroupResult(ctx, id, m)
+                : GroupParts.TryGetValue(id, out var part) && blueId.Data.Groups[id].TenantId == tid
+                    ? Ok(new { id, collaboration = true, state = part.State, url = part.Url, storageUsed = part.Counts.GetValueOrDefault("storageUsed") }, ctx)
+                    : Fail(404, "group_not_found");
         });
         g.MapMethods("/groups/{id}", ["PATCH"], async (HttpContext ctx, string id) =>
         {
@@ -801,6 +823,11 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 var ids = list.EnumerateArray().Select(x => x.GetString()!).ToList();
                 if (ids.Any(x => !Contacts.TryGetValue(x, out var c) || c.TenantId != tid)) return Fail(400, "validation_failed", "contacts");
                 m.Contacts = ids;
+            }
+            if (body.TryGetProperty("copyToMembers", out var copy))
+            {
+                if (m.CopyToMembers is null) return Fail(400, "validation_failed", "copyToMembers");
+                m.CopyToMembers = copy.GetBoolean();
             }
             if (body.TryGetProperty("allowExternalSenders", out var allow)) m.AllowExternalSenders = allow.GetBoolean();
             m.Version++;
@@ -1171,6 +1198,7 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             if (body.TryGetProperty("owners", out var o)
                 && o.EnumerateArray().Any(v => !blueId.Data.Users.TryGetValue(v.GetString()!, out var u) || u.TenantId != tid)) return Refuse("user_not_found", "owners", "user_not_found");
             if (body.TryGetProperty("name", out var n) && n.GetString()!.Length is 0 or > 255) return Refuse("field_invalid", "name");
+            if (x.GroupId is not null && o.ValueKind == JsonValueKind.Array) return Fail(409, "site_managed_by_group");
             if (n.ValueKind == JsonValueKind.String) x.Name = n.GetString()!;
             if (q.ValueKind == JsonValueKind.Number) x.QuotaBytes = q.GetInt64();
             if (body.TryGetProperty("externalSharing", out var s)) x.ExternalSharing = s.ValueKind == JsonValueKind.Null ? null : s.GetString();
@@ -1184,8 +1212,21 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
             var (caller, tid, err) = await AuthAsync(ctx);
             if (caller is null) return err!;
             if (!Sites.TryGetValue(id, out var x) || x.TenantId != tid || x.Deleted) return Fail(404, "site_not_found");
+            if (x.GroupId is not null) return Fail(409, "site_managed_by_group");
             x.Deleted = true;
+            x.DeletedBy = caller;
             return Ok(new { id, deleted = true }, ctx);
+        });
+
+        g.MapPost("/sites/{id}/purge", async (HttpContext ctx, string id) =>
+        {
+            if (!HasDeletedSites) return Results.StatusCode(404);
+            var (caller, tid, err) = await AuthAsync(ctx);
+            if (caller is null) return err!;
+            if (!Sites.TryGetValue(id, out var x) || x.TenantId != tid || !x.Deleted) return Fail(404, "site_not_found");
+            if (x.OnHold) return Fail(409, "site_on_hold");
+            Sites.TryRemove(id, out _);
+            return Ok(new { id, purged = true }, ctx);
         });
 
         g.MapPost("/sites/{id}/restore", async (HttpContext ctx, string id) =>

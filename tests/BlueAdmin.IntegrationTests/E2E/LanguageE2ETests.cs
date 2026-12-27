@@ -207,6 +207,45 @@ public sealed class LanguageE2ETests(E2EFixture fx)
         found.Select(f => f.Key + "   <- " + f.Value).Order(StringComparer.Ordinal).Should().BeEmpty($"every page is in one language ({lang})");
     }
 
+    /// <summary>The later steps of the wizards, which open only after the one before is filled in, up to the page that says it is done.</summary>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("vi")]
+    public async Task No_wizard_step_mixes_languages(string lang)
+    {
+        var found = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var page = await SignInAsync(Seed("GLOBAL_ADMIN"), lang);
+        using var texts = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(RepositoryRoot(), "web", "src", "i18n", lang + ".json")));
+        try
+        {
+            foreach (var (path, section, steps) in new[] { ("/users", "users", 4), ("/groups", "groups", 3) })
+            {
+                await OpenAsync(page, path);
+                await page.GetByRole(AriaRole.Button, new() { Name = texts.RootElement.GetProperty(section).GetProperty("add").GetString(), Exact = true }).First.ClickAsync();
+                var wizard = page.Locator(".ba-wizard");
+                await wizard.WaitForAsync(new() { Timeout = 20_000 });
+                await wizard.Locator("#displayName").FillAsync("Quillon " + tag);
+                if (section == "users") await wizard.Locator("#userNameLocalPart").FillAsync("quillon." + tag);
+                var seen = 0;
+                for (; seen < 8 && await wizard.Locator(".ba-wizard-footer .ant-btn-primary").CountAsync() > 0; seen++)
+                {
+                    await ScanAsync(page, $"{path} wizard step {seen + 1}", found);
+                    var before = await wizard.InnerTextAsync();
+                    await wizard.Locator(".ba-wizard-footer .ant-btn-primary").ClickAsync();
+                    await page.WaitForFunctionAsync("t => document.querySelector('.ba-wizard')?.innerText !== t && !document.querySelector('.ba-wizard .ant-btn-loading')", before, new() { Timeout = 20_000 });
+                }
+                seen.Should().BeGreaterThanOrEqualTo(steps, $"every step of the wizard at {path} opened");
+                await ScanAsync(page, path + " wizard done", found);
+            }
+        }
+        finally
+        {
+            await page.Context.CloseAsync();
+        }
+        found.Select(f => f.Key + "   <- " + f.Value).Order(StringComparer.Ordinal).Should().BeEmpty($"every step is in one language ({lang})");
+    }
+
     private FakeUser Seed(string role, string tenant = Tenant)
     {
         var data = fx.BlueId.Data;

@@ -235,6 +235,23 @@ describe('group and unit pages', () => {
     expect(screen.queryByLabelText('Take Mail role away from app?')).toBeNull();
   }, 30_000);
 
+  it('a site of a group shows its owners and leads to the group; it cannot be deleted by itself', async () => {
+    const site = { id: 's1', name: 'Team', url: null, owners: ['u1'], storageUsedBytes: 0, storageQuotaBytes: null, externalSharing: null, createdAt: null, lastActivityAt: null, etag: '"1"', groupId: 'g1' };
+    answers = [
+      [/^GET \/api\/sites/, { body: { sites: ok([{ site, owners: [{ id: 'u1', displayName: 'Ann', userPrincipalName: null }] }]), nextCursor: null, canEdit: true, adminCenterUrl: null } }],
+      [/^PATCH /, { body: { site: { ...site, name: 'Team 2' }, owners: [] } }],
+    ];
+    show(<SitesPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Team' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByRole('link', { name: 'Open the group' }).getAttribute('href')).toBe('/groups/g1');
+    expect(within(drawer).getByText('Ann')).toBeTruthy();
+    expect(within(drawer).queryByRole('button', { name: 'Delete' })).toBeNull();
+    fireEvent.change(within(drawer).getByLabelText('Name'), { target: { value: 'Team 2' } });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent[0]?.body).toEqual({ name: 'Team 2' }));
+  }, 30_000);
+
   it('reads the sites again after a refused save, so the next try has the latest version', async () => {
     const site = { id: 's1', name: 'Team', url: null, owners: ['u1'], storageUsedBytes: 0, storageQuotaBytes: 1_234_567_890, externalSharing: null, createdAt: null, lastActivityAt: null, etag: '"1"' };
     answers = [

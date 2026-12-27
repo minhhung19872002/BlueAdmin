@@ -16,6 +16,10 @@ public static class AuthSetup
     public const string CookieName = "__Host-ba";
     public const string OidcScheme = "blueid-oidc";
     public const string ReauthParameter = "reauth";
+    public const string MfaParameter = "ba_mfa";
+    private const string MfaAcr = "urn:blueid:acr:mfa";
+    public const string TenantParameter = "ba_tid";
+    public const string PartnerParameter = "ba_partner";
 
     /// <summary>Picks the cookie (the web) or BlueID's bearer scheme (scripts, A-009) per request.</summary>
     public const string AutoScheme = "ba-auto";
@@ -82,6 +86,14 @@ public static class AuthSetup
                         // Sensitive action: force a fresh sign-in (OIDC max_age, request B-08); auth_time is checked on return.
                         ctx.ProtocolMessage.MaxAge = "0";
                         ctx.ProtocolMessage.Prompt = "login";
+                    }
+                    // Accepting a partner needs a session with MFA (contract 1.87).
+                    if (ctx.Properties.Items.ContainsKey(MfaParameter)) ctx.ProtocolMessage.AcrValues = MfaAcr;
+                    if (ctx.Properties.Items.ContainsKey(PartnerParameter) && ctx.Properties.Items.TryGetValue(TenantParameter, out var customer))
+                    {
+                        // A partner signs in at home and BlueID brings them back to the customer (contract 1.87).
+                        ctx.ProtocolMessage.SetParameter("bid_tenant", customer);
+                        ctx.ProtocolMessage.AcrValues = MfaAcr;
                     }
                     if (ctx.Properties.Items.TryGetValue("claims", out var claims) && claims is not null)
                     {
@@ -151,6 +163,11 @@ public static class AuthSetup
                 ctx.Fail("reauth_not_performed");
                 return;
             }
+            if (ctx.Properties.Items.TryGetValue(TenantParameter, out var before) && before != tid)
+            {
+                ctx.Fail("reauth_other_organization");
+                return;
+            }
         }
 
         var tokens = ctx.TokenEndpointResponse!;
@@ -181,6 +198,7 @@ public static class AuthSetup
         var identity = (ClaimsIdentity)principal.Identity!;
         identity.AddClaim(new Claim(BaClaims.SessionId, session.Id));
         // Array claims (bid_admin_roles, amr) arrive as one claim per element with MapInboundClaims = false; act stays raw JSON.
+        await services.GetRequiredService<AdminRoleChanges>().NotifyByRolesAsync(tid, sub, [.. CurrentAdmin.ReadRoles(principal)], ctx.HttpContext.RequestAborted);
     }
 
     /// <summary>Every request: the server session exists and BlueID has not revoked the person or session (contract 7.5).</summary>
@@ -213,6 +231,14 @@ public static class AuthSetup
         {
             session.LastSeenAt = DateTimeOffset.UtcNow;
             await store.SaveAsync(session, CancellationToken.None);
+        }
+        // Roles given or taken away since the sign-in (contract 1.85).
+        if (await services.GetRequiredService<AdminRoleChanges>().SinceAsync(session) is { } roles)
+        {
+            var identity = ((ClaimsIdentity)ctx.Principal!.Identity!).Clone();
+            foreach (var old in identity.FindAll(BaClaims.AdminRoles).ToList()) identity.RemoveClaim(old);
+            identity.AddClaims(roles.Select(r => new Claim(BaClaims.AdminRoles, r)));
+            ctx.ReplacePrincipal(new ClaimsPrincipal(identity));
         }
     }
 }

@@ -36,6 +36,14 @@ describe('translations', () => {
     expect(keys(vi).sort()).toEqual(keys(en).sort());
   });
 
+  it('en and vi fill in the same values', () => {
+    const flat = (o: unknown, prefix = ''): [string, string][] =>
+      Object.entries(o as Record<string, unknown>).flatMap(([k, v]) =>
+        v !== null && typeof v === 'object' ? flat(v, `${prefix}${k}.`) : [[prefix + k, [...new Set(String(v).match(/{{.*?}}/g) ?? [])].sort().join()] as [string, string]],
+      );
+    expect(Object.fromEntries(flat(vi))).toEqual(Object.fromEntries(flat(en)));
+  });
+
   it('no empty translation', () => {
     const values = (o: unknown): unknown[] => Object.values(o as Record<string, unknown>).flatMap((v) => (v !== null && typeof v === 'object' ? values(v) : [v]));
     for (const v of [...values(en), ...values(vi)]) expect(typeof v === 'string' && v.trim().length > 0).toBe(true);

@@ -111,7 +111,7 @@ export interface UserDetail {
   directReports: Source<DirectoryUser[]>;
   groups: Source<DirectoryGroup[]>;
   licenses: Source<LicenseAssignment[]>;
-  roles: Source<{ id: string; role: string; scope: string }[]>;
+  roles: Source<{ id: string; role: string; scope: string; groupId?: string | null; groupName?: string | null }[]>;
   signIns: Source<{ id: number; occurredAt: string; application: string | null; clientId: string | null; result: string; failureCode: string | null; ip: string | null }[]>;
   products: ProductTab[];
 }

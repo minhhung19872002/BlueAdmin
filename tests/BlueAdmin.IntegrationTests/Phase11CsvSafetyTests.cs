@@ -51,6 +51,7 @@ public sealed class Phase11CsvSafetyTests(BlueAdminFixture fx)
             var gone = data.AddUser(tenant, $"gone{i}@{tag}.test", Text("gone"));
             gone.DeletedAt = now.AddDays(-1);
             data.AddGroup(tenant, Text("group")).Description = Text("description");
+            data.AddGroup(tenant, Text("team"), "COLLABORATION");
             var contact = new FakeProduct.FakeContact { TenantId = tenant };
             foreach (var field in new[] { "displayName", "company", "jobTitle", "givenName", "familyName", "phone" }) contact.Fields[field] = JsonSerializer.SerializeToElement(Text(field));
             contact.Fields["email"] = JsonSerializer.SerializeToElement($"{Starts[i]}c{i}@partner.example");
@@ -101,6 +102,7 @@ public sealed class Phase11CsvSafetyTests(BlueAdminFixture fx)
                 ("/api/reports/messages/export", "/api/reports/messages/export", ["message", "target", "author"]),
                 ("/api/reports/{product}/{name}.csv", "/api/reports/MAIL/usage.csv?period=D30", ["p"]),
                 ("/api/reports/active-users/details.csv", "/api/reports/active-users/details.csv?period=D30", ["name"]),
+                ("/api/reports/group-activity.csv", "/api/reports/group-activity.csv?period=D30", ["team"]),
                 ("/api/billing/licenses/export", "/api/billing/licenses/export", ["sku"]),
                 ("/api/billing/invoices/export", "/api/billing/invoices/export", ["invoice"]),
                 ("/api/audit/search/export.csv", "/api/audit/search/export.csv", ["action", "entity", "entityid", "actor", "targetid", "targetname"]),

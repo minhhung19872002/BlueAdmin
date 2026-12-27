@@ -40,6 +40,7 @@ internal static class FakeDirectoryApi
         }
         var sub = jwt.Subject;
         if (!blueId.Data.Users.TryGetValue(sub, out var user) || !user.AccountEnabled) return (null, Fail(401, "unauthorized"));
+        if (user.Partner is not null) return (null, Fail(403, "guest_directory_limited"));
         return (new Caller(sub, jwt.GetClaim("tid").Value, scopes, user), null);
     }
 
@@ -94,7 +95,7 @@ internal static class FakeDirectoryApi
     {
         id = g.Id, displayName = g.DisplayName, description = g.Description, mail = g.Mail, type = g.Type, membership = g.Membership,
         addresses = g.Mail is null ? [] : g.Aliases.Select(a => new { address = a, type = "ALIAS" }).Prepend(new { address = g.Mail, type = "PRIMARY" }).ToArray(),
-        dynamicRule = g.DynamicRule, visibility = g.Visibility, orgUnitId = g.OrgUnitId, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
+        dynamicRule = g.DynamicRule, visibility = g.Visibility, orgUnitId = g.OrgUnitId, allowGuests = g.Type == "COLLABORATION" ? g.AllowGuests : (bool?)null, isAssignableToRole = g.RoleAssignable, source = "LOCAL", externalId = (string?)null, createdAt = DateTimeOffset.UtcNow, updatedAt = DateTimeOffset.UtcNow,
     };
 
     internal static Func<FakeUser, bool>? ParseFilter(string? filter) => FakeFilter<FakeUser>.Parse(filter, attr => attr switch
@@ -476,6 +477,7 @@ internal static class FakeDirectoryApi
         "membership" => g => g.Membership,
         "visibility" => g => g.Visibility,
         "orgUnitId" => g => g.OrgUnitId,
+        "isAssignableToRole" => g => g.RoleAssignable ? "true" : "false",
         _ => null,
     });
 

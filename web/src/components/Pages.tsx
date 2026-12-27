@@ -49,11 +49,12 @@ export function SignedOutPage() {
 export function SignInErrorPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
+  const code = params.get('code') ?? '';
   return (
     <ResultPage
       status="error"
       title={t('page.signinError')}
-      subTitle={t('error.generic', { code: params.get('code') ?? '' })}
+      subTitle={t(`error.${code}`, { defaultValue: t('error.generic', { code }) })}
       extra={
         <Button type="primary" href={signInUrl('/')}>
           {t('page.signInAgain')}

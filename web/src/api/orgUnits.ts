@@ -22,6 +22,7 @@ export interface OrgUnitDetail {
       role: string;
       userId: string;
       userPrincipalName: string | null;
+      isGroup?: boolean;
     }[]
   >;
   scopableRoles: string[];

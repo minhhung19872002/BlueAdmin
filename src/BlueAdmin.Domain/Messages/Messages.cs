@@ -115,6 +115,12 @@ public sealed class DigestPrefs : Entity
 
     public DateTimeOffset? LastSentAt { get; set; }
 
+    /// <summary>The admin may not read the message center now (roles as BlueID last told, contract 1.85): nothing of it is emailed.</summary>
+    public bool MessagesPaused { get; set; }
+
+    /// <summary>The same for service health and its incidents.</summary>
+    public bool HealthPaused { get; set; }
+
     /// <summary>An email of its own for each new post tagged "Major update" or "Data privacy", whatever the digest (docs/11 M-283).</summary>
     public bool MajorUpdateEmails { get; set; }
     public bool DataPrivacyEmails { get; set; }

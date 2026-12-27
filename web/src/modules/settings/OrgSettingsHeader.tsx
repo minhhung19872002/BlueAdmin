@@ -50,6 +50,7 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
       ...at('nav.settings.apps', '/settings/apps?tab=requests', [['apps.requests.title']]),
       ...at('nav.settings.addins', '/settings/addins', [['nav.settings.addins']]),
       ...at('nav.settings.crossTenant', '/settings/cross-tenant', [['nav.settings.crossTenant']]),
+      ...at('nav.settings.partners', '/settings/partners', [['nav.settings.partners']]),
       ...at('top.api', '/api-access', [['top.api']]),
     ];
   }, [services.data, t]);

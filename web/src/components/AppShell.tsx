@@ -236,6 +236,13 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
 
   const trail = entry === selected?.key ? selected : all.find((n) => n.key === entry);
 
+  const leavePartner = async () => {
+    try {
+      window.location.assign((await http.post<{ url: string }>('/api/session/leave-partner')).url);
+    } catch (e) {
+      fail(e);
+    }
+  };
   const signOut = async () => {
     await stopPushOnSignOut();
     try {
@@ -362,6 +369,18 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         </div>
       )}
       {me.isSupportSession && <Alert banner type="warning" title={t('top.supportSession')} />}
+      {me.partner && (
+        <Alert
+          banner
+          type="info"
+          title={t('top.partnerSession', { name: me.partner.name })}
+          action={
+            <Button size="small" onClick={() => void leavePartner()}>
+              {t('top.leavePartner')}
+            </Button>
+          }
+        />
+      )}
       <Layout>
         {roomy && (
           <Sider collapsible collapsed={collapsed} collapsedWidth={48} trigger={null} width={264} className="ba-sider" aria-label={t('nav.label')}>

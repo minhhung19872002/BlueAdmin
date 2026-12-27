@@ -22,7 +22,7 @@ export function GroupMail({ id, name, canEdit }: { id: string; name: string; can
   if (!d.ok || !d.value) return <SourceState result={d} systemName={t('systems.MAIL')} onRetry={() => void mail.refetch()} />;
   const g = d.value;
   const contacts = g.contacts ?? [];
-  const save = (v: { allowExternalSenders?: boolean; contacts?: string[] }) =>
+  const save = (v: { allowExternalSenders?: boolean; copyToMembers?: boolean; contacts?: string[] }) =>
     update.mutateAsync({ ...v, name, etag: g.etag ?? '' }).then(
       () => {
         setAdding(undefined);
@@ -47,6 +47,21 @@ export function GroupMail({ id, name, canEdit }: { id: string; name: string; can
           </Typography.Text>
         </div>
       </Space>
+      {g.copyToMembers != null && (
+        <Space align="start">
+          <Switch
+            aria-label={t('groups.mail.copy')}
+            checked={g.copyToMembers}
+            disabled={!canEdit}
+            loading={update.isPending && update.variables?.copyToMembers !== undefined}
+            onChange={(v) => void save({ copyToMembers: v })}
+          />
+          <div>
+            <div>{t('groups.mail.copy')}</div>
+            <Typography.Text type="secondary">{t('groups.mail.copyHelp')}</Typography.Text>
+          </div>
+        </Space>
+      )}
       <Typography.Title level={3} className="ba-h3">
         {t('groups.mail.contacts')}
       </Typography.Title>

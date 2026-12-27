@@ -15,11 +15,12 @@ public sealed class MailGroups(IDownstream downstream) : IMailGroups
     public async Task<SourceResult<MailGroup>> GetAsync(string groupId, CancellationToken ct) =>
         (await downstream.SendAsync(new DownstreamRequest { System = System, Method = HttpMethod.Get, Path = Base + Q(groupId) }, ct)).As<MailGroup>();
 
-    public async Task<SourceResult<MailGroup>> UpdateAsync(string groupId, string etag, bool? allowExternalSenders, IReadOnlyList<string>? contacts, IReadOnlyList<string>? contactsBefore, string? name, CancellationToken ct)
+    public async Task<SourceResult<MailGroup>> UpdateAsync(string groupId, string etag, bool? allowExternalSenders, IReadOnlyList<string>? contacts, IReadOnlyList<string>? contactsBefore, string? name, CancellationToken ct, bool? copyToMembers = null)
     {
         var body = new Dictionary<string, object>();
         var details = new Dictionary<string, string>();
         if (allowExternalSenders is { } allow) (body["allowExternalSenders"], details["allowExternalSenders"]) = (allow, allow ? "true" : "false");
+        if (copyToMembers is { } copy) (body["copyToMembers"], details["copyToMembers"]) = (copy, copy ? "true" : "false");
         if (contacts is not null) (body["contacts"], details["contacts"]) = (contacts, contacts.Count.ToString(CultureInfo.InvariantCulture));
         if (contacts is not null && contactsBefore is not null)
         {
@@ -32,4 +33,7 @@ public sealed class MailGroups(IDownstream downstream) : IMailGroups
             Audit = new AuditInfo("group.mail.update", "group", groupId, name, details),
         }, ct)).As<MailGroup>();
     }
+
+    public async Task<SourceResult<GroupPart>> GetPartAsync(string product, string groupId, CancellationToken ct) =>
+        (await downstream.SendAsync(new DownstreamRequest { System = product, Method = HttpMethod.Get, Path = Base + Q(groupId) }, ct)).As<GroupPart>();
 }

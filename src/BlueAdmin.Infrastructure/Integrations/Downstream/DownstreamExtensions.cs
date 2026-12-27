@@ -58,5 +58,15 @@ internal static class DownstreamExtensions
         }
     }
 
+    /// <summary>The same with the cursor of the next page; a bare array has none.</summary>
+    public static SourceResult<Page<T>> AsPage<T>(this SourceResult<DownstreamResponse> r)
+    {
+        var items = r.AsItems<T>();
+        if (!items.IsOk) return items.Forward<Page<T>>();
+        var data = r.Value!.Data;
+        var next = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("nextCursor", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+        return SourceResult<Page<T>>.Ok(new Page<T>(items.Value!, next), items.ETag, items.ContractVersion);
+    }
+
     public static string Q(string value) => Uri.EscapeDataString(value);
 }

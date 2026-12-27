@@ -31,6 +31,10 @@ export interface DriveSite {
   etag: string | null;
   /** Set for a deleted site only. */
   deletedAt?: string | null;
+  /** The last moment it can be restored; null while it is kept on hold. */
+  restoreUntil?: string | null;
+  /** The collaboration group it belongs to: owners and deletion follow the group. */
+  groupId?: string | null;
 }
 
 export interface SiteOwner {
@@ -42,6 +46,8 @@ export interface SiteOwner {
 export interface Site {
   site: DriveSite;
   owners: SiteOwner[];
+  /** Deleted sites only; missing from a BlueDrive that does not say. */
+  deletedBy?: SiteOwner | null;
 }
 
 export interface SiteList {
@@ -110,6 +116,12 @@ export function useDeletedSites(search: string, cursor: string | null) {
       mutationFn: (id: string) =>
         http.post<Site>(`/api/sites/${encodeURIComponent(id)}/restore`),
       // Also after a refusal: someone else may have restored it already.
+      onSettled: () => void qc.invalidateQueries({ queryKey: ["sites"] }),
+    }),
+    purge: useMutation({
+      mutationFn: (id: string) =>
+        http.post<void>(`/api/sites/${encodeURIComponent(id)}/purge`),
+      // Also after a failure: BlueDrive may have finished although the answer did not come.
       onSettled: () => void qc.invalidateQueries({ queryKey: ["sites"] }),
     }),
   };

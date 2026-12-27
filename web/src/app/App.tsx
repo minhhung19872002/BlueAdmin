@@ -94,6 +94,12 @@ const NetworkPage = lazy(() =>
 const DirectorySyncPage = lazy(() =>
   import("../modules/health/DirectorySyncPage").then((m) => ({ default: m.DirectorySyncPage })),
 );
+const PartnersPage = lazy(() =>
+  import("../modules/settings/PartnersPage").then((m) => ({ default: m.PartnersPage })),
+);
+const AcceptPartnerPage = lazy(() =>
+  import("../modules/settings/AcceptPartnerPage").then((m) => ({ default: m.AcceptPartnerPage })),
+);
 const CrossTenantPage = lazy(() =>
   import("../modules/settings/CrossTenantPage").then((m) => ({ default: m.CrossTenantPage })),
 );
@@ -315,6 +321,8 @@ function SignedInApp() {
           {data.permissions.includes("RolesRead") && (
             <>
               <Route path="/roles" element={<RolesPage />} />
+              <Route path="/settings/partners" element={<PartnersPage />} />
+              <Route path="/settings/partners/accept" element={<AcceptPartnerPage canAccept={data.permissions.includes("RolesWrite") && !data.partner} />} />
               <Route path="/roles/org-units" element={<OrgUnitsPage me={data} />} />
             </>
           )}

@@ -14,7 +14,8 @@ namespace BlueAdmin.Application.Features.Sites;
 /// </summary>
 public sealed record SiteOwner(string Id, string? DisplayName, string? UserPrincipalName);
 
-public sealed record SiteDto(DriveSite Site, IReadOnlyList<SiteOwner> Owners);
+/// <param name="DeletedBy">Who deleted it; deleted sites only, null from a BlueDrive that does not say.</param>
+public sealed record SiteDto(DriveSite Site, IReadOnlyList<SiteOwner> Owners, SiteOwner? DeletedBy = null);
 
 public sealed record SiteListDto(SourceDto<IReadOnlyList<SiteDto>> Sites, string? NextCursor, bool CanEdit, string? AdminCenterUrl);
 
@@ -24,6 +25,7 @@ public sealed record CreateSite(string? Name, IReadOnlyList<string>? Owners) : I
 public sealed record UpdateSite(string Id, string? Etag, IReadOnlyDictionary<string, JsonElement>? Values) : IRequest<SiteDto>;
 public sealed record DeleteSite(string Id) : IRequest<Unit>;
 public sealed record RestoreSite(string Id) : IRequest<SiteDto>;
+public sealed record PurgeSite(string Id) : IRequest<Unit>;
 
 public static class SiteRules
 {
@@ -82,9 +84,10 @@ public sealed class ListSitesHandler(IDriveSites sites, SiteOwnerNames names, IP
         var drive = products.Find(Systems.Drive);
         var result = r.Deleted ? await sites.ListDeletedAsync(r.Search, r.Cursor, r.Top, ct) : await sites.ListAsync(r.Search, r.Cursor, r.Top, ct);
         IReadOnlyDictionary<string, SiteOwner> owners = result.IsOk
-            ? await names.ResolveAsync(result.Value!.Items.SelectMany(s => s.Owners), ct)
+            ? await names.ResolveAsync(result.Value!.Items.SelectMany(s => s.DeletedBy is null ? s.Owners : s.Owners.Append(s.DeletedBy)), ct)
             : new Dictionary<string, SiteOwner>();
-        var mapped = result.Map<IReadOnlyList<SiteDto>>(p => p.Items.Select(s => new SiteDto(s, s.Owners.Select(o => SiteOwnerNames.Of(owners, o)).ToList())).ToList());
+        var mapped = result.Map<IReadOnlyList<SiteDto>>(p => p.Items.Select(s => new SiteDto(s, s.Owners.Select(o => SiteOwnerNames.Of(owners, o)).ToList(),
+            s.DeletedBy is null ? null : SiteOwnerNames.Of(owners, s.DeletedBy))).ToList());
         return new SiteListDto(SourceDto.From(Systems.Drive, mapped, drive?.AdminCenterUrl), result.Value?.NextCursor, admin.Has(Permission.SitesWrite), drive?.AdminCenterUrl);
     }
 }
@@ -130,22 +133,37 @@ public sealed class DeleteSiteHandler(IDriveSites sites) : IRequestHandler<Delet
     }
 }
 
-public sealed class RestoreSiteHandler(IDriveSites sites, SiteOwnerNames names) : IRequestHandler<RestoreSite, SiteDto>
+/// <summary>BlueDrive reads one site only while it is active: the name for the audit row comes from the deleted ones.</summary>
+internal static class DeletedSiteName
 {
     private const int MaxPages = 10;
 
-    public async Task<SiteDto> Handle(RestoreSite r, CancellationToken ct)
+    public static async Task<string?> FindAsync(IDriveSites sites, string id, CancellationToken ct)
     {
-        // BlueDrive reads one site only while it is active: the name for the audit row comes from the deleted ones.
         string? name = null;
         string? cursor = null;
         for (var i = 0; i < MaxPages && name is null; i++)
         {
             var page = (await sites.ListDeletedAsync(null, cursor, 200, ct)).OrThrow();
-            name = page.Items.FirstOrDefault(s => string.Equals(s.Id, r.Id, StringComparison.OrdinalIgnoreCase))?.Name;
+            name = page.Items.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase))?.Name;
             cursor = page.NextCursor;
             if (name is null && string.IsNullOrEmpty(cursor)) throw AppException.NotFound("site_not_found");
         }
-        return await names.DtoAsync((await sites.RestoreAsync(r.Id, name, ct)).OrThrow(), ct);
+        return name;
+    }
+}
+
+public sealed class RestoreSiteHandler(IDriveSites sites, SiteOwnerNames names) : IRequestHandler<RestoreSite, SiteDto>
+{
+    public async Task<SiteDto> Handle(RestoreSite r, CancellationToken ct) =>
+        await names.DtoAsync((await sites.RestoreAsync(r.Id, await DeletedSiteName.FindAsync(sites, r.Id, ct), ct)).OrThrow(), ct);
+}
+
+public sealed class PurgeSiteHandler(IDriveSites sites) : IRequestHandler<PurgeSite, Unit>
+{
+    public async Task<Unit> Handle(PurgeSite r, CancellationToken ct)
+    {
+        (await sites.PurgeAsync(r.Id, await DeletedSiteName.FindAsync(sites, r.Id, ct), ct)).OrThrow();
+        return Unit.Value;
     }
 }

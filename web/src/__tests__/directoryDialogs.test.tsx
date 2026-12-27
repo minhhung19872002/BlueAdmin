@@ -232,6 +232,20 @@ describe('taking someone out from their own panel', () => {
     await waitFor(() => expect(writes).toHaveLength(1));
   }, 30_000);
 
+  it('names the group a role comes from and offers no removal of it', async () => {
+    const people = [{ assignmentId: 'a1', type: 'user', id: 'u1', name: 'ann', scope: 'TENANT', via: 'Night shift' }, { assignmentId: 'a2', type: 'group', id: 'g1', name: 'Night shift', scope: 'TENANT' }];
+    serve({ '/api/roles': { roles: [{ code: 'HELPDESK_ADMIN', displayName: null, description: null, privileged: false, permissions: [], holders: ok(people) }], myRoles: [], assign: yes, scopeByOrgUnit: yes, productRoles: ok([]), globalAdmins: ok([]) } });
+    const { unmount } = show(<UserRolesDialog userId="u1" userName="An" held={[{ id: 'a1', role: 'HELPDESK_ADMIN', scope: 'TENANT', groupId: 'g1', groupName: 'Night shift' }]} notice={null} onLeave={() => undefined} onClose={() => undefined} />);
+    expect(await screen.findByText('through Night shift')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Remove the role/ })).toBeNull();
+    unmount();
+    show(<RolesPage />);
+    await press('Helpdesk administrator');
+    fireEvent.click(await screen.findByRole('tab', { name: 'Assigned' }));
+    expect(await screen.findByRole('button', { name: 'Remove Night shift' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Remove ann/ })).toBeNull();
+  }, 30_000);
+
   it("offers no removal of an application in a role's panel", async () => {
     const holder = (id: string, kind: string) => ({ assignmentId: id, type: kind, id, name: id, scope: 'TENANT' });
     serve({ '/api/roles': { roles: [{ code: 'HELPDESK_ADMIN', displayName: null, description: null, privileged: false, permissions: [], holders: ok([holder('ann', 'user'), holder('app', 'application')]) }], myRoles: [], assign: yes, scopeByOrgUnit: yes, productRoles: ok([]), globalAdmins: ok([]) } });

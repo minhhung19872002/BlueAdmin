@@ -612,7 +612,7 @@ function OrgUnitDrawer({
                 }
               >
                 <List.Item.Meta
-                  title={a.userPrincipalName ?? a.userId}
+                  title={(a.userPrincipalName ?? a.userId) + (a.isGroup ? ` (${t("roles.groupHolder")})` : "")}
                   description={<Tag>{roleName(a.role)}</Tag>}
                 />
               </List.Item>

@@ -44,6 +44,8 @@ export interface Me {
   idleTimeoutMinutes?: number | null;
   /** Roles over some organizational units only (docs/11 M-146): what they allow on the people of those units. */
   units?: { name: string; unitIds: string[]; permissions: string[] }[] | null;
+  /** Works in this organization for a partner (BlueID contract 1.87). */
+  partner?: { name: string } | null;
 }
 
 export const meKey = ['me'] as const;

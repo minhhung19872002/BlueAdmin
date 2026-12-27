@@ -14,6 +14,7 @@ export function groupFormValues(g: Group): GroupChanges {
     description: g.description ?? '',
     visibility: g.visibility ?? 'PUBLIC',
     dynamicRule: g.dynamicRule ?? '',
+    ...(g.type === 'COLLABORATION' ? { allowGuests: !!g.allowGuests } : {}),
     ...(g.mail ? { mailLocalPart: g.mail.slice(0, at), domain: g.mail.slice(at + 1) } : {}),
   };
 }
@@ -27,6 +28,7 @@ export function groupChanges(opened: GroupChanges, now: GroupChanges): GroupChan
   for (const k of ['displayName', 'description', 'visibility', 'dynamicRule'] as const) {
     if (now[k] !== undefined && now[k].trim() !== (opened[k] ?? '')) changes[k] = now[k].trim();
   }
+  if (now.allowGuests !== undefined && now.allowGuests !== opened.allowGuests) changes.allowGuests = now.allowGuests;
   if ((now.mailLocalPart ?? '') !== (opened.mailLocalPart ?? '') || (now.mailLocalPart && now.domain !== opened.domain)) {
     changes.mailLocalPart = now.mailLocalPart;
     changes.domain = now.domain;

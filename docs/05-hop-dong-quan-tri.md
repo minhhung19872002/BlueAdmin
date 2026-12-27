@@ -652,8 +652,12 @@ Danh sách, thêm, sửa, xoá site: P-DRIVE-12 (`docs/yeu-cau/P-drive.md`). Ph�
 - `POST /blueadmin/v1/sites/{id}/restore` (không thân) → `200` với site như `GET …/sites/{id}`; không ở trong mục đã xoá, hoặc của tổ chức
   khác → `404 site_not_found`. Quyền như xoá site; một dòng nhật ký ở sản phẩm.
 - `GET …/sites/{id}` trả `404` cho site đã xoá.
-- **Chưa có** trong câu trả lời: người xoá, hạn khôi phục, xoá vĩnh viễn (P-DRIVE-23). BlueAdmin không tự tính số ngày còn lại: site bị giữ
-  theo chính sách lưu giữ không bị xoá đúng hạn chung.
+- Mỗi site đã xoá có thêm `deletedBy` (`sub` người xoá) và `restoreUntil` (ISO 8601 UTC, ngày xoá + 93 ngày; `null` khi chính sách lưu giữ đang giữ site) (P-DRIVE-23, thêm
+  2026-12-27). Thiếu cả hai nghĩa là bản cũ: BlueAdmin không hiện hai cột này và nút xoá vĩnh viễn. BlueAdmin không tự tính số ngày còn lại.
+- `POST /blueadmin/v1/sites/{id}/purge` (không thân) → `{ "id", "purged": true }`: xoá vĩnh viễn một site đã xoá. Đang bị giữ → `409 site_on_hold`; không ở trong mục đã xoá →
+  `404 site_not_found`. Lời gọi có thể lâu: hết giờ thì BlueAdmin đọc lại danh sách.
+- Mỗi site có `groupId` (nhóm cộng tác BlueID, `null` khi không thuộc nhóm nào) (P-DRIVE-24, thêm 2026-12-27). Site của nhóm theo nhóm: đổi `owners`, xoá, khôi phục khi nhóm còn bị xoá, nới
+  `externalSharing` khi nhóm không cho khách vào → `409 site_managed_by_group`. Xoá vĩnh viễn vẫn được. BlueAdmin khoá sửa chủ và ẩn nút xoá, dẫn sang trang nhóm.
 
 ## 13. `GET /blueadmin/v1/health` — tình trạng thành phần
 

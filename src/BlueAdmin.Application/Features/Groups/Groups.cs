@@ -17,7 +17,7 @@ public sealed record GroupDetailDto(DirectoryGroup Group, SourceDto<IReadOnlyLis
     IReadOnlyList<GroupLicensePlans>? LicensePlans = null);
 
 /// <summary>Teams and groups list (spec 6.3): security, distribution, mail-enabled security, dynamic — filtered at BlueID (contract 8.2).</summary>
-public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor, bool Ownerless = false) : IRequest<GroupListDto>
+public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor, bool Ownerless = false, bool RoleAssignable = false) : IRequest<GroupListDto>
 {
     /// <summary>Groups looked through for one page of the ownerless filter: BlueID's list has no owner count, so each group's owners are read.</summary>
     public const int OwnerlessStep = 500;
@@ -25,11 +25,12 @@ public sealed record ListGroups(string? Type, string? Search, int Top, string? C
     /// <summary>Most groups looked through in one go: for a page while none is found, for an export and for the emails to members.</summary>
     public const int MaxOwnerlessScan = 5000;
 
-    public static readonly IReadOnlySet<string> Types = new HashSet<string>(StringComparer.Ordinal) { "SECURITY", "DISTRIBUTION", "MAIL_SECURITY", "DYNAMIC" };
+    public static readonly IReadOnlySet<string> Types = new HashSet<string>(StringComparer.Ordinal) { GroupRules.Collaboration, "SECURITY", "DISTRIBUTION", "MAIL_SECURITY", "DYNAMIC" };
 
-    public static string? BuildFilter(string? type, string? search)
+    public static string? BuildFilter(string? type, string? search, bool roleAssignable = false)
     {
         var parts = new List<string>();
+        if (roleAssignable) parts.Add("isAssignableToRole eq true");
         if (!string.IsNullOrEmpty(type))
         {
             if (!Types.Contains(type)) throw AppException.Invalid("group_type_unknown", "type");
@@ -69,7 +70,7 @@ public sealed class ListGroupsHandler(IBlueIdDirectory directory, IBlueIdAdmin b
     {
         if (r.Search is { Length: > 200 }) throw AppException.Invalid("search_too_long", "search");
         if (r.Ownerless) return await OwnerlessAsync(r, ct);
-        var result = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(r.Type, r.Search), Top = Math.Clamp(r.Top, 1, 200), Cursor = r.Cursor }, ct);
+        var result = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(r.Type, r.Search, r.RoleAssignable), Top = Math.Clamp(r.Top, 1, 200), Cursor = r.Cursor }, ct);
         return new GroupListDto(SourceDto.From(Systems.BlueId, result.Map<IReadOnlyList<DirectoryGroup>>(p => p.Items)), result.Value?.NextCursor, GroupCaps.For(admin, blueIdAdmin.AdminApiEnabled));
     }
 
@@ -209,6 +210,7 @@ public sealed class ChangeGroupMemberHandler(IBlueIdDirectory directory) : IRequ
         if (r.Add && r.MemberType == "group" && r.MemberId == r.GroupId) throw AppException.Invalid("group_self_member", "id");
         var group = (await directory.GetGroupAsync(r.GroupId, ct)).OrThrow();
         if (group.Membership == "DYNAMIC") throw new AppException(422, "group_is_dynamic");
+        if (r.Add && r.MemberType == "group" && group.Type == GroupRules.Collaboration) throw new AppException(422, "group_nesting_not_allowed");
         (r.Add
             ? await directory.AddGroupMemberAsync(r.GroupId, r.MemberType, r.MemberId, group.DisplayName, ct)
             : await directory.RemoveGroupMemberAsync(r.GroupId, r.MemberId, group.DisplayName, ct)).OrThrow();
@@ -219,11 +221,11 @@ public sealed class ChangeGroupMemberHandler(IBlueIdDirectory directory) : IRequ
 // ---------- create, edit, delete, owners, licences (contract 1.23: B-14, B-12) ----------
 
 public sealed record CreateGroup(string DisplayName, string Type, string? Description, string? MailLocalPart, string? Domain, string Membership, string? DynamicRule, string? Visibility,
-    string? OrgUnitId = null) : IRequest<DirectoryGroup>;
+    string? OrgUnitId = null, bool? AllowGuests = null, bool IsAssignableToRole = false) : IRequest<DirectoryGroup>;
 
 public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory, ICurrentAdmin admin) : IRequestHandler<CreateGroup, DirectoryGroup>
 {
-    private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal) { "SECURITY", "DISTRIBUTION", "MAIL_SECURITY" };
+    private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal) { GroupRules.Collaboration, "SECURITY", "DISTRIBUTION", "MAIL_SECURITY" };
 
     public async Task<DirectoryGroup> Handle(CreateGroup r, CancellationToken ct)
     {
@@ -234,21 +236,32 @@ public sealed class CreateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
         if (r.Membership is not ("ASSIGNED" or "DYNAMIC")) throw AppException.Invalid("group_membership_invalid", "membership");
         if (r.Membership == "DYNAMIC") GroupRules.Rule(r.DynamicRule);
         else if (!string.IsNullOrEmpty(r.DynamicRule)) throw AppException.Invalid("dynamic_rule_not_dynamic", "dynamicRule");
+        if (r.AllowGuests is not null && r.Type != GroupRules.Collaboration) throw AppException.Invalid("group_guest_setting_not_allowed", "allowGuests");
+        if (r.IsAssignableToRole)
+        {
+            if (r.Type != "SECURITY" || r.Membership != "ASSIGNED") throw AppException.Invalid("group_role_assignable_invalid", "isAssignableToRole");
+            if (!admin.Has(Permission.RolesWrite)) throw new AppException(403, "group_is_privileged", field: "isAssignableToRole");
+            // An older BlueID would leave the mark out and make an ordinary group.
+            if (!Roles.RoleRules.ForGroups((await blueIdAdmin.ListAdminRolesAsync(ct)).OrThrow())) throw new AppException(501, "awaiting_blueid", "B-57");
+        }
         // An admin of some units adds groups there only, and a rule would look at the whole organization (contract 1.48, 8.7).
         var unit = Blank(r.OrgUnitId);
         if (!UnitRules.MayCreateIn(admin, unit, Permission.GroupsWrite)) throw new AppException(403, "org_unit_outside_scope", field: "orgUnitId");
         if (r.Membership == "DYNAMIC" && !admin.Has(Permission.GroupsWrite)) throw new AppException(403, "group_rule_tenant_wide", field: "membership");
         // Mail-enabled kinds need an address on one of the tenant's verified domains; a security group has none.
         var mail = r.Type == "SECURITY" ? null : await GroupRules.AddressAsync(directory, r.MailLocalPart, r.Domain, ct);
-        return (await blueIdAdmin.CreateGroupAsync(new NewGroup(r.DisplayName.Trim(), r.Type, Blank(r.Description), mail, r.Membership,
-            r.Membership == "DYNAMIC" ? r.DynamicRule!.Trim() : null, r.Visibility, unit), ct)).OrThrow();
+        var created = await blueIdAdmin.CreateGroupAsync(new NewGroup(r.DisplayName.Trim(), r.Type, Blank(r.Description), mail, r.Membership,
+            r.Membership == "DYNAMIC" ? r.DynamicRule!.Trim() : null, r.Visibility, unit, r.Type == GroupRules.Collaboration ? r.AllowGuests ?? false : null, r.IsAssignableToRole), ct);
+        // A BlueID before contract 1.84 cannot read the kind and refuses the whole request.
+        if (r.Type == GroupRules.Collaboration && created is { State: SourceState.Rejected, ErrorCode: "bad_request" }) throw new AppException(501, "awaiting_blueid", "B-59");
+        return created.OrThrow();
     }
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
 
 public sealed record UpdateGroup(string Id, string? DisplayName, string? Description, string? Visibility, string? DynamicRule,
-    string? MailLocalPart = null, string? Domain = null) : IRequest<DirectoryGroup>;
+    string? MailLocalPart = null, string? Domain = null, bool? AllowGuests = null) : IRequest<DirectoryGroup>;
 
 public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory directory) : IRequestHandler<UpdateGroup, DirectoryGroup>
 {
@@ -260,6 +273,11 @@ public sealed class UpdateGroupHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirector
         // At BlueID null leaves a field as it is and "" clears it (contract 8.4).
         if (r.Description is not null && r.Description.Trim() != (group.Description ?? "")) changes["description"] = GroupRules.Description(r.Description) ?? "";
         if (r.Visibility is not null && r.Visibility != group.Visibility) changes["visibility"] = GroupRules.Visibility(r.Visibility);
+        if (r.AllowGuests is { } guests && guests != group.AllowGuests)
+        {
+            if (group.Type != GroupRules.Collaboration) throw AppException.Invalid("group_guest_setting_not_allowed", "allowGuests");
+            changes["allowGuests"] = guests;
+        }
         if (r.DynamicRule is not null && r.DynamicRule.Trim() != (group.DynamicRule ?? ""))
         {
             if (group.Membership != "DYNAMIC") throw AppException.Invalid("dynamic_rule_not_dynamic", "dynamicRule");
@@ -386,6 +404,9 @@ public sealed class SetGroupLicensePlansHandler(IBlueIdAdmin blueIdAdmin, IBlueI
 
 internal static class GroupRules
 {
+    /// <summary>People who work together: one group, and each product opens its own part for it (contract 1.84, B-59).</summary>
+    public const string Collaboration = "COLLABORATION";
+
     /// <summary>name@domain on one of the organization's verified domains.</summary>
     public static async Task<string> AddressAsync(IBlueIdDirectory directory, string? localPart, string? domainName, CancellationToken ct)
     {

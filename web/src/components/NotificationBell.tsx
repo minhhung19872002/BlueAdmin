@@ -39,7 +39,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const n = useNotifications();
   const me = useMe().data;
-  const pushAllowed = me !== undefined && !me.isSupportSession;
+  const pushAllowed = me !== undefined && !me.isSupportSession && !me.partner;
   usePushState(pushAllowed);
   const d = n.data;
   const active = (d?.operations ?? []).filter((o) => running(o.state)).length;

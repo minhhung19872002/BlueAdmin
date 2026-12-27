@@ -134,6 +134,34 @@ export const useActiveUserDetails = (period: string) =>
     placeholderData: keepPreviousData,
   });
 
+export interface GroupActivityRow {
+  id: string;
+  displayName: string;
+  mail: string | null;
+  visibility: string | null;
+  lastActivity: string | null;
+  /** By column; a missing one: the product has nothing open for the group. */
+  values: Record<string, number | undefined>;
+}
+
+export interface GroupActivity {
+  period: string;
+  concealed: boolean;
+  groups: Source<GroupActivityRow[]>;
+  truncated: boolean;
+  products: { product: string; name: string; data: Source<boolean>; columns: string[]; partial: boolean }[];
+}
+
+/** Collaboration groups and what happened in them (docs/11 M-260). */
+export const useGroupActivity = (period: string) =>
+  useQuery({
+    queryKey: ['group-activity', period],
+    queryFn: ({ signal }) => http.get<GroupActivity>(`/api/reports/group-activity?period=${period}`, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const groupActivityCsvUrl = (period: string) => `/api/reports/group-activity.csv?period=${period}`;
+
 export const activeUserDetailsCsvUrl = (period: string) => `/api/reports/active-users/details.csv?period=${period}`;
 
 export const useReport = (product: string | undefined, name: string | undefined, period: string, cursor: string | null) =>

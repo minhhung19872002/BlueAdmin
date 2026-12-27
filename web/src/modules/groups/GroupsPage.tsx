@@ -11,6 +11,7 @@ import { ExportButton } from '../../components/ExportButton';
 import { ServicePlans } from '../../components/ServicePlans';
 import { GroupAddressesDialog } from '../users/AddressesDialog';
 import { GroupMail } from './GroupMail';
+import { GroupParts } from './GroupParts';
 import { CreateGroupDrawer, EditGroupModal } from './GroupForms';
 import { Loaded } from '../../components/Loaded';
 import { MemberPages } from '../../components/MemberPages';
@@ -23,7 +24,7 @@ import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
 import { useAddLink } from '../../lib/useAddLink';
 
-const types = ['', 'SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION', 'DYNAMIC'];
+const types = ['', 'COLLABORATION', 'SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION', 'DYNAMIC'];
 
 /** Active teams and groups (spec 6.3). */
 export function GroupsPage({ me }: { me: Me }) {
@@ -128,6 +129,7 @@ export function GroupsPage({ me }: { me: Me }) {
       {creating && (
         <CreateGroupDrawer
           inUnits={!can(me, 'GroupsWrite')}
+          mayGiveRoles={can(me, 'RolesWrite')}
           onClose={() => setCreating(false)}
           onCreated={(g) => {
             setCreating(false);
@@ -251,6 +253,8 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                         )}
                       </Fact>
                       {d.group.visibility && <Fact label={t('groups.col.visibility')}>{t(`groups.visibility.${d.group.visibility}`, { defaultValue: d.group.visibility })}</Fact>}
+                      {d.group.isAssignableToRole && <Fact label={t('groups.forRoles')}>{t('groups.forRolesFact')}</Fact>}
+                      {d.group.allowGuests != null && <Fact label={t('groups.guests')}>{t(d.group.allowGuests ? 'groups.guestsOn' : 'groups.guestsOff')}</Fact>}
                       {d.orgUnitName && <Fact label={t('groups.unit')}>{d.orgUnitName}</Fact>}
                       {d.group.createdAt && <Fact label={t('users.col.createdAt')}>{formatDateTime(d.group.createdAt, me.locale, me.timeZone)}</Fact>}
                       <Fact wide label={t('groups.description')}>{d.group.description || t('common.none')}</Fact>
@@ -369,6 +373,11 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                 children: <GroupMail id={id} name={d.group.displayName} canEdit={can(me, 'GroupsWrite')} />,
               },
               {
+                key: 'parts',
+                label: t('groups.parts.tab'),
+                children: <GroupParts id={id} me={me} />,
+              },
+              {
                 key: 'licenses',
                 label: t('groups.licenses'),
                 children: (
@@ -418,7 +427,7 @@ function GroupPanel({ me, id, onClose }: { me: Me; id: string; onClose: () => vo
                   </Space>
                 ),
               },
-            ].filter((i) => (wholeOrg || (i.key !== 'licenses' && i.key !== 'mail')) && (i.key !== 'mail' || !!d.group.mail))}
+            ].filter((i) => (wholeOrg || (i.key !== 'licenses' && i.key !== 'mail' && i.key !== 'parts')) && (i.key !== 'mail' || !!d.group.mail) && (i.key !== 'parts' || d.group.type === 'COLLABORATION'))}
           />
           {editing && <EditGroupModal group={d.group} onClose={() => setEditing(false)} />}
         </>

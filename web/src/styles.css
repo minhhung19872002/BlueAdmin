@@ -956,3 +956,18 @@ body,
   white-space: normal;
   text-align: start;
 }
+
+/* Partner relationships: the roles of one, each with its button; the roles to accept one under the other. */
+.ba-role-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+.ba-role-list li {
+  padding: 4px 0;
+}
+.ba-stack.ant-checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

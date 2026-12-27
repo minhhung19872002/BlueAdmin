@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using BlueAdmin.Domain.Messages;
 using BlueAdmin.Infrastructure.Persistence;
 using BlueAdmin.Infrastructure.Sessions;
 using BlueAdmin.IntegrationTests.Fakes;
@@ -197,6 +198,48 @@ public sealed class Phase11SecurityEventsTests(BlueAdminFixture fx)
 
         await DeliverAsync(fx.BlueId.SecurityEvent("user.disabled", "user", user.Id, user.TenantId, new { reason = "admin_action" }, Audience, DateTimeOffset.UtcNow.AddMinutes(5), seq: 8));
         (await store.GetAsync(session.Id, default)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Admin_roles_that_change_hold_at_once_without_signing_in_again()
+    {
+        var user = NewAdmin();
+        using var browser = await fx.SignInAsync(user);
+        async Task<HttpStatusCode> StatusAsync(string path) => (await browser.GetAsync(path)).StatusCode;
+        async Task<DigestPrefs> PrefsAsync()
+        {
+            using var scope = fx.App.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>().DigestPrefs.AsNoTracking().SingleAsync(p => p.UserSub == user.Id);
+        }
+        (await browser.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "Weekly", incidentEmails = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.OK);
+        (await SessionsAsync(user)).Single().Tokens.Should().NotBeEmpty();
+
+        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = new[] { "REPORTS_READER" } });
+        (await SessionsAsync(user)).Single().Tokens.Should().BeEmpty("the tokens carry the old roles");
+        (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.Forbidden);
+        (await StatusAsync("/api/messages")).Should().Be(HttpStatusCode.Forbidden);
+        (await StatusAsync("/api/reports")).Should().Be(HttpStatusCode.OK);
+        var prefs = await PrefsAsync();
+        (prefs.MessagesPaused, prefs.HealthPaused, prefs.Frequency).Should().Be((true, false, DigestFrequency.Weekly), "what was chosen stays for when the role comes back");
+
+        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = Array.Empty<string>() });
+        (await StatusAsync("/api/reports")).Should().Be(HttpStatusCode.Forbidden);
+        (await PrefsAsync()).HealthPaused.Should().BeTrue();
+
+        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = Everything });
+        (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.OK);
+        prefs = await PrefsAsync();
+        (prefs.MessagesPaused, prefs.HealthPaused).Should().Be((false, false));
+    }
+
+    [Fact]
+    public async Task A_role_change_from_before_the_sign_in_does_not_replace_newer_roles()
+    {
+        var user = NewAdmin();
+        using var browser = await fx.SignInAsync(user);
+        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = Array.Empty<string>() }, DateTimeOffset.UtcNow.AddSeconds(-30));
+        (await browser.GetAsync("/api/groups")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

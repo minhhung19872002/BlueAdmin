@@ -48,6 +48,9 @@ public sealed class FakeUser
     /// <summary>Admin roles over one organisational unit only (scope ORG_UNIT); not in bid_admin_roles, which is tenant-wide.</summary>
     public List<(string Role, string OrgUnitId)> ScopedAdminRoles { get; } = [];
 
+    /// <summary>Contract 1.87: works in <see cref="TenantId"/> for a partner (relationship, partner's tenant, its name).</summary>
+    public (string Id, string TenantId, string Name)? Partner { get; set; }
+
     /// <summary>Other addresses (POST /admin/v1/users/{id}/aliases).</summary>
     public List<string> Aliases { get; } = [];
 
@@ -108,6 +111,13 @@ public sealed class FakeGroup
 
     /// <summary>Contract 1.48: the unit whose admins manage the group.</summary>
     public string? OrgUnitId { get; set; }
+
+    /// <summary>Contract 1.84: collaboration groups only.</summary>
+    public bool AllowGuests { get; set; }
+
+    /// <summary>Contract 1.86: made to hold admin roles, and those it holds.</summary>
+    public bool RoleAssignable { get; set; }
+    public List<string> AdminRoles { get; } = [];
 
     /// <summary>Extra addresses (contract 1.44).</summary>
     public List<string> Aliases { get; } = [];

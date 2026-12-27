@@ -371,7 +371,7 @@ public static class Digests
         if (!email.Enabled) return 0;
         var sent = 0;
         var oldest = now.AddDays(-2);
-        var prefs = await db.DigestPrefs.Where(p => (p.MajorUpdateEmails || p.DataPrivacyEmails) && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
+        var prefs = await db.DigestPrefs.Where(p => !p.MessagesPaused && (p.MajorUpdateEmails || p.DataPrivacyEmails) && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
         foreach (var tenant in prefs.Where(p => p.TenantId is not null).GroupBy(p => p.TenantId!))
         {
             var recent = await PostRules.Visible(db, tenant.Key, now).Where(x => x.PublishedAt > oldest).ToListAsync(ct);
@@ -404,7 +404,7 @@ public static class Digests
     {
         if (!email.Enabled) return 0;
         var sent = 0;
-        var prefs = await db.DigestPrefs.Where(p => p.Frequency != DigestFrequency.None && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
+        var prefs = await db.DigestPrefs.Where(p => !p.MessagesPaused && p.Frequency != DigestFrequency.None && p.Email != null && p.DeletedAt == null).ToListAsync(ct);
         foreach (var p in prefs)
         {
             var period = p.Frequency == DigestFrequency.Daily ? TimeSpan.FromDays(1) : TimeSpan.FromDays(7);

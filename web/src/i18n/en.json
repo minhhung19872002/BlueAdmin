@@ -26,7 +26,9 @@
     "api": "Admin API",
     "settings": "Settings of this admin center",
     "dark": "Dark mode",
-    "light": "Light mode"
+    "light": "Light mode",
+    "partnerSession": "You manage this organization for {{name}}.",
+    "leavePartner": "Return to your organization"
   },
   "region": {
     "title": "Language and time zone",
@@ -111,7 +113,8 @@
     "resources": "Resources",
     "centers": "Admin centers",
     "allCenters": "All admin centers",
-    "showLess": "Show less"
+    "showLess": "Show less",
+    "settings.partners": "Partner relationships"
   },
   "home": {
     "greeting": "Welcome, {{name}}",
@@ -367,6 +370,11 @@
     "openProductAdmin": "Open {{system}} admin"
   },
   "error": {
+    "role_from_group": "This person has the role through a group. Take them out of the group, or take the role away from the group.",
+    "group_not_role_assignable": "This group wasn't made to hold admin roles. Add a new security group for that.",
+    "group_role_members_only": "This group holds admin roles, so only people of the organization can be members.",
+    "group_role_assignable_invalid": "Only a security group with chosen members can hold admin roles.",
+    "principal_required": "Choose a person or a group.",
     "title": "Something went wrong",
     "unauthenticated": "Your session ended. Sign in again.",
     "forbidden": "You don't have permission for this.",
@@ -453,9 +461,12 @@
     "product_not_found": "Unknown product.",
     "cannot_offboard_self": "You can't offboard yourself.",
     "group_restore_window_passed": "The 30 days to restore this group are over.",
+    "group_guests_not_allowed": "This group does not take guests. Turn on guests for the group first.",
+    "group_nesting_not_allowed": "Members of a collaboration group are people, not other groups.",
+    "group_guest_setting_not_allowed": "Only collaboration groups have a guest setting.",
     "group_mail_taken": "This email address already belongs to someone or something else. Nothing was changed.",
     "group_source_managed": "This group is synced from another directory; restore it there.",
-    "group_is_privileged": "Only a global admin can restore this group (it holds product roles or privileged access).",
+    "group_is_privileged": "Only a global admin can change this group (it holds roles or privileged access).",
     "license_seats_exhausted": "There aren't enough license seats left.",
     "policy_value_invalid": "This policy value isn't allowed.",
     "user_not_convertible": "Only a member can become a shared mailbox (not a guest or a resource account).",
@@ -563,6 +574,10 @@
     "too_many_users": "At most 2000 people in one batch",
     "migration_batch_running": "Stop the batch first",
     "migration_batch_not_found": "The batch no longer exists",
+    "site_managed_by_group": "The site belongs to a group. Change the owners or guest access in the group, or delete or restore the group.",
+    "site_on_hold": "A retention policy keeps this site, so it can't be deleted permanently now.",
+    "directory_unavailable": "The product can't reach BlueID right now. Try again in a few minutes.",
+    "step_not_found": "This step doesn't apply to this person.",
     "site_not_found": "The site no longer exists",
     "group_name_blocked": "The group name has a word the naming policy blocks.",
     "group_name_policy": "The name is too long once the naming policy adds its prefix and suffix.",
@@ -793,7 +808,23 @@
     "conflict": "Someone else changed this at the same moment. Reload and try again.",
     "bad_request": "BlueID did not accept this request.",
     "insufficient_scope": "BlueAdmin is not allowed to do this at BlueID.",
-    "internal_error": "Something failed at the service. Try again later."
+    "internal_error": "Something failed at the service. Try again later.",
+    "partner_session": "Not available when you manage an organization as a partner.",
+    "role_from_partner": "This person has the role through a partner relationship. Change it under Settings > Partner relationships.",
+    "partner_name_invalid": "Enter a name of 1 to 128 characters.",
+    "partner_role_not_delegable": "One of these roles can't be given to a partner, or is not in the invitation.",
+    "partner_people_invalid": "Choose at most 100 active members, each with at least one role the customer accepted.",
+    "partner_invitation_not_found": "No invitation has this link. Check that you copied all of it.",
+    "partner_invitation_used": "This invitation was already accepted or declined. Ask the partner for a new one.",
+    "partner_invitation_expired": "This invitation has expired. Ask the partner for a new one.",
+    "partner_invitation_withdrawn": "The partner withdrew this invitation.",
+    "partner_invitation_own": "This invitation is from your own organization. Send its link to the customer.",
+    "partner_mfa_required": "Sign in again with multifactor authentication to accept a partner.",
+    "partner_relationship_not_found": "This partner relationship no longer exists.",
+    "partner_relationship_ended": "This partner relationship has ended. A new invitation is needed.",
+    "partner_account_managed": "This is a partner's account; it is managed in the partner's organization.",
+    "reauth_not_performed": "BlueID did not ask for a new sign-in. Try again.",
+    "reauth_other_organization": "You signed in to another organization, so the change wasn't made. Go back to the organization you were managing and try again."
   },
   "page": {
     "notFound": "This page doesn't exist.",
@@ -1001,6 +1032,8 @@
         "PROVISIONED": "Ready",
         "PENDING": "Setting up",
         "FAILED": "Failed",
+        "DISABLED": "Turned off",
+        "DELETED": "Deleted",
         "NOT_LICENSED": "No license",
         "SUSPENDED": "Suspended"
       }
@@ -1279,6 +1312,38 @@
     "profileFailed": "The account exists; office, mobile phone or location was not saved: {{reason}}"
   },
   "groups": {
+    "forRoles": "Admin roles",
+    "forRolesFact": "Can hold admin roles",
+    "forRolesHelp": "Everyone in the group gets the admin roles given to it. Only a global admin can then change the group. This can't be changed later.",
+    "guests": "Guests",
+    "guestsOn": "Guests can be added",
+    "guestsOff": "No guests",
+    "guestsHelp": "When it is on, people outside the organization who have a guest account can be added and see what is in the group. Turning it off keeps the guests already in the group.",
+    "typeHelp": {
+      "COLLABORATION": "For people who work together: a shared mailbox, a chat space and a site for files. Members are people, not other groups.",
+      "SECURITY": "For giving access to apps and files. It has no email address.",
+      "MAIL_SECURITY": "A security group that also has an email address.",
+      "DISTRIBUTION": "Sends mail to everyone in the group."
+    },
+    "parts": {
+      "tab": "Apps",
+      "help": "What each app opened for this group. It can take a few minutes after the group is created.",
+      "none": "Not created",
+      "unsupported": "Not supported yet",
+      "open": "Open",
+      "openName": "Open in {{product}}",
+      "storage": "{{size}} used",
+      "state": {
+        "PENDING": "Setting up",
+        "PROVISIONED": "Ready",
+        "CLOSED": "Closed"
+      },
+      "kind": {
+        "MAIL": "Shared mailbox ({{product}})",
+        "CHAT": "Chat space ({{product}})",
+        "DRIVE": "Site for files ({{product}})"
+      }
+    },
     "typeLabel": "Group type",
     "deleted": {
       "help": "BlueID keeps a deleted group for 30 days. Restoring brings back its email address, members, owners, nesting, licenses and product roles as they were when it was deleted.",
@@ -1308,6 +1373,7 @@
     "editOwners": "Edit owners",
     "dynamicHelp": "Members of a dynamic group follow its rule; they can't be added or removed by hand.",
     "type": {
+      "COLLABORATION": "Collaboration",
       "ALL": "All",
       "SECURITY": "Security",
       "MAIL_SECURITY": "Mail-enabled security",
@@ -1379,6 +1445,8 @@
     "unitHelp": "Admins of this unit manage the group.",
     "unitNotice": "Your admin role covers only the groups of: {{units}}.",
     "mail": {
+      "copy": "Send copies of group mail and events to members",
+      "copyHelp": "Members get the group's mail and calendar events in their own inbox too.",
       "tab": "Email",
       "allowExternal": "Let people outside the organization email this group",
       "allowExternalHelp": "When it is off, mail from outside addresses to this group is refused.",
@@ -1416,6 +1484,10 @@
     "saveDetails": "Save details"
   },
   "roles": {
+    "to": "Assign to",
+    "group": "Group",
+    "groupHelp": "Only groups made to hold admin roles are listed. Choose that when you add a security group.",
+    "via": "through {{group}}",
     "sourceLabel": "Where the role comes from",
     "help": "Each role gives a set of admin permissions. BlueAdmin checks them on the server for every action.",
     "assign": "Assign a role",
@@ -1761,6 +1833,7 @@
       "purpose": "Purpose",
       "required": "Need"
     },
+    "useThis": "Use this domain",
     "addHelp": "Add a domain you own. BlueID then gives a TXT record to add at your DNS host; once it is found the domain is yours.",
     "useForEmail": "Use for email",
     "nowVerified": "The domain is verified",
@@ -2227,7 +2300,7 @@
     },
     "incident": {
       "subject": "[BlueAdmin] {{status}}: {{title}}",
-      "body": "{{title}}\n\nStatus: {{status}}\n\n{{impact}}\n\n{{update}}\n\nDetails: {{link}}\n\nYou get this email because you asked for incident notices in BlueAdmin."
+      "body": "{{title}}\n\nService: {{service}}\nStatus: {{status}}\n\n{{impact}}\n\n{{update}}\n\nDetails: {{link}}\n\nYou get this email because you asked for incident notices in BlueAdmin."
     },
     "share": {
       "subject": "[BlueAdmin] {{title}}",
@@ -2573,6 +2646,28 @@
     "articles": "Help articles"
   },
   "reports": {
+    "groups": {
+      "title": "Group activity",
+      "help_one": "Collaboration groups and what happened in them in the last {{count}} day.",
+      "help_other": "Collaboration groups and what happened in them in the last {{count}} days.",
+      "lastActivity": "Last activity",
+      "mailReceived": "Mail received",
+      "channelMessages": "Chat messages",
+      "activeUsers": "People who posted",
+      "files": "Files",
+      "activeFiles": "Active files",
+      "storageUsed": "Storage used",
+      "notProvided": "{{product}} does not provide activity per group yet",
+      "none": "No collaboration groups",
+      "truncated_one": "The first {{count}} group is shown.",
+      "truncated_other": "The first {{count}} groups are shown."
+    },
+    "past": {
+      "D7": "Past 7 days",
+      "D30": "Past 30 days",
+      "D90": "Past 90 days",
+      "D180": "Past 180 days"
+    },
     "periods": {
       "D7": "7 days",
       "D30": "30 days",
@@ -2866,6 +2961,7 @@
       "site.create": "Added a site",
       "site.update": "Updated a site",
       "site.delete": "Deleted a site",
+      "site.purge": "Deleted a site permanently",
       "site.restore": "Restored a site",
       "support.create": "Opened a support request",
       "support.reply": "Replied to a support request",
@@ -2910,7 +3006,16 @@
       "addin.update": "Updated an add-in",
       "addin.remove": "Removed an add-in",
       "group.mail.update": "Changed a group's email settings",
-      "license.request.share": "Shared a license request"
+      "license.request.share": "Shared a license request",
+      "partner.invitation.look": "Opened a partner's invitation",
+      "partner.accept": "Accepted a partner",
+      "partner.decline": "Declined a partner's invitation",
+      "partner.role.remove": "Took a role away from a partner",
+      "partner.end": "Ended a partner relationship",
+      "customer.invite": "Invited a customer",
+      "customer.invitation.withdraw": "Withdrew an invitation to a customer",
+      "customer.people.update": "Changed who manages a customer",
+      "customer.end": "Stopped managing a customer"
     }
   },
   "adminCenters": {
@@ -3137,11 +3242,21 @@
     "mailSinceHelp": "Only mail received from this day on moves; calendar, contacts and rules are not limited. Empty: all mail."
   },
   "sites": {
+    "ofGroup": "This site belongs to a group. Its owners follow the group, and it is deleted and restored with it.",
+    "openGroup": "Open the group",
+    "onHold": "Kept on hold",
+    "purge": "Delete permanently",
+    "purgeName": "Delete permanently: {{name}}",
+    "purgeTitle": "Delete site {{name}} permanently?",
+    "purgeBody": "Everything in the site is deleted. It can't be restored after this.",
+    "purged": "Site {{name}} was deleted permanently",
     "help": "Shared spaces in BlueDrive where a team keeps its files and pages. Owners manage the site and its members; a deleted site moves to Deleted sites in BlueDrive, where it can be restored for a while.",
     "add": "Add a site",
     "search": "Search sites",
     "empty": "No sites",
     "col": {
+      "deletedBy": "Deleted by",
+      "restoreUntil": "Can be restored until",
       "name": "Name",
       "url": "Address",
       "owner": "Primary owner",
@@ -4422,5 +4537,108 @@
     "meridiem": "Select AM or PM",
     "stars": "{{count}} of {{total}} stars",
     "loading": "Loading"
+  },
+  "partners": {
+    "intro": "Partners can manage this organization with the admin roles you accept, for as long as you accept them.",
+    "tab": {
+      "partners": "Partners",
+      "customers": "Customers"
+    },
+    "partnersHelp": "Organizations that manage this one. You can take back a role or end the relationship at any time.",
+    "customersHelp": "Organizations you manage as their partner. Send an invitation; the customer's global admin decides.",
+    "haveLink": "I have an invitation link",
+    "noPartners": "No partner manages this organization",
+    "noCustomers": "You manage no other organization",
+    "noInvitations": "No invitations",
+    "invitations": "Invitations",
+    "col": {
+      "partner": "Partner",
+      "customer": "Customer",
+      "name": "Relationship",
+      "roles": "Roles",
+      "status": "Status",
+      "ends": "Ends"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "ENDED": "Ended",
+      "EXPIRED": "Expired"
+    },
+    "invitationStatus": {
+      "PENDING": "Waiting for the customer",
+      "EXPIRED": "Expired",
+      "DECLINED": "Declined",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "endedBy": {
+      "CUSTOMER": "Ended by the customer",
+      "PARTNER": "Ended by the partner",
+      "EXPIRY": "Its time was up"
+    },
+    "domain": "Domain",
+    "noDomain": "No verified domain",
+    "accepted": "Accepted",
+    "ended": "Ended",
+    "rolesTitle": "Admin roles",
+    "people": "People of the partner",
+    "person": "Person",
+    "lastSignIn": "Last sign-in",
+    "never": "Never",
+    "noPeople": "Nobody yet",
+    "removeRole": "Remove",
+    "removeRoleName": "Remove {{role}}",
+    "removeRoleTitle": "Take {{role}} away from {{name}}?",
+    "atOnce": "The partner's people lose it at once. Giving it back needs a new invitation.",
+    "removeLastRole": "This is the last role, so the relationship ends. A new relationship needs a new invitation.",
+    "roleRemoved": "Role removed",
+    "end": "End the relationship",
+    "endTitle": "End the relationship with {{name}}?",
+    "endedDone": "Relationship ended",
+    "invite": "Invite a customer",
+    "inviteHelp": "You get a link to send to the customer. Its global admin sees your organization's name, the roles and the duration, and accepts or declines.",
+    "nameHelp": "You and the customer both see it.",
+    "rolesHelp": "The customer can leave some out. Roles that can assign roles can't be asked for.",
+    "duration": "Duration",
+    "durationDays": "Duration in days",
+    "durationHelp": "From 1 to 730 days after the customer accepts. It does not renew by itself.",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "makeLink": "Create invitation link",
+    "linkMade": "Send this link to the customer",
+    "linkHelp": "It works once, until {{until}}. It is shown only now and can't be shown again.",
+    "link": "Invitation link",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "linkUntil": "Link valid until",
+    "withdraw": "Withdraw",
+    "withdrawName": "Withdraw {{name}}",
+    "withdrawTitle": "Withdraw the invitation {{name}}?",
+    "withdrawBody": "Its link stops working.",
+    "withdrawn": "Invitation withdrawn",
+    "enter": "Manage",
+    "enterName": "Manage {{name}}",
+    "copyEnter": "Copy the link to manage it",
+    "choosePeople": "Choose people",
+    "peopleOf": "People who manage {{name}}",
+    "peopleHelp": "They sign in with their own account and multifactor authentication, and have only the roles chosen here.",
+    "addPerson": "Add a person",
+    "rolesOf": "Roles of {{name}}",
+    "removePerson": "Remove {{name}}",
+    "leave": "Stop managing",
+    "leaveTitle": "Stop managing {{name}}?",
+    "leaveBody": "Your people lose access to it at once. Managing it again needs a new invitation.",
+    "acceptTitle": "Accept a partner",
+    "acceptWho": "Only an admin who can assign roles can accept a partner. Send this link to a global admin of your organization.",
+    "acceptIntro": "{{name}} asks to manage your organization. Accept only if you know this partner and expected the invitation.",
+    "acceptRoles": "Roles to give",
+    "acceptRolesHelp": "Clear the ones the partner doesn't need. More can't be added later without a new invitation.",
+    "acceptNote": "Everything the partner does is recorded in your audit log. You can end the relationship at any time under Settings > Partner relationships.",
+    "accept": "Accept",
+    "acceptedDone": "{{name}} can now manage your organization",
+    "decline": "Decline",
+    "declineTitle": "Decline the invitation from {{name}}?",
+    "declineBody": "Its link stops working. The partner sees that it was declined, not by which organization.",
+    "declined": "Invitation declined",
+    "pasteHelp": "Paste the link the partner sent you."
   }
 }

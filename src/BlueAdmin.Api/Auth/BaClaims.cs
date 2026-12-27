@@ -18,5 +18,8 @@ public static class BaClaims
     /// <summary>BlueID admin role codes — request B-05.</summary>
     public const string AdminRoles = "bid_admin_roles";
     public const string Act = "act";
+
+    /// <summary>Contract 1.87: <c>{ id, tid, name, sub }</c> of someone who works here for a partner.</summary>
+    public const string Partner = "bid_partner";
     public const string Amr = "amr";
 }

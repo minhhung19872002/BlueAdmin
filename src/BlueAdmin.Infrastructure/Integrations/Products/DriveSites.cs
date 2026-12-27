@@ -74,4 +74,10 @@ public sealed class DriveSites(IDownstream downstream) : IDriveSites
         {
             System = System, Method = HttpMethod.Post, Path = Base + "/" + Q(id) + "/restore", Audit = new AuditInfo("site.restore", "site", id, name),
         }, ct)).As<DriveSite>();
+
+    public async Task<SourceResult<bool>> PurgeAsync(string id, string? name, CancellationToken ct) =>
+        (await downstream.SendAsync(new DownstreamRequest
+        {
+            System = System, Method = HttpMethod.Post, Path = Base + "/" + Q(id) + "/purge", Audit = new AuditInfo("site.purge", "site", id, name),
+        }, ct)).AsDone();
 }

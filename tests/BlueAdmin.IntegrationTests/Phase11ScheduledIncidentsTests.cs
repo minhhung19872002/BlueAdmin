@@ -70,6 +70,7 @@ public sealed class Phase11ScheduledIncidentsTests(BlueAdminFixture fx)
         await Task.WhenAll(RunAsync(), RunAsync(), RunAsync(), RunAsync());
         await RunAsync();
         Received(box, title).Should().Be(1);
+        fx.Emails.To(box).Single(m => m.Subject.Contains(title, StringComparison.Ordinal)).Body.Should().Contain("Service: BlueMail");
     });
 
     [Fact]

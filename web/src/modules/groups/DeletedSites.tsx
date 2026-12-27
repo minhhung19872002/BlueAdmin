@@ -38,6 +38,26 @@ export function DeletedSites() {
           .catch((e: unknown) => void message.error(errorText(t, e))),
     });
 
+  const purge = (x: Site) =>
+    modal.confirm({
+      title: t("sites.purgeTitle", { name: x.site.name }),
+      content: t("sites.purgeBody"),
+      okText: t("sites.purge"),
+      okButtonProps: { danger: true },
+      cancelText: t("home.cancel"),
+      onOk: () =>
+        s.purge
+          .mutateAsync(x.site.id)
+          .then(() => {
+            void message.success(t("sites.purged", { name: x.site.name }));
+            if (rows.length === 1)
+              setCursors((c) => (c.length > 1 ? c.slice(0, -1) : c));
+          })
+          .catch((e: unknown) => void message.error(errorText(t, e))),
+    });
+  // An older BlueDrive says neither who deleted a site nor until when it is kept, and cannot delete it for good.
+  const more = rows.some((x) => x.deletedBy || x.site.restoreUntil);
+
   if (data && !data.sites.ok)
     return (
       <>
@@ -112,19 +132,50 @@ export function DeletedSites() {
                 key: "deleted",
                 render: (_, x) => moment(x.site.deletedAt),
               },
+              ...(more
+                ? [
+                    {
+                      title: t("sites.col.deletedBy"),
+                      key: "deletedBy",
+                      render: (_: unknown, x: Site) =>
+                        x.deletedBy ? siteOwnerName(x.deletedBy) : "",
+                    },
+                    {
+                      title: t("sites.col.restoreUntil"),
+                      key: "restoreUntil",
+                      render: (_: unknown, x: Site) =>
+                        x.site.restoreUntil
+                          ? moment(x.site.restoreUntil)
+                          : t("sites.onHold"),
+                    },
+                  ]
+                : []),
               ...(data?.canEdit
                 ? [
                     {
                       key: "actions",
                       render: (_: unknown, x: Site) => (
-                        <Button
-                          onClick={() => restore(x)}
-                          aria-label={t("sites.restoreName", {
-                            name: x.site.name,
-                          })}
-                        >
-                          {t("sites.restore")}
-                        </Button>
+                        <Space>
+                          <Button
+                            onClick={() => restore(x)}
+                            aria-label={t("sites.restoreName", {
+                              name: x.site.name,
+                            })}
+                          >
+                            {t("sites.restore")}
+                          </Button>
+                          {x.site.restoreUntil && (
+                            <Button
+                              danger
+                              onClick={() => purge(x)}
+                              aria-label={t("sites.purgeName", {
+                                name: x.site.name,
+                              })}
+                            >
+                              {t("sites.purge")}
+                            </Button>
+                          )}
+                        </Space>
                       ),
                     },
                   ]

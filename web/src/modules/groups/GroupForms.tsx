@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Form, Input, Modal, Radio, Select, Space } from 'antd';
+import { Alert, App, Button, Drawer, Form, Input, Modal, Radio, Select, Space, Switch } from 'antd';
 import { Fact, Facts } from '../../components/Facts';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useGroupAdmin, useGroupMembers, useGroupUnits, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
+import { useGroupAdmin, useGroupMembers, useGroupUnits, useRoles, type Group, type GroupChanges, type NewGroupBody } from '../../api/groups';
 import { useDomains } from '../../api/users';
 import { WizardFooter, WizardFrame } from '../../components/WizardFrame';
 import { Loaded } from '../../components/Loaded';
@@ -14,7 +14,7 @@ import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { errorText } from '../../components/Gated';
 import { UserPicker, type UserOption } from '../../components/UserPicker';
 
-const kinds = ['SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION'];
+const kinds = ['COLLABORATION', 'SECURITY', 'MAIL_SECURITY', 'DISTRIBUTION'];
 
 /** The part of a group's address before the @, as the server checks it. */
 const mailNameRules = (t: TFunction) => [
@@ -26,7 +26,7 @@ const mailNameRules = (t: TFunction) => [
  * BlueID creates the group (POST /admin/v1/groups, contract 1.23, B-14); owners and members are then added one by one through the
  * same audited calls as the group's panel. Mail-enabled kinds get an address on a verified domain. An admin of some units (`inUnits`)
  * chooses one of them, and no membership rule: a rule looks at the whole organization. */
-export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: boolean; onClose: () => void; onCreated: (g: Group) => void }) {
+export function CreateGroupDrawer({ inUnits, mayGiveRoles, onClose, onCreated }: { inUnits: boolean; mayGiveRoles?: boolean; onClose: () => void; onCreated: (g: Group) => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const [form] = Form.useForm<NewGroupBody>();
@@ -45,6 +45,9 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
   const [busy, setBusy] = useState(false);
   const guard = useDiscardGuard(onClose);
   const dynamic = membership === 'DYNAMIC';
+  const roles = useRoles(!!mayGiveRoles);
+  // Chosen once: BlueID never turns an existing group into one that holds admin roles.
+  const forRoles = type === 'SECURITY' && !dynamic && !!roles.data?.assignToGroups?.available;
   const steps = ['basics', 'owners', 'members', 'settings', 'review'];
   // Fields checked before leaving each step.
   const fieldsOf: Record<number, (keyof NewGroupBody)[]> = {
@@ -70,6 +73,8 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
         domain: v.type === 'SECURITY' ? undefined : domainOrDefault(v.domain, defaultDomain),
         mailLocalPart: v.type === 'SECURITY' ? undefined : v.mailLocalPart,
         dynamicRule: v.membership === 'DYNAMIC' ? v.dynamicRule : undefined,
+        allowGuests: v.type === 'COLLABORATION' ? !!v.allowGuests : undefined,
+        isAssignableToRole: (forRoles && v.isAssignableToRole) || undefined,
       });
       let failed = 0;
       for (const o of owners) {
@@ -107,7 +112,7 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
       <Form form={form} layout="vertical" preserve onValuesChange={guard.changed} initialValues={{ type: 'SECURITY', membership: 'ASSIGNED', visibility: 'PUBLIC' }}>
         {step === 0 && (
           <>
-            <Form.Item name="type" label={t('groups.col.type')}>
+            <Form.Item name="type" label={t('groups.col.type')} extra={type && t(`groups.typeHelp.${type}`)}>
               <Radio.Group options={kinds.map((k) => ({ value: k, label: t(`groups.type.${k}`) }))} />
             </Form.Item>
             <Form.Item name="displayName" label={t('groups.col.name')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
@@ -200,6 +205,16 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
             <Form.Item name="visibility" label={t('groups.col.visibility')}>
               <Radio.Group options={['PUBLIC', 'PRIVATE'].map((k) => ({ value: k, label: t(`groups.visibility.${k}`) }))} />
             </Form.Item>
+            {type === 'COLLABORATION' && (
+              <Form.Item name="allowGuests" label={t('groups.guests')} extra={t('groups.guestsHelp')} valuePropName="checked">
+                <Switch aria-label={t('groups.guests')} />
+              </Form.Item>
+            )}
+            {forRoles && (
+              <Form.Item name="isAssignableToRole" label={t('groups.forRoles')} extra={t('groups.forRolesHelp')} valuePropName="checked">
+                <Switch aria-label={t('groups.forRoles')} />
+              </Form.Item>
+            )}
           </>
         )}
       </Form>
@@ -218,6 +233,8 @@ export function CreateGroupDrawer({ inUnits, onClose, onCreated }: { inUnits: bo
           )}
           {mail && <Fact label={t('groups.col.mail')}>{mail}</Fact>}
           <Fact label={t('groups.col.visibility')}>{t(`groups.visibility.${v.visibility}`)}</Fact>
+          {forRoles && <Fact label={t('groups.forRoles')}>{t(v.isAssignableToRole ? 'common.yes' : 'common.no')}</Fact>}
+          {v.type === 'COLLABORATION' && <Fact label={t('groups.guests')}>{t(v.allowGuests ? 'groups.guestsOn' : 'groups.guestsOff')}</Fact>}
         </Facts>
         </div>
       )}
@@ -310,6 +327,11 @@ export function EditGroupModal({ group, onClose }: { group: Group; onClose: () =
         <Form.Item name="visibility" label={t('groups.col.visibility')}>
           <Radio.Group options={['PUBLIC', 'PRIVATE'].map((k) => ({ value: k, label: t(`groups.visibility.${k}`) }))} />
         </Form.Item>
+        {group.type === 'COLLABORATION' && (
+          <Form.Item name="allowGuests" label={t('groups.guests')} extra={t('groups.guestsHelp')} valuePropName="checked">
+            <Switch aria-label={t('groups.guests')} />
+          </Form.Item>
+        )}
         {group.membership === 'DYNAMIC' && (
           <Form.Item name="dynamicRule" label={t('groups.field.dynamicRule')} rules={[{ required: true, whitespace: true, message: t('users.required') }]}>
             <Input.TextArea maxLength={2048} rows={3} />

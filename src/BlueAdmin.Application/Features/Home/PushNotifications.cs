@@ -58,7 +58,7 @@ public sealed class EnablePushHandler(IBlueAdminDb db, ICurrentAdmin admin, IClo
     public async Task<PushStateDto> Handle(EnablePush r, CancellationToken ct)
     {
         // A support session of a platform operator ends with the session; it leaves nothing behind.
-        if (admin.IsSupportSession) throw AppException.Forbidden();
+        if (admin.IsSupportSession || admin.Partner is not null) throw AppException.Forbidden();
         if (!PushRules.IsPushService(r.Endpoint)) throw AppException.Invalid("push_endpoint_invalid", "endpoint");
         if (r.P256dh is null || r.Auth is null || !push.AreKeysValid(r.P256dh, r.Auth)) throw AppException.Invalid("push_keys_invalid", "p256dh");
         var now = clock.UtcNow;

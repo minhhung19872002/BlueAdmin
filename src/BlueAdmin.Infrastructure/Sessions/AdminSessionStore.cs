@@ -44,6 +44,9 @@ public interface IAdminSessionStore
     /// <summary>Ends a person's BlueAdmin sessions signed in at or before <paramref name="toe"/> (user disabled, sessions revoked).</summary>
     Task<int> DeleteBySubAsync(string sub, DateTimeOffset toe, CancellationToken ct);
 
+    /// <summary>Forgets the access tokens of every session of a person: the next call gets new ones, with the roles the person has now.</summary>
+    Task DropTokensAsync(string sub, CancellationToken ct);
+
     /// <summary>Short exclusive lock for one session (refresh tokens rotate: two parallel refreshes would revoke the chain).</summary>
     Task<IAsyncDisposable?> LockAsync(string id, TimeSpan wait, CancellationToken ct);
 }
@@ -102,6 +105,18 @@ public sealed class ValkeyAdminSessionStore(IConnectionMultiplexer valkey) : IAd
             await db.SetRemoveAsync(SubKey(sub), id);
         }
         return n;
+    }
+
+    public async Task DropTokensAsync(string sub, CancellationToken ct)
+    {
+        foreach (var id in await valkey.GetDatabase().SetMembersAsync(SubKey(sub)))
+        {
+            // Under the lock: a refresh going on has a new refresh token to store.
+            await using var held = await LockAsync(id.ToString(), TimeSpan.FromSeconds(8), ct);
+            if (held is null || await GetAsync(id.ToString(), ct) is not { Tokens.Count: > 0 } session) continue;
+            session.Tokens.Clear();
+            await SaveAsync(session, ct);
+        }
     }
 
     private async Task<int> DeleteSetAsync(string setKey)

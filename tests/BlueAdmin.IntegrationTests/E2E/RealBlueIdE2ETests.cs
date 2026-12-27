@@ -861,6 +861,93 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Context.CloseAsync();
     }
 
+    /// <summary>Contract 1.83, 1.84 and 1.86 (B-60, B-59, B-57). Test groups are deleted again and the release track goes back as it was.</summary>
+    [BlueIdDevFact]
+    public async Task Release_track_collaboration_group_and_group_with_a_role_round_trip_at_BlueID()
+    {
+        var page = await SignInAsync("admin@bluemail.test");
+        var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+        await page.Context.SetExtraHTTPHeadersAsync([new("X-BA-CSRF", csrf)]);
+        var api = page.APIRequest;
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        async Task<(int Status, string Text)> Call(string method, string path, object? body = null)
+        {
+            var r = await api.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(500, text.Length)]}");
+            return (r.Status, text);
+        }
+        static JsonElement Parse(string text) => JsonDocument.Parse(text).RootElement.Clone();
+        async Task<string> MakeAsync(object body)
+        {
+            var (status, text) = await Call("POST", "/api/groups", body);
+            status.Should().Be(200, text);
+            return Parse(text).GetProperty("id").GetString()!;
+        }
+
+        var made = new List<string>();
+        string? assignmentId = null;
+        try
+        {
+            // Release track (B-60).
+            var before = Parse((await Call("GET", "/api/settings/profile")).Text).GetProperty("releaseTrack");
+            before.GetProperty("state").GetString().Should().Be("Ok", "GET /admin/v1/policies/release-track (1.83)");
+            var old = before.GetProperty("value");
+            try
+            {
+                var (status, text) = await Call("PUT", "/api/settings/security/blueid/release-track", new { values = new { track = "TARGETED_ALL" } });
+                status.Should().Be(200, text);
+                Parse((await Call("GET", "/api/settings/profile")).Text).GetProperty("releaseTrack").GetProperty("value").GetProperty("track").GetString().Should().Be("TARGETED_ALL");
+            }
+            finally
+            {
+                var values = new Dictionary<string, object?> { ["track"] = old.GetProperty("track").GetString() };
+                if (old.TryGetProperty("groupIds", out var ids) && ids.ValueKind == JsonValueKind.Array && ids.GetArrayLength() > 0) values["groupIds"] = ids;
+                (await Call("PUT", "/api/settings/security/blueid/release-track", new { values })).Status.Should().Be(200);
+            }
+
+            // Collaboration group (B-59).
+            var domains = Parse((await Call("GET", "/api/domains")).Text);
+            var domain = System.Text.RegularExpressions.Regex.Match(domains.GetRawText(), "\"name\":\"([^\"]*bluemail\\.test)\"").Groups[1].Value;
+            domain.Should().NotBeEmpty("the dev organization has a verified bluemail.test domain");
+            var team = await MakeAsync(new { displayName = "BlueAdmin team " + tag, type = "COLLABORATION", membership = "ASSIGNED", mailLocalPart = "ba-team-" + tag, domain, visibility = "PRIVATE", allowGuests = false });
+            made.Add(team);
+            var group = Parse((await Call("GET", "/api/groups/" + team)).Text).GetProperty("group");
+            group.GetProperty("type").GetString().Should().Be("COLLABORATION");
+            group.GetProperty("allowGuests").GetBoolean().Should().BeFalse();
+            (await Call("PATCH", "/api/groups/" + team, new { allowGuests = true })).Status.Should().Be(200);
+            Parse((await Call("GET", "/api/groups/" + team)).Text).GetProperty("group").GetProperty("allowGuests").GetBoolean().Should().BeTrue();
+            (await Call("GET", $"/api/groups/{team}/parts")).Status.Should().Be(200);
+
+            // Group that holds an admin role (B-57); the signed-in global admin is its member, so nobody gains anything.
+            var holders = await MakeAsync(new { displayName = "BlueAdmin holders " + tag, type = "SECURITY", membership = "ASSIGNED", isAssignableToRole = true });
+            made.Add(holders);
+            Parse((await Call("GET", "/api/groups/" + holders)).Text).GetProperty("group").GetProperty("isAssignableToRole").GetBoolean().Should().BeTrue();
+            (await Call("GET", "/api/groups?roleAssignable=true&top=200")).Text.Should().Contain(holders).And.NotContain(team);
+            var sub = Parse((await Call("GET", "/api/me")).Text).GetProperty("sub").GetString()!;
+            (await Call("POST", $"/api/groups/{holders}/members", new { type = "user", id = sub })).Status.Should().BeLessThan(300);
+            var refused = await Call("POST", $"/api/groups/{holders}/members", new { type = "group", id = team });
+            refused.Text.Should().Contain("group_role_members_only");
+            var given = await Call("POST", "/api/roles/assignments", new { role = "HELPDESK_ADMIN", groupId = holders });
+            given.Status.Should().Be(204, given.Text);
+            var rows = Parse((await Call("GET", "/api/roles")).Text).GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "HELPDESK_ADMIN")
+                .GetProperty("holders").GetProperty("value").EnumerateArray().ToList();
+            assignmentId = rows.Single(h => h.GetProperty("id").GetString() == holders).GetProperty("assignmentId").GetString();
+            var through = rows.Single(h => h.GetProperty("id").GetString() == sub && h.GetProperty("via").ValueKind == JsonValueKind.String);
+            var notHere = await Call("DELETE", "/api/roles/assignments/" + through.GetProperty("assignmentId").GetString());
+            notHere.Status.Should().Be(409);
+            notHere.Text.Should().Contain("role_from_group");
+            (await Call("DELETE", "/api/roles/assignments/" + assignmentId)).Status.Should().Be(204);
+            assignmentId = null;
+        }
+        finally
+        {
+            if (assignmentId is not null) await Call("DELETE", "/api/roles/assignments/" + assignmentId);
+            foreach (var id in made) await Call("DELETE", "/api/groups/" + id);
+        }
+        await page.Context.CloseAsync();
+    }
+
     /// <summary>A-009 with BlueID 1.31 (B-26): a script signs in by device code with <c>blueadmin-cli</c> and calls /api with the token. Reads only.</summary>
     [BlueIdDevFact]
     public Task A_script_signs_in_by_device_code_and_calls_the_admin_api() =>

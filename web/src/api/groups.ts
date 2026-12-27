@@ -15,6 +15,10 @@ export interface Group {
   visibility: string | null;
   /** The unit whose admins manage the group (BlueID contract 1.48). */
   orgUnitId?: string | null;
+  /** Collaboration groups only: guests may be added (BlueID contract 1.84). */
+  allowGuests?: boolean | null;
+  /** Made to hold admin roles (BlueID contract 1.86). */
+  isAssignableToRole?: boolean;
   dynamicRule?: string | null;
   createdAt: string | null;
 }
@@ -60,6 +64,8 @@ export interface RoleHolder {
   id: string;
   name: string | null;
   scope: string;
+  /** The group that gives this person the role. */
+  via?: string | null;
 }
 
 export interface Role {
@@ -87,6 +93,7 @@ export interface Roles {
   myRoles: string[];
   assign: Capability;
   scopeByOrgUnit: Capability;
+  assignToGroups?: Capability;
   productRoles: Source<ProductRole[]>;
   globalAdmins: Source<RoleHolder[]>;
 }
@@ -99,7 +106,7 @@ export function useRoleAdmin() {
     void qc.invalidateQueries({ queryKey: ['user'] });
   };
   return {
-    assign: useMutation({ mutationFn: (v: { role: string; userId: string }) => http.post<void>('/api/roles/assignments', v), onSuccess: done }),
+    assign: useMutation({ mutationFn: (v: { role: string; userId?: string; groupId?: string }) => http.post<void>('/api/roles/assignments', v), onSuccess: done }),
     remove: useMutation({ mutationFn: (assignmentId: string) => http.del<void>(`/api/roles/assignments/${encodeURIComponent(assignmentId)}`), onSuccess: done }),
     product: useMutation({
       mutationFn: (v: { resourceId: string; role: string; userId?: string; groupId?: string; assign: boolean }) =>
@@ -109,13 +116,14 @@ export function useRoleAdmin() {
   };
 }
 
-export function useGroups(type: string, search: string, cursor: string | null, ownerless = false) {
+export function useGroups(type: string, search: string, cursor: string | null, ownerless = false, roleAssignable = false) {
   const q = new URLSearchParams({ top: '50' });
   if (type) q.set('type', type);
   if (search) q.set('search', search);
   if (cursor) q.set('cursor', cursor);
   if (ownerless) q.set('ownerless', 'true');
-  return useQuery({ queryKey: ['groups', type, search, cursor, ownerless], queryFn: ({ signal }) => http.get<GroupList>(`/api/groups?${q.toString()}`, signal), placeholderData: keepPreviousData });
+  if (roleAssignable) q.set('roleAssignable', 'true');
+  return useQuery({ queryKey: ['groups', type, search, cursor, ownerless, roleAssignable], queryFn: ({ signal }) => http.get<GroupList>(`/api/groups?${q.toString()}`, signal), placeholderData: keepPreviousData });
 }
 
 /** One group; `membersCursor` turns the page of its members, the one before stays on screen meanwhile. */
@@ -125,6 +133,21 @@ export function useGroup(id: string | null, membersCursor: string | null = null)
     queryFn: ({ signal }) => http.get<GroupDetail>(`/api/groups/${encodeURIComponent(id!)}${membersCursor ? `?membersCursor=${encodeURIComponent(membersCursor)}` : ''}`, signal),
     enabled: !!id,
     placeholderData: (before, query) => (query?.queryKey[1] === id ? before : undefined),
+  });
+}
+
+/** What a product opened for a collaboration group (admin contract 5.4). */
+export interface GroupPart {
+  id: string;
+  state: string | null;
+  url: string | null;
+  storageUsed: number | null;
+}
+
+export function useGroupParts(id: string) {
+  return useQuery({
+    queryKey: ['group-parts', id],
+    queryFn: ({ signal }) => http.get<{ product: string; name: string; part: Source<GroupPart> }[]>(`/api/groups/${encodeURIComponent(id)}/parts`, signal),
   });
 }
 
@@ -153,6 +176,8 @@ export interface NewGroupBody {
   dynamicRule?: string;
   visibility?: string;
   orgUnitId?: string;
+  allowGuests?: boolean;
+  isAssignableToRole?: boolean;
 }
 
 /** Units an admin of some units may add groups to. */
@@ -165,6 +190,7 @@ export interface GroupChanges {
   description?: string;
   visibility?: string;
   dynamicRule?: string;
+  allowGuests?: boolean;
   /** Both together: the group's new address. */
   mailLocalPart?: string;
   domain?: string;

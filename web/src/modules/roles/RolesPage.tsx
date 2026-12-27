@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { App, Button, Drawer, Form, List, Input, Modal, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { App, Button, Drawer, Form, List, Input, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, DiffOutlined, UserAddOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { ApiError, signInUrl } from '../../api/client';
@@ -10,6 +10,7 @@ import { Loaded } from '../../components/Loaded';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { useKeptForm } from '../../components/KeptForm';
+import { GroupPicker } from '../../components/GroupPicker';
 import { UserPicker, type UserOption } from '../../components/UserPicker';
 import { ErrorView } from '../../components/Pages';
 import { fold } from '../../lib/settingsSearch';
@@ -17,7 +18,7 @@ import { Fact, Facts } from '../../components/Facts';
 import { FittingTabs } from '../../components/FittingTabs';
 
 /** A role being given, as kept across a fresh sign-in. */
-type KeptAssignment = { role?: string; product?: { resourceId: string; code: string }; person: UserOption };
+type KeptAssignment = { role?: string; product?: { resourceId: string; code: string }; person: UserOption; group?: boolean };
 
 /** A product role can be held by thousands: the first ones, and more on request. */
 function FirstHolders({ holders, tag }: { holders: RoleHolder[]; tag: (h: RoleHolder) => ReactNode }) {
@@ -88,7 +89,7 @@ export function RolesPage() {
 
   // A role given for one administrative unit is not the same as the role for everyone.
   const holderText = (h: RoleHolder) =>
-    (h.name ?? h.id) + (h.type === 'group' ? ` (${t('roles.groupHolder')})` : '') + (h.scope === 'ORG_UNIT' ? ` (${t('groups.unit')})` : '');
+    (h.name ?? h.id) + (h.type === 'group' ? ` (${t('roles.groupHolder')})` : '') + (h.via ? ` (${t('roles.via', { group: h.via })})` : '') + (h.scope === 'ORG_UNIT' ? ` (${t('groups.unit')})` : '');
   const holders = (source: Source<RoleHolder[]>, label: string, remove?: (h: RoleHolder) => void) =>
     source.state !== 'Ok' ? (
       <SourceState result={source} systemName={t('systems.ID')} onRetry={() => void roles.refetch()} />
@@ -99,8 +100,8 @@ export function RolesPage() {
         // Someone who was searched for is not left behind the others.
         holders={q === '' ? (source.value ?? []) : [...(source.value ?? [])].sort((a, b) => Number(!!b.name && fold(b.name).includes(q)) - Number(!!a.name && fold(a.name).includes(q)))}
         tag={(h) => {
-          // What an app holds is set where the app is: only people and groups can be taken out here.
-          const removable = canAssign && !!remove && h.type !== 'application';
+          // What an app holds is set where the app is, and what a group gives at the group: only people and groups can be taken out here.
+          const removable = canAssign && !!remove && h.type !== 'application' && !h.via;
           return (
           <Tag
             key={h.assignmentId}
@@ -343,7 +344,7 @@ export function RolesPage() {
                             renderItem={(h) => (
                               <List.Item
                                 actions={
-                                  canAssign && h.type !== 'application'
+                                  canAssign && h.type !== 'application' && !h.via
                                     ? [
                                         <Button
                                           key="r"
@@ -392,18 +393,20 @@ export function RolesPage() {
               roleName={roleName}
               onClose={() => setAssigning(undefined)}
               person={picked ? undefined : resume?.person}
+              group={!picked && !!resume?.group}
+              toGroups={assigning.product ? assigning.product.assignableTo.includes('GROUP') : !!d.assignToGroups?.available}
               notice={picked ? null : draft.notice}
-              onAssign={async (role, person) => {
-                const userId = person.value;
+              onAssign={async (role, person, group) => {
+                const holder = group ? { groupId: person.value } : { userId: person.value };
                 try {
-                  if (assigning.product) await admin.product.mutateAsync({ resourceId: assigning.product.resourceId, role: assigning.product.code, userId, assign: true });
-                  else await admin.assign.mutateAsync({ role, userId });
+                  if (assigning.product) await admin.product.mutateAsync({ resourceId: assigning.product.resourceId, role: assigning.product.code, ...holder, assign: true });
+                  else await admin.assign.mutateAsync({ role, ...holder });
                   void message.success(t('roles.assigned'));
                   setAssigning(undefined);
                 } catch (e) {
                   if (e instanceof ApiError && e.code === 'reauth_required') {
                     const p = assigning.product;
-                    draft.keep(p ? { product: { resourceId: p.resourceId, code: p.code }, person } : { role, person });
+                    draft.keep(p ? { product: { resourceId: p.resourceId, code: p.code }, person, group } : { role, person, group });
                   }
                   fail(e);
                 }
@@ -422,6 +425,8 @@ function AssignRoleModal({
   product,
   roleName,
   person: kept,
+  group: keptGroup,
+  toGroups,
   notice,
   onClose,
   onAssign,
@@ -432,13 +437,17 @@ function AssignRoleModal({
   roleName: (r: Role) => string;
   /** Chosen before a fresh sign-in. */
   person?: UserOption;
+  group?: boolean;
+  /** The role can go to a group too. */
+  toGroups: boolean;
   notice: ReactNode;
   onClose: () => void;
-  onAssign: (role: string, person: UserOption) => Promise<void>;
+  onAssign: (role: string, person: UserOption, group: boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [role, setRole] = useState(initialRole);
   const [person, setPerson] = useState(kept);
+  const [group, setGroup] = useState(!!keptGroup);
   const [busy, setBusy] = useState(false);
   const ready = !!person && (!!product || !!role);
   return (
@@ -452,7 +461,7 @@ function AssignRoleModal({
       onCancel={onClose}
       onOk={() => {
         setBusy(true);
-        void onAssign(product?.code ?? role!, person!).finally(() => setBusy(false));
+        void onAssign(product?.code ?? role!, person!, group).finally(() => setBusy(false));
       }}
     >
       {notice}
@@ -462,9 +471,27 @@ function AssignRoleModal({
             <Select aria-label={t('roles.role')} value={role} onChange={setRole} showSearch optionFilterProp="label" options={roles.map((r) => ({ value: r.code, label: roleName(r) }))} />
           </Form.Item>
         )}
+        {toGroups && (
+          <Form.Item label={t('roles.to')}>
+            <Radio.Group
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value as boolean);
+                setPerson(undefined);
+              }}
+              options={[{ value: false, label: t('roles.person') }, { value: true, label: t('roles.group') }]}
+            />
+          </Form.Item>
+        )}
+        {group ? (
+          <Form.Item label={t('roles.group')} required extra={!product && t('roles.groupHelp')}>
+            <GroupPicker value={person?.value} name={person?.label} onChange={(id, name) => setPerson(id ? { value: id, label: name ?? id } : undefined)} label={t('roles.group')} without={[]} roleAssignable={!product} />
+          </Form.Item>
+        ) : (
         <Form.Item label={t('roles.person')} required>
           <UserPicker value={person?.value} labels={person && [person]} onChange={() => undefined} onChangeOptions={(o) => setPerson(o[0])} label={t('roles.person')} />
         </Form.Item>
+        )}
       </Form>
     </Modal>
   );

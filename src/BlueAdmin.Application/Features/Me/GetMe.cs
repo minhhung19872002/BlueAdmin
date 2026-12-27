@@ -21,7 +21,11 @@ public sealed record MeDto(
     bool IsSupportSession,
     bool IsTenantAdmin,
     int? IdleTimeoutMinutes = null,
-    IReadOnlyList<UnitAccessDto>? Units = null);
+    IReadOnlyList<UnitAccessDto>? Units = null,
+    PartnerDto? Partner = null);
+
+/// <summary>The partner this session works for, in the customer's organization (contract 1.87).</summary>
+public sealed record PartnerDto(string Name);
 
 /// <summary>A role over some organizational units (docs/11 M-146): what it allows on their people.</summary>
 public sealed record UnitAccessDto(string Name, IReadOnlyList<string> UnitIds, IReadOnlyList<string> Permissions);
@@ -64,7 +68,8 @@ public sealed class GetMeHandler(ICurrentAdmin admin, IBlueAdminDb db, Integrati
             admin.IsSupportSession,
             AdminRoles.IsAnyTenantAdmin(roles),
             org?.IdleTimeoutMinutes,
-            admin.UnitScope?.Units.Select(u => new UnitAccessDto(u.Name, u.UnitIds, u.Permissions.Select(p => p.ToString()).Order(StringComparer.Ordinal).ToList())).ToList());
+            admin.UnitScope?.Units.Select(u => new UnitAccessDto(u.Name, u.UnitIds, u.Permissions.Select(p => p.ToString()).Order(StringComparer.Ordinal).ToList())).ToList(),
+            admin.Partner is { } partner ? new PartnerDto(partner.Name) : null);
     }
 
     public static PrefsDto ToDto(UserPrefs? p) => p is null

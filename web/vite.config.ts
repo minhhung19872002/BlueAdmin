@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const api = 'https://localhost:5301';
-const proxied = ['/api', '/signin', '/signin-oidc', '/signout-callback-oidc', '/backchannel-logout', '/blueid'];
+const proxied = ['/api', '/signin', '/signin-oidc', '/signout-callback-oidc', '/backchannel-logout', '/blueid', '/partner/'];
 
 export default defineConfig({
   plugins: [react()],

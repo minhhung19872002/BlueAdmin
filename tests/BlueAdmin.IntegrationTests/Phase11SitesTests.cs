@@ -67,6 +67,60 @@ public sealed class Phase11SitesTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_site_of_a_group_says_so_and_keeps_its_owners()
+    {
+        var tag = "ofgroup" + Guid.NewGuid().ToString("N")[..6];
+        var site = new FakeProduct.FakeSite { TenantId = BlueAdminFixture.TenantA, Name = "Team " + tag, Alias = tag, Owners = [fx.GlobalAdmin.Id], GroupId = "g-" + tag };
+        fx.Drive.Sites[site.Id] = site;
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            (await b.GetJsonAsync<JsonElement>("/api/sites/" + site.Id)).GetProperty("site").GetProperty("groupId").GetString().Should().Be(site.GroupId);
+            var refused = await b.SendAsync(HttpMethod.Delete, "/api/sites/" + site.Id);
+            refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await Json(refused)).GetProperty("code").GetString().Should().Be("site_managed_by_group");
+            site.Deleted.Should().BeFalse();
+        }
+        finally
+        {
+            fx.Drive.Sites.TryRemove(site.Id, out _);
+        }
+    }
+
+    [Fact]
+    public async Task A_deleted_site_says_who_deleted_it_and_until_when_and_is_deleted_for_good_unless_on_hold()
+    {
+        var tag = "purge" + Guid.NewGuid().ToString("N")[..6];
+        var site = Gone("Team " + tag);
+        site.DeletedBy = fx.GlobalAdmin.Id;
+        var held = Gone("Held " + tag);
+        held.DeletedBy = fx.GlobalAdmin.Id;
+        held.OnHold = true;
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            var rows = (await b.GetJsonAsync<JsonElement>("/api/sites/deleted?search=" + tag)).GetProperty("sites").GetProperty("value").EnumerateArray().ToList();
+            var row = rows.Single(r => r.GetProperty("site").GetProperty("id").GetString() == site.Id);
+            row.GetProperty("deletedBy").GetProperty("displayName").GetString().Should().Be(fx.GlobalAdmin.DisplayName);
+            row.GetProperty("site").GetProperty("restoreUntil").GetDateTimeOffset().Should().BeCloseTo(site.DeletedAt!.Value.AddDays(93), TimeSpan.FromSeconds(1));
+            rows.Single(r => r.GetProperty("site").GetProperty("id").GetString() == held.Id).GetProperty("site").GetProperty("restoreUntil").ValueKind.Should().Be(JsonValueKind.Null);
+
+            var refused = await b.SendAsync(HttpMethod.Post, $"/api/sites/{held.Id}/purge");
+            refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await Json(refused)).GetProperty("code").GetString().Should().Be("site_on_hold");
+            (await b.SendAsync(HttpMethod.Post, $"/api/sites/{site.Id}/purge")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            fx.Drive.Sites.ContainsKey(site.Id).Should().BeFalse();
+            (await b.SendAsync(HttpMethod.Post, $"/api/sites/{site.Id}/purge")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await fx.AuditRowsAsync("site.purge", site.Id)).Should().Contain("Team " + tag);
+        }
+        finally
+        {
+            fx.Drive.Sites.TryRemove(site.Id, out _);
+            fx.Drive.Sites.TryRemove(held.Id, out _);
+        }
+    }
+
+    [Fact]
     public async Task Deleted_sites_are_listed_found_and_restored_with_audit()
     {
         var tag = "gone" + Guid.NewGuid().ToString("N")[..6];

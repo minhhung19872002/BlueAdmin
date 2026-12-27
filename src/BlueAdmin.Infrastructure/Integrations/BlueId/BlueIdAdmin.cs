@@ -385,6 +385,10 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Post, "/admin-role-assignments", new { userId, role, scope = "TENANT" },
             new AuditInfo("role.assign", "user", userId, displayName, new Dictionary<string, string> { ["role"] = role }), ct)).AsDone();
 
+    public async Task<SourceResult<bool>> AssignAdminRoleToGroupAsync(string groupId, string role, string? displayName, CancellationToken ct) =>
+        (await Send(HttpMethod.Post, "/admin-role-assignments", new { groupId, role, scope = "TENANT" },
+            new AuditInfo("role.assign", "group", groupId, displayName, new Dictionary<string, string> { ["role"] = role }), ct)).AsDone();
+
     public async Task<SourceResult<bool>> AssignAdminRoleInOrgUnitAsync(string userId, string role, string orgUnitId, string? displayName, CancellationToken ct) =>
         (await Send(HttpMethod.Post, "/admin-role-assignments", new { userId, role, scope = "ORG_UNIT", orgUnitId },
             new AuditInfo("role.assign", "user", userId, displayName, new Dictionary<string, string> { ["role"] = role, ["orgUnitId"] = orgUnitId }), ct)).AsDone();
@@ -413,9 +417,10 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Put, "/users/" + Q(userId) + "/org-unit", new { orgUnitId },
             new AuditInfo("user.orgUnit.set", "user", userId, displayName, new Dictionary<string, string> { ["orgUnitId"] = orgUnitId ?? "" }), ct)).AsDone();
 
-    public async Task<SourceResult<bool>> RemoveAdminRoleAsync(string assignmentId, string role, string? userId, string? displayName, CancellationToken ct) =>
-        (await Send(HttpMethod.Delete, "/admin-role-assignments/" + Q(assignmentId), null,
-            new AuditInfo("role.remove", "user", userId ?? assignmentId, displayName, new Dictionary<string, string> { ["role"] = role }), ct)).AsDone();
+    public async Task<SourceResult<bool>> RemoveAdminRoleAsync(AdminRoleAssignment a, CancellationToken ct) =>
+        (await Send(HttpMethod.Delete, "/admin-role-assignments/" + Q(a.Id), null,
+            new AuditInfo("role.remove", a.UserId is null && a.GroupId is not null ? "group" : "user", a.UserId ?? a.GroupId ?? a.Id, a.UserPrincipalName ?? a.GroupName,
+                new Dictionary<string, string> { ["role"] = a.Role }), ct)).AsDone();
 
     public async Task<SourceResult<IReadOnlyList<AppRoleAssignment>>> ListAppRoleAssignmentsAsync(string resourceId, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/app-role-assignments?resourceId=" + Q(resourceId), null, null, ct)).AsItems<AppRoleAssignment>();
@@ -435,6 +440,8 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         };
         if (group.Visibility is not null) body["visibility"] = group.Visibility;
         if (group.OrgUnitId is not null) body["orgUnitId"] = group.OrgUnitId;
+        if (group.AllowGuests is not null) body["allowGuests"] = group.AllowGuests;
+        if (group.IsAssignableToRole) body["isAssignableToRole"] = true;
         return body;
     }
 

@@ -23,6 +23,15 @@ namespace BlueAdmin.IntegrationTests.Fakes;
 public sealed class FakeBlueId : IAsyncDisposable
 {
     public const string ClientId = "blueadmin";
+
+    public FakePartners Partners { get; } = new();
+
+    /// <summary>A BlueID before contract 1.86: admin roles go to people only.</summary>
+    public bool NoRoleGroups { get; set; }
+
+    /// <summary>As a BlueID before contract 1.84: the kind COLLABORATION is unknown.</summary>
+    public bool NoCollaborationGroups { get; set; }
+
     private WebApplication? _app;
     private readonly ECDsa _signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     // Security events are signed with RSA, as BlueID does (contract 7.1).
@@ -578,6 +587,11 @@ public sealed class FakeBlueId : IAsyncDisposable
             ["zoneinfo"] = user.TimeZone, ["amr"] = new[] { "pwd" }, ["ver"] = "1.0",
         };
         if (nonce is not null) claims["nonce"] = nonce;
+        if (user.Partner is { } p)
+        {
+            claims["acct"] = "partner";
+            claims["bid_partner"] = new Dictionary<string, object> { ["id"] = p.Id, ["tid"] = p.TenantId, ["name"] = p.Name, ["sub"] = "home-" + user.Id };
+        }
         if (EmitAdminRoles) claims["bid_admin_roles"] = user.AdminRoles.ToArray();
         return Sign(claims, ClientId, "JWT");
     }

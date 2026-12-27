@@ -11,7 +11,7 @@ const tree = [
   group('roles', 'roles.assignments', 'roles.orgUnits'),
   group('billing', 'billing.products', 'billing.marketplace', 'billing.licenses'),
   group('setup', 'setup.guide', 'setup.domains', 'setup.migration'),
-  group('settings', 'settings.services', 'settings.security', 'settings.profile', 'settings.apps', 'settings.crossTenant'),
+  group('settings', 'settings.services', 'settings.security', 'settings.profile', 'settings.apps', 'settings.crossTenant', 'settings.partners'),
   group('health', 'health.service', 'health.directorySync', 'health.messages', 'health.feedback', 'health.network'),
   group('reports', 'reports.usage'), leaf('support'), leaf('security'), leaf('admincenters'), group('operator', 'operator.overview'),
 ];
@@ -24,7 +24,7 @@ describe('the menu in the order of the Microsoft 365 admin center', () => {
     expect(keys(nav)).toEqual(['home', 'recommendations', 'users', 'teams', 'roles', 'resources', 'billing.marketplace', 'billing', 'support', 'settings', 'setup', 'reports', 'health', 'security', 'admincenters', 'operator']);
     expect(children(nav, 'users')).toEqual(['users.active', 'users.contacts', 'users.guests', 'users.deleted']);
     expect(children(nav, 'resources')).toEqual(['groups.resources', 'groups.sites']);
-    expect(children(nav, 'settings')).toEqual(['setup.domains', 'settings.services', 'settings.apps', 'settings.crossTenant']);
+    expect(children(nav, 'settings')).toEqual(['setup.domains', 'settings.services', 'settings.apps', 'settings.crossTenant', 'settings.partners']);
     expect(children(nav, 'setup')).toEqual(['setup.guide', 'setup.migration']);
     expect(children(nav, 'health')).toEqual(['health.service', 'health.messages', 'health.feedback', 'health.network', 'health.directorySync']);
   });

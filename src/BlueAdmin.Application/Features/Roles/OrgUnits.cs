@@ -19,7 +19,7 @@ public sealed record OrgUnitListDto(SourceDto<IReadOnlyList<OrgUnitRow>> Units, 
 
 public sealed record OrgUnitMember(string Id, string DisplayName, string UserPrincipalName);
 
-public sealed record ScopedAdmin(string AssignmentId, string Role, string UserId, string? UserPrincipalName);
+public sealed record ScopedAdmin(string AssignmentId, string Role, string UserId, string? UserPrincipalName, bool IsGroup = false);
 
 public sealed record OrgUnitDetailDto(OrgUnitRow Unit, SourceDto<IReadOnlyList<OrgUnitMember>> Members, string? MembersNextCursor,
     SourceDto<IReadOnlyList<ScopedAdmin>> Admins, IReadOnlyList<string> ScopableRoles, bool CanEdit, bool CanEditMembers,
@@ -104,8 +104,8 @@ public sealed class GetOrgUnitHandler(IBlueIdAdmin blueIdAdmin, IBlueIdDirectory
             SourceDto.From(Systems.BlueId, members.Map<IReadOnlyList<OrgUnitMember>>(p => p.Items.Select(u => new OrgUnitMember(u.Id, u.DisplayName, u.UserPrincipalName)).ToList())),
             members.Value?.NextCursor,
             SourceDto.From(Systems.BlueId, assignmentsTask.Result.Map<IReadOnlyList<ScopedAdmin>>(l => l
-                .Where(a => a.Scope == "ORG_UNIT" && a.OrgUnitId == r.Id && a.UserId is not null)
-                .Select(a => new ScopedAdmin(a.Id, a.Role, a.UserId!, a.UserPrincipalName)).ToList())),
+                .Where(a => a.Scope == "ORG_UNIT" && a.OrgUnitId == r.Id && (a.UserId is null) != (a.GroupId is null))
+                .Select(a => new ScopedAdmin(a.Id, a.Role, a.UserId ?? a.GroupId!, a.UserPrincipalName ?? a.GroupName, a.UserId is null)).ToList())),
             (rolesTask.Result.Value ?? []).Where(d => d.Source == "blueid" && d.Scopes.Contains("ORG_UNIT")).Select(d => d.Code).ToList(),
             blueIdAdmin.AdminApiEnabled && admin.Has(Permission.OrgUnitsWrite), blueIdAdmin.AdminApiEnabled && admin.Has(Permission.UsersWrite),
             groups, groupsTask.Result.Value?.NextCursor is not null, groups.Ok && admin.Has(Permission.GroupsWrite));

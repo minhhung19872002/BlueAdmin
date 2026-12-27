@@ -147,8 +147,11 @@ public interface IBlueIdAdmin
     /// <summary>GET /admin/v1/admin-role-assignments.</summary>
     Task<SourceResult<IReadOnlyList<AdminRoleAssignment>>> ListAdminRoleAssignmentsAsync(CancellationToken ct);
 
-    /// <summary>POST /admin/v1/admin-role-assignments: a BlueID admin role for a person, whole tenant (D56: never to a group).</summary>
+    /// <summary>POST /admin/v1/admin-role-assignments: a BlueID admin role for a person, whole tenant.</summary>
     Task<SourceResult<bool>> AssignAdminRoleAsync(string userId, string role, string? displayName, CancellationToken ct);
+
+    /// <summary>The same for a group made to hold admin roles (contract 1.86, B-57).</summary>
+    Task<SourceResult<bool>> AssignAdminRoleToGroupAsync(string groupId, string role, string? displayName, CancellationToken ct);
 
     /// <summary>POST /admin/v1/admin-role-assignments with scope ORG_UNIT: the role only over the people of one unit.</summary>
     Task<SourceResult<bool>> AssignAdminRoleInOrgUnitAsync(string userId, string role, string orgUnitId, string? displayName, CancellationToken ct);
@@ -169,7 +172,7 @@ public interface IBlueIdAdmin
     Task<SourceResult<bool>> SetUserOrgUnitAsync(string userId, string? orgUnitId, string? displayName, CancellationToken ct);
 
     /// <summary>DELETE /admin/v1/admin-role-assignments/{id}.</summary>
-    Task<SourceResult<bool>> RemoveAdminRoleAsync(string assignmentId, string role, string? userId, string? displayName, CancellationToken ct);
+    Task<SourceResult<bool>> RemoveAdminRoleAsync(AdminRoleAssignment assignment, CancellationToken ct);
 
     /// <summary>GET /admin/v1/app-role-assignments?resourceId= — who holds a product's roles.</summary>
     Task<SourceResult<IReadOnlyList<AppRoleAssignment>>> ListAppRoleAssignmentsAsync(string resourceId, CancellationToken ct);

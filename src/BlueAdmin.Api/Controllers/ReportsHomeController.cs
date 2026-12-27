@@ -36,6 +36,19 @@ public sealed partial class ReportsController(ISender mediator) : ControllerBase
         return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"active-users-{period}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
+    /// <summary>Activity of the collaboration groups in every product (docs/11 M-260).</summary>
+    [HttpGet("group-activity")]
+    [RequirePermission(Permission.ReportsRead)]
+    public Task<GroupActivityDto> GroupActivity([FromQuery] string period = "D30", CancellationToken ct = default) => mediator.Send(new GetGroupActivity(period), ct);
+
+    [HttpGet("group-activity.csv")]
+    [RequirePermission(Permission.ReportsRead)]
+    public async Task<IActionResult> GroupActivityCsv([FromQuery] string period = "D30", CancellationToken ct = default)
+    {
+        var csv = await mediator.Send(new ExportGroupActivity(period), ct);
+        return File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8", $"group-activity-{period}-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     [HttpGet("adoption")]
     [RequirePermission(Permission.ReportsRead)]
     public Task<AdoptionDto> Adoption([FromQuery] string period = "D30", [FromQuery] string? groupId = null, CancellationToken ct = default) =>

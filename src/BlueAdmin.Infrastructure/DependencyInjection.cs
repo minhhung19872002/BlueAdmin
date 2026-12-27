@@ -35,12 +35,14 @@ public static class DependencyInjection
         services.AddSingleton<IAdminActionLog, AdminActionLog>();
         services.AddScoped<IActionRecorder, ActionRecorder>();
         services.AddSingleton<IAdminSessionStore, ValkeyAdminSessionStore>();
+        services.AddScoped<AdminRoleChanges>();
         services.AddSingleton<IDownstreamCache, ValkeyDownstreamCache>();
         services.AddScoped<IDelegatedTokens, DelegatedTokens>();
         services.AddScoped<IAppTokens, AppTokens>();
         services.AddScoped<IDownstream, Downstream>();
         services.AddScoped<IBlueIdDirectory, BlueIdDirectory>();
         services.AddScoped<IBlueIdAdmin, BlueIdAdmin>();
+        services.AddScoped<IBlueIdPartners, BlueIdPartners>();
         services.AddScoped<IUnitAccess, ValkeyUnitAccess>();
         services.AddScoped<BlueAdmin.Application.Features.OrgMessages.IMemberGroups, BlueAdmin.Infrastructure.Integrations.BlueId.MemberGroups>();
         services.AddScoped<BlueAdmin.Application.Features.Users.IPriorityAccounts, BlueAdmin.Application.Features.Users.PriorityAccounts>();

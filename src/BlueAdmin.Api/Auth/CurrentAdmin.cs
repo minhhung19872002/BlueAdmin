@@ -72,6 +72,24 @@ public sealed class CurrentAdmin(IHttpContextAccessor accessor, IOptions<BlueAdm
     public bool IsSupportSession => Ambient?.IsSupportSession ?? Claim(BaClaims.Act) is { } act && act.Contains("\"bid_support\":true", StringComparison.Ordinal)
         || User?.FindAll(BaClaims.Amr).Any(c => c.Value == "support") == true;
 
+    public PartnerSession? Partner => Ambient is { } a ? a.Partner : ReadPartner(Claim(BaClaims.Partner));
+
+    /// <summary>A claim that cannot be read still marks a partner's session: it must never pass for one of the organization's own people.</summary>
+    public static PartnerSession? ReadPartner(string? claim)
+    {
+        if (claim is null) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(claim);
+            string Text(string name) => doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+            return new(Text("id"), Text("tid"), Text("name"));
+        }
+        catch (JsonException)
+        {
+            return new("", "", "");
+        }
+    }
+
     /// <summary>Roles from the array claim (BlueID contract 1.18: always JSON arrays; one claim per value after mapping).</summary>
     public static IReadOnlySet<string> ReadRoles(ClaimsPrincipal? user)
     {

@@ -318,7 +318,7 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
         var export = await b.GetAsync("/api/roles/export");
         export.StatusCode.Should().Be(HttpStatusCode.OK);
         var csv = await export.Content.ReadAsStringAsync();
-        csv.Should().StartWith("source,product,role,roleName,holderType,holder,holderId,scope");
+        csv.Should().StartWith("source,product,role,roleName,holderType,holder,holderId,scope,viaGroup");
         csv.Should().Contain("blueid,,GLOBAL_ADMIN").And.Contain(fx.GlobalAdmin.Id).And.Contain("product,MAIL,Admin").And.Contain(person.Id);
         (await fx.AuditCountAsync("role.export", "all")).Should().BeGreaterThanOrEqualTo(1);
         var group = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Mail admins"));
@@ -334,6 +334,61 @@ public sealed class Phase3GroupsRolesTests(BlueAdminFixture fx)
 
         using var userAdmin = await fx.SignInAsync(fx.UserAdmin);
         (await userAdmin.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "GLOBAL_ADMIN", userId = person.Id })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task A_group_made_for_it_holds_an_admin_role_and_gives_it_to_its_members()
+    {
+        var member = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("via") + "@acme.test", "Via Person");
+        var plain = fx.BlueId.Data.AddGroup(BlueAdminFixture.TenantA, Unique("Plain"));
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        var name = Unique("Role holders");
+        object Body(string type, string membership) => new { displayName = name, type, membership, dynamicRule = membership == "DYNAMIC" ? "department eq \"x\"" : null, mailLocalPart = "rh", domain = "acme.test", isAssignableToRole = true };
+        (await Json(await b.SendAsync(HttpMethod.Post, "/api/groups", Body("DISTRIBUTION", "ASSIGNED")))).GetProperty("code").GetString().Should().Be("group_role_assignable_invalid");
+        (await Json(await b.SendAsync(HttpMethod.Post, "/api/groups", Body("SECURITY", "DYNAMIC")))).GetProperty("code").GetString().Should().Be("group_role_assignable_invalid");
+        using (var userAdmin = await fx.SignInAsync(fx.UserAdmin))
+        {
+            (await userAdmin.SendAsync(HttpMethod.Post, "/api/groups", Body("SECURITY", "ASSIGNED"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        var made = await b.SendAsync(HttpMethod.Post, "/api/groups", Body("SECURITY", "ASSIGNED"));
+        made.IsSuccessStatusCode.Should().BeTrue(await made.Content.ReadAsStringAsync());
+        var id = (await Json(made)).GetProperty("id").GetString()!;
+        (await b.GetJsonAsync<JsonElement>("/api/groups/" + id)).GetProperty("group").GetProperty("isAssignableToRole").GetBoolean().Should().BeTrue();
+        var offered = await b.GetJsonAsync<JsonElement>("/api/groups?top=200&roleAssignable=true");
+        var ids = offered.GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).ToList();
+        ids.Should().Contain(id).And.NotContain(plain.Id);
+        fx.BlueId.Data.Groups[id].Members.Add(("user", member.Id));
+
+        (await b.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "GROUPS_ADMIN", groupId = id, userId = member.Id })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(await b.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "GROUPS_ADMIN", groupId = plain.Id }))).GetProperty("code").GetString().Should().Be("group_not_role_assignable");
+        (await b.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "GROUPS_ADMIN", groupId = id })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var roles = await b.GetJsonAsync<JsonElement>("/api/roles");
+        roles.GetProperty("assignToGroups").GetProperty("available").GetBoolean().Should().BeTrue();
+        var holders = roles.GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "GROUPS_ADMIN").GetProperty("holders").GetProperty("value").EnumerateArray().ToList();
+        var group = holders.Single(h => h.GetProperty("id").GetString() == id);
+        (group.GetProperty("type").GetString(), group.GetProperty("name").GetString()).Should().Be(("group", name));
+        var through = holders.Single(h => h.GetProperty("id").GetString() == member.Id);
+        through.GetProperty("via").GetString().Should().Be(name);
+
+        var refused = await b.SendAsync(HttpMethod.Delete, "/api/roles/assignments/" + through.GetProperty("assignmentId").GetString());
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("role_from_group");
+        (await b.SendAsync(HttpMethod.Delete, "/api/roles/assignments/" + group.GetProperty("assignmentId").GetString())).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        fx.BlueId.Data.Groups[id].AdminRoles.Should().BeEmpty();
+        (await fx.AuditCountAsync("role.assign", id)).Should().Be(1);
+        (await fx.AuditCountAsync("role.remove", id)).Should().Be(1);
+
+        fx.BlueId.NoRoleGroups = true;
+        try
+        {
+            (await b.SendAsync(HttpMethod.Post, "/api/groups", Body("SECURITY", "ASSIGNED"))).StatusCode.Should().Be(HttpStatusCode.NotImplemented, "an older BlueID would make an ordinary group");
+            (await b.SendAsync(HttpMethod.Post, "/api/roles/assignments", new { role = "GROUPS_ADMIN", groupId = id })).StatusCode.Should().Be(HttpStatusCode.NotImplemented);
+        }
+        finally
+        {
+            fx.BlueId.NoRoleGroups = false;
+        }
     }
 
     [Fact]

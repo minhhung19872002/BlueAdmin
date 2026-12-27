@@ -27,6 +27,15 @@ public sealed class SitesController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.SitesWrite)]
     public Task<SiteDto> Restore(string id, CancellationToken ct) => mediator.Send(new RestoreSite(id), ct);
 
+    /// <summary>Deletes a deleted site for good (P-DRIVE-23).</summary>
+    [HttpPost("{id}/purge")]
+    [RequirePermission(Permission.SitesWrite)]
+    public async Task<IActionResult> Purge(string id, CancellationToken ct)
+    {
+        await mediator.Send(new PurgeSite(id), ct);
+        return NoContent();
+    }
+
     [HttpGet("{id}")]
     [RequirePermission(Permission.GroupsRead)]
     public Task<SiteDto> Get(string id, CancellationToken ct) => mediator.Send(new GetSite(id), ct);

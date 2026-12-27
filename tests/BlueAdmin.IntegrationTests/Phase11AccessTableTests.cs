@@ -165,6 +165,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/groups/{id}/expiration = GroupReaders + UA GP
         GET /api/groups/{id}/mail = GroupReaders
         PATCH /api/groups/{id}/mail = GroupWriters
+        GET /api/groups/{id}/parts = GroupReaders
         POST /api/groups/{id}/renew = GroupWriters + UA GP
         GET /api/groups/{id} = GroupReaders + UA GP
         POST /api/groups = GroupWriters + UA GP
@@ -190,6 +191,16 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/roles/export = RoleReaders
         POST /api/roles/assignments = RoleWriters
         DELETE /api/roles/assignments/{id} = RoleWriters
+        GET /api/partners = RoleReaders
+        POST /api/partners/invitations/look = RoleWriters
+        POST /api/partners/invitations/accept = RoleWriters
+        POST /api/partners/invitations/decline = RoleWriters
+        DELETE /api/partners/{id}/roles/{role} = RoleWriters
+        POST /api/partners/{id}/end = RoleWriters
+        POST /api/partners/customers/invitations = RoleWriters
+        DELETE /api/partners/customers/invitations/{id} = RoleWriters
+        PUT /api/partners/customers/{id}/people = RoleWriters
+        POST /api/partners/customers/{id}/end = RoleWriters
         POST /api/roles/product-assignments = RoleWriters
         POST /api/roles/product-assignments/remove = RoleWriters
 
@@ -340,6 +351,8 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/reports/active-users = ReportReaders
         GET /api/reports/active-users/details = ReportReaders
         GET /api/reports/active-users/details.csv = ReportReaders
+        GET /api/reports/group-activity = ReportReaders
+        GET /api/reports/group-activity.csv = ReportReaders
         GET /api/reports/adoption = ReportReaders
         GET /api/reports/adoption/history = ReportReaders
         GET /api/reports/adoption/{category} = ReportReaders
@@ -362,6 +375,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/sites/deleted = GroupReaders
         GET /api/sites/{id} = GroupReaders
         POST /api/sites/{id}/restore = SpaceWriters
+        POST /api/sites/{id}/purge = SpaceWriters
         POST /api/sites = SpaceWriters
         PATCH /api/sites/{id} = SpaceWriters
         DELETE /api/sites/{id} = SpaceWriters
@@ -421,10 +435,12 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
 
         GET /signin = Anyone
         GET /signout-callback-oidc = Anyone
+        GET /partner/{id:guid} = Anyone
         POST /blueid/backchannel-logout = Anyone
         POST /blueid/events = Anyone
         GET /healthz = Anyone
         POST /api/session/signout = Session
+        POST /api/session/leave-partner = Session
         """;
 
     private sealed record Row(string Verb, string Path, HashSet<string> Allowed);

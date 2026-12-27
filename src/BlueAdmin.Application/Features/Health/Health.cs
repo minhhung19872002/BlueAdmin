@@ -223,7 +223,7 @@ public static class IncidentNotices
     }
 
     /// <summary>Admins who get incident emails for this service (docs/11 M-279: empty = every service), and those who follow this incident (M-280).</summary>
-    private static bool Wants(DigestPrefs p, Incident incident) => p.TenantId is not null && incident.AppliesTo(p.TenantId)
+    private static bool Wants(DigestPrefs p, Incident incident) => !p.HealthPaused && p.TenantId is not null && incident.AppliesTo(p.TenantId)
         && ((p.IncidentEmails && (p.HealthServices.Count == 0 || p.HealthServices.Contains(incident.Service, StringComparer.Ordinal))
                 && (p.HealthKinds.Count == 0 || p.HealthKinds.Contains(incident.Classification.ToString(), StringComparer.Ordinal))) || p.WatchedIncidents.Contains(incident.Id));
 
@@ -232,7 +232,7 @@ public static class IncidentNotices
         var args = new Dictionary<string, string>
         {
             ["title"] = incident.Title.Resolve(p.Locale),
-            ["service"] = incident.Service,
+            ["service"] = text.Get(p.Locale, "systems." + incident.Service),
             ["status"] = text.Get(p.Locale, "health.incidentStatus." + incident.Status),
             ["impact"] = incident.Impact.Resolve(p.Locale),
             ["update"] = incident.Updates.OrderByDescending(u => u.At).FirstOrDefault()?.Text.Resolve(p.Locale) ?? "",

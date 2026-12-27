@@ -57,10 +57,10 @@ public static class ReportRules
         return Convert.ToHexString(hash, 0, 8);
     }
 
-    /// <summary>Replaces <c>user</c>/<c>site</c> cells with pseudonyms; other columns never carry names (contract 10.2).</summary>
+    /// <summary>Replaces <c>user</c>/<c>site</c>/<c>group</c> cells with pseudonyms; other columns never carry names (contract 10.2).</summary>
     public static ReportData Conceal(ReportData data, string salt)
     {
-        var hidden = data.Columns.Where(c => c.Type is "user" or "site").Select(c => (c.Key, c.Type)).ToList();
+        var hidden = data.Columns.Where(c => c.Type is "user" or "site" or "group").Select(c => (c.Key, c.Type)).ToList();
         if (hidden.Count == 0) return data;
         var rows = data.Rows.Select(row =>
         {

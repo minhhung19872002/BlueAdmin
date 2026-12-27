@@ -234,7 +234,7 @@ public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IBlueIdAdmi
             _ => new SetupStep(key, source.State.ToString(), source.Reason, url, null, group),
         };
         static bool On(System.Text.Json.JsonElement policy, string field) => policy.TryGetProperty(field, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.True;
-        static int GlobalAdmins(IReadOnlyList<AdminRoleAssignment> all) => all.Where(a => a.Role == Security.AdminRoles.GlobalAdmin && a.OrgUnitId is null).Select(a => a.UserId ?? a.UserPrincipalName).Distinct().Count();
+        static int GlobalAdmins(IReadOnlyList<AdminRoleAssignment> all) => all.Where(a => a.Role == Security.AdminRoles.GlobalAdmin && a.OrgUnitId is null && a.UserId is not null).Select(a => a.UserId ?? a.UserPrincipalName).Distinct().Count();
 
         var mfa = api ? blueIdAdmin.GetPolicyAsync("mfa", ct) : null;
         var reset = api ? blueIdAdmin.GetPolicyAsync("self-service-reset", ct) : null;

@@ -26,7 +26,9 @@
     "api": "API quản trị",
     "settings": "Cài đặt của trang quản trị này",
     "dark": "Chế độ tối",
-    "light": "Chế độ sáng"
+    "light": "Chế độ sáng",
+    "partnerSession": "Bạn đang quản trị tổ chức này thay cho {{name}}.",
+    "leavePartner": "Về tổ chức của bạn"
   },
   "region": {
     "title": "Ngôn ngữ và múi giờ",
@@ -111,7 +113,8 @@
     "resources": "Tài nguyên",
     "centers": "Trang quản trị",
     "allCenters": "Mọi trang quản trị",
-    "showLess": "Thu gọn danh sách"
+    "showLess": "Thu gọn danh sách",
+    "settings.partners": "Quan hệ đối tác"
   },
   "home": {
     "greeting": "Xin chào, {{name}}",
@@ -367,6 +370,11 @@
     "openProductAdmin": "Mở trang quản trị {{system}}"
   },
   "error": {
+    "role_from_group": "Người này có vai trò qua một nhóm. Hãy đưa họ ra khỏi nhóm, hoặc gỡ vai trò khỏi nhóm.",
+    "group_not_role_assignable": "Nhóm này không được tạo để giữ vai trò quản trị. Hãy thêm một nhóm bảo mật mới cho việc đó.",
+    "group_role_members_only": "Nhóm này giữ vai trò quản trị nên chỉ nhận người của tổ chức.",
+    "group_role_assignable_invalid": "Chỉ nhóm bảo mật có thành viên chọn sẵn mới giữ được vai trò quản trị.",
+    "principal_required": "Hãy chọn một người hoặc một nhóm.",
     "title": "Đã có lỗi",
     "unauthenticated": "Phiên đã hết. Hãy đăng nhập lại.",
     "forbidden": "Bạn không có quyền làm việc này.",
@@ -453,9 +461,12 @@
     "product_not_found": "Sản phẩm không tồn tại.",
     "cannot_offboard_self": "Bạn không thể tự cho mình nghỉ việc.",
     "group_restore_window_passed": "Đã quá 30 ngày để khôi phục nhóm này.",
+    "group_guests_not_allowed": "Nhóm này không nhận khách. Hãy bật nhận khách cho nhóm trước.",
+    "group_nesting_not_allowed": "Thành viên của nhóm cộng tác là người, không phải nhóm khác.",
+    "group_guest_setting_not_allowed": "Chỉ nhóm cộng tác có thiết lập khách.",
     "group_mail_taken": "Địa chỉ email này đã thuộc về người hoặc đối tượng khác. Chưa có gì thay đổi.",
     "group_source_managed": "Nhóm này được đồng bộ từ thư mục khác; hãy khôi phục ở đó.",
-    "group_is_privileged": "Chỉ quản trị viên toàn cục mới khôi phục được nhóm này (nhóm có vai trò sản phẩm hoặc quyền đặc quyền).",
+    "group_is_privileged": "Chỉ quản trị viên toàn cục mới sửa được nhóm này (nhóm có vai trò hoặc quyền đặc quyền).",
     "license_seats_exhausted": "Không còn đủ ghế giấy phép.",
     "policy_value_invalid": "Giá trị chính sách này không hợp lệ.",
     "user_not_convertible": "Chỉ thành viên mới đổi được thành hộp thư dùng chung (không phải khách hay tài khoản tài nguyên).",
@@ -563,6 +574,10 @@
     "too_many_users": "Tối đa 2000 người một đợt",
     "migration_batch_running": "Hãy dừng đợt trước",
     "migration_batch_not_found": "Đợt chuyển không còn",
+    "site_managed_by_group": "Site này thuộc về một nhóm. Hãy đổi chủ hoặc quyền của khách ở nhóm, hoặc xoá, khôi phục nhóm.",
+    "site_on_hold": "Chính sách lưu giữ đang giữ site này nên chưa xoá vĩnh viễn được.",
+    "directory_unavailable": "Sản phẩm chưa liên lạc được với BlueID. Hãy thử lại sau vài phút.",
+    "step_not_found": "Bước này không áp dụng cho người này.",
     "site_not_found": "Site không còn",
     "group_name_blocked": "Tên nhóm có từ bị chính sách đặt tên chặn.",
     "group_name_policy": "Tên quá dài sau khi chính sách đặt tên thêm tiền tố và hậu tố.",
@@ -793,7 +808,23 @@
     "conflict": "Người khác vừa thay đổi cùng lúc. Tải lại rồi thử lại.",
     "bad_request": "BlueID không nhận yêu cầu này.",
     "insufficient_scope": "BlueAdmin không được phép làm việc này ở BlueID.",
-    "internal_error": "Dịch vụ gặp lỗi. Hãy thử lại sau."
+    "internal_error": "Dịch vụ gặp lỗi. Hãy thử lại sau.",
+    "partner_session": "Không dùng được khi bạn quản trị tổ chức với tư cách đối tác.",
+    "role_from_partner": "Người này có vai trò qua một quan hệ đối tác. Hãy đổi ở Cài đặt > Quan hệ đối tác.",
+    "partner_name_invalid": "Nhập tên từ 1 đến 128 ký tự.",
+    "partner_role_not_delegable": "Có vai trò không giao cho đối tác được, hoặc không có trong lời mời.",
+    "partner_people_invalid": "Chọn tối đa 100 thành viên đang hoạt động, mỗi người có ít nhất một vai trò khách hàng đã nhận.",
+    "partner_invitation_not_found": "Không có lời mời nào ứng với liên kết này. Hãy kiểm tra bạn đã sao chép đủ chưa.",
+    "partner_invitation_used": "Lời mời này đã được chấp nhận hoặc từ chối. Hãy xin đối tác lời mời mới.",
+    "partner_invitation_expired": "Lời mời này đã hết hạn. Hãy xin đối tác lời mời mới.",
+    "partner_invitation_withdrawn": "Đối tác đã rút lời mời này.",
+    "partner_invitation_own": "Lời mời này do chính tổ chức của bạn tạo. Hãy gửi liên kết cho khách hàng.",
+    "partner_mfa_required": "Đăng nhập lại bằng xác thực đa yếu tố để chấp nhận đối tác.",
+    "partner_relationship_not_found": "Quan hệ đối tác này không còn.",
+    "partner_relationship_ended": "Quan hệ đối tác này đã kết thúc. Cần lời mời mới.",
+    "partner_account_managed": "Đây là tài khoản của đối tác, được quản lý ở tổ chức của họ.",
+    "reauth_not_performed": "BlueID chưa yêu cầu đăng nhập lại. Hãy thử lại.",
+    "reauth_other_organization": "Bạn đã đăng nhập vào tổ chức khác nên thay đổi chưa được thực hiện. Hãy trở lại tổ chức đang quản trị và thử lại."
   },
   "page": {
     "notFound": "Trang này không tồn tại.",
@@ -1001,6 +1032,8 @@
         "PROVISIONED": "Sẵn sàng",
         "PENDING": "Đang khởi tạo",
         "FAILED": "Lỗi",
+        "DISABLED": "Đã tắt",
+        "DELETED": "Đã xoá",
         "NOT_LICENSED": "Chưa có giấy phép",
         "SUSPENDED": "Tạm ngừng"
       }
@@ -1279,6 +1312,38 @@
     "profileFailed": "Đã tạo tài khoản; chưa lưu được văn phòng, điện thoại hoặc vị trí: {{reason}}"
   },
   "groups": {
+    "forRoles": "Vai trò quản trị",
+    "forRolesFact": "Giữ được vai trò quản trị",
+    "forRolesHelp": "Mọi người trong nhóm có các vai trò quản trị gán cho nhóm. Sau đó chỉ quản trị viên toàn cục sửa được nhóm. Không đổi lại được về sau.",
+    "guests": "Khách",
+    "guestsOn": "Thêm được khách",
+    "guestsOff": "Không nhận khách",
+    "guestsHelp": "Khi bật, người ngoài tổ chức có tài khoản khách được thêm vào và xem nội dung của nhóm. Tắt đi thì khách đang có trong nhóm vẫn ở lại.",
+    "typeHelp": {
+      "COLLABORATION": "Cho những người làm việc cùng nhau: hộp thư chung, phòng chat và site chứa tệp. Thành viên là người, không phải nhóm khác.",
+      "SECURITY": "Để cấp quyền vào ứng dụng và tệp. Không có địa chỉ email.",
+      "MAIL_SECURITY": "Nhóm bảo mật có thêm địa chỉ email.",
+      "DISTRIBUTION": "Gửi thư tới mọi người trong nhóm."
+    },
+    "parts": {
+      "tab": "Ứng dụng",
+      "help": "Phần mỗi ứng dụng đã mở cho nhóm này. Có thể mất vài phút sau khi tạo nhóm.",
+      "none": "Chưa tạo",
+      "unsupported": "Chưa hỗ trợ",
+      "open": "Mở",
+      "openName": "Mở trong {{product}}",
+      "storage": "Đã dùng {{size}}",
+      "state": {
+        "PENDING": "Đang thiết lập",
+        "PROVISIONED": "Sẵn sàng",
+        "CLOSED": "Đã đóng"
+      },
+      "kind": {
+        "MAIL": "Hộp thư chung ({{product}})",
+        "CHAT": "Phòng chat ({{product}})",
+        "DRIVE": "Site chứa tệp ({{product}})"
+      }
+    },
     "typeLabel": "Loại nhóm",
     "deleted": {
       "help": "BlueID giữ nhóm đã xoá 30 ngày. Khôi phục trả lại địa chỉ thư, thành viên, chủ sở hữu, chỗ lồng nhau, giấy phép và vai trò sản phẩm như lúc xoá.",
@@ -1308,6 +1373,7 @@
     "editOwners": "Sửa chủ sở hữu",
     "dynamicHelp": "Thành viên nhóm động theo luật của nhóm; không thêm/gỡ bằng tay được.",
     "type": {
+      "COLLABORATION": "Cộng tác",
       "ALL": "Tất cả",
       "SECURITY": "Bảo mật",
       "MAIL_SECURITY": "Bảo mật có thư",
@@ -1379,6 +1445,8 @@
     "unitHelp": "Quản trị viên của đơn vị này quản lý nhóm.",
     "unitNotice": "Vai trò quản trị của bạn chỉ áp dụng cho nhóm thuộc: {{units}}.",
     "mail": {
+      "copy": "Gửi bản sao thư và lịch của nhóm cho thành viên",
+      "copyHelp": "Thành viên cũng nhận thư và sự kiện của nhóm trong hộp thư riêng.",
       "tab": "Email",
       "allowExternal": "Cho người ngoài tổ chức gửi thư tới nhóm này",
       "allowExternalHelp": "Khi tắt, thư từ địa chỉ bên ngoài gửi tới nhóm bị từ chối.",
@@ -1416,6 +1484,10 @@
     "saveDetails": "Lưu thông tin"
   },
   "roles": {
+    "to": "Gán cho",
+    "group": "Nhóm",
+    "groupHelp": "Chỉ hiện các nhóm được tạo để giữ vai trò quản trị. Chọn việc này khi thêm nhóm bảo mật.",
+    "via": "qua {{group}}",
     "sourceLabel": "Nguồn của vai trò",
     "help": "Mỗi vai trò cho một tập quyền quản trị. BlueAdmin kiểm các quyền này ở máy chủ cho mọi thao tác.",
     "assign": "Gán vai trò",
@@ -1761,6 +1833,7 @@
       "purpose": "Mục đích",
       "required": "Mức cần"
     },
+    "useThis": "Dùng tên miền này",
     "addHelp": "Thêm một tên miền bạn sở hữu. BlueID sẽ đưa một bản ghi TXT để thêm ở nơi quản lý DNS; khi tìm thấy, tên miền thuộc về tổ chức.",
     "useForEmail": "Dùng cho thư",
     "nowVerified": "Đã xác minh tên miền",
@@ -2227,7 +2300,7 @@
     },
     "incident": {
       "subject": "[BlueAdmin] {{status}}: {{title}}",
-      "body": "{{title}}\n\nTrạng thái: {{status}}\n\n{{impact}}\n\n{{update}}\n\nChi tiết: {{link}}\n\nBạn nhận thư này vì đã đăng ký nhận tin sự cố trong BlueAdmin."
+      "body": "{{title}}\n\nDịch vụ: {{service}}\nTrạng thái: {{status}}\n\n{{impact}}\n\n{{update}}\n\nChi tiết: {{link}}\n\nBạn nhận thư này vì đã đăng ký nhận tin sự cố trong BlueAdmin."
     },
     "share": {
       "subject": "[BlueAdmin] {{title}}",
@@ -2573,6 +2646,28 @@
     "articles": "Bài trợ giúp"
   },
   "reports": {
+    "groups": {
+      "title": "Hoạt động của nhóm",
+      "help_one": "Các nhóm cộng tác và hoạt động trong {{count}} ngày qua.",
+      "help_other": "Các nhóm cộng tác và hoạt động trong {{count}} ngày qua.",
+      "lastActivity": "Hoạt động cuối",
+      "mailReceived": "Thư nhận",
+      "channelMessages": "Tin nhắn chat",
+      "activeUsers": "Số người đăng",
+      "files": "Tệp",
+      "activeFiles": "Tệp có hoạt động",
+      "storageUsed": "Dung lượng đã dùng",
+      "notProvided": "{{product}} chưa cung cấp hoạt động theo nhóm",
+      "none": "Không có nhóm cộng tác",
+      "truncated_one": "Chỉ hiện {{count}} nhóm đầu.",
+      "truncated_other": "Chỉ hiện {{count}} nhóm đầu."
+    },
+    "past": {
+      "D7": "7 ngày qua",
+      "D30": "30 ngày qua",
+      "D90": "90 ngày qua",
+      "D180": "180 ngày qua"
+    },
     "periods": {
       "D7": "7 ngày",
       "D30": "30 ngày",
@@ -2866,6 +2961,7 @@
       "site.create": "Thêm site",
       "site.update": "Sửa site",
       "site.delete": "Xoá site",
+      "site.purge": "Xoá vĩnh viễn site",
       "site.restore": "Khôi phục site",
       "support.create": "Tạo yêu cầu hỗ trợ",
       "support.reply": "Trả lời yêu cầu hỗ trợ",
@@ -2910,7 +3006,16 @@
       "addin.update": "Cập nhật add-in",
       "addin.remove": "Gỡ add-in",
       "group.mail.update": "Sửa cài đặt thư của nhóm",
-      "license.request.share": "Chia sẻ yêu cầu giấy phép"
+      "license.request.share": "Chia sẻ yêu cầu giấy phép",
+      "partner.invitation.look": "Mở lời mời của đối tác",
+      "partner.accept": "Chấp nhận đối tác",
+      "partner.decline": "Từ chối lời mời của đối tác",
+      "partner.role.remove": "Gỡ vai trò khỏi đối tác",
+      "partner.end": "Kết thúc quan hệ đối tác",
+      "customer.invite": "Mời khách hàng",
+      "customer.invitation.withdraw": "Rút lời mời gửi khách hàng",
+      "customer.people.update": "Đổi người quản trị khách hàng",
+      "customer.end": "Ngừng quản trị khách hàng"
     }
   },
   "adminCenters": {
@@ -3137,11 +3242,21 @@
     "mailSinceHelp": "Chỉ chuyển thư nhận từ ngày này; lịch, danh bạ, quy tắc không bị giới hạn. Để trống: mọi thư."
   },
   "sites": {
+    "ofGroup": "Site này thuộc về một nhóm. Chủ của site theo chủ của nhóm; site được xoá và khôi phục cùng nhóm.",
+    "openGroup": "Mở nhóm",
+    "onHold": "Đang bị giữ lại",
+    "purge": "Xoá vĩnh viễn",
+    "purgeName": "Xoá vĩnh viễn: {{name}}",
+    "purgeTitle": "Xoá vĩnh viễn site {{name}}?",
+    "purgeBody": "Mọi thứ trong site bị xoá và không khôi phục được nữa.",
+    "purged": "Đã xoá vĩnh viễn site {{name}}",
     "help": "Không gian dùng chung ở BlueDrive nơi một nhóm giữ tệp và trang. Chủ sở hữu quản lý site và thành viên; site đã xoá chuyển vào mục Site đã xoá của BlueDrive và khôi phục được trong một thời gian.",
     "add": "Thêm site",
     "search": "Tìm site",
     "empty": "Chưa có site",
     "col": {
+      "deletedBy": "Người xoá",
+      "restoreUntil": "Khôi phục được tới",
       "name": "Tên",
       "url": "Địa chỉ",
       "owner": "Chủ chính",
@@ -4422,5 +4537,108 @@
     "meridiem": "Chọn buổi sáng hoặc chiều",
     "stars": "{{count}} trên {{total}} sao",
     "loading": "Đang tải"
+  },
+  "partners": {
+    "intro": "Đối tác quản trị được tổ chức này bằng các vai trò quản trị bạn chấp nhận, trong thời hạn bạn chấp nhận.",
+    "tab": {
+      "partners": "Đối tác",
+      "customers": "Khách hàng"
+    },
+    "partnersHelp": "Các tổ chức đang quản trị tổ chức này. Bạn gỡ được vai trò hoặc kết thúc quan hệ bất cứ lúc nào.",
+    "customersHelp": "Các tổ chức bạn quản trị với tư cách đối tác. Hãy gửi lời mời; quản trị viên toàn cục của khách hàng quyết định.",
+    "haveLink": "Tôi có liên kết mời",
+    "noPartners": "Không có đối tác nào quản trị tổ chức này",
+    "noCustomers": "Bạn không quản trị tổ chức nào khác",
+    "noInvitations": "Không có lời mời",
+    "invitations": "Lời mời",
+    "col": {
+      "partner": "Đối tác",
+      "customer": "Khách hàng",
+      "name": "Quan hệ",
+      "roles": "Vai trò",
+      "status": "Trạng thái",
+      "ends": "Kết thúc"
+    },
+    "status": {
+      "ACTIVE": "Đang hoạt động",
+      "ENDED": "Đã kết thúc",
+      "EXPIRED": "Hết hạn"
+    },
+    "invitationStatus": {
+      "PENDING": "Chờ khách hàng",
+      "EXPIRED": "Hết hạn",
+      "DECLINED": "Bị từ chối",
+      "WITHDRAWN": "Đã rút"
+    },
+    "endedBy": {
+      "CUSTOMER": "Khách hàng kết thúc",
+      "PARTNER": "Đối tác kết thúc",
+      "EXPIRY": "Hết thời hạn"
+    },
+    "domain": "Tên miền",
+    "noDomain": "Không có tên miền đã xác minh",
+    "accepted": "Ngày chấp nhận",
+    "ended": "Đã kết thúc",
+    "rolesTitle": "Vai trò quản trị",
+    "people": "Người của đối tác",
+    "person": "Người",
+    "lastSignIn": "Đăng nhập gần nhất",
+    "never": "Chưa bao giờ",
+    "noPeople": "Chưa có ai",
+    "removeRole": "Gỡ",
+    "removeRoleName": "Gỡ {{role}}",
+    "removeRoleTitle": "Gỡ {{role}} khỏi {{name}}?",
+    "atOnce": "Người của đối tác mất quyền ngay. Muốn giao lại phải có lời mời mới.",
+    "removeLastRole": "Đây là vai trò cuối cùng nên quan hệ sẽ kết thúc. Muốn lập lại phải có lời mời mới.",
+    "roleRemoved": "Đã gỡ vai trò",
+    "end": "Kết thúc quan hệ",
+    "endTitle": "Kết thúc quan hệ với {{name}}?",
+    "endedDone": "Đã kết thúc quan hệ",
+    "invite": "Mời khách hàng",
+    "inviteHelp": "Bạn nhận một liên kết để gửi cho khách hàng. Quản trị viên toàn cục của họ thấy tên tổ chức của bạn, các vai trò và thời hạn, rồi chấp nhận hoặc từ chối.",
+    "nameHelp": "Bạn và khách hàng đều thấy tên này.",
+    "rolesHelp": "Khách hàng có thể bỏ bớt. Không xin được các vai trò có quyền gán vai trò.",
+    "duration": "Thời hạn",
+    "durationDays": "Thời hạn (ngày)",
+    "durationHelp": "Từ 1 đến 730 ngày sau khi khách hàng chấp nhận. Không tự gia hạn.",
+    "days_one": "{{count}} ngày",
+    "days_other": "{{count}} ngày",
+    "makeLink": "Tạo liên kết mời",
+    "linkMade": "Gửi liên kết này cho khách hàng",
+    "linkHelp": "Liên kết dùng một lần, tới {{until}}. Chỉ hiện lúc này, không xem lại được.",
+    "link": "Liên kết mời",
+    "copyLink": "Sao chép liên kết",
+    "copied": "Đã sao chép",
+    "linkUntil": "Liên kết dùng được tới",
+    "withdraw": "Rút lại",
+    "withdrawName": "Rút lại {{name}}",
+    "withdrawTitle": "Rút lại lời mời {{name}}?",
+    "withdrawBody": "Liên kết sẽ không dùng được nữa.",
+    "withdrawn": "Đã rút lời mời",
+    "enter": "Quản trị",
+    "enterName": "Quản trị {{name}}",
+    "copyEnter": "Sao chép liên kết quản trị",
+    "choosePeople": "Chọn người",
+    "peopleOf": "Người quản trị {{name}}",
+    "peopleHelp": "Họ đăng nhập bằng tài khoản của mình với xác thực đa yếu tố, và chỉ có các vai trò chọn ở đây.",
+    "addPerson": "Thêm người",
+    "rolesOf": "Vai trò của {{name}}",
+    "removePerson": "Bỏ {{name}}",
+    "leave": "Ngừng quản trị",
+    "leaveTitle": "Ngừng quản trị {{name}}?",
+    "leaveBody": "Người của bạn mất quyền vào tổ chức này ngay. Muốn quản trị lại phải có lời mời mới.",
+    "acceptTitle": "Chấp nhận đối tác",
+    "acceptWho": "Chỉ quản trị viên gán được vai trò mới chấp nhận được đối tác. Hãy gửi liên kết này cho quản trị viên toàn cục của tổ chức bạn.",
+    "acceptIntro": "{{name}} muốn quản trị tổ chức của bạn. Chỉ chấp nhận khi bạn biết đối tác này và đang chờ lời mời.",
+    "acceptRoles": "Vai trò sẽ giao",
+    "acceptRolesHelp": "Bỏ chọn những vai trò đối tác không cần. Về sau muốn thêm phải có lời mời mới.",
+    "acceptNote": "Mọi việc đối tác làm đều được ghi vào nhật ký của bạn. Bạn kết thúc quan hệ được bất cứ lúc nào ở Cài đặt > Quan hệ đối tác.",
+    "accept": "Chấp nhận",
+    "acceptedDone": "{{name}} đã quản trị được tổ chức của bạn",
+    "decline": "Từ chối",
+    "declineTitle": "Từ chối lời mời của {{name}}?",
+    "declineBody": "Liên kết sẽ không dùng được nữa. Đối tác biết lời mời bị từ chối nhưng không biết bởi tổ chức nào.",
+    "declined": "Đã từ chối lời mời",
+    "pasteHelp": "Dán liên kết đối tác đã gửi cho bạn."
   }
 }

@@ -1,3 +1,4 @@
+using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Infrastructure.Options;
 using BlueAdmin.Infrastructure.Sessions;
 using Microsoft.AspNetCore.Authentication;
@@ -17,10 +18,17 @@ public static class SignInEndpoints
 
     public static IEndpointRouteBuilder MapSignIn(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/signin", async (HttpContext ctx, ILoggerFactory logs, string? returnUrl, bool? reauth, string? claims) =>
+        app.MapGet("/signin", async (HttpContext ctx, ILoggerFactory logs, string? returnUrl, bool? reauth, string? claims, bool? mfa, ICurrentAdmin admin) =>
         {
             var props = new AuthenticationProperties { RedirectUri = SafeReturn(returnUrl) };
-            if (reauth == true) props.Items[AuthSetup.ReauthParameter] = "1";
+            if (reauth == true)
+            {
+                props.Items[AuthSetup.ReauthParameter] = "1";
+                // The change waits in this organization; a sign-in to another one must not carry it over.
+                if (admin.IsAuthenticated) props.Items[AuthSetup.TenantParameter] = admin.TenantId;
+                if (admin.Partner is not null) props.Items[AuthSetup.PartnerParameter] = "1";
+            }
+            if (mfa == true) props.Items[AuthSetup.MfaParameter] = "1";
             if (!string.IsNullOrEmpty(claims) && claims.Length < 2048) props.Items["claims"] = claims;
             try
             {
@@ -58,6 +66,23 @@ public static class SignInEndpoints
                 // BlueID metadata unreachable: the local session is ended anyway.
             }
             return Results.Ok(new { endSessionUrl = url });
+        }).RequireAuthorization();
+
+        // Into a customer's organization (contract 1.87): BlueID asks for the partner's own sign-in and MFA, opens the session there and comes back
+        // to /signin, whose new session takes the place of this one.
+        app.MapGet("/partner/{id:guid}", (Guid id, IOptions<BlueAdminOptions> options) =>
+            Results.Redirect($"{options.Value.BlueId.Issuer.TrimEnd('/')}/partner/{id}/start?returnUrl={Uri.EscapeDataString(options.Value.PublicUrl.TrimEnd('/') + "/signin")}")).AllowAnonymous();
+
+        // Back to the partner's own organization: this session ends first.
+        app.MapPost("/api/session/leave-partner", async (HttpContext ctx, ICurrentAdmin admin, IAdminSessionStore sessions, IOptions<BlueAdminOptions> options) =>
+        {
+            if (admin.Partner is not { } partner) return Results.NotFound();
+            if (ctx.User.FindFirst(BaClaims.SessionId)?.Value is { } sessionId) await sessions.DeleteAsync(sessionId, ctx.RequestAborted);
+            await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return Results.Ok(new
+            {
+                url = $"{options.Value.BlueId.Issuer.TrimEnd('/')}/switch?tenant={Uri.EscapeDataString(partner.TenantId)}&ReturnUrl={Uri.EscapeDataString(options.Value.PublicUrl.TrimEnd('/') + "/signin")}",
+            });
         }).RequireAuthorization();
 
         app.MapGet("/signout-callback-oidc", () => Results.Redirect("/signed-out")).AllowAnonymous();

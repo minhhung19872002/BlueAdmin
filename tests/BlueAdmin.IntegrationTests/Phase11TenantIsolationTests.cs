@@ -44,7 +44,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
     /// <summary>Pages made of one answer per system: what that system says about an id it does not know, not a 404 of the whole page.</summary>
     private static readonly string[] AnswersPerSystem =
     [
-        "GET /api/users/{id}/provisioning", "GET /api/users/{id}/usage", "GET /api/groups/{id}/expiration", "GET /api/groups/{id}/mail", "GET /api/apps/{appId}/assignments", "GET /api/apps/{appId}/listing",
+        "GET /api/users/{id}/provisioning", "GET /api/users/{id}/usage", "GET /api/groups/{id}/expiration", "GET /api/groups/{id}/mail", "GET /api/groups/{id}/parts", "GET /api/apps/{appId}/assignments", "GET /api/apps/{appId}/listing",
     ];
 
     /// <summary>Entries of the caller's own list, kept by a name others may list too: taking away what is not listed is done already.</summary>
@@ -67,6 +67,10 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         public required FakeOrgUnit EmptyUnit { get; init; }
         public required FakeProduct.FakeContact Contact { get; init; }
         public required FakeProduct.FakeSite Site { get; init; }
+        public required FakeProduct.FakeSite GoneSite { get; init; }
+        public required FakePartnership Partner { get; init; }
+        public required FakePartnership Customer { get; init; }
+        public required FakePartnership Invited { get; init; }
         public required FakeProduct.FakeMigrationConnection Connection { get; init; }
         public required FakeProduct.FakeMigrationConnection UnusedConnection { get; init; }
         public required FakeProduct.FakeMigrationBatch Batch { get; init; }
@@ -154,6 +158,15 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         fx.Mail.Contacts[contact.Id] = contact;
         var site = new FakeProduct.FakeSite { TenantId = tenant, Name = "Space " + tag, Alias = tag, Owners = [admin.Id] };
         fx.Drive.Sites[site.Id] = site;
+        var goneSite = new FakeProduct.FakeSite { TenantId = tenant, Name = "Gone " + tag, Alias = tag + "-gone", Owners = [admin.Id], Deleted = true };
+        fx.Drive.Sites[goneSite.Id] = goneSite;
+        FakePartnership Partnership(string name, string by, string? with)
+        {
+            var p = new FakePartnership { Name = name + " " + tag, PartnerTenant = by, CustomerTenant = with, Roles = ["USER_ADMIN", "GROUPS_ADMIN"], Days = 30 };
+            if (with is not null) (p.Status, p.AcceptedAt) = ("ACTIVE", DateTimeOffset.UtcNow);
+            fx.BlueId.Partners.All[p.Id] = p;
+            return p;
+        }
         FakeProduct.FakeMigrationConnection Connection(string name)
         {
             var c = new FakeProduct.FakeMigrationConnection { TenantId = tenant, Name = name + " " + tag, DirectoryId = Guid.NewGuid().ToString(), ClientId = Guid.NewGuid().ToString(), Secret = "kept" };
@@ -244,7 +257,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         return new Org(tenant, tag, admin)
         {
             Person = person, Guest = guest, Deleted = deleted, DeletedForGood = gone, Group = group, DeletedGroup = deletedGroup, DeletedGroupForGood = goneGroup, Unit = unit, EmptyUnit = empty,
-            Contact = contact, Site = site, Connection = connection, UnusedConnection = unused, Batch = batch, Theme = theme, Saml = saml, Oidc = oidc, AppAssignment = assignment, Consent = consent,
+            Contact = contact, Site = site, GoneSite = goneSite, Partner = Partnership("Partner", BlueAdminFixture.TenantA, tenant), Customer = Partnership("Customer", tenant, BlueAdminFixture.TenantB), Invited = Partnership("Invited", tenant, null), Connection = connection, UnusedConnection = unused, Batch = batch, Theme = theme, Saml = saml, Oidc = oidc, AppAssignment = assignment, Consent = consent,
             ToApprove = fx.BlueId.RequestConsent(person, PartnerApp, ["openid"], "Reason " + tag), ToDeny = fx.BlueId.RequestConsent(admin, "6f1c0000-0000-4000-8000-000000000002", ["openid"], "Reason " + tag),
             LicenceToApprove = Licence("chat.standard"), LicenceToDeny = Licence("drive.standard"), AccessToApprove = Access(), AccessToDeny = Access(), Invoice = invoice, Request = request,
             Attachment = attachment.Id, Post = post, Incident = incident, Draft = messages[0], ToSubmit = messages[1], PendingApprove = messages[2], PendingReject = messages[3], Showing = messages[4],
@@ -274,6 +287,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
             new("GET /api/groups/{id}", g),
             new("GET /api/groups/{id}/expiration", g + "/expiration"),
             new("GET /api/groups/{id}/mail", g + "/mail"),
+            new("GET /api/groups/{id}/parts", g + "/parts"),
             new("GET /api/contacts/{id}", "/api/contacts/" + o.Contact.Id),
             new("GET /api/sites/{id}", "/api/sites/" + o.Site.Id),
             new("GET /api/org-units/{id}", "/api/org-units/" + o.Unit.Id),
@@ -381,6 +395,11 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
             new("DELETE /api/users/templates/{id:guid}", "/api/users/templates/" + o.Template.Id),
             new("DELETE /api/users/filters/{id:guid}", "/api/users/filters/" + o.Filter.Id),
             new("DELETE /api/roles/assignments/{id}", "/api/roles/assignments/" + o.RoleAssignment),
+            new("DELETE /api/partners/{id}/roles/{role}", $"/api/partners/{o.Partner.Id}/roles/GROUPS_ADMIN"),
+            new("POST /api/partners/{id}/end", $"/api/partners/{o.Partner.Id}/end"),
+            new("PUT /api/partners/customers/{id}/people", $"/api/partners/customers/{o.Customer.Id}/people", new { people = new[] { new { userId = o.Person.Id, roles = new[] { "USER_ADMIN" } } } }),
+            new("POST /api/partners/customers/{id}/end", $"/api/partners/customers/{o.Customer.Id}/end"),
+            new("DELETE /api/partners/customers/invitations/{id}", "/api/partners/customers/invitations/" + o.Invited.Id),
             new("DELETE /api/settings/profile/themes/{id}", "/api/settings/profile/themes/" + o.Theme.Id),
             new("DELETE /api/apps/blocked/{applicationId}", "/api/apps/blocked/" + PartnerApp),
             new("DELETE /api/apps/external/{id}", "/api/apps/external/" + PartnerApp),
@@ -388,6 +407,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
             new("DELETE /api/contacts/{id}", "/api/contacts/" + o.Contact.Id),
             new("DELETE /api/sites/{id}", "/api/sites/" + o.Site.Id),
             new("POST /api/sites/{id}/restore", $"/api/sites/{o.Site.Id}/restore"),
+            new("POST /api/sites/{id}/purge", $"/api/sites/{o.GoneSite.Id}/purge"),
             new("DELETE /api/migration/batches/{id}", "/api/migration/batches/" + o.Batch.Id),
             new("DELETE /api/migration/connections/{id}", "/api/migration/connections/" + o.Connection.Id),
             new("DELETE /api/org-units/{id}", "/api/org-units/" + o.EmptyUnit.Id),
@@ -456,6 +476,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         Keep("licenceRequests", new[] { o.LicenceToApprove, o.LicenceToDeny });
         Keep("supportAccess", data.SupportRequests.Values.Where(x => x.TenantId == o.Tenant).OrderBy(x => x.Id, StringComparer.Ordinal));
         Keep("apps", fx.BlueId.EnterpriseApps.Values.Where(x => x.TenantId == o.Tenant).OrderBy(x => x.Id, StringComparer.Ordinal));
+        Keep("partners", fx.BlueId.Partners.All.Values.Where(x => x.PartnerTenant == o.Tenant || x.CustomerTenant == o.Tenant).OrderBy(x => x.Id, StringComparer.Ordinal));
         Keep("consents", fx.BlueId.Consents.Where(x => x.Value.TenantId == o.Tenant).OrderBy(x => x.Key, StringComparer.Ordinal));
         Keep("consentRequests", fx.BlueId.ConsentRequests.Values.Where(x => x.TenantId == o.Tenant).OrderBy(x => x.Id, StringComparer.Ordinal));
         Keep("blocked", fx.BlueId.BlockedApps[o.Tenant]);
@@ -482,10 +503,12 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         data.Tenants.TryRemove(o.Tenant, out _);
         fx.BlueId.EnterpriseApps.TryRemove(o.Saml.Id, out _);
         fx.BlueId.EnterpriseApps.TryRemove(o.Oidc.Id, out _);
+        foreach (var x in new[] { o.Partner, o.Customer, o.Invited }) fx.BlueId.Partners.All.TryRemove(x.Id, out _);
         fx.Billing.Invoices.TryRemove(o.Invoice.Id, out _);
         fx.Mail.Contacts.TryRemove(o.Contact.Id, out _);
         fx.Mail.MailGroups.TryRemove(o.Group.Id, out _);
         fx.Drive.Sites.TryRemove(o.Site.Id, out _);
+        fx.Drive.Sites.TryRemove(o.GoneSite.Id, out _);
         fx.Mail.MigrationBatches.TryRemove(o.Batch.Id, out _);
         fx.Mail.MigrationConnections.TryRemove(o.Connection.Id, out _);
         fx.Mail.MigrationConnections.TryRemove(o.UnusedConnection.Id, out _);

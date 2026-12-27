@@ -6,7 +6,9 @@ import { App } from './app/App';
 import { watchPartNames } from './lib/listboxNames';
 import { registerServiceWorker } from './components/InstallApp';
 import { letTabLeaveMultiSelects } from './lib/tabInMultiSelect';
+import { takePartnerCode } from './lib/partnerCode';
 
+takePartnerCode();
 letTabLeaveMultiSelects();
 
 watchPartNames();

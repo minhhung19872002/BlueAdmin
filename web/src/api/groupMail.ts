@@ -9,6 +9,8 @@ export interface GroupMail {
   whoCanPost: string | null;
   contacts: { id: string; displayName: string | null; email: string | null }[] | null;
   otherExternalMembers: string[] | null;
+  /** Null for groups that are not collaboration groups. */
+  copyToMembers?: boolean | null;
   etag: string | null;
 }
 
@@ -18,7 +20,7 @@ export function useGroupMail(id: string) {
   return {
     mail: useQuery({ queryKey: ['group-mail', id], queryFn: ({ signal }) => http.get<Source<GroupMail>>(url, signal) }),
     update: useMutation({
-      mutationFn: (v: { etag: string; name: string; allowExternalSenders?: boolean; contacts?: string[] }) => {
+      mutationFn: (v: { etag: string; name: string; allowExternalSenders?: boolean; copyToMembers?: boolean; contacts?: string[] }) => {
         const { etag, ...body } = v;
         return http.patch<GroupMail>(url, body, etag);
       },

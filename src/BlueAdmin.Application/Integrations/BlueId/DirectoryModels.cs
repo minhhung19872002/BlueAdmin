@@ -103,7 +103,10 @@ public sealed record AdminRoleDefinition
     public string? Product { get; init; }
 }
 
-/// <summary>One person holding a BlueID admin role (GET /admin/v1/admin-role-assignments).</summary>
+/// <summary>
+/// Who holds a BlueID admin role (GET /admin/v1/admin-role-assignments): a person, or since contract 1.86 a group (no <c>UserId</c>). With both,
+/// the person has the role through the group.
+/// </summary>
 public sealed record AdminRoleAssignment
 {
     public required string Id { get; init; }
@@ -112,6 +115,12 @@ public sealed record AdminRoleAssignment
     public string? UserPrincipalName { get; init; }
     public string Scope { get; init; } = "TENANT";
     public string? OrgUnitId { get; init; }
+    public string? GroupId { get; init; }
+    public string? GroupName { get; init; }
+
+    /// <summary>Someone of a partner has the role through this relationship (contract 1.87).</summary>
+    public string? PartnershipId { get; init; }
+    public string? PartnerName { get; init; }
 }
 
 /// <summary>A product role held by a person, group or application (GET /admin/v1/app-role-assignments?resourceId=).</summary>
@@ -212,7 +221,8 @@ public sealed record AuthenticationMethods
 public sealed record MethodUse(string Method, int People, int UsedRecently);
 
 /// <summary>A group to create (BlueID CreateGroup, contract 1.23).</summary>
-public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility, string? OrgUnitId = null);
+public sealed record NewGroup(string DisplayName, string Type, string? Description, string? Mail, string Membership, string? DynamicRule, string? Visibility, string? OrgUnitId = null, bool? AllowGuests = null,
+    bool IsAssignableToRole = false);
 
 /// <summary>A deleted group BlueID keeps for 30 days (contract 1.25, B-19).</summary>
 public sealed record DeletedGroup
@@ -255,7 +265,7 @@ public sealed record DirectoryGroup
     /// <summary>The primary address, then the others (contract 1.44, 8.7). Null from a BlueID before 1.44: it has no extra addresses.</summary>
     public IReadOnlyList<UserAddress>? Addresses { get; init; }
 
-    /// <summary>SECURITY | DISTRIBUTION | MAIL_SECURITY (extensible).</summary>
+    /// <summary>SECURITY | DISTRIBUTION | MAIL_SECURITY | COLLABORATION (contract 1.84, B-59; extensible).</summary>
     public string Type { get; init; } = "SECURITY";
 
     /// <summary>ASSIGNED | DYNAMIC.</summary>
@@ -265,6 +275,12 @@ public sealed record DirectoryGroup
 
     /// <summary>The unit whose admins manage the group (contract 1.48, B-40); null: none, or a BlueID before 1.48.</summary>
     public string? OrgUnitId { get; init; }
+
+    /// <summary>Guests may be added (contract 1.84); null for the other kinds of group.</summary>
+    public bool? AllowGuests { get; init; }
+
+    /// <summary>Made to hold admin roles (contract 1.86, B-57); set when it is created and never changed.</summary>
+    public bool IsAssignableToRole { get; init; }
     public string? Source { get; init; }
     public string? ExternalId { get; init; }
     public DateTimeOffset? CreatedAt { get; init; }

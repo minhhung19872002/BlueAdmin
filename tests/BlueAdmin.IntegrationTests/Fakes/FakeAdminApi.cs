@@ -33,7 +33,7 @@ internal static class FakeAdminApi
     private static readonly string[] Billing = ["GLOBAL_ADMIN", "BILLING_ADMIN", "USER_ADMIN", "LICENSE_ADMIN", "HELPDESK_ADMIN"];
 
     /// <summary><c>Units</c>: the only organisational units the caller's role covers (subtree); null = the whole tenant.</summary>
-    private sealed record Caller(FakeUser User, string Tid, HashSet<string>? Units = null);
+    internal sealed record Caller(FakeUser User, string Tid, HashSet<string>? Units = null);
 
     /// <summary>Contract 1.42 (8.7): what a unit-scoped role allows.</summary>
     private static readonly Dictionary<string, string[]> UnitRolePermissions = new()
@@ -59,7 +59,7 @@ internal static class FakeAdminApi
         return units.Count == 0 ? (null, Fail(403, "forbidden")) : (c with { Units = units }, null);
     }
 
-    private static async Task<(Caller? Caller, IResult? Error)> AuthAsync(HttpContext ctx, FakeBlueId blueId, string[]? roles)
+    internal static async Task<(Caller? Caller, IResult? Error)> AuthAsync(HttpContext ctx, FakeBlueId blueId, string[]? roles)
     {
         var jwt = await blueId.ValidateAccessTokenAsync(ctx.Request.Headers.Authorization, blueId.DirectoryResource);
         if (jwt is null || (jwt.TryGetClaim("idtyp", out var t) && t.Value == "app")) return (null, Fail(401, "unauthorized"));
@@ -82,6 +82,7 @@ internal static class FakeAdminApi
     public static void Map(WebApplication app, FakeBlueId blueId)
     {
         var a = app.MapGroup("/admin/v1");
+        FakePartners.Map(a, blueId);
 
         a.MapPost("/users/{id}/disable", async (HttpContext ctx, string id) => await UserAction(ctx, blueId, id, UserWriters, u =>
         {
@@ -623,7 +624,7 @@ internal static class FakeAdminApi
             var own = BlueIdRoles.Select(r => (object)new
             {
                 code = r, source = "blueid", displayName = "BlueID " + r, description = "Description of " + r, permissions = Array.Empty<string>(),
-                scopes = r is "USER_ADMIN" or "HELPDESK_ADMIN" or "GROUPS_ADMIN" or "LICENSE_ADMIN" ? new[] { "TENANT", "ORG_UNIT" } : new[] { "TENANT" }, assignableTo = new[] { "USER" }, resourceId = (string?)null, resource = (string?)null, product = (string?)null,
+                scopes = r is "USER_ADMIN" or "HELPDESK_ADMIN" or "GROUPS_ADMIN" or "LICENSE_ADMIN" ? new[] { "TENANT", "ORG_UNIT" } : new[] { "TENANT" }, assignableTo = blueId.NoRoleGroups ? new[] { "USER" } : new[] { "USER", "GROUP" }, resourceId = (string?)null, resource = (string?)null, product = (string?)null,
             });
             var products = blueId.ProductResources.Keys.SelectMany(res => new[] { ("Admin", new[] { "USER", "GROUP" }), ("Reader", new[] { "USER" }) }.Select(x => (object)new
             {
@@ -636,10 +637,17 @@ internal static class FakeAdminApi
         {
             var (c, err) = await AuthAsync(ctx, blueId, RoleReaders);
             if (c is null) return err!;
+            object Row(string id, string role, FakeUser? u, string? unit, FakeGroup? g) => new
+            {
+                id, role, userId = u?.Id, userPrincipalName = u?.Upn, scope = unit is null ? "TENANT" : "ORG_UNIT", orgUnitId = unit, groupId = g?.Id, groupName = g?.DisplayName,
+            };
+            // Contract 1.86: one row for the group, and one for each person who has the role through it.
+            var throughGroups = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid).SelectMany(g => g.AdminRoles.SelectMany(r =>
+                g.Members.Where(m => blueId.Data.Users.ContainsKey(m.Id)).Select(m => Row(Uuid(g.Id + "/" + r + "/" + m.Id), r, blueId.Data.Users[m.Id], null, g)).Prepend(Row(Uuid(g.Id + "/" + r), r, null, null, g))));
             return Ok(blueId.Data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null)
-                .SelectMany(u => u.AdminRoles.Select(r => new { id = Uuid(u.Id + "/" + r), role = r, userId = u.Id, userPrincipalName = u.Upn, scope = "TENANT", orgUnitId = (string?)null })
-                    .Concat(u.ScopedAdminRoles.Select(s => new { id = Uuid(u.Id + "/" + s.Role + "/" + s.OrgUnitId), role = s.Role, userId = u.Id, userPrincipalName = u.Upn, scope = "ORG_UNIT", orgUnitId = (string?)s.OrgUnitId })))
-                .ToList());
+                .SelectMany(u => u.AdminRoles.Select(r => Row(Uuid(u.Id + "/" + r), r, u, null, null))
+                    .Concat(u.ScopedAdminRoles.Select(s => Row(Uuid(u.Id + "/" + s.Role + "/" + s.OrgUnitId), s.Role, u, s.OrgUnitId, null))))
+                .Concat(throughGroups).ToList());
         });
         a.MapPost("/admin-role-assignments", async (HttpContext ctx) =>
         {
@@ -648,6 +656,14 @@ internal static class FakeAdminApi
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             var role = b.GetProperty("role").GetString()!;
             if (!BlueIdRoles.Contains(role)) return Fail(400, "admin_role_unknown", "role");
+            if (b.TryGetProperty("groupId", out var gid) && gid.ValueKind == JsonValueKind.String)
+            {
+                if (!blueId.Data.Groups.TryGetValue(gid.GetString()!, out var holder) || holder.TenantId != c.Tid) return Fail(404, "group_not_found");
+                if (!holder.RoleAssignable) return Fail(422, "group_not_role_assignable");
+                if (holder.AdminRoles.Contains(role)) return Fail(409, "role_already_assigned");
+                holder.AdminRoles.Add(role);
+                return Ok(new { });
+            }
             if (Target(blueId, c, b.GetProperty("userId").GetString()!) is not { } u) return Fail(404, "user_not_found");
             if (b.TryGetProperty("scope", out var scope) && scope.GetString() == "ORG_UNIT")
             {
@@ -681,6 +697,14 @@ internal static class FakeAdminApi
                         u.ScopedAdminRoles.Remove(sr);
                         return Ok(new { });
                     }
+            foreach (var g in blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid))
+                foreach (var r in g.AdminRoles.ToList())
+                {
+                    if (g.Members.Any(m => Uuid(g.Id + "/" + r + "/" + m.Id) == id)) return Fail(409, "role_from_group");
+                    if (Uuid(g.Id + "/" + r) != id) continue;
+                    g.AdminRoles.Remove(r);
+                    return Ok(new { });
+                }
             return Fail(404, "role_not_assigned");
         });
         string? ResourceOf(string resourceId) => blueId.ProductResources.Keys.FirstOrDefault(r => Uuid(r) == resourceId);
@@ -762,6 +786,8 @@ internal static class FakeAdminApi
             var user = b.TryGetProperty("userId", out var u) ? u.GetString() : null;
             var memberId = user ?? b.GetProperty("groupId").GetString()!;
             if (user is not null && blueId.Data.Users.TryGetValue(user, out var person) && !InUnits(c!, person)) return Fail(404, "user_not_found");
+            if (g.Type == "COLLABORATION" && user is null) return Fail(422, "group_nesting_not_allowed");
+            if (g.Type == "COLLABORATION" && !g.AllowGuests && blueId.Data.Users.TryGetValue(memberId, out var guest) && guest.AccountType == "GUEST") return Fail(422, "group_guests_not_allowed");
             if (g.Members.Any(m => m.Id == memberId)) return Fail(409, "member_exists");
             g.Members.Add((user is null ? "group" : "user", memberId));
             return Ok(new { });
@@ -782,6 +808,13 @@ internal static class FakeAdminApi
             if (mail is not null && blueId.Data.Groups.Values.Any(g => string.Equals(g.Mail, mail, StringComparison.OrdinalIgnoreCase))) return Fail(409, "group_mail_taken");
             // admin-v1 CreateGroup: visibility is a non-nullable enum (BlueID dev answers null with 400 bad_request).
             if (b.TryGetProperty("visibility", out var vis) && vis.ValueKind == JsonValueKind.Null) return Fail(400, "bad_request");
+            // Contract 1.84: before it the kind is not in the enum; it needs an address and is the only one with a guest setting.
+            if (S("type") == "COLLABORATION" && blueId.NoCollaborationGroups) return Fail(400, "bad_request");
+            if (S("type") == "COLLABORATION" && mail is null) return Fail(400, "group_mail_required", "mail");
+            if (S("type") != "COLLABORATION" && b.TryGetProperty("allowGuests", out _)) return Fail(400, "group_guest_setting_not_allowed", "allowGuests");
+            var assignable = b.TryGetProperty("isAssignableToRole", out var forRoles) && forRoles.GetBoolean();
+            if (assignable && !c.User.AdminRoles.Contains("GLOBAL_ADMIN")) return Fail(403, "group_is_privileged");
+            if (assignable && (S("type") != "SECURITY" || S("membership") == "DYNAMIC")) return Fail(400, "group_role_assignable_invalid", "isAssignableToRole");
             var unit = S("orgUnitId");
             if (unit is not null && !blueId.Data.OrgUnits.ContainsKey(unit)) return Fail(404, "org_unit_not_found");
             if (c.Units is not null && (unit is null || !c.Units.Contains(unit))) return Fail(403, "org_unit_outside_scope");
@@ -790,6 +823,8 @@ internal static class FakeAdminApi
             if (nameError is not null) return nameError;
             var g = blueId.Data.AddGroup(c.Tid, name, S("type") ?? "SECURITY", S("membership") ?? "ASSIGNED");
             g.Mail = mail;
+            g.AllowGuests = b.TryGetProperty("allowGuests", out var guests) && guests.GetBoolean();
+            g.RoleAssignable = assignable;
             g.OrgUnitId = unit;
             g.Description = S("description");
             g.DynamicRule = S("dynamicRule");
@@ -804,6 +839,12 @@ internal static class FakeAdminApi
             var b = await ctx.Request.ReadFromJsonAsync<JsonElement>();
             foreach (var p in b.EnumerateObject())
             {
+                if (p.Name == "allowGuests")
+                {
+                    if (g.Type != "COLLABORATION") return Fail(400, "group_guest_setting_not_allowed", "allowGuests");
+                    g.AllowGuests = p.Value.GetBoolean();
+                    continue;
+                }
                 // null leaves a field alone, "" clears it.
                 if (p.Value.ValueKind != JsonValueKind.String) continue;
                 var v = p.Value.GetString();

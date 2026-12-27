@@ -10,7 +10,7 @@ namespace BlueAdmin.Application.Integrations.Products;
 public sealed record DriveSite(
     string Id, string Name, string? Url, IReadOnlyList<string> Owners, long StorageUsedBytes, long? StorageQuotaBytes, string? ExternalSharing,
     DateTimeOffset? CreatedAt, DateTimeOffset? LastActivityAt, string? Etag, string? EffectiveExternalSharing = null,
-    DateTimeOffset? DeletedAt = null);
+    DateTimeOffset? DeletedAt = null, string? DeletedBy = null, DateTimeOffset? RestoreUntil = null, string? GroupId = null);
 
 /// <summary>BlueDrive's sites (<c>/blueadmin/v1/sites</c>, P-DRIVE-12). BlueDrive owns them; deletes are soft and can be restored for a while.</summary>
 public interface IDriveSites
@@ -24,4 +24,7 @@ public interface IDriveSites
     /// <summary>Deleted sites that can still be restored (docs/05, 12.1); Unsupported from a BlueDrive that does not have them, never an empty list.</summary>
     Task<SourceResult<Page<DriveSite>>> ListDeletedAsync(string? search, string? cursor, int top, CancellationToken ct);
     Task<SourceResult<DriveSite>> RestoreAsync(string id, string? name, CancellationToken ct);
+
+    /// <summary>Deletes a deleted site for good (P-DRIVE-23); <c>site_on_hold</c> while a retention policy keeps it.</summary>
+    Task<SourceResult<bool>> PurgeAsync(string id, string? name, CancellationToken ct);
 }

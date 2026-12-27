@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Alert,
   App,
   Button,
   Drawer,
@@ -15,7 +16,7 @@ import {
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   sharingLevels,
   useSites,
@@ -374,7 +375,7 @@ function SiteDrawer({
     if (quota !== undefined) changes.storageQuotaBytes = quota;
     const sharing = v.sharing === "ORG_DEFAULT" ? null : v.sharing;
     if (sharing !== x.externalSharing) changes.externalSharing = sharing;
-    if (v.owners.join(",") !== x.owners.join(",")) changes.owners = v.owners;
+    if (!x.groupId && v.owners.join(",") !== x.owners.join(",")) changes.owners = v.owners;
     if (Object.keys(changes).length === 0) {
       void message.info(t("error.no_changes"));
       return;
@@ -397,9 +398,11 @@ function SiteDrawer({
       extra={
         canEdit && (
           <Space>
-            <Button danger onClick={onDelete}>
-              {t("common.delete")}
-            </Button>
+            {!x.groupId && (
+              <Button danger onClick={onDelete}>
+                {t("common.delete")}
+              </Button>
+            )}
             <Button type="primary" loading={saving} onClick={() => void save()}>
               {t("common.save")}
             </Button>
@@ -412,6 +415,19 @@ function SiteDrawer({
           used: formatBytes(x.storageUsedBytes, i18n.language),
         })}
       </Typography.Paragraph>
+      {x.groupId && (
+        <Alert
+          type="info"
+          showIcon
+          className="ba-gap"
+          title={t("sites.ofGroup")}
+          action={
+            <Link to={`/groups/${encodeURIComponent(x.groupId)}`}>
+              {t("sites.openGroup")}
+            </Link>
+          }
+        />
+      )}
       <Form
         form={form}
         layout="vertical"
@@ -463,29 +479,35 @@ function SiteDrawer({
             }))}
           />
         </Form.Item>
-        <Form.Item
-          name="owners"
-          label={t("sites.owners")}
-          extra={t("sites.ownersHelp")}
-          rules={[
-            {
-              validator: (_, v: string[] | undefined) =>
-                v && v.length > 0
-                  ? Promise.resolve()
-                  : Promise.reject(new Error(t("sites.ownersRequired"))),
-            },
-          ]}
-        >
-          <OwnersField
+        {x.groupId ? (
+          <Form.Item label={t("sites.owners")}>
+            {site.owners.map(ownerName).join(", ")}
+          </Form.Item>
+        ) : (
+          <Form.Item
+            name="owners"
             label={t("sites.owners")}
-            initialOptions={site.owners.map((o) => ({
-              value: o.id,
-              label: o.userPrincipalName
-                ? `${ownerName(o)} (${o.userPrincipalName})`
-                : ownerName(o),
-            }))}
-          />
-        </Form.Item>
+            extra={t("sites.ownersHelp")}
+            rules={[
+              {
+                validator: (_, v: string[] | undefined) =>
+                  v && v.length > 0
+                    ? Promise.resolve()
+                    : Promise.reject(new Error(t("sites.ownersRequired"))),
+              },
+            ]}
+          >
+            <OwnersField
+              label={t("sites.owners")}
+              initialOptions={site.owners.map((o) => ({
+                value: o.id,
+                label: o.userPrincipalName
+                  ? `${ownerName(o)} (${o.userPrincipalName})`
+                  : ownerName(o),
+              }))}
+            />
+          </Form.Item>
+        )}
       </Form>
     </Drawer>
   );

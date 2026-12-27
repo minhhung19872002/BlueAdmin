@@ -107,11 +107,9 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 
 - Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người mà không báo; thao tác hàng loạt lưu cả danh sách sau mỗi mục.
 - Chi tiết nhật ký còn hiện mã thô (`kind`, `MAIL`). Chưa kiểm ngôn ngữ ở hộp thoại mở từ hộp thoại khác, các bước sau của trình hướng dẫn, email.
-- Email tóm tắt không kiểm lại vai trò: người đã mất quyền Message center vẫn nhận.
-- Vai trò bị gỡ ở BlueID vẫn dùng được tối đa 12 giờ (B-56).
+- Vai trò bị gỡ ở BlueID mất hiệu lực ngay khi có sự kiện của BlueID 1.85 (B-56); BlueID bản thật trước 1.85 thì vẫn tới 12 giờ.
 - Ô ứng dụng đang gõ mất nếu trang tải lại sau khi người khác sửa; tệp đính kèm gửi lại sau khi mất trả lời thì có hai bản.
 - Khoá PEM đúng dạng nhưng chưa đăng ký ở BlueID vẫn qua `upgrade.sh check`; ảnh và bản sao lưu cũ không tự dọn.
-- Còn khác Microsoft: kỳ báo cáo là dãy nút; thêm tên miền là hộp thoại rồi mới tới trang các bước.
 
 ## Chờ bên khác (không làm giả)
 
