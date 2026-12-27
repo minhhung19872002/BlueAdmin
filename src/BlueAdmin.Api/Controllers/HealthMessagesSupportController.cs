@@ -178,12 +178,12 @@ public sealed class SupportController(ISender mediator) : ControllerBase
     [RequirePermission(Permission.SupportWrite)]
     public Task<SupportRequestDto> Reply(Guid id, [FromBody] MessageBody body, CancellationToken ct) => mediator.Send(new ReplySupportRequest(id, body.Body), ct);
 
-    public sealed record NudgeBody(string Reason, string? Note);
+    public sealed record NudgeBody(string Reason, string? Note, IReadOnlyList<Guid>? AttachmentIds = null);
 
     /// <summary>Nudge support on an open request (docs/11 M-188).</summary>
     [HttpPost("requests/{id:guid}/nudge")]
     [RequirePermission(Permission.SupportWrite)]
-    public Task<SupportRequestDto> Nudge(Guid id, [FromBody] NudgeBody body, CancellationToken ct) => mediator.Send(new NudgeSupportRequest(id, body.Reason, body.Note), ct);
+    public Task<SupportRequestDto> Nudge(Guid id, [FromBody] NudgeBody body, CancellationToken ct) => mediator.Send(new NudgeSupportRequest(id, body.Reason, body.Note, body.AttachmentIds), ct);
 
     [HttpPost("requests/{id:guid}/close")]
     [RequirePermission(Permission.SupportWrite)]
@@ -262,19 +262,20 @@ public sealed class OperatorController(ISender mediator) : ControllerBase
     [HttpGet("support")]
     [RequirePermission(Permission.Operator)]
     public async Task<IReadOnlyList<SupportRequestDto>> Desk([FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] string? assigned = null,
-        [FromQuery] bool overdue = false, [FromQuery] string? kind = null, [FromQuery] string? q = null, [FromQuery] bool nudged = false, CancellationToken ct = default) =>
-        Response.Items(await mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q, nudged), ct));
+        [FromQuery] bool overdue = false, [FromQuery] string? kind = null, [FromQuery] string? q = null, [FromQuery] bool nudged = false,
+        [FromQuery] bool escalated = false, CancellationToken ct = default) =>
+        Response.Items(await mediator.Send(new DeskQuery(status, severity, assigned, overdue, kind, q, nudged, escalated), ct));
 
     [HttpGet("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
     public Task<SupportRequestDto> DeskGet(Guid id, CancellationToken ct) => mediator.Send(new GetSupportRequest(id, true), ct);
 
-    public sealed record DeskUpdateBody(bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge);
+    public sealed record DeskUpdateBody(bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge, Application.Features.Operator.EscalationInput? Escalation = null);
 
     [HttpPatch("support/{id:guid}")]
     [RequirePermission(Permission.Operator)]
     public Task<SupportRequestDto> DeskUpdate(Guid id, [FromBody] DeskUpdateBody body, [FromHeader(Name = "If-Match")] string? ifMatch, CancellationToken ct) =>
-        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity, body.Nudge, ifMatch), ct);
+        mediator.Send(new UpdateDeskRequest(id, body.AssignToMe, body.Unassign, body.Status, body.Severity, body.Nudge, ifMatch, body.Escalation), ct);
 
     [HttpPost("support/{id:guid}/messages")]
     [RequirePermission(Permission.Operator)]

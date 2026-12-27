@@ -121,6 +121,7 @@ export interface SupportRequest {
   tenantName: string | null;
   assignedTo: string | null;
   nudge: SupportNudge | null;
+  escalation: SupportEscalation | null;
 }
 
 export type NudgeStep = 'Nudged' | 'Acknowledged' | 'Actioned';
@@ -132,7 +133,19 @@ export interface SupportNudge {
   count: number;
   lastByName: string | null;
   lastAt: string;
-  timeline: { step: NudgeStep; at: string; byName: string | null; reason: string | null; note: string | null }[];
+  timeline: { step: NudgeStep; at: string; byName: string | null; reason: string | null; note: string | null; attachmentIds: string[] | null }[];
+}
+
+export const escalationSteps = ['Escalated', 'InProgress', 'FixPlanned', 'Completed'] as const;
+export type EscalationStep = (typeof escalationSteps)[number];
+
+/** A request that support handed to engineering: where it stands and every step, oldest first (docs/11 M-188). */
+export interface SupportEscalation {
+  status: EscalationStep;
+  reference: string | null;
+  escalatedAt: string;
+  lastAt: string;
+  timeline: { step: EscalationStep; at: string; byName: string | null; note: string | null }[];
 }
 
 export interface Overview {
@@ -274,10 +287,10 @@ export function useSupportActions(operator: boolean) {
       onSuccess: () => void qc.invalidateQueries({ queryKey: ['support', false] }),
     }),
     reply: useMutation({ mutationFn: (b: { id: string; body: string; status?: string }) => http.once<SupportRequest>(`${supportBase(operator)}/${enc(b.id)}/messages`, b), onSuccess: refresh }),
-    nudge: useMutation({ mutationFn: (b: { id: string; reason: string; note?: string }) => http.once<SupportRequest>(`/api/support/requests/${enc(b.id)}/nudge`, b), onSuccess: refresh }),
+    nudge: useMutation({ mutationFn: (b: { id: string; reason: string; note?: string; attachmentIds?: string[] }) => http.once<SupportRequest>(`/api/support/requests/${enc(b.id)}/nudge`, b), onSuccess: refresh }),
     close: useMutation({ mutationFn: (id: string) => http.post<SupportRequest>(`/api/support/requests/${enc(id)}/close`), onSuccess: refresh }),
     update: useMutation({
-      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string; nudge?: string }) => {
+      mutationFn: (b: { id: string; assignToMe?: boolean; unassign?: boolean; status?: string; severity?: string; nudge?: string; escalation?: { step: string; reference?: string; note?: string } }) => {
         const shown = qc.getQueryData<SupportRequest>(['support-request', operator, b.id]);
         return http.patch<SupportRequest>(`/api/operator/support/${enc(b.id)}`, b, shown?.updatedAt ?? shown?.createdAt);
       },

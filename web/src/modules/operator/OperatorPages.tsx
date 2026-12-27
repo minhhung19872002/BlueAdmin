@@ -210,6 +210,10 @@ export function OperatorSupportPage({ me }: { me: Me }) {
           <Switch checked={f.nudged === 'true'} onChange={(v) => set('nudged', v ? 'true' : undefined)} aria-label={t('nudge.waiting')} />
           <Typography.Text>{t('nudge.waiting')}</Typography.Text>
         </Space>
+        <Space>
+          <Switch checked={f.escalated === 'true'} onChange={(v) => set('escalated', v ? 'true' : undefined)} aria-label={t('escalation.filter')} />
+          <Typography.Text>{t('escalation.filter')}</Typography.Text>
+        </Space>
       </Space>
       <Loaded query={list}>
         <ListCut show={list.data?.more} text={t('operator.cutRequests', { count: list.data?.items.length })} />

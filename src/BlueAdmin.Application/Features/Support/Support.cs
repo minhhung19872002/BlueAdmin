@@ -16,13 +16,17 @@ public sealed record AttachmentDto(Guid Id, string FileName, string ContentType,
 
 public sealed record SupportMessageDto(Guid Id, string AuthorSide, string? AuthorName, string Body, DateTimeOffset CreatedAt);
 
-public sealed record NudgeEventDto(string Step, DateTimeOffset At, string? ByName, string? Reason, string? Note);
+public sealed record NudgeEventDto(string Step, DateTimeOffset At, string? ByName, string? Reason, string? Note, IReadOnlyList<Guid>? AttachmentIds);
+
+public sealed record EscalationEventDto(string Step, DateTimeOffset At, string? ByName, string? Note);
+
+public sealed record EscalationDto(string Status, string? Reference, DateTimeOffset EscalatedAt, DateTimeOffset LastAt, IReadOnlyList<EscalationEventDto> Timeline);
 
 public sealed record NudgeDto(string Status, int Count, string? LastByName, DateTimeOffset LastAt, IReadOnlyList<NudgeEventDto> Timeline);
 
 public sealed record SupportRequestDto(Guid Id, string Number, string Title, string? Description, string Service, string Kind, string Severity, string Status,
     SupportContact Contact, string? AssignedToName, DateTimeOffset CreatedAt, DateTimeOffset? UpdatedAt, DateTimeOffset? ResponseDueAt, DateTimeOffset? FirstResponseAt,
-    bool Overdue, string? Sku, int? Seats, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<SupportMessageDto>? Messages, string? TenantId, string? TenantName, string? AssignedTo, NudgeDto? Nudge);
+    bool Overdue, string? Sku, int? Seats, IReadOnlyList<AttachmentDto> Attachments, IReadOnlyList<SupportMessageDto>? Messages, string? TenantId, string? TenantName, string? AssignedTo, NudgeDto? Nudge, EscalationDto? Escalation);
 
 public static class SupportRules
 {
@@ -47,7 +51,7 @@ public static class SupportRules
         r.CreatedAt, r.UpdatedAt, r.ResponseDueAt, r.FirstResponseAt, IsOverdue(r, now), r.Sku, r.Seats,
         r.Attachments.Select(a => new AttachmentDto(a.Id, a.FileName, a.ContentType, a.Size)).ToList(),
         messages?.OrderBy(m => m.CreatedAt).Select(m => new SupportMessageDto(m.Id, m.AuthorSide.ToString(), m.AuthorName, m.Body, m.CreatedAt)).ToList(),
-        operatorView ? r.TenantId : null, operatorView ? r.TenantName : null, operatorView ? r.AssignedTo : null, Nudge(r));
+        operatorView ? r.TenantId : null, operatorView ? r.TenantName : null, operatorView ? r.AssignedTo : null, Nudge(r), Escalation(r));
 
     public static readonly IReadOnlyList<string> NudgeReasons = ["NoUpdate", "MoreUrgent", "NotSolved", OtherReason];
     public const string OtherReason = "Other";
@@ -58,8 +62,12 @@ public static class SupportRules
         if (r.NudgeStatus() is not { } status) return null;
         var asked = r.Nudges.Where(n => n.Step == NudgeStep.Nudged).ToList();
         return new NudgeDto(status.ToString(), asked.Count, asked[^1].ByName, asked[^1].At,
-            r.Nudges.Select(n => new NudgeEventDto(n.Step.ToString(), n.At, n.ByName, n.Reason, n.Note)).ToList());
+            r.Nudges.Select(n => new NudgeEventDto(n.Step.ToString(), n.At, n.ByName, n.Reason, n.Note, n.AttachmentIds)).ToList());
     }
+
+    private static EscalationDto? Escalation(SupportRequest r) => r.Escalation.Count == 0 ? null : new EscalationDto(
+        r.Escalation[^1].Step.ToString(), r.EscalationReference, r.Escalation.Last(e => e.Step == EscalationStep.Escalated).At, r.Escalation[^1].At,
+        r.Escalation.Select(e => new EscalationEventDto(e.Step.ToString(), e.At, e.ByName, e.Note)).ToList());
 
     public static void ValidateContact(SupportContact c)
     {
@@ -140,11 +148,13 @@ public sealed class ListSupportRequestsHandler(IBlueAdminDb db, ICurrentAdmin ad
             if (!Enum.TryParse<SupportKind>(r.Kind, false, out var kind) || !Enum.IsDefined(kind)) throw AppException.Invalid("kind_invalid", "kind");
             q = q.Where(x => x.Kind == kind);
         }
+        var notEscalated = new List<SupportEscalationEvent>();
         q = r.Status switch
         {
             null or "" or "all" => q,
             "open" => q.Where(x => x.Status != SupportStatus.Closed && x.Status != SupportStatus.Resolved),
             "closed" => q.Where(x => x.Status == SupportStatus.Closed || x.Status == SupportStatus.Resolved),
+            "escalated" => q.Where(x => x.Escalation != notEscalated),
             _ => throw AppException.Invalid("status_invalid", "status"),
         };
         var now = clock.UtcNow;
@@ -257,8 +267,10 @@ public sealed class ReplySupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
         Enum.TryParse<SupportStatus>(s, false, out var v) && Enum.IsDefined(v) ? v : throw AppException.Invalid("status_invalid", "status");
 }
 
-/// <summary>Nudge support on an open request (docs/11 M-188): a reason, and a note when the reason is "Other".</summary>
-public sealed record NudgeSupportRequest(Guid Id, string Reason, string? Note) : IRequest<SupportRequestDto>, IRetryOnConflict;
+/// <summary>
+/// Nudge support on an open request (docs/11 M-188): a reason, a note when the reason is "Other", and files that were attached to the request first.
+/// </summary>
+public sealed record NudgeSupportRequest(Guid Id, string Reason, string? Note, IReadOnlyList<Guid>? AttachmentIds = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
 public sealed class NudgeSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<NudgeSupportRequest, SupportRequestDto>
 {
@@ -271,8 +283,10 @@ public sealed class NudgeSupportRequestHandler(IBlueAdminDb db, ICurrentAdmin ad
         var req = await SupportAccess.FindAsync(db, admin, r.Id, false, ct);
         if (req.Status is SupportStatus.Closed or SupportStatus.Resolved) throw new AppException(409, "support_request_closed");
         if (req.Nudges.Count(n => n.Step == NudgeStep.Nudged) >= SupportRules.MaxNudges) throw AppException.Invalid("too_many_nudges", null);
+        var files = (r.AttachmentIds ?? []).Distinct().ToList();
+        if (files.Any(f => req.Attachments.All(a => a.Id != f))) throw AppException.Invalid("attachment_not_found", "attachmentIds");
         var now = clock.UtcNow;
-        req.Nudges = [.. req.Nudges, new SupportNudge { Step = NudgeStep.Nudged, At = now, By = admin.Sub, ByName = admin.DisplayName, Reason = r.Reason, Note = note }];
+        req.Nudges = [.. req.Nudges, new SupportNudge { Step = NudgeStep.Nudged, At = now, By = admin.Sub, ByName = admin.DisplayName, Reason = r.Reason, Note = note, AttachmentIds = files.Count == 0 ? null : files }];
         req.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
         await recorder.RecordAsync("support.nudge", "support", req.Number, req.Title, true, details: new Dictionary<string, string> { ["reason"] = r.Reason }, ct: ct);

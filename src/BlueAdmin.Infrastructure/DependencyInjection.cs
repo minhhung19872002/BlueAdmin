@@ -49,6 +49,9 @@ public static class DependencyInjection
         services.AddScoped<IMailContacts, MailContacts>();
         services.AddScoped<IMailGroups, MailGroups>();
         services.AddScoped<IOfficeAddins, OfficeAddins>();
+        services.AddSingleton<IManifestSource, Integrations.Web.ManifestSource>();
+        services.AddHttpClient(Integrations.Web.ManifestSource.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(Integrations.Web.ManifestSource.CreateHandler);
         services.AddScoped<IMailMigration, MailMigration>();
         services.AddScoped<IDriveSites, DriveSites>();
         services.AddScoped<BlueAdmin.Application.Integrations.Billing.IBillingProvider, Integrations.Billing.BillingProvider>();

@@ -20,6 +20,12 @@ public sealed record AddinAudience(string Mode, IReadOnlyList<string>? Users, IR
 /// <summary>Null = unchanged. <paramref name="Manifest"/> is the text of the manifest file, checked by BlueOffice.</summary>
 public sealed record AddinChange(string? Manifest, bool? Enabled, bool? Trusted, AddinAudience? Assignment);
 
+/// <summary>Reads a manifest from a public https address. Throws <c>manifest_url_unreachable</c> or <c>manifest_too_large</c>.</summary>
+public interface IManifestSource
+{
+    Task<string> ReadAsync(Uri address, CancellationToken ct);
+}
+
 /// <summary>BlueOffice's add-ins (<c>/blueadmin/v1/addins</c>). BlueOffice owns the data.</summary>
 public interface IOfficeAddins
 {

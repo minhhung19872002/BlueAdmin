@@ -670,6 +670,8 @@
     "too_many_nudges": "This request was nudged too many times. Write a reply instead.",
     "nudge_step_invalid": "This step is not valid.",
     "nudge_not_waiting": "There is no nudge waiting on this request.",
+    "escalation_step_invalid": "This status is not valid.",
+    "escalation_step_order": "This status does not follow the current one. Reload and look again.",
     "rollout_invalid": "The rollout must have a start, and end after it.",
     "sort_unknown": "This list can't be sorted that way.",
     "sign_in_filter_invalid": "Choose allowed or blocked.",
@@ -683,6 +685,8 @@
     "manifest_invalid": "This file is not a valid add-in manifest.",
     "manifest_mismatch": "This manifest belongs to another add-in.",
     "manifest_too_large": "This manifest is too large.",
+    "manifest_url_invalid": "The address must start with https:// and use the standard port.",
+    "manifest_url_unreachable": "The manifest could not be read from this address. It must be on the public internet and open without signing in.",
     "addin_exists": "This add-in is already deployed. Open it to upload a new version.",
     "addin_limit": "BlueOffice cannot hold more add-ins.",
     "addin_not_found": "This add-in was removed.",
@@ -2363,6 +2367,7 @@
       "Operator": "Support"
     },
     "filter": {
+      "escalated": "Escalated",
       "open": "Open",
       "closed": "Closed",
       "all": "All"
@@ -4181,6 +4186,7 @@
       "Other": "Something else"
     },
     "note": "Details for support",
+    "attach": "Attach files",
     "submit": "Send nudge",
     "sent": "Support was nudged",
     "statusLabel": "Nudge status",
@@ -4201,6 +4207,27 @@
     "acknowledge": "Acknowledge nudge",
     "markDone": "Mark nudge as actioned",
     "waiting": "Nudged"
+  },
+  "escalation": {
+    "filter": "Escalated to engineering",
+    "title": "Engineering escalation",
+    "statusLabel": "Status",
+    "reference": "Engineering reference",
+    "since": "Escalated",
+    "last": "Last update",
+    "timeline": "Escalation timeline",
+    "action": "Escalate to engineering",
+    "update": "Update escalation",
+    "step": "New status",
+    "note": "Note for the organization",
+    "noteHelp": "The organization reads this note and the reference.",
+    "save": "Save",
+    "status": {
+      "Escalated": "With engineering",
+      "InProgress": "Engineering is working on it",
+      "FixPlanned": "Fix planned",
+      "Completed": "Engineering is done"
+    }
   },
   "addins": {
     "intro": "Add-ins for BlueOffice that your organization offers its people. Deploying one lets people see and install it; each person still agrees to what it may do.",
@@ -4227,6 +4254,14 @@
     "audienceHelp": "People who join or leave a chosen group get or lose access with it.",
     "file": "Manifest file (.json)",
     "newVersion": "Upload a new version (.json)",
+    "source": "Where the manifest is",
+    "fromFile": "I have the manifest file (.json) on this device",
+    "fromUrl": "I have an address (URL) for the manifest",
+    "url": "Manifest address",
+    "readUrl": "Read manifest",
+    "urlHelp": "The manifest is read once, now. When the publisher changes it, add the new version here.",
+    "newVersionTitle": "New version",
+    "urlRead": "The manifest was read.",
     "version": "Version",
     "id": "Add-in ID",
     "updatedAt": "Last changed",

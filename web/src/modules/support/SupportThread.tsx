@@ -10,6 +10,7 @@ import { errorText } from '../../components/Gated';
 import { Fact, Facts } from '../../components/Facts';
 import { formatBytes, formatDateTime } from '../../lib/format';
 import { useDiscardGuard } from '../../lib/useDiscardGuard';
+import { EscalationDetails } from './Escalation';
 import { NudgeButton, NudgeDetails } from './Nudge';
 import { SupportSession } from './SupportSession';
 
@@ -77,6 +78,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
                 options={['A', 'B', 'C'].map((s) => ({ value: s, label: t(`support.severities.${s}`) }))} />
             </Space>
           )}
+          <EscalationDetails me={me} request={r} operator={operator} />
           <NudgeDetails me={me} request={r} operator={operator} />
           <Typography.Title level={3} className="ba-h3">
             {t('support.attachments')}
@@ -124,7 +126,7 @@ export function SupportThread({ me, id, operator, onClose }: { me: Me; id: strin
                 <Button type="primary" disabled={!body.trim()} loading={a.reply.isPending} onClick={() => void send()}>
                   {t('support.send')}
                 </Button>
-                {!operator && r.status !== 'Resolved' && <NudgeButton id={id} />}
+                {!operator && r.status !== 'Resolved' && <NudgeButton id={id} attached={r.attachments.length} />}
                 {!operator && (
                   <Button
                     loading={a.close.isPending}

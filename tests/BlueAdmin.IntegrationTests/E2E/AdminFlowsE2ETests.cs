@@ -3188,6 +3188,8 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await form.GetByText("Required", new() { Exact = false }).First.WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(admin, $"nudge form {width}x{height}");
             await form.GetByLabel("Details for support").FillAsync("The board meets at noon.");
+            await form.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "trace.txt", MimeType = "text/plain", Buffer = "trace"u8.ToArray() });
+            await form.GetByText("trace.txt").WaitForAsync();
             await form.GetByRole(AriaRole.Button, new() { Name = "Send nudge" }).ClickAsync();
             await admin.GetByText("Number of nudges").WaitForAsync(new() { Timeout = 20_000 });
 
@@ -3199,10 +3201,21 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await desk.GetByRole(AriaRole.Button, new() { Name = "Mark nudge as actioned" }).WaitForAsync(new() { Timeout = 20_000 });
             await desk.GetByText("Nudge acknowledged").First.WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(desk, $"nudge desk {width}x{height}");
+            await desk.GetByRole(AriaRole.Button, new() { Name = "Escalate to engineering" }).ClickAsync();
+            var escalate = desk.GetByRole(AriaRole.Dialog, new() { Name = "Escalate to engineering" });
+            await escalate.GetByLabel("Engineering reference").FillAsync("ENG-42");
+            await escalate.GetByLabel("Note for the organization").FillAsync("Handed to the mail team.");
+            await AssertAccessibleAsync(desk, $"escalate {width}x{height}");
+            await escalate.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+            await desk.GetByRole(AriaRole.Button, new() { Name = "Update escalation" }).WaitForAsync(new() { Timeout = 20_000 });
 
             await admin.ReloadAsync();
             await admin.GetByRole(AriaRole.Button, new() { Name = "Nudge timeline" }).ClickAsync(new() { Timeout = 20_000 });
             await admin.GetByText("The board meets at noon.").WaitForAsync(new() { Timeout = 20_000 });
+            await admin.Locator(".ant-timeline").GetByText("trace.txt").WaitForAsync(new() { Timeout = 20_000 });
+            await admin.GetByRole(AriaRole.Button, new() { Name = "Escalation timeline" }).ClickAsync();
+            await admin.GetByText("Handed to the mail team.").WaitForAsync(new() { Timeout = 20_000 });
+            await admin.GetByText("ENG-42").WaitForAsync();
             await admin.GetByText(new Regex("^Acknowledged by ")).WaitForAsync(new() { Timeout = 20_000 });
             await AssertAccessibleAsync(admin, $"nudge timeline {width}x{height}");
             if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await admin.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-nudge.png") });

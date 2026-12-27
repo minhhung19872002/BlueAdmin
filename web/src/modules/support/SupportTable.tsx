@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { Me } from '../../api/me';
 import type { SupportRequest } from '../../api/service';
 import { formatDateTime } from '../../lib/format';
+import { EscalationTag } from './Escalation';
 import { NudgeTag } from './Nudge';
 import { supportStatusColor } from './SupportThread';
 
@@ -36,6 +37,7 @@ export function SupportTable({ me, rows, loading, onOpen, operator }: { me: Me; 
               <Tag color={supportStatusColor[v]}>{t(`support.status.${v}`)}</Tag>
               {r.overdue && <Tag color="error">{t('support.overdue')}</Tag>}
               {r.nudge && r.nudge.status !== 'Actioned' && <NudgeTag status={r.nudge.status} />}
+              {r.escalation && <EscalationTag status={r.escalation.status} />}
             </Space>
           ),
         },

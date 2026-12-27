@@ -69,6 +69,30 @@ public sealed class SupportNudge
     /// <summary>Nudged only: NoUpdate, MoreUrgent, NotSolved or Other.</summary>
     public string? Reason { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Nudged only: files of the request that were added with this nudge.</summary>
+    public List<Guid>? AttachmentIds { get; set; }
+}
+
+public enum EscalationStep
+{
+    /// <summary>Support handed the problem to engineering.</summary>
+    Escalated,
+    InProgress,
+    FixPlanned,
+    Completed,
+}
+
+/// <summary>One step of a request that support handed to engineering (docs/11 M-188, "Engineering escalations").</summary>
+public sealed class SupportEscalationEvent
+{
+    public EscalationStep Step { get; set; }
+    public DateTimeOffset At { get; set; }
+    public string By { get; set; } = "";
+    public string? ByName { get; set; }
+
+    /// <summary>What the organization is told.</summary>
+    public string? Note { get; set; }
 }
 
 public sealed class SupportRequest : Entity
@@ -106,6 +130,22 @@ public sealed class SupportRequest : Entity
     {
         if (!NudgeWaits || NudgeStatus() == step) return false;
         Nudges = [.. Nudges, new SupportNudge { Step = step, At = at, By = by, ByName = byName }];
+        return true;
+    }
+
+    /// <summary>Oldest first; empty when support never handed it to engineering.</summary>
+    public List<SupportEscalationEvent> Escalation { get; set; } = [];
+
+    /// <summary>Engineering's own number for the problem.</summary>
+    public string? EscalationReference { get; set; }
+
+    public bool EscalationOpen => Escalation.Count > 0 && Escalation[^1].Step != EscalationStep.Completed;
+
+    /// <summary>False when the step does not follow: it starts with Escalated, moves only while open, and starts again after Completed.</summary>
+    public bool Escalate(EscalationStep step, string by, string? byName, string? note, DateTimeOffset at)
+    {
+        if (step == EscalationStep.Escalated == EscalationOpen || (EscalationOpen && Escalation[^1].Step == step)) return false;
+        Escalation = [.. Escalation, new SupportEscalationEvent { Step = step, At = at, By = by, ByName = byName, Note = note }];
         return true;
     }
 

@@ -590,6 +590,54 @@ public sealed class Phase6HealthMessagesSupportTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_nudge_carries_files_and_a_request_goes_to_engineering_and_back()
+    {
+        // docs/11 M-188: files with a nudge, and "Engineering escalations".
+        using var a = await fx.SignInAsync(fx.HelpdeskAdmin);
+        async Task<string> CreateAsync() => (await Json(await a.SendAsync(HttpMethod.Post, "/api/support/requests", new
+        {
+            title = Unique("Escalate me "), description = "Mail is slow.", service = "MAIL", severity = "C",
+            contact = new { name = "Helpdesk", email = "helpdesk-contact@acme.test", preferredLanguage = "en" },
+        }))).GetProperty("id").GetString()!;
+        async Task<string> AttachAsync(string to)
+        {
+            using var file = new MultipartFormDataContent();
+            var content = new ByteArrayContent("log line"u8.ToArray());
+            content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+            file.Add(content, "file", "log.txt");
+            return (await Json(await a.SendRawAsync(HttpMethod.Post, $"/api/support/requests/{to}/attachments", file))).GetProperty("id").GetString()!;
+        }
+        var id = await CreateAsync();
+        var fileId = await AttachAsync(id);
+        var elsewhere = await AttachAsync(await CreateAsync());
+        var refused = await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason = "NoUpdate", attachmentIds = new[] { elsewhere } });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, "a file of another request is not shown here");
+        var nudged = await Json(await a.SendAsync(HttpMethod.Post, $"/api/support/requests/{id}/nudge", new { reason = "NoUpdate", attachmentIds = new[] { fileId } }));
+        nudged.GetProperty("nudge").GetProperty("timeline")[0].GetProperty("attachmentIds").EnumerateArray().Select(x => x.GetString()).Should().Equal(fileId);
+
+        using var op = await fx.SignInAsync(fx.Operator);
+        async Task<HttpResponseMessage> StepAsync(string step, string? reference = null, string? note = null) =>
+            await op.SendAsync(HttpMethod.Patch, $"/api/operator/support/{id}", new { escalation = new { step, reference, note } });
+        async Task<bool> ListedAsync(AdminBrowser c, string url) => (await c.GetJsonAsync<JsonElement>(url)).EnumerateArray().Any(x => x.GetProperty("id").GetString() == id);
+        (await StepAsync("Lost")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await StepAsync("InProgress")).StatusCode.Should().Be(HttpStatusCode.Conflict, "engineering does not have it yet");
+        (await ListedAsync(a, "/api/support/requests?status=escalated")).Should().BeFalse();
+        (await StepAsync("Escalated", "ENG-42", "Handed to the mail team.")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await StepAsync("Escalated")).StatusCode.Should().Be(HttpStatusCode.Conflict, "it is there already");
+        (await StepAsync("FixPlanned")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ListedAsync(a, "/api/support/requests?status=escalated")).Should().BeTrue();
+        (await ListedAsync(op, "/api/operator/support?escalated=true")).Should().BeTrue();
+        var seen = (await a.GetJsonAsync<JsonElement>($"/api/support/requests/{id}")).GetProperty("escalation");
+        seen.GetProperty("status").GetString().Should().Be("FixPlanned");
+        seen.GetProperty("reference").GetString().Should().Be("ENG-42", "a later step without a reference keeps it");
+        seen.GetProperty("timeline")[0].GetProperty("note").GetString().Should().Be("Handed to the mail team.");
+        (await a.SendAsync(HttpMethod.Patch, $"/api/operator/support/{id}", new { escalation = new { step = "Completed" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        (await op.SendAsync(HttpMethod.Patch, $"/api/operator/support/{id}", new { status = "Resolved" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await a.GetJsonAsync<JsonElement>($"/api/support/requests/{id}")).GetProperty("escalation").GetProperty("status").GetString().Should().Be("Completed", "resolving ends it");
+    }
+
+    [Fact]
     public async Task Support_request_flows_between_tenant_and_operator_desk()
     {
         using var a = await fx.SignInAsync(fx.HelpdeskAdmin);

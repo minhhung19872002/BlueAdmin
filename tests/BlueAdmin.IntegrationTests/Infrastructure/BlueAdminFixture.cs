@@ -131,6 +131,7 @@ public class BlueAdminFixture : IAsyncLifetime
             b.Environment.EnvironmentName = "Testing";
             b.Services.AddSingleton<BlueAdmin.Application.Abstractions.IEmailSender>(Emails);
             b.Services.AddSingleton<Microsoft.Extensions.Http.IHttpMessageHandlerBuilderFilter>(PushService);
+            b.Services.AddSingleton<Microsoft.Extensions.Http.IHttpMessageHandlerBuilderFilter>(ManifestSite);
             b.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add(new StopBeforeTheAction()));
             b.Services.AddSingleton<Microsoft.Extensions.Http.IHttpMessageHandlerBuilderFilter>(Calls);
         });
@@ -176,6 +177,7 @@ public class BlueAdminFixture : IAsyncLifetime
     public RecordingEmailSender Emails { get; } = new();
 
     public FakePushService PushService { get; } = new();
+    public FakeManifestSite ManifestSite { get; } = new();
 
     /// <summary>Every call to BlueID and the products.</summary>
     public DownstreamCalls Calls { get; } = new();

@@ -220,6 +220,8 @@ public sealed class BlueAdminDbContext(DbContextOptions<BlueAdminDbContext> opti
             Json(e.Property(x => x.Contact));
             Json(e.Property(x => x.Attachments));
             Json(e.Property(x => x.Nudges));
+            Json(e.Property(x => x.Escalation));
+            e.Property(x => x.EscalationReference).HasMaxLength(100);
             e.HasIndex(x => x.Number).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.Status });
         });

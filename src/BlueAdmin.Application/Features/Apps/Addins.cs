@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Application.Features.Common;
 using BlueAdmin.Application.Integrations.Products;
@@ -15,6 +16,36 @@ public sealed class GetAddinsHandler(IOfficeAddins addins, IProductAdmin product
 }
 
 public sealed record DeployAddin(AddinChange Addin) : IRequest<OfficeAddin>;
+
+/// <summary>The manifest at an address, for the admin to look at before deploying it (docs/11 M-203). Changes nothing.</summary>
+public sealed record ReadAddinManifest(string? Url) : IRequest<AddinManifest>;
+
+public sealed record AddinManifest(string Manifest);
+
+public sealed class ReadAddinManifestHandler(IManifestSource source) : IRequestHandler<ReadAddinManifest, AddinManifest>
+{
+    public async Task<AddinManifest> Handle(ReadAddinManifest r, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(r.Url?.Trim(), UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || address.UserInfo.Length > 0)
+            throw AppException.Invalid("manifest_url_invalid", "url");
+        var text = await source.ReadAsync(address, ct);
+        // Only a manifest is passed on, not whatever else the address answers.
+        return IsManifest(text) ? new AddinManifest(text) : throw AppException.Invalid("manifest_invalid", "url");
+    }
+
+    private static bool IsManifest(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+}
 
 public sealed record UpdateAddin(string Id, string? Etag, string? Name, AddinChange Change) : IRequest<OfficeAddin>;
 

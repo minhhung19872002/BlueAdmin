@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Radio, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Drawer, Input, Radio, Space, Spin, Switch, Table, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useAddins, type Addin } from '../../api/addins';
@@ -149,6 +149,58 @@ function ManifestFile({ label, onText }: { label: string; onText: (text: string 
   );
 }
 
+/** The manifest from a file or, as in the Microsoft 365 admin center, from an address on the web. */
+function ManifestInput({ label, onText }: { label: string; onText: (text: string | undefined) => void }) {
+  const { t } = useTranslation();
+  const { read } = useAddins();
+  const [source, setSource] = useState('FILE');
+  const [url, setUrl] = useState('');
+  const start = (next: string) => {
+    setSource(next);
+    read.reset();
+    onText(undefined);
+  };
+  return (
+    <Space orientation="vertical" className="ba-full">
+      <Radio.Group
+        aria-label={t('addins.source')}
+        value={source}
+        onChange={(e) => start(e.target.value as string)}
+        options={[
+          { value: 'FILE', label: t('addins.fromFile') },
+          { value: 'URL', label: t('addins.fromUrl') },
+        ]}
+      />
+      {source === 'FILE' ? (
+        <ManifestFile label={label} onText={onText} />
+      ) : (
+        <>
+          <Space.Compact className="ba-full">
+            <Input
+              aria-label={t('addins.url')}
+              maxLength={2000}
+              value={url}
+              disabled={read.isPending}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                read.reset();
+                onText(undefined);
+              }}
+              onPressEnter={() => url.trim() && read.mutate(url, { onSuccess: (r) => onText(r.manifest) })}
+            />
+            <Button loading={read.isPending} disabled={!url.trim()} onClick={() => read.mutate(url, { onSuccess: (r) => onText(r.manifest) })}>
+              {t('addins.readUrl')}
+            </Button>
+          </Space.Compact>
+          <Typography.Text type="secondary">{t('addins.urlHelp')}</Typography.Text>
+          {read.isError && <Alert type="error" showIcon title={errorText(t, read.error)} />}
+          {read.isSuccess && <Alert type="success" showIcon title={t('addins.urlRead')} />}
+        </>
+      )}
+    </Space>
+  );
+}
+
 /** Permissions and outside servers: what an admin decides on. */
 function Access({ permissions, origins }: { permissions: string[]; origins: string[] }) {
   const { t } = useTranslation();
@@ -209,7 +261,7 @@ function DeployDrawer({ me, onClose }: { me: Me; onClose: () => void }) {
       }
     >
       <Space orientation="vertical" className="ba-full" size="large">
-        <ManifestFile label={t('addins.file')} onText={setManifest} />
+        <ManifestInput label={t('addins.file')} onText={setManifest} />
         {manifest !== undefined && !summary && <Alert type="error" showIcon title={t('error.manifest_invalid')} />}
         {summary && (
           <Facts>
@@ -306,7 +358,12 @@ function AddinDrawer({ me, addin, onClose }: { me: Me; addin: Addin; onClose: ()
           <AudienceFields me={me} value={audience} onChange={setAudience} />
         </div>
         <Trusted value={trusted} onChange={setTrusted} />
-        <ManifestFile label={t('addins.newVersion')} onText={setManifest} />
+        <div>
+          <Typography.Title level={3} className="ba-h3">
+            {t('addins.newVersionTitle')}
+          </Typography.Title>
+          <ManifestInput label={t('addins.newVersion')} onText={setManifest} />
+        </div>
       </Space>
     </Drawer>
   );

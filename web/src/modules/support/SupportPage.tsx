@@ -30,7 +30,7 @@ export function SupportPage({ me }: { me: Me }) {
         {t('nav.support')}
       </Typography.Title>
       {/* Segmented, not Tabs: Tabs add an overflow button inside the tablist on a narrow screen (axe). */}
-      <Segmented className="ba-gap ba-pivot" aria-label={t('support.filterLabel')} value={status} onChange={(v) => setStatus(v)} options={['open', 'closed', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
+      <Segmented className="ba-gap ba-pivot" aria-label={t('support.filterLabel')} value={status} onChange={(v) => setStatus(v)} options={['open', 'closed', 'escalated', 'all'].map((k) => ({ value: k, label: t(`support.filter.${k}`) }))} />
       <div className="ba-command-row">
       <Space className="ba-toolbar ba-commands" wrap size={4}>
         {can(me, 'SupportWrite') && (

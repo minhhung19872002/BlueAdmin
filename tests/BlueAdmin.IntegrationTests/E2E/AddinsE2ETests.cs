@@ -30,9 +30,9 @@ public sealed class AddinsE2ETests(OfficeE2EFixture fx) : IClassFixture<OfficeE2
             await page.GotoAsync(fx.BaseUrl + "/settings/addins");
             await page.GetByRole(AriaRole.Button, new() { Name = "Deploy add-in" }).ClickAsync(new() { Timeout = 20_000 });
             var deploy = page.GetByRole(AriaRole.Dialog, new() { Name = "Deploy add-in" });
-            await deploy.GetByLabel("Manifest file (.json)").SetInputFilesAsync(new FilePayload { Name = "x.json", MimeType = "application/json", Buffer = Encoding.UTF8.GetBytes("<OfficeApp/>") });
+            await deploy.GetByLabel("Manifest file (.json)", new() { Exact = true }).SetInputFilesAsync(new FilePayload { Name = "x.json", MimeType = "application/json", Buffer = Encoding.UTF8.GetBytes("<OfficeApp/>") });
             await deploy.GetByText("This file is not a valid add-in manifest.").WaitForAsync(new() { Timeout = 10_000 });
-            await deploy.GetByLabel("Manifest file (.json)").SetInputFilesAsync(Manifest(id, "1.0.0"));
+            await deploy.GetByLabel("Manifest file (.json)", new() { Exact = true }).SetInputFilesAsync(Manifest(id, "1.0.0"));
             await deploy.GetByText("https://api.example.vn").WaitForAsync(new() { Timeout = 10_000 });
             await CheckAsync(page, "addin-deploy", width, height);
             await deploy.GetByRole(AriaRole.Button, new() { Name = "Deploy", Exact = true }).ClickAsync();
@@ -51,7 +51,14 @@ public sealed class AddinsE2ETests(OfficeE2EFixture fx) : IClassFixture<OfficeE2
             await page.Keyboard.PressAsync("Enter");
             await page.Keyboard.PressAsync("Tab");
             await pane.GetByRole(AriaRole.Switch, new() { Name = "Trust this add-in" }).ClickAsync();
-            await pane.GetByLabel("Upload a new version (.json)").SetInputFilesAsync(Manifest(id, "1.1.0"));
+            await pane.GetByLabel("I have an address (URL) for the manifest").CheckAsync();
+            await pane.GetByLabel("Manifest address").FillAsync("http://addins.example.vn/hello.json");
+            await pane.GetByRole(AriaRole.Button, new() { Name = "Read manifest" }).ClickAsync();
+            await pane.GetByText("The address must start with https://").WaitForAsync(new() { Timeout = 10_000 });
+            fx.ManifestSite.Files[$"https://addins.example.vn/{id}.json"] = Encoding.UTF8.GetString(Manifest(id, "1.1.0").Buffer);
+            await pane.GetByLabel("Manifest address").FillAsync($"https://addins.example.vn/{id}.json");
+            await pane.GetByRole(AriaRole.Button, new() { Name = "Read manifest" }).ClickAsync();
+            await pane.GetByText("The manifest was read").WaitForAsync(new() { Timeout = 10_000 });
             await CheckAsync(page, "addin-pane", width, height);
             await pane.GetByRole(AriaRole.Button, new() { Name = "Update" }).ClickAsync();
             await pane.GetByText("1.1.0").WaitForAsync(new() { Timeout = 20_000 });

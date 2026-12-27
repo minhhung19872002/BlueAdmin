@@ -1457,6 +1457,16 @@ namespace BlueAdmin.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description");
 
+                    b.Property<string>("Escalation")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("escalation");
+
+                    b.Property<string>("EscalationReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("escalation_reference");
+
                     b.Property<DateTimeOffset?>("FirstResponseAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_response_at");

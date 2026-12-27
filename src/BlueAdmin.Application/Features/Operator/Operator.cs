@@ -16,7 +16,7 @@ namespace BlueAdmin.Application.Features.Operator;
 
 // Platform operator area (spec 7). Every handler here is reached only through endpoints that require Permission.Operator.
 
-public sealed record DeskQuery(string? Status, string? Severity, string? Assigned, bool OverdueOnly, string? Kind, string? Q, bool NudgedOnly = false) : IRequest<Listed<SupportRequestDto>>
+public sealed record DeskQuery(string? Status, string? Severity, string? Assigned, bool OverdueOnly, string? Kind, string? Q, bool NudgedOnly = false, bool EscalatedOnly = false) : IRequest<Listed<SupportRequestDto>>
 {
     public const int Max = 500;
 }
@@ -62,6 +62,8 @@ public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
         var now = clock.UtcNow;
         // Both filters look at every request, not only at the ones that fit in the list.
         if (r.OverdueOnly) q = Overdue(q, now);
+        var notEscalated = new List<SupportEscalationEvent>();
+        if (r.EscalatedOnly) q = q.Where(x => x.Escalation != notEscalated);
         q = q.OrderBy(x => x.ResponseDueAt).ThenBy(x => x.CreatedAt);
         if (!r.NudgedOnly) return Listed.From((await q.Take(DeskQuery.Max + 1).ToListAsync(ct)).Select(x => SupportRules.ToDto(x, now, null, true)), DeskQuery.Max);
         var never = new List<SupportNudge>();
@@ -70,8 +72,12 @@ public sealed class DeskQueryHandler(IBlueAdminDb db, ICurrentAdmin admin, ICloc
     }
 }
 
+/// <summary>Hands the request to engineering or says where it stands there; the organization reads the note.</summary>
+public sealed record EscalationInput(string Step, string? Reference, string? Note);
+
 /// <summary>Assign, change status or severity of a request (operator); severity change moves the response target.</summary>
-public sealed record UpdateDeskRequest(Guid Id, bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge = null, string? IfMatch = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
+public sealed record UpdateDeskRequest(Guid Id, bool? AssignToMe, bool? Unassign, string? Status, string? Severity, string? Nudge = null, string? IfMatch = null,
+    EscalationInput? Escalation = null) : IRequest<SupportRequestDto>, IRetryOnConflict;
 
 public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admin, IClock clock, IActionRecorder recorder, ISender mediator) : IRequestHandler<UpdateDeskRequest, SupportRequestDto>
 {
@@ -97,7 +103,10 @@ public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admi
         {
             req.Status = ReplySupportRequestHandler.ParseStatus(r.Status);
             changes["status"] = req.Status.ToString();
-            if (req.Status is SupportStatus.Resolved or SupportStatus.Closed) req.AnswerNudge(NudgeStep.Actioned, admin.Sub, admin.DisplayName, clock.UtcNow);
+            if (req.Status is SupportStatus.Resolved or SupportStatus.Closed) {
+                req.AnswerNudge(NudgeStep.Actioned, admin.Sub, admin.DisplayName, clock.UtcNow);
+                if (req.EscalationOpen) req.Escalate(EscalationStep.Completed, admin.Sub, admin.DisplayName, null, clock.UtcNow);
+            }
         }
         if (r.Severity is not null)
         {
@@ -111,6 +120,18 @@ public sealed class UpdateDeskRequestHandler(IBlueAdminDb db, ICurrentAdmin admi
             if (!Enum.TryParse<NudgeStep>(r.Nudge, false, out var step) || step is not (NudgeStep.Acknowledged or NudgeStep.Actioned)) throw AppException.Invalid("nudge_step_invalid", "nudge");
             if (!req.AnswerNudge(step, admin.Sub, admin.DisplayName, clock.UtcNow)) throw new AppException(409, "nudge_not_waiting");
             changes["nudge"] = step.ToString();
+        }
+        if (r.Escalation is { } e)
+        {
+            var step = ComposeRules.Enum<EscalationStep>(e.Step, "escalation_step");
+            var note = string.IsNullOrWhiteSpace(e.Note) ? null : e.Note.Trim();
+            var reference = string.IsNullOrWhiteSpace(e.Reference) ? null : e.Reference.Trim();
+            if (note is { Length: > 1000 }) throw AppException.Invalid("too_long", "note");
+            if (reference is { Length: > 100 }) throw AppException.Invalid("too_long", "reference");
+            if (!req.Escalate(step, admin.Sub, admin.DisplayName, note, clock.UtcNow)) throw new AppException(409, "escalation_step_order");
+            if (step == EscalationStep.Escalated) req.EscalationReference = reference;
+            else req.EscalationReference = reference ?? req.EscalationReference;
+            changes["escalation"] = step.ToString();
         }
         if (changes.Count == 0) throw AppException.Invalid("no_changes", null);
         req.UpdatedAt = clock.UtcNow;

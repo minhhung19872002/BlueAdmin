@@ -670,6 +670,8 @@
     "too_many_nudges": "Yêu cầu này đã được nhắc quá nhiều lần. Hãy viết trả lời.",
     "nudge_step_invalid": "Bước này không hợp lệ.",
     "nudge_not_waiting": "Yêu cầu này không có lời nhắc nào đang chờ.",
+    "escalation_step_invalid": "Trạng thái này không hợp lệ.",
+    "escalation_step_order": "Trạng thái này không nối tiếp trạng thái hiện tại. Hãy tải lại trang và xem lại.",
     "rollout_invalid": "Phải có ngày bắt đầu triển khai, và ngày xong phải sau ngày đó.",
     "sort_unknown": "Không sắp xếp được danh sách theo cách này.",
     "sign_in_filter_invalid": "Chọn được đăng nhập hoặc bị chặn.",
@@ -683,6 +685,8 @@
     "manifest_invalid": "Tệp này không phải manifest add-in hợp lệ.",
     "manifest_mismatch": "Manifest này là của add-in khác.",
     "manifest_too_large": "Manifest quá lớn.",
+    "manifest_url_invalid": "Địa chỉ phải bắt đầu bằng https:// và dùng cổng chuẩn.",
+    "manifest_url_unreachable": "Không đọc được manifest từ địa chỉ này. Địa chỉ phải nằm trên internet công cộng và mở được không cần đăng nhập.",
     "addin_exists": "Add-in này đã được triển khai. Mở nó để tải lên bản mới.",
     "addin_limit": "BlueOffice không nhận thêm add-in được nữa.",
     "addin_not_found": "Add-in này đã bị gỡ.",
@@ -2363,6 +2367,7 @@
       "Operator": "Bộ phận hỗ trợ"
     },
     "filter": {
+      "escalated": "Đã chuyển kỹ thuật",
       "open": "Đang mở",
       "closed": "Đã đóng",
       "all": "Tất cả"
@@ -4181,6 +4186,7 @@
       "Other": "Lý do khác"
     },
     "note": "Chi tiết cho bộ phận hỗ trợ",
+    "attach": "Đính kèm tệp",
     "submit": "Gửi lời nhắc",
     "sent": "Đã nhắc bộ phận hỗ trợ",
     "statusLabel": "Trạng thái lời nhắc",
@@ -4201,6 +4207,27 @@
     "acknowledge": "Tiếp nhận lời nhắc",
     "markDone": "Đánh dấu đã xử lý",
     "waiting": "Có lời nhắc"
+  },
+  "escalation": {
+    "filter": "Đã chuyển lên kỹ thuật",
+    "title": "Chuyển lên kỹ thuật",
+    "statusLabel": "Trạng thái",
+    "reference": "Mã của bộ phận kỹ thuật",
+    "since": "Chuyển lúc",
+    "last": "Cập nhật cuối",
+    "timeline": "Diễn biến ở bộ phận kỹ thuật",
+    "action": "Chuyển lên kỹ thuật",
+    "update": "Cập nhật tình hình kỹ thuật",
+    "step": "Trạng thái mới",
+    "note": "Ghi chú cho tổ chức",
+    "noteHelp": "Tổ chức đọc được ghi chú và mã này.",
+    "save": "Lưu",
+    "status": {
+      "Escalated": "Đã chuyển lên kỹ thuật",
+      "InProgress": "Kỹ thuật đang xử lý",
+      "FixPlanned": "Đã lên lịch sửa",
+      "Completed": "Kỹ thuật đã xong"
+    }
   },
   "addins": {
     "intro": "Add-in của BlueOffice mà tổ chức cung cấp cho mọi người. Triển khai nghĩa là người được chọn thấy và cài được; mỗi người vẫn tự đồng ý quyền của add-in.",
@@ -4227,6 +4254,14 @@
     "audienceHelp": "Ai vào hoặc rời nhóm đã chọn thì có hoặc mất quyền dùng theo nhóm.",
     "file": "Tệp manifest (.json)",
     "newVersion": "Tải lên bản mới (.json)",
+    "source": "Manifest ở đâu",
+    "fromFile": "Tôi có tệp manifest (.json) trên thiết bị này",
+    "fromUrl": "Tôi có địa chỉ (URL) của manifest",
+    "url": "Địa chỉ manifest",
+    "readUrl": "Đọc manifest",
+    "urlHelp": "Manifest được đọc một lần, ngay lúc này. Khi nhà phát hành thay đổi, hãy thêm bản mới ở đây.",
+    "newVersionTitle": "Bản mới",
+    "urlRead": "Đã đọc manifest.",
     "version": "Phiên bản",
     "id": "Mã add-in",
     "updatedAt": "Sửa lần cuối",

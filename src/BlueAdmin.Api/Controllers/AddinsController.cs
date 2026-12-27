@@ -22,6 +22,10 @@ public sealed class AddinsController(ISender mediator) : ControllerBase
     [RequestSizeLimit(1_000_000)]
     public Task<OfficeAddin> Deploy([FromBody] AddinChange body, CancellationToken ct) => mediator.Send(new DeployAddin(body), ct);
 
+    [HttpPost("manifest")]
+    [RequirePermission(Permission.ProductOffice)]
+    public Task<AddinManifest> Manifest([FromBody] ReadAddinManifest body, CancellationToken ct) => mediator.Send(body, ct);
+
     [HttpPatch("{id}")]
     [RequirePermission(Permission.ProductOffice)]
     [RequestSizeLimit(1_000_000)]

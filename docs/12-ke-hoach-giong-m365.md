@@ -9,8 +9,8 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 
 ## Đợt 1 — BlueAdmin tự làm được, không chờ ai
 
-- [ ] M-203: thêm add-in bằng địa chỉ manifest. Máy chủ BlueAdmin tải tệp (chỉ https, chặn địa chỉ nội bộ, giới hạn dung lượng) rồi gửi nội dung như hiện nay; hợp đồng 9.2 không đổi.
-- [ ] M-188: đính kèm tệp vào lời nhắc; bảng theo dõi các yêu cầu đã chuyển lên kỹ thuật.
+- [x] M-203: thêm add-in bằng địa chỉ manifest. Máy chủ BlueAdmin tải tệp (chỉ https, chặn địa chỉ nội bộ, giới hạn dung lượng) rồi gửi nội dung như hiện nay; hợp đồng 9.2 không đổi.
+- [x] M-188: đính kèm tệp vào lời nhắc; bảng theo dõi các yêu cầu đã chuyển lên kỹ thuật.
 - [ ] M-271: đối chiếu lại từng trang chi tiết của Adoption Score, bổ sung phần dữ liệu hiện có cho phép.
 - [ ] M-245: đối chiếu lại trang Setup, thêm các bước tính được từ nguồn hiện có.
 - [ ] M-063: gửi thông tin đăng nhập qua thư, **không kèm mật khẩu**.

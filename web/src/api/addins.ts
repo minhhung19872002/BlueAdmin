@@ -36,6 +36,7 @@ export function useAddins() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['addins'] });
   return {
     list: useQuery({ queryKey: ['addins'], queryFn: ({ signal }) => http.get<Source<{ items: Addin[] }>>('/api/addins', signal) }),
+    read: useMutation({ mutationFn: (url: string) => http.post<{ manifest: string }>('/api/addins/manifest', { url }) }),
     deploy: useMutation({ mutationFn: (v: AddinChange) => http.post<Addin>('/api/addins', v), onSuccess: refresh }),
     update: useMutation({
       mutationFn: (v: { addin: Addin; change: AddinChange }) =>

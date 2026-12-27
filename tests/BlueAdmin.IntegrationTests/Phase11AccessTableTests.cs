@@ -79,6 +79,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
     private const string Table = """
         GET /api/addins = OfficeAdmins
         POST /api/addins = OfficeAdmins
+        POST /api/addins/manifest = OfficeAdmins
         PATCH /api/addins/{id} = OfficeAdmins
         DELETE /api/addins/{id} = OfficeAdmins
 
