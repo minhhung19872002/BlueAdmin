@@ -41,8 +41,9 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
         return "?" + string.Join('&', parts);
     }
 
-    /// <summary>Who manages whom is read from /directory/v1 only.</summary>
-    private static SourceResult<T> NotForPartners<T>() => SourceResult<T>.Fail(SourceState.Forbidden, "partner_session");
+    /// <summary>Before contract 1.88 BlueID had no way for partners to read who manages whom.</summary>
+    private static SourceResult<T> ForPartners<T>(SourceResult<T> r) =>
+        r.State is SourceState.NotFound or SourceState.Unsupported && r.Reason is not ("manager_not_found" or "user_not_found") ? SourceResult<T>.Fail(SourceState.Forbidden, "partner_session") : r;
 
     public async Task<SourceResult<Page<DirectoryUser>>> ListUsersAsync(UserQuery query, CancellationToken ct) =>
         ThroughAdmin(Permission.UsersRead)
@@ -75,10 +76,14 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
             : (await Get("/users/" + Q(id) + "/photo?size=96", ct)).AsPhoto();
 
     public async Task<SourceResult<DirectoryUser>> GetManagerAsync(string id, CancellationToken ct) =>
-        Partner ? NotForPartners<DirectoryUser>() : (await Get("/users/" + Q(id) + "/manager", ct)).As<DirectoryUser>();
+        Partner
+            ? ForPartners((await Get("/users/" + Q(id) + "/manager", ct)).As<DirectoryUser>())
+            : (await Get("/users/" + Q(id) + "/manager", ct)).As<DirectoryUser>();
 
     public async Task<SourceResult<Page<DirectoryUser>>> DirectReportsAsync(string id, CancellationToken ct) =>
-        Partner ? NotForPartners<Page<DirectoryUser>>() : (await Get("/users/" + Q(id) + "/directReports", ct)).As<Page<DirectoryUser>>();
+        Partner
+            ? ForPartners((await Get("/users/" + Q(id) + "/direct-reports", ct)).AsPage<DirectoryUser>())
+            : (await Get("/users/" + Q(id) + "/directReports", ct)).As<Page<DirectoryUser>>();
 
     public async Task<SourceResult<Page<DirectoryGroup>>> MemberOfAsync(string id, CancellationToken ct) =>
         ThroughAdmin(Permission.UsersRead)

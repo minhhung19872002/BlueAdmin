@@ -26,6 +26,9 @@ public sealed class FakeBlueId : IAsyncDisposable
 
     public FakePartners Partners { get; } = new();
 
+    /// <summary>A BlueID before contract 1.88: /admin/v1 does not tell who manages whom.</summary>
+    public bool NoManagersInAdminApi { get; set; }
+
     /// <summary>A BlueID before contract 1.86: admin roles go to people only.</summary>
     public bool NoRoleGroups { get; set; }
 

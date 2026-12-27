@@ -81,6 +81,7 @@ public sealed class Phase11CollaborationGroupsTests(BlueAdminFixture fx)
         using var a = await fx.SignInAsync(fx.GlobalAdmin);
         try
         {
+            (await a.SendAsync(HttpMethod.Put, "/api/settings/profile/prefs", new { concealNames = false })).IsSuccessStatusCode.Should().BeTrue();
             (await a.GetAsync("/api/reports/group-activity?period=D8")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var d = await a.GetJsonAsync<JsonElement>("/api/reports/group-activity?period=D90");
             var rows = d.GetProperty("groups").GetProperty("value").EnumerateArray().ToList();

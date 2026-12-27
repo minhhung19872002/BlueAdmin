@@ -88,7 +88,7 @@ public sealed class GetUserHandler(IBlueIdDirectory directory, IBlueIdAdmin blue
             SourceDto.From(Systems.BlueId, licenses.Result.Map<IReadOnlyList<LicenseAssignment>>(p => p.Items)),
             SourceDto.From(Systems.BlueId, roles.Result.Map<IReadOnlyList<AdminRoleAssignment>>(l => l.Where(a => a.UserId == u.Id).ToList())),
             SourceDto.From(Systems.BlueId, signIns.Result),
-            u.IsResource || !wide ? [] : products.Products.Select(p => new ProductTab(p.Key, p.Name, p.AdminCenterUrl)).ToList());
+            u.IsResource || !wide ? [] : products.OpenTo(admin).Select(p => new ProductTab(p.Key, p.Name, p.AdminCenterUrl)).ToList());
     }
 
     private static async Task<SourceResult<DirectoryUser>?> WrapAsync(Task<SourceResult<DirectoryUser>> t) => await t;
@@ -640,11 +640,11 @@ public sealed class DeleteUserPermanentlyHandler(IBlueIdAdmin blueIdAdmin, ICurr
 
 public sealed record GetProvisioning(string Id) : IRequest<IReadOnlyList<ProductProvisioning>>;
 
-public sealed class GetProvisioningHandler(IProductAdmin products) : IRequestHandler<GetProvisioning, IReadOnlyList<ProductProvisioning>>
+public sealed class GetProvisioningHandler(IProductAdmin products, ICurrentAdmin admin) : IRequestHandler<GetProvisioning, IReadOnlyList<ProductProvisioning>>
 {
     public async Task<IReadOnlyList<ProductProvisioning>> Handle(GetProvisioning r, CancellationToken ct)
     {
-        var tasks = products.Products.Select(async p => new ProductProvisioning(p.Key, p.Name,
+        var tasks = products.OpenTo(admin).Select(async p => new ProductProvisioning(p.Key, p.Name,
             SourceDto.From(p.Key, await products.GetProvisioningAsync(p.Key, r.Id, ct), p.AdminCenterUrl))).ToList();
         return await Task.WhenAll(tasks);
     }

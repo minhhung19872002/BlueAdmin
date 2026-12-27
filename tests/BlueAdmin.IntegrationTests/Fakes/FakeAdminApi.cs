@@ -193,6 +193,21 @@ internal static class FakeAdminApi
                 return UserJson(u);
             });
         });
+        a.MapGet("/users/{id}/manager", async (HttpContext ctx, string id) =>
+        {
+            if (blueId.NoManagersInAdminApi) return Results.StatusCode(404);
+            var (c, err) = await UserAuthAsync(ctx, blueId, RoleReaders);
+            if (c is null) return err!;
+            if (Target(blueId, c, id) is not { } u) return Fail(404, "user_not_found");
+            return u.ManagerId is not null && Target(blueId, c, u.ManagerId) is { } m ? Ok(UserJson(m)) : Fail(404, "manager_not_found");
+        });
+        a.MapGet("/users/{id}/direct-reports", async (HttpContext ctx, string id) =>
+        {
+            if (blueId.NoManagersInAdminApi) return Results.StatusCode(404);
+            var (c, err) = await UserAuthAsync(ctx, blueId, RoleReaders);
+            if (c is null) return err!;
+            return Target(blueId, c, id) is null ? Fail(404, "user_not_found") : Ok(blueId.Data.Users.Values.Where(u => u.ManagerId == id && Target(blueId, c, u.Id) is not null).Select(UserJson).ToList());
+        });
         a.MapPut("/users/{id}/manager", async (HttpContext ctx, string id) =>
         {
             var body = await ReadAsync(ctx);

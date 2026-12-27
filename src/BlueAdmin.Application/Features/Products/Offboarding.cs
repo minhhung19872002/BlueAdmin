@@ -91,7 +91,7 @@ public sealed class GetOffboardingPlanHandler(IBlueIdDirectory directory, IBlueI
         var groups = directory.MemberOfAsync(r.UserId, ct);
         var licenses = directory.UserLicensesAsync(r.UserId, ct);
         var manager = directory.GetManagerAsync(r.UserId, ct);
-        var steps = Task.WhenAll(products.Products.Select(async p => new ProductOffboarding(p.Key, p.Name, p.AdminCenterUrl,
+        var steps = Task.WhenAll(products.OpenTo(admin).Select(async p => new ProductOffboarding(p.Key, p.Name, p.AdminCenterUrl,
             SourceDto.From(p.Key, await products.GetOffboardingStepsAsync(p.Key, r.UserId, ct), p.AdminCenterUrl))));
         await Task.WhenAll(groups, licenses, manager, steps);
         var dir = new List<DirectoryStep>

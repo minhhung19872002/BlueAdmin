@@ -80,7 +80,7 @@ public sealed class GetHomeSummaryHandler(IProductAdmin products, IBlueIdAdmin b
     public async Task<HomeSummaryDto> Handle(GetHomeSummary request, CancellationToken ct)
     {
         var overviewTask = blueIdAdmin.AdminApiEnabled ? blueIdAdmin.GetOverviewAsync(ct) : Task.FromResult(SourceResult<TenantOverview>.Fail(SourceState.AwaitingBlueId, "B-02"));
-        var results = await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await products.GetSummaryAsync(p.Key, CallIdentity.Admin, null, ct))));
+        var results = await Task.WhenAll(products.OpenTo(admin).Select(async p => (Product: p, Result: await products.GetSummaryAsync(p.Key, CallIdentity.Admin, null, ct))));
         var overview = await overviewTask;
         var prefs = await db.UserPrefs.AsNoTracking().FirstOrDefaultAsync(p => p.TenantId == admin.TenantId && p.UserSub == admin.Sub, ct);
         var dismissed = new HashSet<string>(prefs?.DismissedActions ?? [], StringComparer.Ordinal);

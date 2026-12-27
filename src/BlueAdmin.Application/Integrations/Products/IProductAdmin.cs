@@ -19,6 +19,9 @@ public interface IProductAdmin
     IReadOnlyList<ProductInfo> Products { get; }
     ProductInfo? Find(string key);
 
+    /// <summary>The products this session can ask: none for someone of a partner, BlueID gives them no token for a product (contract 1.87).</summary>
+    IReadOnlyList<ProductInfo> OpenTo(ICurrentAdmin admin) => admin.Partner is null ? Products : [];
+
     Task<SourceResult<ProductSummary>> GetSummaryAsync(string product, CallIdentity identity, string? appTenant, CancellationToken ct);
     Task<SourceResult<ProductHealth>> GetHealthAsync(string product, CallIdentity identity, string? appTenant, CancellationToken ct);
     Task<SourceResult<JsonElement>> GetUserCardAsync(string product, string sub, CancellationToken ct);

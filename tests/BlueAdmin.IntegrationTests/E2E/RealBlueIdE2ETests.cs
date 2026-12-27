@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Playwright;
@@ -861,6 +862,210 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Context.CloseAsync();
     }
 
+    /// <summary>An authenticator app of a person made for a test (RFC 6238). A code works once, so the next one waits for its half minute.</summary>
+    private sealed class Authenticator(string secret)
+    {
+        private readonly byte[] _key = Decode(secret);
+        private long _used;
+
+        public async Task<string> CodeAsync()
+        {
+            while (DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30 <= _used) await Task.Delay(500);
+            _used = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
+            var step = new byte[8];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt64BigEndian(step, _used);
+#pragma warning disable CA5350 // What authenticator apps use.
+            var hash = System.Security.Cryptography.HMACSHA1.HashData(_key, step);
+#pragma warning restore CA5350
+            var at = hash[^1] & 15;
+            var number = (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(hash.AsSpan(at, 4)) & int.MaxValue) % 1_000_000;
+            return number.ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static byte[] Decode(string base32)
+        {
+            var bytes = new List<byte>();
+            int bits = 0, count = 0;
+            foreach (var ch in base32.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant))
+            {
+                bits = (bits << 5) | "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".IndexOf(ch, StringComparison.Ordinal);
+                count += 5;
+                if (count < 8) continue;
+                count -= 8;
+                bytes.Add((byte)(bits >> count));
+                bits &= (1 << count) - 1;
+            }
+            return [.. bytes];
+        }
+    }
+
+    /// <summary>Answers BlueID's pages (name, password, authenticator) until the browser is back at BlueAdmin.</summary>
+    private async Task AnswerBlueIdAsync(IPage page, string userName, string secret, Authenticator? app)
+    {
+        var until = DateTimeOffset.UtcNow.AddSeconds(120);
+        while (!page.Url.StartsWith(BaseUrl, StringComparison.Ordinal))
+        {
+            if (DateTimeOffset.UtcNow > until) throw new TimeoutException($"{userName} stopped at {page.Url.Split('?')[0]}: {await page.Locator("body").InnerTextAsync()}");
+            var before = page.Url;
+            output.WriteLine($"  at {before.Split('?')[0]} {(await page.Locator("#mfa-error").IsVisibleAsync() ? await page.Locator("#mfa-error").InnerTextAsync() : "")}");
+            if (app is not null && await page.Locator("#TotpCode").IsVisibleAsync())
+            {
+                await page.Locator("#TotpCode").FillAsync(await app.CodeAsync());
+                await page.Locator("#mfa-totp-submit").ClickAsync();
+            }
+            else if (await page.Locator("input[type=password]").First.IsVisibleAsync())
+            {
+                await page.Locator("input[type=password]").First.FillAsync(secret);
+                await page.Locator("input[type=password]").First.PressAsync("Enter");
+            }
+            else if (await page.Locator("#UserName").IsVisibleAsync())
+            {
+                await page.Locator("#UserName").FillAsync(userName);
+                await page.Locator("#login-next").ClickAsync();
+            }
+            for (var i = 0; i < 20 && page.Url == before; i++) await Task.Delay(100);
+        }
+        await page.GetByRole(AriaRole.Heading, new() { Level = 1 }).WaitForAsync(new() { Timeout = 30_000 });
+    }
+
+    /// <summary>Adds an authenticator app in the person's own account (BlueID /me/v1/security/totp), so their sessions have MFA.</summary>
+    private async Task<Authenticator> AddAuthenticatorAsync(string userName, string secret)
+    {
+        var portal = Environment.GetEnvironmentVariable("BA_E2E_BLUEID_PORTAL") ?? "https://id.blue.test:54443/portal/";
+        await using var context = await _browser!.NewContextAsync(new() { IgnoreHTTPSErrors = true, Locale = "en-US" });
+        var page = await context.NewPageAsync();
+        var asked = page.WaitForRequestAsync(r => r.Url.Contains("/me/v1/", StringComparison.Ordinal), new() { Timeout = 60_000 });
+        await page.GotoAsync(portal);
+        await page.Locator("#UserName").FillAsync(userName);
+        await page.Locator("#login-next").ClickAsync();
+        await page.Locator("input[type=password]").First.FillAsync(secret);
+        await page.Locator("input[type=password]").First.PressAsync("Enter");
+        await asked;
+        var sent = new Dictionary<string, string> { ["X-BlueID-CSRF"] = "1" };
+        var begun = await context.APIRequest.PostAsync(new Uri(new Uri(portal), "/me/v1/security/totp").ToString(), new() { DataObject = new { name = "e2e" }, Headers = sent });
+        begun.Status.Should().Be(200);
+        var data = (await begun.JsonAsync())!.Value.GetProperty("data");
+        var app = new Authenticator(data.GetProperty("secret").GetString()!);
+        var confirmed = await context.APIRequest.PostAsync(new Uri(new Uri(portal), $"/me/v1/security/totp/{data.GetProperty("methodId").GetString()}/confirm").ToString(), new() { DataObject = new { code = await app.CodeAsync() }, Headers = sent });
+        confirmed.Status.Should().Be(200);
+        return app;
+    }
+
+    [BlueIdDevFact]
+    public Task A_partner_is_accepted_works_at_the_customer_and_goes_home_at_BlueID() =>
+        WithEvidenceAsync(nameof(A_partner_is_accepted_works_at_the_customer_and_goes_home_at_BlueID), PartnerScenarioAsync);
+
+    /// <summary>Contract 1.87 (B-58): bluemail.test is the partner, acme.test the customer. Both people are made for this and deleted again.</summary>
+    private async Task PartnerScenarioAsync()
+    {
+        var secret = "Q-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(12)) + "-z8";
+        var tag = "pr" + Guid.NewGuid().ToString("N")[..6];
+        async Task<(int Status, JsonElement Body)> CallAsync(IPage p, string method, string path, object? body = null)
+        {
+            var csrf = (await p.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await p.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            // The link of an invitation is not written to the log.
+            output.WriteLine($"{method} {path}: {r.Status} {(path.EndsWith("/invitations", StringComparison.Ordinal) && r.Status == 200 ? "" : text[..Math.Min(400, text.Length)])}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+        async Task<(string Id, string Upn, Authenticator App)> PersonAsync(IPage admin, string domain, string name)
+        {
+            var made = await CallAsync(admin, "POST", "/api/users", new { userNameLocalPart = tag, domain, displayName = $"{name} {tag}", password = new { mode = "manual", value = secret, forceChange = false } });
+            made.Status.Should().Be(201);
+            var id = made.Body.GetProperty("user").GetProperty("id").GetString()!;
+            _undo.Push(async () =>
+            {
+                await CallAsync(admin, "DELETE", "/api/users/" + id);
+                await CallAsync(admin, "DELETE", $"/api/users/{id}/permanent");
+            });
+            return (id, $"{tag}@{domain}", await AddAuthenticatorAsync($"{tag}@{domain}", secret));
+        }
+        async Task<IPage> EnterAsync(string upn, Authenticator app)
+        {
+            var context = await _browser!.NewContextAsync(new() { IgnoreHTTPSErrors = true, Locale = "en-US", ViewportSize = new() { Width = 1366, Height = 768 }, ReducedMotion = ReducedMotion.Reduce });
+            var p = await context.NewPageAsync();
+            _lastPage = p;
+            await p.GotoAsync(BaseUrl + "/");
+            await p.WaitForURLAsync(u => u.Contains("/login", StringComparison.Ordinal), new() { Timeout = 30_000 });
+            await AnswerBlueIdAsync(p, upn, secret, app);
+            return p;
+        }
+
+        var home = await SignInAsync("admin@bluemail.test");
+        var customer = await SignInAsync("admin@acme.test");
+        try
+        {
+            var worker = await PersonAsync(home, "bluemail.test", "Partner person");
+            (await CallAsync(home, "POST", "/api/roles/assignments", new { role = "HELPDESK_ADMIN", userId = worker.Id })).Status.Should().Be(204);
+            var decider = await PersonAsync(customer, "acme.test", "Customer admin");
+            (await CallAsync(customer, "POST", "/api/roles/assignments", new { role = "GLOBAL_ADMIN", userId = decider.Id })).Status.Should().Be(204);
+
+            // The partner invites; a customer admin without MFA is asked for it, one with MFA accepts one role less.
+            var made = await CallAsync(home, "POST", "/api/partners/customers/invitations", new { name = "E2E " + tag, roles = new[] { "USER_ADMIN", "GROUPS_ADMIN" }, days = 1 });
+            made.Status.Should().Be(200);
+            var code = Uri.UnescapeDataString(made.Body.GetProperty("link").GetString()!.Split('#')[1]);
+            (await CallAsync(customer, "POST", "/api/partners/invitations/look", new { code })).Status.Should().Be(200);
+            var weak = await CallAsync(customer, "POST", "/api/partners/invitations/accept", new { code, roles = new[] { "USER_ADMIN" } });
+            (weak.Status, weak.Body.GetProperty("code").GetString()).Should().Be((403, "partner_mfa_required"));
+            var accepting = await EnterAsync(decider.Upn, decider.App);
+            await accepting.GotoAsync(BaseUrl + "/settings/partners/accept#" + Uri.EscapeDataString(code));
+            await accepting.GetByRole(AriaRole.Checkbox, new() { Name = "Groups administrator" }).UncheckAsync(new() { Timeout = 30_000 });
+            await accepting.GetByRole(AriaRole.Button, new() { Name = "Accept", Exact = true }).ClickAsync();
+            await accepting.WaitForURLAsync("**/settings/partners", new() { Timeout = 30_000 });
+            var id = (await CallAsync(accepting, "GET", "/api/partners")).Body.GetProperty("partners").GetProperty("value").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "E2E " + tag).GetProperty("id").GetString()!;
+            _undo.Push(() => CallAsync(home, "POST", $"/api/partners/customers/{id}/end"));
+
+            (await CallAsync(home, "PUT", $"/api/partners/customers/{id}/people", new { people = new[] { new { userId = worker.Id, roles = new[] { "USER_ADMIN" } } } })).Status.Should().Be(200);
+
+            // Into the customer.
+            var page = await EnterAsync(worker.Upn, worker.App);
+            var homeTenant = (await CallAsync(page, "GET", "/api/me")).Body.GetProperty("tenantId").GetString();
+            await page.GotoAsync(BaseUrl + "/partner/" + id);
+            await AnswerBlueIdAsync(page, worker.Upn, secret, worker.App);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Return to your organization" }).WaitForAsync(new() { Timeout = 30_000 });
+            var me = (await CallAsync(page, "GET", "/api/me")).Body;
+            var customerTenant = me.GetProperty("tenantId").GetString();
+            customerTenant.Should().NotBe(homeTenant);
+            me.GetProperty("partner").GetProperty("name").GetString().Should().NotBeNullOrEmpty();
+            var users = (await CallAsync(page, "GET", "/api/users?view=active&search=" + decider.Upn)).Body.GetProperty("users");
+            users.GetProperty("state").GetString().Should().Be("Ok");
+            users.GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString()).Should().Contain(decider.Id);
+            var detail = (await CallAsync(page, "GET", "/api/users/" + decider.Id)).Body;
+            foreach (var part in new[] { "licenses", "groups" }) detail.GetProperty(part).GetProperty("state").GetString().Should().Be("Ok", part);
+            foreach (var path in new[] { "/api/org-units", "/api/roles", "/api/home" }) (await CallAsync(page, "GET", path)).Status.Should().Be(200, path);
+            var groups = (await CallAsync(page, "GET", "/api/groups")).Body.GetProperty("groups");
+            groups.GetProperty("state").GetString().Should().Be("Ok", "a user admin reads groups");
+            // Of the customer's admin roles only the accepted one: no domains, no policies.
+            (await CallAsync(page, "GET", "/api/domains")).Status.Should().Be(403);
+
+            // A fresh sign-in for a change comes back to the customer.
+            await page.GotoAsync(BaseUrl + "/signin?reauth=true&returnUrl=%2Fusers");
+            await AnswerBlueIdAsync(page, worker.Upn, secret, worker.App);
+            page.Url.Should().StartWith(BaseUrl + "/users");
+            var again = (await CallAsync(page, "GET", "/api/me")).Body;
+            again.GetProperty("tenantId").GetString().Should().Be(customerTenant);
+            again.GetProperty("partner").ValueKind.Should().Be(JsonValueKind.Object);
+
+            // Home again.
+            await page.GetByRole(AriaRole.Button, new() { Name = "Return to your organization" }).ClickAsync();
+            await page.WaitForURLAsync(u => !u.StartsWith(BaseUrl + "/users", StringComparison.Ordinal), new() { Timeout = 30_000 });
+            await AnswerBlueIdAsync(page, worker.Upn, secret, worker.App);
+            var back = (await CallAsync(page, "GET", "/api/me")).Body;
+            back.GetProperty("tenantId").GetString().Should().Be(homeTenant);
+            back.GetProperty("partner").ValueKind.Should().Be(JsonValueKind.Null);
+
+            // The customer ends it.
+            (await CallAsync(accepting, "POST", $"/api/partners/{id}/end")).Body.GetProperty("endedBy").GetString().Should().Be("CUSTOMER");
+        }
+        finally
+        {
+            while (_undo.TryPop(out var undo)) await undo();
+        }
+    }
+
+    private readonly Stack<Func<Task>> _undo = new();
+
     /// <summary>Contract 1.83, 1.84 and 1.86 (B-60, B-59, B-57). Test groups are deleted again and the release track goes back as it was.</summary>
     [BlueIdDevFact]
     public async Task Release_track_collaboration_group_and_group_with_a_role_round_trip_at_BlueID()
@@ -926,8 +1131,10 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             (await Call("GET", "/api/groups?roleAssignable=true&top=200")).Text.Should().Contain(holders).And.NotContain(team);
             var sub = Parse((await Call("GET", "/api/me")).Text).GetProperty("sub").GetString()!;
             (await Call("POST", $"/api/groups/{holders}/members", new { type = "user", id = sub })).Status.Should().BeLessThan(300);
-            var refused = await Call("POST", $"/api/groups/{holders}/members", new { type = "group", id = team });
-            refused.Text.Should().Contain("group_role_members_only");
+            var plain = await MakeAsync(new { displayName = "BlueAdmin plain " + tag, type = "SECURITY", membership = "ASSIGNED" });
+            made.Add(plain);
+            var refused = await Call("POST", $"/api/groups/{holders}/members", new { type = "group", id = plain });
+            refused.Text.Should().Contain("group_nesting_not_allowed");
             var given = await Call("POST", "/api/roles/assignments", new { role = "HELPDESK_ADMIN", groupId = holders });
             given.Status.Should().Be(204, given.Text);
             var rows = Parse((await Call("GET", "/api/roles")).Text).GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "HELPDESK_ADMIN")

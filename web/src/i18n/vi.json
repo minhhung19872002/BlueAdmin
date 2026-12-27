@@ -462,7 +462,7 @@
     "cannot_offboard_self": "Bạn không thể tự cho mình nghỉ việc.",
     "group_restore_window_passed": "Đã quá 30 ngày để khôi phục nhóm này.",
     "group_guests_not_allowed": "Nhóm này không nhận khách. Hãy bật nhận khách cho nhóm trước.",
-    "group_nesting_not_allowed": "Thành viên của nhóm cộng tác là người, không phải nhóm khác.",
+    "group_nesting_not_allowed": "Nhóm này chỉ nhận người làm thành viên, không nhận nhóm khác.",
     "group_guest_setting_not_allowed": "Chỉ nhóm cộng tác có thiết lập khách.",
     "group_mail_taken": "Địa chỉ email này đã thuộc về người hoặc đối tượng khác. Chưa có gì thay đổi.",
     "group_source_managed": "Nhóm này được đồng bộ từ thư mục khác; hãy khôi phục ở đó.",

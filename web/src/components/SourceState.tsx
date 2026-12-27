@@ -43,6 +43,8 @@ export function SourceState({ result, systemName, onRetry }: { result: SourceRes
   const { t } = useTranslation();
   if (result.state === 'Ok') return null;
   const system = systemName ?? result.system;
+  // Someone of a partner reaches BlueID only: nothing is wrong, and the product would not open for them either.
+  if (result.code === 'partner_session') return <Alert role="status" type="info" showIcon title={t('error.partner_session')} />;
   return (
     <Alert
       role="status"

@@ -124,7 +124,21 @@ public sealed class Phase11PartnersTests(BlueAdminFixture fx)
         var detail = await b.GetJsonAsync<JsonElement>("/api/users/" + person.Id);
         detail.GetProperty("licenses").GetProperty("state").GetString().Should().Be("Ok");
         detail.GetProperty("groups").GetProperty("state").GetString().Should().Be("Ok");
-        detail.GetProperty("manager").GetProperty("state").GetString().Should().Be("Forbidden", "who manages whom is closed to partners");
+        detail.GetProperty("manager").GetProperty("value").GetProperty("id").GetString().Should().Be(fx.GlobalAdmin.Id);
+        detail.GetProperty("products").GetArrayLength().Should().Be(0, "products give partners no token");
+        (await b.GetJsonAsync<JsonElement>("/api/users/" + fx.GlobalAdmin.Id)).GetProperty("directReports").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("id").GetString()).Should().Contain(person.Id);
+        person.ManagerId = Guid.NewGuid().ToString("D");
+        (await b.GetJsonAsync<JsonElement>("/api/users/" + person.Id)).GetProperty("manager").GetProperty("code").GetString().Should().Be("manager_not_found", "BlueID's own answer is kept");
+        fx.BlueId.NoManagersInAdminApi = true;
+        try
+        {
+            (await b.GetJsonAsync<JsonElement>("/api/users/" + person.Id)).GetProperty("manager").GetProperty("code").GetString().Should().Be("partner_session", "a BlueID before contract 1.88");
+        }
+        finally
+        {
+            fx.BlueId.NoManagersInAdminApi = false;
+        }
+        (await b.GetJsonAsync<JsonElement>("/api/home")).GetProperty("products").EnumerateArray().Select(x => x.GetProperty("product").GetString()).Should().Equal("ID");
         (await b.GetJsonAsync<JsonElement>("/api/groups/" + group.Id)).GetProperty("group").GetProperty("displayName").GetString().Should().Be("Group " + tag);
         // Products give partners no token; nothing is asked of them.
         (await b.GetAsync($"/api/users/{person.Id}/products/MAIL")).StatusCode.Should().NotBe(HttpStatusCode.InternalServerError);

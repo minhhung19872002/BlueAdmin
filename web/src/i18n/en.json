@@ -462,7 +462,7 @@
     "cannot_offboard_self": "You can't offboard yourself.",
     "group_restore_window_passed": "The 30 days to restore this group are over.",
     "group_guests_not_allowed": "This group does not take guests. Turn on guests for the group first.",
-    "group_nesting_not_allowed": "Members of a collaboration group are people, not other groups.",
+    "group_nesting_not_allowed": "Only people can be members of this group, not other groups.",
     "group_guest_setting_not_allowed": "Only collaboration groups have a guest setting.",
     "group_mail_taken": "This email address already belongs to someone or something else. Nothing was changed.",
     "group_source_managed": "This group is synced from another directory; restore it there.",
