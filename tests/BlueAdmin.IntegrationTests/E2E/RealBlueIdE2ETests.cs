@@ -2048,7 +2048,8 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             foreach (var source in records.GetProperty("sources").EnumerateArray().Where(x => x.GetProperty("product").GetString() == product)) Ok($"records of {domain}", source.GetProperty("records"));
         }
 
-        foreach (var center in (await Get("/api/admin-centers"))!.Value.EnumerateArray().Where(c => c.GetProperty("system").GetString() == product)) Ok("links", center.GetProperty("source"));
+        // A product that refuses the admin is left out of the page, so it must be there.
+        Ok("links", (await Get("/api/admin-centers"))!.Value.EnumerateArray().Single(c => c.GetProperty("system").GetString() == product).GetProperty("source"));
         wrong.Should().BeEmpty($"{product} answers what the contract says");
         await page.Context.CloseAsync();
     }
