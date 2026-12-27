@@ -1784,6 +1784,69 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueDriveDevFact]
+    public Task BlueDrives_site_of_a_collaboration_group_follows_the_group_for_real() => GroupPartScenarioAsync("DRIVE");
+
+    [BlueChatDevFact]
+    public Task BlueChats_space_of_a_collaboration_group_follows_the_group_for_real() => GroupPartScenarioAsync("CHAT");
+
+    /// <summary>P-CHAT-24, P-DRIVE-24: one group made here; the product's part opens, closes with the group and comes back with it.</summary>
+    private async Task GroupPartScenarioAsync(string product)
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var admin = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_DRIVE_ADMIN") ?? "admin@acme.test");
+        async Task<(int Status, JsonElement Json)> Call(string method, string path, object? body = null, string? ifMatch = null)
+        {
+            var csrf = (await admin.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf };
+            if (ifMatch is not null) headers["If-Match"] = ifMatch;
+            var r = await admin.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = headers });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(600, text.Length)]}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+        async Task<JsonElement> PartAsync(string group, string state)
+        {
+            for (var i = 0; ; i++)
+            {
+                var part = (await Call("GET", $"/api/groups/{group}/parts")).Json.EnumerateArray().Single(p => p.GetProperty("product").GetString() == product).GetProperty("part");
+                if (part.GetProperty("value") is { ValueKind: JsonValueKind.Object } v && v.GetProperty("state").GetString() == state) return v;
+                if (i == 40) throw new TimeoutException($"group {group} is not {state} at {product}: {part.GetRawText()}");
+                await Task.Delay(5000);
+            }
+        }
+
+        var me = (await Call("GET", "/api/me")).Json.GetProperty("sub").GetString()!;
+        var made = await Call("POST", "/api/groups", new { displayName = "BlueAdmin site team " + tag, type = "COLLABORATION", membership = "ASSIGNED", mailLocalPart = "ba-site-" + tag, domain = "acme.test", visibility = "PRIVATE", allowGuests = false });
+        made.Status.Should().Be(200);
+        var id = made.Json.GetProperty("id").GetString()!;
+        try
+        {
+            (await Call("POST", $"/api/groups/{id}/owners", new { userId = me })).Status.Should().BeOneOf(200, 204, 409);
+            (await Call("POST", $"/api/groups/{id}/members", new { type = "user", id = me })).Status.Should().BeOneOf(200, 204, 409);
+            (await PartAsync(id, "PROVISIONED")).GetProperty("url").GetString().Should().StartWith("http");
+            if (product == "DRIVE")
+            {
+                var site = (await Call("GET", "/api/sites?search=" + tag)).Json.GetProperty("sites").GetProperty("value").EnumerateArray().Select(x => x.GetProperty("site"))
+                    .Single(x => x.GetProperty("groupId").GetString() == id).GetProperty("id").GetString()!;
+                var kept = await Call("DELETE", "/api/sites/" + site);
+                (kept.Status, kept.Json.GetProperty("code").GetString()).Should().Be((409, "site_managed_by_group"));
+            }
+            (await Call("GET", "/api/reports/group-activity?period=D30")).Json.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == product)
+                .GetProperty("data").GetProperty("state").GetString().Should().Be("Ok");
+
+            (await Call("DELETE", "/api/groups/" + id)).Status.Should().Be(204);
+            (await PartAsync(id, "CLOSED")).GetProperty("url").ValueKind.Should().Be(JsonValueKind.Null);
+            (await Call("POST", $"/api/groups/{id}/restore")).Status.Should().BeLessThan(300);
+            await PartAsync(id, "PROVISIONED");
+        }
+        finally
+        {
+            await Call("DELETE", "/api/groups/" + id);
+            await Call("DELETE", $"/api/groups/{id}/permanent");
+        }
+    }
+
+    [BlueDriveDevFact]
     public async Task BlueDrives_admin_contract_answers_for_real()
     {
         // P-DRIVE-01…11 (BlueDrive, 2026-12-07): read-only checks against BlueDrive's dev /blueadmin/v1 (tenant acme.test).
@@ -1861,6 +1924,53 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             op.GetProperty("state").GetString().Should().Be("Succeeded", op.GetRawText());
         }
         await page.Context.CloseAsync();
+    }
+
+    [BlueChatDevFact]
+    public async Task BlueChats_answers_for_someone_it_does_not_know_required_fields_and_health_for_real()
+    {
+        // P-CHAT-20, 21, 23 (22 only when no recorder is deployed): only a person made here is touched.
+        var tag = "ch" + Guid.NewGuid().ToString("N")[..6];
+        var admin = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_CHAT_ADMIN") ?? "admin@acme.test");
+        async Task<(int Status, JsonElement Json)> Call(string method, string path, object? body = null)
+        {
+            var csrf = (await admin.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await admin.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(700, text.Length)]}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        var made = await Call("POST", "/api/users", new { userNameLocalPart = tag, domain = "acme.test", displayName = "Chat person " + tag, password = new { mode = "auto", forceChange = true } });
+        made.Status.Should().Be(201);
+        var id = made.Json.GetProperty("user").GetProperty("id").GetString()!;
+        try
+        {
+            var steps = (await Call("GET", $"/api/users/{id}/offboarding")).Json.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "CHAT").GetProperty("steps");
+            steps.GetProperty("state").GetString().Should().Be("Ok", "P-CHAT-23");
+            steps.GetProperty("value").GetArrayLength().Should().Be(0, "P-CHAT-23");
+
+            var from = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(-7).ToString("O"));
+            var to = Uri.EscapeDataString(DateTimeOffset.UtcNow.ToString("O"));
+            var audit = await Call("GET", $"/api/audit/search?services=CHAT&actor={id}&from={from}&to={to}");
+            audit.Status.Should().Be(200);
+            audit.Json.GetProperty("items").GetArrayLength().Should().Be(0, "nobody else's rows (P-CHAT-20)");
+
+            var me = (await Call("GET", "/api/me")).Json.GetProperty("sub").GetString()!;
+            var fields = (await Call("GET", $"/api/users/{me}/cards/CHAT")).Json.GetProperty("card").GetProperty("value").GetProperty("fields").EnumerateArray()
+                .Where(f => f.GetProperty("editable").GetBoolean()).ToList();
+            output.WriteLine("choices: " + string.Join(" ", fields.Select(f => $"{f.GetProperty("key")}:{f.GetProperty("type")}={f.GetProperty("required")}")));
+            fields.Where(f => f.GetProperty("type").GetString() == "enum").Should().NotBeEmpty().And.OnlyContain(f => f.GetProperty("required").GetBoolean(), "P-CHAT-21");
+
+            var chat = (await Call("GET", "/api/health")).Json.GetProperty("services").EnumerateArray().Single(x => x.GetProperty("service").GetString() == "CHAT");
+            output.WriteLine("health: " + chat.GetRawText());
+            chat.GetProperty("components").EnumerateArray().Should().NotContain(x => x.GetProperty("key").GetString() == "recording" && x.GetProperty("status").GetString() == "Interrupted", "a recorder that is not deployed is not an interruption (P-CHAT-22)");
+        }
+        finally
+        {
+            await Call("DELETE", "/api/users/" + id);
+            await Call("DELETE", $"/api/users/{id}/permanent");
+        }
     }
 
     [BlueChatDevFact]

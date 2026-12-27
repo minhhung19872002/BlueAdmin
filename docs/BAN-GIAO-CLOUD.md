@@ -119,7 +119,7 @@ Chi tiết, ví dụ JSON và mã lỗi ở `docs/yeu-cau/`.
 |---|---|
 | BlueID | B-53 đến B-56; lọc nhóm không có chủ và người thiếu giấy phép |
 | BlueMail | P-MAIL-19 đến 25 **đã có trong `main` của họ** (đọc ở `8312462`), thiếu phần di động ở 20 và 24: cần chạy cùng nhau |
-| BlueChat | P-CHAT-20 đến 23 |
+| BlueChat | P-CHAT-20, 21, 23, 24 **đạt khi thử cùng bản dev** (2026-12-27), còn 22 và 25 |
 | BlueDrive | P-DRIVE-19 đến 23 **đạt khi thử cùng bản dev** (2026-12-27), chờ Hung duyệt PR 85 ở BlueDrive; P-DRIVE-24, 25 |
 | BlueOffice | P-OFFICE-15 (chưa có `/blueadmin/v1/addins`), 16, 17; 14 đã có trong `main` của họ |
 | Nhà cung cấp thanh toán (D17) | hoá đơn thật, thư hoá đơn kèm tệp |
