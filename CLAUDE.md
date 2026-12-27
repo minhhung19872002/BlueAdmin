@@ -13,7 +13,7 @@
 - Commit `phase-N: …`, push `main` khi mọi phép thử xanh.
 
 ## Lệnh
-- Build/test: `dotnet build BlueAdmin.slnx` · `dotnet test BlueAdmin.slnx` (cần Docker cho Testcontainers)
+- Build/test: `dotnet build BlueAdmin.slnx` · `dotnet test BlueAdmin.slnx` (cần Docker cho Testcontainers); mọi phép thử không cần sản phẩm khác chạy trên GitHub Actions khi push `main` hoặc `wip/cloud-handoff` (`.github/workflows/tests.yml`, khoảng 1 giờ)
 - Web: `cd web && npm ci && npm run build && npx vitest run`
 - Dev: `docker compose -f deploy/docker-compose.dev.yml -p blueadmin up -d` rồi `dotnet run --project src/BlueAdmin.Api`
 - Production: `docker compose -f deploy/docker-compose.yml --env-file deploy/.env build --pull` rồi `… up -d`; nâng cấp/quay lui: `deploy/upgrade.sh` (thêm `-f deploy/docker-compose.blueid-dev.yml` khi chạy với BlueID dev) — xem `docs/06-van-hanh.md`
