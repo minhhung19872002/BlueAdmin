@@ -1,15 +1,12 @@
 import { useState } from 'react';
-import { Alert, App, Button, Checkbox, Form, Radio, Select, Switch } from 'antd';
+import { Alert, App, Button, Checkbox, Form, Radio, Switch } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { useQueries } from '@tanstack/react-query';
-import { ApiError, http } from '../../api/client';
 import { useSetBlueIdPolicy } from '../../api/products';
-import { useGroups, type GroupDetail } from '../../api/groups';
 import { useKeptForm } from '../../components/KeptForm';
-import { pickerText } from '../../components/Loaded';
 import { resetMethods as methods, resetPolicyChange, type ResetPolicy as Policy } from '../../lib/settingsForms';
 import { useFollowSaved } from '../../lib/savedValues';
 import { useUnsaved } from '../../lib/unsavedForms';
+import { GroupIdsSelect } from './GroupIdsSelect';
 import { useSaveFailed } from './useSaveFailed';
 
 /** BlueID's self-service password reset policy (contract 1.25, B-20): who may reset their own password and how they prove it. */
@@ -26,23 +23,6 @@ export function SelfServiceResetForm({ policy, canEdit }: { policy: Policy; canE
   useUnsaved(dirty);
   const enabled = Form.useWatch('enabled', form) ?? initial.enabled;
   const appliesTo = Form.useWatch('appliesTo', form) ?? initial.appliesTo;
-  const [search, setSearch] = useState('');
-  const groups = useGroups('', search, null);
-  const [known, setKnown] = useState<Record<string, string>>({});
-  const found = groups.data?.groups.value ?? [];
-  // The policy holds ids only: ask for the names of its groups (at most 20) as the group's own page does.
-  const chosen = enabled && appliesTo === 'GROUPS' ? (initial.groupIds ?? []).slice(0, 20) : [];
-  const named = useQueries({
-    queries: chosen.map((id) => ({ queryKey: ['group', id], queryFn: ({ signal }: { signal: AbortSignal }) => http.get<GroupDetail>(`/api/groups/${encodeURIComponent(id)}`, signal) })),
-  });
-  const nameOf = (id: string): string => {
-    const name = known[id] ?? found.find((g) => g.id === id)?.displayName;
-    if (name) return name;
-    const q = named[chosen.indexOf(id)];
-    if (q?.data) return q.data.group.displayName;
-    if (q?.isPending) return t('app.loading');
-    return q?.error instanceof ApiError && q.error.status === 404 ? t('error.group_not_found') : id;
-  };
   const label = (key: string) => t(`settings.security.sspr.${key}`);
   return (
     <Form
@@ -75,19 +55,7 @@ export function SelfServiceResetForm({ policy, canEdit }: { policy: Policy; canE
           </Form.Item>
           {appliesTo === 'GROUPS' && (
             <Form.Item name="groupIds" label={label('groups')} rules={[{ required: true, type: 'array', min: 1, max: 20, message: label('groupsRule') }]}>
-              <Select
-                mode="multiple"
-                showSearch
-                aria-label={label('groups')}
-                filterOption={false}
-                onSearch={setSearch}
-                onChange={(ids: string[]) => setKnown((k) => ({ ...k, ...Object.fromEntries(found.filter((g) => ids.includes(g.id)).map((g) => [g.id, g.displayName])) }))}
-                loading={groups.isFetching}
-                notFoundContent={pickerText(t, groups, groups.data?.groups.ok)}
-                // Chosen groups are named here, not added to the list: Enter on the first option would take one out again.
-                labelRender={(l) => nameOf(String(l.value))}
-                options={found.map((g) => ({ value: g.id, label: g.displayName }))}
-              />
+              <GroupIdsSelect saved={initial.groupIds ?? []} label={label('groups')} />
             </Form.Item>
           )}
           <Form.Item name="emailMethods" label={label('emailMethods')} 

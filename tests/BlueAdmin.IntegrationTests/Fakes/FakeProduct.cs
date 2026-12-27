@@ -92,6 +92,9 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
     /// <summary>Sessions by address range (contract 10.4, groupBy=network) per tenant; only BlueChat groups by network.</summary>
     public ConcurrentDictionary<string, (string? Network, int Sessions, int Poor)[]> ExperienceByNetwork { get; } = new();
 
+    /// <summary>Survey answers (contract 10.5) per tenant: days ago, topic, promoters, passives, detractors. A tenant without an entry: 404.</summary>
+    public ConcurrentDictionary<string, (int DaysAgo, string? Topic, int Promoters, int Passives, int Detractors)[]> Nps { get; } = new();
+
     /// <summary>People with a mailbox, as mailboxUsage reports them (BlueMail only).</summary>
     public ConcurrentBag<string> Mailboxes { get; } = [];
 
@@ -683,6 +686,16 @@ public sealed class FakeProduct(FakeBlueId blueId, string key, string resource, 
                 }).ToList();
                 var columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "sessions", type = "int", label = "Sessions" }, new { key = "poorSessions", type = "int", label = "Poor sessions" } };
                 return Ok(new { name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, columns, rows, nextCursor = (string?)null }, ctx);
+            }
+            if (name == "nps")
+            {
+                if (!Nps.TryGetValue(tid!, out var answers)) return Fail(404, "report_not_found");
+                return Ok(new
+                {
+                    name, period, from = "", to = "", generatedAt = DateTimeOffset.UtcNow, nextCursor = (string?)null,
+                    columns = new object[] { new { key = "date", type = "date", label = "Date" }, new { key = "topic", type = "string", label = "Topic" }, new { key = "promoters", type = "int", label = "Promoters" }, new { key = "passives", type = "int", label = "Passives" }, new { key = "detractors", type = "int", label = "Detractors" } },
+                    rows = answers.Where(x => x.DaysAgo < days).Select(x => new { date = to.AddDays(-x.DaysAgo).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), topic = x.Topic, promoters = x.Promoters, passives = x.Passives, detractors = x.Detractors }),
+                }, ctx);
             }
             if (name == "adoption")
             {

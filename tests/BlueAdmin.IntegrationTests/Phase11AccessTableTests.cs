@@ -196,6 +196,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/health/directory-sync = SyncReaders
         GET /api/health/feedback = FeedbackReaders
         GET /api/health/feedback/export = FeedbackReaders
+        GET /api/health/feedback/nps = FeedbackReaders
         GET /api/health = HealthReaders
         GET /api/health/incidents/{id:guid} = HealthReaders
         PUT /api/health/incidents/{id:guid}/watch = HealthReaders
@@ -341,6 +342,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/reports/active-users/details.csv = ReportReaders
         GET /api/reports/adoption = ReportReaders
         GET /api/reports/adoption/history = ReportReaders
+        GET /api/reports/adoption/{category} = ReportReaders
         GET /api/reports/monthly-active-users = ReportReaders
         GET /api/reports/{product}/{name} = ReportReaders
         GET /api/reports/{product}/{name}.csv = ReportReaders
@@ -399,6 +401,7 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         POST /api/users/{id}/block = PeopleWriters + UA
         POST /api/users/{id}/unblock = PeopleWriters + UA
         POST /api/users/{id}/revoke-sessions = PasswordWriters + HD
+        POST /api/users/{id}/sign-in-info = PeopleWriters + UA
         POST /api/users/{id}/reset-mfa = PasswordWriters + HD
         POST /api/users/{id}/rename = PeopleWriters + UA
         POST /api/users/{id}/aliases = PeopleWriters + UA

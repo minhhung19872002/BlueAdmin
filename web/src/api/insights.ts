@@ -261,6 +261,39 @@ export const useAdoption = (period: string, groupId?: string) =>
     placeholderData: keepPreviousData,
   });
 
+export interface AdoptionGroup {
+  name: string;
+  people: number;
+  activeUsers: number;
+  percent: number;
+}
+
+export interface AdoptionBreakdown {
+  attribute: 'department' | 'office' | 'country';
+  groups: AdoptionGroup[];
+  hidden: number;
+}
+
+/** One category of the score (docs/11 M-271): by product, by days active, and by department, office or country. */
+export interface AdoptionCategoryDetails {
+  period: string;
+  category: string;
+  people: Source<number>;
+  activeUsers: number;
+  percent: number | null;
+  products: { product: string; name: string; data: Source<boolean>; measured: boolean; activeUsers: number; percent: number | null }[];
+  frequency: { from: number; to: number; people: number }[];
+  groups: Source<AdoptionBreakdown[]>;
+  tooManyPeople: boolean;
+}
+
+export const useAdoptionCategory = (category: string, period: string) =>
+  useQuery({
+    queryKey: ['adoption-category', category, period],
+    queryFn: ({ signal }) => http.get<AdoptionCategoryDetails>(`/api/reports/adoption/${encodeURIComponent(category)}?period=${period}`, signal),
+    placeholderData: keepPreviousData,
+  });
+
 /** One person's usage across the products (docs/11 M-268). */
 export interface UserUsage {
   period: string;

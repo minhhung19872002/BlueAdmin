@@ -7,6 +7,7 @@ import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { SettingsList, type Setting } from '../../components/SettingsList';
 import { OrgSettingsHeader } from './OrgSettingsHeader';
+import { ReleaseTrackForm } from './ReleaseTrackForm';
 import { Fact, Facts } from '../../components/Facts';
 import { ErrorView } from '../../components/Pages';
 import { BrandingForm, EditOrgModal } from './OrgForms';
@@ -158,6 +159,21 @@ export function OrgProfilePage() {
         </>
       ),
     },
+    ...(d!.releaseTrack
+      ? [
+          {
+            key: 'releaseTrack',
+            title: t('settings.release.title'),
+            description: t('settings.release.desc'),
+            content:
+              d!.releaseTrack.ok && d!.releaseTrack.value ? (
+                <ReleaseTrackForm policy={d!.releaseTrack.value} canEdit={!!d!.canEditReleaseTrack} />
+              ) : (
+                <SourceState result={d!.releaseTrack} systemName={t('systems.ID')} onRetry={() => void profile.refetch()} />
+              ),
+          },
+        ]
+      : []),
     {
       key: 'sender',
       title: t('settings.sender.title'),

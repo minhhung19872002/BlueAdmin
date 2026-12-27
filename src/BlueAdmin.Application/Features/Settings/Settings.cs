@@ -90,6 +90,8 @@ public static class BlueIdPolicies
         ["profile-fields"] = new HashSet<string>(StringComparer.Ordinal) { "pronouns", "namePronunciation" },
         // Contract 1.52 (B-44): what a person's card shows in the Blue apps, in order; null is BlueID's usual list.
         ["profile-card"] = new HashSet<string>(StringComparer.Ordinal) { "fields" },
+        // Contract 1.83 (B-60): who gets new features of the Blue apps early.
+        ["release-track"] = new HashSet<string>(StringComparer.Ordinal) { "track", "groupIds" },
     };
 }
 
@@ -202,7 +204,9 @@ public sealed record OrgProfileDto(
     bool ConcealNames,
     bool CanEdit,
     bool AdoptionScore = true,
-    string? TilesVersion = null);
+    string? TilesVersion = null,
+    SourceDto<JsonElement>? ReleaseTrack = null,
+    bool CanEditReleaseTrack = false);
 
 public sealed record GetOrgProfile : IRequest<OrgProfileDto>;
 
@@ -215,13 +219,17 @@ public sealed class GetOrgProfileHandler(IBlueIdDirectory directory, IBlueIdAdmi
         var settings = api ? SourceDto.From(Systems.BlueId, await blueIdAdmin.GetTenantSettingsAsync(ct)) : SourceDto.Awaiting<TenantSettings>(Systems.BlueId, "B-02");
         var branding = api ? SourceDto.From(Systems.BlueId, await blueIdAdmin.GetBrandingAsync(ct)) : SourceDto.Awaiting<TenantBranding>(Systems.BlueId, "B-02");
         var prefs = await db.OrgPrefs.AsNoTracking().FirstOrDefaultAsync(o => o.TenantId == admin.TenantId, ct) ?? new OrgPrefs();
+        var track = api ? SourceDto.From(Systems.BlueId, await blueIdAdmin.GetPolicyAsync("release-track", ct)) : SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-02");
+        // A BlueID before contract 1.83 does not have it.
+        if (track.State is nameof(SourceState.NotFound) or nameof(SourceState.Unsupported)) track = SourceDto.Awaiting<JsonElement>(Systems.BlueId, "B-60");
         // Name, address, contact and branding are BlueID's, through /admin/v1 (contract 1.23, B-03).
         var edit = api ? new Capability(admin.Has(Permission.OrgProfileWrite), null) : new Capability(false, "B-02");
         return new OrgProfileDto(SourceDto.From(Systems.BlueId, tenant), settings, branding, edit, edit,
             prefs.LauncherTiles.Select(t => new TileDto(t.Id, t.Name, t.Url, t.Description, t.IconUrl)).ToList(),
             prefs.ReportPrivacy.ConcealNames,
             admin.Has(Permission.OrgProfileWrite),
-            prefs.ReportPrivacy.AdoptionScore, Versions.Of(prefs.LauncherTiles));
+            prefs.ReportPrivacy.AdoptionScore, Versions.Of(prefs.LauncherTiles), track,
+            api && admin.Has(Permission.SecuritySettingsWrite));
     }
 }
 

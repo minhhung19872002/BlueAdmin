@@ -276,6 +276,17 @@ public sealed class UsersController(ISender mediator) : ControllerBase
         return await mediator.Send(new ResetUserPassword(id, string.IsNullOrEmpty(body.Password) ? null : body.Password, body.MustChange), ct);
     }
 
+    public sealed record SignInInfoBody(IReadOnlyList<string>? Emails);
+
+    /// <summary>Emails the user name and the sign-in address, never a password (docs/11 M-063).</summary>
+    [HttpPost("{id}/sign-in-info")]
+    [RequirePermission(Permission.UsersWrite, UnitScoped = true)]
+    public async Task<IActionResult> SendSignInInfo(string id, [FromBody] SignInInfoBody body, CancellationToken ct)
+    {
+        await mediator.Send(new SendSignInInfo(id, body.Emails), ct);
+        return NoContent();
+    }
+
     public sealed record LicenseBody(string Sku, IReadOnlyList<string>? DisabledPlans = null);
 
     public sealed record LicensePlansBody(IReadOnlyList<string> DisabledPlans);

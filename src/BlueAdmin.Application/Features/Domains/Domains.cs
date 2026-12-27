@@ -172,13 +172,15 @@ public sealed class GetDnsRecordsHandler(IBlueIdDirectory directory, IBlueIdAdmi
 
 // ---------- setup guide (spec 6.6) ----------
 
-public sealed record SetupStep(string Key, string State, string? Request, string? Url, string? Detail);
+/// <param name="Group">Where the page lists it: <c>start</c>, <c>security</c> or <c>organization</c>.</param>
+public sealed record SetupStep(string Key, string State, string? Request, string? Url, string? Detail, string Group = "start");
 
 public sealed record SetupGuideDto(IReadOnlyList<SetupStep> Steps, int Done, int Total);
 
 public sealed record GetSetupGuide : IRequest<SetupGuideDto>;
 
-/// <summary>Steps computed live from the sources (no stored checklist): own domain, DNS of each product, users, MFA for everyone, mail migration.</summary>
+/// <summary>Steps computed live from the sources (no stored checklist): own domain, DNS of each product, users, mail migration, how people
+/// sign in, and what the organization shows of itself (docs/11 M-245).</summary>
 public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdmin, IProductAdmin products, ISender mediator) : IRequestHandler<GetSetupGuide, SetupGuideDto>
 {
     public async Task<SetupGuideDto> Handle(GetSetupGuide request, CancellationToken ct)
@@ -209,19 +211,6 @@ public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IBlueIdAdmi
             ? new SetupStep("users", (users.Value!.Count ?? users.Value.Items.Count) > 1 ? "Done" : "Todo", null, "/users", null)
             : new SetupStep("users", users.State.ToString(), users.Reason, "/users", null));
 
-        // docs/11 M-245: "Turn on multifactor authentication" — done when the tenant MFA policy requires it (contract 1.23, policies/mfa).
-        if (blueIdAdmin.AdminApiEnabled)
-        {
-            var mfa = await blueIdAdmin.GetPolicyAsync("mfa", ct);
-            steps.Add(mfa.IsOk
-                ? new SetupStep("mfa", mfa.Value.TryGetProperty("required", out var required) && required.ValueKind == System.Text.Json.JsonValueKind.True ? "Done" : "Todo", null, "/settings/security", null)
-                : new SetupStep("mfa", mfa.State.ToString(), mfa.Reason, "/settings/security", null));
-        }
-        else
-        {
-            steps.Add(new SetupStep("mfa", "AwaitingBlueId", "B-02", "/settings/security", null));
-        }
-
         var mail = products.Products.FirstOrDefault(p => p.Key == Systems.Mail);
         if (mail is not null)
         {
@@ -229,7 +218,36 @@ public sealed class GetSetupGuideHandler(IBlueIdDirectory directory, IBlueIdAdmi
             var import = links.Value?.FirstOrDefault(l => l.Key == "import")?.Url;
             steps.Add(new SetupStep("migrateMail", links.IsOk ? (import is null ? "NotOffered" : "Optional") : links.State.ToString(), null, import ?? mail.AdminCenterUrl, mail.Name));
         }
+        await AddBlueIdStepsAsync(steps, ct);
         return new SetupGuideDto(steps, steps.Count(s => s.State == "Done"), steps.Count);
+    }
+
+    /// <summary>What BlueID's admin API tells (contract 1.23): the policies, who the global administrators are, the look and the contact.</summary>
+    private async Task AddBlueIdStepsAsync(List<SetupStep> steps, CancellationToken ct)
+    {
+        const string security = "security", organization = "organization";
+        var api = blueIdAdmin.AdminApiEnabled;
+        SetupStep Step<T>(string key, string url, string group, SourceResult<T>? source, Func<T, bool> done, Func<T, string?>? detail = null) => source switch
+        {
+            null => new SetupStep(key, "AwaitingBlueId", "B-02", url, null, group),
+            { IsOk: true } => new SetupStep(key, done(source.Value!) ? "Done" : "Todo", null, url, detail?.Invoke(source.Value!), group),
+            _ => new SetupStep(key, source.State.ToString(), source.Reason, url, null, group),
+        };
+        static bool On(System.Text.Json.JsonElement policy, string field) => policy.TryGetProperty(field, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.True;
+        static int GlobalAdmins(IReadOnlyList<AdminRoleAssignment> all) => all.Where(a => a.Role == Security.AdminRoles.GlobalAdmin && a.OrgUnitId is null).Select(a => a.UserId ?? a.UserPrincipalName).Distinct().Count();
+
+        var mfa = api ? blueIdAdmin.GetPolicyAsync("mfa", ct) : null;
+        var reset = api ? blueIdAdmin.GetPolicyAsync("self-service-reset", ct) : null;
+        var admins = api ? blueIdAdmin.ListAdminRoleAssignmentsAsync(ct) : null;
+        var branding = api ? blueIdAdmin.GetBrandingAsync(ct) : null;
+        var tenant = api ? blueIdAdmin.GetTenantSettingsAsync(ct) : null;
+        steps.Add(Step("mfa", "/settings/security?setting=defaultMfa", security, mfa is null ? null : await mfa, p => On(p, "required")));
+        steps.Add(Step("selfServiceReset", "/settings/security?setting=selfServiceReset", security, reset is null ? null : await reset, p => On(p, "enabled")));
+        // One person who loses the phone or leaves must not lock the organization out.
+        steps.Add(Step("secondAdmin", "/roles", security, admins is null ? null : await admins, a => GlobalAdmins(a) >= 2,
+            a => GlobalAdmins(a).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        steps.Add(Step("branding", "/settings/profile?setting=branding", organization, branding is null ? null : await branding, b => b.HasLogo));
+        steps.Add(Step("contact", "/settings/profile?setting=organization", organization, tenant is null ? null : await tenant, s => !string.IsNullOrWhiteSpace(s.Profile?.TechnicalContactEmail)));
     }
 }
 

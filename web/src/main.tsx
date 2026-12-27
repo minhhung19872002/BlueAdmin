@@ -5,6 +5,9 @@ import './styles.css';
 import { App } from './app/App';
 import { watchPartNames } from './lib/listboxNames';
 import { registerServiceWorker } from './components/InstallApp';
+import { letTabLeaveMultiSelects } from './lib/tabInMultiSelect';
+
+letTabLeaveMultiSelects();
 
 watchPartNames();
 registerServiceWorker();

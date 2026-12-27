@@ -177,6 +177,14 @@ export function AdoptionPage() {
                           {t("adoption.notMeasured")}
                         </Typography.Text>
                       )}
+                      {/* The details are of the whole organization, not of a chosen group. */}
+                      {!groupId && c.measured && (
+                        <div>
+                          <Link to={`/reports/adoption/${c.key}?period=${period}`} aria-label={t("adoption.detail.openFor", { category: t(`adoption.cat.${c.key}`) })}>
+                            {t("adoption.detail.open")}
+                          </Link>
+                        </div>
+                      )}
                     </Card>
                   </Col>
                 ))}

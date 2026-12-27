@@ -27,6 +27,7 @@ import { Fact, Facts } from "../../components/Facts";
 import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { FeedbackSummary } from "./FeedbackSummary";
+import { NpsInsights } from "./NpsInsights";
 
 const kindColor = {
   PROBLEM: "error",
@@ -174,6 +175,7 @@ export function ProductFeedbackPage() {
             />
           ),
         )}
+      {insights && <NpsInsights days={days} product={product} />}
       {insights && !feedback.isError && <FeedbackSummary rows={rows} loading={feedback.isFetching} />}
       {moreError && (
         <Alert type="error" showIcon className="ba-gap" title={moreError} />

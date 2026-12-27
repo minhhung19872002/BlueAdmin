@@ -207,8 +207,14 @@ public sealed class Phase4BillingDomainsTests(BlueAdminFixture fx)
         steps["users"].GetProperty("state").GetString().Should().Be("Done");
         steps.Should().ContainKey("migrateMail");
         steps["mfa"].GetProperty("state").GetString().Should().Be("Todo", "the fake tenant does not require MFA");
-        steps["mfa"].GetProperty("url").GetString().Should().Be("/settings/security");
-        guide.GetProperty("total").GetInt32().Should().Be(5);
+        steps["mfa"].GetProperty("url").GetString().Should().Be("/settings/security?setting=defaultMfa");
+        steps["selfServiceReset"].GetProperty("state").GetString().Should().Be("Done", "BlueID allows it unless the organization turned it off");
+        steps["secondAdmin"].GetProperty("group").GetString().Should().Be("security");
+        var admins = int.Parse(steps["secondAdmin"].GetProperty("detail").GetString()!, System.Globalization.CultureInfo.InvariantCulture);
+        steps["secondAdmin"].GetProperty("state").GetString().Should().Be(admins >= 2 ? "Done" : "Todo");
+        steps["branding"].GetProperty("group").GetString().Should().Be("organization");
+        steps.Should().ContainKey("contact");
+        guide.GetProperty("total").GetInt32().Should().Be(9);
 
         // docs/11 M-245: the MFA step is done once the tenant policy requires a second step.
         fx.BlueId.Policies[BlueAdminFixture.TenantA + "/mfa"] = new System.Text.Json.Nodes.JsonObject { ["required"] = true, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30 };

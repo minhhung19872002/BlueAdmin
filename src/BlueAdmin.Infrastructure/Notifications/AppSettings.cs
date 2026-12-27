@@ -12,5 +12,6 @@ public sealed class AppSettings(IOptions<BlueAdminOptions> options) : IAppSettin
     public int SensitiveMaxAgeSeconds => options.Value.BlueId.SensitiveMaxAgeSeconds;
     public string? PlatformAdminUrl => options.Value.PlatformAdminUrl;
     public string? BlueIdAdminUrl => options.Value.BlueId.AdminUrl;
+    public string SignInUrl => options.Value.BlueId.Issuer;
     public string Value => options.Value.PublicUrl;
 }

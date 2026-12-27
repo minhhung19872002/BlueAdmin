@@ -428,6 +428,7 @@ export function useUserMutations() {
   };
   return {
     create: useMutation({ mutationFn: (body: unknown) => http.post<CreateUserResult>('/api/users', body), onSuccess: () => refresh() }),
+    sendSignInInfo: useMutation({ mutationFn: (v: { id: string; emails: string[] }) => http.post<void>(`/api/users/${encodeURIComponent(v.id)}/sign-in-info`, { emails: v.emails }) }),
     update: useMutation({
       mutationFn: (v: { id: string; etag: string; changes: Record<string, string | number | null> }) => http.patch<UserDetail>(`/api/users/${encodeURIComponent(v.id)}`, v.changes, v.etag),
       onSuccess: (d) => {

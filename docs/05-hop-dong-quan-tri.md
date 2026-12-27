@@ -300,6 +300,14 @@ Rẻ, dùng sau khi gán/gỡ giấy phép để biết **đã có tác dụng**
 `PATCH` (kèm `If-Match`, mục 3.4) nhận thân phẳng `{ "allowExternalSenders"?: bool, "contacts"?: [mã liên hệ] }`; `contacts` thay cả danh sách, tối đa 500.
 `whoCanPost` là `MEMBERS`/`MANAGERS` thì người ngoài vẫn bị từ chối. `otherExternalMembers` chỉ đọc. Sản phẩm không giữ nhóm → `404 group_not_found`.
 
+**Nhóm cộng tác (thêm 2026-12-27, tuỳ chọn, MAIL, CHAT, DRIVE; BlueID 1.84, B-59).** Cùng đường `GET /blueadmin/v1/groups/{id}`, mỗi sản phẩm trả phần của mình:
+
+- Mọi sản phẩm: `id`, `collaboration` (`bool`, chỉ đọc), `state` ∈ `PENDING` (đang mở), `PROVISIONED`, `CLOSED` (nhóm đã xoá, dữ liệu còn giữ), `url` (nơi người dùng mở phần đó: hộp thư chung,
+  phòng chat, site; `null` khi chưa mở được).
+- MAIL thêm `copyToMembers` (`bool` hoặc `null`; gửi bản sao thư và lịch của nhóm cho thành viên, mặc định `false`): `PATCH` được với nhóm cộng tác, `null` và không sửa được với loại nhóm khác.
+- DRIVE thêm `siteId`, `storageUsed` (byte).
+- Sản phẩm chưa biết nhóm → `404 group_not_found`: BlueAdmin hiện "chưa tạo". Số liệu theo kỳ không nằm ở đây mà ở báo cáo 10.6.
+
 ## 6. Nghỉ việc
 
 ### 6.1. `GET /blueadmin/v1/users/{sub}/offboarding` — khai các bước
@@ -467,7 +475,7 @@ dụng** của BlueAdmin cho tenant (mục 2; việc nền không có người �
 ```
 
 - `kind` ∈ `DAILY` (một dòng mỗi ngày, cột đầu `date`), `PER_USER` (một dòng mỗi người, có cột `type = user`), `PER_SITE` (cột
-  `type = site`: `{ "id", "displayName", "url" }`).
+  `type = site`: `{ "id", "displayName", "url" }`), `PER_GROUP` (thêm 2026-12-27; cột `type = group`: `{ "id": "<id nhóm BlueID>", "displayName" }`).
 - `chart: true` — cột số BlueAdmin vẽ biểu đồ.
 - Tên báo cáo chung BlueAdmin gộp (mục 6.9 của đặc tả): **PHẢI** có `activeUsers` (`DAILY`, cột `date`, `activeUsers`) ở mọi sản phẩm;
   BlueMail `mailActivity`, `mailboxUsage`; BlueChat `chatActivity`, `meetingActivity`; BlueDrive `storagePerUser`, `storagePerSite`,
@@ -482,7 +490,7 @@ dụng** của BlueAdmin cho tenant (mục 2; việc nền không có người �
 
 - Ngày theo **UTC**, `to` = hôm qua (ngày đã đủ số liệu). Số liệu có độ trễ thì ghi `dataLatencyHours`.
 - Cột `user`: `{ "id": "<sub>", "displayName", "userPrincipalName" }`. **Ẩn tên** (quyền riêng tư báo cáo) do BlueAdmin làm: nó thay cột
-  `user`/`site` bằng mã giả ổn định theo tenant. Sản phẩm không phải làm, nhưng **KHÔNG ĐƯỢC** đặt tên người vào cột không phải `user`.
+  `user`/`site`/`group` bằng mã giả ổn định theo tenant. Sản phẩm không phải làm, nhưng **KHÔNG ĐƯỢC** đặt tên người vào cột không phải `user`.
 - `Accept: text/csv` → CSV UTF-8 có BOM, dòng đầu là `label` của cột, cột `user` thành `userPrincipalName`. Không phân trang (toàn bộ
   kỳ), tối đa 1 000 000 dòng.
 - Kỳ không hỗ trợ → `400 period_unsupported`; tên lạ → `404 report_not_found`.
@@ -519,6 +527,40 @@ theo ngưỡng của sản phẩm, vd. mất gói > 5 %, độ trễ khứ hồi
 - **`&groupBy=network`** (thêm 2026-12-24, tuỳ chọn): thêm cột `network` (`string`, dải `/24` IPv4 hoặc `/48` IPv6 của địa chỉ ra Internet), mỗi ngày
   có thể nhiều dòng. `network` = `null` khi không biết dải **hoặc dải chỉ có một người dùng trong kỳ** (tránh nhận ra mạng nhà). Sản phẩm không chia được thì trả
   `400 group_by_unsupported`. BlueAdmin ghép dải với địa chỉ ra Internet của văn phòng (Health › Network connectivity).
+
+### 10.5. Báo cáo `nps` — khảo sát mức sẵn lòng giới thiệu (thêm 2026-12-27, tuỳ chọn)
+
+Cho thẻ Insights của trang Góp ý về sản phẩm (docs/11 M-290, như Health › Product feedback › NPS survey insights). **Sản phẩm** hỏi người dùng
+"Bạn có muốn giới thiệu … không?" (0–10) và giữ câu trả lời; BlueAdmin chỉ đọc số đã gộp. Báo cáo `DAILY` tên `nps`, kỳ `D7`, `D30`, `D90`, như 10.2:
+
+| Cột | Kiểu | Nghĩa |
+|---|---|---|
+| `date` | `date` | Ngày trả lời, UTC |
+| `topic` | `string` hoặc `null` | Phần của ứng dụng câu trả lời nói tới, theo ngôn ngữ của `Accept-Language`; `null` khi không gắn chủ đề |
+| `promoters`, `passives`, `detractors` | `int` | Số người trả lời 9–10, 7–8, 0–6 |
+
+- Mỗi ngày có thể nhiều dòng (mỗi chủ đề một dòng); một câu trả lời nằm ở **đúng một** dòng. Ngày không có câu trả lời thì bỏ qua.
+- Một người NÊN được hỏi không quá một lần mỗi 90 ngày ở một sản phẩm, đóng câu hỏi được, và không bị hỏi trong 14 ngày đầu dùng.
+- Lời bình kèm câu trả lời đi qua 11.1 như góp ý thường, không nằm ở đây. Báo cáo không có tên hay `sub`.
+- Tổ chức tắt khảo sát bằng một trường `bool` trong cài đặt của sản phẩm (mục 9), khoá đề nghị `npsSurvey`.
+- BlueAdmin cộng các sản phẩm, điểm = (`promoters` − `detractors`) / tổng × 100, và **không hiện điểm hay cơ cấu khi dưới 10 câu trả lời**.
+- Chưa có khảo sát → `404 report_not_found`.
+
+### 10.6. Báo cáo `groupActivity` — hoạt động của nhóm cộng tác (thêm 2026-12-27, tuỳ chọn)
+
+Cho báo cáo hoạt động nhóm (docs/11 M-260, như Reports › Usage › Microsoft 365 Groups activity). Báo cáo `PER_GROUP` tên `groupActivity`, kỳ `D7`, `D30`, `D90`, `D180`, như 10.2
+(phân trang). Cột `group`, rồi các cột sản phẩm đo được:
+
+| Cột | Kiểu | Nghĩa | Sản phẩm |
+|---|---|---|---|
+| `lastActivityDate` | `date` hoặc `null` | Ngày cuối có hoạt động trong kỳ, UTC | tất cả |
+| `mailReceived` | `int` | Thư hộp thư chung nhận trong kỳ | MAIL |
+| `channelMessages`, `activeUsers` | `int` | Tin nhắn trong phòng của nhóm; số người đã đăng | CHAT |
+| `files`, `activeFiles` | `int` | Số tệp đang có; số tệp được xem, sửa hoặc chia sẻ trong kỳ | DRIVE |
+| `storageUsed` | `bytes` | Dung lượng site của nhóm | DRIVE |
+
+- Một dòng cho mỗi nhóm cộng tác sản phẩm đã mở phần của mình, kể cả nhóm không hoạt động (số 0). Không có nhóm loại khác, không có nhóm đã xoá.
+- BlueAdmin ghép các sản phẩm theo `group.id`; tên, chủ và số thành viên lấy từ BlueID. Chưa có → `404 report_not_found`.
 
 ## 11. `GET /blueadmin/v1/audit` — nhật ký cho trang tìm nhật ký gộp
 
@@ -670,3 +712,5 @@ Danh sách, thêm, sửa, xoá site: P-DRIVE-12 (`docs/yeu-cau/P-drive.md`). Ph�
 | 1.0 (mở rộng) | 2026-12-25 | 10.3: cột tuỳ chọn `lastActivityDate` trong báo cáo `adoption` |
 | 1.0 (làm rõ) | 2026-12-26 | Ghi lại theo câu trả lời của BlueChat và BlueDrive: 3.1 danh sách lỗi mở đầu bằng mã chung, 3.3 `null` = không khai và `required` cho `enum`, 4 việc của cả tổ chức mở `deepLink`, 5.1 `404` cho người BlueID có, 6.2 tên tham số theo vị trí bước, 11 `actor` lạ. Không đổi nghĩa gì sẵn có |
 | 1.0 (mở rộng) | 2026-12-26 | Thêm 12.1: site đã xoá (`GET /sites?status=deleted`) và khôi phục (`POST /sites/{id}/restore`). Tuỳ chọn, chỉ DRIVE; không đổi nghĩa gì sẵn có |
+| 1.0 (mở rộng) | 2026-12-27 | 10.5: báo cáo `nps`, khảo sát mức sẵn lòng giới thiệu (P-MAIL-28, P-CHAT-25, P-DRIVE-25, P-OFFICE-19). Tuỳ chọn |
+| 1.0 (mở rộng) | 2026-12-27 | 5.4: phần của nhóm cộng tác ở MAIL, CHAT, DRIVE; 10.6: báo cáo `groupActivity` (`PER_GROUP`). Tuỳ chọn; không đổi nghĩa gì sẵn có |

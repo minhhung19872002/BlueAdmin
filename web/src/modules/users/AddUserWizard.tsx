@@ -16,6 +16,7 @@ import { Loaded, pickerText } from '../../components/Loaded';
 import { reasonText } from '../../lib/reasonText';
 import { useDiscardGuard } from '../../lib/useDiscardGuard';
 import { countryCode, countryCodePattern, followName, joinedName, localPartPattern } from '../../lib/userForm';
+import { SignInInfoDialog } from './SignInInfoDialog';
 import { ProvisioningList } from './ProvisioningList';
 
 interface Basics {
@@ -66,6 +67,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
   const [result, setResult] = useState<CreateUserResult>();
   // Done page of the Microsoft 365 admin center (docs/11 M-063): print the details, save the choices as a template, add another person.
   const [templateName, setTemplateName] = useState<string | null>(null);
+  const [sendingInfo, setSendingInfo] = useState(false);
   // An admin of some organizational units adds people there only; licenses and roles are given for the whole organization (docs/11 M-146).
   const inUnits = !can(me, 'UsersWrite');
   const units = useUserUnits(inUnits);
@@ -471,6 +473,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
               )}
               <Space wrap className="ba-no-print">
                 <Button onClick={() => window.print()}>{t('users.wizard.print')}</Button>
+                <Button onClick={() => setSendingInfo(true)}>{t('users.signInInfo.open')}</Button>
                 {!inUnits && <Button onClick={() => setTemplateName('')}>{t('users.wizard.saveTemplate')}</Button>}
                 <Button onClick={addAnother}>{t('users.wizard.addAnother')}</Button>
                 <Button onClick={() => onOpenUser(result.user.id)}>{t('users.openUser')}</Button>
@@ -483,6 +486,7 @@ export function AddUserWizard({ me, onClose, onOpenUser, template }: { me: Me; o
         />
       )}
       </WizardFrame>
+      {sendingInfo && result && <SignInInfoDialog user={result.user} onClose={() => setSendingInfo(false)} />}
       <Modal
         open={templateName !== null}
         title={t('users.wizard.saveTemplate')}

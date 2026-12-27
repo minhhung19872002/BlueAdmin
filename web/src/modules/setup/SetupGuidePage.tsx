@@ -12,6 +12,8 @@ import { fold } from '../../lib/settingsSearch';
 
 type Show = 'all' | 'todo' | 'done' | 'favorites';
 
+const groups = ['start', 'security', 'organization'] as const;
+
 const stateColor: Record<string, string> = { Done: 'success', Todo: 'processing', Blocked: 'default', Optional: 'default' };
 
 /** Setup guide computed live from the sources (spec 6.6). */
@@ -80,12 +82,22 @@ export function SetupGuidePage() {
           onSearch={setSearch}
         />
       </div>
+      {/* One list per group; one empty list while loading or when nothing matches. */}
+      {(steps.length === 0 ? groups.slice(0, 1) : groups.filter((g) => steps.some((s) => (s.group ?? 'start') === g))).map((g) => (
       <List
+        key={g}
+        header={
+          steps.length > 0 && (
+            <Typography.Title level={2} className="ba-h3">
+              {t(`setup.group.${g}`)}
+            </Typography.Title>
+          )
+        }
         loading={guide.isFetching}
         className="ba-gap"
         bordered
         locale={{ emptyText: t(show === 'favorites' && favorites.length === 0 ? 'setup.filter.noFavorites' : 'setup.filter.none') }}
-        dataSource={steps}
+        dataSource={steps.filter((s) => (s.group ?? 'start') === g)}
         renderItem={(s) => {
           const external = !!s.url && /^https?:/.test(s.url);
           const favorite = favorites.includes(s.key);
@@ -135,6 +147,7 @@ export function SetupGuidePage() {
           );
         }}
       />
+      ))}
     </div>
   );
 }

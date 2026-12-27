@@ -579,6 +579,9 @@
     "filter_name_invalid": "Give the filter a name of up to 64 characters",
     "source_invalid": "Choose a source from the list",
     "too_many_filters": "Your organization already has 50 saved filters. Delete one first.",
+    "adoption_category_unknown": "This category isn't part of the adoption score.",
+    "release_track_invalid": "Choose one of the release options.",
+    "release_track_groups_invalid": "Choose 1 to 20 groups of your organization.",
     "adoption_score_off": "The adoption score is turned off for your organization. An admin who can edit the organization profile turns it on under Settings › Organization profile › Report privacy.",
     "no_ownerless_groups": "Every group has an owner",
     "ownerless_scan_limit": "No group without an owner was found among the first 5,000 groups; the others were not checked.",
@@ -839,6 +842,14 @@
     "BILLING": "Payment provider"
   },
   "users": {
+    "signInInfo": {
+      "open": "Email sign-in info",
+      "title": "Email sign-in info of {{name}}",
+      "help": "Sends the user name and the sign-in address, for example to the person's private address or their manager.",
+      "noPassword": "The password isn't in the email. Give it to the person yourself, in person or by phone.",
+      "send": "Send",
+      "sent": "The sign-in info was sent"
+    },
     "cut": "Only the first {{count}} people are shown. Use the search or the filters to find the others.",
     "blockTitle": "Block sign-in for {{name}}?",
     "blockBody": "This person can't sign in to any product until you unblock them. Their mail, files and licenses stay.",
@@ -1791,6 +1802,11 @@
     }
   },
   "setup": {
+    "group": {
+      "start": "Get started",
+      "security": "Sign-in and security",
+      "organization": "Your organization"
+    },
     "progress": "{{done}} of {{total}}",
     "open": "Open",
     "state": {
@@ -1803,6 +1819,22 @@
       "AwaitingBlueId": "Waiting for BlueID"
     },
     "step": {
+      "selfServiceReset": {
+        "title": "Let people reset their own password",
+        "help": "People who forget their password get a new one themselves, without calling the helpdesk."
+      },
+      "secondAdmin": {
+        "title": "Have a second global administrator",
+        "help": "Global administrators now: {{detail}}. With two, the organization isn't locked out when one can't sign in."
+      },
+      "branding": {
+        "title": "Add your logo",
+        "help": "People see it on the sign-in page and in the Blue apps, and know they are in the right place."
+      },
+      "contact": {
+        "title": "Add a technical contact",
+        "help": "The person to write to about your organization's service."
+      },
       "domain": {
         "title": "Use your own domain",
         "help": "Verified default domain: {{detail}}"
@@ -1882,6 +1914,16 @@
     }
   },
   "settings": {
+    "release": {
+      "title": "Release preferences",
+      "desc": "Who gets new features of the Blue apps before the others.",
+      "track": "New features go to",
+      "STANDARD": "Everyone at the standard time",
+      "TARGETED_ALL": "Everyone in the organization early",
+      "TARGETED_SELECTED": "People in the groups I choose early",
+      "groups": "Groups that get new features early",
+      "note": "Each app decides which features open early. A change can take a few minutes to reach the apps."
+    },
     "security": {
       "passwordPolicy": "Password policy",
       "defaultMfa": "Multifactor authentication by default",
@@ -2179,6 +2221,10 @@
     "services": "Service status"
   },
   "email": {
+    "signInInfo": {
+      "subject": "Your {{userName}} account is ready",
+      "body": "Hello {{name}},\n\nAn account was made for you.\n\nUser name: {{userName}}\nSign in at: {{link}}\n\nFor your safety the password isn't in this email. {{from}} will give it to you another way.\n\nIf you didn't expect this, you can ignore it."
+    },
     "incident": {
       "subject": "[BlueAdmin] {{status}}: {{title}}",
       "body": "{{title}}\n\nStatus: {{status}}\n\n{{impact}}\n\n{{update}}\n\nDetails: {{link}}\n\nYou get this email because you asked for incident notices in BlueAdmin."
@@ -2797,6 +2843,7 @@
       "policy.self-service-reset.update": "Updated self-service password reset",
       "policy.guest-invitations.update": "Updated guest invitation settings",
       "policy.profile-fields.update": "Updated pronouns and name pronunciation settings",
+      "policy.release-track.update": "Updated release preferences",
       "policy.profile-card.update": "Updated the profile card",
       "policy.support-access.update": "Updated support session approval",
       "policy.license-auto-claim.update": "Updated the auto-claim policy",
@@ -2851,6 +2898,7 @@
       "user.signin.block": "Blocked a user's sign-in",
       "user.signin.unblock": "Unblocked a user's sign-in",
       "user.photo.set": "Changed a user's photo",
+      "user.signInInfo.send": "Emailed a user's sign-in info",
       "user.photo.remove": "Removed a user's photo",
       "user.filter.create": "Saved a user filter",
       "user.filter.update": "Updated a user filter",
@@ -3756,7 +3804,56 @@
     "install": "Install the admin app",
     "offline": "You are offline. What you see may be out of date; changes need a connection."
   },
+  "nps": {
+    "title": "Would people recommend it?",
+    "help": "From the survey the apps show now and then: \"How likely are you to recommend this app?\", 0 to 10. The score is the share who answer 9 or 10 minus the share who answer 0 to 6, from −100 to +100. It shows from {{count}} answers.",
+    "score": "Net promoter score",
+    "responses": "Answers",
+    "promoters": "Promoters (9–10)",
+    "passives": "Passive (7–8)",
+    "detractors": "Detractors (0–6)",
+    "tooFew": "Too few answers",
+    "notProvided": "No app runs this survey yet.",
+    "byProduct": "Score by app",
+    "byWeek": "Score by week",
+    "byTopic": "Score by topic",
+    "week": "Week",
+    "topic": "Topic"
+  },
   "adoption": {
+    "detail": {
+      "open": "View details",
+      "openFor": "View details: {{category}}",
+      "insight": "Primary insight",
+      "share": "Share of enabled members",
+      "ofPeople": "{{active}} of {{total}} enabled members were active in the period.",
+      "trend": "Trend",
+      "trendHelp": "The share of people on the days an administrator opened the adoption score, for the last 180 days.",
+      "byProduct": "By app",
+      "byProductHelp": "People active in each app. A person who used two apps is counted in both rows, and once in the total.",
+      "product": "App",
+      "activePeople": "Active people",
+      "notMeasured": "Not measured",
+      "frequency": "How often",
+      "frequencyHelp": "People by the number of days they were active in the period. For a person seen by several apps, the highest number counts.",
+      "daysActive": "Days active",
+      "range": "{{from}}–{{to}}",
+      "groups": "By group",
+      "groupsHelp": "The share of people in each department, office or country, from their profiles in BlueID. Groups with fewer than 10 people are not shown, to protect their privacy.",
+      "groupBy": "Group by",
+      "by": {
+        "department": "Department",
+        "office": "Office",
+        "country": "Country or region"
+      },
+      "members": "Enabled members",
+      "noGroups": "No group with 10 people or more. Fill in the profiles of your people to see groups here.",
+      "hidden": "Groups not shown because they are too small: {{count}}",
+      "tooManyPeople": "Your organization has too many people for this breakdown.",
+      "impact": "How can I impact my score?",
+      "goingWell": "Most people already do this. Keep sharing tips with those who have just joined.",
+      "message": "Create an organizational message"
+    },
     "experience": {
       "title": "Technology experience: connection quality",
       "help": "Calls, meetings and live co-editing sessions the products measured in the period, and how many had good quality (little packet loss or delay, no dropped connection). It is not part of the adoption score.",

@@ -141,6 +141,14 @@ export interface OrgProfile {
   concealNames: boolean;
   canEdit: boolean;
   adoptionScore: boolean;
+  releaseTrack?: Source<ReleaseTrack> | null;
+  canEditReleaseTrack?: boolean;
+}
+
+/** Who gets new features of the Blue apps early (BlueID contract 1.83). */
+export interface ReleaseTrack {
+  track: 'STANDARD' | 'TARGETED_ALL' | 'TARGETED_SELECTED';
+  groupIds: string[];
 }
 
 const enc = encodeURIComponent;
@@ -175,7 +183,7 @@ export function useSetBlueIdPolicy() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { kind: string; values: Record<string, unknown> }) => http.put<Record<string, unknown>>(`/api/settings/security/blueid/${enc(v.kind)}`, { values: v.values }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['security'] }),
+    onSuccess: (_, v) => void qc.invalidateQueries({ queryKey: [v.kind === 'release-track' ? 'org-profile' : 'security'] }),
   });
 }
 

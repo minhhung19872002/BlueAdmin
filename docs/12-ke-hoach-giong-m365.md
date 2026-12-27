@@ -11,9 +11,9 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 
 - [x] M-203: thêm add-in bằng địa chỉ manifest. Máy chủ BlueAdmin tải tệp (chỉ https, chặn địa chỉ nội bộ, giới hạn dung lượng) rồi gửi nội dung như hiện nay; hợp đồng 9.2 không đổi.
 - [x] M-188: đính kèm tệp vào lời nhắc; bảng theo dõi các yêu cầu đã chuyển lên kỹ thuật.
-- [ ] M-271: đối chiếu lại từng trang chi tiết của Adoption Score, bổ sung phần dữ liệu hiện có cho phép.
-- [ ] M-245: đối chiếu lại trang Setup, thêm các bước tính được từ nguồn hiện có.
-- [ ] M-063: gửi thông tin đăng nhập qua thư, **không kèm mật khẩu**.
+- [x] M-271: đối chiếu lại từng trang chi tiết của Adoption Score, bổ sung phần dữ liệu hiện có cho phép.
+- [x] M-245: đối chiếu lại trang Setup, thêm các bước tính được từ nguồn hiện có.
+- [x] M-063: gửi thông tin đăng nhập qua thư, **không kèm mật khẩu**.
 - [ ] M-020: vá phần ngôn ngữ chưa kiểm (thư gửi đi, bước sau của trình hướng dẫn, khoá đệm thiếu ngôn ngữ), rồi thêm ngôn ngữ theo danh sách Hung chọn (3.554 chuỗi mỗi ngôn ngữ).
 - [ ] Khác biệt nhỏ ghi ở `BAN-GIAO-CLOUD.md`: bộ chọn kỳ báo cáo, trình tự thêm tên miền.
 
@@ -23,7 +23,7 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 - [ ] M-261: BlueOffice tách số liệu web, máy tính, di động (P-OFFICE-16).
 - [ ] M-273, M-274: BlueOffice hiện thông điệp (P-OFFICE-17); BlueMail đã làm (P-MAIL-25), cần thử cùng nhau.
 - [ ] M-238: thử đầu cuối ô ứng dụng với BlueOffice (P-OFFICE-14).
-- [ ] M-290: khảo sát NPS. BlueAdmin viết hợp đồng, trang tạo khảo sát và trang kết quả; sản phẩm hiện câu hỏi cho người dùng (yêu cầu mới).
+- [ ] M-290: khảo sát NPS. Hợp đồng 10.5 và phần kết quả ở BlueAdmin đã xong; chờ sản phẩm hỏi người dùng (P-MAIL-28, P-CHAT-25, P-DRIVE-25, P-OFFICE-19).
 - [ ] M-271, phần sức khoẻ thiết bị: chưa sản phẩm nào có số liệu này.
 
 ## Đợt 3 — 30 mục "Cố ý khác"
@@ -35,7 +35,7 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 | Không có "nhóm Microsoft 365" (nhóm có hộp thư, tệp, chat chung) | M-104, 119, 131, 260 | 4 | Được, nhưng cần BlueID, BlueMail, BlueChat, BlueDrive cùng làm |
 | BlueID chỉ gán vai trò quản trị cho người | M-111, 138 | 2 | Được nếu BlueID đổi quyết định D56 của họ |
 | Quan hệ đối tác để đợt sau (D16) | M-206, 207, 208 | 3 | Được, cần BlueID có quyền uỷ thác giữa các tổ chức |
-| Mọi tổ chức nhận bản mới cùng lúc | M-239 | 1 | Được, cần từng sản phẩm bật tính năng theo tổ chức |
+| Mọi tổ chức nhận bản mới cùng lúc | M-239 | 1 | Trang cài đặt đã xong (2026-12-27); chờ từng sản phẩm đọc kênh phát hành |
 | Không có chợ ứng dụng bên thứ ba | M-155, 157, 172 | 3 | Chỉ khi mở chợ ứng dụng |
 | Không quản lý thiết bị, không có bộ cài trên máy | M-094, 219, 295 | 3 | Chỉ khi có sản phẩm quản lý thiết bị |
 | Không bán tên miền (D16) | M-191, 196 | 2 | Chỉ khi hợp tác với nhà đăng ký tên miền |

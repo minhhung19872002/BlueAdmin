@@ -30,6 +30,11 @@ public sealed class HealthController(ISender mediator) : ControllerBase
         [FromQuery] string? service, [FromQuery] string? cursor, CancellationToken ct) =>
         mediator.Send(new GetProductFeedback(from, to, kind, service, cursor), ct);
 
+    /// <summary>The products' "how likely are you to recommend" surveys (docs/11 M-290, contract 10.5).</summary>
+    [HttpGet("feedback/nps")]
+    [RequirePermission(Permission.FeedbackRead)]
+    public Task<NpsDto> Nps([FromQuery] string period = "D30", [FromQuery] string? service = null, CancellationToken ct = default) => mediator.Send(new GetNps(period, service), ct);
+
     [HttpGet("feedback/export")]
     [RequirePermission(Permission.FeedbackRead)]
     public async Task<IActionResult> ExportFeedback([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? kind, [FromQuery] string? service, CancellationToken ct)

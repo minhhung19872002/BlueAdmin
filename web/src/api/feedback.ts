@@ -66,6 +66,30 @@ export function useProductFeedback(days: number, kind: string | null, service: s
   });
 }
 
+/** With too few answers only `responses` is told. */
+export interface NpsResult {
+  responses: number;
+  promoters: number | null;
+  passives: number | null;
+  detractors: number | null;
+  score: number | null;
+}
+
+/** The survey "How likely are you to recommend …?" (contract 10.5). */
+export interface Nps {
+  total: NpsResult;
+  products: { product: string; name: string; data: Source<boolean>; result: NpsResult | null }[];
+  weeks: { from: string; to: string; result: NpsResult }[];
+  topics: { topic: string; name: string; result: NpsResult }[];
+  minResponses: number;
+}
+
+export const useNps = (days: number, service: string | null) =>
+  useQuery({
+    queryKey: ["nps", days, service],
+    queryFn: ({ signal }) => http.get<Nps>(`/api/health/feedback/nps?period=D${days}${service ? `&service=${service}` : ""}`, signal),
+  });
+
 /** The next page of one product, over the same period as the first answer. */
 export const moreFeedback = (
   days: number,

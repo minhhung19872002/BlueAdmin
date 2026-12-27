@@ -149,6 +149,9 @@ public interface IAppSettings
 
     /// <summary>BlueID's tenant admin portal, listed among the specialist admin centers (spec 6.11).</summary>
     string? BlueIdAdminUrl { get; }
+
+    /// <summary>Where people sign in: BlueID's own address, which leads to its sign-in page.</summary>
+    string SignInUrl { get; }
 }
 
 /// <summary>Emails the admins who asked for incident notices (spec 6.8) when an incident affecting their tenant opens, changes or ends.</summary>

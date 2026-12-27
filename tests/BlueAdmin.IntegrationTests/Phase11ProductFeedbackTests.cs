@@ -10,6 +10,43 @@ namespace BlueAdmin.IntegrationTests;
 public sealed class Phase11ProductFeedbackTests(BlueAdminFixture fx)
 {
     [Fact]
+    public async Task Survey_scores_are_added_up_and_too_few_answers_give_no_score()
+    {
+        // docs/11 M-290, contract 10.5.
+        var tid = BlueAdminFixture.TenantA;
+        fx.Mail.Nps[tid] = [(0, "search", 6, 2, 2), (1, "calendar", 1, 0, 3), (20, null, 8, 1, 1), (60, "search", 100, 0, 0)];
+        fx.Chat.Nps[tid] = [(2, "calls", 0, 0, 10)];
+        try
+        {
+            using var a = await fx.SignInAsync(fx.BlueId.Data.AddUser(tid, "nps-" + Guid.NewGuid().ToString("N")[..6] + "@acme.test", "Nps reader", "GLOBAL_ADMIN"));
+            (await a.GetAsync("/api/health/feedback/nps?period=D180")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await a.GetAsync("/api/health/feedback/nps?service=NONE")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var d = await a.GetJsonAsync<JsonElement>("/api/health/feedback/nps?period=D30");
+            d.GetProperty("total").GetProperty("responses").GetInt32().Should().Be(34);
+            d.GetProperty("total").GetProperty("score").GetInt32().Should().Be(-3, "15 promote and 16 detract of 34");
+            var products = d.GetProperty("products").EnumerateArray().ToDictionary(p => p.GetProperty("product").GetString()!);
+            products["MAIL"].GetProperty("result").GetProperty("score").GetInt32().Should().Be(38, "15 promote, 6 detract of 24");
+            products["CHAT"].GetProperty("result").GetProperty("score").GetInt32().Should().Be(-100);
+            products["DRIVE"].GetProperty("data").GetProperty("code").GetString().Should().Be("report_not_found");
+            products["DRIVE"].GetProperty("result").ValueKind.Should().Be(JsonValueKind.Null);
+            var weeks = d.GetProperty("weeks").EnumerateArray().ToList();
+            weeks.Should().HaveCount(4);
+            weeks[^1].GetProperty("result").GetProperty("responses").GetInt32().Should().Be(24);
+            var topics = d.GetProperty("topics").EnumerateArray().ToList();
+            topics.Select(t => t.GetProperty("topic").GetString()).Should().Equal("calls", "search", "calendar");
+            var few = topics[^1].GetProperty("result");
+            few.GetProperty("responses").GetInt32().Should().Be(4);
+            few.GetProperty("score").ValueKind.Should().Be(JsonValueKind.Null);
+            few.GetProperty("detractors").ValueKind.Should().Be(JsonValueKind.Null, "four people are too few to say how they answered");
+        }
+        finally
+        {
+            fx.Mail.Nps.TryRemove(tid, out _);
+            fx.Chat.Nps.TryRemove(tid, out _);
+        }
+    }
+
+    [Fact]
     public async Task Merges_feedback_newest_first_and_hides_who_sent_it_unless_they_allowed_contact()
     {
         var tid = BlueAdminFixture.TenantA;

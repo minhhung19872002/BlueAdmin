@@ -33,7 +33,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
     /// <summary>Route parameters that are names of the product, not ids of anybody's data.</summary>
     private static readonly string[] NamesOnly =
     [
-        "GET /api/reports/{product}/{name}", "GET /api/reports/{product}/{name}.csv",
+        "GET /api/reports/{product}/{name}", "GET /api/reports/{product}/{name}.csv", "GET /api/reports/adoption/{category}",
         "GET /api/settings/services/{product}", "PATCH /api/settings/services/{product}", "PUT /api/settings/security/blueid/{kind}",
         "PUT /api/settings/profile/branding/{kind}", "DELETE /api/settings/profile/branding/{kind}",
     ];
@@ -306,6 +306,7 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
             new("POST /api/users/{id}/reset-mfa", u + "/reset-mfa"),
             new("POST /api/users/{id}/reset-password", u + "/reset-password", new { mustChange = true }),
             new("POST /api/users/{id}/revoke-sessions", u + "/revoke-sessions"),
+            new("POST /api/users/{id}/sign-in-info", u + "/sign-in-info", new { emails = new[] { "someone@" + o.Domain } }),
             new("POST /api/users/{id}/block", u + "/block"),
             new("POST /api/users/{id}/unblock", u + "/unblock"),
             new("DELETE /api/users/{id}/photo", u + "/photo"),

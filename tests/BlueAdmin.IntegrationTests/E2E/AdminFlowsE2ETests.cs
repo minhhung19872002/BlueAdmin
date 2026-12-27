@@ -1580,6 +1580,15 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         (await printed.Locator("button", new() { HasText = "Add another user" }).IsVisibleAsync()).Should().BeFalse("buttons are not printed");
         await page.EmulateMediaAsync(new() { Media = Media.Screen });
 
+        // "Email the sign-in info": the user name and the address, never the password.
+        await wizard.GetByRole(AriaRole.Button, new() { Name = "Email sign-in info" }).ClickAsync();
+        var info = page.GetByRole(AriaRole.Dialog, new() { Name = $"Email sign-in info of From {tag}" });
+        await info.GetByLabel("Email addresses").FillAsync(tag + "@home.example");
+        await page.Keyboard.PressAsync("Enter");
+        await AssertAccessibleAsync(page, $"email sign-in info {width}x{height}");
+        await info.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+        await page.GetByText("The sign-in info was sent").WaitForAsync(new() { Timeout = 20_000 });
+
         await wizard.GetByRole(AriaRole.Button, new() { Name = "Save as template" }).ClickAsync();
         var save = page.GetByRole(AriaRole.Dialog, new() { Name = "Save as template" });
         await save.GetByLabel("Template name").FillAsync("Again " + tag);
@@ -3410,6 +3419,17 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
             await page.GetByText(new System.Text.RegularExpressions.Regex("^\\d+ of 400 points$")).WaitForAsync();
             if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-adoption-history.png"), FullPage = true });
             await AssertAccessibleAsync(page, $"adoption {width}x{height}");
+            // docs/11 M-271: the details of a category, for the same period, and back by the trail.
+            await page.GetByRole(AriaRole.Link, new() { Name = "View details: Communication" }).ClickAsync();
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Communication", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
+            page.Url.Should().EndWith("/reports/adoption/communication?period=D7");
+            foreach (var section in new[] { "Primary insight", "Trend", "By app", "How often", "By group", "How can I impact my score?" })
+                await page.GetByRole(AriaRole.Heading, new() { Name = section, Level = 2 }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("Office", new() { Exact = true }).ClickAsync();
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-adoption-category.png"), FullPage = true });
+            await AssertAccessibleAsync(page, $"adoption category {width}x{height}");
+            await page.GetByRole(AriaRole.Navigation, new() { Name = "Breadcrumb" }).GetByRole(AriaRole.Link, new() { Name = "Adoption score" }).ClickAsync();
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Adoption score", Level = 1 }).WaitForAsync(new() { Timeout = 20_000 });
             await page.GetByText("Actions", new() { Exact = true }).ClickAsync();
             var action = page.GetByRole(AriaRole.Heading, new() { NameRegex = new System.Text.RegularExpressions.Regex("^Raise ") }).First;
             await action.Or(page.GetByText("Nothing to do.", new() { Exact = false })).First.WaitForAsync(new() { Timeout = 20_000 });
@@ -3418,6 +3438,43 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         }
         finally
         {
+            await page.Context.CloseAsync();
+        }
+    }
+
+    /// <summary>docs/11 M-239 and M-290: release preferences for chosen groups, and the survey scores on the feedback insights.</summary>
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Sets_release_preferences_and_reads_survey_scores(int width, int height)
+    {
+        var tid = Infrastructure.BlueAdminFixture.TenantA;
+        var group = fx.BlueId.Data.AddGroup(tid, "Early " + Guid.NewGuid().ToString("N")[..6]);
+        fx.Mail.Nps[tid] = [(1, "Search", 12, 3, 5), (9, "Calendar", 2, 1, 1)];
+        var page = await fx.SignInAsync(fx.BlueId.Data.AddUser(tid, $"release{width}-{Guid.NewGuid().ToString("N")[..6]}@acme.test", "Release Admin", "GLOBAL_ADMIN"), width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/settings/profile?setting=releaseTrack");
+            await page.GetByLabel("People in the groups I choose early").ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Combobox, new() { Name = "Groups that get new features early" }).FillAsync(group.DisplayName);
+            await page.GetByTitle(group.DisplayName).First.ClickAsync(new() { Timeout = 20_000 });
+            await page.Keyboard.PressAsync("Tab");
+            await AssertAccessibleAsync(page, $"release preferences {width}x{height}");
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } shots) await page.ScreenshotAsync(new() { Path = Path.Combine(shots, $"{width}x{height}-release.png") });
+            await page.RunAndWaitForResponseAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync(), r => r.Url.EndsWith("/release-track", StringComparison.Ordinal) && r.Ok);
+            fx.BlueId.Policies[tid + "/release-track"]["groupIds"]!.AsArray().Select(g => g!.GetValue<string>()).Should().Equal(group.Id);
+
+            await page.GotoAsync(fx.BaseUrl + "/health/feedback?tab=insights");
+            await page.GetByRole(AriaRole.Heading, new() { Name = "Would people recommend it?" }).WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Region, new() { Name = "Score by topic" }).GetByText("Too few answers").WaitForAsync(new() { Timeout = 20_000 });
+            await page.GetByText("+33", new() { Exact = true }).First.WaitForAsync();
+            if (Environment.GetEnvironmentVariable("BA_E2E_SHOTS") is { Length: > 0 } dir) await page.ScreenshotAsync(new() { Path = Path.Combine(dir, $"{width}x{height}-nps.png"), FullPage = true });
+            await AssertAccessibleAsync(page, $"survey scores {width}x{height}");
+        }
+        finally
+        {
+            fx.Mail.Nps.TryRemove(tid, out _);
+            fx.BlueId.Policies.TryRemove(tid + "/release-track", out _);
             await page.Context.CloseAsync();
         }
     }

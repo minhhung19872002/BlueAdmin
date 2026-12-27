@@ -10,9 +10,10 @@ export function PageTrail({ page }: { page?: NavItem }) {
   // Items with a page of their own, not a panel over the list, are the last step.
   const domain = useMatch('/setup/domains/:item')?.params.item;
   const service = useMatch('/settings/services/:item')?.params.item;
+  const category = useMatch('/reports/adoption/:item')?.params.item;
   if (!page || page.path === '/') return null;
   const name = t(`nav.${page.key}`);
-  const item = domain ?? (service && t(`systems.${service}`, { defaultValue: service }));
+  const item = domain ?? (service && t(`systems.${service}`, { defaultValue: service })) ?? (category && t(`adoption.cat.${category}`, { defaultValue: category }));
   return (
     <Breadcrumb
       aria-label={t('nav.trail')}

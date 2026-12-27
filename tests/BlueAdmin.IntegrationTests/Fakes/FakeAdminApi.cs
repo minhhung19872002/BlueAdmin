@@ -1201,6 +1201,8 @@ internal static class FakeAdminApi
             // Contract 1.52: null fields is BlueID's usual list.
             "license-requests" => new() { ["ownProcess"] = false, ["message"] = null, ["url"] = null },
             "profile-card" => new() { ["fields"] = null },
+            // Contract 1.83 default: nobody early.
+            "release-track" => new() { ["track"] = "STANDARD", ["groupIds"] = new System.Text.Json.Nodes.JsonArray() },
             "profile-fields" => new() { ["pronouns"] = false, ["namePronunciation"] = false },
             "guest-invitations" => new() { ["whoMayInvite"] = "ADMINS", ["ownersMayInvite"] = false, ["domainMode"] = "ALL", ["domains"] = new System.Text.Json.Nodes.JsonArray() },
             "self-service-reset" => new()
@@ -1210,7 +1212,7 @@ internal static class FakeAdminApi
             },
             _ => new() { ["required"] = false, ["emailOtpAllowed"] = true, ["rememberDeviceDays"] = 30, ["passkeyAttestation"] = "none", ["appPasswordsAllowed"] = false, ["allowedAaguids"] = new System.Text.Json.Nodes.JsonArray() },
         });
-        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations", "license-auto-claim", "profile-fields" })
+        foreach (var kind in new[] { "password", "mfa", "self-service-reset", "guest-invitations", "license-auto-claim", "profile-fields", "release-track" })
         {
             a.MapGet("/policies/" + kind, async (HttpContext ctx) =>
             {
@@ -1247,6 +1249,15 @@ internal static class FakeAdminApi
                         if (!resources.Add(resource)) return Fail(400, "policy_value_invalid", "rules");
                         rules[i]!["resource"] = resource;
                     }
+                }
+                if (kind == "release-track")
+                {
+                    // Contract 1.83: 1 to 20 groups of the tenant with the selected track, none with the others.
+                    var ids = body["groupIds"]?.AsArray().Select(g => g!.GetValue<string>()).ToList() ?? [];
+                    var chosen = body["track"]?.GetValue<string>();
+                    if (chosen is not ("STANDARD" or "TARGETED_ALL" or "TARGETED_SELECTED")) return Fail(400, "release_track_invalid", "track");
+                    if (chosen == "TARGETED_SELECTED" ? ids.Count is 0 or > 20 || ids.Any(g => !blueId.Data.Groups.TryGetValue(g, out var of) || of.TenantId != c.Tid) : ids.Count > 0)
+                        return Fail(400, "release_track_groups_invalid", "groupIds");
                 }
                 if (kind == "self-service-reset")
                 {

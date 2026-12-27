@@ -127,6 +127,8 @@ export interface SetupStep {
   request: string | null;
   url: string | null;
   detail: string | null;
+  /** Where the page lists it. */
+  group?: 'start' | 'security' | 'organization';
 }
 
 export const useBilling = () => useQuery({ queryKey: ['billing'], queryFn: ({ signal }) => http.get<Billing>('/api/billing', signal) });

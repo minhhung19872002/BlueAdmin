@@ -60,7 +60,7 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
         if (privacy is { AdoptionScore: false }) throw AppException.Conflict("adoption_score_off");
         var overviewTask = blueId.GetOverviewAsync(ct);
         var experienceTask = Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadExperienceAsync(p.Key, r.Period, ct))));
-        var perProduct = await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadAsync(p.Key, r.Period, ct))));
+        var perProduct = await Task.WhenAll(products.Products.Select(async p => (Product: p, Result: await ReadAsync(products, p.Key, r.Period, ct))));
         var overview = await overviewTask;
         var people = overview.Map(o => Math.Max(0, o.Members - o.Disabled));
         HashSet<string>? members = null;
@@ -84,7 +84,7 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
             foreach (var (user, cats) in result.Value.Active)
             {
                 if (members is not null && !members.Contains(user)) continue;
-                foreach (var c in cats) active[c].Add(user);
+                foreach (var c in cats.Keys) active[c].Add(user);
             }
         }
 
@@ -192,13 +192,14 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
     private static long Count(IReadOnlyDictionary<string, JsonElement> row, string key) =>
         row.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) && n > 0 ? n : 0;
 
-    private sealed record ProductAdoption(IReadOnlyList<string> Categories, IReadOnlyList<(string User, IReadOnlyList<string> Categories)> Active);
+    /// <param name="Active">Per person, the days active in each category; only days above zero.</param>
+    internal sealed record ProductAdoption(IReadOnlyList<string> Categories, IReadOnlyList<(string User, IReadOnlyDictionary<string, long> Days)> Active);
 
     /// <summary>All pages of the product's <c>adoption</c> report: the categories it measures (its columns) and who was active in each.</summary>
-    private async Task<SourceResult<ProductAdoption>> ReadAsync(string product, string period, CancellationToken ct)
+    internal static async Task<SourceResult<ProductAdoption>> ReadAsync(IProductAdmin products, string product, string period, CancellationToken ct)
     {
         List<string>? categories = null;
-        var activeUsers = new List<(string, IReadOnlyList<string>)>();
+        var activeUsers = new List<(string, IReadOnlyDictionary<string, long>)>();
         string? cursor = null;
         var pages = 0;
         do
@@ -209,7 +210,7 @@ public sealed class GetAdoptionHandler(IProductAdmin products, IBlueIdAdmin blue
             foreach (var row in page.Value!.Rows)
             {
                 if (!row.TryGetValue("user", out var u) || u.ValueKind != JsonValueKind.Object || !u.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String) continue;
-                var did = categories.Where(c => row.TryGetValue(c, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) && n > 0).ToList();
+                var did = categories.Select(c => (Key: c, Days: Count(row, c))).Where(c => c.Days > 0).ToDictionary(c => c.Key, c => c.Days, StringComparer.Ordinal);
                 if (did.Count > 0) activeUsers.Add((id.GetString()!, did));
             }
             cursor = page.Value.NextCursor;

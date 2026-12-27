@@ -42,6 +42,57 @@ public sealed class Phase11AdoptionTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task A_category_shows_products_frequency_and_groups_of_ten_or_more()
+    {
+        // docs/11 M-271. A department under ten people is left out, only counted.
+        var tid = BlueAdminFixture.TenantA;
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        string large = "Sales " + tag, small = "Legal " + tag;
+        var sales = Enumerable.Range(0, 10).Select(i => fx.BlueId.Data.AddUser(tid, $"sales{i}-{tag}@acme.test", $"Sales {i} {tag}")).ToList();
+        var legal = Enumerable.Range(0, 9).Select(i => fx.BlueId.Data.AddUser(tid, $"legal{i}-{tag}@acme.test", $"Legal {i} {tag}")).ToList();
+        foreach (var u in sales) u.Department = large;
+        sales[9].Department = large.ToUpperInvariant();
+        foreach (var u in legal) u.Department = small;
+        var reader = fx.BlueId.Data.AddUser(tid, $"category-reader{tag}@acme.test", "Category Reader", "GLOBAL_ADMIN");
+        fx.Mail.Adoption[tid] = (["communication"], new() { [sales[0].Id] = new() { ["communication"] = 2 }, [sales[1].Id] = new() { ["communication"] = 5 }, [legal[0].Id] = new() { ["communication"] = 1 } });
+        fx.Chat.Adoption[tid] = (["communication", "meetings"], new() { [sales[0].Id] = new() { ["communication"] = 20 }, [sales[2].Id] = new() { ["meetings"] = 3 } });
+        try
+        {
+            using var a = await fx.SignInAsync(reader);
+            (await a.GetAsync("/api/reports/adoption/ai?period=D30")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await a.GetAsync("/api/reports/adoption/communication?period=D90")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var d = await a.GetJsonAsync<JsonElement>("/api/reports/adoption/communication?period=D30");
+            d.GetProperty("activeUsers").GetInt32().Should().Be(3, "a person two products saw counts once");
+            var products = d.GetProperty("products").EnumerateArray().ToDictionary(p => p.GetProperty("product").GetString()!);
+            products["MAIL"].GetProperty("activeUsers").GetInt32().Should().Be(3);
+            products["CHAT"].GetProperty("activeUsers").GetInt32().Should().Be(1);
+            products["DRIVE"].GetProperty("measured").GetBoolean().Should().BeFalse();
+            products["DRIVE"].GetProperty("percent").ValueKind.Should().Be(JsonValueKind.Null, "not measured is not zero");
+            d.GetProperty("frequency").EnumerateArray().Select(f => f.GetProperty("people").GetInt32()).Should().Equal(1, 1, 0, 1);
+
+            var departments = d.GetProperty("groups").GetProperty("value").EnumerateArray().Single(g => g.GetProperty("attribute").GetString() == "department");
+            var group = departments.GetProperty("groups").EnumerateArray().Single(g => g.GetProperty("name").GetString()!.Equals(large, StringComparison.OrdinalIgnoreCase));
+            group.GetProperty("people").GetInt32().Should().Be(10, "the same department in other letters is one group");
+            group.GetProperty("activeUsers").GetInt32().Should().Be(2);
+            group.GetProperty("percent").GetDouble().Should().Be(20);
+            departments.GetProperty("hidden").GetInt32().Should().BeGreaterThanOrEqualTo(1);
+            var raw = d.GetRawText();
+            raw.Should().NotContain(small, "nine people are too few to show");
+            raw.Should().NotContain(sales[0].Id).And.NotContain(sales[0].Upn);
+
+            var unmeasured = await a.GetJsonAsync<JsonElement>("/api/reports/adoption/contentCollaboration?period=D30");
+            unmeasured.GetProperty("percent").ValueKind.Should().Be(JsonValueKind.Null);
+            unmeasured.GetProperty("frequency").GetArrayLength().Should().Be(0);
+        }
+        finally
+        {
+            fx.Mail.Adoption.TryRemove(tid, out _);
+            fx.Chat.Adoption.TryRemove(tid, out _);
+            foreach (var u in sales.Concat(legal).Append(reader)) fx.BlueId.Data.Users.TryRemove(u.Id, out _);
+        }
+    }
+
+    [Fact]
     public async Task Turning_the_adoption_score_off_hides_its_page_and_stops_reading_it()
     {
         // docs/11 M-215: an organization may turn the adoption score off; the page leaves the navigation and the API refuses it.

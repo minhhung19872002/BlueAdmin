@@ -18,6 +18,26 @@ public sealed class Phase11AddUserRolesTests(BlueAdminFixture fx)
     private bool Exists(string name) => fx.BlueId.Data.Users.Values.Any(u => u.Upn == name + "@acme.test");
 
     [Fact]
+    public async Task Sign_in_info_goes_by_email_without_the_password()
+    {
+        // docs/11 M-063.
+        var tag = "info" + Guid.NewGuid().ToString("N")[..6];
+        using var admin = await fx.SignInAsync(fx.GlobalAdmin);
+        var made = await admin.SendAsync(HttpMethod.Post, "/api/users", Body(tag));
+        using var doc = JsonDocument.Parse(await made.Content.ReadAsStringAsync());
+        var password = doc.RootElement.GetProperty("password").GetString()!;
+        var id = doc.RootElement.GetProperty("user").GetProperty("id").GetString()!;
+        var path = $"/api/users/{id}/sign-in-info";
+        (await admin.SendAsync(HttpMethod.Post, path, new { emails = new[] { "not an address" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await admin.SendAsync(HttpMethod.Post, "/api/users/none/sign-in-info", new { emails = new[] { tag + "@home.example" } })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await admin.SendAsync(HttpMethod.Post, path, new { emails = new[] { tag + "@home.example" } })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var mail = fx.Emails.To(tag + "@home.example").Single();
+        mail.Body.Should().Contain(tag + "@acme.test").And.Contain(fx.BlueId.Issuer).And.NotContain(password).And.NotContain("{{");
+        mail.Subject.Should().Contain(tag + "@acme.test");
+        (await fx.AuditCountAsync("user.signInInfo.send", id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task A_new_person_gets_admin_roles_and_a_refusal_comes_before_the_account()
     {
         var tag = "role" + Guid.NewGuid().ToString("N")[..6];

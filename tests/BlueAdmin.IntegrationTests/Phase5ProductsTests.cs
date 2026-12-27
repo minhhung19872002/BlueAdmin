@@ -14,6 +14,31 @@ public sealed class Phase5ProductsTests(BlueAdminFixture fx)
     private static async Task<JsonElement> Json(HttpResponseMessage r) => JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
 
     [Fact]
+    public async Task Release_preferences_are_BlueIDs_and_take_groups_only_with_the_selected_track()
+    {
+        // docs/11 M-239, BlueID contract 1.83 (B-60).
+        const string path = "/api/settings/security/blueid/release-track";
+        var tid = BlueAdminFixture.TenantA;
+        var group = fx.BlueId.Data.AddGroup(tid, "Early " + Guid.NewGuid().ToString("N")[..6]);
+        using var b = await fx.SignInAsync(fx.GlobalAdmin);
+        try
+        {
+            async Task<JsonElement> Track() => (await b.GetJsonAsync<JsonElement>("/api/settings/profile")).GetProperty("releaseTrack").GetProperty("value");
+            (await Track()).GetProperty("track").GetString().Should().Be("STANDARD");
+            (await b.SendAsync(HttpMethod.Put, path, new { values = new { track = "TARGETED_SELECTED", groupIds = Array.Empty<string>() } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Put, path, new { values = new { track = "TARGETED_SELECTED", groupIds = new[] { group.Id } } })).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Track()).GetProperty("groupIds").EnumerateArray().Select(g => g.GetString()).Should().Equal(group.Id);
+            (await b.SendAsync(HttpMethod.Put, path, new { values = new { track = "TARGETED_ALL", groupIds = Array.Empty<string>() } })).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Track()).GetProperty("track").GetString().Should().Be("TARGETED_ALL");
+            (await fx.AuditCountAsync("policy.release-track.update", "release-track")).Should().BeGreaterThan(0);
+        }
+        finally
+        {
+            fx.BlueId.Policies.TryRemove(tid + "/release-track", out _);
+        }
+    }
+
+    [Fact]
     public async Task Product_card_is_read_and_edited_with_etag_and_a_broken_product_only_loses_its_card()
     {
         var u = fx.BlueId.Data.AddUser(BlueAdminFixture.TenantA, Unique("card") + "@acme.test", "Card User");

@@ -41,6 +41,7 @@ export function OrgSettingsHeader({ page }: { page: (typeof PAGES)[number] }) {
         ['settings.profile.tiles', 'tiles'],
         ['settings.profile.reportPrivacy', 'reportPrivacy'],
         ['settings.profile.adoptionScore', 'adoptionScore'],
+        ['settings.release.title', 'releaseTrack'],
         ['settings.sender.title', 'sender'],
       ]),
       ...at('nav.settings.apps', '/settings/apps', [['nav.settings.apps']]),

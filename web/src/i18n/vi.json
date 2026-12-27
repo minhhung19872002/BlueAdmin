@@ -579,6 +579,9 @@
     "filter_name_invalid": "Đặt tên bộ lọc, tối đa 64 ký tự",
     "source_invalid": "Chọn nguồn trong danh sách",
     "too_many_filters": "Tổ chức đã có 50 bộ lọc. Xoá bớt một bộ trước.",
+    "adoption_category_unknown": "Hạng mục này không có trong Điểm áp dụng.",
+    "release_track_invalid": "Chọn một trong các kênh phát hành.",
+    "release_track_groups_invalid": "Chọn từ 1 đến 20 nhóm của tổ chức.",
     "adoption_score_off": "Điểm áp dụng đang tắt cho tổ chức. Quản trị viên được sửa hồ sơ tổ chức bật lại ở Cài đặt › Hồ sơ tổ chức › Quyền riêng tư của báo cáo.",
     "no_ownerless_groups": "Nhóm nào cũng có chủ",
     "ownerless_scan_limit": "Không thấy nhóm nào thiếu chủ trong 5.000 nhóm đầu; các nhóm còn lại chưa được kiểm tra.",
@@ -839,6 +842,14 @@
     "BILLING": "Nhà cung cấp thanh toán"
   },
   "users": {
+    "signInInfo": {
+      "open": "Gửi thông tin đăng nhập",
+      "title": "Gửi thông tin đăng nhập của {{name}}",
+      "help": "Gửi tên đăng nhập và địa chỉ đăng nhập, chẳng hạn tới thư riêng của người đó hoặc người quản lý.",
+      "noPassword": "Thư không có mật khẩu. Hãy tự đưa mật khẩu cho người đó, trực tiếp hoặc qua điện thoại.",
+      "send": "Gửi",
+      "sent": "Đã gửi thông tin đăng nhập"
+    },
     "cut": "Chỉ hiện {{count}} người đầu tiên. Hãy tìm kiếm hoặc dùng bộ lọc để thấy những người còn lại.",
     "blockTitle": "Chặn đăng nhập của {{name}}?",
     "blockBody": "Người này không đăng nhập được vào sản phẩm nào cho tới khi bạn mở chặn. Thư, tệp và giấy phép vẫn giữ nguyên.",
@@ -1791,6 +1802,11 @@
     }
   },
   "setup": {
+    "group": {
+      "start": "Bắt đầu",
+      "security": "Đăng nhập và bảo mật",
+      "organization": "Tổ chức của bạn"
+    },
     "progress": "{{done}}/{{total}}",
     "open": "Mở",
     "state": {
@@ -1803,6 +1819,22 @@
       "AwaitingBlueId": "Đang chờ BlueID"
     },
     "step": {
+      "selfServiceReset": {
+        "title": "Cho mọi người tự đặt lại mật khẩu",
+        "help": "Người quên mật khẩu tự đặt mật khẩu mới, không cần gọi hỗ trợ."
+      },
+      "secondAdmin": {
+        "title": "Có quản trị viên toàn cục thứ hai",
+        "help": "Số quản trị viên toàn cục hiện có: {{detail}}. Có hai người thì tổ chức không bị khoá ngoài khi một người không đăng nhập được."
+      },
+      "branding": {
+        "title": "Thêm logo",
+        "help": "Mọi người thấy logo ở trang đăng nhập và trong các ứng dụng Blue, nên biết mình vào đúng chỗ."
+      },
+      "contact": {
+        "title": "Thêm người liên hệ kỹ thuật",
+        "help": "Người nhận liên hệ khi có việc về dịch vụ của tổ chức."
+      },
       "domain": {
         "title": "Dùng tên miền riêng",
         "help": "Tên miền mặc định đã xác minh: {{detail}}"
@@ -1882,6 +1914,16 @@
     }
   },
   "settings": {
+    "release": {
+      "title": "Kênh phát hành",
+      "desc": "Ai được dùng tính năng mới của các ứng dụng Blue sớm hơn người khác.",
+      "track": "Tính năng mới tới",
+      "STANDARD": "Mọi người, theo lịch thường",
+      "TARGETED_ALL": "Mọi người trong tổ chức, sớm",
+      "TARGETED_SELECTED": "Người trong các nhóm được chọn, sớm",
+      "groups": "Nhóm dùng tính năng mới sớm",
+      "note": "Mỗi ứng dụng tự quyết tính năng nào mở sớm. Thay đổi có thể mất vài phút mới tới các ứng dụng."
+    },
     "security": {
       "passwordPolicy": "Chính sách mật khẩu",
       "defaultMfa": "Xác thực nhiều yếu tố mặc định",
@@ -2179,6 +2221,10 @@
     "services": "Trạng thái dịch vụ"
   },
   "email": {
+    "signInInfo": {
+      "subject": "Tài khoản {{userName}} đã sẵn sàng",
+      "body": "Chào {{name}},\n\nBạn đã có tài khoản mới.\n\nTên đăng nhập: {{userName}}\nĐăng nhập tại: {{link}}\n\nĐể an toàn, thư này không có mật khẩu. {{from}} sẽ đưa mật khẩu cho bạn theo cách khác.\n\nNếu bạn không chờ thư này thì có thể bỏ qua."
+    },
     "incident": {
       "subject": "[BlueAdmin] {{status}}: {{title}}",
       "body": "{{title}}\n\nTrạng thái: {{status}}\n\n{{impact}}\n\n{{update}}\n\nChi tiết: {{link}}\n\nBạn nhận thư này vì đã đăng ký nhận tin sự cố trong BlueAdmin."
@@ -2797,6 +2843,7 @@
       "policy.self-service-reset.update": "Sửa cài đặt tự đặt lại mật khẩu",
       "policy.guest-invitations.update": "Sửa cài đặt mời khách",
       "policy.profile-fields.update": "Sửa cài đặt đại từ nhân xưng và cách đọc tên",
+      "policy.release-track.update": "Cập nhật kênh phát hành",
       "policy.profile-card.update": "Sửa thẻ hồ sơ",
       "policy.support-access.update": "Sửa cài đặt duyệt phiên hỗ trợ",
       "policy.license-auto-claim.update": "Sửa chính sách tự nhận giấy phép",
@@ -2851,6 +2898,7 @@
       "user.signin.block": "Chặn đăng nhập của người dùng",
       "user.signin.unblock": "Bỏ chặn đăng nhập của người dùng",
       "user.photo.set": "Đổi ảnh của người dùng",
+      "user.signInInfo.send": "Gửi thông tin đăng nhập của người dùng qua thư",
       "user.photo.remove": "Gỡ ảnh của người dùng",
       "user.filter.create": "Lưu bộ lọc người dùng",
       "user.filter.update": "Sửa bộ lọc người dùng",
@@ -3756,7 +3804,56 @@
     "install": "Cài ứng dụng quản trị",
     "offline": "Bạn đang ngoại tuyến. Thông tin có thể đã cũ; thay đổi cần có kết nối."
   },
+  "nps": {
+    "title": "Mọi người có muốn giới thiệu không?",
+    "help": "Lấy từ câu hỏi các ứng dụng thỉnh thoảng hiện: \"Bạn có muốn giới thiệu ứng dụng này không?\", từ 0 đến 10. Điểm là tỉ lệ người trả lời 9 hoặc 10 trừ tỉ lệ người trả lời 0 đến 6, từ −100 đến +100. Chỉ hiện khi có từ {{count}} câu trả lời.",
+    "score": "Điểm giới thiệu (NPS)",
+    "responses": "Câu trả lời",
+    "promoters": "Muốn giới thiệu (9–10)",
+    "passives": "Trung lập (7–8)",
+    "detractors": "Không muốn (0–6)",
+    "tooFew": "Quá ít câu trả lời",
+    "notProvided": "Chưa ứng dụng nào có khảo sát này.",
+    "byProduct": "Điểm theo ứng dụng",
+    "byWeek": "Điểm theo tuần",
+    "byTopic": "Điểm theo chủ đề",
+    "week": "Tuần",
+    "topic": "Chủ đề"
+  },
   "adoption": {
+    "detail": {
+      "open": "Xem chi tiết",
+      "openFor": "Xem chi tiết: {{category}}",
+      "insight": "Thông tin chính",
+      "share": "Tỉ lệ thành viên đang bật",
+      "ofPeople": "{{active}} trên {{total}} thành viên đang bật có hoạt động trong kỳ.",
+      "trend": "Xu hướng",
+      "trendHelp": "Tỉ lệ người có hoạt động ở những ngày có quản trị viên mở Điểm áp dụng, trong 180 ngày gần nhất.",
+      "byProduct": "Theo ứng dụng",
+      "byProductHelp": "Số người có hoạt động ở từng ứng dụng. Người dùng hai ứng dụng có mặt ở cả hai dòng và chỉ tính một lần trong tổng.",
+      "product": "Ứng dụng",
+      "activePeople": "Người có hoạt động",
+      "notMeasured": "Chưa đo",
+      "frequency": "Mức độ thường xuyên",
+      "frequencyHelp": "Số người theo số ngày có hoạt động trong kỳ. Nếu nhiều ứng dụng cùng ghi nhận một người thì lấy số ngày cao nhất.",
+      "daysActive": "Số ngày hoạt động",
+      "range": "{{from}}–{{to}}",
+      "groups": "Theo nhóm người",
+      "groupsHelp": "Tỉ lệ ở từng phòng ban, văn phòng hoặc quốc gia, theo hồ sơ trong BlueID. Nhóm dưới 10 người không hiện để giữ riêng tư.",
+      "groupBy": "Gộp theo",
+      "by": {
+        "department": "Phòng ban",
+        "office": "Văn phòng",
+        "country": "Quốc gia hoặc vùng"
+      },
+      "members": "Thành viên đang bật",
+      "noGroups": "Không có nhóm nào từ 10 người trở lên. Điền hồ sơ của mọi người để thấy các nhóm ở đây.",
+      "hidden": "Số nhóm không hiện vì quá ít người: {{count}}",
+      "tooManyPeople": "Tổ chức có quá nhiều người để chia nhóm.",
+      "impact": "Làm gì để tăng điểm?",
+      "goingWell": "Phần lớn mọi người đã làm việc này. Tiếp tục chia sẻ mẹo cho người mới vào.",
+      "message": "Tạo thông điệp tổ chức"
+    },
     "experience": {
       "title": "Trải nghiệm công nghệ: chất lượng kết nối",
       "help": "Cuộc gọi, cuộc họp và phiên cùng soạn trực tiếp các sản phẩm đo được trong kỳ, và bao nhiêu phiên có chất lượng tốt (ít mất gói, ít trễ, không rớt kết nối). Không tính vào điểm áp dụng.",
