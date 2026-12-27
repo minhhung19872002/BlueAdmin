@@ -31,8 +31,8 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 1. Shell / Home | 19 | 1 | 0 | 0 | 2 | 22 |
 | 2. Copilot và Agents | 0 | 0 | 0 | 0 | 29 | 29 |
 | 3. Users | 51 | 0 | 0 | 1 | 0 | 52 |
-| 4. Teams & groups | 29 | 4 | 0 | 0 | 0 | 33 |
-| 5. Roles | 9 | 1 | 0 | 0 | 1 | 11 |
+| 4. Teams & groups | 32 | 1 | 0 | 0 | 0 | 33 |
+| 5. Roles | 10 | 0 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
 | 7. Billing | 16 | 1 | 0 | 13 | 3 | 33 |
 | 8. Support | 4 | 0 | 0 | 1 | 1 | 6 |
@@ -41,10 +41,10 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 11. Settings › Org settings › Security & privacy | 6 | 0 | 0 | 0 | 0 | 6 |
 | 12. Settings › Org settings › Organization profile | 3 | 2 | 0 | 0 | 0 | 5 |
 | 13. Setup | 4 | 0 | 0 | 0 | 2 | 6 |
-| 14. Reports | 13 | 5 | 0 | 0 | 10 | 28 |
+| 14. Reports | 14 | 4 | 0 | 0 | 10 | 28 |
 | 15. Health | 14 | 1 | 0 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **193** | **20** | **0** | **20** | **70** | **303** |
+| **Tổng** | **198** | **15** | **0** | **20** | **70** | **303** |
 
 ## 1. Shell / Home
 
@@ -168,14 +168,14 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-104 | Teams & groups > Active teams & groups — Tab: Teams & Microsoft 365 groups | Một phần | Loại nhóm **Collaboration** (BlueID 1.84, B-59) ở tab riêng; thêm nhóm có thư, chủ, công khai/riêng tư, cho khách vào; thẻ **Apps** của nhóm mở hộp thư chung, không gian chat, site. E2E `Adds_a_collaboration_group_and_reads_its_apps_and_activity` (1366×768, 375×812). Còn thiếu: sản phẩm tạo phần của mình (P-MAIL-27, P-CHAT-24, P-DRIVE-24), đạt với BlueID dev thật (2026-12-27) nhưng bản đó chưa lên bản thật | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
+| M-104 | Teams & groups > Active teams & groups — Tab: Teams & Microsoft 365 groups | Có | Loại nhóm **Collaboration** (BlueID 1.84, B-59) ở tab riêng; thêm nhóm có thư, chủ, công khai/riêng tư, cho khách vào; thẻ **Apps** của nhóm mở hộp thư chung, không gian chat, site. E2E `Adds_a_collaboration_group_and_reads_its_apps_and_activity` (1366×768, 375×812). Đạt với bản dev thật của BlueID, BlueMail, BlueChat, BlueDrive (2026-12-27); các bản đó chưa lên bản thật | L/microsoft-365/admin/get-help-with-domains/remove-a-domain |
 | M-105 | Active teams & groups — Tab: Distribution list | Có | Tab Phân phối (A-022) | L/microsoft-365/admin/setup/create-distribution-lists |
 | M-106 | Active teams & groups — Tab: Security groups | Có | Tab Bảo mật (A-022) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-107 | Active teams & groups — Mail-enabled security group type | Có | Loại "Mail-enabled security" (A-020) | L/microsoft-365/admin/create-groups/compare-groups |
 | M-108 | Active teams & groups — Filter > Ownerless groups | Có | Công tắc "Only groups without an owner" ở Active teams & groups: BlueAdmin đọc chủ của từng nhóm theo loại và tìm kiếm, mỗi trang xét 500 nhóm, nút Tiếp xét các nhóm sau; `Ownerless_filter_lists_only_groups_nobody_owns` (2026-12-14) | L/microsoft-365/admin/create-groups/ownerless-groups-teams |
 | M-109 | Add Microsoft 365 group (wizard) — Basics → Owners → Members → Settings → Review → Create group | Có | Trình 5 bước: Cơ bản (loại, tên, mô tả, kiểu thành viên/luật) → Chủ nhóm → Thành viên (bỏ qua với nhóm động) → Cài đặt (địa chỉ thư, quyền riêng tư) → Xem lại; tạo nhóm ở BlueID rồi thêm từng chủ/thành viên qua API có kiểm toán; E2E `Creates_a_group_gives_it_a_licence_and_deletes_it` (2026-12-15); không tạo không gian BlueChat kèm (A-022) | L/microsoft-365/admin/create-groups/create-groups |
 | M-110 | Add a distribution list (wizard) — Set up the basics → Assign owners → Add members → Edit settings → Review and finish | Có | Tạo nhóm phân phối (A-020); cho người ngoài gửi thư ở thẻ Email của nhóm sau khi tạo (P-MAIL-22, 2026-12-26) | L/microsoft-365/admin/setup/create-distribution-lists |
-| M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Một phần | Nhóm bảo mật có thành viên chọn sẵn: công tắc **Admin roles** ở bước Settings của trình hướng dẫn (BlueID 1.86, B-57); chỉ quản trị viên toàn cục, không đổi lại được về sau. `Phase3GroupsRolesTests`, E2E `Makes_a_group_for_admin_roles_and_gives_it_one` (1366×768, 375×812). Đạt với BlueID dev thật (1.87, 2026-12-27, `RealBlueIdE2ETests.Release_track_collaboration_group_and_group_with_a_role_round_trip_at_BlueID`); BlueID 1.86 chưa lên bản thật | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
+| M-111 | Add a security group (wizard) — Basics → Edit settings ("Microsoft Entra roles can be assigned to the group") → Create group | Có | Nhóm bảo mật có thành viên chọn sẵn: công tắc **Admin roles** ở bước Settings của trình hướng dẫn (BlueID 1.86, B-57); chỉ quản trị viên toàn cục, không đổi lại được về sau. `Phase3GroupsRolesTests`, E2E `Makes_a_group_for_admin_roles_and_gives_it_one` (1366×768, 375×812). Đạt với BlueID dev thật (1.87, 2026-12-27, `RealBlueIdE2ETests.Release_track_collaboration_group_and_group_with_a_role_round_trip_at_BlueID`); BlueID 1.86 chưa lên bản thật | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
 | M-112 | Group pane > General tab — Edit name and description | Có | Sửa tên/mô tả (A-020) | L/microsoft-365/admin/create-groups/manage-groups |
 | M-113 | Group pane > General tab — Email addresses > Edit (primary + aliases) | Có | Đổi địa chỉ của nhóm có thư ở "Edit group" (`PATCH groups/{id}`, tên miền đã xác minh; 2026-12-22, `A_group_gets_another_address_on_a_verified_domain`, E2E `Changes_the_address_of_a_distribution_list`); địa chỉ phụ thêm/gỡ ở thẻ General › "Manage email addresses" (`POST/DELETE groups/{id}/aliases`, hợp đồng BlueID 1.44; 2026-12-23, `A_group_has_extra_addresses`, chạy thật với BlueID dev); BlueID trước 1.44 không trả `addresses` thì không hiện nút | L/microsoft-365/admin/create-groups/manage-groups |
 | M-114 | Group pane > General tab — Add owners | Có | Thêm chủ (A-020) | L/microsoft-365/admin/email/create-edit-or-delete-a-security-group |
@@ -183,7 +183,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-116 | Group pane > Membership tab — Owners > Add owners / X to remove | Có | Thêm/gỡ chủ (A-020) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
 | M-117 | Group pane > Membership tab — Members > Add members / X to remove | Có | Thêm/gỡ thành viên, gồm khách (A-020) | L/microsoft-365/admin/create-groups/add-or-remove-members-from-groups |
 | M-118 | Group pane > Members tab (DL/security) — View all and manage members > Add members / Remove members | Có | Thành viên là người, nhóm, hoặc liên hệ thư (thẻ Email của khung nhóm; P-MAIL-22, 2026-12-26, `Outside_senders_and_contacts_of_a_group_are_changed_at_BlueMail`) | L/microsoft-365/admin/email/add-user-or-contact-to-distribution-list |
-| M-119 | Group pane > Settings tab — Send copies of group conversations and events to group members | Một phần | Công tắc gửi bản sao thư và lịch của nhóm cho thành viên ở thẻ thư của nhóm; hiện khi BlueMail trả `copyToMembers`. `Phase11CollaborationGroupsTests`. Chờ BlueMail (P-MAIL-27) | L/microsoft-365/admin/create-groups/manage-groups |
+| M-119 | Group pane > Settings tab — Send copies of group conversations and events to group members | Có | Công tắc gửi bản sao thư và lịch của nhóm cho thành viên ở thẻ thư của nhóm; hiện khi BlueMail trả `copyToMembers`. `Phase11CollaborationGroupsTests`. Mail thử với bản dev, đạt (2026-12-27); chưa lên bản thật | L/microsoft-365/admin/create-groups/manage-groups |
 | M-120 | Group pane > Settings tab — Let people outside the organization email this group | Có | Khung nhóm › Email: cho người ngoài tổ chức gửi thư tới nhóm (P-MAIL-22, 2026-12-26) | L/microsoft-365/admin/create-groups/manage-groups |
 | M-121 | Teams & groups > Deleted groups — Restore group | Có | `/groups/deleted` (A-024, B-19) | L/microsoft-365/admin/create-groups/restore-deleted-group |
 | M-122 | Teams & groups > Shared mailboxes — + Add a shared mailbox | Có | `/groups/shared-mailboxes` (A-025) | L/microsoft-365/admin/email/create-a-shared-mailbox |
@@ -207,7 +207,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
 | M-137 | Roles > Role assignments — Tabs: Microsoft Entra ID, Exchange, Intune, Billing | Có | Tab nguồn BlueID / sản phẩm (A-031) | L/microsoft-365/admin/add-users/admin-roles-page |
-| M-138 | Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups | Một phần | Gán vai trò BlueID cho người hoặc nhóm (nhóm tạo riêng cho việc đó, BlueID 1.86, B-57), vai trò sản phẩm cho người hoặc nhóm; người có vai trò qua nhóm hiện "through …" và chỉ gỡ được ở nhóm. Phép thử như M-111. Đạt với BlueID dev thật (1.87, 2026-12-27, `RealBlueIdE2ETests.Release_track_collaboration_group_and_group_with_a_role_round_trip_at_BlueID`); BlueID 1.86 chưa lên bản thật | L/microsoft-365/admin/add-users/admin-roles-page |
+| M-138 | Roles > Role assignments — Role detail > Assigned tab > Add users / Add groups | Có | Gán vai trò BlueID cho người hoặc nhóm (nhóm tạo riêng cho việc đó, BlueID 1.86, B-57), vai trò sản phẩm cho người hoặc nhóm; người có vai trò qua nhóm hiện "through …" và chỉ gỡ được ở nhóm. Phép thử như M-111. Đạt với BlueID dev thật (1.87, 2026-12-27, `RealBlueIdE2ETests.Release_track_collaboration_group_and_group_with_a_role_round_trip_at_BlueID`); BlueID 1.86 chưa lên bản thật | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-139 | Roles > Role assignments — Compare roles (up to 3) | Có | Chọn tối đa 3 vai trò (ô chọn ở bảng vai trò BlueID) → **Compare roles**: bảng từng quyền BlueAdmin (`roles.permission`) × vai trò; E2E `Searches_roles_and_compares_up_to_three` (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-140 | Roles > Role assignments — Export admin list | Có | A-031 "Xuất danh sách quản trị" | L/microsoft-365/admin/add-users/admin-roles-page |
 | M-141 | Roles > Role assignments — Search / Filter | Có | Ô **Search roles** lọc cả vai trò BlueID và vai trò sản phẩm theo tên, mã, mô tả, sản phẩm (phía máy khách); cùng phép thử với M-139 (2026-12-15) | L/microsoft-365/admin/add-users/admin-roles-page |
@@ -374,7 +374,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-257 | Reports > Usage — Email activity | Có | BlueMail `mailActivity` (P-MAIL-07) | L/microsoft-365/admin/activity-reports/email-activity-ww |
 | M-258 | Reports > Usage — Email apps usage | Có | Báo cáo `emailApps` của BlueMail: số người theo ngày dùng web, IMAP, SMTP (P-MAIL-24, 2026-12-26); không có di động | L/microsoft-365/admin/activity-reports/email-apps-usage-ww |
 | M-259 | Reports > Usage — Mailbox usage | Có | BlueMail `mailboxUsage` (P-MAIL-07) | L/microsoft-365/admin/activity-reports/mailbox-usage |
-| M-260 | Reports > Usage — Microsoft 365 Groups activity | Một phần | Reports › Usage › **Groups activity**: thư, tin nhắn, tệp, dung lượng và lần hoạt động cuối của từng nhóm, xuất CSV, che tên theo thiết lập. E2E `Adds_a_collaboration_group_and_reads_its_apps_and_activity` (1366×768, 375×812). Chờ số liệu của sản phẩm (P-MAIL-27, P-CHAT-24, P-DRIVE-24) | L/microsoft-365/admin/activity-reports/office-365-groups-ww |
+| M-260 | Reports > Usage — Microsoft 365 Groups activity | Có | Reports › Usage › **Groups activity**: thư, tin nhắn, tệp, dung lượng và lần hoạt động cuối của từng nhóm, xuất CSV, che tên theo thiết lập. E2E `Adds_a_collaboration_group_and_reads_its_apps_and_activity` (1366×768, 375×812). Đọc được số liệu từ bản dev thật của ba sản phẩm (2026-12-27); chưa lên bản thật | L/microsoft-365/admin/activity-reports/office-365-groups-ww |
 | M-261 | Reports > Usage — Microsoft 365 Apps usage | Một phần | BlueOffice `activeUsers`, `documentActivity` (P-OFFICE-07); chưa tách web/máy/di động — chờ P-OFFICE-16 | L/microsoft-365/admin/activity-reports/microsoft365-apps-usage-ww |
 | M-262 | Reports > Usage — Microsoft Office activations | Ngoài phạm vi | Kích hoạt Office trên máy | L/microsoft-365/admin/activity-reports/microsoft-office-activations-ww |
 | M-263 | Reports > Usage — OneDrive activity / OneDrive usage | Có | BlueDrive `fileActivity`, `storagePerUser` (P-DRIVE-07) | L/microsoft-365/admin/activity-reports/onedrive-for-business-activity-ww |
