@@ -1,0 +1,94 @@
+# Every test that needs no other product: the machine they were written on is shared and short of memory.
+# Not here: the browser tests with BlueID dev (Category=E2E-BlueID).
+name: tests
+
+on:
+  push:
+    branches: [main, wip/cloud-handoff]
+    paths: ["src/**", "tests/**", "web/**", "deploy/**", "Directory.*", "*.slnx", "nuget.config", ".editorconfig", ".github/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read # BlueID.AspNetCore, a public package: GitHub Packages asks for a token even so
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITHUB_PACKAGES_TOKEN: ${{ github.token }}
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # Pinned to commits: a tag can be moved to other code.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npx vitest run
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.4xx
+      # The runner has newer SDKs too, whose analyzers know more rules: warnings are errors here.
+      - run: dotnet new globaljson --sdk-version 10.0.400 --roll-forward latestPatch
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: dotnet build BlueAdmin.slnx -c Release -nologo -v q
+      - id: build
+        run: dotnet build BlueAdmin.slnx -nologo -v q
+      - run: dotnet test tests/BlueAdmin.UnitTests --no-build
+      - run: dotnet test tests/BlueAdmin.ContractTests --no-build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: bash tests/deploy/upgrade.test.sh
+        if: ${{ !cancelled() }}
+      - run: dotnet test tests/BlueAdmin.IntegrationTests --no-build --blame-hang-timeout 10m --filter "FullyQualifiedName!~E2E"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["0 8", "1 8", "2 8", "3 8", "4 8", "5 8", "6 8", "7 8", axe 320, axe 375, axe 1366, fit 320, fit 375, fit 1024, fit 1366, fit 1920]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.4xx
+      - run: dotnet new globaljson --sdk-version 10.0.400 --roll-forward latestPatch
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: dotnet build tests/BlueAdmin.IntegrationTests -nologo -v q
+      - name: Browser tests
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            axe*) filter="FullyQualifiedName~No_page_scrolls_sideways_or_fails_axe&DisplayName~${PART#axe }" ;;
+            fit*) filter="FullyQualifiedName~Every_page_fits_the_screen&DisplayName~${PART#fit }" ;;
+            *) filter=$(bash .github/scripts/e2e-shard.sh $PART) ;;
+          esac
+          dotnet test tests/BlueAdmin.IntegrationTests --no-build --blame-hang-timeout 15m --filter "$filter"
