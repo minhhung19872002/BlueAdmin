@@ -2,6 +2,7 @@ using System.Text.Json;
 using BlueAdmin.Application.Security;
 using BlueAdmin.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.JsonWebTokens;
 using StackExchange.Redis;
 
 namespace BlueAdmin.Infrastructure.Sessions;
@@ -35,7 +36,22 @@ public sealed class AdminRoleChanges(IConnectionMultiplexer valkey, IAdminSessio
     {
         var saved = await valkey.GetDatabase().StringGetAsync(Key(session.TenantId, session.Sub));
         var entry = saved.IsNullOrEmpty ? null : JsonSerializer.Deserialize<Entry>(saved.ToString(), Json);
-        return entry is not null && session.IssuedAt <= entry.At ? entry.Roles : null;
+        return entry is not null && (session.RolesAt ?? session.IssuedAt) <= entry.At ? entry.Roles : session.Roles;
+    }
+
+    /// <summary>
+    /// The roles in a token just refreshed (claim of every token, contract 5.3): they hold even when the event about them never came.
+    /// The caller holds the session's lock and saves it. True when they are not those of the token before.
+    /// </summary>
+    public static bool Read(AdminSession session, string accessToken)
+    {
+        var jwt = new JsonWebToken(accessToken);
+        // Without a role BlueID leaves the claim out.
+        var roles = jwt.Claims.Where(c => c.Type == "bid_admin_roles").Select(c => c.Value).ToList();
+        var changed = session.Roles is null || !session.Roles.ToHashSet(StringComparer.Ordinal).SetEquals(roles);
+        session.Roles = roles;
+        session.RolesAt = jwt.IssuedAt > DateTime.UnixEpoch ? new DateTimeOffset(jwt.IssuedAt, TimeSpan.Zero) : DateTimeOffset.UtcNow;
+        return changed;
     }
 
     /// <summary>Emails and push notifications go only to those who may still read what they tell; the choices stay for when the role comes back.</summary>

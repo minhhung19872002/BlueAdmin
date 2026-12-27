@@ -226,8 +226,15 @@ public static class AuthSetup
         }
         if (DateTimeOffset.UtcNow - session.LastSeenAt > TimeSpan.FromMinutes(1))
         {
-            session.LastSeenAt = DateTimeOffset.UtcNow;
-            await store.SaveAsync(session, CancellationToken.None);
+            // Read again under the lock: a refresh going on has a new refresh token, which this must not write over. When it holds the
+            // lock, the next request marks the time.
+            await using var held = await store.LockAsync(session.Id, TimeSpan.FromMilliseconds(40), CancellationToken.None);
+            if (held is not null && await store.GetAsync(session.Id, CancellationToken.None) is { } now)
+            {
+                now.LastSeenAt = DateTimeOffset.UtcNow;
+                await store.SaveAsync(now, CancellationToken.None);
+                session = now;
+            }
         }
         // Roles given or taken away since the sign-in (contract 1.85).
         if (await services.GetRequiredService<AdminRoleChanges>().SinceAsync(session) is { } roles)

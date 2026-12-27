@@ -25,6 +25,10 @@ public sealed class AdminSession
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
 
+    /// <summary>The admin roles in the newest token of this session, and when BlueID wrote it; null = no token since the sign-in.</summary>
+    public IReadOnlyList<string>? Roles { get; set; }
+    public DateTimeOffset? RolesAt { get; set; }
+
     /// <summary>Access tokens per "resource scope".</summary>
     public Dictionary<string, CachedToken> Tokens { get; set; } = [];
 }

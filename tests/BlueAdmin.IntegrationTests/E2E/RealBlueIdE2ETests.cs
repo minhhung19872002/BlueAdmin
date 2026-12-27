@@ -1056,6 +1056,26 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
             back.GetProperty("tenantId").GetString().Should().Be(homeTenant);
             back.GetProperty("partner").ValueKind.Should().Be(JsonValueKind.Null);
 
+            // Contract 1.85 (B-56): a role taken away or given back counts in the open session, without signing in again.
+            async Task<int> UntilAsync(int status)
+            {
+                var got = 0;
+                for (var i = 0; i < 30 && got != status; i++)
+                {
+                    if (i > 0) await Task.Delay(2000);
+                    got = (await CallAsync(page, "GET", "/api/users?top=1")).Status;
+                }
+
+                return got;
+            }
+            (await UntilAsync(200)).Should().Be(200);
+            var held = (await CallAsync(home, "GET", "/api/roles")).Body.GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("code").GetString() == "HELPDESK_ADMIN")
+                .GetProperty("holders").GetProperty("value").EnumerateArray().Single(h => h.GetProperty("id").GetString() == worker.Id).GetProperty("assignmentId").GetString();
+            (await CallAsync(home, "DELETE", "/api/roles/assignments/" + held)).Status.Should().Be(204);
+            (await UntilAsync(403)).Should().Be(403, "BlueID says that the role is gone");
+            (await CallAsync(home, "POST", "/api/roles/assignments", new { role = "HELPDESK_ADMIN", userId = worker.Id })).Status.Should().Be(204);
+            (await UntilAsync(200)).Should().Be(200, "BlueID says that the role is back");
+
             // The customer ends it.
             (await CallAsync(accepting, "POST", $"/api/partners/{id}/end")).Body.GetProperty("endedBy").GetString().Should().Be("CUSTOMER");
         }

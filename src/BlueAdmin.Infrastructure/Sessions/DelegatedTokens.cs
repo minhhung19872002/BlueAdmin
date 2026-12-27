@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -6,11 +7,13 @@ using BlueAdmin.Application.Abstractions;
 using BlueAdmin.Infrastructure.Options;
 using BlueID.AspNetCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using StackExchange.Redis;
 
 namespace BlueAdmin.Infrastructure.Sessions;
 
@@ -55,6 +58,7 @@ public sealed class DelegatedTokens(
     IOptions<BlueIdOptions> blueIdOptions,
     ConfigurationManager<OpenIdConnectConfiguration> metadata,
     IMemoryCache cache,
+    IServiceScopeFactory scopes,
     ILogger<DelegatedTokens> log) : IDelegatedTokens
 {
     private static readonly TimeSpan Margin = TimeSpan.FromSeconds(60);
@@ -146,8 +150,25 @@ public sealed class DelegatedTokens(
             return new TokenOutcome(null, SourceState.Unavailable, "token_audience");
         }
         session.Tokens[key] = new CachedToken { AccessToken = access, ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn) };
+        var rolesChanged = AdminRoleChanges.Read(session, access);
         await sessions.SaveAsync(session, ct);
+        if (rolesChanged) await NotifyByRolesAsync(session, ct);
         return TokenOutcome.Ok(access);
+    }
+
+    /// <summary>Its own scope: other calls of the same request may be using the request's database context. A failure does not cost the token.</summary>
+    private async Task NotifyByRolesAsync(AdminSession session, CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var changes = scope.ServiceProvider.GetRequiredService<AdminRoleChanges>();
+            await changes.NotifyByRolesAsync(session.TenantId, session.Sub, await changes.SinceAsync(session) ?? [], ct);
+        }
+        catch (Exception ex) when (ex is DbException or RedisException or TimeoutException or InvalidOperationException)
+        {
+            log.LogWarning(ex, "The notifications of a person whose admin roles changed could not be adjusted");
+        }
     }
 
     /// <summary>

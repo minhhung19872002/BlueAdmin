@@ -57,6 +57,7 @@ E2E với BlueID thật (tài khoản mẫu BlueID docs/12 §5):
 BA_E2E_BLUEID_URL=https://localhost:55443 dotnet test tests/BlueAdmin.IntegrationTests --filter Category=E2E-BlueID
 # BA_E2E_BLUEID_PASSWORD nếu mật khẩu mẫu khác mặc định
 # BA_E2E_OPERATOR_USER=e2e-operator@blue.test: người điều hành chỉ có ở BlueID dev (B-21, mật khẩu mẫu) — thiếu thì bài trang người điều hành bỏ qua
+# BlueID dev gửi sự kiện tới http://localhost:5400/blueid/events (cổng của api trong docker-compose.blueid-dev.yml); thiếu thì phần gỡ vai trò của bài đối tác đỏ
 # BA_E2E_MAIL_API=http://127.0.0.1:54025: thêm bài gói có ứng dụng và thư nhận nhóm (Mailpit của BlueID dev); products.env cần một khối SAMPLE (RESOURCE=https://sample.blue.test:54443/api, SKUS__0=sample.standard, không BASEURL); API của BlueAdmin cần BA_SMTPHOST=host.docker.internal và BA_SMTPPORT=54026 (cổng SMTP của Mailpit đó)
 # BA_E2E_LONG=1: thêm bài làm mới thẻ sau 14,5 phút
 # Trên Linux: đặt BA_E2E_CHANNEL=chromium; tiến trình BlueID phải nghe địa chỉ của docker0 (172.17.0.1) để Caddy dev tới được

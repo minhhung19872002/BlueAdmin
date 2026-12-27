@@ -211,11 +211,18 @@ public sealed class Phase11SecurityEventsTests(BlueAdminFixture fx)
             using var scope = fx.App.Services.CreateScope();
             return await scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>().DigestPrefs.AsNoTracking().SingleAsync(p => p.UserSub == user.Id);
         }
+        // As at BlueID: new tokens carry what the event says.
+        async Task ChangeRolesAsync(params string[] roles)
+        {
+            user.AdminRoles.Clear();
+            user.AdminRoles.AddRange(roles);
+            await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = roles });
+        }
         (await browser.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "Weekly", incidentEmails = true })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.OK);
         (await SessionsAsync(user)).Single().Tokens.Should().NotBeEmpty();
 
-        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = new[] { "REPORTS_READER" } });
+        await ChangeRolesAsync("REPORTS_READER");
         (await SessionsAsync(user)).Single().Tokens.Should().BeEmpty("the tokens carry the old roles");
         (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.Forbidden);
         (await StatusAsync("/api/messages")).Should().Be(HttpStatusCode.Forbidden);
@@ -223,14 +230,65 @@ public sealed class Phase11SecurityEventsTests(BlueAdminFixture fx)
         var prefs = await PrefsAsync();
         (prefs.MessagesPaused, prefs.HealthPaused, prefs.Frequency).Should().Be((true, false, DigestFrequency.Weekly), "what was chosen stays for when the role comes back");
 
-        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = Array.Empty<string>() });
+        await ChangeRolesAsync();
         (await StatusAsync("/api/reports")).Should().Be(HttpStatusCode.Forbidden);
         (await PrefsAsync()).HealthPaused.Should().BeTrue();
 
-        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = Everything });
+        await ChangeRolesAsync(Everything);
         (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.OK);
         prefs = await PrefsAsync();
         (prefs.MessagesPaused, prefs.HealthPaused).Should().Be((false, false));
+    }
+
+    [Fact]
+    public async Task A_role_taken_away_counts_from_the_next_token_when_its_event_never_comes()
+    {
+        var user = NewAdmin();
+        using var browser = await fx.SignInAsync(user);
+        async Task<HttpStatusCode> StatusAsync(string path) => (await browser.GetAsync(path)).StatusCode;
+        // As when the tokens of the session have run out (15 minutes at BlueID).
+        async Task RunOutAsync()
+        {
+            var store = fx.Service<IAdminSessionStore>();
+            await store.DropTokensAsync(user.Id, default);
+        }
+        (await browser.SendAsync(HttpMethod.Put, "/api/messages/prefs", new { frequency = "Weekly", incidentEmails = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        user.AdminRoles.Clear();
+        (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.OK, "nothing told BlueAdmin yet");
+        await RunOutAsync();
+        await StatusAsync("/api/groups");
+        (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.Forbidden);
+        using (var scope = fx.App.Services.CreateScope())
+        {
+            var prefs = await scope.ServiceProvider.GetRequiredService<BlueAdminDbContext>().DigestPrefs.AsNoTracking().SingleAsync(p => p.UserSub == user.Id);
+            (prefs.MessagesPaused, prefs.HealthPaused).Should().Be((true, true));
+        }
+
+        // Given back, with the event this time.
+        user.AdminRoles.AddRange(Everything);
+        await DeliverAsync("user.admin_roles_changed", user, new { adminRoles = Everything });
+        (await StatusAsync("/api/groups")).Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Marking_the_time_of_a_session_does_not_write_over_a_refresh_going_on()
+    {
+        var user = NewAdmin();
+        using var browser = await fx.SignInAsync(user);
+        var store = fx.Service<IAdminSessionStore>();
+        var session = (await SessionsAsync(user)).Single();
+        session.LastSeenAt = DateTimeOffset.UtcNow.AddMinutes(-2);
+        await store.SaveAsync(session, default);
+
+        await using (await store.LockAsync(session.Id, TimeSpan.FromSeconds(5), default))
+        {
+            (await SignedInAsync(browser)).Should().BeTrue("the time is marked later, the request is not held up");
+            (await store.GetAsync(session.Id, default))!.LastSeenAt.Should().Be(session.LastSeenAt);
+        }
+
+        (await SignedInAsync(browser)).Should().BeTrue();
+        (await store.GetAsync(session.Id, default))!.LastSeenAt.Should().BeAfter(session.LastSeenAt.AddMinutes(1));
     }
 
     [Fact]

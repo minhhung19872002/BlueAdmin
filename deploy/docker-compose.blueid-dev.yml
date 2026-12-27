@@ -10,6 +10,8 @@ services:
       BA_PUBLICURL: https://${BA_SITE:-localhost}:${BA_HTTPS_PORT:-55443}
     # Product dev servers run on the host (BlueID docs/12 §3): products.env points at host.docker.internal:<port>.
     extra_hosts: ["host.docker.internal:host-gateway"]
+    # BlueID dev sends its events here (http://localhost:5400/blueid/events): it does not trust Caddy's own certificate.
+    ports: ["127.0.0.1:${BA_EVENTS_PORT:-5400}:8080"]
   caddy:
     ports: !override
       - "127.0.0.1:${BA_HTTPS_PORT:-55443}:443"
