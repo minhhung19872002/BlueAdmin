@@ -1709,6 +1709,81 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
     }
 
     [BlueDriveDevFact]
+    public async Task BlueDrives_deleted_sites_drive_role_and_offboarding_preview_for_real()
+    {
+        // P-DRIVE-19…23: only a person and a site made here are touched.
+        var tag = "dr" + Guid.NewGuid().ToString("N")[..6];
+        var secret = "Q-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(12)) + "-z8";
+        async Task<(int Status, JsonElement Json)> Call(IPage p, string method, string path, object? body = null)
+        {
+            var csrf = (await p.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await p.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status} {text[..Math.Min(900, text.Length)]}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        var admin = await SignInAsync(Environment.GetEnvironmentVariable("BA_E2E_DRIVE_ADMIN") ?? "admin@acme.test");
+        var made = await Call(admin, "POST", "/api/users", new { userNameLocalPart = tag, domain = "acme.test", displayName = "Drive person " + tag, password = new { mode = "manual", value = secret, forceChange = false } });
+        made.Status.Should().Be(201);
+        var id = made.Json.GetProperty("user").GetProperty("id").GetString()!;
+        try
+        {
+            // P-DRIVE-19: someone BlueDrive may not know yet has a card all the same, and no steps.
+            var card = (await Call(admin, "GET", $"/api/users/{id}/cards/DRIVE")).Json.GetProperty("card");
+            card.GetProperty("state").GetString().Should().Be("Ok", "a person BlueDrive has not copied yet (P-DRIVE-19)");
+            var plan = (await Call(admin, "GET", $"/api/users/{id}/offboarding")).Json.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "DRIVE").GetProperty("steps");
+            plan.GetProperty("state").GetString().Should().Be("Ok");
+            plan.GetProperty("value").GetArrayLength().Should().Be(0);
+
+            // P-DRIVE-21, 22: read on someone BlueDrive knows, never written. A choice that cannot be emptied says so; a step without its receiver fails alone.
+            var me = (await Call(admin, "GET", "/api/me")).Json.GetProperty("sub").GetString()!;
+            var quota = (await Call(admin, "GET", $"/api/users/{me}/cards/DRIVE")).Json.GetProperty("card").GetProperty("value").GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "quotaBytes");
+            quota.GetProperty("required").GetBoolean().Should().BeTrue("P-DRIVE-21");
+            var settings = (await Call(admin, "GET", "/api/settings/services/DRIVE")).Json;
+            var choices = Objects(settings).Where(f => f.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == "enum" && f.GetProperty("editable").GetBoolean()).ToList();
+            output.WriteLine("choices: " + string.Join(" ", choices.Select(f => f.GetProperty("key") + "=" + f.GetProperty("required"))));
+            choices.Should().NotBeEmpty().And.OnlyContain(f => f.GetProperty("required").GetBoolean(), "P-DRIVE-21");
+            static IEnumerable<JsonElement> Objects(JsonElement e) => e.ValueKind switch
+            {
+                JsonValueKind.Object => e.EnumerateObject().SelectMany(p => Objects(p.Value)).Prepend(e),
+                JsonValueKind.Array => e.EnumerateArray().SelectMany(Objects),
+                _ => [],
+            };
+            var known = (await Call(admin, "GET", "/api/users?top=1")).Json.GetProperty("users").GetProperty("value")[0].GetProperty("id").GetString()!;
+            var preview = await Call(admin, "POST", $"/api/users/{known}/offboarding/preview", new
+            {
+                directory = Array.Empty<string>(),
+                products = new[] { new { product = "DRIVE", steps = new object[] { new { id = "transferFiles", parameters = new { } }, new { id = "revokeSharingLinks", parameters = new { } } } } },
+            });
+            var steps = preview.Json.EnumerateArray().ToDictionary(x => x.GetProperty("key").GetString()!, x => x.GetProperty("status").GetString());
+            steps["DRIVE:transferFiles"].Should().Be("WOULD_FAIL");
+            steps["DRIVE:revokeSharingLinks"].Should().NotBe("WOULD_FAIL", "one step's mistake is not another's (P-DRIVE-22)");
+
+            // P-DRIVE-20: the BlueID role DRIVE_ADMIN opens BlueDrive.
+            (await Call(admin, "POST", "/api/roles/assignments", new { role = "DRIVE_ADMIN", userId = id })).Status.Should().Be(204);
+            var holder = await SignInAsync(tag + "@acme.test", secret: secret);
+            (await Call(holder, "GET", "/api/home")).Json.GetProperty("products").EnumerateArray().Single(p => p.GetProperty("product").GetString() == "DRIVE")
+                .GetProperty("metrics").GetProperty("state").GetString().Should().Be("Ok", "DRIVE_ADMIN counts as Drive.Admin (P-DRIVE-20)");
+
+            // P-DRIVE-23: who deleted the site, until when it can be restored, and deleting it for good.
+            var site = (await Call(admin, "POST", "/api/sites", new { name = "BlueAdmin test " + tag, owners = new[] { me } })).Json.GetProperty("site").GetProperty("id").GetString()!;
+            (await Call(admin, "DELETE", "/api/sites/" + site)).Status.Should().Be(204);
+            var deleted = (await Call(admin, "GET", "/api/sites/deleted?search=" + tag)).Json.GetProperty("sites").GetProperty("value").EnumerateArray()
+                .Select(x => x.GetProperty("site")).Single(x => x.GetProperty("id").GetString() == site);
+            deleted.GetProperty("restoreUntil").ValueKind.Should().Be(JsonValueKind.String);
+            deleted.GetProperty("deletedBy").GetRawText().Should().Contain(me);
+            (await Call(admin, "POST", $"/api/sites/{site}/purge")).Status.Should().Be(204);
+            (await Call(admin, "GET", "/api/sites/deleted?search=" + tag)).Json.GetProperty("sites").GetProperty("value").GetArrayLength().Should().Be(0);
+        }
+        finally
+        {
+            await Call(admin, "DELETE", "/api/users/" + id);
+            await Call(admin, "DELETE", $"/api/users/{id}/permanent");
+        }
+    }
+
+    [BlueDriveDevFact]
     public async Task BlueDrives_admin_contract_answers_for_real()
     {
         // P-DRIVE-01…11 (BlueDrive, 2026-12-07): read-only checks against BlueDrive's dev /blueadmin/v1 (tenant acme.test).
