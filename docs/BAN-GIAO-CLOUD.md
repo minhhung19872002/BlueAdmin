@@ -1,3 +1,25 @@
+# Bàn giao
+
+## Trạng thái 2026-12-28 (mới nhất; phần "Bàn giao phiên cloud" bên dưới là bản ngày 26/12, giữ để tra)
+
+Phiên trên máy dừng theo lời Hung (phiên tổng hợp chuyển). Không còn việc dở, không có gì chưa push.
+
+- **Nhánh:** `main` chứa hết. `wip/cloud-handoff`, `wip/cloud-export-role`, `wip/home-billing`, `wip/ra-dac-ta` đều đã nằm trong `main`; không nhánh nào giữ việc dở.
+- **Bản thật:** `abd2c9e` ở admin.bluestar.com.vn từ 2026-12-28 (docs/11, mục "Đã deploy"). Các commit sau đó chỉ sửa tài liệu. Chưa ai đăng nhập thử ở bản mới.
+- **Phép thử:** GitHub Actions xanh trên mã đang chạy thật (lượt 52108979348 ở `338bbaf`, 18/18; sau đó chỉ đổi tài liệu). Thử thật với BlueID, BlueMail, BlueChat, BlueDrive bản dev: đạt.
+- **So với Microsoft 365** (docs/11): 202 Có, 11 Một phần, 20 Cố ý khác, 70 ngoài phạm vi, trên 303.
+- **Chưa thử:** BlueOffice thật (`BlueOffices_reports_settings_audit_and_records_answer_for_real`, API dev cổng 5300 đang tắt); chặn khách ở bản thật; tạo hộp dùng chung và phòng ở bản thật.
+- **Lỗi còn lại:** không có lỗi mới; các giới hạn đã biết ở mục "Biết mà chưa sửa" bên dưới.
+
+**Chờ Hung:**
+
+1. Danh sách ngôn ngữ thêm ngoài Anh, Việt (M-020; khoảng 3.554 chuỗi mỗi ngôn ngữ).
+2. Ai làm P-OFFICE-14 đến 17 của BlueOffice (M-203, 204, 238, 261, 273, 274).
+3. Có cho BlueChat, BlueDrive, BlueOffice hỏi khảo sát NPS không (P-CHAT-25, P-DRIVE-25, P-OFFICE-19). BlueMail đang bật theo mặc định.
+4. Nhà cung cấp thanh toán (D17).
+
+**Chờ bên khác:** M-239 chờ sản phẩm có tính năng đang thử đầu tiên; M-271 chưa có nguồn số liệu sức khoẻ thiết bị.
+
 # Bàn giao phiên cloud
 
 Cập nhật 2026-12-26. Phiên cloud dừng ở đây; làm tiếp trên máy của Hung. Số lỗi (BUG-…) xem `docs/08-so-loi.md`.
