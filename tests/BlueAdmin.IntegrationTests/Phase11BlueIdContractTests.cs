@@ -50,8 +50,7 @@ public sealed class Phase11BlueIdContractTests(BlueAdminFixture fx)
             (await Json(wrong)).GetProperty("code").GetString().Should().Be("location_invalid");
 
             // One write is enough when BlueID took it all.
-            var updates = (await b.GetJsonAsync<JsonElement>("/api/audit/actions?action=user.update")).GetProperty("items").EnumerateArray().Count(i => i.GetProperty("targetId").GetString() == u.Id);
-            updates.Should().Be(before190 ? 1 : 0);
+            (await fx.AuditCountAsync("user.update", u.Id)).Should().Be(before190 ? 1 : 0);
         }
         finally
         {
