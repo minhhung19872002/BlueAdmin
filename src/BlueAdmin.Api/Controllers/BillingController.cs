@@ -122,6 +122,59 @@ public sealed class InvoicesController(ISender mediator) : ControllerBase
     [HttpPost("portal")]
     [RequirePermission(Permission.BillingManage)]
     public Task<BillingLink> Portal([FromBody] OpenBillingPortal body, CancellationToken ct) => mediator.Send(body, ct);
+
+    public sealed record PayBody(long? Amount);
+
+    [HttpPost("invoices/{id}/pay")]
+    [RequirePermission(Permission.BillingManage)]
+    public Task<BillingLink> Pay(string id, [FromBody] PayBody body, CancellationToken ct) => mediator.Send(new PayInvoice(id, body.Amount), ct);
+
+    [HttpGet("payment-methods")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<PaymentMethodsDto> PaymentMethods(CancellationToken ct) => mediator.Send(new ListPaymentMethods(), ct);
+
+    [HttpPost("payment-methods/{id}/default")]
+    [RequirePermission(Permission.BillingManage)]
+    public async Task<IActionResult> SetDefaultMethod(string id, CancellationToken ct)
+    {
+        await mediator.Send(new SetDefaultPaymentMethod(id), ct);
+        return NoContent();
+    }
+
+    [HttpDelete("payment-methods/{id}")]
+    [RequirePermission(Permission.BillingManage)]
+    public async Task<IActionResult> RemoveMethod(string id, CancellationToken ct)
+    {
+        await mediator.Send(new RemovePaymentMethod(id), ct);
+        return NoContent();
+    }
+
+    [HttpGet("recurring")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<RecurringBillingDto> Recurring(CancellationToken ct) => mediator.Send(new ListRecurringBilling(), ct);
+
+    public sealed record RecurringBody(bool? AutoRenew, string? BillingFrequency);
+
+    [HttpPatch("recurring/{sku}")]
+    [RequirePermission(Permission.BillingManage)]
+    public Task<RecurringBilling> UpdateRecurring(string sku, [FromBody] RecurringBody body, CancellationToken ct) =>
+        mediator.Send(new UpdateRecurringBilling(sku, body.AutoRenew, body.BillingFrequency), ct);
+
+    [HttpGet("prices")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<PricesDto> Prices(CancellationToken ct) => mediator.Send(new ListPrices(), ct);
+
+    [HttpPost("checkout")]
+    [RequirePermission(Permission.BillingManage)]
+    public Task<BillingLink> Checkout([FromBody] OpenCheckout body, CancellationToken ct) => mediator.Send(body, ct);
+
+    [HttpGet("invoice-delivery")]
+    [RequirePermission(Permission.InvoicesRead)]
+    public Task<InvoiceDeliveryDto> InvoiceDelivery(CancellationToken ct) => mediator.Send(new GetInvoiceDelivery(), ct);
+
+    [HttpPut("invoice-delivery")]
+    [RequirePermission(Permission.BillingManage)]
+    public Task<InvoiceDelivery> SaveInvoiceDelivery([FromBody] SaveInvoiceDelivery body, CancellationToken ct) => mediator.Send(body, ct);
 }
 
 /// <summary>Domains with merged DNS records, setup guide (spec 6.6).</summary>

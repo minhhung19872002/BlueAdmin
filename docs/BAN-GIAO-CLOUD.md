@@ -6,7 +6,8 @@
 - `withoutLicense` (người còn hộp thư mà thiếu giấy phép): chạy được với BlueID và BlueMail dev, trả rỗng. Phiên Mail báo 47 hộp thư khoá vì `license_removed`, chủ chưa từng có trong lượt đồng bộ danh bạ; tra hai người trong số đó thì BlueID đã xoá cả hai, nên không hiện là đúng. `mailboxUsage` vẫn liệt kê hộp thư sau khi gỡ giấy phép, không thời hạn (phiên Mail báo). Chưa thử ca có người phải hiện ra: dữ liệu mẫu chưa có ca nào được biết.
 - BlueOffice (phiên Office báo): P-OFFICE-14, 18 đã cài, chưa triển khai; 15, 16, 17, 19 chưa làm; Hung giao phiên Office trên máy này (2026-12-31).
 - Hung quyết 2026-12-31: chưa thêm ngôn ngữ (tạm thời tiếng Anh, giữ bản tiếng Việt đang có); BlueChat, BlueDrive, BlueOffice có hỏi khảo sát, làm giống Microsoft (P-CHAT-25, P-DRIVE-25, P-OFFICE-19).
-- Còn chờ Hung: nhà cung cấp thanh toán (D17). Chờ bên khác: như danh sách 2026-12-28 ngay dưới.
+- Thanh toán làm giống Microsoft (Hung quyết 2026-12-31, D27): phần BlueAdmin và hợp đồng docs/07 1.1 đã xong, chưa lên bản thật. Còn thiếu: tài khoản ở nhà cung cấp, bảng giá, dịch vụ cổng thanh toán, và cách cổng tăng ghế ở BlueID.
+- Còn chờ Hung: nhà cung cấp thanh toán (D17) và bảng giá. Chờ bên khác: như danh sách 2026-12-28 ngay dưới.
 
 ## Trạng thái 2026-12-28 (trước đó; phần "Bàn giao phiên cloud" bên dưới là bản ngày 26/12, giữ để tra)
 

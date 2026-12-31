@@ -24,6 +24,7 @@ Xong mục nào thì sửa trạng thái ở `docs/11`, `docs/doi-chieu-m365-adm
 - [ ] M-273, M-274: BlueOffice hiện thông điệp (P-OFFICE-17); BlueMail đã làm (P-MAIL-25), cần thử cùng nhau.
 - [ ] M-238: thử đầu cuối ô ứng dụng với BlueOffice (P-OFFICE-14).
 - [ ] M-290: khảo sát NPS. Hợp đồng 10.5 và phần kết quả ở BlueAdmin đã xong; chờ sản phẩm hỏi người dùng (P-MAIL-28, P-CHAT-25, P-DRIVE-25, P-OFFICE-19).
+- [ ] M-151, M-158, M-160, M-174, M-175, M-181: thanh toán trực tuyến (D27). Phần BlueAdmin xong 2026-12-31; chờ nhà cung cấp, bảng giá và dịch vụ cổng thanh toán (docs/07 1.1).
 - [ ] M-271, phần sức khoẻ thiết bị: chưa sản phẩm nào có số liệu này.
 
 ## Đợt 3 — 30 mục "Cố ý khác"

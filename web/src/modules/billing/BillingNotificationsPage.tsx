@@ -17,6 +17,7 @@ import {
 } from "../../api/billing";
 import { Loaded } from "../../components/Loaded";
 import { errorText } from "../../components/Gated";
+import { InvoiceDeliveryForm } from "./InvoiceDeliveryForm";
 
 type Values = Omit<BillingNotifications, "emailEnabled">;
 
@@ -116,6 +117,7 @@ export function BillingNotificationsPage({ me }: { me: Me }) {
         </Button>
       )}
       </Loaded>
+      <InvoiceDeliveryForm />
     </div>
   );
 }

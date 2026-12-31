@@ -318,6 +318,104 @@ export const openBillingPortal = (flow: "PAYMENT_METHODS" | "ACCOUNT") =>
 export const invoiceDocument = (id: string) =>
   http.get<{ url: string }>(`/api/billing/invoices/${encodeURIComponent(id)}/document`);
 
+/** The provider's page for one invoice; no amount: all that is due. */
+export const payInvoice = (id: string, amount?: number) =>
+  http.post<{ url: string }>(`/api/billing/invoices/${encodeURIComponent(id)}/pay`, { amount });
+
+/** A saved way to pay (docs/07 1.1): the provider's id and summary, never a card number. */
+export interface PaymentMethod {
+  id: string;
+  type: string;
+  brand: string | null;
+  last4: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+  isDefault: boolean;
+}
+
+export function usePaymentMethods() {
+  const qc = useQueryClient();
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ["payment-methods"] });
+    void qc.invalidateQueries({ queryKey: ["billing-account"] });
+  };
+  const m = (id: string) => `/api/billing/payment-methods/${encodeURIComponent(id)}`;
+  return {
+    list: useQuery({
+      queryKey: ["payment-methods"],
+      queryFn: ({ signal }) =>
+        http.get<{ methods: Source<PaymentMethod[]>; portalName: string | null; manage: Capability }>("/api/billing/payment-methods", signal),
+    }),
+    setDefault: useMutation({ mutationFn: (id: string) => http.post<void>(`${m(id)}/default`), onSettled: done }),
+    remove: useMutation({ mutationFn: (id: string) => http.del<void>(m(id)), onSettled: done }),
+  };
+}
+
+/** How the provider charges for a subscription (docs/07 1.1). */
+export interface RecurringBilling {
+  sku: string;
+  autoRenew: boolean;
+  billingFrequency: string;
+  frequencies: string[] | null;
+  nextChargeAt: string | null;
+  nextAmount: number | null;
+  currency: string;
+}
+
+export function useRecurringBilling() {
+  const qc = useQueryClient();
+  return {
+    list: useQuery({
+      queryKey: ["recurring-billing"],
+      queryFn: ({ signal }) => http.get<{ subscriptions: Source<RecurringBilling[]>; manage: Capability }>("/api/billing/recurring", signal),
+    }),
+    update: useMutation({
+      mutationFn: ({ sku, ...body }: { sku: string; autoRenew?: boolean; billingFrequency?: string }) =>
+        http.patch<RecurringBilling>(`/api/billing/recurring/${encodeURIComponent(sku)}`, body),
+      onSettled: () => void qc.invalidateQueries({ queryKey: ["recurring-billing"] }),
+    }),
+  };
+}
+
+/** What one seat costs per billing period; only what can be bought online (docs/07 1.1). */
+export interface Price {
+  sku: string;
+  billingFrequency: string;
+  unitAmount: number;
+  currency: string;
+}
+
+export const usePrices = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["billing-prices"],
+    queryFn: ({ signal }) => http.get<{ prices: Source<Price[]>; portalName: string | null }>("/api/billing/prices", signal),
+    enabled,
+  });
+
+export const openCheckout = (body: { sku: string; seats: number; billingFrequency: string }) =>
+  http.post<{ url: string }>("/api/billing/checkout", body);
+
+/** New invoices by email, sent by the provider (docs/11 M-181). */
+export interface InvoiceDelivery {
+  enabled: boolean;
+  recipients: string[];
+  attachPdf: boolean;
+}
+
+export function useInvoiceDelivery() {
+  const qc = useQueryClient();
+  return {
+    get: useQuery({
+      queryKey: ["invoice-delivery"],
+      queryFn: ({ signal }) => http.get<{ delivery: Source<InvoiceDelivery>; manage: Capability }>("/api/billing/invoice-delivery", signal),
+    }),
+    save: useMutation({
+      mutationFn: (v: InvoiceDelivery) => http.put<InvoiceDelivery>("/api/billing/invoice-delivery", v),
+      onSuccess: () => void qc.invalidateQueries({ queryKey: ["invoice-delivery"] }),
+    }),
+  };
+}
+
 /** Who gets billing emails (A-047): BlueAdmin's own setting; reminders go out before a subscription ends. */
 export interface BillingNotifications {
   recipients: string[];

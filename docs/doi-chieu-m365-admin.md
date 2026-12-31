@@ -114,6 +114,7 @@ Một dòng chỉ `Xong` khi có phép thử chấp nhận (cột Bằng chứng
   nhật ký `group.ownerlessPolicy.update`, `group.ownerless.notify`). Quản trị viên đặt người trả lời làm chủ ở khung nhóm. Gửi định kỳ hằng tuần 0–12 tuần mỗi nhóm (mặc định tắt, D25, 2026-12-22).
 - Báo cáo (2026-12-16, docs/11 M-250, M-268, M-271): **Choose columns** cho bảng báo cáo sản phẩm (nhớ theo báo cáo trong trình duyệt); tab **Usage**
   trong khung người (dòng của người đó trong các báo cáo `PER_USER`, không hiện khi che tên); Adoption score lọc theo **một nhóm** (thành viên đọc ở BlueID).
+- Thanh toán trực tuyến (2026-12-31, docs/07 1.1, Hung quyết làm giống Microsoft; thay cho "Khác có chủ ý" ở A-046): trả hoá đơn (M-174), phương thức thanh toán (M-175), gia hạn tự động và kỳ thanh toán (M-158, M-160), mua ngay (M-151), hoá đơn PDF qua thư (M-181). Thẻ chỉ nhập và lưu ở nhà cung cấp. Chạy thật khi có nhà cung cấp.
 - Đợt "làm cho giống" (2026-12-27, docs/12): chi tiết từng hạng mục Điểm áp dụng (M-271), 9 bước Setup theo nhóm (M-245), gửi thông tin đăng nhập không kèm mật khẩu (M-063), điểm NPS (M-290, hợp đồng 10.5), kênh phát hành (M-239, BlueID 1.83).
 - Health và Message center (2026-12-16, docs/11 M-279, M-280, M-282, M-284, M-285, M-290): **Customize** chọn dịch vụ cho trang Service health và thư
   báo sự cố; **Email me about updates** trên từng sự cố; danh sách bài có cột **Message ID** (tìm theo mã), Tags, trạng thái và **Choose columns**; **Was this helpful?**

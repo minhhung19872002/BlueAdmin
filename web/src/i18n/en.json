@@ -372,6 +372,13 @@
     "openProductAdmin": "Open {{system}} admin"
   },
   "error": {
+    "price_not_found": "This subscription cannot be bought online. Send a request instead",
+    "billing_account_not_found": "Your organization has no account at the payment provider yet",
+    "billing_subscription_not_found": "The payment provider does not bill for this subscription",
+    "invoice_not_found": "This invoice no longer exists",
+    "invoice_not_payable": "This invoice cannot be paid: it is already paid or void",
+    "payment_method_in_use": "This is the default payment method. Set another one as default first",
+    "payment_method_not_found": "This payment method no longer exists",
     "role_from_group": "This person has the role through a group. Take them out of the group, or take the role away from the group.",
     "group_not_role_assignable": "This group wasn't made to hold admin roles. Add a new security group for that.",
     "group_role_members_only": "This group holds admin roles, so only people of the organization can be members.",
@@ -1641,6 +1648,14 @@
     "groupLicensing": "Assign licenses to a group",
     "buyMore": "Buy more",
     "openAdmin": "Open {{product}} admin",
+    "online": {
+      "title": "Buy now",
+      "seats": "Licenses to buy",
+      "perSeat": "{{amount}} per license, billed {{every}}",
+      "total": "Total: {{amount}}, billed {{every}}",
+      "help": "You pay on the provider's page. The licenses are added when the payment is confirmed. For any other change, send a request below."
+    },
+    "someOnline": "Subscriptions with an online price can be bought at once. Everything else is a request your provider answers by email.",
     "noPayment": "There is no online payment: requests go to your provider, who answers by email.",
     "requestSent": "Request {{number}} was sent",
     "kind": "Request",
@@ -2910,6 +2925,12 @@
       "app.saml.certificate.rotate": "Renewed the SAML signing certificate",
       "audit.export": "Exported the audit log",
       "billing.notifications.update": "Updated billing notifications",
+      "billing.invoice.pay": "Opened the payment of an invoice",
+      "billing.paymentMethod.default": "Changed the default payment method",
+      "billing.paymentMethod.remove": "Removed a payment method",
+      "billing.recurring.update": "Changed recurring billing",
+      "billing.checkout.open": "Opened the purchase of licenses",
+      "billing.invoiceDelivery.update": "Changed who gets invoices by email",
       "billing.portal.open": "Opened the billing portal",
       "billing.purchase.request": "Sent a purchase request",
       "contact.create": "Added a contact",
@@ -3404,11 +3425,12 @@
     }
   },
   "bills": {
-    "help": "Invoices from the payment provider. Cards and payments are handled on the provider's own page; BlueAdmin keeps no card data.",
+    "help": "Invoices from the payment provider. Pay an invoice, change payment methods and recurring billing here; card details are typed in on the provider's own page, and BlueAdmin keeps no card data.",
     "accountHelp": "Your organization's billing account at the payment provider. Change these details on the provider's page.",
     "tab": {
       "invoices": "Invoices",
-      "methods": "Payment methods"
+      "methods": "Payment methods",
+      "recurring": "Recurring billing"
     },
     "from": "From",
     "to": "To",
@@ -3437,7 +3459,48 @@
     "noMethod": "No payment method",
     "expires": "Expires",
     "noCards": "Card details are entered and kept only at the payment provider.",
-    "manageAt": "Manage payment methods at {{name}}",
+    "pay": {
+      "now": "Pay now",
+      "of": "Pay now: invoice {{number}}",
+      "title": "Pay invoice {{number}}",
+      "continue": "Continue at {{name}}",
+      "amount": "Amount to pay",
+      "all": "All that is due: {{amount}}",
+      "part": "Another amount",
+      "amountIn": "Amount ({{currency}})"
+    },
+    "methods": {
+      "add": "Add a payment method at {{name}}",
+      "default": "Default",
+      "makeDefault": "Set as default",
+      "makeDefaultOf": "Set as default: {{name}}",
+      "defaultSet": "{{name}} is now the default payment method",
+      "remove": "Remove",
+      "removeOf": "Remove {{name}}",
+      "removeTitle": "Remove {{name}}?",
+      "removeBody": "The provider deletes this payment method. To use it again, add it again.",
+      "removed": "{{name}} was removed"
+    },
+    "recurring": {
+      "help": "When recurring billing is on, a subscription renews and is charged to the default payment method.",
+      "of": "Recurring billing of {{sku}}",
+      "frequency": "Billing frequency",
+      "frequencyOf": "Billing frequency of {{sku}}",
+      "next": "Next charge",
+      "nextOn": "{{amount}} on {{date}}",
+      "none": "No more charges",
+      "saved": "Billing of {{sku}} was changed",
+      "off": "Turn off",
+      "offTitle": "Turn off recurring billing of {{sku}}?",
+      "offBody": "The subscription stays until the end of the period already paid, then it ends and people lose what it gives them.",
+      "change": "Change",
+      "changeTitle": "Bill {{sku}} {{every}}?",
+      "changeBody": "The new billing frequency starts with the next billing period.",
+      "every": {
+        "MONTHLY": "monthly",
+        "ANNUAL": "yearly"
+      }
+    },
     "editAt": "Edit details at {{name}}",
     "account": {
       "name": "Name",
@@ -3450,6 +3513,14 @@
     }
   },
   "billingNotify": {
+    "invoices": {
+      "title": "Invoices by email",
+      "help": "The payment provider emails each new invoice to these addresses.",
+      "enabled": "Email new invoices",
+      "recipients": "Send invoices to",
+      "attachPdf": "Attach the invoice as a PDF",
+      "save": "Save invoice emails"
+    },
     "help": "Choose who gets billing emails from BlueAdmin, such as the reminder before a subscription or trial ends.",
     "recipients": "Send billing emails to",
     "recipientsHelp": "Up to 10 addresses, for example your finance team.",

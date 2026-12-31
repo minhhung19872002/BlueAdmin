@@ -3,13 +3,14 @@ import { Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Segmented, 
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useBilling, useLicenseErrors, useLicenseRequests, usePurchaseRequest, type PurchaseRequestBody, type ScheduledChange, type Sku } from '../../api/billing';
+import { useBilling, useLicenseErrors, useLicenseRequests, usePrices, usePurchaseRequest, type PurchaseRequestBody, type ScheduledChange, type Sku } from '../../api/billing';
 import { can, type Me } from '../../api/me';
 import { SourceState } from '../../components/SourceState';
 import { GatedButton, errorText } from '../../components/Gated';
 import { ErrorView } from '../../components/Pages';
 import { formatDateTime } from '../../lib/format';
 import { AutoClaimCard } from './AutoClaimCard';
+import { BuyOnline } from './BuyOnline';
 import { LicenseErrors, LicenseRequests } from './LicenseIssues';
 import { AssignLicenseModal } from './AssignLicenseModal';
 import { skuStatus, type SkuStatus } from '../../lib/skuStatus';
@@ -21,6 +22,8 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const { message } = App.useApp();
   const billing = useBilling();
   const purchase = usePurchaseRequest();
+  // Subscriptions with a price can be bought at once; the others, and any other change, are a request (M-151).
+  const prices = usePrices(!!billing.data?.purchaseRequest.available && can(me, 'BillingManage'));
   // ?buy=<sku> opens the request directly (Marketplace, A-043).
   const [params, setParams] = useSearchParams();
   // Errors, requests and the auto-claim policy are tabs of their own, as in the Microsoft 365 admin center.
@@ -35,6 +38,7 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
   const [status, setStatus] = useState<'all' | SkuStatus>('all');
   if (billing.isError) return <ErrorView error={billing.error} onRetry={() => void billing.refetch()} />;
   const d = billing.data;
+  const online = (sku: string | null) => (prices.data?.prices.value ?? []).filter((p) => p.sku === sku);
   const rows = (d?.products ?? []).flatMap((p) => p.skus.map((s) => ({ key: s.sku, product: p, sku: s })));
   const shown = status === 'all' ? rows : rows.filter((r) => skuStatus(r.sku) === status);
 
@@ -138,12 +142,18 @@ export function BillingPage({ me, licenses }: { me: Me; licenses?: boolean }) {
         ]}
       />
       </div>
+      {prices.data?.prices && !prices.data.prices.ok && prices.data.prices.state !== 'NotConfigured' && (
+        <SourceState result={prices.data.prices} systemName={t('systems.BILLING')} onRetry={() => void prices.refetch()} />
+      )}
       <Card size="small" className="ba-gap">
-        <Typography.Text type="secondary">{t('billing.noPayment')}</Typography.Text>
+        <Typography.Text type="secondary">{t(prices.data?.prices.value?.length ? 'billing.someOnline' : 'billing.noPayment')}</Typography.Text>
       </Card>
         </>
       )}
       <Drawer open={!!buySku} size={480} title={t(buyKind === 'renew' ? 'billing.reactivate' : 'billing.buyMore')} onClose={() => setBuySku(null)} destroyOnHidden>
+        {buySku && buyKind === 'more' && online(buySku).length > 0 && (
+          <BuyOnline key={buySku} sku={buySku} prices={online(buySku)} provider={prices.data?.portalName ?? t('systems.BILLING')} />
+        )}
         <Form<PurchaseRequestBody>
           form={form}
           layout="vertical"

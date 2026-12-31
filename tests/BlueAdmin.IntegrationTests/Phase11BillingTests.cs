@@ -62,6 +62,103 @@ public sealed class Phase11BillingTests(BlueAdminFixture fx)
     }
 
     [Fact]
+    public async Task An_invoice_is_paid_and_payment_methods_and_recurring_billing_change_at_the_provider()
+    {
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (open, paid, sku) = ("in_" + tag + "_open", "in_" + tag + "_paid", "sku." + tag);
+        fx.Billing.Invoices[open] = new FakeBillingGateway.FakeInvoice(open, BlueAdminFixture.TenantA, "PAY-" + tag, DateTimeOffset.UtcNow.AddDays(-2), "OPEN", 500_000);
+        fx.Billing.Invoices[paid] = new FakeBillingGateway.FakeInvoice(paid, BlueAdminFixture.TenantA, "DONE-" + tag, DateTimeOffset.UtcNow.AddDays(-2), "PAID", 500_000);
+        var before = fx.Billing.Methods.Values.Where(m => m.TenantId == BlueAdminFixture.TenantA).ToList();
+        var (one, two) = ("pm_" + tag + "_1", "pm_" + tag + "_2");
+        fx.Billing.Methods[one] = new FakeBillingGateway.FakeMethod(one, BlueAdminFixture.TenantA, "visa", "1111");
+        fx.Billing.Methods[two] = new FakeBillingGateway.FakeMethod(two, BlueAdminFixture.TenantA, "mastercard", "2222");
+        fx.Billing.Recurring[(BlueAdminFixture.TenantA, sku)] = new FakeBillingGateway.FakeRecurring(BlueAdminFixture.TenantA, sku);
+        try
+        {
+            using var b = await fx.SignInAsync(fx.BillingAdmin);
+
+            // Pay: all that is due, or a part; the link leads to the provider and comes back to the bills page.
+            var pay = await b.SendAsync(HttpMethod.Post, $"/api/billing/invoices/{open}/pay", new { });
+            pay.StatusCode.Should().Be(HttpStatusCode.OK, await pay.Content.ReadAsStringAsync());
+            (await Json(pay)).GetProperty("url").GetString().Should().StartWith(fx.Billing.BaseUrl);
+            (await b.SendAsync(HttpMethod.Post, $"/api/billing/invoices/{open}/pay", new { amount = 200_000 })).EnsureSuccessStatusCode();
+            fx.Billing.PaymentSessions.Where(p => p.Invoice == open).Should().Equal((open, null, "https://localhost/billing/bills"), (open, 200_000L, "https://localhost/billing/bills"));
+            (await fx.AuditCountAsync("billing.invoice.pay", open)).Should().Be(2);
+            (await b.SendAsync(HttpMethod.Post, $"/api/billing/invoices/{open}/pay", new { amount = 0 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Post, $"/api/billing/invoices/{open}/pay", new { amount = 500_001 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var again = await b.SendAsync(HttpMethod.Post, $"/api/billing/invoices/{paid}/pay", new { });
+            again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await Json(again)).GetProperty("code").GetString().Should().Be("invoice_not_payable");
+
+            // Payment methods: listed without numbers, one is the default, and that one cannot be removed.
+            (await b.SendAsync(HttpMethod.Post, $"/api/billing/payment-methods/{one}/default")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            var methods = (await b.GetJsonAsync<JsonElement>("/api/billing/payment-methods")).GetProperty("methods").GetProperty("value").EnumerateArray().ToList();
+            methods.Where(m => m.GetProperty("isDefault").GetBoolean()).Select(m => m.GetProperty("id").GetString()).Should().Equal(one);
+            var used = await b.SendAsync(HttpMethod.Delete, $"/api/billing/payment-methods/{one}");
+            (await Json(used)).GetProperty("code").GetString().Should().Be("payment_method_in_use");
+            (await b.SendAsync(HttpMethod.Delete, $"/api/billing/payment-methods/{two}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            fx.Billing.Methods.Should().NotContainKey(two);
+            (await fx.AuditCountAsync("billing.paymentMethod.default", one)).Should().Be(1);
+            (await fx.AuditCountAsync("billing.paymentMethod.remove", two)).Should().Be(1);
+
+            // Recurring billing and how often: only what was sent changes.
+            var off = await b.SendAsync(HttpMethod.Patch, $"/api/billing/recurring/{sku}", new { autoRenew = false });
+            off.StatusCode.Should().Be(HttpStatusCode.OK, await off.Content.ReadAsStringAsync());
+            (await Json(off)).GetProperty("billingFrequency").GetString().Should().Be("MONTHLY");
+            (await b.SendAsync(HttpMethod.Patch, $"/api/billing/recurring/{sku}", new { billingFrequency = "ANNUAL" })).EnsureSuccessStatusCode();
+            fx.Billing.Recurring[(BlueAdminFixture.TenantA, sku)].Should().Be(new FakeBillingGateway.FakeRecurring(BlueAdminFixture.TenantA, sku, false, "ANNUAL"));
+            (await fx.AuditCountAsync("billing.recurring.update", sku)).Should().Be(2);
+            (await b.SendAsync(HttpMethod.Patch, $"/api/billing/recurring/{sku}", new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Patch, $"/api/billing/recurring/{sku}", new { billingFrequency = "DAILY" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.GetJsonAsync<JsonElement>("/api/billing/recurring")).GetProperty("subscriptions").GetProperty("value").EnumerateArray()
+                .Single(s => s.GetProperty("sku").GetString() == sku).GetProperty("autoRenew").GetBoolean().Should().BeFalse();
+        }
+        finally
+        {
+            foreach (var id in new[] { open, paid }) fx.Billing.Invoices.TryRemove(id, out _);
+            foreach (var id in new[] { one, two }) fx.Billing.Methods.TryRemove(id, out _);
+            foreach (var m in before) fx.Billing.Methods[m.Id] = m;
+            fx.Billing.Recurring.TryRemove((BlueAdminFixture.TenantA, sku), out _);
+        }
+    }
+
+    [Fact]
+    public async Task Seats_are_bought_at_the_provider_and_it_emails_new_invoices()
+    {
+        const string tenant = BlueAdminFixture.TenantA;
+        var sku = "sku." + Guid.NewGuid().ToString("N")[..6];
+        fx.Billing.Prices[tenant] = [(sku, "MONTHLY", 50_000), (sku, "ANNUAL", 500_000)];
+        try
+        {
+            using var b = await fx.SignInAsync(fx.BillingAdmin);
+            (await b.GetJsonAsync<JsonElement>("/api/billing/prices")).GetProperty("prices").GetProperty("value").EnumerateArray()
+                .Select(p => p.GetProperty("unitAmount").GetInt64()).Should().Equal(50_000, 500_000);
+
+            var r = await b.SendAsync(HttpMethod.Post, "/api/billing/checkout", new { sku, seats = 5, billingFrequency = "ANNUAL" });
+            r.StatusCode.Should().Be(HttpStatusCode.OK, await r.Content.ReadAsStringAsync());
+            (await Json(r)).GetProperty("url").GetString().Should().StartWith(fx.Billing.BaseUrl);
+            fx.Billing.Checkouts.Should().ContainSingle(c => c.Sku == sku).Which.Should().Be((tenant, sku, 5, "ANNUAL", "https://localhost/billing"));
+            (await fx.AuditCountAsync("billing.checkout.open", sku)).Should().Be(1);
+            (await b.SendAsync(HttpMethod.Post, "/api/billing/checkout", new { sku, seats = 0, billingFrequency = "ANNUAL" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Post, "/api/billing/checkout", new { sku, seats = 1, billingFrequency = "DAILY" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Post, "/api/billing/checkout", new { sku = "sku.free", seats = 1, billingFrequency = "ANNUAL" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+            var to = sku.Replace("sku.", "ap-", StringComparison.Ordinal) + "@acme.test";
+            (await b.SendAsync(HttpMethod.Put, "/api/billing/invoice-delivery", new { enabled = true, recipients = Array.Empty<string>(), attachPdf = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Put, "/api/billing/invoice-delivery", new { enabled = true, recipients = new[] { "nobody" }, attachPdf = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await b.SendAsync(HttpMethod.Put, "/api/billing/invoice-delivery", new { enabled = true, recipients = new[] { to, to }, attachPdf = true })).EnsureSuccessStatusCode();
+            fx.Billing.Delivery[tenant].Recipients.Should().Equal(to);
+            (await b.GetJsonAsync<JsonElement>("/api/billing/invoice-delivery")).GetProperty("delivery").GetProperty("value").GetProperty("attachPdf").GetBoolean().Should().BeTrue();
+            (await fx.AuditCountAsync("billing.invoiceDelivery.update", "invoice-delivery")).Should().BeGreaterThan(0);
+        }
+        finally
+        {
+            fx.Billing.Prices.TryRemove(tenant, out _);
+            fx.Billing.Delivery.TryRemove(tenant, out _);
+        }
+    }
+
+    [Fact]
     public async Task Billing_recipients_get_one_reminder_before_a_subscription_ends()
     {
         var tag = Guid.NewGuid().ToString("N")[..6];

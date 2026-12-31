@@ -131,6 +131,16 @@ public sealed class Phase11AccessTableTests(BlueAdminFixture fx)
         GET /api/billing/notifications = InvoiceReaders
         PUT /api/billing/notifications = Buyers
         POST /api/billing/portal = Buyers
+        POST /api/billing/invoices/{id}/pay = Buyers
+        GET /api/billing/payment-methods = InvoiceReaders
+        POST /api/billing/payment-methods/{id}/default = Buyers
+        DELETE /api/billing/payment-methods/{id} = Buyers
+        GET /api/billing/recurring = InvoiceReaders
+        PATCH /api/billing/recurring/{sku} = Buyers
+        GET /api/billing/prices = InvoiceReaders
+        POST /api/billing/checkout = Buyers
+        GET /api/billing/invoice-delivery = InvoiceReaders
+        PUT /api/billing/invoice-delivery = Buyers
 
         GET /api/domains = DomainReaders
         POST /api/domains = DomainWriters

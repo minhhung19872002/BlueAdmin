@@ -372,6 +372,13 @@
     "openProductAdmin": "Mở trang quản trị {{system}}"
   },
   "error": {
+    "price_not_found": "Không mua trực tuyến được gói này. Hãy gửi yêu cầu",
+    "billing_account_not_found": "Tổ chức chưa có tài khoản ở nhà cung cấp thanh toán",
+    "billing_subscription_not_found": "Nhà cung cấp thanh toán không tính tiền gói này",
+    "invoice_not_found": "Hoá đơn này không còn",
+    "invoice_not_payable": "Không trả được hoá đơn này: đã trả hoặc đã huỷ",
+    "payment_method_in_use": "Đây là phương thức thanh toán mặc định. Đặt phương thức khác làm mặc định trước",
+    "payment_method_not_found": "Phương thức thanh toán này không còn",
     "role_from_group": "Người này có vai trò qua một nhóm. Hãy đưa họ ra khỏi nhóm, hoặc gỡ vai trò khỏi nhóm.",
     "group_not_role_assignable": "Nhóm này không được tạo để giữ vai trò quản trị. Hãy thêm một nhóm bảo mật mới cho việc đó.",
     "group_role_members_only": "Nhóm này giữ vai trò quản trị nên chỉ nhận người của tổ chức.",
@@ -1641,6 +1648,14 @@
     "groupLicensing": "Gán giấy phép cho nhóm",
     "buyMore": "Mua thêm",
     "openAdmin": "Mở trang quản trị {{product}}",
+    "online": {
+      "title": "Mua ngay",
+      "seats": "Số giấy phép muốn mua",
+      "perSeat": "{{amount}} mỗi giấy phép, trả {{every}}",
+      "total": "Tổng: {{amount}}, trả {{every}}",
+      "help": "Bạn trả tiền ở trang của nhà cung cấp. Giấy phép được thêm khi khoản thanh toán được xác nhận. Thay đổi khác thì gửi yêu cầu bên dưới."
+    },
+    "someOnline": "Gói có giá trực tuyến thì mua được ngay. Các việc khác là yêu cầu, nhà cung cấp trả lời qua thư.",
     "noPayment": "Không thanh toán trực tuyến: yêu cầu được gửi tới nhà cung cấp, họ trả lời qua thư.",
     "requestSent": "Đã gửi yêu cầu {{number}}",
     "kind": "Loại yêu cầu",
@@ -2910,6 +2925,12 @@
       "app.saml.certificate.rotate": "Thay chứng chỉ ký SAML",
       "audit.export": "Xuất nhật ký kiểm tra",
       "billing.notifications.update": "Sửa thông báo thanh toán",
+      "billing.invoice.pay": "Mở trang trả hoá đơn",
+      "billing.paymentMethod.default": "Đổi phương thức thanh toán mặc định",
+      "billing.paymentMethod.remove": "Gỡ phương thức thanh toán",
+      "billing.recurring.update": "Đổi gia hạn tự động",
+      "billing.checkout.open": "Mở trang mua giấy phép",
+      "billing.invoiceDelivery.update": "Đổi người nhận hoá đơn qua thư",
       "billing.portal.open": "Mở cổng thanh toán",
       "billing.purchase.request": "Gửi yêu cầu mua",
       "contact.create": "Thêm liên hệ",
@@ -3404,11 +3425,12 @@
     }
   },
   "bills": {
-    "help": "Hoá đơn từ nhà cung cấp thanh toán. Thẻ và thanh toán xử lý ở trang của nhà cung cấp; BlueAdmin không giữ dữ liệu thẻ.",
+    "help": "Hoá đơn từ nhà cung cấp thanh toán. Trả hoá đơn, đổi phương thức thanh toán và gia hạn tự động ở đây; thông tin thẻ nhập ở trang của nhà cung cấp, BlueAdmin không giữ dữ liệu thẻ.",
     "accountHelp": "Tài khoản thanh toán của tổ chức ở nhà cung cấp thanh toán. Đổi các thông tin này ở trang của nhà cung cấp.",
     "tab": {
       "invoices": "Hoá đơn",
-      "methods": "Phương thức thanh toán"
+      "methods": "Phương thức thanh toán",
+      "recurring": "Gia hạn tự động"
     },
     "from": "Từ ngày",
     "to": "Đến ngày",
@@ -3437,7 +3459,48 @@
     "noMethod": "Chưa có phương thức thanh toán",
     "expires": "Hết hạn",
     "noCards": "Thông tin thẻ chỉ nhập và lưu ở nhà cung cấp thanh toán.",
-    "manageAt": "Quản lý phương thức thanh toán ở {{name}}",
+    "pay": {
+      "now": "Trả ngay",
+      "of": "Trả ngay: hoá đơn {{number}}",
+      "title": "Trả hoá đơn {{number}}",
+      "continue": "Tiếp tục ở {{name}}",
+      "amount": "Số tiền trả",
+      "all": "Toàn bộ còn phải trả: {{amount}}",
+      "part": "Số tiền khác",
+      "amountIn": "Số tiền ({{currency}})"
+    },
+    "methods": {
+      "add": "Thêm phương thức thanh toán ở {{name}}",
+      "default": "Mặc định",
+      "makeDefault": "Đặt làm mặc định",
+      "makeDefaultOf": "Đặt làm mặc định: {{name}}",
+      "defaultSet": "{{name}} là phương thức thanh toán mặc định",
+      "remove": "Gỡ",
+      "removeOf": "Gỡ {{name}}",
+      "removeTitle": "Gỡ {{name}}?",
+      "removeBody": "Nhà cung cấp xoá phương thức thanh toán này. Muốn dùng lại thì thêm lại.",
+      "removed": "Đã gỡ {{name}}"
+    },
+    "recurring": {
+      "help": "Khi bật gia hạn tự động, gói được gia hạn và trừ tiền ở phương thức thanh toán mặc định.",
+      "of": "Gia hạn tự động của {{sku}}",
+      "frequency": "Kỳ thanh toán",
+      "frequencyOf": "Kỳ thanh toán của {{sku}}",
+      "next": "Lần trừ tiền kế tiếp",
+      "nextOn": "{{amount}} vào {{date}}",
+      "none": "Không trừ tiền nữa",
+      "saved": "Đã đổi cách thanh toán của {{sku}}",
+      "off": "Tắt",
+      "offTitle": "Tắt gia hạn tự động của {{sku}}?",
+      "offBody": "Gói còn tới hết kỳ đã trả tiền, sau đó kết thúc và mọi người mất những gì gói này cho họ.",
+      "change": "Đổi",
+      "changeTitle": "Thanh toán {{sku}} {{every}}?",
+      "changeBody": "Kỳ thanh toán mới áp dụng từ kỳ kế tiếp.",
+      "every": {
+        "MONTHLY": "hằng tháng",
+        "ANNUAL": "hằng năm"
+      }
+    },
     "editAt": "Sửa thông tin ở {{name}}",
     "account": {
       "name": "Tên",
@@ -3450,6 +3513,14 @@
     }
   },
   "billingNotify": {
+    "invoices": {
+      "title": "Hoá đơn qua thư",
+      "help": "Nhà cung cấp thanh toán gửi mỗi hoá đơn mới tới các địa chỉ này.",
+      "enabled": "Gửi hoá đơn mới qua thư",
+      "recipients": "Gửi hoá đơn tới",
+      "attachPdf": "Đính kèm hoá đơn dạng PDF",
+      "save": "Lưu thư hoá đơn"
+    },
     "help": "Chọn ai nhận thư thanh toán từ BlueAdmin, như thư nhắc trước khi gói hoặc bản dùng thử hết hạn.",
     "recipients": "Gửi thư thanh toán tới",
     "recipientsHelp": "Tối đa 10 địa chỉ, ví dụ phòng tài chính.",

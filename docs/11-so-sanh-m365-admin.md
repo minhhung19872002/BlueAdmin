@@ -34,7 +34,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 4. Teams & groups | 33 | 0 | 0 | 0 | 0 | 33 |
 | 5. Roles | 10 | 0 | 0 | 0 | 1 | 11 |
 | 6. Resources | 3 | 0 | 0 | 0 | 0 | 3 |
-| 7. Billing | 16 | 1 | 0 | 13 | 3 | 33 |
+| 7. Billing | 16 | 6 | 0 | 8 | 3 | 33 |
 | 8. Support | 4 | 0 | 0 | 1 | 1 | 6 |
 | 9. Settings — Domains, Search & intelligence, Integrated apps, Partners, Backup, Viva | 12 | 2 | 0 | 2 | 9 | 25 |
 | 10. Settings › Org settings › Services | 7 | 0 | 0 | 2 | 7 | 16 |
@@ -44,7 +44,7 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | 14. Reports | 14 | 4 | 0 | 0 | 10 | 28 |
 | 15. Health | 14 | 1 | 0 | 1 | 4 | 20 |
 | 16. Admin centers (Show all) | 6 | 0 | 0 | 0 | 2 | 8 |
-| **Tổng** | **202** | **11** | **0** | **20** | **70** | **303** |
+| **Tổng** | **202** | **16** | **0** | **15** | **70** | **303** |
 
 ## 1. Shell / Home
 
@@ -230,16 +230,16 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 
 | # | Chức năng M365 (Area > Page — feature) | BlueAdmin | Bằng chứng / còn thiếu | Nguồn |
 |---|---|---|---|---|
-| M-151 | Billing > Purchase services / Marketplace — Try or buy a subscription; buy from trial | Cố ý khác | A-042/A-043, D17: mua = yêu cầu tới đơn vị vận hành | L/microsoft-365/commerce/try-or-buy-microsoft-365 |
+| M-151 | Billing > Purchase services / Marketplace — Try or buy a subscription; buy from trial | Một phần | Khung Mua thêm: "Mua ngay" cho gói có giá (số giấy phép, kỳ thanh toán, tổng tiền), trả ở trang nhà cung cấp; gói không có giá vẫn là yêu cầu (A-042) — `Seats_are_bought_at_the_provider_and_it_emails_new_invoices`, E2E `Buys_licenses_online_and_has_invoices_emailed` (2026-12-31, hợp đồng docs/07 1.1); chỉ chạy thật khi có nhà cung cấp (D17) | L/microsoft-365/commerce/try-or-buy-microsoft-365 |
 | M-152 | Billing > Your products — Products tab (filter e.g. Self-service) | Có | `/billing` (A-040) | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-153 | Billing > Your products — Self-service trials tab | Cố ý khác | D17, A-042: không có mua tự phục vụ của người dùng | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-154 | Billing > Your products — Export users | Có | "Export users" ở mỗi sản phẩm và giấy phép: CSV những người giữ giấy phép đó (`GET /api/users/export?view=licensed&sku=…`; 2026-12-22, `Exports_the_people_who_hold_one_license`) | L/microsoft-365/commerce/subscriptions/manage-self-service-purchases-admins |
 | M-155 | Billing > Your products > Apps — Third-party (SaaS) apps; Manage in publisher's portal | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/manage-saas-apps |
 | M-156 | Subscription details — Buy licenses / Remove licenses | Có | Yêu cầu mua thêm ghế và **giảm ghế** gửi người điều hành (A-042; BlueAdmin không ghi gói) — `Requests_to_remove_seats_change_or_cancel_a_subscription_reach_the_operator` | L/microsoft-365/commerce/licenses/buy-licenses |
 | M-157 | Subscription details — Add-ons > Find more add-ons in Marketplace | Cố ý khác | A-043: không có add-on ngoài | L/microsoft-365/commerce/buy-or-edit-an-add-on |
-| M-158 | Subscription details — Edit recurring billing (On/Off) | Cố ý khác | D17: gia hạn tự động ở nhà cung cấp; yêu cầu "Renew" (A-042) | L/microsoft-365/commerce/subscriptions/renew-your-subscription |
+| M-158 | Subscription details — Edit recurring billing (On/Off) | Một phần | Hoá đơn và thanh toán › Gia hạn tự động: bật/tắt theo gói, hỏi lại trước khi tắt — `An_invoice_is_paid_and_payment_methods_and_recurring_billing_change_at_the_provider`, E2E `Pays_an_invoice_and_changes_payment_methods_and_recurring_billing` (2026-12-31, hợp đồng docs/07 1.1); chỉ chạy thật khi có nhà cung cấp (D17) | L/microsoft-365/commerce/subscriptions/renew-your-subscription |
 | M-159 | Subscription details — Change to a different subscription / View upgrades recommended for your org | Có | Yêu cầu "dùng thử → trả phí" và **đổi sang gói khác** (chọn SKU đích) gửi người điều hành (A-042) | L/microsoft-365/commerce/subscriptions/upgrade-to-different-plan |
-| M-160 | Subscription details — Edit settings (subscription length & billing frequency) / Edit billing frequency | Cố ý khác | D17: kỳ thanh toán ở nhà cung cấp | L/microsoft-365/commerce/billing-and-payments/change-payment-frequency |
+| M-160 | Subscription details — Edit settings (subscription length & billing frequency) / Edit billing frequency | Một phần | Hoá đơn và thanh toán › Gia hạn tự động: đổi kỳ thanh toán hằng tháng/hằng năm từ kỳ kế tiếp — `An_invoice_is_paid_and_payment_methods_and_recurring_billing_change_at_the_provider`, E2E `Pays_an_invoice_and_changes_payment_methods_and_recurring_billing` (2026-12-31, hợp đồng docs/07 1.1); chỉ chạy thật khi có nhà cung cấp (D17) | L/microsoft-365/commerce/billing-and-payments/change-payment-frequency |
 | M-161 | Subscription details — Cancel subscription | Có | Yêu cầu **huỷ gói**: cảnh báo và gõ lại mã gói để xác nhận; người điều hành huỷ ở BlueID (`billing.purchase.request`) | L/microsoft-365/commerce/subscriptions/cancel-your-subscription |
 | M-162 | Subscription details — Reactivate (Subscription status) | Có | Gói SUSPENDED/EXPIRED hiện trạng thái và nút "Kích hoạt lại" mở sẵn yêu cầu gia hạn với số ghế cũ (A-042) | L/microsoft-365/commerce/subscriptions/reactivate-your-subscription |
 | M-163 | Subscription details — View scheduled changes | Có | Thay đổi đã hẹn (số ghế, đổi SKU) dưới số ghế của gói ở Sản phẩm và Giấy phép; thay đổi không thực hiện được hiện kèm lý do; ngày hết gói như trước (BlueID 1.50, B-41; 2026-12-23, E2E `Shows_the_planned_changes_of_a_subscription`) | L/microsoft-365/commerce/subscriptions/view-scheduled-changes |
@@ -253,14 +253,14 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 | M-171 | Billing > Licenses — Auto-claim policy tab (Turn on setting, create policy) | Có | A-048 (B-23) | L/microsoft-365/commerce/licenses/manage-auto-claim-policies |
 | M-172 | Billing > Licenses — ISV app licences (Assign/Unassign) | Cố ý khác | A-043: không có ứng dụng bên thứ ba | L/microsoft-365/commerce/licenses/manage-third-party-app-licenses |
 | M-173 | Billing > Bills & payments — Invoices tab (date range, Change billing account, Download invoice PDF) | Có | `/billing/bills` (A-044); chờ chọn nhà cung cấp thật (D17) | L/microsoft-365/commerce/billing-and-payments/view-your-bill-or-invoice |
-| M-174 | Billing > Bills & payments — Pay now (card, partial payments) | Cố ý khác | D17: trả tiền ở trang nhà cung cấp (A-044) | L/microsoft-365/commerce/billing-and-payments/pay-for-your-subscription |
-| M-175 | Billing > Bills & payments — Payment methods tab (Add a payment method) | Cố ý khác | A-046 (D16): không giữ thẻ | L/microsoft-365/commerce/billing-and-payments/manage-payment-methods |
+| M-174 | Billing > Bills & payments — Pay now (card, partial payments) | Một phần | Nút "Trả ngay" ở hoá đơn chưa trả: toàn bộ hoặc một phần, trả ở trang nhà cung cấp — `An_invoice_is_paid_and_payment_methods_and_recurring_billing_change_at_the_provider`, E2E `Pays_an_invoice_and_changes_payment_methods_and_recurring_billing` (2026-12-31, hợp đồng docs/07 1.1); chỉ chạy thật khi có nhà cung cấp (D17) | L/microsoft-365/commerce/billing-and-payments/pay-for-your-subscription |
+| M-175 | Billing > Bills & payments — Payment methods tab (Add a payment method) | Một phần | Danh sách phương thức thanh toán, đặt mặc định, gỡ; thêm ở trang nhà cung cấp, BlueAdmin không giữ thẻ — `An_invoice_is_paid_and_payment_methods_and_recurring_billing_change_at_the_provider`, E2E `Pays_an_invoice_and_changes_payment_methods_and_recurring_billing` (2026-12-31, hợp đồng docs/07 1.1); chỉ chạy thật khi có nhà cung cấp (D17) | L/microsoft-365/commerce/billing-and-payments/manage-payment-methods |
 | M-176 | Billing > Billing accounts — Billing account list + details (Edit name, Update sold to, Update registration) | Có | `/billing/accounts` (A-045), sửa ở trang nhà cung cấp | L/microsoft-365/commerce/manage-billing-accounts |
 | M-177 | Billing > Billing accounts — Set as default billing account | Cố ý khác | A-044: một tổ chức một tài khoản thanh toán | L/microsoft-365/commerce/manage-billing-accounts |
 | M-178 | Billing > Billing accounts — Billing profiles tab (name, status, bill-to address, roles) | Cố ý khác | A-044: không có hồ sơ thanh toán | L/microsoft-365/commerce/billing-and-payments/manage-billing-profiles |
 | M-179 | Billing > Billing accounts — Bill-to address > Edit | Có | A-045 (trang nhà cung cấp) | L/microsoft-365/commerce/billing-and-payments/change-your-billing-addresses |
 | M-180 | Billing > Billing accounts — Update contact preferences | Ngoài phạm vi | Tuỳ chọn tiếp thị của Microsoft | L/microsoft-365/admin/manage/change-address-contact-and-more |
-| M-181 | Billing notifications — Get invoices in email attachments; Add account payable contact | Một phần | Người nhận thư thanh toán (A-047); thư hoá đơn kèm tệp chưa (D17) — cần nhà cung cấp thanh toán (D17) | L/microsoft-365/commerce/billing-and-payments/manage-billing-notifications |
+| M-181 | Billing notifications — Get invoices in email attachments; Add account payable contact | Một phần | Người nhận thư thanh toán (A-047); "Hoá đơn qua thư": địa chỉ nhận, kèm PDF, nhà cung cấp gửi — `Seats_are_bought_at_the_provider_and_it_emails_new_invoices`, E2E `Buys_licenses_online_and_has_invoices_emailed` (2026-12-31, hợp đồng docs/07 1.1); chỉ chạy thật khi có nhà cung cấp (D17) | L/microsoft-365/commerce/billing-and-payments/manage-billing-notifications |
 | M-182 | Billing > Pay-as-you-go services — Billing policies tab > Add a billing policy | Ngoài phạm vi | Gắn Azure subscription | L/microsoft-365/commerce/services/pay-as-you-go-setup-billing-node |
 | M-183 | Setup > Activate pay-as-you-go services — Settings tab (Storage > Backup, Billing) | Ngoài phạm vi | Microsoft 365 Backup / dịch vụ trả theo dùng | L/microsoft-365/backup/backup-setup |
 

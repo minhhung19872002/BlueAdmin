@@ -22,7 +22,6 @@ import {
   invoiceDocument,
   invoiceExportUrl,
   invoiceStatuses,
-  openBillingPortal,
   useBillingAccount,
   useInvoices,
   type BillingAccount,
@@ -33,6 +32,10 @@ import { Loaded } from "../../components/Loaded";
 import { SourceState } from "../../components/SourceState";
 import { errorText } from "../../components/Gated";
 import { formatMoney } from "../../lib/format";
+import { PayInvoiceModal } from "./PayInvoiceModal";
+import { PaymentMethods } from "./PaymentMethods";
+import { RecurringBillingList } from "./RecurringBillingList";
+import { usePortal } from "./usePortal";
 
 const statusColor: Record<string, string> = {
   PAID: "success",
@@ -41,43 +44,32 @@ const statusColor: Record<string, string> = {
 };
 
 
-/** Sends the admin to the provider's page (D17): BlueAdmin keeps no card or account data of its own. */
-function usePortal() {
-  const { t } = useTranslation();
-  const { message } = App.useApp();
-  const [busy, setBusy] = useState(false);
-  const open = (flow: "PAYMENT_METHODS" | "ACCOUNT") => {
-    setBusy(true);
-    openBillingPortal(flow)
-      .then((r) => window.location.assign(r.url))
-      .catch((e: unknown) => void message.error(errorText(t, e)))
-      // Also after success: coming back with the browser's Back button may show this page as it was left.
-      .finally(() => setBusy(false));
-  };
-  return { open, busy };
-}
+type Tab = "invoices" | "methods" | "recurring";
 
 /** Bills & payments (A-044, A-046): invoices from the payment provider, and the payment method it shows. */
 export function BillsPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<"invoices" | "methods">("invoices");
+  const [tab, setTab] = useState<Tab>("invoices");
   return (
     <div className="ba-page">
       <Typography.Title level={1} className="ba-h1">
         {t("nav.billing.bills")}
       </Typography.Title>
       <Typography.Paragraph>{t("bills.help")}</Typography.Paragraph>
-      <Segmented
+      <Segmented<Tab>
         className="ba-pivot"
         value={tab}
-        onChange={(v) => setTab(v as "invoices" | "methods")}
+        onChange={(v) => setTab(v)}
         options={[
           { value: "invoices", label: t("bills.tab.invoices") },
           { value: "methods", label: t("bills.tab.methods") },
+          { value: "recurring", label: t("bills.tab.recurring") },
         ]}
       />
       <div className="ba-gap">
-        {tab === "invoices" ? <Invoices /> : <PaymentMethods />}
+        {tab === "invoices" && <Invoices />}
+        {tab === "methods" && <PaymentMethods />}
+        {tab === "recurring" && <RecurringBillingList />}
       </div>
     </div>
   );
@@ -98,6 +90,8 @@ function Invoices() {
   };
   const q = useInvoices(filter, cursors[cursors.length - 1]);
   const list = q.data?.invoices;
+  const account = useBillingAccount();
+  const [paying, setPaying] = useState<Invoice | null>(null);
   const reset = () => setCursors([null]);
 
   const download = (i: Invoice) =>
@@ -220,14 +214,26 @@ function Invoices() {
               title: t("users.col.actions"),
               key: "pdf",
               render: (_, i) => (
-                <Button
-                  size="small"
-                  icon={<DownloadOutlined />}
-                  aria-label={t("bills.pdf", { number: i.number })}
-                  onClick={() => void download(i)}
-                >
-                  {t("bills.pdfShort")}
-                </Button>
+                <Space wrap>
+                  {account.data?.manage.available && i.status === "OPEN" && i.amountDue > 0 && (
+                    <Button
+                      size="small"
+                      type="primary"
+                      aria-label={t("bills.pay.of", { number: i.number })}
+                      onClick={() => setPaying(i)}
+                    >
+                      {t("bills.pay.now")}
+                    </Button>
+                  )}
+                  <Button
+                    size="small"
+                    icon={<DownloadOutlined />}
+                    aria-label={t("bills.pdf", { number: i.number })}
+                    onClick={() => void download(i)}
+                  >
+                    {t("bills.pdfShort")}
+                  </Button>
+                </Space>
               ),
             },
           ]}
@@ -249,68 +255,12 @@ function Invoices() {
           {t("common.next")}
         </Button>
       </Space>
-    </Space>
-  );
-}
-
-function PaymentMethods() {
-  const { t } = useTranslation();
-  const q = useBillingAccount();
-  const portal = usePortal();
-  const account = q.data?.account;
-  const pm = account?.value?.paymentMethod;
-  return (
-    <Space orientation="vertical" className="ba-full">
-      <Loaded query={q} />
-      {q.isPending && <Spin />}
-      {account && !account.ok && (
-        <SourceState
-          result={account}
-          systemName={t("systems.BILLING")}
-          onRetry={() => void q.refetch()}
+      {paying && (
+        <PayInvoiceModal
+          invoice={paying}
+          provider={account.data?.portalName ?? t("systems.BILLING")}
+          onClose={() => setPaying(null)}
         />
-      )}
-      {account?.ok && (
-        <Facts
-          items={[
-            {
-              key: "method",
-              label: t("bills.method"),
-              children: !pm
-                ? t("bills.noMethod")
-                : pm.last4
-                  ? t("bills.card", {
-                      brand: pm.brand ?? pm.type,
-                      last4: pm.last4,
-                    })
-                  : (pm.brand ?? pm.type),
-            },
-            ...(pm?.expMonth && pm.expYear
-              ? [
-                  {
-                    key: "exp",
-                    label: t("bills.expires"),
-                    children: `${String(pm.expMonth).padStart(2, "0")}/${pm.expYear}`,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      )}
-      <Typography.Paragraph type="secondary">
-        {t("bills.noCards")}
-      </Typography.Paragraph>
-      {q.data?.manage.available && (
-        <Button
-          type="primary"
-          icon={<ExportOutlined />}
-          loading={portal.busy}
-          onClick={() => portal.open("PAYMENT_METHODS")}
-        >
-          {t("bills.manageAt", {
-            name: q.data.portalName ?? t("systems.BILLING"),
-          })}
-        </Button>
       )}
     </Space>
   );

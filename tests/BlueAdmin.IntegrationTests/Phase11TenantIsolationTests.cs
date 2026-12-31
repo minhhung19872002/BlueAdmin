@@ -207,6 +207,8 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         }
         var invoice = new FakeBillingGateway.FakeInvoice("inv-" + tag, tenant, "INV-" + tag, DateTimeOffset.UtcNow.AddDays(-3), "OPEN", 1100);
         fx.Billing.Invoices[invoice.Id] = invoice;
+        foreach (var n in new[] { 1, 2 }) fx.Billing.Methods[$"pm-{tag}-{n}"] = new FakeBillingGateway.FakeMethod($"pm-{tag}-{n}", tenant, "visa", "000" + n);
+        fx.Billing.Recurring[(tenant, "sku." + tag)] = new FakeBillingGateway.FakeRecurring(tenant, "sku." + tag);
 
         fx.Mail.MailGroups[group.Id] = new FakeProduct.FakeMailGroup();
 
@@ -372,6 +374,10 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
             new("POST /api/billing/license-requests/{id}/share", $"/api/billing/license-requests/{o.LicenceToApprove.Id}/share", new { emails = new[] { "someone@" + o.Domain } }),
             new("POST /api/billing/license-requests/{id}/approve", $"/api/billing/license-requests/{o.LicenceToApprove.Id}/approve", none),
             new("POST /api/billing/license-requests/{id}/deny", $"/api/billing/license-requests/{o.LicenceToDeny.Id}/deny", new { message = "No" }),
+            new("POST /api/billing/invoices/{id}/pay", $"/api/billing/invoices/{o.Invoice.Id}/pay", none),
+            new("POST /api/billing/payment-methods/{id}/default", $"/api/billing/payment-methods/pm-{o.Tag}-1/default"),
+            new("DELETE /api/billing/payment-methods/{id}", $"/api/billing/payment-methods/pm-{o.Tag}-2"),
+            new("PATCH /api/billing/recurring/{sku}", "/api/billing/recurring/sku." + o.Tag, new { autoRenew = false }),
             new("POST /api/settings/support-access/requests/{id}/approve", $"/api/settings/support-access/requests/{o.AccessToApprove.Id}/approve"),
             new("POST /api/settings/support-access/requests/{id}/deny", $"/api/settings/support-access/requests/{o.AccessToDeny.Id}/deny"),
             new("PUT /api/settings/profile/themes/{id}", "/api/settings/profile/themes/" + o.Theme.Id, new { name = "Changed", accentColor = "#445566", groupIds = new[] { o.Group.Id } }),
@@ -487,6 +493,9 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         Keep("cards", new[] { o.Person, o.Guest }.Select(x => fx.Mail.Cards.GetValueOrDefault(x.Id)));
         Keep("sites", fx.Drive.Sites.Values.Where(x => x.TenantId == o.Tenant));
         Keep("connections", fx.Mail.MigrationConnections.Values.Where(x => x.TenantId == o.Tenant).OrderBy(x => x.Id, StringComparer.Ordinal));
+        Keep("paymentMethods", fx.Billing.Methods.Values.Where(x => x.TenantId == o.Tenant).OrderBy(x => x.Id, StringComparer.Ordinal));
+        Keep("recurring", fx.Billing.Recurring.Values.Where(x => x.TenantId == o.Tenant).OrderBy(x => x.Sku, StringComparer.Ordinal));
+        Keep("payments", fx.Billing.PaymentSessions.Where(x => x.Invoice == o.Invoice.Id).Select(x => x.Invoice));
         Keep("batches", fx.Mail.MigrationBatches.Values.Where(x => x.TenantId == o.Tenant));
         return all;
     }
@@ -505,6 +514,8 @@ public sealed class Phase11TenantIsolationTests(BlueAdminFixture fx)
         fx.BlueId.EnterpriseApps.TryRemove(o.Oidc.Id, out _);
         foreach (var x in new[] { o.Partner, o.Customer, o.Invited }) fx.BlueId.Partners.All.TryRemove(x.Id, out _);
         fx.Billing.Invoices.TryRemove(o.Invoice.Id, out _);
+        foreach (var x in fx.Billing.Methods.Values.Where(x => x.TenantId == o.Tenant).ToList()) fx.Billing.Methods.TryRemove(x.Id, out _);
+        foreach (var x in fx.Billing.Recurring.Keys.Where(x => x.Tid == o.Tenant).ToList()) fx.Billing.Recurring.TryRemove(x, out _);
         fx.Mail.Contacts.TryRemove(o.Contact.Id, out _);
         fx.Mail.MailGroups.TryRemove(o.Group.Id, out _);
         fx.Drive.Sites.TryRemove(o.Site.Id, out _);

@@ -4195,6 +4195,103 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
     [Theory]
     [InlineData(1366, 768)]
     [InlineData(375, 812)]
+    public async Task Buys_licenses_online_and_has_invoices_emailed(int width, int height)
+    {
+        const string tenant = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA;
+        var to = $"ap-{Guid.NewGuid().ToString("N")[..6]}@acme.test";
+        fx.Billing.Prices[tenant] = [("chat.standard", "MONTHLY", 50_000), ("chat.standard", "ANNUAL", 500_000)];
+        var page = await fx.SignInAsync(fx.BillingAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/billing/notifications");
+            var send = page.GetByRole(AriaRole.Combobox, new() { Name = "Send invoices to" });
+            await send.FillAsync(to);
+            await send.PressAsync("Enter");
+            await page.GetByRole(AriaRole.Switch, new() { Name = "Email new invoices" }).ClickAsync();
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"invoice emails {width}x{height}");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Save invoice emails" }).ClickAsync();
+            await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
+            fx.Billing.Delivery[tenant].Should().BeEquivalentTo(new { Enabled = true, Recipients = new[] { to }, AttachPdf = true });
+
+            await page.GotoAsync(fx.BaseUrl + "/billing?buy=chat.standard");
+            var drawer = page.GetByRole(AriaRole.Dialog);
+            await drawer.GetByLabel("Licenses to buy").FillAsync("3");
+            await drawer.GetByText(new Regex("Total: .*150,000")).WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"buy online {width}x{height}");
+            await drawer.GetByRole(AriaRole.Button, new() { Name = "Continue at Test provider" }).ClickAsync();
+            await PageWaits.UrlAsync(page, new Regex("/portal/checkout"));
+            fx.Billing.Checkouts.Should().Contain(c => c.Tid == tenant && c.Sku == "chat.standard" && c.Seats == 3 && c.Frequency == "MONTHLY");
+        }
+        finally
+        {
+            fx.Billing.Prices.TryRemove(tenant, out _);
+            fx.Billing.Delivery.TryRemove(tenant, out _);
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
+    public async Task Pays_an_invoice_and_changes_payment_methods_and_recurring_billing(int width, int height)
+    {
+        const string tenant = BlueAdmin.IntegrationTests.Infrastructure.BlueAdminFixture.TenantA;
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var (id, one, two, sku) = ("in_pay_" + tag, "pm_" + tag + "_1", "pm_" + tag + "_2", "sku." + tag);
+        var before = fx.Billing.Methods.Values.Where(m => m.TenantId == tenant).ToList();
+        fx.Billing.Invoices[id] = new BlueAdmin.IntegrationTests.Fakes.FakeBillingGateway.FakeInvoice(id, tenant, "PAY-" + tag, DateTimeOffset.UtcNow.AddDays(-1), "OPEN", 2_200_000);
+        fx.Billing.Methods[one] = new BlueAdmin.IntegrationTests.Fakes.FakeBillingGateway.FakeMethod(one, tenant, "visa", "1" + tag[..3], true);
+        fx.Billing.Methods[two] = new BlueAdmin.IntegrationTests.Fakes.FakeBillingGateway.FakeMethod(two, tenant, "mastercard", "2" + tag[..3]);
+        fx.Billing.Recurring[(tenant, sku)] = new BlueAdmin.IntegrationTests.Fakes.FakeBillingGateway.FakeRecurring(tenant, sku);
+        var page = await fx.SignInAsync(fx.BillingAdmin, width, height);
+        try
+        {
+            await page.GotoAsync(fx.BaseUrl + "/billing/bills");
+            await page.GetByText("Recurring billing", new() { Exact = true }).ClickAsync();
+            var renew = page.GetByRole(AriaRole.Switch, new() { Name = "Recurring billing of " + sku });
+            await renew.WaitForAsync(new() { Timeout = 20_000 });
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"recurring billing {width}x{height}");
+            await renew.ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog);
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Turn off" }).ClickAsync();
+            await page.GetByText("No more charges").First.WaitForAsync(new() { Timeout = 20_000 });
+            fx.Billing.Recurring[(tenant, sku)].AutoRenew.Should().BeFalse();
+
+            await page.GetByText("Payment methods", new() { Exact = true }).ClickAsync();
+            var (first, second) = ("visa ending in 1" + tag[..3], "mastercard ending in 2" + tag[..3]);
+            await page.GetByRole(AriaRole.Button, new() { Name = "Set as default: " + second }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Remove " + first }).ClickAsync(new() { Timeout = 20_000 });
+            await dialog.GetByRole(AriaRole.Button, new() { Name = "Remove", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Region, new() { Name = "Payment methods" }).GetByText(first).WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
+            fx.Billing.Methods.Should().NotContainKey(one);
+            fx.Billing.Methods[two].IsDefault.Should().BeTrue();
+
+            await page.GetByText("Invoices", new() { Exact = true }).First.ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Pay now: invoice PAY-" + tag }).ClickAsync(new() { Timeout = 20_000 });
+            await page.GetByRole(AriaRole.Radio, new() { Name = "Another amount" }).CheckAsync();
+            await page.GetByLabel("Amount (VND)").FillAsync("700000");
+            await page.Mouse.MoveAsync(0, 0);
+            await AssertAccessibleAsync(page, $"pay invoice {width}x{height}");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Continue at Test provider" }).ClickAsync();
+            await PageWaits.UrlAsync(page, new Regex("/portal/pay"));
+            fx.Billing.PaymentSessions.Should().Contain(p => p.Invoice == id && p.Amount == 700_000);
+        }
+        finally
+        {
+            fx.Billing.Invoices.TryRemove(id, out _);
+            foreach (var m in new[] { one, two }) fx.Billing.Methods.TryRemove(m, out _);
+            foreach (var m in before) fx.Billing.Methods[m.Id] = m;
+            fx.Billing.Recurring.TryRemove((tenant, sku), out _);
+        }
+        await page.Context.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(1366, 768)]
+    [InlineData(375, 812)]
     public async Task Reads_invoices_and_goes_to_the_providers_page_for_payment_methods(int width, int height)
     {
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -4216,10 +4313,10 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await table.GetByText("E2E-" + tag).WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 20_000 });
 
         await page.GetByText("Payment methods", new() { Exact = true }).ClickAsync();
-        await page.GetByText("visa ending in 4242").WaitForAsync(new() { Timeout = 20_000 });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a payment method at Test provider" }).WaitForAsync(new() { Timeout = 20_000 });
         await page.Mouse.MoveAsync(0, 0);
         await AssertAccessibleAsync(page, $"payment methods {width}x{height}");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Manage payment methods at Test provider" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add a payment method at Test provider" }).ClickAsync();
         await PageWaits.UrlAsync(page, new Regex("/portal/payment_methods"));
 
         await page.GotoAsync(fx.BaseUrl + "/billing/accounts");
@@ -4233,7 +4330,7 @@ public sealed class AdminFlowsE2ETests(E2EFixture fx)
         await page.GetByText("14 days before").ClickAsync();
         await page.Mouse.MoveAsync(0, 0);
         await AssertAccessibleAsync(page, $"billing notifications {width}x{height}");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
         await page.GetByText("Saved").First.WaitForAsync(new() { Timeout = 20_000 });
         await page.Context.CloseAsync();
     }
