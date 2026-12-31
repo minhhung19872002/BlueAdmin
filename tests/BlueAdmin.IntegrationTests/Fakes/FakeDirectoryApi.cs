@@ -168,7 +168,7 @@ internal static class FakeDirectoryApi
                 .Where(u => product is null || (u.AccountType != "RESOURCE" && !u.Licenses.Any(l => l.StartsWith(product, StringComparison.Ordinal))))
                 .OrderBy(u => u.DisplayName, StringComparer.Ordinal).ThenBy(u => u.Id, StringComparer.Ordinal).ToList();
             var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"], data.EndlessLists);
-            blueId.UsersHandedOut += page.Count();
+            blueId.UsersHandedOut += page.Count;
             object result = ctx.Request.Query["count"] == "true"
                 ? new { items = page.Select(UserJson), nextCursor = next, count = all.Count }
                 : new { items = page.Select(UserJson), nextCursor = next };
