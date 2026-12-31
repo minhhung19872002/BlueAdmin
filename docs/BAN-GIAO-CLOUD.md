@@ -1,6 +1,13 @@
 # Bàn giao
 
-## Trạng thái 2026-12-28 (mới nhất; phần "Bàn giao phiên cloud" bên dưới là bản ngày 26/12, giữ để tra)
+## Trạng thái 2026-12-31 (mới nhất)
+
+- `main` nối BlueID 1.90 (B-53, B-54, B-55, B-62): GitHub Actions 18/18, bốn bài `RealBlueIdE2ETests` đạt với BlueID dev. **Chưa lên bản thật** (bản thật vẫn `abd2c9e`; không có migration mới, chạy được với BlueID 1.89).
+- Chưa thử thật: `withoutLicense` (người còn hộp thư mà thiếu giấy phép), cần API dev của BlueMail ở cổng 5080.
+- BlueOffice (phiên Office báo): P-OFFICE-14, 18 đã cài, chưa triển khai; 15, 16, 17, 19 chưa làm, chờ Hung.
+- Các việc chờ Hung và chờ bên khác: như danh sách 2026-12-28 ngay dưới.
+
+## Trạng thái 2026-12-28 (trước đó; phần "Bàn giao phiên cloud" bên dưới là bản ngày 26/12, giữ để tra)
 
 Phiên trên máy dừng theo lời Hung (phiên tổng hợp chuyển). Không còn việc dở, không có gì chưa push.
 
@@ -127,7 +134,7 @@ Chạy với gói `BlueID.AspNetCore` thật từ GitHub Packages, Windows, 2026
 
 ## Biết mà chưa sửa
 
-- Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần; "Người chưa có giấy phép thư" đọc hết danh sách; báo cáo mức sử dụng dừng ở khoảng 50.000 người (từ 2026-12-27 trang báo rõ là đếm thiếu). Thao tác hàng loạt lưu cả danh sách sau mỗi mục: giữ như vậy, tối đa 500 mục và nhờ thế máy tắt giữa chừng vẫn biết mục nào đã xong.
+- Tổ chức lớn: "Nhóm không có chủ" gọi BlueID khoảng 505 lần và "Người chưa có giấy phép thư" đọc hết danh sách khi BlueID cũ hơn 1.90; báo cáo mức sử dụng dừng ở khoảng 50.000 người (từ 2026-12-27 trang báo rõ là đếm thiếu). Thao tác hàng loạt lưu cả danh sách sau mỗi mục: giữ như vậy, tối đa 500 mục và nhờ thế máy tắt giữa chừng vẫn biết mục nào đã xong.
 - Chi tiết nhật ký: tên trường và tên dịch vụ đã có chữ (2026-12-27); giá trị khác giữ như lúc ghi.
 - Vai trò bị gỡ ở BlueID mất hiệu lực ngay khi có sự kiện của BlueID 1.85 (B-56); BlueID bản thật trước 1.85 thì vẫn tới 12 giờ.
 - Khoá PEM đúng dạng nhưng chưa đăng ký ở BlueID vẫn qua `upgrade.sh check`; ảnh và bản sao lưu cũ không tự dọn.
