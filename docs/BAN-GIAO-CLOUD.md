@@ -3,7 +3,7 @@
 ## Trạng thái 2026-12-31 (mới nhất)
 
 - `main` nối BlueID 1.90 (B-53, B-54, B-55, B-62): GitHub Actions 18/18, bốn bài `RealBlueIdE2ETests` đạt với BlueID dev. Đã lên bản thật 2026-12-31 (`b9d13c4`, docs/11 mục "Đã deploy"); chạy được với BlueID 1.89. BlueID bản thật lên 1.90 cùng ngày (`2b0273b`, phiên BlueID báo).
-- `withoutLicense` (người còn hộp thư mà thiếu giấy phép): chạy được với BlueID và BlueMail dev, trả rỗng. Chưa xác nhận rỗng là đúng và chưa thử ca có người: cần một người ở dữ liệu mẫu còn hộp thư mà đã mất giấy phép (đã hỏi phiên Mail).
+- `withoutLicense` (người còn hộp thư mà thiếu giấy phép): chạy được với BlueID và BlueMail dev, trả rỗng. Phiên Mail báo 47 hộp thư khoá vì `license_removed`, chủ chưa từng có trong lượt đồng bộ danh bạ; tra hai người trong số đó thì BlueID đã xoá cả hai, nên không hiện là đúng. `mailboxUsage` vẫn liệt kê hộp thư sau khi gỡ giấy phép, không thời hạn (phiên Mail báo). Chưa thử ca có người phải hiện ra: dữ liệu mẫu chưa có ca nào được biết.
 - BlueOffice (phiên Office báo): P-OFFICE-14, 18 đã cài, chưa triển khai; 15, 16, 17, 19 chưa làm, chờ Hung.
 - Các việc chờ Hung và chờ bên khác: như danh sách 2026-12-28 ngay dưới.
 
