@@ -2,7 +2,7 @@
 
 ## Trạng thái 2026-12-31 (mới nhất)
 
-- `main` nối BlueID 1.90 (B-53, B-54, B-55, B-62): GitHub Actions 18/18, bốn bài `RealBlueIdE2ETests` đạt với BlueID dev. Đã lên bản thật 2026-12-31 (`b9d13c4`, docs/11 mục "Đã deploy"); chạy được với BlueID 1.89.
+- `main` nối BlueID 1.90 (B-53, B-54, B-55, B-62): GitHub Actions 18/18, bốn bài `RealBlueIdE2ETests` đạt với BlueID dev. Đã lên bản thật 2026-12-31 (`b9d13c4`, docs/11 mục "Đã deploy"); chạy được với BlueID 1.89. BlueID bản thật lên 1.90 cùng ngày (`2b0273b`, phiên BlueID báo).
 - Chưa thử thật: `withoutLicense` (người còn hộp thư mà thiếu giấy phép), cần API dev của BlueMail ở cổng 5080.
 - BlueOffice (phiên Office báo): P-OFFICE-14, 18 đã cài, chưa triển khai; 15, 16, 17, 19 chưa làm, chờ Hung.
 - Các việc chờ Hung và chờ bên khác: như danh sách 2026-12-28 ngay dưới.
