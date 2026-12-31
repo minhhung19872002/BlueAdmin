@@ -458,6 +458,9 @@ theo chú giải trên; trong sổ đối chiếu chúng là `Khác có chủ ý
 - **Đã deploy** `abd2c9e` (2026-12-28, người dùng đồng ý): mọi việc từ `8bffa04` (docs/12, các đợt làm cho giống); 12 migration chỉ thêm bảng, cột, index (29 tất cả);
   sao lưu `deploy/backups/blueadmin-20261227-221617.dump` (giờ máy chủ UTC, đã đọc lại hết), image cũ `truoc-abd2c9e`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động
   lại, log không có lỗi. Chưa đăng nhập thử ở bản thật. Quay lui phải khôi phục bản sao lưu: `rollback 20261227-221617` (docs/06 mục 6; đặt `BA_COMPOSE_FILES` có `docker-compose.vm.yml`).
+- **Đã deploy** `b9d13c4` (2026-12-31, người dùng đồng ý): nối BlueID 1.90 (B-53, B-54, B-55, B-62), chạy được với BlueID 1.89 đang ở bản thật; không có migration;
+  sao lưu `deploy/backups/blueadmin-20261231-035434.dump` (giờ máy chủ UTC, đã đọc lại hết), image cũ `truoc-b9d13c4`. healthz OPERATIONAL, `/api/me` 401, 0 lần khởi động
+  lại, log không có lỗi. Chưa đăng nhập thử ở bản thật.
 - **Việc tiếp theo:** M-301 (trang Bảo mật) qua đủ phép thử 2026-12-21 (vitest 102/102, Release 0 cảnh báo, integration 134/134, E2E 116/116, axe/bố cục 15/15). Đã triển khai 2026-12-21, mỗi lần sao lưu trước và giữ image cũ (tag `truoc-<sha>`), không migration, healthz OPERATIONAL, /api/me 401, 0 lần khởi động lại: a5f5d00 (M-123; `deploy/backups/truoc-a5f5d00-20261221-074252.dump`), b3f614a (M-244, M-245; `truoc-b3f614a-20261221-092043.dump`), b1f9773 (M-149 và sửa M-123 theo hợp đồng 8.6; `truoc-b1f9773-20261221-101700.dump`), a26a7fb (M-301; `truoc-a26a7fb-20261221-111800.dump`). Chờ BlueID: địa chỉ phụ của nhóm (B-36). M-063 coi như xong (khác biệt có chủ đích: không gửi mật khẩu qua email).
 - M-265, M-291, M-292, M-293: BlueChat đã có số đo (2026-12-24), BlueAdmin đã nối.
 
