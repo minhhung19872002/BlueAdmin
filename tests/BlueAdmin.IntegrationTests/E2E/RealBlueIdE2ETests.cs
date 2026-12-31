@@ -460,6 +460,65 @@ public sealed class RealBlueIdE2ETests(Xunit.Abstractions.ITestOutputHelper outp
         await page.Context.CloseAsync();
     }
 
+    /// <summary>Contract 1.90 (B-54, B-62): BlueID leaves out the groups with an owner, private ones included, and takes office, phone and country with the new person.</summary>
+    [BlueIdDevFact]
+    public Task Ownerless_groups_and_every_detail_of_a_new_person_come_from_BlueID() => WithEvidenceAsync("ownerless-and-new-person", async () =>
+    {
+        var page = await SignInAsync("admin@bluemail.test");
+        var tag = "o" + Guid.NewGuid().ToString("N")[..8];
+        async Task<(int Status, JsonElement Body)> CallAsync(string method, string path, object? body = null)
+        {
+            var csrf = (await page.Context.CookiesAsync([BaseUrl])).Single(c => c.Name == "__Host-ba-csrf").Value;
+            var r = await page.APIRequest.FetchAsync(BaseUrl + path, new() { Method = method, DataObject = body, Headers = new Dictionary<string, string> { ["X-BA-CSRF"] = csrf } });
+            var text = await r.TextAsync();
+            output.WriteLine($"{method} {path}: {r.Status}");
+            return (r.Status, text.Length > 0 && text[0] is '{' or '[' ? JsonDocument.Parse(text).RootElement.Clone() : default);
+        }
+
+        var cleanup = new Stack<string>();
+        try
+        {
+            async Task<string> GroupAsync(string name, bool owned)
+            {
+                var made = await CallAsync("POST", "/api/groups", new { displayName = $"{tag} {name}", type = "SECURITY", membership = "ASSIGNED", visibility = "PRIVATE" });
+                var id = made.Body.GetProperty("id").GetString()!;
+                cleanup.Push("/api/groups/" + id);
+                var owners = (await CallAsync("GET", "/api/groups/" + id)).Body.GetProperty("owners").GetProperty("value").EnumerateArray().Select(o => o.GetProperty("id").GetString()!).ToList();
+                var me = (await CallAsync("GET", "/api/me")).Body.GetProperty("sub").GetString()!;
+                if (owned && owners.Count == 0) (await CallAsync("POST", $"/api/groups/{id}/owners", new { userId = me })).Status.Should().BeOneOf(200, 204);
+                if (!owned) foreach (var o in owners) (await CallAsync("DELETE", $"/api/groups/{id}/owners/{o}")).Status.Should().Be(204);
+                return id;
+            }
+
+            var orphan = await GroupAsync("orphan", false);
+            await GroupAsync("owned", true);
+            var list = (await CallAsync("GET", $"/api/groups?ownerless=true&search={tag}")).Body;
+            list.GetProperty("groups").GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).Should().Equal(orphan);
+
+            var person = await CallAsync("POST", "/api/users", new
+            {
+                userNameLocalPart = tag, domain = "bluemail.test", displayName = "Details " + tag, office = "Floor 3", mobilePhone = "+84900000001", usageLocation = "VN",
+                password = new { mode = "auto", forceChange = true },
+            });
+            person.Status.Should().Be(201);
+            var userId = person.Body.GetProperty("user").GetProperty("id").GetString()!;
+            cleanup.Push("/api/users/" + userId);
+            person.Body.GetProperty("steps").EnumerateArray().Single(s => s.GetProperty("step").GetString() == "profile").GetProperty("state").GetString().Should().Be("Ok");
+            var u = (await CallAsync("GET", "/api/users/" + userId)).Body.GetProperty("user");
+            new[] { "office", "mobilePhone", "usageLocation" }.Select(f => u.GetProperty(f).GetString()).Should().Equal("Floor 3", "+84900000001", "VN");
+            (await CallAsync("GET", "/api/audit/actions?action=user.update")).Body.GetProperty("items").GetRawText().Should().NotContain(userId, "BlueID took everything while creating the person");
+        }
+        finally
+        {
+            while (cleanup.TryPop(out var path))
+            {
+                await CallAsync("DELETE", path);
+                await CallAsync("DELETE", path + "/permanent");
+            }
+        }
+        await page.Context.CloseAsync();
+    });
+
     /// <summary>
     /// Contract 1.52 to 1.55 (B-44, B-45, B-46, B-48). Needs a stack that knows the SKU sample.standard (the only one with apps at BlueID dev)
     /// and sends mail to BlueID dev's mail catcher; its HTTP API is BA_E2E_MAIL_API.
