@@ -4,8 +4,9 @@
 
 - `main` nối BlueID 1.90 (B-53, B-54, B-55, B-62): GitHub Actions 18/18, bốn bài `RealBlueIdE2ETests` đạt với BlueID dev. Đã lên bản thật 2026-12-31 (`b9d13c4`, docs/11 mục "Đã deploy"); chạy được với BlueID 1.89. BlueID bản thật lên 1.90 cùng ngày (`2b0273b`, phiên BlueID báo).
 - `withoutLicense` (người còn hộp thư mà thiếu giấy phép): chạy được với BlueID và BlueMail dev, trả rỗng. Phiên Mail báo 47 hộp thư khoá vì `license_removed`, chủ chưa từng có trong lượt đồng bộ danh bạ; tra hai người trong số đó thì BlueID đã xoá cả hai, nên không hiện là đúng. `mailboxUsage` vẫn liệt kê hộp thư sau khi gỡ giấy phép, không thời hạn (phiên Mail báo). Chưa thử ca có người phải hiện ra: dữ liệu mẫu chưa có ca nào được biết.
-- BlueOffice (phiên Office báo): P-OFFICE-14, 18 đã cài, chưa triển khai; 15, 16, 17, 19 chưa làm, chờ Hung.
-- Các việc chờ Hung và chờ bên khác: như danh sách 2026-12-28 ngay dưới.
+- BlueOffice (phiên Office báo): P-OFFICE-14, 18 đã cài, chưa triển khai; 15, 16, 17, 19 chưa làm; Hung giao phiên Office trên máy này (2026-12-31).
+- Hung quyết 2026-12-31: chưa thêm ngôn ngữ (tạm thời tiếng Anh, giữ bản tiếng Việt đang có); BlueChat, BlueDrive, BlueOffice có hỏi khảo sát, làm giống Microsoft (P-CHAT-25, P-DRIVE-25, P-OFFICE-19).
+- Còn chờ Hung: nhà cung cấp thanh toán (D17). Chờ bên khác: như danh sách 2026-12-28 ngay dưới.
 
 ## Trạng thái 2026-12-28 (trước đó; phần "Bàn giao phiên cloud" bên dưới là bản ngày 26/12, giữ để tra)
 
