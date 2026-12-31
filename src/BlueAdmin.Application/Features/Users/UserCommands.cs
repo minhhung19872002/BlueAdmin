@@ -188,6 +188,9 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
             FamilyName = Clean(r.FamilyName),
             JobTitle = Clean(r.JobTitle),
             Department = Clean(r.Department),
+            Office = Clean(r.Office),
+            MobilePhone = Clean(r.MobilePhone),
+            UsageLocation = ProfileRest.Location(r.UsageLocation),
             OrgUnitId = inUnit ? Clean(r.OrgUnitId) : null,
             Password = generated ?? r.Password?.Value ?? (inUnit ? RandomPassword() : null),
             MustChangePassword = r.Password?.ForceChange,
@@ -227,14 +230,14 @@ public sealed partial class CreateUserHandler(IBlueIdDirectory directory, IBlueI
     private static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
 }
 
-/// <summary>What neither way of creating a person at BlueID takes (contract 8.4, 8.7): written right after, with a PATCH.</summary>
+/// <summary>What BlueID did not take while creating the person (/admin/v1, or /directory/v1 before contract 1.90): written right after, with a PATCH.</summary>
 internal static class ProfileRest
 {
     public static string? Location(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim().ToUpperInvariant();
 
     public static bool ValidLocation(string? v) => v is null || (v.Length == 2 && v.All(char.IsAsciiLetterUpper));
 
-    /// <summary>Null when there is nothing to write.</summary>
+    /// <summary>Null when nothing was asked for; the person as created when BlueID took everything at once.</summary>
     public static async Task<SourceResult<DirectoryUser>?> FillAsync(IBlueIdDirectory directory, DirectoryUser created, string? office, string? mobilePhone, string? usageLocation, CancellationToken ct)
     {
         var rest = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -242,6 +245,11 @@ internal static class ProfileRest
         if (!string.IsNullOrWhiteSpace(mobilePhone)) rest["mobilePhone"] = mobilePhone.Trim();
         if (Location(usageLocation) is { } location) rest["usageLocation"] = location;
         if (rest.Count == 0) return null;
+        foreach (var (field, taken) in new[] { ("office", created.Office), ("mobilePhone", created.MobilePhone), ("usageLocation", created.UsageLocation) })
+        {
+            if (taken is not null && rest.TryGetValue(field, out var asked) && taken.Equals(asked)) rest.Remove(field);
+        }
+        if (rest.Count == 0) return SourceResult<DirectoryUser>.Ok(created);
         var current = await directory.GetUserAsync(created.Id, ct);
         return current.IsOk
             ? await directory.PatchUserAsync(created.Id, current.ETag ?? "", rest,

@@ -160,7 +160,10 @@ public sealed class UserPages(IBlueIdDirectory directory, IBlueIdAdmin blueIdAdm
         }
         while (cursor is not null && ++pages < MaxPages);
 
-        return (Systems.BlueId, await EveryoneAsync(query, u => owners.Contains(u.Id) && !(u.Licenses ?? []).Any(l => mail.Skus.Contains(l, StringComparer.Ordinal)), ct));
+        bool Keep(DirectoryUser u) => owners.Contains(u.Id) && !(u.Licenses ?? []).Any(l => mail.Skus.Contains(l, StringComparer.Ordinal));
+        var people = await EveryoneAsync(query with { WithoutLicense = mail.Resource }, Keep, ct);
+        // BlueID knows no licences under the configured resource: everyone is read, as before contract 1.90.
+        return (Systems.BlueId, people.ErrorCode == "license_resource_unknown" ? await EveryoneAsync(query, Keep, ct) : people);
     }
 
     /// <summary>The people named by BlueID's license errors (contract 1.45, B-37). One page, no cursor.</summary>

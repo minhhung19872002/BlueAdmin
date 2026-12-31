@@ -16,12 +16,13 @@ const errorCodes = [
   'password_too_few_classes', 'federated_domain_password', 'policy_value_out_of_range', 'saml_app_invalid', 'saml_metadata_invalid', 'outbound_token_required',
   'consent_not_found', 'consent_request_reason_invalid', 'catalog_review_decided', 'branding_color_invalid', 'support_session_read_only', 'user_still_provisioned',
   'tenant_suspended', 'rate_limited', 'conflict', 'insufficient_scope', 'internal_error', 'target_is_administrator', 'license_seats_exhausted',
+  'subscription_not_active', 'subscription_not_found',
 ];
 /** What BlueID writes in its sign-in log. */
 const failureCodes = [
   'unknown_user', 'locked', 'bad_password', 'bad_current_password', 'pass_through_unavailable', 'federated_domain', 'resource_account', 'user_disabled', 'tenant_inactive',
   'stamp_changed', 'blocked_by_policy', 'app_blocked', 'guest_pending', 'guest_expired', 'home_account_inactive', 'cross_tenant_blocked', 'phr_required', 'mfa_failed',
-  'mfa_locked', 'mfa_code_invalid', 'mfa_code_reused', 'mfa_required', 'mfa_enrolment_required', 'extra_challenge',
+  'mfa_locked', 'mfa_code_invalid', 'mfa_code_reused', 'mfa_required', 'mfa_enrolment_required', 'extra_challenge', 'partner_access_ended', 'mfa_code_expired',
 ];
 
 it.each(['en', 'vi'] as const)('says in words what BlueID answered (%s)', (lang) => {

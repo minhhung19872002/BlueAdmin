@@ -498,11 +498,20 @@ public sealed record UserQuery
     public int Top { get; init; } = 100;
     public string? Cursor { get; init; }
     public bool Count { get; init; }
+
+    /// <summary>
+    /// Only people without a licence of this resource (contract 1.90, B-62). /directory/v1 only, and a BlueID before 1.90 answers with everyone,
+    /// so the caller still looks at each person's licences.
+    /// </summary>
+    public string? WithoutLicense { get; init; }
+
+    /// <summary>Groups only (contract 1.90, B-62). A BlueID before 1.90 answers with every group, so the caller still reads the owners.</summary>
+    public bool? HasOwner { get; init; }
 }
 
 /// <summary>
-/// Body of <c>POST /directory/v1/users</c> (contract 8.4, 8.6). BlueID leaves out without a word what it does not know there: office, mobile phone
-/// and usage location go in a PATCH after it, the manager and the unit through /admin/v1.
+/// Body of <c>POST /directory/v1/users</c> (contract 8.4, 8.6). BlueID leaves out without a word what it does not know there: before contract
+/// 1.90 that is office, mobile phone and usage location too, which then go in a PATCH after it; the manager and the unit go through /admin/v1.
 /// </summary>
 public sealed record CreateDirectoryUser
 {
@@ -516,6 +525,9 @@ public sealed record CreateDirectoryUser
     public string? FamilyName { get; init; }
     public string? JobTitle { get; init; }
     public string? Department { get; init; }
+    public string? Office { get; init; }
+    public string? MobilePhone { get; init; }
+    public string? UsageLocation { get; init; }
 
     /// <summary>Only for <c>POST /admin/v1/users</c>, by an admin of some units.</summary>
     public string? OrgUnitId { get; init; }

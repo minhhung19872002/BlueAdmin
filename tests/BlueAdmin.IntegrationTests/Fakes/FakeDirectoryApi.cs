@@ -160,9 +160,15 @@ internal static class FakeDirectoryApi
             var filter = ParseFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
             var top = int.TryParse(ctx.Request.Query["top"], out var t) ? Math.Clamp(t, 1, 999) : 100;
+            // Contract 1.90: the SKUs of https://api.<product>.blue.test start with the product's name; before it the parameter is ignored.
+            var without = blueId.Before190 ? null : ctx.Request.Query["withoutLicense"].FirstOrDefault();
+            var product = without is null ? null : Uri.TryCreate(without, UriKind.Absolute, out var r) && r.Host.StartsWith("api.", StringComparison.Ordinal) ? r.Host.Split('.')[1] + "." : "";
+            if (product is "") return Fail(400, "license_resource_unknown", "withoutLicense");
             var all = data.Users.Values.Where(u => u.TenantId == c.Tid && u.DeletedAt is null).Where(filter)
+                .Where(u => product is null || (u.AccountType != "RESOURCE" && !u.Licenses.Any(l => l.StartsWith(product, StringComparison.Ordinal))))
                 .OrderBy(u => u.DisplayName, StringComparer.Ordinal).ThenBy(u => u.Id, StringComparer.Ordinal).ToList();
             var (page, next) = Paginate(all, top, ctx.Request.Query["cursor"], data.EndlessLists);
+            blueId.UsersHandedOut += page.Count();
             object result = ctx.Request.Query["count"] == "true"
                 ? new { items = page.Select(UserJson), nextCursor = next, count = all.Count }
                 : new { items = page.Select(UserJson), nextCursor = next };
@@ -202,8 +208,11 @@ internal static class FakeDirectoryApi
             if (body.TryGetProperty("department", out var dep) && dep.ValueKind == JsonValueKind.String) user.Department = dep.GetString();
             if (body.TryGetProperty("givenName", out var gn) && gn.ValueKind == JsonValueKind.String) user.GivenName = gn.GetString();
             if (body.TryGetProperty("familyName", out var fam) && fam.ValueKind == JsonValueKind.String) user.FamilyName = fam.GetString();
-            // Contract 8.4 names every field it takes; office, phone, country, manager and unit are not among them and are left unread.
-            user.UsageLocation = null;
+            // Contract 8.4 names every field it takes; the manager and the unit are not among them, nor office, phone and country before 1.90.
+            string? Text(string field) => !blueId.Before190 && body.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            user.Office = Text("office");
+            user.MobilePhone = Text("mobilePhone");
+            user.UsageLocation = Text("usageLocation");
             if (body.TryGetProperty("accountType", out var at) && at.GetString() == "RESOURCE")
             {
                 user.AccountType = "RESOURCE";

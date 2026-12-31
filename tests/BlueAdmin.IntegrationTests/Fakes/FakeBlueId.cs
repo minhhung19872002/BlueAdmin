@@ -26,6 +26,15 @@ public sealed class FakeBlueId : IAsyncDisposable
 
     public FakePartners Partners { get; } = new();
 
+    /// <summary>Groups whose owners were read at /admin/v1.</summary>
+    public ConcurrentQueue<string> OwnerReads { get; } = new();
+
+    /// <summary>A BlueID before contract 1.90: hasOwner, withoutLicense, and office, phone and country of a new person, are ignored without a word.</summary>
+    public bool Before190 { get; set; }
+
+    /// <summary>People given out by GET /directory/v1/users.</summary>
+    public int UsersHandedOut { get; set; }
+
     /// <summary>A BlueID before contract 1.88: /admin/v1 does not tell who manages whom.</summary>
     public bool NoManagersInAdminApi { get; set; }
 

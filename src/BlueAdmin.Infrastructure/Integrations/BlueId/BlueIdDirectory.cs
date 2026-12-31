@@ -38,6 +38,8 @@ public sealed class BlueIdDirectory(IDownstream downstream, IBlueIdAdmin blueIdA
         if (!string.IsNullOrWhiteSpace(q.OrderBy)) parts.Add("orderBy=" + Q(q.OrderBy));
         if (!string.IsNullOrWhiteSpace(q.Cursor)) parts.Add("cursor=" + Q(q.Cursor));
         if (q.Count) parts.Add("count=true");
+        if (!string.IsNullOrWhiteSpace(q.WithoutLicense)) parts.Add("withoutLicense=" + Q(q.WithoutLicense));
+        if (q.HasOwner is { } owned) parts.Add(owned ? "hasOwner=true" : "hasOwner=false");
         return "?" + string.Join('&', parts);
     }
 

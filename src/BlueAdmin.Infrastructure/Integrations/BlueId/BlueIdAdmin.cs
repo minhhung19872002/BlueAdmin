@@ -581,7 +581,8 @@ public sealed class BlueIdAdmin(IDownstream downstream, IOptions<BlueAdminOption
         (await Send(HttpMethod.Delete, "/users/" + Q(id) + "/photo", null, new AuditInfo("user.photo.remove", "user", id), ct)).AsDone();
 
     public async Task<SourceResult<Page<DirectoryGroup>>> ListGroupsAsync(UserQuery query, CancellationToken ct) =>
-        (await Send(HttpMethod.Get, "/groups" + Query(("filter", query.Filter), ("top", query.Top.ToString(CultureInfo.InvariantCulture)), ("cursor", query.Cursor)), null, null, ct)).As<Page<DirectoryGroup>>();
+        (await Send(HttpMethod.Get, "/groups" + Query(("filter", query.Filter), ("top", query.Top.ToString(CultureInfo.InvariantCulture)), ("cursor", query.Cursor),
+            ("hasOwner", query.HasOwner switch { null => null, true => "true", false => "false" })), null, null, ct)).As<Page<DirectoryGroup>>();
 
     public async Task<SourceResult<DirectoryGroup>> GetGroupAsync(string id, CancellationToken ct) =>
         (await Send(HttpMethod.Get, "/groups/" + Q(id), null, null, ct)).As<DirectoryGroup>();

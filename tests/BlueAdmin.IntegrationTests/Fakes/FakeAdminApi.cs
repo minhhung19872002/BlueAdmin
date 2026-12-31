@@ -760,7 +760,9 @@ internal static class FakeAdminApi
             if (c is null) return err!;
             var filter = FakeDirectoryApi.GroupFilter(ctx.Request.Query["filter"]);
             if (filter is null) return Fail(400, "filter_invalid");
-            var all = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid && InUnits(c, g)).Where(filter).OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
+            var all = blueId.Data.Groups.Values.Where(g => g.TenantId == c.Tid && InUnits(c, g)).Where(filter)
+                .Where(g => blueId.Before190 || ctx.Request.Query["hasOwner"].FirstOrDefault() is not { } owned || (owned == "true") == (g.Owners.Count > 0))
+                .OrderBy(g => g.DisplayName, StringComparer.Ordinal).ThenBy(g => g.Id, StringComparer.Ordinal).ToList();
             var (page, next) = FakeDirectoryApi.Paginate(all, int.TryParse(ctx.Request.Query["top"], out var t) ? t : 100, ctx.Request.Query["cursor"], blueId.Data.EndlessLists);
             return Ok(new { items = page.Select(FakeDirectoryApi.GroupJson), nextCursor = next });
         });
@@ -792,7 +794,10 @@ internal static class FakeAdminApi
         a.MapGet("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
             Task.FromResult(Ok(g.Members.Select(m => FakeDirectoryApi.Member(blueId.Data, m.Type, m.Id)).ToList()))));
         a.MapGet("/groups/{id}/owners", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupReaders, g =>
-            Task.FromResult(g.OwnersBroken ? Fail(500, "internal_error") : Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()))));
+        {
+            blueId.OwnerReads.Enqueue(id);
+            return Task.FromResult(g.OwnersBroken ? Fail(500, "internal_error") : Ok(g.Owners.Select(o => FakeDirectoryApi.Member(blueId.Data, "user", o)).ToList()));
+        }));
         a.MapPost("/groups/{id}/members", (HttpContext ctx, string id) => OnGroup(ctx, id, GroupWriters, async g =>
         {
             var (c, _) = await UserAuthAsync(ctx, blueId, GroupWriters);

@@ -49,11 +49,13 @@ public sealed class Phase11ExportLimitsTests(BlueAdminFixture fx)
         {
             await ShouldBeRefusedAsync(await b.GetAsync($"/api/users/export?view=active&search={tag}&columns=id"), "export_too_many_rows");
             await ShouldBeRefusedAsync(await b.GetAsync($"/api/groups/export?search={tag}"), "export_too_many_rows");
+            // A BlueID before contract 1.90 hands out the owned group too, page after page.
+            fx.BlueId.Before190 = true;
             await ShouldBeRefusedAsync(await b.GetAsync($"/api/groups/export?ownerless=true&search={tag}"), "export_too_many_rows");
         }
         finally
         {
-            fx.BlueId.Data.EndlessLists = false;
+            fx.BlueId.Data.EndlessLists = fx.BlueId.Before190 = false;
             fx.BlueId.Data.Groups.TryRemove(group.Id, out _);
         }
         (await fx.AuditCountAsync("user.export", "active"), await fx.AuditCountAsync("group.export", "all")).Should().Be(before, "nothing was exported");
@@ -140,6 +142,7 @@ public sealed class Phase11ExportLimitsTests(BlueAdminFixture fx)
             for (var i = 0; i < ListGroups.OwnerlessStep; i++) Add($"m{i:D3}", true);
             var last = Add("z", false);
             using var b = await fx.SignInAsync(OwnAdmin());
+            fx.BlueId.Before190 = true;
             async Task<(List<string?> Ids, string? Next)> PageAsync(string? cursor)
             {
                 var d = await b.GetJsonAsync<JsonElement>($"/api/groups?ownerless=true&search={tag}" + (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)));
@@ -160,9 +163,19 @@ public sealed class Phase11ExportLimitsTests(BlueAdminFixture fx)
             first.Owners.Add(fx.UserAdmin.Id);
             await fx.ForgetAnswersAsync(BlueAdminFixture.TenantA);
             (await PageAsync(null)).Ids.Should().Equal(last.Id);
+
+            // BlueID 1.90 (B-62) hands out only the groups without an owner: nothing is left to look through, and one group's owners are read.
+            fx.BlueId.Before190 = false;
+            await fx.ForgetAnswersAsync(BlueAdminFixture.TenantA);
+            fx.BlueId.OwnerReads.Clear();
+            var filtered = await PageAsync(null);
+            filtered.Ids.Should().Equal(last.Id);
+            filtered.Next.Should().BeNull();
+            fx.BlueId.OwnerReads.Where(id => made.Any(g => g.Id == id)).Should().Equal(last.Id);
         }
         finally
         {
+            fx.BlueId.Before190 = false;
             foreach (var g in made) fx.BlueId.Data.Groups.TryRemove(g.Id, out _);
         }
     }

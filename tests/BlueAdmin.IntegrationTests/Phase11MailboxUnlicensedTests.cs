@@ -31,6 +31,23 @@ public sealed class Phase11MailboxUnlicensedTests(BlueAdminFixture fx)
         list.GetProperty("users").GetProperty("value").EnumerateArray().Select(u => u.GetProperty("id").GetString())
             .Should().Equal([left.Id, chatOnly.Id], "another product's licence does not cover the mailbox");
         list.GetProperty("nextCursor").ValueKind.Should().Be(JsonValueKind.Null);
+        try
+        {
+            // BlueID leaves the licensed person out itself (contract 1.90, B-62); an older one hands out everyone, with the same list in the end.
+            async Task<(int People, int HandedOut)> ReadAsync()
+            {
+                var before = fx.BlueId.UsersHandedOut;
+                var again = await b.GetJsonAsync<JsonElement>("/api/users?view=mailboxUnlicensed&search=" + tag);
+                return (again.GetProperty("users").GetProperty("value").GetArrayLength(), fx.BlueId.UsersHandedOut - before);
+            }
+            (await ReadAsync()).Should().Be((2, 3));
+            fx.BlueId.Before190 = true;
+            (await ReadAsync()).Should().Be((2, 4));
+        }
+        finally
+        {
+            fx.BlueId.Before190 = false;
+        }
         (await b.Client.GetStringAsync("/api/users/export?view=mailboxUnlicensed&columns=userPrincipalName&search=" + tag)).Should().Contain(left.Upn).And.NotContain("c-licensed");
 
         // BlueMail refuses an admin without its role: the page names BlueMail, not BlueID, and never shows an empty "all good" list.

@@ -348,6 +348,8 @@ public sealed class RunImportHandler(ISender mediator, IBlueAdminDb db, ICurrent
                 {
                     UserPrincipalName = row.UserPrincipalName.Trim(), DisplayName = row.DisplayName.Trim(), GivenName = row.GivenName, FamilyName = row.FamilyName,
                     JobTitle = row.JobTitle, Department = row.Department,
+                    Office = string.IsNullOrWhiteSpace(row.Office) ? null : row.Office.Trim(), MobilePhone = string.IsNullOrWhiteSpace(row.MobilePhone) ? null : row.MobilePhone.Trim(),
+                    UsageLocation = ProfileRest.Location(row.UsageLocation),
                     // Typed in the file, changed at first sign-in.
                     Password = row.Password, MustChangePassword = row.Password is null ? null : true,
                 }, token);

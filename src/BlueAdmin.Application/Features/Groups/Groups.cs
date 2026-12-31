@@ -19,7 +19,7 @@ public sealed record GroupDetailDto(DirectoryGroup Group, SourceDto<IReadOnlyLis
 /// <summary>Teams and groups list (spec 6.3): security, distribution, mail-enabled security, dynamic — filtered at BlueID (contract 8.2).</summary>
 public sealed record ListGroups(string? Type, string? Search, int Top, string? Cursor, bool Ownerless = false, bool RoleAssignable = false) : IRequest<GroupListDto>
 {
-    /// <summary>Groups looked through for one page of the ownerless filter: BlueID's list has no owner count, so each group's owners are read.</summary>
+    /// <summary>Groups looked through for one page of the ownerless filter: each group's owners are read (all of them with a BlueID before contract 1.90).</summary>
     public const int OwnerlessStep = 500;
 
     /// <summary>Most groups looked through in one go: for a page while none is found, for an export and for the emails to members.</summary>
@@ -84,7 +84,8 @@ public sealed class ListGroupsHandler(IBlueIdDirectory directory, IBlueIdAdmin b
 
 /// <summary>
 /// Groups nobody owns ("Ownerless groups" in the Microsoft 365 admin center): no one gets the expiry notices or can manage members
-/// on their own. Looks through the groups of the type and search, the owners of four at a time.
+/// on their own. Looks through the groups of the type and search, the owners of four at a time. BlueID leaves out the groups with an owner
+/// (contract 1.90, B-62); one before that hands out every group, and reading the owners gives the same list.
 /// </summary>
 public static class OwnerlessScan
 {
@@ -100,7 +101,7 @@ public static class OwnerlessScan
         var scanned = 0;
         do
         {
-            var page = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(type, search), Top = 100, Cursor = cursor }, ct);
+            var page = await directory.ListGroupsAsync(new UserQuery { Filter = ListGroups.BuildFilter(type, search), Top = 100, Cursor = cursor, HasOwner = false }, ct);
             if (!page.IsOk) return page;
             await Parallel.ForEachAsync(page.Value!.Items, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (g, token) =>
             {

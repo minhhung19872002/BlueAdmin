@@ -21,11 +21,14 @@ public sealed class Phase11BlueIdContractTests(BlueAdminFixture fx)
         return unit;
     }
 
-    [Fact]
-    public async Task A_new_person_keeps_every_field_of_the_wizard()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_new_person_keeps_every_field_of_the_wizard(bool before190)
     {
-        // Contract 8.4: POST /directory/v1/users has no office, phone, country, manager or unit.
+        // Contract 8.4: POST /directory/v1/users has no manager or unit, and before 1.90 no office, phone or country.
         var unit = NewUnit();
+        fx.BlueId.Before190 = before190;
         try
         {
             using var b = await fx.SignInAsync(fx.UserAdmin);
@@ -45,9 +48,14 @@ public sealed class Phase11BlueIdContractTests(BlueAdminFixture fx)
             var wrong = await b.SendAsync(HttpMethod.Post, "/api/users", new { userNameLocalPart = Unique("bad"), domain = "acme.test", displayName = "Bad", usageLocation = "Vietnam" });
             wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await Json(wrong)).GetProperty("code").GetString().Should().Be("location_invalid");
+
+            // One write is enough when BlueID took it all.
+            var updates = (await b.GetJsonAsync<JsonElement>("/api/audit/actions?action=user.update")).GetProperty("items").EnumerateArray().Count(i => i.GetProperty("targetId").GetString() == u.Id);
+            updates.Should().Be(before190 ? 1 : 0);
         }
         finally
         {
+            fx.BlueId.Before190 = false;
             fx.BlueId.Data.OrgUnits.TryRemove(unit.Id, out _);
         }
     }
